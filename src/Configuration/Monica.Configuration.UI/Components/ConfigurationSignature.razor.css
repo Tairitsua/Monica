@@ -1,6 +1,6 @@
-.cfg-signature { min-width: 0; border: 1px solid var(--mud-palette-divider); border-radius: 12px; background: var(--mud-palette-surface); overflow: hidden; container-type: inline-size; }
+.cfg-signature { min-width: 0; border: 1px solid var(--mo-color-divider); border-radius: 12px; background: var(--mo-color-surface); overflow: hidden; container-type: inline-size; }
 .cfg-decision { display: grid; grid-template-columns: minmax(260px,44%) minmax(0,1fr); align-items: start; gap: 18px 36px; padding: 24px 28px 20px; }
-.cfg-metric > p { margin: 0 0 9px; color: var(--mud-palette-text-secondary); font-size: 13px; }
+.cfg-metric > p { margin: 0 0 9px; color: var(--mo-color-text-muted); font-size: 13px; }
 .cfg-finding { font-size: 14px; line-height: 1.75; max-width: 72ch; overflow-wrap: anywhere; }
 .cfg-finding ::deep button.mo-vl-mark { cursor: pointer; text-align: start; }
 .cfg-finding ::deep button.mo-vl-mark:hover:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 48%, transparent); text-decoration: underline; text-underline-offset: 2px; }

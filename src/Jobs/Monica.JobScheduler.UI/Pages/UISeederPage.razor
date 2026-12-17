@@ -20,7 +20,7 @@
     @if (!_accessChecked)
     {
         <MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            <span class="mo-spinner" aria-hidden="true"></span>
             <p>@L["Access:Checking"]</p>
         </MoContentState>
     }
@@ -50,11 +50,9 @@
                                 </time>
                             </div>
                         }
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                                   Disabled="@(session.IsRefreshing || session.LoadState == SeederPageLoadState.InitialLoading)"
-                                   OnClick="@(() => session.RefreshAsync())">
+                        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(session.IsRefreshing || session.LoadState == SeederPageLoadState.InitialLoading)" @onclick="@(() => session.RefreshAsync())"><MoIcon Icon="@MoIcons.Refresh" />
                             @L["Actions:Refresh"]
-                        </MudButton>
+                        </button>
                     </div>
                 </Actions>
             </MoPageMasthead>
@@ -74,7 +72,7 @@
             case SeederPageLoadState.InitialLoading:
                 <div class="seeder-surface">
                     <MoContentState Loading="true">
-                        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                        <span class="mo-spinner" aria-hidden="true"></span>
                         <h2>@L["State:Loading"]</h2>
                         <p>@L["State:LoadingDescription"]</p>
                     </MoContentState>
@@ -86,10 +84,9 @@
                         <MoIcon Icon="@MoIcons.CloudOff" Size="2rem" />
                         <h2>@L["State:LoadFailed"]</h2>
                         <p>@session.LoadError</p>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                                   OnClick="@(() => session.RefreshAsync())">
+                        <button type="button" class="mo-button" data-variant="outlined" data-tone="primary" @onclick="@(() => session.RefreshAsync())"><MoIcon Icon="@MoIcons.Refresh" />
                             @L["Actions:Retry"]
-                        </MudButton>
+                        </button>
                     </MoContentState>
                 </div>
                 break;

@@ -1,5 +1,10 @@
 @inherits SwaggerWorkbenchComponent
 
+@{
+    var targets = new AuthTargets(_revision, Open ? TargetDocuments : []);
+    var schemes = Open ? GroupSchemes(targets.Documents) : [];
+}
+
 <MoSideSheet Open="@Open" OpenChanged="@OpenChanged" Width="580px" Compact="true" InsetHeader="true" Class="sw-side-sheet">
     <TitleContent>
         <div class="sw-sheet-title-copy">
@@ -8,17 +13,17 @@
         </div>
     </TitleContent>
     <ChildContent>
-        <div class="sw-auth-sheet">
+        <div class="sw-auth-sheet" inert="@_saving">
             <div class="sw-auth-context">
                 @if (HasMultipleDocs)
                 {
                     <div class="sw-segmented sw-auth-scope" role="group" aria-label="@L["Auth:ScopeLabel"]">
                         @if (DocumentName is not null)
                         {
-                            <button type="button" aria-pressed="@(_scope == AuthTargetScope.Current ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.Current))">@L["Auth:ScopeCurrent", DocumentName]</button>
+                            <button type="button" aria-pressed="@(_scope == AuthTargetScope.Current ? "true" : "false")" @onclick="@(() => ChangeScopeAsync(AuthTargetScope.Current))">@L["Auth:ScopeCurrent", DocumentName]</button>
                         }
-                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.AllMatching ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.AllMatching))">@L["Auth:ScopeAll", SecuredDocuments.Length]</button>
-                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.Selected ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.Selected))">@L["Auth:ScopeSelected", _selectedDocs.Count, SecuredDocuments.Length]</button>
+                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.AllMatching ? "true" : "false")" @onclick="@(() => ChangeScopeAsync(AuthTargetScope.AllMatching))">@L["Auth:ScopeAll", SecuredDocuments.Length]</button>
+                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.Selected ? "true" : "false")" @onclick="@(() => ChangeScopeAsync(AuthTargetScope.Selected))">@L["Auth:ScopeSelected", _selectedDocs.Count, SecuredDocuments.Length]</button>
                     </div>
                 }
                 else if (DocumentName is not null)
@@ -30,7 +35,7 @@
 
             @if (_loadingAll)
             {
-                <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Page:Loading"]</p></MoContentState>
+                <MoContentState Compact="true" Loading="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@L["Page:Loading"]</p></MoContentState>
             }
             else
             {
@@ -53,7 +58,7 @@
                             {
                                 var picked = _selectedDocs.Contains(doc.Name);
                                 var authed = Session.HasAuthorization(doc.Name);
-                                <button @key="doc.Name" type="button" class="sw-auth-doc-item @(picked ? "is-picked" : null)" aria-pressed="@(picked ? "true" : "false")" @onclick="@(() => ToggleDoc(doc.Name))">
+                                <button @key="doc.Name" type="button" class="sw-auth-doc-item @(picked ? "is-picked" : null)" aria-pressed="@(picked ? "true" : "false")" @onclick="@(() => ToggleDoc(targets.Revision, doc.Name))">
                                     <MoIcon Icon="@(picked ? MoIcons.SquareCheck : MoIcons.Square)" Size="15px" Class="sw-auth-doc-check" />
                                     <span class="sw-auth-doc-copy">
                                         <span class="sw-auth-doc-name">@doc.Title</span>
@@ -70,7 +75,6 @@
                     </div>
                 }
 
-                var schemes = ScopeSchemes;
                 @if (schemes.Length == 0)
                 {
                     <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Lock" Size="20px" /><p>@L["Auth:NoSchemes"]</p></MoContentState>
@@ -112,7 +116,8 @@
                                 {
                                     <label class="sw-auth-field">
                                         <span>@L["Auth:Username"]</span>
-                                        <input class="sw-input sw-mono" type="text" spellcheck="false" autocomplete="off" value="@credential.Username" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Username = e.Value?.ToString() }))" />
+                                        <input class="sw-input sw-mono" type="text" spellcheck="false" autocomplete="off" @bind:event="oninput"
+                                               @bind:get="credential.Username" @bind:set="value => Update(targets, scheme.Id, value, username: true)" />
                                     </label>
                                 }
                                 <label class="sw-auth-field">
@@ -120,8 +125,8 @@
                                     <div class="sw-auth-secret-wrap">
                                         <input class="sw-input sw-mono" type="@(revealed ? "text" : "password")" spellcheck="false" autocomplete="off"
                                                placeholder="@(bearer ? "eyJhbGciOi…" : apiKey ? "sk-…" : "")"
-                                               value="@credential.Value" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Value = e.Value?.ToString() ?? "" }))" />
-                                        <button type="button" class="sw-auth-reveal" title="@L["Console:MaskSecrets"]" aria-label="@L["Console:MaskSecrets"]" @onclick="@(() => ToggleReveal(scheme.Id))">
+                                               @bind:event="oninput" @bind:get="credential.Value" @bind:set="value => Update(targets, scheme.Id, value)" />
+                                        <button type="button" class="sw-auth-reveal" title="@L["Console:MaskSecrets"]" aria-label="@L["Console:MaskSecrets"]" @onclick="@(() => ToggleReveal(targets, scheme.Id))">
                                             <MoIcon Icon="@(revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
                                         </button>
                                     </div>
@@ -155,20 +160,21 @@
     </ChildContent>
     <FooterContent>
         <div class="sw-auth-footer">
-            <button type="button" class="sw-auth-footer__clear" disabled="@(TargetDocuments.Length == 0 || _loadingAll)" @onclick="ClearScopeAsync">
-                @(_scope == AuthTargetScope.Current ? L["Auth:Clear"] : L["Auth:ClearTarget", TargetDocuments.Length])
+            <button type="button" class="sw-auth-footer__clear" disabled="@(targets.Documents.Length == 0 || _loadingAll || _saving)"
+                    @onclick="() => ClearScopeAsync(targets, schemes)">
+                @(_scope == AuthTargetScope.Current ? L["Auth:Clear"] : L["Auth:ClearTarget", targets.Documents.Length])
             </button>
-            <MudButton Class="mo-vl-button sw-auth-footer__apply" Variant="Variant.Filled" Color="Color.Primary"
-                       Disabled="@(TargetDocuments.Length == 0 || ScopeSchemes.Length == 0 || _loadingAll)"
-                       OnClick="ApplyScopeAsync">
-                @(_scope == AuthTargetScope.Current ? L["Auth:ApplyClose"] : L["Auth:BatchApply", TargetDocuments.Length])
-            </MudButton>
+            <button type="button" class="mo-button mo-vl-button sw-auth-footer__apply" data-tone="primary" data-variant="filled" disabled="@(schemes.Length == 0 || _loadingAll || _saving)"
+                    @onclick="() => ApplyScopeAsync(targets, schemes)">
+                @(_scope == AuthTargetScope.Current ? L["Auth:ApplyClose"] : L["Auth:BatchApply", targets.Documents.Length])
+            </button>
         </div>
     </FooterContent>
 </MoSideSheet>
 
 @code {
     private enum AuthTargetScope { Current, AllMatching, Selected }
+    private readonly record struct AuthTargets(long Revision, SwaggerDocumentModel[] Documents);
     private sealed record ScopeSchemeGroup(SwaggerSecurityScheme Scheme, string[] Documents);
 
     [Parameter] public bool Open { get; set; }
@@ -185,6 +191,8 @@
     private bool _wasOpen;
     private bool _previousBatchMode;
     private bool _loadingAll;
+    private bool _saving;
+    private long _revision;
 
     private bool HasMultipleDocs => Work.Index.DocumentNames.Count > 1;
     private SwaggerDocumentModel[] LoadedDocuments => Work.Index.Snapshots.Where(snapshot => snapshot.Document is not null).Select(snapshot => snapshot.Document!).ToArray();
@@ -202,7 +210,7 @@
         _ => []
     };
 
-    private ScopeSchemeGroup[] ScopeSchemes => TargetDocuments
+    private static ScopeSchemeGroup[] GroupSchemes(SwaggerDocumentModel[] documents) => documents
         .SelectMany(doc => doc.SecuritySchemes.Select(scheme => (doc.Name, Scheme: scheme)))
         .GroupBy(item => item.Scheme.Id, StringComparer.Ordinal)
         .Select(group => new ScopeSchemeGroup(group.First().Scheme, group.Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
@@ -218,46 +226,35 @@
         _previousDoc = DocumentName;
         _previousBatchMode = DefaultBatchMode;
         _docFilter = string.Empty;
-        _revealed.Clear();
-        _scope = (DefaultBatchMode || DocumentName is null) && HasMultipleDocs
-            ? AuthTargetScope.AllMatching
-            : AuthTargetScope.Current;
-
-        if (_scope != AuthTargetScope.Current)
-            await EnsureAllIndexedAsync();
-
-        SeedDraftsFromContext();
+        await SetScopeAsync((DefaultBatchMode || DocumentName is null) && HasMultipleDocs
+            ? AuthTargetScope.AllMatching : AuthTargetScope.Current);
     }
+
+    private Task ChangeScopeAsync(AuthTargetScope scope) =>
+        Open && !_saving && _scope != scope ? SetScopeAsync(scope) : Task.CompletedTask;
 
     private async Task SetScopeAsync(AuthTargetScope scope)
     {
+        var revision = ++_revision;
         _scope = scope;
-        if (scope != AuthTargetScope.Current)
+        _revealed.Clear();
+        _loadingAll = scope != AuthTargetScope.Current && Work.Index.Snapshots.Any(
+            snapshot => snapshot.Status is SwaggerDocumentStatus.Unloaded or SwaggerDocumentStatus.Loading);
+        if (_loadingAll)
         {
-            await EnsureAllIndexedAsync();
-            if (scope == AuthTargetScope.Selected && _selectedDocs.Count == 0)
+            try
             {
-                foreach (var doc in SecuredDocuments)
-                    _selectedDocs.Add(doc.Name);
+                await Work.Index.EnsureAllLoadedAsync();
             }
+            finally
+            {
+                if (revision == _revision) _loadingAll = false;
+            }
+            if (!Open || revision != _revision) return;
         }
-        SeedDraftsFromContext();
-    }
 
-    private async Task EnsureAllIndexedAsync()
-    {
-        if (Work.Index.Snapshots.All(snapshot => snapshot.Status is SwaggerDocumentStatus.Ready or SwaggerDocumentStatus.Failed))
-            return;
-        _loadingAll = true;
-        StateHasChanged();
-        try
-        {
-            await Work.Index.EnsureAllLoadedAsync();
-        }
-        finally
-        {
-            _loadingAll = false;
-        }
+        if (scope == AuthTargetScope.Selected && _selectedDocs.Count == 0) SelectAllSecured();
+        SeedDraftsFromContext();
     }
 
     private void SeedDraftsFromContext()
@@ -270,7 +267,7 @@
         }
 
         // Fill any scheme present in target scope that isn't populated yet from the first authorized doc carrying it.
-        foreach (var group in ScopeSchemes)
+        foreach (var group in GroupSchemes(TargetDocuments))
         {
             if (_drafts.ContainsKey(group.Scheme.Id)) continue;
             foreach (var docName in group.Documents)
@@ -284,40 +281,73 @@
         }
     }
 
-    private void Update(string id, SwaggerAuthCredential value) => _drafts[id] = value;
-    private void ToggleReveal(string id) { if (!_revealed.Add(id)) _revealed.Remove(id); }
-    private void ToggleDoc(string name) { if (!_selectedDocs.Add(name)) _selectedDocs.Remove(name); }
+    // Index refresh replaces immutable document projections. A late click must still address the rendered ones.
+    private bool IsCurrent(AuthTargets targets) => Open && !_loadingAll && !_saving && targets.Revision == _revision
+        && targets.Documents.SequenceEqual(TargetDocuments, ReferenceEqualityComparer.Instance);
+
+    private void Update(AuthTargets targets, string id, string? value, bool username = false)
+    {
+        if (!IsCurrent(targets)) return;
+        var current = _drafts.GetValueOrDefault(id) ?? new SwaggerAuthCredential("");
+        _drafts[id] = username ? current with { Username = value } : current with { Value = value ?? "" };
+    }
+
+    private void ToggleReveal(AuthTargets targets, string id)
+    {
+        if (IsCurrent(targets) && !_revealed.Add(id)) _revealed.Remove(id);
+    }
+
+    private void ToggleDoc(long revision, string name)
+    {
+        if (revision != _revision || !Open || _saving) return;
+        if (!_selectedDocs.Add(name)) _selectedDocs.Remove(name);
+    }
+
     private void SelectAllSecured() { foreach (var doc in SecuredDocuments) _selectedDocs.Add(doc.Name); }
     private void SelectUnauthorized() { _selectedDocs.Clear(); foreach (var doc in SecuredDocuments.Where(d => !Session.HasAuthorization(d.Name))) _selectedDocs.Add(doc.Name); }
     private void ClearSelection() => _selectedDocs.Clear();
 
-    private async Task ApplyScopeAsync()
+    private async Task ApplyScopeAsync(AuthTargets targets, ScopeSchemeGroup[] schemes)
     {
-        foreach (var group in ScopeSchemes)
+        if (!IsCurrent(targets) || schemes.Length == 0) return;
+        _saving = true;
+        var revision = ++_revision;
+        try
         {
-            var bearer = group.Scheme.Scheme?.Equals("bearer", StringComparison.OrdinalIgnoreCase) == true;
-            _drafts.TryGetValue(group.Scheme.Id, out var raw);
-            SwaggerAuthCredential? normalized = null;
-            if (raw is not null)
+            // Apply every scheme before the first interop await, then persist one snapshot per document.
+            foreach (var group in schemes)
             {
-                var value = bearer ? raw with { Value = SwaggerJwtPeek.TrimBearer(raw.Value) } : raw;
-                if (value.IsSet)
-                {
-                    _drafts[group.Scheme.Id] = value;
-                    normalized = value;
-                }
+                var scheme = group.Scheme;
+                var value = _drafts.GetValueOrDefault(scheme.Id);
+                if (value is not null && string.Equals(scheme.Scheme, "bearer", StringComparison.OrdinalIgnoreCase))
+                    value = value with { Value = SwaggerJwtPeek.TrimBearer(value.Value) };
+                Session.SetCredentialsBatch(group.Documents, scheme.Id, value);
             }
-            await Work.SaveCredentialsBatchAsync(group.Documents, new Dictionary<string, SwaggerAuthCredential?> { [group.Scheme.Id] = normalized });
+
+            await Work.PersistCredentialChangesAsync(targets.Documents.Select(doc => doc.Name).ToArray());
+            if (Open && revision == _revision) await OpenChanged.InvokeAsync(false);
         }
-        await OpenChanged.InvokeAsync(false);
+        finally
+        {
+            _saving = false;
+        }
     }
 
-    private async Task ClearScopeAsync()
+    private async Task ClearScopeAsync(AuthTargets targets, ScopeSchemeGroup[] schemes)
     {
-        var names = TargetDocuments.Select(doc => doc.Name).ToArray();
-        foreach (var group in ScopeSchemes)
-            _drafts.Remove(group.Scheme.Id);
-        await Work.ClearCredentialsBatchAsync(names);
+        if (!IsCurrent(targets) || targets.Documents.Length == 0) return;
+        _saving = true;
+        _revision++;
+        try
+        {
+            _revealed.Clear();
+            foreach (var group in schemes) _drafts.Remove(group.Scheme.Id);
+            await Work.ClearCredentialsBatchAsync(targets.Documents.Select(doc => doc.Name).ToArray());
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     private static string FormatSchemeKind(SwaggerSecurityScheme scheme)

@@ -1,8 +1,13 @@
+@using Monica.UI.Hosting
 @implements IAsyncDisposable
 
 <PageTitle>@Heading</PageTitle>
+@if (Kind != GitWorkspacePageKind.Credentials)
+{
+    <MoPageModule Asset="@ACTIVITY_MODULE" />
+}
 <div class="mo-workbench-container git-workbench-container">
-    <div class="mo-page-shell mo-page-shell--workbench git-workspace" aria-labelledby="git-workspace-heading" aria-busy="@(Workspace.IsLoading ? "true" : "false")">
+    <div class="mo-page-shell mo-page-shell--workbench git-workspace" role="group" aria-labelledby="git-workspace-heading" aria-busy="@(Workspace.IsLoading ? "true" : "false")">
         <GitWorkspaceHeader Kind="Kind" Heading="@Heading" Workspace="Workspace" Model="Model" Text="Text"
                             Refresh="RefreshAsync" SyncAll="() => ConfirmAsync(GitCommandKind.SyncAll, null)" />
 
@@ -72,14 +77,15 @@
                 <MoContentState Loading="@(Workspace.IsLoading || !HasFailure)">
                     @if (Workspace.IsLoading || !HasFailure)
                     {
-                        <MudProgressCircular Size="Size.Medium" Color="Color.Primary" Indeterminate="true" />
+                        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
                         <h2>@Text.T($"GitWorkbench:Loading{Kind}")</h2>
                     }
                     else
                     {
                         <MoIcon Icon="@MoIcons.Warning" Size="28px" />
                         <h2>@Text.T("GitWorkbench:NoAcceptedObservation")</h2>
-                        <MudButton Variant="Variant.Outlined" OnClick="RefreshAsync">@Text.T("GitWorkbench:Refresh")</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined"
+                                @onclick="RefreshAsync">@Text.T("GitWorkbench:Refresh")</button>
                     }
                 </MoContentState>
             </div>

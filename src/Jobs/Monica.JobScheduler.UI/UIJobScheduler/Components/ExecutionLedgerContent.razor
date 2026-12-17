@@ -3,8 +3,8 @@
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 
 @inject JobExecutionsStateFactory PageStateFactory
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 @inject NavigationManager Navigation
@@ -13,17 +13,17 @@
 
 @if (_routeError)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Executions:Filters:InvalidRange"]</MudAlert>
-    <MudButton Variant="Variant.Outlined" OnClick="ResetAsync">@L["Catalog:Actions:Reset"]</MudButton>
+    <div class="mo-alert" role="status" data-tone="warning">@L["Executions:Filters:InvalidRange"]</div>
+    <button type="button" class="mo-button" data-variant="outlined" @onclick="ResetAsync">@L["Catalog:Actions:Reset"]</button>
 }
 else if (_state is { } state)
 {
     <div class="execution-ledger-content">
         @if (state.Error is not null)
         {
-            <MudAlert Severity="@(state.HasLoadedSnapshot ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined" Dense="true" Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)">
+            <div class="mo-alert" role="alert" data-tone="@(state.HasLoadedSnapshot ? "warning" : "error")"><MoIcon Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)" />
                 @(state.HasLoadedSnapshot ? L["Executions:RefreshFailed", state.Error] : state.Error)
-            </MudAlert>
+            </div>
         }
         <SchedulerAccessBoundary AccessChecked="@state.AccessChecked" IsAuthorized="@state.IsAuthorized">
             <SchedulerSnapshotActions CapturedAtUtc="@state.ObservedAtUtc" IsLoading="@(state.IsLoading || state.IsMutating)" RefreshRequested="RefreshAsync" />
@@ -49,7 +49,7 @@ else if (_state is { } state)
     private IEnumerable<string> AvailableOwners => RuntimeOwners.Concat(_state?.ObservedOwnerKeys ?? [])
         .Concat(InitialOwner is { } owner ? [owner] : [])
         .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-    private void SetOwner(string owner)
+    private void SetOwner(string? owner)
     {
         if (string.Equals(InitialOwner ?? string.Empty, owner, StringComparison.Ordinal)) return;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
@@ -94,17 +94,19 @@ else if (_state is { } state)
         <div class="ledger-filter-seg" role="group" aria-label="@L["Workspace:TimeBasis"]"><button type="button" aria-pressed="@((InitialTime != "completed").ToString().ToLowerInvariant())" @onclick='@(() => SetTime("created"))'>@L["Workspace:RecordedTime"]</button><button type="button" aria-pressed="@((InitialTime == "completed").ToString().ToLowerInvariant())" @onclick='@(() => SetTime("completed"))'>@L["Workspace:CompletedTime"]</button></div>
         <div class="ledger-filter-seg" role="group" aria-label="@L["Executions:Filters:TimeRange"]">@foreach(var range in Presets) { <button type="button" aria-pressed="@((_state?.TimeRange==range).ToString().ToLowerInvariant())" @onclick="@(() => SetRangeAsync(range))">@L[$"Workspace:LedgerRanges:{RangeKey(range)}"]</button> }</div>
         <div class="ledger-filter-owner" title="@L["Workspace:LedgerOwnerChoices"]">
-            <MudSelect T="string" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
-                       Value="@(InitialOwner ?? string.Empty)" ValueChanged="SetOwner" aria-label="@L["Workspace:LedgerOwnerFilter"]"
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Catalog:Filters:AnyOwner"]</MudSelectItem>
+            <select class="mo-input" aria-label="@L["Workspace:LedgerOwnerFilter"]"
+                    @bind:get="@(InitialOwner ?? string.Empty)" @bind:set="SetOwner">
+                <option value="">@L["Catalog:Filters:AnyOwner"]</option>
                 @foreach (var owner in AvailableOwners)
                 {
-                    <MudSelectItem T="string" Value="@owner">@owner</MudSelectItem>
+                    <option value="@owner">@owner</option>
                 }
-            </MudSelect>
+            </select>
         </div>
-        <div class="ledger-filter-search"><MudTextField T="string" Value="@_state?.SearchText" Placeholder="@L["Executions:Filters:SearchPlaceholder"]" aria-label="@L["Executions:Filters:Search"]" Immediate="true" DebounceInterval="350" OnDebounceIntervalElapsed="SearchAsync" Clearable="true" ClearIcon="@MoIcons.Close" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" /></div>
+        <div class="ledger-filter-search">
+            <SchedulerSearch Value="@_state?.SearchText" Label="@L["Executions:Filters:Search"]" Delay="350"
+                             Placeholder="@L["Executions:Filters:SearchPlaceholder"]" Search="SearchAsync" />
+        </div>
         @if(InitialOwner is not null || InitialJob is not null || _state?.TimeRange==ExecutionTimeRange.Exact || !string.IsNullOrEmpty(_state?.SearchText)) { <div class="ledger-filter-context">@if (InitialJob is not null) { <span>@InitialJob</span> }@if(_state?.LoadedQuery is {} query && (query.CompletedAfterUtc ?? query.CreatedAfterUtc) is {} start && (query.CompletedBeforeUtc ?? query.CreatedBeforeUtc) is {} end) { <time>@TimePresentation.FormatRange(start,end)</time> }<button type="button" @onclick="ResetAsync">@L["Executions:Actions:Reset"] <MoIcon Icon="@MoIcons.Close" Size="12px"/></button></div> }
     </div>;
     private readonly SchedulerOperationLifetime _lifetime = new();
@@ -120,8 +122,8 @@ else if (_state is { } state)
 
     protected override async Task OnInitializedAsync()
     {
-        _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), RefreshAsync);
-        _confirmations = new(OpenConfirmationAsync, CompleteCancellationAsync);
+        _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), RefreshAsync);
+        _confirmations = new(OpenConfirmation, CompleteCancellationAsync);
         var state = PageStateFactory.CreatePageState();
         _state = state;
         _routeParameters=RouteParameters;
@@ -230,7 +232,7 @@ else if (_state is { } state)
     private async Task ResetAsync()
     {
         if (_lifetime.IsRetired) return;
-        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobExecutionsPage.PAGE_URL); return; }
+        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobExecutionsPage.PAGE_URL.TrimStart('/')); return; }
         _state?.ResetFilters();
         await ApplyAsync();
     }
@@ -269,33 +271,19 @@ else if (_state is { } state)
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
     }
 
-    private Task<IDialogReference> OpenConfirmationAsync(CancellationRequest request)
-    {
-        var parameters = new DialogParameters<MudMessageBox>
-        {
-            { box => box.Title, L["Executions:Cancel:Title"].Value },
-            { box => box.MessageContent, (RenderFragment)(builder =>
-                {
-                    builder.OpenComponent<ExecutionCancellationMessage>(0);
-                    builder.AddAttribute(1, nameof(ExecutionCancellationMessage.Message), L["Executions:Cancel:Message", request.InstanceId].Value);
-                    builder.CloseComponent();
-                }) },
-            { box => box.YesText, L["Executions:Actions:Cancel"].Value },
-            { box => box.CancelText, L["Common:Keep"].Value }
-        };
-        return DialogService.ShowAsync<MudMessageBox>(null, parameters,
-            new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small });
-    }
+    private MoDialogSession OpenConfirmation(CancellationRequest request) =>
+        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message", request.InstanceId],
+            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true);
 
-    private async Task CompleteCancellationAsync(CancellationRequest request, DialogResult? confirmation)
+    private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {
-        if (_lifetime.IsRetired || _state != request.State || confirmation is not { Canceled: false, Data: true }) return;
+        if (_lifetime.IsRetired || _state != request.State || !confirmation.Accepted) return;
         try
         {
             var result = await request.State.RequestCancellationAsync(request.InstanceId);
             if (_lifetime.IsRetired || _state != request.State) return;
             var feedback = ExecutionUiPresentation.GetCancellationFeedback(result, L);
-            Snackbar.Add(feedback.Message, feedback.Severity);
+            Notifications.Publish(feedback.Message, feedback.Kind);
             await RefreshAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || request.State.IsDisposed) { }

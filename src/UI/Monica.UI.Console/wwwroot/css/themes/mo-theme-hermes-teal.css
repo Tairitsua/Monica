@@ -1,0 +1,63 @@
+:root[data-theme^="hermes-teal-"] {
+    --mo-scrollbar-radius: 3px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 36%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 62%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 84%, transparent);
+    --mo-nav-menu-border-radius: 0px;
+    --mo-appbar-backdrop-filter: blur(12px);
+    --mo-appbar-gap: 20px;
+    --mo-button-border-radius: 0px;
+    --mo-input-border-radius: 0px;
+    --mo-card-border-radius: 0px;
+    --mo-dialog-border-radius: 0px;
+    --mo-chip-border-radius: 0px;
+    position: relative;
+    isolation: isolate;
+    background: var(--mo-hermes-bg);
+}
+
+:root[data-theme="hermes-teal-light"] {
+    --mo-hermes-bg: #f7ecd8;
+    --mo-hermes-panel: rgba(255, 246, 234, 0.94);
+    --mo-hermes-border: rgba(16, 41, 39, 0.14);
+    --mo-hermes-glow: rgba(183, 121, 31, 0.18);
+    --mo-hermes-noise-opacity: 0.03;
+}
+
+:root[data-theme="hermes-teal-dark"] {
+    --mo-hermes-bg: #041c1c;
+    --mo-hermes-panel: rgba(14, 36, 35, 0.92);
+    --mo-hermes-border: rgba(255, 230, 203, 0.15);
+    --mo-hermes-glow: rgba(255, 189, 56, 0.24);
+    --mo-hermes-noise-opacity: 0.05;
+}
+
+:root[data-theme^="hermes-teal-"]::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 0% 0%, var(--mo-hermes-glow) 0%, transparent 58%),
+        linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.04) 100%);
+}
+
+:root[data-theme^="hermes-teal-"]::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--mo-hermes-noise-opacity);
+    background-image:
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='%23eaeaea' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+    background-size: 512px 512px;
+    mix-blend-mode: soft-light;
+}
+
+:where(:root[data-theme^="hermes-teal-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-hermes-panel);
+    border-color: var(--mo-hermes-border);
+    box-shadow: none;
+}

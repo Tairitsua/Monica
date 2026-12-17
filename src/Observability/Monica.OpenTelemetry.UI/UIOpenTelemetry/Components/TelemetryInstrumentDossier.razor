@@ -1,6 +1,7 @@
 @using Monica.OpenTelemetry.UI.UIOpenTelemetry.State
 @inject IStringLocalizer<OpenTelemetryUIResource> L
 @inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
 
 @if (_instrument is not { } instrument)
 {
@@ -8,7 +9,7 @@
         <MoContentState role="status">
             @if (Loading)
             {
-                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
                 <h2>@L["Workbench:Loading"]</h2>
             }
             else
@@ -48,7 +49,7 @@ else
                                              CurrentId="@instrument.InstrumentId" InstrumentPicked="SelectInstrumentAsync" />
                 @if (instrument.TagSets.Count > 1)
                 {
-                    <a href="#telemetry-tag-table" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
+                    <a href="@TagTableUrl" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
                 }
             </div>
         </div>
@@ -93,14 +94,14 @@ else
             else
             {
                 <MoContentState role="status" Compact="true">
-                    @if (Loading) { <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" /> }
+                    @if (Loading) { <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span> }
                     <p>@L[Loading ? "Workbench:Loading" : "Series:HistoryUnavailable"]</p>
                 </MoContentState>
             }
         }
         else if (Loading && instrument.TagSets.Count > 0)
         {
-            <MoContentState role="status" Compact="true"><MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />@L["Workbench:Loading"]</MoContentState>
+            <MoContentState role="status" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["Workbench:Loading"]</MoContentState>
         }
         else
         {
@@ -135,6 +136,8 @@ else
 }
 
 @code {
+    private string TagTableUrl => new UriBuilder(Navigation.Uri) { Fragment = "telemetry-tag-table" }.Uri.AbsoluteUri;
+
     [Parameter, EditorRequired] public OpenTelemetrySnapshot Snapshot { get; set; } = null!;
     [Parameter] public DateTimeOffset CapturedAt { get; set; }
     [Parameter] public bool Loading { get; set; }

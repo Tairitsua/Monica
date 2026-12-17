@@ -61,14 +61,13 @@
                             }
                         </div>
                     </div>
-                    <MudButton Class="@(group.HasConfigurationError ? "mo-vl-button mo-vl-soft-action mo-vl-role--warning"
-                                            : current ? "mo-vl-button" : "mo-vl-button mo-vl-soft-action mo-vl-role--primary")"
-                               Variant="@(current && !group.HasConfigurationError ? Variant.Outlined : Variant.Text)" Size="Size.Small" Ripple="false"
-                               Color="@(group.HasConfigurationError ? Color.Warning : current ? Color.Default : Color.Primary)"
-                               StartIcon="@(group.HasConfigurationError ? MoIcons.Warning : MoIcons.Book)"
-                               OnClick="@(() => OnSelectLibrary.InvokeAsync(group.Key))">
+                    <button type="button" class="mo-button" data-size="small"
+                            data-variant="@(current && !group.HasConfigurationError ? "outlined" : "text")"
+                            data-tone="@(group.HasConfigurationError ? "warning" : current ? null : "primary")"
+                            @onclick="() => OnSelectLibrary.InvokeAsync(group.Key)">
+                        <MoIcon Icon="@(group.HasConfigurationError ? MoIcons.Warning : MoIcons.Book)" Size="16px" />
                         @(group.HasConfigurationError ? L["MarkdownViewer:Workbench:InspectFault"] : L["MarkdownViewer:Workbench:Read"])
-                    </MudButton>
+                    </button>
                 </div>
             }
         </div>

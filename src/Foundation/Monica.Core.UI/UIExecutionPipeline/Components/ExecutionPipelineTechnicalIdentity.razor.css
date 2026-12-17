@@ -1,32 +1,33 @@
 .execution-pipeline-technical-identity {
     min-width: 0;
-}
-
-.execution-pipeline-technical-identity ::deep .mud-expand-panel {
+    border: 1px solid var(--mo-color-divider);
     border-radius: 6px;
 }
 
-.execution-pipeline-technical-identity ::deep .mud-expand-panel-header {
+.execution-pipeline-technical-identity__title {
+    width: 100%;
     min-height: 48px;
     padding: 14px 18px;
-}
-
-.execution-pipeline-technical-identity ::deep .mud-expand-panel-content {
-    padding: 0 18px 18px;
-}
-
-.execution-pipeline-technical-identity__title {
+    border: 0;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
-    font-family: var(--mud-typography-default-family);
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
+    font-family: var(--mo-font-family-body);
     font-size: 12px;
     font-weight: 500;
 }
 
+.execution-pipeline-technical-identity__title span {
+    flex: 1;
+}
+
 .execution-pipeline-technical-identity__content {
     min-width: 0;
+    padding: 0 18px 18px;
 }
 
 .execution-pipeline-technical-identity__intro {
@@ -43,17 +44,9 @@
     flex: 1 1 250px;
     min-width: 0;
     margin: 0;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 12px;
     line-height: 1.75;
-}
-
-.execution-pipeline-technical-identity__intro ::deep .mud-button {
-    border-radius: 5px;
-    font-family: var(--mud-typography-default-family);
-    font-size: 11px;
-    font-weight: 500;
-    text-transform: none;
 }
 
 .execution-pipeline-technical-identity__grid {
@@ -69,15 +62,15 @@
     gap: 7px;
     min-width: 0;
     padding: 13px 0;
-    border-top: 1px solid var(--mud-palette-divider);
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    border-top: 1px solid var(--mo-color-divider);
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 11px;
 }
 
 .execution-pipeline-technical-identity__item code {
     display: block;
     max-width: 100%;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     font-size: 11px;
     line-height: 1.8;

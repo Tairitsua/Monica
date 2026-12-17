@@ -2,10 +2,12 @@
 
 | Registration | Responsibility |
 | --- | --- |
-| `AddUI()` | Themes, browser preferences, MudBlazor services, native Markdown; no document, router, or navigation |
-| `AddUIHost()` | Requires UI foundation; hosts the shared document/router, Interactive Server, static assets and route discovery |
-| `AddUIShell()` | Requires UI host; adds default navigation, operational access and Shell state |
+| `AddUIHost()` | Neutral Interactive Server hosting, documents, static assets and page discovery from `Monica.UI.Host` |
+| `AddUIConsole()` | Enables the Console document on the shared host, with page contributions, time display, browser preferences and theme services |
+| `AddUIShell()` | Requires Console and adds navigation, search, home resolution and Shell state |
 | `AddApplicationUI()` from Monica.Application.UI | Requires UI host and application execution; adds trusted circuit identity for generated Local API invocation |
+
+A module such as `AddSwaggerUI()` composes Console automatically. Authorization and page admission apply equally with or without Shell. Call `AddUIConsole(...)` to configure workbench defaults. Register `AddUIShell()` explicitly for shared navigation.
 
 Use a Web SDK host and a Razor presentation library. For a .NET 10 executable whose components all come from referenced Razor class libraries, including Monica's shared document, set `RequiresAspNetWebAssets` in the executable's `.csproj`. This includes the Blazor startup script during publish even when the executable has no `.razor` file. See the [ASP.NET Core host requirement](https://learn.microsoft.com/aspnet/core/blazor/project-structure?view=aspnetcore-10.0#location-of-the-blazor-script).
 
@@ -21,13 +23,12 @@ Use a Web SDK host and a Razor presentation library. For a .NET 10 executable wh
 </Project>
 ```
 
-Here `Product.UI` is the referenced Razor presentation library containing the product components. A host using only Monica diagnostic pages applies the same property to its existing Web executable. Ordinary pages need no `Module{Name}UI` class. For a product UI:
+`Product.UI` contains the product pages. Apply the same property to a diagnostics-only Web host. Ordinary Product pages can register their library directly.
 
 ```csharp
 builder.AddMonica(monica =>
 {
     monica.AddApplicationUI();
-    monica.AddUI(options => options.DefaultTheme = MonicaThemeKind.Grove);
     monica.AddUIHost(options =>
     {
         options.DefaultLayout = typeof(ProductLayout);
@@ -37,16 +38,43 @@ builder.AddMonica(monica =>
 });
 ```
 
-Import `Monica.Modules`, the modularity extensions, `Monica.UI.Theming`, and the product types. Keep the existing `UseMonica()` / `MapMonica()` lifecycle. Configure the actual authentication, policies, persistence and application type discovery in that host. `AddApplicationUI` is an Interactive Server profile, not a WASM registration.
+Import `Monica.Modules`, the modularity extensions and the product types. Keep the existing `UseMonica()` / `MapMonica()` lifecycle. Configure the actual authentication, policies, persistence and application type discovery in that host. `AddApplicationUI` targets Interactive Server.
 
-Verify the published host includes its `_framework/blazor.web*.js` assets and corresponding entries in `<HostAssembly>.staticwebassets.endpoints.json`. In a deployed browser, check that the script URL rendered by `Assets["_framework/blazor.web.js"]` loads successfully, including its fingerprinted URL when present, and that a UI action works after the Interactive Server circuit connects. Server prerendering can display populated pages while a missing boot script leaves their controls inactive.
+Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 
-For a script 404, empty CSS, or inactive controls, follow [static-asset diagnosis](troubleshooting/static-assets.md). For a page that fails only on direct access or refresh, follow [route diagnosis](troubleshooting/routing-and-refresh.md).
+## Product and workbench documents
 
-`AddPageAssembly` contributes routes to both the Blazor router and server endpoint mapping; direct refresh works without menu registration. Add `AddUIShell()` or a diagnostic UI module only when operational navigation is wanted. Host-configured `DefaultLayout` applies to product pages; Shell catalog destinations use its layout. Native `@layout` always wins. Catalog page policies are separate from handler authorization.
+Use `Monica.UI.Host` on its own for page hosting, or `Monica.Application.UI` for generated Local API calls. `AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries. Register them individually through the workbench module, even for hidden routes. Apply [page policies](shell-and-access.md) to restrict interactive entry. All aliases require every catalog permission contributed for that type. Authorize handlers and data operations independently.
 
-The default `AppRouter` renders `UIProviders` once above every layout. Product layouts share these theme, dialog, popover, and snackbar providers. `AddUIHost<TRoot>()` supports a host-owned document root; that root owns assets, interactive rendering and its router. If it uses `AppRouter`, providers are already included; otherwise render `UIProviders` once inside the interactive root. Add its page assemblies to the host options. Foundation-only hosts integrate Razor hosting themselves.
+`DefaultLayout` defaults to a body-only layout. A page's `@layout` takes precedence. Enabling the Shell does not change the product layout. Product documents own their own styles, themes and overlays. Crossing between Product and Console loads a new document and starts a new circuit. Switching focus mode inside a workbench preserves the page instance.
 
-`ModuleUIOption` owns `DefaultTheme` (Default) and `DefaultDarkMode` (false). Stored browser preferences take precedence. Native Markdown and the default `IMoMarkdownAssetResolver` are always available with the UI foundation. `ModuleUIHostOption` owns page assemblies and `DefaultLayout` (body-only without the Shell). Shell options retain navigation and operational-access configuration. Detailed-error configuration belongs to the Core-owned [application debug policy](../../monica-infra-hosting/references/debug-mode.md). Route redirects can be configured on `AddUIHost()`; the Shell redirect convenience delegates to the same owner.
+For application navigation, use a base-relative `href` or `NavigationManager.NavigateTo(...)`. Internal location-changing handlers can still veto a cross-document visit. A forced document visit such as `target="_top"` relies on the browser’s unload dialog instead. `data-enhance-nav="false"` alone does not opt a link out of the interactive router. A fragment-only move within the same page keeps the draft.
 
-Foundation and hosting reuse the existing packaged theme/assets. They do not impose Shell dimensions. Product CSS owns its own geometry. See application invocation in `$monica-application-ui` (`references/application-invocation.md`) for scope, caller, validation, transactions and cancellation.
+The Console document loads URL filters and same-page detail navigation with or without Shell. `MoQuerySearch` reads the owning path from the host’s `NavigationManager`. For control bindings see `$monica-ui-development` → `references/native-controls.md#compose-url-filters`.
+
+Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md), and for operation lifetime and validation see `$monica-application-ui` → `references/application-invocation.md`.
+
+## Protect unsaved changes
+
+Render `<DraftNavigation />` in the interactive layout or only while an editor is open. Overlapping owners share one internal navigation handler. Set `data-mo-draft` on each stable region to its localized confirmation question. The first `input` marks that region dirty locally. For an edit controlled by a button, dispatch a bubbling `mo-draft-edit` event from the region. Replace the keyed region after save or discard. An unrelated navigation veto leaves protection in place.
+
+When transport fails, `DocumentRecovery` sends `mo-draft-connection` with `event.detail` set to `offline` and then `restored` on reconnection. A dirty draft that prevents automatic replacement receives `expired`. Explicit circuit pauses use the Blazor handler. Editors must keep unconfirmed text selectable and block repeat submission until a matching receipt arrives or the operator reopens the editor to check the stored values. See `$monica-infra-jobs` → `references/scheduler-workbench.md#verify-policy-edits-after-a-disconnection`.
+
+Recovery first tries to reconnect to the original circuit. If the circuit expired and a dirty region remains, the document preserves the current DOM and asks before a full reload. A [server snapshot](https://learn.microsoft.com/en-us/aspnet/core/blazor/state-management/server?view=aspnetcore-10.0#circuit-state-persistence) can only restore state the server received and persisted, such as fields marked with `[PersistentState]`. It cannot recover unsent text. Without a draft region the Host delegates to the [framework reconnection handler](https://raw.githubusercontent.com/dotnet/aspnetcore/v10.0.15/src/Components/Web.JS/src/Platform/Circuits/DefaultReconnectionHandler.ts). The guard stores no field values and never replays a command. Applications own durable drafts and must reconcile a write when its reply was lost.
+
+## Register document styles
+
+Package the isolated styles of each document with its Razor libraries. The Host build target records the bundle path for each participating page library, including custom package IDs and base paths. NuGet supplies it through `buildTransitive` to projects consuming Host. When referencing Monica source projects from another repository, [import the target in the consuming Web and Razor projects](troubleshooting/static-assets.md#verify-scoped-style-registration). A single document can also load the Web project's own isolated styles. In a mixed host, move those styles into the owning page libraries.
+
+Register standalone component libraries and libraries built without that metadata explicitly, for example `options.AddStyleSheet(UISurface.Product, "_content/Acme.Parts/Acme.Parts.bundle.scp.css")`. Use the actual logical path. The SDK's aggregate `*.styles.css` also imports inactive workbenches, even with diagnostics switched off. Mixed hosts reject that aggregate.
+
+## Start a custom document
+
+A custom `AddUIHost<TRoot>()` includes the root assembly as product pages. In that document use a base URL from `NavigationManager.BaseUri`, `<DocumentStyles Surface="UISurface.Product" />`, interactive `HeadOutlet` and `AppRouter`, `<DocumentRecovery />` and the boot scripts below. The document components are in `Monica.UI.Hosting` and the router is in `Monica.UI.Shell.Components`.
+
+The interactive router owns navigation. A history move during startup must not start a competing fetch. In a custom root, place these scripts in the server-rendered body immediately after `<DocumentRecovery />`. Keep the second script parser-blocking. Its `data-mo-pending-start` marker lets the recovery module offer a reload if the startup script fails to load. If the application owns startup, omit the second script and call `Blazor.start` once at `DOMContentLoaded`, after the modules have registered. Await `MoHost.prepareModules()` before starting when the root includes `data-mo-module` scripts. Pass both [`ssr.disableDomPreservation`](https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/startup?view=aspnetcore-10.0#disable-enhanced-navigation-and-form-handling) set to `true` and `circuit.reconnectionHandler` set to `MoHost.reconnectionHandler`.
+
+```razor
+<script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+<script data-mo-pending-start src="@Assets["_content/Monica.UI.Host/js/document-start.js"]"></script>
+```

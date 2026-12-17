@@ -67,8 +67,11 @@ public sealed class ModuleUIHostRouteAdmissionTests
         Assert.Equal(HttpStatusCode.OK, notFound.StatusCode);
         Assert.Contains("not-found-page-title", await notFound.Content.ReadAsStringAsync(token));
 
-        using var disabled = await client.GetAsync(UISystemInfoPage.PAGE_URL, token);
+        using var missing = new HttpRequestMessage(HttpMethod.Get, UISystemInfoPage.PAGE_URL);
+        missing.Headers.Add("Accept", "text/html");
+        using var disabled = await client.SendAsync(missing, token);
         Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
+        Assert.Contains("not-found-page-title", await disabled.Content.ReadAsStringAsync(token));
         AssertComponentEndpoints<ErrorPage>(application, suppressed: false);
         AssertComponentEndpoints<NotFoundPage>(application, suppressed: false);
         Assert.DoesNotContain(typeof(UISystemInfoPage).Assembly,
@@ -137,7 +140,7 @@ public sealed class ModuleUIHostRouteAdmissionTests
 
             if (addToNav is { } showInNavigation)
             {
-                builder.AddUIShell(options => options.ConfigureNavigation(registry =>
+                builder.AddUIConsole(options => options.ConfigureNavigation(registry =>
                     registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered page", addToNav: showInNavigation)));
             }
         }

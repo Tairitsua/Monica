@@ -19,9 +19,10 @@ export function sync(textarea, gutter, inputSignal) {
             numbers.style.transform = "translateY(" + (first * lineHeight - textarea.scrollTop) + "px)";
         };
 
-        // The browser owns text editing and streams the draft explicitly. Bubbling a key event
-        // into a Blazor ancestor would send the complete textarea value as event field data.
-        textarea.addEventListener("keydown", event => event.stopPropagation());
+        // Stream large drafts explicitly. Escape is the sheet's local dismissal request.
+        textarea.addEventListener("keydown", event => {
+            if (event.key !== "Escape") event.stopPropagation();
+        });
         textarea.addEventListener("keyup", event => event.stopPropagation());
         textarea.addEventListener("scroll", editor.paint, { passive: true });
         textarea.addEventListener("input", () => {

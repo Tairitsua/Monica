@@ -53,6 +53,7 @@
       "Restore": "Restore conversation",
       "RestoreSelected": "Restore selected",
       "DeleteSelected": "Delete selected",
+      "DeleteTargets": "Conversations selected for permanent deletion",
       "DeleteTitle": "Permanently delete {0} conversation(s)?",
       "DeleteWarning": "Their messages, execution records, and attachments will be permanently removed. This cannot be undone.",
       "DeleteConfirm": "Delete permanently",
@@ -60,6 +61,12 @@
     }
   },
   "Chat": {
+    "Connection": {
+      "Connecting": "Connecting…",
+      "Lost": "Connection lost",
+      "Failed": "Connection error",
+      "Reconnect": "Reconnect"
+    },
     "History": {
       "Loading": "Loading conversation history...",
       "Warnings": {
@@ -156,6 +163,9 @@
     "Confirm": "Confirm",
     "Close": "Close",
     "Validation": {
+      "IntegerMinimum": "Enter a whole number of at least {0}.",
+      "IntegerRange": "Enter a whole number between {0} and {1}.",
+      "Percentage": "Enter a percentage from 1 to 99.",
       "Required": "This field is required"
     },
     "Actions": {
@@ -591,6 +601,7 @@
     "RetainedTurns": "Keep recent turns verbatim",
     "CompactionSettingsHelp": "Older context is summarized above this occupancy. The complete original transcript remains available.",
     "OutputBudget": "Output token budget",
+    "InvalidOutputBudget": "Enter a positive whole number below the context limit, or leave this field empty.",
     "OutputBudgetHelp": "Leave empty to use the provider default. Set a limit to reserve that space for the answer.",
     "Effort": "Effort",
     "SearchModels": "Search models or providers…",
@@ -685,6 +696,7 @@
     "NoDiscoveredModels": "The endpoint returned no models.",
     "DiscoveredModelCount": "{0} models available",
     "ImportSelectedModels": "Import selected ({0})",
+    "NoDefaultChatModel": "No default model",
     "DefaultChatModel": "Default chat model",
     "DraftConnectionChanged": "Connection settings changed during the fetch. Fetch again to use the current settings.",
     "DuplicateModelId": "A model with this identifier is already configured for this provider.",
@@ -752,6 +764,7 @@
     "DocumentCount": "{0} source documents",
     "ModelBound": "Embedding model bound",
     "NoCollectionsMatch": "No knowledge bases match this filter.",
+    "RowsPerPage": "Rows per page",
     "DocumentActions": "Document actions",
     "SearchDocuments": "Find a source document",
     "AllDocuments": "All documents",
@@ -1473,6 +1486,8 @@
     "unroutedExtensions": "Unrouted extensions",
     "unroutedUploadWarn": "Note: No chunker is registered for {0}. The file can be stored for lookup, but RAG indexing will fail.",
     "uploadFileBtn": "Upload text file…",
+    "uploadTooLarge": "The file exceeds 10 MiB. Choose a smaller file or edit the retained text before submitting.",
+    "uploadReadFailed": "Could not read the file. Choose another file or edit the retained text before submitting.",
     "uploadLimitHint": "Accepts .md / .markdown / .txt / .pdf · Max 10 MiB per file · Read as text",
     "validationUnavailableFinding": "could not complete representative vector validation.",
     "vectorErrorDiagnosis": "Probe the configured vector store before retrying indexing.",

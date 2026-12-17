@@ -29,18 +29,40 @@
     opacity: .65;
 }
 
-.execution-pipeline-help-label__trigger ::deep :is(.mud-icon-root, .mo-icon) {
+.execution-pipeline-help-label__trigger ::deep .mo-icon {
     width: 13px;
     height: 13px;
 }
 
 .execution-pipeline-help-label__trigger:hover,
 .execution-pipeline-help-label__trigger:focus-visible {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     opacity: 1;
 }
 
 .execution-pipeline-help-label__trigger:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
+}
+
+.execution-pipeline-help-label__content {
+    width: min(20rem, calc(100vw - 2rem));
+    padding: 12px;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-control);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: var(--mo-shadow-4);
+    font: 400 13px/1.5 var(--mo-font-family-body);
+    text-align: start;
+    text-transform: none;
+}
+
+@supports (position-area: block-end) {
+    .execution-pipeline-help-label__content {
+        inset: auto;
+        margin: 6px;
+        position-area: block-end;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
 }

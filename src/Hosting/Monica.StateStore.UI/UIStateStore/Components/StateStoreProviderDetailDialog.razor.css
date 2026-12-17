@@ -3,25 +3,22 @@
 .provider-dialog__actions {
     box-sizing: border-box;
     min-width: 0;
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-surface);
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
 }
 
 .provider-dialog {
     container: provider-dialog / inline-size;
-    padding: 0 24px;
 }
 
 .provider-dialog__title {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 20px 56px 20px 24px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
 }
 
 .provider-dialog__title ::deep .mo-dialog-heading {
-    font-family: var(--mud-typography-default-family);
+    font-family: var(--mo-font-family-body);
     font-size: 1.25rem;
     font-weight: 600;
     line-height: 1.4;
@@ -30,36 +27,10 @@
 
 .provider-dialog__title p {
     margin: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .875rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
-}
-
-.provider-dialog ::deep .mud-tabs,
-.provider-dialog ::deep .mud-tabs-panels {
-    min-width: 0;
-    background: var(--mud-palette-surface);
-}
-
-.provider-dialog ::deep .mud-tabs-tabbar {
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-.provider-dialog ::deep .mud-tab {
-    min-width: 0;
-    padding: 14px 16px;
-    color: var(--mud-palette-text-primary);
-    font-family: var(--mud-typography-default-family);
-    font-size: .875rem;
-    white-space: normal;
-    line-height: 1.5;
-}
-
-.provider-dialog ::deep .mud-tab.mud-tab-active {
-    color: var(--mud-palette-primary);
 }
 
 .provider-dialog__tab-content {
@@ -68,7 +39,7 @@
     flex-direction: column;
     gap: 24px;
     padding: 24px 20px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .provider-dialog__overview {
@@ -77,7 +48,7 @@
     gap: 24px;
     margin: 0;
     padding-bottom: 24px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .provider-dialog__stat {
@@ -88,7 +59,7 @@
 }
 
 .provider-dialog__stat dt {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .8125rem;
     line-height: 1.5;
 }
@@ -114,59 +85,13 @@
     overflow-wrap: anywhere;
 }
 
-.provider-dialog__section-header ::deep .mud-typography-subtitle1 {
-    font-family: var(--mud-typography-default-family);
-    font-weight: 600;
-}
-
-.provider-dialog__section-header ::deep .mud-secondary-text {
-    color: var(--mud-palette-text-secondary) !important;
-}
-
 .provider-dialog__chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.provider-dialog__chips ::deep .mud-chip {
-    max-width: 100%;
-    height: auto;
-    min-height: 28px;
-    white-space: normal;
-}
-
-.provider-dialog__actions {
-    display: flex;
-    justify-content: flex-end;
-    width: 100%;
-    padding: 16px 24px 20px;
-    border-top: 1px solid var(--mud-palette-lines-default);
-}
-
-@container provider-dialog (max-width: 520px) {
-    .provider-dialog__overview { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-}
-
-@media (max-width: 600px) {
-    .provider-dialog { padding: 0 18px; }
-    .provider-dialog__title { padding: 16px 48px 18px 18px; }
-    .provider-dialog__tab-content { padding: 20px 16px; gap: 20px; }
-    .provider-dialog__actions { padding: 16px 18px; }
-    .provider-dialog ::deep .mud-tab { padding: 12px 10px; }
-}
-
-.provider-dialog,
-.provider-dialog__actions {
-    --state-dialog-primary-ink: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary));
-    --state-dialog-info-ink: color-mix(in srgb, var(--mud-palette-info) 65%, var(--mud-palette-text-primary));
-}
-
-.provider-dialog ::deep .state-provider-tabs [role="tab"][aria-selected="true"]:not(.mud-disabled):not([aria-disabled="true"]),
-.provider-dialog__actions ::deep .state-dialog-primary-text.mud-button-text-primary:not(:disabled):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-.provider-dialog ::deep .state-dialog-info .mud-alert-message {
-    color: var(--state-dialog-info-ink) !important;
+@container provider-dialog (max-width: 35rem) {
+    .provider-dialog__overview { grid-template-columns: minmax(0, 1fr); }
+    .provider-dialog__tab-content { padding: 12px 0; }
 }

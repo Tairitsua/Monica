@@ -2,7 +2,7 @@
 @using Monica.Core.UI.Localization
 @using Monica.Core.UI.UISystemInfo.Models
 @inject IJSRuntime JSRuntime
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<SystemInfoResource> L
 
 @{
@@ -57,43 +57,37 @@
 
                                 @if (link.HasCredentials)
                                 {
-                                    <div class="system-info-link__access">
-                                        <MudMenu AriaLabel="@L["CustomLinks:Actions:ShowAccess"]"
-                                                 AnchorOrigin="Origin.BottomRight"
-                                                 TransformOrigin="Origin.TopRight">
-                                            <ActivatorContent Context="menu">
-                                                <MudButton Variant="Variant.Text"
-                                                           Color="Color.Primary"
-                                                           Size="Size.Small"
-                                                           StartIcon="@MoIcons.Key"
-                                                           OnClick="menu.OpenAsync">
-                                                    @L["CustomLinks:Labels:Access"]
-                                                </MudButton>
-                                            </ActivatorContent>
-                                            <ChildContent>
+                                    <MoPopover @key="link" Menu="true" Context="menu">
+                                        <div @attributes="menu.Root" class="mo-menu system-info-link__access">
+                                            <button @attributes="menu.Trigger" type="button" class="mo-button" data-variant="text"
+                                                    data-tone="primary" data-size="small" aria-label="@L["CustomLinks:Actions:ShowAccess"]">
+                                                <MoIcon Icon="@MoIcons.Key" /> @L["CustomLinks:Labels:Access"]
+                                            </button>
+                                            <div @attributes="menu.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                                                 aria-label="@L["CustomLinks:Labels:Access"]">
                                                 @if (link.HasUserName)
                                                 {
-                                                    <MudMenuItem title="@L["CustomLinks:Labels:UserName"]"
-                                                                 OnClick="@(() => CopyValueAsync(
-                                                        link.UserName!,
-                                                        L["CustomLinks:Messages:CopyUserNameSucceeded"],
-                                                        L["CustomLinks:Messages:CopyUserNameFailed"]))">
+                                                    <button type="button" role="menuitem" tabindex="-1" title="@L["CustomLinks:Labels:UserName"]"
+                                                            @onclick="@(() => CopyValueAsync(
+                                                                link.UserName!,
+                                                                L["CustomLinks:Messages:CopyUserNameSucceeded"],
+                                                                L["CustomLinks:Messages:CopyUserNameFailed"]))">
                                                         @L["CustomLinks:Actions:CopyUserName"]
-                                                    </MudMenuItem>
+                                                    </button>
                                                 }
                                                 @if (link.HasPassword)
                                                 {
-                                                    <MudMenuItem title="@L["CustomLinks:Labels:Password"]"
-                                                                 OnClick="@(() => CopyValueAsync(
-                                                        link.Password!,
-                                                        L["CustomLinks:Messages:CopyPasswordSucceeded"],
-                                                        L["CustomLinks:Messages:CopyPasswordFailed"]))">
+                                                    <button type="button" role="menuitem" tabindex="-1" title="@L["CustomLinks:Labels:Password"]"
+                                                            @onclick="@(() => CopyValueAsync(
+                                                                link.Password!,
+                                                                L["CustomLinks:Messages:CopyPasswordSucceeded"],
+                                                                L["CustomLinks:Messages:CopyPasswordFailed"]))">
                                                         @L["CustomLinks:Actions:CopyPassword"]
-                                                    </MudMenuItem>
+                                                    </button>
                                                 }
-                                            </ChildContent>
-                                        </MudMenu>
-                                    </div>
+                                            </div>
+                                        </div>
+                                    </MoPopover>
                                 }
                             </article>
                         }
@@ -141,7 +135,7 @@
         {
             if (await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", value))
             {
-                Snackbar.Add(successMessage, Severity.Success);
+                Notifications.Publish(successMessage, MoNoticeKind.Success);
                 return;
             }
         }
@@ -154,6 +148,6 @@
             // The localized failure below is sufficient at this explicit browser boundary.
         }
 
-        Snackbar.Add(failureMessage, Severity.Error);
+        Notifications.Publish(failureMessage, MoNoticeKind.Error);
     }
 }

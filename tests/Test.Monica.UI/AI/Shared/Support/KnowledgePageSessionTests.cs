@@ -1,8 +1,7 @@
 using Xunit;
 using AwesomeAssertions;
 using Monica.AI.UI.Shared.Support;
-using MudBlazor;
-using NSubstitute;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Test.Monica.AI.UI.Shared.Support;
 
@@ -65,7 +64,7 @@ public sealed class KnowledgePageSessionTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = false;
-        var session = new KnowledgePageSession(() => "first", Substitute.For<IDialogService>(), async action =>
+        var session = new KnowledgePageSession(() => "first", new MoDialogs(), async action =>
         {
             entered.SetResult();
             await release.Task;
@@ -93,5 +92,5 @@ public sealed class KnowledgePageSessionTests
     }
 
     private static KnowledgePageSession Create(Func<string?> selectedId)
-        => new(selectedId, Substitute.For<IDialogService>(), action => { action(); return Task.CompletedTask; });
+        => new(selectedId, new MoDialogs(), action => { action(); return Task.CompletedTask; });
 }

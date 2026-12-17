@@ -11,11 +11,12 @@
     <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["KnowledgeRetrieval:activeBatchBanner", Collection.Collection.Name, Collection.Indexing, concurrency]">
         <div class="kr-button-row">
             <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                <MudButton Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" StartIcon="@MoIcons.StopCircle" OnClick="@(() => Cancel.InvokeAsync(Collection.Id))">@L["KnowledgeRetrieval:cancelBatch"]</MudButton>
+                <button type="button" class="mo-button" data-tone="warning" data-variant="outlined" data-size="small"
+                        @onclick="@(() => Cancel.InvokeAsync(Collection.Id))"><MoIcon Icon="@MoIcons.StopCircle" />@L["KnowledgeRetrieval:cancelBatch"]</button>
             </MoAuthorize>
             @if (LinkCollection)
             {
-                <MudButton Size="Size.Small" Href="@KnowledgeRetrievalRoutes.Collection(Collection.Id)">@L["KnowledgeRetrieval:openWorkspace"]</MudButton>
+                <a href="@KnowledgeRetrievalRoutes.Collection(Collection.Id)" class="mo-button" data-variant="text" data-size="small">@L["KnowledgeRetrieval:openWorkspace"]</a>
             }
         </div>
     </MoSemanticCallout>

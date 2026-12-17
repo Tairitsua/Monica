@@ -10,7 +10,6 @@ using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.UI.Authorization;
-using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
@@ -49,7 +48,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         _access = access;
         _localizer = localizer;
         _timePresentation = timePresentation;
-        PageSize = Math.Max(1, pageSize);
+        PageSize = Math.Clamp(pageSize, 1, 200);
         PageSizeOptions = [.. new[] { 10, 20, 50, 100, PageSize }.Distinct().Order()];
     }
 
@@ -122,6 +121,16 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                           && _selectedJobIds.Contains(summary.Definition.Id))
         .ToArray();
 
+    internal readonly record struct CatalogSelection(
+        IReadOnlyList<JobOperationalSummary> Page, IReadOnlyList<JobOperationalSummary> Jobs);
+
+    internal CatalogSelection CaptureSelection() => new(Summaries, SelectedRecurringSummaries);
+
+    internal bool IsCurrent(CatalogSelection selection) =>
+        IsAuthorized && !IsDisposed && !IsLoading && !IsMutating && ReferenceEquals(selection.Page, Summaries)
+        && selection.Jobs.Count == _selectedJobIds.Count
+        && selection.Jobs.All(row => _selectedJobIds.Contains(row.Definition.Id));
+
     internal string? SearchText { get; set; }
     internal string? OwnerId { get; set; }
 
@@ -150,8 +159,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     internal int PageSize { get; private set; }
     internal int[] PageSizeOptions { get; }
     internal int TotalCount { get; private set; }
-    internal JobDefinitionSortField SortField { get; private set; } = JobDefinitionSortField.JobName;
-    internal bool SortDescending { get; private set; }
     internal bool HasSelection => _selectedJobIds.Count > 0;
     internal bool HasManualOnlySuppressedSelection =>
         SelectedRecurringSummaries.Any(JobSchedulerUiPresentation.IsManualOnlySuppressed);
@@ -258,19 +265,16 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     }
 
     /// <summary>Loads the exact table request captured at admission; each caller receives its own page.</summary>
-    internal Task<TableData<JobOperationalSummary>> LoadTableAsync(
-        TableState tableState,
+    internal Task<QueryResult<JobOperationalSummary>> LoadTableAsync(
+        SchedulerPage page,
         CancellationToken requestCancellation)
     {
-        ArgumentNullException.ThrowIfNull(tableState);
         JobDefinitionQuery? query = null;
         var version = 0;
         _lifetime.TryApply(() =>
         {
-            PageNumber = tableState.Page + 1;
-            PageSize = Math.Clamp(tableState.PageSize, 1, 200);
-            SortField = ResolveSortField(tableState.SortLabel);
-            SortDescending = tableState.SortDirection == SortDirection.Descending;
+            PageNumber = Math.Max(1, page.Number);
+            PageSize = Math.Clamp(page.Size, 1, 200);
             version = ++_loadVersion;
             query = new JobDefinitionQuery
             {
@@ -279,8 +283,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                 IsPresent = PresentFilter,
                 JobType = SelectedJobType,
                 IsDisabled = SelectedDisabledState,
-                SortField = SortField,
-                SortDescending = SortDescending,
                 PageNumber = PageNumber,
                 PageSize = PageSize
             };
@@ -517,7 +519,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         });
     }
 
-    private async Task<TableData<JobOperationalSummary>> LoadAsync(
+    private async Task<QueryResult<JobOperationalSummary>> LoadAsync(
         JobDefinitionQuery query, string? standing, string? cadence, string sort, int version, CancellationToken cancellationToken)
     {
         await _loadGate.WaitAsync(cancellationToken);
@@ -528,7 +530,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             await NotifyChangedAsync();
             if (!(await EnsureAuthorizedAsync(cancellationToken)).IsAuthorized)
             {
-                return new() { Items = [], TotalItems = 0 };
+                return new([], 0);
             }
             await LoadFacetsAsync(cancellationToken);
             if (FacetsError is not null) throw new InvalidOperationException(FacetsError);
@@ -541,7 +543,10 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                 _ => candidates.OrderBy(row => Array.IndexOf(new[] { "attention", "unknown", "healthy", "ondemand", "paused", "absent" }, StandingOf(row))).ThenByDescending(row => Evidence.GetValueOrDefault(row.Definition.Id)?.FailureStreak ?? 0).ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture)
             };
             var matches = ordered.ToArray();
-            var page = new QueryResult<JobOperationalSummary>(matches.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToList(), matches.Length);
+            var offset = (long)(query.PageNumber - 1) * query.PageSize;
+            var page = new QueryResult<JobOperationalSummary>(
+                offset >= matches.Length ? [] : matches.Skip((int)offset).Take(query.PageSize).ToList(),
+                matches.Length);
             var editable = new HashSet<JobId>();
             foreach (var row in page.Items)
             {
@@ -560,7 +565,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                 Error = null;
                 RetainVisibleSelection();
             });
-            return new() { Items = page.Items, TotalItems = page.TotalCount };
+            return page;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
@@ -573,7 +578,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                 _selectedJobIds.Clear();
                 Error = exception.Message;
             });
-            return new() { Items = [], TotalItems = 0 };
+            return new([], 0);
         }
         finally
         {
@@ -684,11 +689,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     {
         _selectedJobIds.IntersectWith(_editable);
     }
-
-    private static JobDefinitionSortField ResolveSortField(string? sortLabel) =>
-        Enum.TryParse<JobDefinitionSortField>(sortLabel, ignoreCase: false, out var field)
-            ? field
-            : JobDefinitionSortField.JobName;
 
     private async Task<(bool IsAuthorized, string? Error)> EnsureAuthorizedAsync(CancellationToken cancellationToken)
     {

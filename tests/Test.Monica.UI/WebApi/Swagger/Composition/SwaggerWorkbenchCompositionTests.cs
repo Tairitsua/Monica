@@ -9,6 +9,8 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Shell.Support;
+using Monica.UI.Shell.State;
+using Monica.UI.Shared.Services;
 using Monica.WebApi.UI.Pages;
 using Xunit;
 
@@ -28,6 +30,9 @@ public sealed class SwaggerWorkbenchCompositionTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var application = await new Factory(environment, operational, headless).CreateAsync(cancellationToken: ct);
+        using var scope = application.Services.CreateScope();
+        Assert.Null(scope.ServiceProvider.GetService<ShellState>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<MoTimeFormatter>());
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
         var pages = catalog.GetRegisteredPages().Where(page => page.ComponentType == typeof(UISwaggerPage)).ToArray();
         Assert.Equal(2, pages.Length);
@@ -98,8 +103,7 @@ public sealed class SwaggerWorkbenchCompositionTests
                 else if (operational is not null) auth.For(SwaggerPermissions.View).RequirePolicy(operational);
                 if (headless == "deny") auth.ForOperational().Deny();
             });
-            var shell = builder.AddUIShell();
-            if (root) shell.MapRootToHome();
+            if (root) builder.AddUIShell().MapRootToHome();
             builder.AddSwaggerUI(options => options.ChromeMode = chrome);
         }
     }

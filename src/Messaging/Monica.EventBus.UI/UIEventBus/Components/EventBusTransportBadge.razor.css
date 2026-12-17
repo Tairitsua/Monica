@@ -1,6 +1,6 @@
 .eb-tbadge.mo-vl-role--third { --mo-vl-role: var(--mo-color-role-third); }
 .eb-tbadge {
-    --eb-badge-line: color-mix(in srgb, var(--mo-vl-role) 24%, var(--mud-palette-lines-default));
+    --eb-badge-line: color-mix(in srgb, var(--mo-vl-role) 24%, var(--mo-color-border));
     display: inline-flex;
     align-items: stretch;
     max-width: 100%;
@@ -8,7 +8,7 @@
     border: 1px solid var(--eb-badge-line);
     border-radius: 6px;
     overflow: hidden;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     vertical-align: middle;
 }
 .eb-tbadge.is-md { min-height: 28px; }
@@ -18,8 +18,8 @@
     gap: 5px;
     flex: none;
     padding: 1px 8px 1px 6px;
-    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text));
     font-size: 12px;
     font-weight: 600;
     line-height: 1.35;
@@ -38,10 +38,10 @@
     white-space: normal;
 }
 .eb-tbadge.is-md .eb-tbadge-key { padding: 2px 9px; font-size: 12px; }
-.eb-tbadge-key.is-default { flex: none; white-space: nowrap; color: var(--mud-palette-text-secondary); font-family: var(--mo-font-family-body); font-weight: 450; }
-.eb-tbadge-key.is-named { color: var(--mud-palette-text-primary); font-weight: 500; }
+.eb-tbadge-key.is-default { flex: none; white-space: nowrap; color: var(--mo-color-text-muted); font-family: var(--mo-font-family-body); font-weight: 450; }
+.eb-tbadge-key.is-named { color: var(--mo-color-text); font-weight: 500; }
 .eb-tbadge-key.is-special-key {
-    background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-warning) 66%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-warning) 9%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-warning) 66%, var(--mo-color-text));
     font-weight: 600;
 }

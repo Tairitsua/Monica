@@ -9,7 +9,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -47,7 +46,7 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
         module.Require<ModuleDiffHighlight>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ConfigurationUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
             static option => option.ConfigureNavigation(RegisterNavigation));
     }
 

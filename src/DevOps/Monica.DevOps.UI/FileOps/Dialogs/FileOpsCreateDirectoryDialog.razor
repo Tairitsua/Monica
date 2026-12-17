@@ -1,18 +1,33 @@
 @using Monica.DevOps.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<FileOpsUIResource> L
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px">
-    <TitleContent><MoDialogHeading Text="@L["CreateDirectoryDialog:Title"]" /></TitleContent>
-    <DialogContent><div class="decision-content">
-        <p>@L["CreateDirectoryDialog:CurrentPath"]</p><code>@ParentPath</code>
-        <MudTextField T="string" Label="@L["CreateDirectoryDialog:DirectoryName"]" HelperText="@L["CreateDirectoryDialog:DirectoryNameHelper"]" Value="@_name" ValueChanged="@((string value) => _name = value)" Variant="Variant.Outlined" Immediate="true" Error="@(_name.Length > 0 && !Valid)" ErrorText="@L["CreateDirectoryDialog:InvalidName"]" />
-    </div></DialogContent>
-    <DialogActions><div class="decision-actions"><MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton><MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Valid)" OnClick="@(() => Dialog.Close(DialogResult.Ok(_name.Trim())))">@L["CreateDirectoryDialog:Confirm"]</MudButton></div></DialogActions>
-</MudDialog>
+<MoDialog Title="@L["CreateDirectoryDialog:Title"]" FocusSelector="input">
+    <ChildContent>
+        <div class="decision-content">
+            <p>@L["CreateDirectoryDialog:CurrentPath"]</p><code>@ParentPath</code>
+            <label class="mo-field">
+                <span>@L["CreateDirectoryDialog:DirectoryName"]</span>
+                <input class="mo-input" type="text" @bind="_name" @bind:event="oninput"
+                       aria-invalid="@(Invalid ? "true" : null)" aria-describedby="@_hintId" />
+            </label>
+            <small id="@_hintId" role="@(Invalid ? "alert" : null)">
+                @L[Invalid ? "CreateDirectoryDialog:InvalidName" : "CreateDirectoryDialog:DirectoryNameHelper"]
+            </small>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" data-cancel @onclick="Dialog.Cancel">@L["Common:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                disabled="@(!Valid)" @onclick="Confirm">@L["CreateDirectoryDialog:Confirm"]</button>
+    </FooterContent>
+</MoDialog>
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>The immutable accepted parent captured before native dialog admission.</summary>
     [Parameter] public string ParentPath { get; set; } = "";
+    private readonly string _hintId = $"directory-{Guid.NewGuid():N}";
     private string _name = "";
+    private bool Invalid => _name.Length > 0 && !Valid;
+    private void Confirm() { if (Valid) Dialog.Accept(_name.Trim()); }
     private bool Valid => !string.IsNullOrWhiteSpace(_name) && !_name.Contains('/') && !_name.Contains('\\') && _name.Trim() is not ("." or "..");
 }

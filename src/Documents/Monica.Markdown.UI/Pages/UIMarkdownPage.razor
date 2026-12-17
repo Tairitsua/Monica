@@ -8,6 +8,10 @@
 @inject MoTimeFormatter UiTime
 
 <PageTitle>@L["Pages:MarkdownDocuments:Title"]</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@LayoutModulePath"></script>
+}
 <div class="doc-frame mo-workbench-container">
     <div class="doc-page mo-page-shell mo-page-shell--full-width" @ref="_viewerRoot">
         <MoPageMasthead Title="@L["Pages:MarkdownDocuments:Title"]" Icon="@MoIcons.Book"
@@ -38,11 +42,11 @@
                         <b>—</b>
                     }
                 </div>
-                <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" Ripple="false"
-                           StartIcon="@MoIcons.Refresh" Disabled="@(PageState.IsRescanning || PageState.IsLoading)"
-                           OnClick="PageState.RescanAsync">
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                        disabled="@(PageState.IsRescanning || PageState.IsLoading)" @onclick="PageState.RescanAsync">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
                     @(PageState.IsRescanning ? L["MarkdownViewer:Workbench:Rescanning"] : L["MarkdownViewer:Workbench:Rescan"])
-                </MudButton>
+                </button>
             </Actions>
         </MoPageMasthead>
 
@@ -59,7 +63,7 @@
                 <MoContentState Loading="PageState.IsLoading">
                     @if (PageState.IsLoading)
                     {
-                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                        <span class="mo-spinner" aria-hidden="true"></span>
                         <h2>@L["MarkdownViewer:States:LoadingDocuments"]</h2>
                     }
                     else if (PageState.CatalogError is not null)
@@ -67,18 +71,22 @@
                         <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
                         <h2>@L["MarkdownViewer:States:CatalogFailed"]</h2>
                         <p>@L["MarkdownViewer:Workbench:CatalogFailureHelp"]</p>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" Ripple="false"
-                                   StartIcon="@MoIcons.Refresh" OnClick="PageState.RescanAsync" Disabled="PageState.IsRescanning">
+                        <button type="button" class="mo-button" data-variant="filled" data-tone="primary"
+                                @onclick="PageState.RescanAsync" disabled="@PageState.IsRescanning">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
                             @L["MarkdownViewer:Workbench:Retry"]
-                        </MudButton>
+                        </button>
                     }
                     else
                     {
                         <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FolderOff" Size="18px" /></span>
                         <h2>@L["MarkdownViewer:States:NoKnowledgeBasesRegistered"]</h2>
                         <p>@L["MarkdownViewer:States:NoLibrariesDescription"]</p>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" StartIcon="@MoIcons.Refresh"
-                                   OnClick="PageState.RescanAsync" Disabled="PageState.IsRescanning">@L["MarkdownViewer:Workbench:Rescan"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined"
+                                @onclick="PageState.RescanAsync" disabled="@PageState.IsRescanning">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
+                            @L["MarkdownViewer:Workbench:Rescan"]
+                        </button>
                     }
                 </MoContentState>
             </section>
@@ -147,23 +155,27 @@
                 }
                 @if (PageState.IsSidebarTemporary && PageState.ShowSidebar)
                 {
-                    <MudDrawer Open="true" OpenChanged="PageState.SetSidebarOpen" Variant="DrawerVariant.Temporary"
-                               Width="min(330px, 88vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
-                               aria-modal="true" data-markdown-drawer="tree" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
-                        <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@LibraryContent</MudFocusTrap></div>
-                    </MudDrawer>
+                    <MoModal Context="modal" DismissRequested="() => PageState.SetSidebarOpen(false)"
+                             FocusSelector="input:not([disabled])">
+                        <dialog @attributes="modal.Dialog" closedby="none" class="doc-temporary-pane"
+                                data-markdown-drawer="tree" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
+                            @LibraryContent
+                        </dialog>
+                    </MoModal>
                 }
                 @if (!PageState.IsAtlas && PageState.IsOutlineTemporary && PageState.ShowTableOfContents)
                 {
-                    <MudDrawer Open="true" OpenChanged="PageState.SetOutlineOpen" Anchor="Anchor.Right" Variant="DrawerVariant.Temporary"
-                               Width="min(330px, 88vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
-                               aria-modal="true" data-markdown-drawer="outline" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
-                        <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@OutlineContent</MudFocusTrap></div>
-                    </MudDrawer>
+                    <MoModal Context="modal" DismissRequested="() => PageState.SetOutlineOpen(false)"
+                             FocusSelector="[data-markdown-close-pane]">
+                        <dialog @attributes="modal.Dialog" closedby="none" class="doc-temporary-pane"
+                                data-markdown-drawer="outline" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
+                            @OutlineContent
+                        </dialog>
+                    </MoModal>
                 }
             </div>
         }
-        <span class="mud-sr-only" role="status" data-markdown-copy-feedback></span>
+        <span class="doc-copy-feedback" role="status" data-markdown-copy-feedback></span>
     </div>
 </div>
 

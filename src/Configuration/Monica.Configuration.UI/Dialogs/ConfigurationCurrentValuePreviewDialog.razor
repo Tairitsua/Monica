@@ -2,37 +2,35 @@
 @using Monica.UI.Shared.Components.Json
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-current-value-dialog" Style="width:min(900px,95vw)">
+<MoDialog Class="configuration-current-value-dialog" Width="900px">
     <TitleContent><MoDialogHeading Text="@L["State:Actions:PreviewValue"]" /></TitleContent>
-    <DialogContent>
-        <MudStack Spacing="2">
+    <ChildContent>
+        <div class="mo-stack mo-gap-2">
             <div><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
             @if (ConfigurationNodes.ContainsSensitiveValue(Schema))
             {
                 <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)"
-                               OnClick="() => _reveal = !_reveal">@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="() => _reveal = !_reveal"><MoIcon Icon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)" />@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</button>
                 </MoAuthorize>
             }
-            <MudText Typo="Typo.subtitle2">@L["State:Target:CurrentEffective"]</MudText>
+            <p class="mo-text mo-subtitle2">@L["State:Target:CurrentEffective"]</p>
             <MoJson Value="@DisplayEffective" ReadOnly="true" MaxHeight="240px" />
-            <MudText Typo="Typo.subtitle2">@L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey</MudText>
+            <p class="mo-text mo-subtitle2">@L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey</p>
             <ConfigurationJsonDiff OriginText="@Pair.OriginText" NewText="@Pair.TargetText"
                                    OriginalLabel="@L["Console:Diff:Before"]" UpdatedLabel="@L["Console:Diff:After"]" MaxBodyHeight="300px" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.Closed))">@L["Common:Actions:Close"]</MudButton>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Accept(ConfigurationCurrentValuePreviewResult.Closed)">@L["Common:Actions:Close"]</button>
         @if (AllowJsonEdit)
         {
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.EditJson))">@L["Common:Actions:EditJson"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="() => Dialog.Accept(ConfigurationCurrentValuePreviewResult.EditJson)">@L["Common:Actions:EditJson"]</button>
         }
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }

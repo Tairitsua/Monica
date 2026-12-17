@@ -2,7 +2,9 @@
 
 The scoped `KafkaConsoleFacade`, HTTP routes and console require `Kafka.View` for sensitive cluster, consumer and message reads. Grant `Kafka.Probe` to test a configured broker from the host. `Kafka.Manage` controls cluster edits, topic creation and deletion, partition and retention changes, and clearing topic data. These permissions apply to the console independently of application producers and consumers.
 
-Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host with the Monica shell to inspect clusters, topics, consumer groups, and offset performance under `/eventbus-kafka`.
+Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host to inspect clusters, topics, consumer groups, and offset performance on the Console surface under `/eventbus-kafka`. Shared Shell navigation is optional.
+
+Topic creation accepts positive whole numbers for partition count, replication factor and retention in milliseconds. Leave retention empty to use the broker default. When editing an existing cluster, leaving its redacted SASL password empty preserves the stored secret.
 
 ## Configure clusters and storage
 
@@ -27,6 +29,8 @@ Use `Monica.EventBus.Kafka` and `AddKafkaManagement()` for the management backen
 Use topic inventory, consumer-group lag and write-rate samples for drift audits and manual retirement; see `$monica-application-deployment` (`references/05-kafka-topic-delivery.md`) for declarative creation and retirement.
 
 The overview distinguishes native EventBus, local Kafka DataChannels, both transports, management only and no configuration. Cluster and group provenance comes from live registrations on this host. A DataChannel can set `KafkaOptions.ClusterId` for an explicit management identity. Otherwise the console requires a unique full bootstrap endpoint set and security protocol match. Identical group names in different clusters are independent.
+
+A workspace link can combine the selected `cluster` with a search term and filters. For example, `/eventbus-kafka/workspaces/topics?cluster=orders&q=invoice&scope=application&sort=name` lists matching application topics. Clearing filters preserves the cluster.
 
 The consumer-group table shows current members and the partitions observed by the latest offset sample, including unassigned partitions. The inspector reports assigned partitions separately. For a group owned by the local Kafka EventBus runtime, the inspector offers **View EventBus subscriptions** when this host registers `AddEventBusUI()` and its page-access policy admits `/event-bus-monitor/subscriptions`.
 

@@ -31,7 +31,7 @@
         <div class="tm-transcript-state">
             <MoContentState Class="tm-empty-transcript" Compact="true">
                 <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
-                <h3>@L["States:NoOutput"]</h3>
+                <h2>@L["States:NoOutput"]</h2>
                 <p>@L["States:EmptyPrompt"]</p>
                 <div class="tm-empty-examples">
                     @foreach (var example in Examples)
@@ -50,9 +50,10 @@
         <div class="tm-transcript-state">
             <MoContentState Class="tm-empty-transcript" Compact="true">
                 <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.SearchOff" Size="16px" /></span>
-                <h3>@L["States:NoMatch"]</h3>
+                <h2>@L["States:NoMatch"]</h2>
                 <p>@L["States:NoMatchDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FilterOff" OnClick="ResetFilters">@L["Actions:ResetFilters"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="ResetFilters"><MoIcon Icon="@MoIcons.FilterOff" />@L["Actions:ResetFilters"]</button>
             </MoContentState>
         </div>
     }
@@ -152,6 +153,10 @@
     public async ValueTask DisposeAsync()
     {
         _retired = true;
-        if (_interop is not null) await _interop.DisposeAsync();
+        if (_interop is null) return;
+        // The session reports cancellation to its callers. The renderer can no longer report it after teardown.
+        try { await _interop.DisposeAsync(); }
+        catch (OperationCanceledException) { }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(error => error is OperationCanceledException)) { }
     }
 }

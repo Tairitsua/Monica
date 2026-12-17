@@ -5,8 +5,8 @@
 @using Microsoft.Extensions.Localization
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
-    <DialogContent>
+<MoDialog FocusSelector="[data-ai-reject]">
+    <ChildContent>
         <div class="approval-content">
             <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Chat:Approval:PendingTitle"]">
                 @L["Chat:Approval:Warning"]
@@ -18,23 +18,23 @@
             </dl>
             <div class="approval-arguments"><strong>@L["Chat:Approval:Arguments"]</strong><MoJson Value="@Request.Arguments" AllowPlainText="true" /></div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Error" Variant="Variant.Text" OnClick="Reject">
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-tone="error" data-variant="text" @onclick="Reject" data-ai-reject>
             @L["Chat:Approval:Reject"]
-        </MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary" Variant="Variant.Filled" OnClick="Approve">
+        </button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="Approve">
             @L["Chat:Approval:Approve"]
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+        </button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public required ChatApprovalRequestEvent Request { get; set; }
-    private void Approve() => Dialog.Close(DialogResult.Ok(true));
+    private void Approve() => Dialog.Accept(true);
 
-    private void Reject() => Dialog.Close(DialogResult.Ok(false));
+    private void Reject() => Dialog.Accept(false);
 }

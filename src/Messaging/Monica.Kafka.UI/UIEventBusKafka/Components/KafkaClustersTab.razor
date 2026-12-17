@@ -26,7 +26,7 @@
     <section class="mo-vl-panel"><MoContentState>
         <MoIcon Icon="@MoIcons.Server" Size="22px" /><h2>@L["Replica:ClusterState:none"]</h2><p>@L["Replica:ClusterGate:none"]</p>
         <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="OnCreate">@L["Replica:NewCluster"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@Busy" @onclick="OnCreate"><MoIcon Icon="@MoIcons.Add" />@L["Replica:NewCluster"]</button>
         </MoAuthorize>
     </MoContentState></section>
 }
@@ -52,8 +52,7 @@ else
                 }
                 else
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Cable" Size="Size.Small" Disabled="@(Busy || batch.Length == 0)"
-                               OnClick="@(() => OnBatch.InvokeAsync(batch))">@L[batchKey, batch.Length]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(Busy || batch.Length == 0)" @onclick="@(() => OnBatch.InvokeAsync(batch))"><MoIcon Icon="@MoIcons.Cable" />@L[batchKey, batch.Length]</button>
                 }
             </MoAuthorize>
         </header>
@@ -61,16 +60,16 @@ else
             <div class="kf-toolbar">
                 <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ReachabilityFilter"]">
                     <MoFilterChip Class="mo-vl-chip--tier" Label="@L["Replica:All"]" Role="MoVisualRole.Primary" Count="@exact.Count(c => owner.Length == 0 || OwnerKey(c.Ownership) == owner)"
-                                  Pill="true" Selected="@(status.Length == 0)" SelectedChanged='() => Set("status", null)' />
+                                  Pill="true" Selected="@(status.Length == 0)" data-mo-query-key="status" data-mo-replace />
                     @foreach (var choice in new[] { "reachable", "failed", "untested", "unavailable" })
                     {
                         if (choice == "unavailable" && !list.Any(c => ClusterStatus(c) == choice)) continue;
                         <MoFilterChip Class="mo-vl-chip--tier" Label="@L[$"Replica:ClusterState:{choice}"]" Role="@ClusterRole(choice)" ShowDot="true" Pill="true"
                                       Count="@exact.Count(c => ClusterStatus(c) == choice && (owner.Length == 0 || OwnerKey(c.Ownership) == owner))"
-                                      Selected="@(status == choice)" SelectedChanged='() => Toggle("status", choice)' />
+                                      Selected="@(status == choice)" data-mo-query-key="status" value="@choice" data-mo-toggle data-mo-replace />
                     }
                 </div>
-                <KafkaSearch Label="@L["Replica:SearchClusters"]" Value="@q" ValueChanged='value => Set("q", value)' />
+                <MoQuerySearch Label="@L["Replica:SearchClusters"]" Query="@q" ClearLabel="@L["Replica:ClearSearch"]" />
             </div>
             <div class="kf-source-rail mo-vl-chips" role="group" aria-label="@L["Replica:ConfigurationSource"]">
                 <span class="kf-muted">@L["Replica:ConfigurationSource"]</span>
@@ -78,12 +77,12 @@ else
                 {
                     var key = OwnerKey(source);
                     <MoFilterChip Class="mo-vl-chip--tier" Label="@L[$"Replica:Ownership:{source}"]" Role="@OwnershipRole(source)" ShowDot="true" Pill="true"
-                                  Selected="@(owner == key)" SelectedChanged='() => Toggle("owner", key)'
+                                  Selected="@(owner == key)" data-mo-query-key="owner" value="@key" data-mo-toggle data-mo-replace
                                   Count="@exact.Count(c => c.Ownership == source && (status.Length == 0 || ClusterStatus(c) == status))" />
                 }
                 @if (q.Length + status.Length + owner.Length > 0)
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "status", "owner")'>@L["Replica:ClearFilters"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" data-mo-reset-keys="q status owner" data-mo-replace>@L["Replica:ClearFilters"]</button>
                 }
             </div>
             @if (overrides != 0)
@@ -149,18 +148,14 @@ else
                                     <div class="kf-row-actions">
                                         @if (!selected)
                                         {
-                                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnSelect.InvokeAsync(cluster))">@L["Replica:UseCluster"]</MudButton>
+                                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@Busy" @onclick="@(() => OnSelect.InvokeAsync(cluster))">@L["Replica:UseCluster"]</button>
                                         }
                                         <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
-                                            <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
-                                                           Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => OnTest.InvokeAsync(cluster))" />
+                                            <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-size="small" disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)" @onclick="@(() => OnTest.InvokeAsync(cluster))" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"><MoIcon Icon="@MoIcons.Cable" /></button>
                                         </MoAuthorize>
                                         <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                                            <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" title="@L[locked ? "Replica:RuntimeLocked" : "Common:Actions:Edit"]" aria-label="@L["Common:Actions:Edit"]"
-                                                           Disabled="@(Busy || locked)" OnClick="@(() => OnEdit.InvokeAsync(cluster))" />
-                                            <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error"
-                                                           title="@L[locked ? "Replica:RuntimeLocked" : cluster.Ownership == KafkaClusterOwnership.ModuleConfig ? "Replica:HostDefinition" : "Common:Actions:Delete"]"
-                                                           aria-label="@L["Common:Actions:Delete"]" Disabled="@(Busy || cluster.Ownership != KafkaClusterOwnership.ConsoleManaged)" OnClick="@(() => OnDelete.InvokeAsync(cluster))" />
+                                            <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-size="small" disabled="@(Busy || locked)" @onclick="@(() => OnEdit.InvokeAsync(cluster))" title="@L[locked ? "Replica:RuntimeLocked" : "Common:Actions:Edit"]" aria-label="@L["Common:Actions:Edit"]"><MoIcon Icon="@MoIcons.Edit" /></button>
+                                            <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-tone="error" data-size="small" disabled="@(Busy || cluster.Ownership != KafkaClusterOwnership.ConsoleManaged)" @onclick="@(() => OnDelete.InvokeAsync(cluster))" title="@L[locked ? "Replica:RuntimeLocked" : cluster.Ownership == KafkaClusterOwnership.ModuleConfig ? "Replica:HostDefinition" : "Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                                         </MoAuthorize>
                                     </div>
                                 </td>

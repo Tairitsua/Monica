@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
 using Monica.Markdown.UI.Localization;
 using Monica.Markdown.UI.UIMarkdown.Models;
@@ -14,13 +13,14 @@ public partial class UIMarkdownPage : IAsyncDisposable
     public const string PAGE_URL = MarkdownViewerLocation.PAGE_URL;
     [Inject] private MarkdownViewerPageStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<MarkdownResource> L { get; set; } = null!;
+    private string LayoutModulePath => $"./{Assets["_content/Monica.Markdown.UI/js/markdown-layout.js"]}";
     private ElementReference _viewerRoot;
     private MarkdownViewerPageState PageState { get; set; } = null!;
     private int _disposeRequested;
     private string WorkspaceClass => $"doc-workspace{(PageState.ShowSidebar && !PageState.IsSidebarTemporary ? " has-library" : "")}{(PageState.ShowTableOfContents && !PageState.IsOutlineTemporary ? " has-outline" : "")}";
-    protected override void OnInitialized() => PageState = PageStateFactory.Create(RequestRenderAsync, action => InvokeAsync(action));
+    protected override void OnInitialized() => PageState = PageStateFactory.Create(RequestRenderAsync);
     protected override Task OnInitializedAsync() => PageState.InitializeAsync();
-    protected override Task OnAfterRenderAsync(bool firstRender) => PageState.HandleAfterRenderAsync(_viewerRoot, firstRender);
+    protected override Task OnAfterRenderAsync(bool firstRender) => PageState.HandleAfterRenderAsync(_viewerRoot, LayoutModulePath);
     /// <summary>Retires the visit and drains its owned asynchronous state and interop.</summary>
     public async ValueTask DisposeAsync()
     {
@@ -28,10 +28,4 @@ public partial class UIMarkdownPage : IAsyncDisposable
         await PageState.DisposeAsync();
     }
     private Task RequestRenderAsync() => Volatile.Read(ref _disposeRequested) != 0 ? Task.CompletedTask : InvokeAsync(StateHasChanged);
-    private void HandlePaneKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key != "Escape") { return; }
-        if (PageState.IsSidebarTemporary) { PageState.SetSidebarOpen(false); }
-        if (PageState.IsOutlineTemporary) { PageState.SetOutlineOpen(false); }
-    }
 }

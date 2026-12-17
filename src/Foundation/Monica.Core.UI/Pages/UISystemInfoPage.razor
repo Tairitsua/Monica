@@ -13,12 +13,12 @@
 @using Monica.Core.UI.UISystemInfo.Components
 @using Monica.Core.UI.UISystemInfo.Dialogs
 @using Monica.Core.UI.UISystemInfo.State
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject PageAccessEvaluator PageAccess
 @inject IPageCatalog Pages
 @inject ILocalizationCatalog Localization
 @inject SystemInfoPageSessionFactory SessionFactory
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IOptions<ModuleSystemInfoUIOption> SystemInfoUIOptions
 @inject IServiceProvider Services
 @inject IStringLocalizer<SystemInfoResource> L
@@ -97,6 +97,7 @@
     private string? _roleHealthUrl;
     private IReadOnlyList<NavigationItem> _shortcuts = [];
     private SystemInfoPageSession? _session;
+    private MoDialogSession? _restartConfirmation;
     private int _disposed;
 
     protected override async Task OnInitializedAsync()
@@ -132,7 +133,7 @@
         {
             if (session.RefreshError is { Length: > 0 } error)
             {
-                Snackbar.Add(L["Page:Messages:RefreshFailed", error], Severity.Error);
+                Notifications.Publish(L["Page:Messages:RefreshFailed", error], MoNoticeKind.Error);
             }
 
             return;
@@ -140,7 +141,7 @@
 
         await UpdateLinksAsync(session);
         if (!OwnsSession(session)) return;
-        Snackbar.Add(L["Page:Messages:RefreshSucceeded"], Severity.Success);
+        Notifications.Publish(L["Page:Messages:RefreshSucceeded"], MoNoticeKind.Success);
     }
 
     private async Task UpdateLinksAsync(SystemInfoPageSession session)
@@ -164,48 +165,36 @@
     private async Task RequestSelfRestartAsync()
     {
         var session = _session;
-        if (IsDisposed || session is null || session.RestartRequested)
+        if (IsDisposed || session is null || session.RestartRequested || _restartConfirmation is not null)
         {
             return;
         }
 
-        var parameters = new DialogParameters<SystemInfoRestartConfirmDialog>
-        {
-            { dialog => dialog.DelaySeconds, Math.Max(0d, SystemInfoUIOptions.Value.SelfRestartDelay.TotalSeconds) },
-            { dialog => dialog.Deployment, session.Snapshot?.ApplicationModel }
-        };
-        var dialog = await DialogService.ShowAsync<SystemInfoRestartConfirmDialog>(
+        _restartConfirmation = Dialogs.Open<SystemInfoRestartConfirmDialog>(
             L["Page:Dialogs:Restart:Title"],
-            parameters,
-            new DialogOptions
+            new Dictionary<string, object?>
             {
-                CloseOnEscapeKey = true,
-                MaxWidth = MaxWidth.Small,
-                FullWidth = true
-            });
+                [nameof(SystemInfoRestartConfirmDialog.DelaySeconds)] = Math.Max(0d, SystemInfoUIOptions.Value.SelfRestartDelay.TotalSeconds),
+                [nameof(SystemInfoRestartConfirmDialog.Deployment)] = session.Snapshot?.ApplicationModel
+            },
+            new MoDialogOptions { Width = "30rem" });
 
-        if (!OwnsSession(session))
-        {
-            return;
-        }
-
-        var dialogResult = await dialog.Result;
-        if (!OwnsSession(session) || dialogResult is not { Canceled: false })
-        {
-            return;
-        }
+        var decision = await _restartConfirmation.Completion;
+        _restartConfirmation = null;
+        if (!decision.Accepted || !OwnsSession(session)) return;
 
         var result = await session.RequestSelfRestartAsync();
+        if (!OwnsSession(session)) return;
         var error = result;
         if (result.IsFailure())
         {
-            Snackbar.Add(L["Page:Messages:RestartFailed", error.Message ?? string.Empty], Severity.Error);
+            Notifications.Publish(L["Page:Messages:RestartFailed", error.Message ?? string.Empty], MoNoticeKind.Error);
             return;
         }
 
-        Snackbar.Add(
+        Notifications.Publish(
             result.Message ?? L["Page:Messages:RestartRequestedFallback"].Value,
-            Severity.Warning);
+            MoNoticeKind.Warning);
     }
 
     public async ValueTask DisposeAsync()
@@ -217,6 +206,7 @@
 
         var session = _session;
         _session = null;
+        _restartConfirmation?.Cancel();
         if (session is not null)
         {
             session.Changed -= HandleSessionChanged;

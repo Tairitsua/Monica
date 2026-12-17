@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Configuration;
+using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -186,16 +187,19 @@ public sealed class SystemInfoFacadeTests
     {
         var builder = Host.CreateApplicationBuilder();
 
-        if (startup is null)
+        static void Configure(IMonicaBuilder monica)
         {
-            builder.AddMonica(static monica =>
-                monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault()));
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.ConfigureApplication(options =>
+            {
+                options.AppName = "Flight Service";
+                options.AppId = "DEV-SERVICE-FLIGHT-API";
+                options.AppVersion = "v1.0.3";
+            });
         }
-        else
-        {
-            builder.AddMonica(startup, static monica =>
-                monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault()));
-        }
+
+        if (startup is null) builder.AddMonica(Configure);
+        else builder.AddMonica(startup, Configure);
 
         var host = builder.Build();
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -206,14 +210,8 @@ public sealed class SystemInfoFacadeTests
         TestPermissions.AllowAll(),
         new SystemInfoSnapshotProvider(server ?? new TestServer(),
         host.Services.GetRequiredService<MonicaApplication>(),
-        Options.Create(new ModuleShellUIOption
-        {
-            AppName = "Flight Service",
-            AppId = "DEV-SERVICE-FLIGHT-API",
-            AppVersion = "v1.0.3"
-        }),
         new global::Monica.UI.Shared.Services.MoTimeFormatter(
-            Options.Create(new ModuleShellUIOption()), Options.Create(new ModuleClockOption())),
+            Options.Create(new ModuleUIConsoleOption()), Options.Create(new ModuleClockOption())),
         host.Services.GetRequiredService<IHostEnvironment>()),
         new SystemInfoRestartCoordinator(host.Services.GetRequiredService<IHostApplicationLifetime>(),
             Options.Create(new ModuleSystemInfoUIOption()), NullLogger<SystemInfoRestartCoordinator>.Instance),

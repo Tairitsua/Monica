@@ -1,0 +1,73 @@
+@inject IStringLocalizer<SharedResource> L
+
+@if (Total > 0 && (ShowSinglePage || Pages > 1))
+{
+    <nav class="mo-compact-pager" aria-label="@(Label ?? L["Pager:Navigation"].Value)">
+        <span class="mo-pager-range" role="status">@L["Pager:Range", (Page - 1L) * PageSize + 1, Math.Min((long)Page * PageSize, Total), Total]</span>
+        @if (PageSizeContent is not null || ShowPageNavigation)
+        {
+            <div class="mo-pager-controls">
+                @PageSizeContent
+                @if (ShowPageNavigation)
+                {
+                    @if (ShowBoundaryButtons)
+                    {
+                        <button type="button" aria-label="@L["Pager:First"]" title="@L["Pager:First"]"
+                                aria-disabled="@(Page <= 1 ? "true" : null)" tabindex="@(Page <= 1 ? "-1" : null)"
+                                @onclick="() => RequestPageAsync(1)">
+                            <MoIcon Icon="@MoIcons.FirstPage" Size="15px" />
+                        </button>
+                    }
+                    <button type="button" aria-label="@L["Pager:Previous"]" title="@L["Pager:Previous"]"
+                            aria-disabled="@(Page <= 1 ? "true" : null)" tabindex="@(Page <= 1 ? "-1" : null)"
+                            @onclick="() => RequestPageAsync(Page - 1)">
+                        <MoIcon Icon="@MoIcons.ChevronLeft" Size="15px" />
+                    </button>
+                    <span>@L["Pager:Position", Page, Pages]</span>
+                    <button type="button" aria-label="@L["Pager:Next"]" title="@L["Pager:Next"]"
+                            aria-disabled="@(Page >= Pages ? "true" : null)" tabindex="@(Page >= Pages ? "-1" : null)"
+                            @onclick="() => RequestPageAsync(Page + 1)">
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
+                    </button>
+                    @if (ShowBoundaryButtons)
+                    {
+                        <button type="button" aria-label="@L["Pager:Last"]" title="@L["Pager:Last"]"
+                                aria-disabled="@(Page >= Pages ? "true" : null)" tabindex="@(Page >= Pages ? "-1" : null)"
+                                @onclick="() => RequestPageAsync(Pages)">
+                            <MoIcon Icon="@MoIcons.LastPage" Size="15px" />
+                        </button>
+                    }
+                }
+            </div>
+        }
+    </nav>
+}
+
+@code {
+    /// <summary>Accessible navigation label for distinguishing multiple pagers. Defaults to the localized page navigation label.</summary>
+    [Parameter] public string? Label { get; set; }
+    /// <summary>Current one-based page, bounded by the caller whenever the results change.</summary>
+    [Parameter, EditorRequired] public int Page { get; set; }
+    /// <summary>Positive number of records on a full page.</summary>
+    [Parameter, EditorRequired] public int PageSize { get; set; }
+    /// <summary>Total filtered result count. Empty results have no pager.</summary>
+    [Parameter, EditorRequired] public int Total { get; set; }
+    /// <summary>Show the range and disabled controls for a single page. Defaults to false.</summary>
+    [Parameter] public bool ShowSinglePage { get; set; }
+    /// <summary>When showing a single page, include its disabled navigation controls. Defaults to true.</summary>
+    [Parameter] public bool ShowSinglePageControls { get; set; } = true;
+    /// <summary>Show first and last page buttons next to previous and next. Defaults to false.</summary>
+    [Parameter] public bool ShowBoundaryButtons { get; set; }
+    /// <summary>Optional page-size selector. The caller updates the size and bounds the page.</summary>
+    [Parameter] public RenderFragment? PageSizeContent { get; set; }
+
+    /// <summary>Requests a one-based page. Callers own navigation and selection.</summary>
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+
+    private Task RequestPageAsync(int requested) => requested != Page && requested >= 1 && requested <= Pages
+        ? PageChanged.InvokeAsync(requested)
+        : Task.CompletedTask;
+
+    private bool ShowPageNavigation => Pages > 1 || ShowSinglePageControls;
+    private int Pages => 1 + (Total - 1) / PageSize;
+}

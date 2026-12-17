@@ -8,7 +8,6 @@ using Monica.Kafka.UI.Pages;
 using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -44,7 +43,7 @@ public sealed class ModuleEventBusKafkaUI : MonicaModule<ModuleEventBusKafkaUIOp
         module.Require<ModuleKafkaManagement>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<EventBusKafkaResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<EventBusKafkaResource>(

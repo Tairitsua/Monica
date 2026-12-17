@@ -7,7 +7,6 @@ using Monica.DataChannel.UI.Pages;
 using Monica.DataChannel.UI.UIDataChannel.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -25,7 +24,7 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
         module.Require<ModuleStackTraceUI>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<DataChannelResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<DataChannelResource>(

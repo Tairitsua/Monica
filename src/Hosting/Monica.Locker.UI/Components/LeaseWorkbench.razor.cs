@@ -4,6 +4,9 @@ using Monica.Core.Results;
 using Monica.Locker.Leases;
 using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
+using Monica.UI.Primitives;
+using Monica.UI.Shared.Services;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Locker.UI.Components;
 
@@ -20,15 +23,19 @@ public partial class LeaseWorkbench
     [Parameter] public string? Section { get; set; }
     [Parameter] public string? Provider { get; set; }
     [Parameter] public string? RefreshInterval { get; set; }
+    private const string SchedulerRoute = "job-scheduler/runtime";
+    private bool _canOpenScheduler;
+    private MoQueryNavigation _locations = null!;
     private LeaseProbe? _probe;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly List<Task> _operations = [];
-    private Task? _loop, _setup, _retirement;
+    private Task? _loop, _retirement;
     private ElementReference _root;
-    private IJSObjectReference? _module, _visibility;
+    private string WorkbenchScript => Assets["_content/Monica.Locker.UI/lease-workbench.js"];
+    private MoElementModule? _module;
     private DotNetObjectReference<LeaseWorkbench>? _callback;
     private bool _busy, _accessChecked, _retired, _visible = true;
     private (string?, string?) _selection;
@@ -36,12 +43,15 @@ public partial class LeaseWorkbench
 
     protected override Task OnInitializedAsync() => TrackAsync(async token =>
     {
+        _locations = new(Navigation);
         await State.RefreshAsync(token);
+        _canOpenScheduler = !State.AccessDenied && await PageAccess.IsAuthorizedAsync(SchedulerRoute, token);
         _accessChecked = true;
     });
 
     protected override Task OnParametersSetAsync()
     {
+        if (!_locations.Observe(Navigation.Uri)) return Task.CompletedTask;
         if (int.TryParse(RefreshInterval, out var seconds) && LeaseWorkbenchState.RefreshIntervals.Contains(seconds)
             && State.RefreshSeconds != seconds)
         {
@@ -61,23 +71,13 @@ public partial class LeaseWorkbench
         });
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return _setup = InitializeVisibilityAsync();
-        return Task.CompletedTask;
-    }
-
-    private async Task InitializeVisibilityAsync()
-    {
-        try
-        {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Locker.UI/lease-workbench.js");
-            if (_retired) return;
-            _callback = DotNetObjectReference.Create(this);
-            _visibility = await _module.InvokeAsync<IJSObjectReference>("watchVisibility", _callback, _root);
-            if (!_retired) _loop = RefreshLoopAsync();
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender || _retired) return;
+        _module = new MoElementModule(JS, $"./{WorkbenchScript}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        _callback = DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("watchVisibility", _callback, _root);
+        if (!_retired) _loop = RefreshLoopAsync();
     }
 
     /// <summary>Receives visibility changes from the owned module; no provider work is admitted by the callback.</summary>
@@ -94,7 +94,7 @@ public partial class LeaseWorkbench
         if (!LeaseWorkbenchState.RefreshIntervals.Contains(seconds)) return;
         State.RefreshSeconds = seconds;
         Wake();
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("leaseRefresh", seconds), replace: true);
+        _locations.Set(new Dictionary<string, object?> { ["leaseRefresh"] = seconds }, replace: true);
     }
 
     private void Wake() { if (!_retired && _wake.CurrentCount == 0) _wake.Release(); }
@@ -169,22 +169,17 @@ public partial class LeaseWorkbench
 
     private Task FocusProbeAsync() => _probe?.FocusResourceAsync() ?? Task.CompletedTask;
 
-    private void ClearFilters() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
-    {
-        ["authority"] = null, ["holder"] = null, ["state"] = null, ["q"] = null
-    }), replace: true);
+    private void SetAuthority(string id) =>
+        _locations.Set(new Dictionary<string, object?> { ["authority"] = Authority == id ? null : id }, replace: true);
 
-    private void SetAuthority(string id) => SetFilter(("authority", Authority == id ? null : id));
-    private void SetFilter((string Key, string? Value) filter) => Navigation.NavigateTo(
-        Navigation.GetUriWithQueryParameter(filter.Key, filter.Value), replace: true);
-    private void OpenResource(LeaseRow row) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    private void OpenResource(LeaseRow row) => _locations.Set(new Dictionary<string, object?>
     {
         ["targetAuthority"] = row.Authority.Id, ["source"] = null, ["resource"] = row.Record.Resource.Name
-    }));
-    private void CloseResource() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    });
+    private void CloseResource() => _locations.Set(new Dictionary<string, object?>
     {
         ["source"] = null, ["targetAuthority"] = null, ["resource"] = null
-    }));
+    });
 
     public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
     private async Task RetireAsync()
@@ -193,24 +188,8 @@ public partial class LeaseWorkbench
         await _lifetime.CancelAsync();
         try
         {
-            try
-            {
-                if (_setup is not null) await _setup;
-            }
-            finally
-            {
-                try
-                {
-                    if (_visibility is not null)
-                    {
-                        try { await _visibility.InvokeVoidAsync("dispose"); }
-                        finally { await _visibility.DisposeAsync(); }
-                    }
-                }
-                finally { if (_module is not null) await _module.DisposeAsync(); }
-            }
+            if (_module is not null) await _module.DisposeAsync();
         }
-        catch (JSDisconnectedException) { }
         finally
         {
             _callback?.Dispose();

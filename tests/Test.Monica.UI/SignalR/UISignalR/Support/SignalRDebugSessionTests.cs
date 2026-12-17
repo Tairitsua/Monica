@@ -11,6 +11,8 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.Modules;
 using Monica.SignalR.Abstractions;
 using Monica.SignalR.Facades;
@@ -21,6 +23,7 @@ using Monica.SignalR.Services;
 using Monica.SignalR.Services.Support;
 using Monica.SignalR.UI.UISignalR.State;
 using Monica.SignalR.UI.UISignalR.Support;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.SignalR.UI.UISignalR.Support;
@@ -154,13 +157,118 @@ public sealed class SignalRDebugSessionTests
         scenario.State.MethodParameters.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvokeSelectedMethodAsync_WhenSelectionChangesDuringAuthorization_ShouldRejectTheOldAction(bool returnToOriginal)
+    {
+        await using var scenario = new StateScenario();
+        var state = scenario.State;
+        await state.InitializeAsync();
+        await state.ConnectAsync("https://host/");
+        state.SelectMethod("Echo");
+        var decision = scenario.DelaySendPermission();
+
+        var pending = state.InvokeSelectedMethodAsync();
+        state.SelectMethod("Repeat");
+        if (returnToOriginal) state.SelectMethod("Echo");
+        decision.SetResult(new(true, PermissionFailureKind.None, null));
+
+        (await pending).Should().BeFalse();
+        scenario.Session.Invocations.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("/first")]
+    [InlineData("/second")]
+    public async Task InvokeSelectedMethodAsync_WhenExplicitlyReconnectingDuringAuthorization_ShouldRejectTheOldAction(string route)
+    {
+        await using var scenario = new StateScenario();
+        var state = scenario.State;
+        await state.InitializeAsync();
+        await state.ConnectAsync("https://host/");
+        state.SelectMethod("Echo");
+        var decision = scenario.DelaySendPermission();
+
+        var pending = state.InvokeSelectedMethodAsync();
+        state.SelectedHubRoute = route;
+        await state.DisconnectAsync();
+        (await state.ConnectAsync("https://host/")).Should().BeTrue();
+        state.SelectMethod("Echo");
+        decision.SetResult(new(true, PermissionFailureKind.None, null));
+
+        (await pending).Should().BeFalse();
+        scenario.Session.Invocations.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvokeSelectedMethodAsync_WhenTransportReconnectsDuringAuthorization_ShouldRequireTheSameSessionToBeConnected(
+        bool reconnected)
+    {
+        await using var scenario = new StateScenario();
+        var state = scenario.State;
+        await state.InitializeAsync();
+        await state.ConnectAsync("https://host/");
+        state.SelectMethod("Echo");
+        state.MethodParameters["value"] = "23";
+        var decision = scenario.DelaySendPermission();
+        var generation = scenario.Session.ConnectionGeneration;
+
+        var pending = state.InvokeSelectedMethodAsync();
+        scenario.Client.OnConnectionStatusChangedForSession("Reconnecting", generation);
+        if (reconnected)
+        {
+            scenario.Client.OnConnectionStatusChangedForSession("Connected", generation);
+            scenario.Client.SetConnectionIdForSession("replacement-id", generation);
+            state.ConnectionState.ConnectionId.Should().Be("replacement-id");
+        }
+        decision.SetResult(new(true, PermissionFailureKind.None, null));
+
+        (await pending).Should().Be(reconnected);
+        state.ConnectedHubRoute.Should().Be("/first");
+        if (reconnected)
+        {
+            var invocation = scenario.Session.Invocations.Single();
+            invocation.Method.Should().Be("Echo");
+            invocation.Arguments.Should().Equal(23);
+        }
+        else scenario.Session.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task InvokeSelectedMethodAsync_WhenOnlyDraftChangesDuringAuthorization_ShouldSendOriginalArgumentsToActiveHub()
+    {
+        await using var scenario = new StateScenario();
+        var state = scenario.State;
+        await state.InitializeAsync();
+        await state.ConnectAsync("https://host/");
+        state.SelectMethod("Echo");
+        state.MethodParameters["value"] = "23";
+        var decision = scenario.DelaySendPermission();
+
+        var pending = state.InvokeSelectedMethodAsync();
+        state.MethodParameters["value"] = "41";
+        state.SelectedHubRoute = "/second";
+        decision.SetResult(new(true, PermissionFailureKind.None, null));
+
+        (await pending).Should().BeTrue();
+        scenario.Session.Invocations.Should().ContainSingle();
+        var invocation = scenario.Session.Invocations.Single();
+        invocation.Method.Should().Be("Echo");
+        invocation.Arguments.Should().Equal(23);
+        state.MethodParameters["value"].Should().Be("41");
+        state.ConnectedHubRoute.Should().Be("/first");
+    }
+
     [Fact]
     public async Task ConnectAsync_WhenReconnectingToDraftTarget_ShouldSwitchCatalogAndResetActualListenerFlags()
     {
         await using var scenario = new StateScenario();
         await scenario.State.InitializeAsync();
         await scenario.State.ConnectAsync("https://host/");
-        var firstMethod = scenario.State.HubMethods.Single();
+        var firstMethod = scenario.State.HubMethods.Single(method => method.Name == "Echo");
         await scenario.State.ToggleMethodListenerAsync(firstMethod, true);
         scenario.Client.OnMethodReceived("Echo", "[1]", "/first", scenario.Session.ConnectionGeneration);
         scenario.State.SelectedHubRoute = "/second";
@@ -283,6 +391,14 @@ public sealed class SignalRDebugSessionTests
     private sealed class StateScenario : IAsyncDisposable
     {
         private readonly ServiceProvider _resources;
+        private readonly IPermissionAuthorizer _permissions = TestPermissions.AllowAll();
+
+        public TaskCompletionSource<PermissionDecision> DelaySendPermission()
+        {
+            var pending = new TaskCompletionSource<PermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _permissions.AuthorizeAsync(SignalRPermissions.Send).Returns(pending.Task);
+            return pending;
+        }
 
         public StateScenario()
         {
@@ -294,7 +410,7 @@ public sealed class SignalRDebugSessionTests
             FacadeServices = new SwitchableInspectionProvider(inspection);
             Client = CreateClient(Session);
             var uiOptions = Options.Create(new ModuleSignalRUIOption());
-            State = new SignalRDebugPageState(TestPermissions.AllowAll(), uiOptions, new SignalRFacade(TestPermissions.AllowAll(), NullLogger<SignalRFacade>.Instance, FacadeServices),
+            State = new SignalRDebugPageState(_permissions, uiOptions, new SignalRFacade(TestPermissions.AllowAll(), NullLogger<SignalRFacade>.Instance, FacadeServices),
                 Client, new SignalRDebugTestTokenService(TestPermissions.AllowAll(), _resources, uiOptions, new TestEnvironment()));
         }
 
@@ -340,6 +456,7 @@ public sealed class SignalRDebugSessionTests
     private sealed class FirstHub : Hub
     {
         public Task Echo(int value) => Task.CompletedTask;
+        public Task Repeat(int value) => Task.CompletedTask;
     }
 
     private sealed class SecondHub : Hub
@@ -367,7 +484,7 @@ public sealed class SignalRDebugSessionTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
-            identifier.Should().Be("import");
+            identifier.Should().Be("MoHost.module");
             var imported = import is null ? module : await import;
             return (TValue)(object)imported;
         }
@@ -396,6 +513,7 @@ public sealed class SignalRDebugSessionTests
         public TaskCompletionSource? ConnectGate { get; set; }
         public TaskCompletionSource? DisconnectGate { get; set; }
         public TaskCompletionSource? ListenerGate { get; set; }
+        public List<(string Method, object?[] Arguments)> Invocations { get; } = [];
         public long ConnectionGeneration { get; private set; }
         public string? LastHubUrl { get; private set; }
         public bool DisconnectSucceeds { get; init; } = true;
@@ -408,6 +526,8 @@ public sealed class SignalRDebugSessionTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
+            if (identifier == "invokeMethod")
+                Invocations.Add(((string)args![0]!, (object?[])args[1]!));
             if (identifier == "connect")
             {
                 LastHubUrl = (string)args![0]!;

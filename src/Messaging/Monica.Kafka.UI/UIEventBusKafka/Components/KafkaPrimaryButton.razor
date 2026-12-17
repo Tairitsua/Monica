@@ -1,9 +1,21 @@
-<MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Href="@Href"
-           StartIcon="@StartIcon" Disabled="@Disabled" OnClick="@OnClick">
-    @ChildContent
-</MudButton>
+@if (Href is not null && !Disabled)
+{
+    <a class="mo-button mo-vl-button" data-variant="filled" data-tone="primary" href="@Href" @onclick="OnClick">
+        <MoIcon Icon="@StartIcon" />@ChildContent
+    </a>
+}
+else
+{
+    <button type="@(Form is null ? "button" : "submit")" class="mo-button mo-vl-button"
+            data-variant="filled" data-tone="primary" form="@Form" disabled="@Disabled" @onclick="OnClick">
+        <MoIcon Icon="@StartIcon" />@ChildContent
+    </button>
+}
 
 @code {
+    /// <summary>Associates the button with a form and submits it when Href is absent.</summary>
+    [Parameter] public string? Form { get; set; }
+
     /// <summary>Gets or sets the native button's localized content.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

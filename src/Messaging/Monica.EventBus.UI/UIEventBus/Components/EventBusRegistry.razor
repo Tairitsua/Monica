@@ -39,7 +39,7 @@
             }
             @if (view.ActiveGaps > 0)
             {
-                <button class="vmark is-link mo-vl-role--warning" type="button" @onclick='() => Filter("runtime", "Unreported")'>@L["Precision:SubGaps", view.ActiveGaps]</button>
+                <button class="vmark is-link mo-vl-role--warning" type="button" data-mo-query-key="runtime" value="Unreported" data-mo-reset-keys="page" data-mo-replace>@L["Precision:SubGaps", view.ActiveGaps]</button>
                 @L["Precision:SubGapsDetail"]
             }
             @if (view.Shared > 0)
@@ -49,7 +49,7 @@
             @if (atRisk is null && view.ActiveGaps == 0 && view.Shared == 0) { @L["Precision:SubCalm", all.Count] }
             @if (listeners.Count > 0)
             {
-                <button class="vmark is-link mo-vl-role--info" type="button" @onclick='() => Filter("listening", "1")'>@L["Precision:SubListenerFinding", listeners.Count]</button>
+                <button class="vmark is-link mo-vl-role--info" type="button" data-mo-query-key="listening" value="1" data-mo-reset-keys="page" data-mo-replace>@L["Precision:SubListenerFinding", listeners.Count]</button>
                 @L["Precision:SubListenerDetail"]
             }
         </Finding>
@@ -58,13 +58,13 @@
         <span class="eb-strip-label">@L["Precision:SubFilterRuntime"]</span>
         <div class="fchips">
             <MoFilterChip Label="@L["Precision:SubAllRuntime"]" Pill="true" Class="mo-vl-chip--instrument"
-                          Role="MoVisualRole.Primary" Count="@coverage.Length" Selected="@(runtime is null)" SelectedChanged='() => Filter("runtime", null)' />
+                          Role="MoVisualRole.Primary" Count="@coverage.Length" Selected="@(runtime is null)" data-mo-query-key="runtime" data-mo-reset-keys="page" data-mo-replace />
             @foreach (var item in Enum.GetValues<EventBusCoverage>())
             {
                 <MoFilterChip Label="@L.CoverageText(item)" Pill="true"
                               Role="@EventBusVisuals.Role(item)" Count="@coverage.Count(row => MatchesRuntime(row, item))"
                               Selected="@(runtime == item)" ShowDot="true" Class="@(item == EventBusCoverage.Unreported ? "mo-vl-chip--instrument mo-vl-chip--hatched" : "mo-vl-chip--instrument")"
-                              SelectedChanged='() => Filter("runtime", runtime == item ? null : item.ToString())' />
+                              data-mo-query-key="runtime" value="@item.ToString()" data-mo-toggle data-mo-reset-keys="page" data-mo-replace />
             }
         </div>
     </div>
@@ -73,76 +73,80 @@
 <section class="surface eb-reg-surface" aria-label="@L["Precision:SubLabel"]">
     <div class="eb-reg-controls">
         <div class="eb-reg-row1">
-            <label class="eb-search eb-search-grow"><MoIcon Class="i" Icon="@MoIcons.Search" Size="15px" />
-                <input type="search" value="@query["q"]" placeholder="@L["Precision:SubSearchPh"]" aria-label="@L["Precision:SubSearchPh"]"
-                       @oninput='args => Filter("q", args.Value?.ToString())' />
+            <MoQuerySearch Label="@L["Precision:SubSearchPh"]" Query="@query["q"]" ResetKeys="page" />
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterProvider"]" value="@(query["provider"] ?? "")"
+                        data-mo-query-key="provider" data-mo-reset-keys="page" data-mo-replace>
+                    <option value="@string.Empty">@L["Precision:SubFilterProvider"] · @L["Precision:FilterAllOpt"]</option>
+                    @foreach (var item in view.Snapshot.Providers)
+                    {
+                        <option value="@item.UniqueId">@L.GetProviderKindText(item.ProviderType) · @EventBusPresentation.KeyText(item.ServiceKey, L)</option>
+                    }
+                    @if (missingProvider) { <option value="@query["provider"]">@L["Precision:SubProviderMissing"]</option> }
+                </select>
             </label>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterProvider"]" Value="@(query["provider"] ?? "")" ValueChanged='value => Filter("provider", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterProvider"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                @foreach (var item in view.Snapshot.Providers)
-                {
-                    <MudSelectItem T="string" Value="@item.UniqueId">@L.GetProviderKindText(item.ProviderType) · @EventBusPresentation.KeyText(item.ServiceKey, L)</MudSelectItem>
-                }
-                @if (missingProvider) { <MudSelectItem T="string" Value="@query["provider"]">@L["Precision:SubProviderMissing"]</MudSelectItem> }
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterScope"]" Value="@(query["scope"] ?? "")" ValueChanged='value => Filter("scope", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
-                {
-                    <MudSelectItem T="string" Value="@item.ToString()">@L.GetSubscriptionScopeText(item)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterDiscovery"]" Value="@(query["discovery"] ?? "")" ValueChanged='value => Filter("discovery", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterDiscovery"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("true")">@L.GetDiscoveryModeText(true)</MudSelectItem>
-                <MudSelectItem T="string" Value="@("false")">@L.GetDiscoveryModeText(false)</MudSelectItem>
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubSortLabel"]" Value="@(query["sort"] ?? "")" ValueChanged='value => Filter("sort", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubSortLabel"] · @L["Precision:SortUrgency"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("createdDesc")">@L["Precision:SortCreated"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("eventAsc")">@L["Precision:SortEvent"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("topicAsc")">@L["Precision:SortTopic"]</MudSelectItem>
-            </MudSelect>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterScope"]" value="@(query["scope"] ?? "")"
+                        data-mo-query-key="scope" data-mo-reset-keys="page" data-mo-replace>
+                    <option value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</option>
+                    @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
+                    {
+                        <option value="@item.ToString()">@L.GetSubscriptionScopeText(item)</option>
+                    }
+                </select>
+            </label>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterDiscovery"]" value="@(query["discovery"] ?? "")"
+                        data-mo-query-key="discovery" data-mo-reset-keys="page" data-mo-replace>
+                    <option value="@string.Empty">@L["Precision:SubFilterDiscovery"] · @L["Precision:FilterAllOpt"]</option>
+                    <option value="true">@L.GetDiscoveryModeText(true)</option>
+                    <option value="false">@L.GetDiscoveryModeText(false)</option>
+                </select>
+            </label>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubSortLabel"]" value="@(query["sort"] ?? "")"
+                        data-mo-query-key="sort" data-mo-reset-keys="page" data-mo-replace>
+                    <option value="@string.Empty">@L["Precision:SubSortLabel"] · @L["Precision:SortUrgency"]</option>
+                    <option value="createdDesc">@L["Precision:SortCreated"]</option>
+                    <option value="eventAsc">@L["Precision:SortEvent"]</option>
+                    <option value="topicAsc">@L["Precision:SortTopic"]</option>
+                </select>
+            </label>
         </div>
         <div class="eb-reg-row2">
             <div class="fchips" role="group" aria-label="@L["Precision:SubColReg"]">
                 <MoFilterChip Label="@L["Precision:SubFilterAll"]" Pill="true" Class="mo-vl-chip--instrument"
-                              Role="MoVisualRole.Primary" Count="@states.Length" Selected="@(registration is null)" SelectedChanged='() => Filter("state", null)' />
+                              Role="MoVisualRole.Primary" Count="@states.Length" Selected="@(registration is null)" data-mo-query-key="state" data-mo-reset-keys="page" data-mo-replace />
                 @if (registration == "PendingInactive")
                 {
                     <MoFilterChip Label="@L["Precision:MxPendingInactive"]" Pill="true" Class="mo-vl-chip--instrument"
                                   Role="MoVisualRole.Warning" Count="@states.Count(row => MatchesRegistration(row, registration))" Selected="true" ShowDot="true"
-                                  SelectedChanged='() => Filter("state", null)' />
+                                  data-mo-query-key="state" data-mo-reset-keys="page" data-mo-replace />
                 }
                 @foreach (var item in EventBusCaptureView.Registrations)
                 {
                     var id = item.ToString();
                     <MoFilterChip Label="@L.GetSubscriptionStateText(item)" Pill="true" Class="mo-vl-chip--instrument"
                                   Role="@EventBusVisuals.Role(item)" Count="@states.Count(row => row.State == item)" Selected="@(registration == id)"
-                                  ShowDot="true" SelectedChanged='() => Filter("state", registration == id ? null : id)' />
+                                  ShowDot="true" data-mo-query-key="state" value="@id" data-mo-toggle data-mo-reset-keys="page" data-mo-replace />
                 }
             </div>
             <div class="eb-reg-toggles">
-                <label class="eb-check"><input type="checkbox" checked="@query.IsSet("exactKey")" @onchange="ToggleExact" /><span>@L["Precision:SubExactKey"]</span></label>
+                <label class="eb-check"><input type="checkbox" checked="@query.IsSet("exactKey")" data-mo-query-key="exactKey" value="1" data-mo-reset-keys="key page" data-mo-replace /><span>@L["Precision:SubExactKey"]</span></label>
                 @if (query.IsSet("exactKey"))
                 {
-                    <input type="text" class="eb-exact-input mono" value="@query["key"]" aria-label="@L["Precision:SubExactKey"]"
-                           placeholder="@L["Precision:SubExactKeyPh"]" spellcheck="false"
-                           @oninput='args => Workbench.EditQuery(("key", args.Value?.ToString()), ("page", null))' />
+                    <MoQuerySearch Label="@L["Precision:SubExactKey"]" Placeholder="@L["Precision:SubExactKeyPh"]"
+                                   Query="@query["key"]" QueryKey="key" ResetKeys="page" />
                 }
                 @if (listeners.Count > 0 || query.IsSet("listening"))
                 {
                     <MoFilterChip Label="@L["Precision:SubListeningOnly"]" Pill="true" Icon="@MoIcons.Radio" Class="mo-vl-chip--instrument"
                                   Role="MoVisualRole.Info" Count="@listeners.Count" Selected="@query.IsSet("listening")"
-                                  SelectedChanged='() => Filter("listening", query.IsSet("listening") ? null : "1")' />
+                                  data-mo-query-key="listening" value="1" data-mo-toggle data-mo-reset-keys="page" data-mo-replace />
                 }
                 @if (filtered)
                 {
-                    <button type="button" class="btn btn-ghost btn-sm" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Precision:SubClearFilters"]</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="@ResetKeys" data-mo-replace><MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Precision:SubClearFilters"]</button>
                 }
             </div>
         </div>
@@ -156,7 +160,7 @@
                 <span class="eb-strip-label">@L["Precision:SubExactRouteBar"]</span>
                 @if (query["event"] is { } eventType) { <code class="chip is-mono mo-vl-role--primary">@eventType</code> }
                 @if (query["topic"] is { } topic) { <code class="chip is-mono mo-vl-role--third">@topic</code> }
-                <button class="btn btn-ghost btn-sm" type="button" @onclick='() => Workbench.EditQuery(("event", null), ("topic", null), ("page", null))'>@L["Precision:SubClearFilters"]</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-mo-reset-keys="event topic page" data-mo-replace>@L["Precision:SubClearFilters"]</button>
             </div>
         }
     </div>
@@ -230,6 +234,7 @@
 
     private const int PageSize = 12;
     private static readonly string[] FilterKeys = ["state", "runtime", "scope", "provider", "discovery", "event", "topic", "exactKey", "key", "listening", "q"];
+    private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " page";
 
     private IEnumerable<SubscriptionViewModel> CommonPool(IReadOnlyList<SubscriptionViewModel> rows,
         EventBusProviderInfo? provider, bool missingProvider, IReadOnlySet<string> listeners)
@@ -267,8 +272,4 @@
         "topicAsc" => rows.OrderBy(row => row.TopicName, StringComparer.Ordinal).ThenBy(row => row.EventTypeShortName, StringComparer.Ordinal),
         _ => rows.OrderBy(EventBusCaptureView.Urgency).ThenByDescending(row => row.CreatedAt)
     };
-
-    private void Filter(string key, string? value) => Workbench.EditQuery((key, string.IsNullOrEmpty(value) ? null : value), ("page", null));
-    private void ToggleExact(ChangeEventArgs args) => Workbench.EditQuery(("exactKey", args.Value is true ? "1" : null), ("key", null), ("page", null));
-    private void ClearFilters() => Workbench.EditQuery(FilterKeys.Append("page").Select(key => (key, (string?)null)).ToArray());
 }

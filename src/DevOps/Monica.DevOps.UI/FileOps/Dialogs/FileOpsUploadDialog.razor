@@ -6,45 +6,48 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<FileOpsUIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" OnKeyUp="HandleKey">
-    <TitleContent><MoDialogHeading Text="@L["Design:DlgUploadTitle"]" /></TitleContent>
-    <DialogContent>
-        <p>@L["Design:DlgUploadTarget"] <code>@Directory</code></p>
-        <p>@L["Design:DlgUploadLimit", FileOpsLabels.Bytes(MaximumBytes)]</p>
-        <InputFile OnChange="ChooseFile" disabled="@_uploading" aria-label="@L["Design:DlgUploadPick"]" />
-        @if (_file is { } file)
-        {
-            <dl>
-                <dt>@L["Design:DlgUploadName"]</dt><dd><code>@file.Name</code></dd>
-                <dt>@L["Design:DlgUploadSize"]</dt><dd><code>@FileOpsLabels.Bytes(file.Size)</code></dd>
-                <dt>@L["Design:DlgUploadContent"]</dt><dd><code>@(string.IsNullOrWhiteSpace(file.ContentType) ? "—" : file.ContentType)</code></dd>
-            </dl>
-            @if (file.Size > MaximumBytes)
+<MoDialog Title="@L["Design:DlgUploadTitle"]" FocusSelector="input" Dismissible="@(!_uploading)" DismissOnBackdrop="false">
+    <ChildContent>
+        <div class="upload-content">
+            <p>@L["Design:DlgUploadTarget"] <code>@Directory</code></p>
+            <p>@L["Design:DlgUploadLimit", FileOpsLabels.Bytes(MaximumBytes)]</p>
+            <InputFile OnChange="ChooseFile" disabled="@_uploading" aria-label="@L["Design:DlgUploadPick"]" />
+            @if (_file is { } file)
             {
-                <MudAlert Severity="Severity.Error" Dense="true">@L["Design:DlgUploadTooLarge", FileOpsLabels.Bytes(MaximumBytes)]</MudAlert>
+                <dl>
+                    <dt>@L["Design:DlgUploadName"]</dt><dd><code>@file.Name</code></dd>
+                    <dt>@L["Design:DlgUploadSize"]</dt><dd><code>@FileOpsLabels.Bytes(file.Size)</code></dd>
+                    <dt>@L["Design:DlgUploadContent"]</dt><dd><code>@(string.IsNullOrWhiteSpace(file.ContentType) ? "—" : file.ContentType)</code></dd>
+                </dl>
+                @if (file.Size > MaximumBytes)
+                {
+                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Design:DlgUploadTooLarge", FileOpsLabels.Bytes(MaximumBytes)]</div></div>
+                }
+                @if (Existing?.IsReadOnly == true)
+                {
+                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Design:DlgUploadRoTarget"]</div></div>
+                }
+                else if (Existing is not null)
+                {
+                    <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Design:UploadReplace", file.Name.Trim()]</div></div>
+                }
             }
-            @if (Existing?.IsReadOnly == true)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true">@L["Design:DlgUploadRoTarget"]</MudAlert>
-            }
-            else if (Existing is not null)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true">@L["Design:UploadReplace", file.Name]</MudAlert>
-            }
-        }
-    </DialogContent>
-    <DialogActions>
-        <MudButton Disabled="@_uploading" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text"
+                disabled="@_uploading" @onclick="Cancel">@L["Common:Cancel"]</button>
         <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanUpload)" OnClick="UploadAsync">
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    disabled="@(!CanUpload)" @onclick="UploadAsync">
                 @L["Design:DlgUploadConfirm"]
-            </MudButton>
+            </button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>The directory accepted when the upload chooser was opened.</summary>
     [Parameter, EditorRequired] public string Directory { get; set; } = "";
     /// <summary>The observed one-file upload limit in bytes.</summary>
@@ -57,12 +60,14 @@
     private IBrowserFile? _file;
     private bool _uploading;
     private FileOpsEntrySummary? Existing => _file is null ? null : Controller.Browse?.Entries.FirstOrDefault(entry =>
-        string.Equals(entry.Name, _file.Name, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+        string.Equals(entry.Name, _file.Name.Trim(), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
     private bool CanUpload => !_uploading && _file is { } file && file.Size <= MaximumBytes && Existing is not { IsReadOnly: true };
 
-    private void ChooseFile(InputFileChangeEventArgs args) => _file = args.File;
+    private void ChooseFile(InputFileChangeEventArgs args)
+    {
+        if (!_uploading) _file = args.File;
+    }
     private void Cancel() { if (!_uploading) Dialog.Cancel(); }
-    private void HandleKey(KeyboardEventArgs args) { if (args.Key == "Escape") Cancel(); }
 
     private async Task UploadAsync()
     {
@@ -71,7 +76,7 @@
         try
         {
             await Upload(file);
-            Dialog.Close();
+            Dialog.Accept();
         }
         finally { _uploading = false; }
     }

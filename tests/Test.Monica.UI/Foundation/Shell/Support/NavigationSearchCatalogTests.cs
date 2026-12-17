@@ -18,6 +18,7 @@ public sealed class NavigationSearchCatalogTests
     public async Task CreateEntriesAsync_WhenPoliciesRestrictNavigation_ShouldResolveOnlyAuthorizedDestinations()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         var root = registry.RegisterCategory("package.operations", "Operations");
         var deniedBranch = registry.RegisterLocalizedCategory<DeniedResource>(
             "package.denied", "Category:Title", parentId: root, descriptionKey: "Category:Description");
@@ -53,6 +54,7 @@ public sealed class NavigationSearchCatalogTests
     public async Task CreateEntriesAsync_WhenRouteRequiresParameters_ShouldExcludeItBeforeAccessAndLocalization(string route)
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         var category = registry.RegisterCategory("package.records", "Records", description: "Inspect stored records.");
         registry.RegisterPage<TestPage>("records", "Record list", categoryId: category, addToNav: true);
         registry.RegisterLocalizedPage<ParameterizedPage, TemplateResource>(
@@ -83,6 +85,7 @@ public sealed class NavigationSearchCatalogTests
         string pageDescription)
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         var root = registry.RegisterLocalizedCategory<RootResource>("package.operations", "Root:Title");
         var branch = registry.RegisterLocalizedCategory<BranchResource>(
             "package.diagnostics", "Branch:Title", parentId: root);
@@ -139,6 +142,7 @@ public sealed class NavigationSearchCatalogTests
         int fallbackEvaluations)
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         var root = registry.RegisterCategory("package.root", "Root", description: rootDescription);
         var branch = registry.RegisterCategory(
             "package.branch", "Branch", parentId: root, description: branchDescription);
@@ -164,7 +168,7 @@ public sealed class NavigationSearchCatalogTests
     {
         return new NavigationSearchCatalog(
             registry,
-            new PageAccessEvaluator(registry, services.GetService<global::Monica.Core.Authorization.IPermissionAuthorizer>() ?? TestPagePermissions.Create(false)),
+            TestPagePermissions.Evaluator(registry, services.GetService<global::Monica.Core.Authorization.IPermissionAuthorizer>() ?? TestPagePermissions.Create(false)),
             localization,
             fallback ?? new FallbackLocalizer());
     }

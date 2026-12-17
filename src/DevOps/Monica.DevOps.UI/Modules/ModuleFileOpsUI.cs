@@ -10,13 +10,12 @@ using Monica.UI.Shell.Support;
 using Monica.DevOps.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
 /// <summary>Composes the Files and runtime-policy workbench routes.</summary>
-/// <remarks>Requires FileOps infrastructure, localization and the shell. The circuit-scoped session owns
+/// <remarks>Requires FileOps infrastructure, localization and the Console. The circuit-scoped session owns
 /// the shared controller and drafts, while each routed page owns its native resources.</remarks>
 public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
 {
@@ -32,7 +31,7 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
         module.Require<ModuleFileOps>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<FileOpsUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<FileOpsUIResource>(

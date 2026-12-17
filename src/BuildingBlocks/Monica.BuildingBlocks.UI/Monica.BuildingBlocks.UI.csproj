@@ -10,11 +10,14 @@
 
   <ItemGroup>
     <ProjectReference Include="../Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
-    <ProjectReference Include="../../UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../UI/Monica.UI.Console/Monica.UI.Console.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Localization/**/*.json" />
+    <StaticWebAssetFingerprintPattern Include="BuildingBlockGraphModule"
+                                     Pattern="UIBuildingBlocks/buildingBlockGraph.js"
+                                     Expression="#[.{fingerprint}]" />
     <StaticWebAssetFingerprintPattern Include="EnumReferenceModule"
                                      Pattern="UIBuildingBlocks/enumInfoViewer.js"
                                      Expression="#[.{fingerprint}]" />

@@ -30,7 +30,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             var width = await storage.GetAsync(STORAGE_KEY, DEFAULT_WIDTH);
             if (_disposed) return;
             // Imports create owned resources, so always observe them even when disposal starts meanwhile.
-            _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
+            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
             if (_disposed) return;
             _preferredWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
             _callback = DotNetObjectReference.Create(this);
@@ -38,6 +38,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
                 _preferredWidth, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     /// <summary>Persists only completed user gestures; viewport clamping never changes the saved preference.</summary>
@@ -55,6 +56,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
         if (_disposed || _controller is null) return _preferredWidth;
         try { return await _controller.InvokeAsync<int>("getPreferred"); }
         catch (JSDisconnectedException) { return _preferredWidth; }
+        catch (OperationCanceledException) when (_disposed) { return _preferredWidth; }
     }
 
     internal async Task PreviewAsync(int? width)
@@ -62,6 +64,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
         if (_disposed || _controller is null) return;
         try { await _controller.InvokeVoidAsync("setPreview", width); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     internal async Task ApplyPreferredAsync(int width)
@@ -69,6 +72,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
         if (_disposed || _controller is null) return;
         try { await _controller.InvokeVoidAsync("setPreferred", Math.Clamp(width, MIN_WIDTH, MAX_WIDTH)); }
         catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) when (_disposed) { return; }
         await CommitWidthAsync(width);
     }
 
@@ -85,6 +89,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             await _save;
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
         finally
         {
             _callback?.Dispose();
@@ -103,5 +108,6 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
         if (reference is null) return;
         try { await reference.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

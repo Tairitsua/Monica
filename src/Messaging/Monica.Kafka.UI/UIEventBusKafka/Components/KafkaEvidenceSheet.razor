@@ -139,8 +139,7 @@
     private RenderFragment TitleBlock => @<div class="kf-evidence-title"><KafkaEvidenceHeading Identity="@Heading">
         @if (Drill is not null)
         {
-            <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.ArrowLeft" title="@L["Replica:BackToTopic"]" aria-label="@L["Replica:BackToTopic"]"
-                           OnClick='() => Set("group", null)' />
+            <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" @onclick='() => Set("group", null)' title="@L["Replica:BackToTopic"]" aria-label="@L["Replica:BackToTopic"]"><MoIcon Icon="@MoIcons.ArrowLeft" /></button>
         }
         else
         {
@@ -180,14 +179,14 @@
                 @if (!topic.IsInternal && topic.IsMetadataAvailable && State.CanAdminSelectedCluster)
                 {
                     <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Split" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
-                        <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@Busy" @onclick="@(() => OnPartitions.InvokeAsync(topic))"><MoIcon Icon="@MoIcons.Split" />@L["Replica:IncreasePartitions"]</button>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@Busy" @onclick="@(() => OnRetention.InvokeAsync(topic))"><MoIcon Icon="@MoIcons.Clock" />@L["Replica:EditRetention"]</button>
                         <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Busy" @onclick="ClearMessagesAsync">
                             <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Topics:Actions:ClearMessages"]
                         </button>
                     </MoAuthorize>
                 }
-                <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@Name">@L["Replica:Copy"]</MoCopyButton>
+                <MoCopyButton AsCommand="true" CommandVariant="text" Label="@L["Replica:CopyIdentity"]" Value="@Name">@L["Replica:Copy"]</MoCopyButton>
             </div>
             <div class="kf-evidence-fact-grid"><MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
                 new(L["Replica:TopologyLabel"], topic.IsMetadataAvailable ? $"{topic.Partitions}P / RF {topic.ReplicationFactor}" : Number(null)) { Role = MoVisualRole.Third },
@@ -199,43 +198,26 @@
     </text>;
 
     private RenderFragment TabsBlock => @<text>
-        <MudTabPanel>
-            <TabContent>@EvidenceTab(L["Replica:PartitionBacklog"], _backlog?.Partitions.Count ?? (Topic is { IsMetadataAvailable: true } topic ? topic.Partitions : (int?)null))</TabContent>
-            <ChildContent>
+        <MoTab Label="@L["Replica:PartitionBacklog"]" Count="@(_backlog?.Partitions.Count ?? (Topic is { IsMetadataAvailable: true } topic ? topic.Partitions : (int?)null))">
             <div class="kf-evidence-body">@ReadState(_backlog is not null)
                 @if (_backlog is { } backlog) { @BacklogBlock(backlog) }
             </div>
-            </ChildContent>
-        </MudTabPanel>
-        <MudTabPanel>
-            <TabContent>@EvidenceTab(L["Replica:RecentMessages"], _messages?.Messages.Count)</TabContent>
-            <ChildContent>
+        </MoTab>
+        <MoTab Label="@L["Replica:RecentMessages"]" Count="@(_messages?.Messages.Count)">
             <div class="kf-evidence-body">
                 <div class="kf-evidence-controls">
                     <p>@(_messages is { } sample ? L["Topics:MessagesDialog:ReadHint", sample.MaxMessages, UiTime.Format(sample.CapturedAt)] : L["Replica:PreviewBound", PREVIEW_LIMIT])</p>
-                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!State.CanAdminSelectedCluster)" aria-disabled="@(_loading ? "true" : null)" OnClick="ReloadSampleAsync">@L["Replica:ReloadSample"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(!State.CanAdminSelectedCluster)" @onclick="ReloadSampleAsync" aria-disabled="@(_loading ? "true" : null)"><MoIcon Icon="@MoIcons.Refresh" />@L["Replica:ReloadSample"]</button>
                 </div>
                 @ReadState(_messages is not null)
                 @if (_messages is { } batch) { @MessageBlock(batch) }
             </div>
-            </ChildContent>
-        </MudTabPanel>
-        <MudTabPanel>
-            <TabContent>@EvidenceTab(L["Workbench:Titles:ConsumerGroups"], TopicGroupCount)</TabContent>
-            <ChildContent>
+        </MoTab>
+        <MoTab Label="@L["Workbench:Titles:ConsumerGroups"]" Count="@(TopicGroupCount)">
             <div class="kf-evidence-body">@ReadState(_topicGroups is not null)
                 @if (_topicGroups is { } groups) { @GroupLinks(groups) }
             </div>
-            </ChildContent>
-        </MudTabPanel>
-    </text>;
-
-    private static RenderFragment EvidenceTab(string label, int? count) => @<text>
-        <span>@label</span>
-        @if (count is { } exact)
-        {
-            <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@exact</span>
-        }
+        </MoTab>
     </text>;
 
     private RenderFragment BodyBlock => @<div class="kf-evidence-body">
@@ -263,7 +245,7 @@
     private RenderFragment ReadState(bool retained) => @<text>
         @if (_loading)
         {
-            <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>@L["Page:States:Loading"]</span></MoContentState>
+            <MoContentState Compact="true" Loading="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><span>@L["Page:States:Loading"]</span></MoContentState>
         }
         else if (_failure is not null || (Topic is { IsMetadataAvailable: false } && Drill is null))
         {
@@ -276,10 +258,9 @@
     private RenderFragment ClusterBlock(KafkaClusterSummary cluster) => @<text>
         <div class="kf-evidence-actions">
             <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
-                           OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)" @onclick="@(() => OnTest.InvokeAsync(cluster))"><MoIcon Icon="@MoIcons.Cable" />@L["Clusters:Actions:Test"]</button>
             </MoAuthorize>
-            <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId">@L["Replica:Copy"]</MoCopyButton>
+            <MoCopyButton AsCommand="true" CommandVariant="text" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId">@L["Replica:Copy"]</MoCopyButton>
         </div>
         <MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
             new(L["Common:Labels:ClusterId"], cluster.Config.ClusterId),
@@ -297,7 +278,7 @@
                 <div class="kf-host-links">
                     @if (sources.HasEventBus)
                     {
-                        @HostLink(L["Replica:HostOrigin:EventBus"], CanOpenEventBus ? KafkaWorkbenchQuery.EVENT_BUS_ROUTE : null, MoVisualRole.Primary)
+                        @HostLink(L["Replica:HostOrigin:EventBus"], CanOpenEventBus ? KafkaWorkbenchQuery.EVENT_BUS_ROUTE.TrimStart('/') : null, MoVisualRole.Primary)
                     }
                     @foreach (var channel in sources.ChannelIds)
                     {
@@ -434,7 +415,7 @@
                 </div>
                 @if (CanOpenEventBus)
                 {
-                    @OriginAction(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE)
+                    @OriginAction(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE.TrimStart('/'))
                 }
             </div>
         }

@@ -1,0 +1,149 @@
+@using Monica.UI.Primitives
+@using System.Globalization
+@using Microsoft.Extensions.Localization
+@using Monica.Core.Localization.Models
+@using Monica.UI.Localization
+@using Monica.UI.Shell.Support
+@inject NavigationManager NavigationManager
+@inject LocalizationProfile LocalizationProfile
+@inject IJSRuntime JSRuntime
+@inject Monica.UI.Hosting.UIBrowserLifetime Lifetime
+@inject IBrowserStorage BrowserStorage
+@inject IStringLocalizer<SharedResource> L
+@implements IAsyncDisposable
+
+<mo-shell-menu @attributes="Menu.Root" class="mo-menu culture-selector">
+    <button @attributes="Menu.Trigger" type="button" class="mo-icon-button culture-selector__menu"
+            aria-label="@L["Layout:LanguageTooltip"]" title="@L["Layout:LanguageTooltip"]">
+        <MoIcon Icon="@MoIcons.Globe" />
+    </button>
+    <div @attributes="Menu.Popup" popover="manual" aria-label="@L["Layout:LanguageTooltip"]"
+         class="mo-menu-list mo-shell-action-popover mo-appbar-menu-list mo-shell-action-list">
+        <div class="mo-shell-menu-header" role="presentation">@L["Layout:LanguageTooltip"]</div>
+        @foreach (var culture in LocalizationProfile.SupportedCultures)
+        {
+            var selected = string.Equals(CultureInfo.CurrentUICulture.Name, culture, StringComparison.OrdinalIgnoreCase);
+            <button type="button" role="menuitemradio" tabindex="-1" aria-checked="@(selected ? "true" : "false")"
+                    @onclick="@(() => ChangeCultureAsync(culture))">
+                <span class="mo-culture-option">
+                    <span class="mo-culture-option__code">@culture</span>
+                    <span class="mo-culture-option__name" lang="@culture">@LocalizationProfile.GetDisplayName(culture)</span>
+                </span>
+            </button>
+        }
+    </div>
+</mo-shell-menu>
+
+@if (_reload is not null)
+{
+    <mo-document-reload hidden @key="_change" data-location="@_reload"></mo-document-reload>
+}
+
+@code {
+    private MoPopoverParts Menu { get; } = MoPopoverParts.CreateMenu();
+    private string? _reload;
+    private int _change;
+    private const string STORAGE_KEY = "culture:preference";
+    private JsModuleSession? _cultureInterop;
+    private bool _disposed;
+
+    protected override void OnInitialized()
+    {
+        _cultureInterop = new JsModuleSession(JSRuntime, "culture", Lifetime, "MoConsole.module");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed || _cultureInterop is not { } cultureInterop)
+        {
+            return;
+        }
+
+        try
+        {
+            var storedCulture = await BrowserStorage.GetAsync<string?>(STORAGE_KEY, null);
+            if (_disposed)
+            {
+                return;
+            }
+
+            var culture = LocalizationProfile.ResolveCulture(storedCulture);
+            if (!string.Equals(storedCulture, culture, StringComparison.Ordinal))
+            {
+                await BrowserStorage.SetAsync(STORAGE_KEY, culture);
+            }
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            var cookieCulture = await cultureInterop.InvokeAsync<string?>(
+                "getCultureFromCookie",
+                LocalizationProfile.CookieName);
+            if (!string.Equals(cookieCulture, culture, StringComparison.Ordinal))
+            {
+                await cultureInterop.InvokeVoidAsync(
+                    "setCultureCookie",
+                    culture,
+                    LocalizationProfile.CookieName);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser circuit ended before culture synchronization completed.
+        }
+        catch (ObjectDisposedException) when (_disposed)
+        {
+            // Component disposal won the race with first-render initialization.
+        }
+    }
+
+    private async Task ChangeCultureAsync(string culture)
+    {
+        if (_disposed || _cultureInterop is not { } cultureInterop)
+        {
+            return;
+        }
+
+        var resolvedCulture = LocalizationProfile.ResolveCulture(culture);
+        await BrowserStorage.SetAsync(STORAGE_KEY, resolvedCulture);
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await cultureInterop.InvokeVoidAsync(
+                "setCultureCookie",
+                resolvedCulture,
+                LocalizationProfile.CookieName);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException) when (_disposed)
+        {
+            return;
+        }
+
+        if (!_disposed)
+        {
+            _reload = NavigationManager.Uri;
+            _change++;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        var cultureInterop = _cultureInterop;
+        _cultureInterop = null;
+        if (cultureInterop is not null)
+        {
+            await cultureInterop.DisposeAsync();
+        }
+    }
+}

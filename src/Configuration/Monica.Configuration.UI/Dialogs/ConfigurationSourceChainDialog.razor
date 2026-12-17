@@ -2,19 +2,19 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Style="width:min(840px,95vw)">
+<MoDialog Width="840px">
     <TitleContent><MoDialogHeading Text="@L["Sources:Chain:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-source-chain">
             <div><strong>@(Node.DisplayName ?? Node.Name)</strong> · <code>@(LogicalPath ?? Node.RelativePath)</code></div>
-            <MudAlert Severity="Severity.Info" Dense="true">@L["Sources:Chain:PrecedenceHelp"]</MudAlert>
+            <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Sources:Chain:PrecedenceHelp"]</div></div>
             @if (_loading)
             {
-                <MudProgressLinear Indeterminate="true" />
+                <progress class="mo-progress"></progress>
             }
             else if (_error is not null)
             {
-                <MudAlert Severity="Severity.Error">@_error</MudAlert>
+                <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
             }
             else if (_chain is { } chain)
             {
@@ -24,13 +24,13 @@
                 }
                 @if (chain.AncestorBarrierSource is { } barrier)
                 {
-                    <MudAlert Severity="Severity.Info">@barrier.DisplayName</MudAlert>
+                    <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@barrier.DisplayName</div></div>
                 }
                 @foreach (var value in chain.Kind == ConfigurationKind.Startup ? chain.StartupValues.Concat(chain.Values) : chain.Values)
                 {
-                    <MudPaper Outlined="true" Class="pa-3 mb-2">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                    <div class="mo-card pa-3 mb-2">
+                        <div class="mo-stack mo-gap-1">
+                            <div class="mo-stack mo-row mo-wrap mo-align-center">
                                 <strong>@value.Source.DisplayName</strong>
                                 <code>@value.Source.SourceKey</code>
                                 <ConfigurationBadge>@value.Source.PriorityIndex</ConfigurationBadge>
@@ -38,25 +38,25 @@
                                 <ConfigurationBadge Role="@(value.Source.IsWritable ? MoVisualRole.Info : MoVisualRole.Neutral)">
                                     @L[value.Source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]
                                 </ConfigurationBadge>
-                            </MudStack>
+                            </div>
                             <ConfigurationSensitiveText Value="@value.DisplayValue" IsSensitive="@(value.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(Node))"
                                                         EmptyText="@L["Value:States:Empty"]" ResetKey="@value.Source.SourceKey" />
-                            @if (value.Source.ReadOnlyReason is { } reason) { <MudText Typo="Typo.caption">@reason</MudText> }
-                        </MudStack>
-                    </MudPaper>
+                            @if (value.Source.ReadOnlyReason is { } reason) { <span class="mo-text mo-caption">@reason</span> }
+                        </div>
+                    </div>
                 }
                 @if (chain.Values.Count + chain.StartupValues.Count == 0)
                 {
-                    <MudText>@L["Sources:Chain:Empty"]</MudText>
+                    <p class="mo-text mo-body1">@L["Sources:Chain:Empty"]</p>
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions><MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Close"]</button></FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public LogicalPath? LogicalPath { get; set; }
@@ -67,6 +67,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         try
         {
             await _operations.RunAsync(async _ =>
@@ -81,5 +82,7 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

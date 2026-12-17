@@ -135,7 +135,7 @@
     "PlanNotice": "Plans use the declared schedule timezone. Suspension, boundaries and capacity can still affect admission.",
     "Next": "Next",
     "Planned": "Planned",
-    "Inventory": "Job definitions",
+    "Inventory": "Job definition overview",
     "PublishedDefinitions": "present definitions",
     "DefinitionBreakdown": "{0} recurring · {1} triggered · {2} more unpublished",
     "OwnerCadence": "Catalog composition",
@@ -305,7 +305,7 @@
     "IndependentPeaks": "Independent scales",
     "OtherStates": "Active / cancelled",
     "Peak": "Peak {0}",
-    "ZoomHint": "Click an interval to zoom",
+    "ZoomHint": "Select an interval to zoom · Drag or use Shift + arrow keys to select a range",
     "ZoomSelection": "Zoom to selection",
     "BucketData": "Show interval data",
     "Interval": "Interval",
@@ -490,7 +490,6 @@
       "AnyOwner": "All owners",
       "Type": "Job type",
       "AnyType": "All types",
-      "AnyPolicy": "Any policy",
       "PageSize": "Rows per page"
     },
     "Columns": {
@@ -581,9 +580,13 @@
     "QueryUnavailable": "Definition results are unavailable. Review the query error and refresh.",
     "AbsentDefinition": "No longer published",
     "FacetLoadFailed": "Type and owner facets could not be refreshed: {0}",
-    "SortLabel": "Sort definitions",
     "Pagination": {
-      "Range": "{first_item}–{last_item} of {all_items}"
+      "Pages": "Pages",
+      "First": "First page",
+      "Previous": "Previous page",
+      "Next": "Next page",
+      "Last": "Last page",
+      "Range": "{0}–{1} of {2}"
     }
   },
   "Policy": {
@@ -594,6 +597,9 @@
     "MaxRecordsHelp": "Leave empty to inherit 100. Set zero to disable count-based retention.",
     "MaxDaysHelp": "Leave empty to inherit no age limit.",
     "Saved": "Operational policy saved.",
+    "Unconfirmed": "The save outcome is unknown. Copy your edits and reopen the policy to check the stored values before retrying.",
+    "Unsynced": "Some edits have not reached the server. Edit those fields again or copy your changes and reopen the policy.",
+    "DiscardEdits": "Leave this page and discard the local policy edits? If a save is unconfirmed, check the stored policy before retrying.",
     "UnsavedChanges": "Unsaved operator changes",
     "NoChanges": "No changes",
     "Provenance": {

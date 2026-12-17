@@ -1,7 +1,6 @@
+using Monica.DevOps.UI;
 using Monica.DevOps.UI.FileOps.Dialogs;
-using Monica.DevOps.UI.FileOps.Support;
-using MudBlazor;
-using NSubstitute;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.DevOps.FileOps.Support;
@@ -9,23 +8,22 @@ namespace Test.Monica.DevOps.FileOps.Support;
 public sealed class FileOpsDialogProviderRetirementTests
 {
     [Fact]
-    public async Task DisposeAsync_WhenNativeProviderHasUnsubscribed_ShouldCompleteActualReferenceResult()
+    public async Task ConsoleDisposal_WhileUploadWaitsForDiscard_ShouldCancelBothDialogsWithoutAnOutlet()
     {
-        var dialogs = Substitute.For<IDialogService>();
-        // The real v9 reference's Close raises the service event; no provider remains to dismiss it.
-        var reference = new DialogReference(Guid.NewGuid(), dialogs);
-        dialogs.ShowAsync<FileOpsCreateDirectoryDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult<IDialogReference>(reference));
-        var owner = new FileOpsDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<FileOpsCreateDirectoryDialog>("Create", new DialogParameters());
-        Assert.False(reference.Result.IsCompleted);
+        using var dialogs = new MoDialogs();
+        await using var uploads = new DevOpsDialogOwner(dialogs);
+        await using var decisions = new DevOpsDialogOwner(dialogs);
+        var upload = uploads.ShowAsync<FileOpsUploadDialog>("Upload", new());
+        var discard = decisions.ShowAsync<FileOpsDiscardDialog>("Discard", new());
+        var sessions = dialogs.Active;
+        Assert.Equal(2, sessions.Count);
 
-        var retirement = owner.DisposeAsync().AsTask();
-        await retirement.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        dialogs.Dispose();
 
-        Assert.Null(await showing);
-        Assert.True((await reference.Result)!.Canceled);
-        Assert.Same(retirement, owner.DisposeAsync().AsTask());
-        dialogs.Received(1).Close(reference, Arg.Any<DialogResult>());
+        await Task.WhenAll(upload, discard).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(new MoDialogOutcome(false, null), await upload);
+        Assert.Equal(new MoDialogOutcome(false, null), await discard);
+        Assert.All(sessions, session => Assert.True(session.Retirement.IsCompletedSuccessfully));
+        Assert.Empty(dialogs.Active);
     }
 }

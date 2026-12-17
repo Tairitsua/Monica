@@ -1,14 +1,10 @@
 using AwesomeAssertions;
 using Bunit;
+using Markdig.Syntax.Inlines;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Monica.Modules;
 using Monica.UI.Shared.Components.Markdown;
-using Monica.UI.Shell.State;
-using MudBlazor;
-using MudBlazor.Services;
 using Xunit;
 
 namespace Test.Monica.UI;
@@ -20,18 +16,17 @@ public sealed class MoMarkdownLinkTests
     {
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
-        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIOption())));
         context.Services.AddSingleton<IMoMarkdownAssetResolver, TestResolver>();
         string? activated = null;
         Func<MoMarkdownLink, RenderFragment?> template = link => link.Url == "topic.md#section"
             ? builder =>
             {
-                builder.OpenComponent<MudLink>(0);
-                builder.AddComponentParameter(1, nameof(MudLink.ChildContent), link.ChildContent);
-                builder.AddComponentParameter(2, nameof(MudLink.OnClick), EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(
+                builder.OpenElement(0, "a");
+                builder.AddAttribute(1, "href", link.Url);
+                builder.AddAttribute(2, "onclick", EventCallback.Factory.Create<MouseEventArgs>(
                     context, () => activated = link.Url));
-                builder.CloseComponent();
+                builder.AddContent(3, link.ChildContent);
+                builder.CloseElement();
             }
             : null;
 
@@ -54,7 +49,6 @@ public sealed class MoMarkdownLinkTests
     public async Task OrdinaryLinks_ShouldInvokeResolvedUrlCallbackAndKeepNativeHref()
     {
         await using var context = new BunitContext();
-        context.Services.AddMudServices();
         context.Services.AddSingleton<IMoMarkdownAssetResolver, TestResolver>();
         string? activated = null;
         var cut = context.Render<MoMarkdown>(parameters => parameters
@@ -76,8 +70,6 @@ public sealed class MoMarkdownLinkTests
     public async Task ExternalLinks_ShouldOpenSafelyAndHonorTargetOptOut()
     {
         await using var context = new BunitContext();
-        context.Services.AddMudServices();
-        context.Services.AddSingleton<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
         var cut = context.Render<MoMarkdown>(parameters => parameters
             .Add(item => item.Value, "[Remote](https://example.test/) [Local](guide.md)"));
         cut.FindAll("a")[0].GetAttribute("target").Should().Be("_blank");
@@ -92,8 +84,6 @@ public sealed class MoMarkdownLinkTests
     public async Task ChangedLinkTemplateAndUrlOverride_ShouldNotMutateCachedInlines()
     {
         await using var context = new BunitContext();
-        context.Services.AddMudServices();
-        context.Services.AddSingleton<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
         Func<MoMarkdownLink, RenderFragment?> template = _ => builder => builder.AddContent(0, "Template");
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value, "[Label](guide.md)")
             .Add(item => item.LinkTemplate, template));
@@ -104,6 +94,39 @@ public sealed class MoMarkdownLinkTests
         cut.Render(parameters => parameters.Add(item => item.Props, new MoMarkdownProps { Link = { OverrideUrl = _ => "javascript:" } }));
         cut.FindAll("a").Should().BeEmpty();
         cut.Find("p").TextContent.Should().Be("Label");
+    }
+
+    [Fact]
+    public void ComposingAssetResolution_ShouldPreserveTheSourceAndPropagateSuppression()
+    {
+        var resolver = new ScopedResolver();
+        var link = new LinkInline { IsImage = true, Url = "picture.svg" };
+        var source = new MoMarkdownProps
+        {
+            Link = { OverrideUrl = item => item.Url is null ? null : $"media/{item.Url}" }
+        };
+
+        var options = MoMarkdownProps.ForDocument(source, resolver, "manual", "intro.md", "en-US")!;
+
+        options.Link.OverrideUrl!(link).Should().BeNull();
+        resolver.Calls.Should().Equal(("media/picture.svg", true, "manual", "intro.md", "en-US"));
+        source.Link.OverrideUrl!(link).Should().Be("media/picture.svg");
+        link.Url.Should().Be("picture.svg");
+        options.Link.OverrideUrl(new LinkInline()).Should().BeNull();
+        resolver.Calls.Should().ContainSingle();
+        MoMarkdownProps.ForDocument(source, null, null, null).Should().BeSameAs(source);
+    }
+
+    private sealed class ScopedResolver : IMoMarkdownAssetResolver
+    {
+        public List<(string? Url, bool IsImage, string? Scope, string? Path, string? Culture)> Calls { get; } = [];
+
+        public string? ResolveUrl(string? originalUrl, bool isImage, string? scopeKey,
+            string? documentRelativePath, string? documentCulture)
+        {
+            Calls.Add((originalUrl, isImage, scopeKey, documentRelativePath, documentCulture));
+            return null;
+        }
     }
 
     private sealed class TestResolver : IMoMarkdownAssetResolver

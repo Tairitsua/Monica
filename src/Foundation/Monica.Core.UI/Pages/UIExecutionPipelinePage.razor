@@ -9,11 +9,15 @@
 @inject NavigationManager Navigation
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ExecutionPipelineResource> L
 
 <PageTitle>@L["Pipeline:Title"]</PageTitle>
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@ExecutionPipelineChainMatrix.GetModulePath(Assets)"></script>
+}
 <div class="ep-page" aria-busy="@Aria(_loading || PageState.View is null && PageState.FailedAt is null)">
     <MoPageMasthead Icon="@MoIcons.Workflow" Title="@L["Pipeline:Title"]"
                     Meta="@(PageState.View is { } captured ? Metadata(captured) : null)"
@@ -129,9 +133,9 @@
         if (notify)
         {
             var newCount = PageState.View?.Plans.Count(row => row.IsNew) ?? 0;
-            Snackbar.Add(!success ? L["Pipeline:RefreshFailed"] : newCount == 0
+            Notifications.Publish(!success ? L["Pipeline:RefreshFailed"] : newCount == 0
                 ? L["Pipeline:Refreshed"] : L["Pipeline:RefreshedNew", newCount],
-                success ? Severity.Success : Severity.Warning);
+                success ? MoNoticeKind.Success : MoNoticeKind.Warning);
         }
         StateHasChanged();
     }

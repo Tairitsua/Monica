@@ -4,14 +4,14 @@
 }
 .seeder-waterfall-heading h2 {
     margin: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 1rem;
     font-weight: 650;
 }
 .seeder-waterfall-heading p {
     max-width: 40rem;
     margin: 4px 0 10px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .8125rem;
     line-height: 1.5;
 }
@@ -33,8 +33,8 @@
 .seeder-axis {
     align-items: end;
     height: 34px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    color: var(--mud-palette-text-secondary);
+    border-bottom: 1px solid var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
     font-size: .6875rem;
 }
 .seeder-axis > span {
@@ -73,29 +73,29 @@
 }
 .seeder-axis-end {
     transform: translateX(-100%);
-    background: var(--mud-palette-text-primary);
-    color: var(--mud-palette-surface);
+    background: var(--mo-color-text);
+    color: var(--mo-color-surface);
     font-family: var(--mo-font-family-mono);
 }
 .seeder-axis-end.is-early {
     transform: none;
 }
 .seeder-axis-end.is-abort {
-    background: color-mix(in srgb, var(--mud-palette-error) 14%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 75%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-error) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 75%, var(--mo-color-text));
 }
 .seeder-axis-end.is-live {
-    background: color-mix(in srgb, var(--mud-palette-info) 14%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-info) 75%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-info) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-info) 75%, var(--mo-color-text));
 }
 .seeder-axis-end.is-stale {
-    background: color-mix(in srgb, var(--mud-palette-warning) 14%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-warning) 75%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-warning) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-warning) 75%, var(--mo-color-text));
 }
 .seeder-axis-exclusive {
     transform: translateX(-50%);
-    background: color-mix(in srgb, var(--mo-color-role-third) 17%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--mo-color-role-third) 17%, var(--mo-color-surface));
+    color: var(--mo-color-text);
 }
 .seeder-batch-lanes {
     position: relative;
@@ -133,17 +133,17 @@
 }
 .seeder-grid-line,
 .seeder-lane-grid-line {
-    border-left: 1px dashed var(--mud-palette-divider);
+    border-left: 1px dashed var(--mo-color-divider);
 }
 .seeder-exclusive-band {
-    border-inline: 1px solid color-mix(in srgb, var(--mo-color-role-third) 26%, var(--mud-palette-surface));
+    border-inline: 1px solid color-mix(in srgb, var(--mo-color-role-third) 26%, var(--mo-color-surface));
     background: color-mix(in srgb, var(--mo-color-role-third) 8%, transparent);
 }
 .seeder-end-line {
-    border-left: 1px dashed var(--mud-palette-lines-inputs);
+    border-left: 1px dashed var(--mo-color-input-border);
 }
 .seeder-end-line.is-abort {
-    border-color: var(--mud-palette-error);
+    border-color: var(--mo-color-error);
 }
 .seeder-lane {
     position: relative;
@@ -152,30 +152,30 @@
     height: var(--seeder-lane-height);
     padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
     border-radius: 5px;
     background: transparent;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font: inherit;
     text-align: start;
     cursor: pointer;
 }
 .seeder-lane:hover,
 .seeder-lane[data-trace="self"] {
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 3.5%, transparent);
+    background: color-mix(in srgb, var(--mo-color-text) 3.5%, transparent);
 }
 .seeder-lane[data-selected="true"] {
-    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 40%, transparent);
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 40%, transparent);
 }
 .seeder-lane[data-trace="upstream"] {
-    background: color-mix(in srgb, var(--mud-palette-info) 6%, transparent);
+    background: color-mix(in srgb, var(--mo-color-info) 6%, transparent);
 }
 .seeder-lane[data-trace="downstream"] {
-    background: color-mix(in srgb, var(--mud-palette-primary) 6%, transparent);
+    background: color-mix(in srgb, var(--mo-color-accent) 6%, transparent);
 }
 .seeder-lane:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: -2px;
 }
 .seeder-lane-label,
@@ -195,8 +195,8 @@
 .seeder-wave {
     padding: 2px 5px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--mud-palette-text-secondary) 10%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-secondary);
+    background: color-mix(in srgb, var(--mo-color-text-muted) 10%, var(--mo-color-surface));
+    color: var(--mo-color-text-muted);
     font: 600 .625rem var(--mo-font-family-mono);
 }
 .seeder-lane-identity {
@@ -213,12 +213,12 @@
 }
 .seeder-lane:hover .seeder-lane-identity strong,
 .seeder-lane[data-selected="true"] .seeder-lane-identity strong {
-    color: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text));
 }
 .seeder-lane-identity code {
     min-width: 0;
     overflow: hidden;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font: .6875rem var(--mo-font-family-mono);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -227,21 +227,21 @@
     flex: none;
     padding: 1px 4px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--seeder-tag, var(--mud-palette-text-secondary)) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--seeder-tag, var(--mud-palette-text-secondary)) 75%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--seeder-tag, var(--mo-color-text-muted)) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--seeder-tag, var(--mo-color-text-muted)) 75%, var(--mo-color-text));
     font-size: .625rem;
 }
 .seeder-lane-tag[data-tone="third"] {
     --seeder-tag: var(--mo-color-role-third);
 }
 .seeder-lane-tag[data-tone="downstream"] {
-    --seeder-tag: var(--mud-palette-primary);
+    --seeder-tag: var(--mo-color-accent);
 }
 .seeder-lane-tag[data-tone="upstream"] {
-    --seeder-tag: var(--mud-palette-info);
+    --seeder-tag: var(--mo-color-info);
 }
 .seeder-lane-tag[data-tone="error"] {
-    --seeder-tag: var(--mud-palette-error);
+    --seeder-tag: var(--mo-color-error);
 }
 .seeder-lane-track {
     position: relative;
@@ -268,20 +268,20 @@
     outline-offset: 2px;
 }
 .seeder-retry-gap {
-    border-top: 2px dotted var(--mud-palette-text-secondary);
+    border-top: 2px dotted var(--mo-color-text-muted);
 }
 .seeder-pin {
     position: absolute;
     inset: 0;
     display: flex;
     align-items: center;
-    color: color-mix(in srgb, var(--seeder-pin-color) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--seeder-pin-color) 76%, var(--mo-color-text));
     font-size: .6875rem;
 }
 .seeder-pin::before {
     content: "";
     width: var(--seeder-pin);
-    border-top: 1px dashed color-mix(in srgb, var(--seeder-pin-color) 62%, var(--mud-palette-surface));
+    border-top: 1px dashed color-mix(in srgb, var(--seeder-pin-color) 62%, var(--mo-color-surface));
 }
 .seeder-pin i {
     position: absolute;
@@ -298,7 +298,7 @@
     max-width: max(0px, calc(var(--seeder-pin) - 10px));
     padding-inline: 3px;
     overflow: hidden;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     white-space: nowrap;
     text-overflow: ellipsis;
 }
@@ -318,7 +318,7 @@
     justify-content: flex-end;
     column-gap: 5px;
     row-gap: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 .seeder-lane-status ::deep .seeder-status-mark {
     font: .6875rem var(--mo-font-family-body);
@@ -326,8 +326,8 @@
 .seeder-outside-heading {
     margin-top: 10px;
     padding: 5px 8px;
-    border-bottom: 1px dashed var(--mud-palette-divider);
-    color: var(--mud-palette-text-secondary);
+    border-bottom: 1px dashed var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
     font-size: .75rem;
     font-weight: 600;
 }
@@ -337,7 +337,7 @@
     align-items: center;
     gap: 8px;
     height: 100%;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .6875rem;
 }
 .seeder-no-track i {
@@ -347,8 +347,8 @@
     border-radius: 2px;
 }
 .seeder-no-track[data-tone="disabled"] i {
-    border-color: var(--mud-palette-lines-inputs);
-    background: repeating-linear-gradient(135deg, transparent 0 3px, var(--mud-palette-divider) 3px 5px);
+    border-color: var(--mo-color-input-border);
+    background: repeating-linear-gradient(135deg, transparent 0 3px, var(--mo-color-divider) 3px 5px);
 }
 .seeder-chart-readout {
     display: flex;
@@ -356,15 +356,15 @@
     gap: 7px;
     margin-top: 12px;
     padding: 8px 10px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 6px;
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-background);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-background);
     font-size: .75rem;
     overflow-wrap: anywhere;
 }
 .seeder-chart-readout strong {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 @container seeder-waterfall (max-width: 760px) {
     .seeder-threads,
@@ -395,7 +395,7 @@
         grid-area: track;
         height: 21px;
         border-radius: 4px;
-        background: color-mix(in srgb, var(--mud-palette-background) 65%, var(--mud-palette-surface));
+        background: color-mix(in srgb, var(--mo-color-background) 65%, var(--mo-color-surface));
     }
     .seeder-lane-grid-line {
         display: block;

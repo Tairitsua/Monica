@@ -1,0 +1,44 @@
+:root[data-theme^="material-design-3-"] {
+    --mo-scrollbar-radius: 999px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-secondary) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-secondary) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-secondary) 82%, transparent);
+    --mo-nav-menu-border-radius: 16px;
+    --mo-appbar-backdrop-filter: blur(16px);
+    --mo-appbar-gap: 24px;
+    --mo-card-border-radius: 12px;
+    --mo-dialog-border-radius: 16px;
+    --mo-color-page-hero-background: var(--mo-m3-primary-container);
+    --mo-color-page-hero-text: var(--mo-m3-on-primary-container);
+    --mo-color-page-hero-action: var(--mo-m3-on-primary-container);
+    --mo-color-highlight-background: color-mix(in srgb, var(--mo-m3-secondary-container) 70%, transparent);
+    --mo-color-highlight-text: var(--mo-m3-on-secondary-container);
+    --mo-button-border-radius: 10px;
+    --mo-input-border-radius: 4px;
+    --mo-chip-border-radius: 8px;
+    background: var(--mo-m3-surface);
+}
+
+:root[data-theme="material-design-3-light"] {
+    --mo-m3-surface: #fef7ff;
+    --mo-m3-surface-container-low: #f7f2fa;
+    --mo-m3-primary-container: #eaddff;
+    --mo-m3-on-primary-container: #21005d;
+    --mo-m3-secondary-container: #e8def8;
+    --mo-m3-on-secondary-container: #1d192b;
+}
+
+:root[data-theme="material-design-3-dark"] {
+    --mo-m3-surface: #141218;
+    --mo-m3-surface-container-low: #1d1b20;
+    --mo-m3-primary-container: #4f378b;
+    --mo-m3-on-primary-container: #eaddff;
+    --mo-m3-secondary-container: #4a4458;
+    --mo-m3-on-secondary-container: #e8def8;
+}
+
+:where(:root[data-theme^="material-design-3-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-m3-surface-container-low);
+    border-color: transparent;
+    box-shadow: none;
+}

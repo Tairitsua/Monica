@@ -4,7 +4,7 @@
 @using Monica.UI.Shared.Components.Navigation
 @inject IStringLocalizer<FileOpsUIResource> L
 @inject MoTimeFormatter UiTime
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 
 <MoPageMasthead Icon="@(IsPolicy ? MoIcons.Sliders : MoIcons.Folder)" Crumb="@L["Design:Eyebrow"]"
                 Title="@L[IsPolicy ? "Pages:FileOpsPolicy:Title" : "Pages:FileOps:Title"]">
@@ -22,7 +22,7 @@
         <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--info" title="@L["Design:MemoryTip"]">
             <MoIcon Icon="@MoIcons.Info" Size="13px" />@L["Design:MemoryBadge"]
         </span>
-        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Shell.Value.GetAppId() · @RuntimeInformation.RuntimeIdentifier</span>
+        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@ApplicationIdentity.ResolveAppId() · @RuntimeInformation.RuntimeIdentifier</span>
         <span class="mo-vl-capsule mo-vl-role--secondary">@L["Design:LiveHost"]</span>
     </Meta>
     <Actions>
@@ -33,25 +33,26 @@
                 <time datetime="@time.ToString("O")" title="@UiTime.Format(time)">@UiTime.FormatTime(time)</time>
             </div>
         }
-        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@(Controller.IsBusy || PolicyWorking)" OnClick="Refresh">
+        <button type="button" class="mo-button" data-variant="outlined"
+                disabled="@(Controller.IsBusy || PolicyWorking)" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" />
             @L["Design:Refresh"]
-        </MudButton>
+        </button>
         @if (IsPolicy)
         {
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeft" Href="@FilesHref">@L["Design:BackToFiles"]</MudButton>
+            <a href="@FilesHref" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.ArrowLeft" />@L["Design:BackToFiles"]</a>
         }
         else if (Browse?.CanUpload == true)
         {
             <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.FileUpload" Disabled="@Controller.IsBusy"
-                           OnClick="Upload">@L["Design:ActUpload"]</MudButton>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                        disabled="@Controller.IsBusy" @onclick="Upload"><MoIcon Icon="@MoIcons.FileUpload" />@L["Design:ActUpload"]</button>
             </MoAuthorize>
         }
         else if (!AccessDenied)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Sliders" Href="@UIFileOpsPolicyPage.PAGE_URL">
+            <a href="@UIFileOpsPolicyPage.Href" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Sliders" />
                 @L["Design:OpenPolicy"]
-            </MudButton>
+            </a>
         }
     </Actions>
 </MoPageMasthead>
@@ -61,13 +62,13 @@
         <MoIcon Icon="@MoIcons.FolderOpen" Size="15px" />
         <span class="fo-nav-label">@L["Design:NavFiles"]</span>
         <span class="fo-nav-count mo-vl-mono">@Shown</span>
-        @if (Controller.IsDirty) { <span class="fo-draft-dot" aria-label="@L["Design:BadgeDirty"]" title="@L["Design:BadgeDirty"]"></span> }
+        @if (Controller.IsDirty) { <span class="fo-draft-dot" role="img" aria-label="@L["Design:BadgeDirty"]" title="@L["Design:BadgeDirty"]"></span> }
     </a>
-    <a class="fo-nav-link" href="@UIFileOpsPolicyPage.PAGE_URL" aria-current="@(IsPolicy ? "page" : null)">
+    <a class="fo-nav-link" href="@UIFileOpsPolicyPage.Href" aria-current="@(IsPolicy ? "page" : null)">
         <MoIcon Icon="@(AccessDenied ? MoIcons.Lock : MoIcons.Sliders)" Size="15px" />
         <span class="fo-nav-label">@L["Design:NavPolicy"]</span>
         <span class="fo-nav-count mo-vl-mono @(AccessDenied ? "fo-nav-denied" : null)">@(AccessDenied ? "×" : Config?.AllowedRoots.Count.ToString() ?? "—")</span>
-        @if (PolicyDirty && !AccessDenied) { <span class="fo-draft-dot" aria-label="@L["Design:InspDirty"]" title="@L["Design:InspDirty"]"></span> }
+        @if (PolicyDirty && !AccessDenied) { <span class="fo-draft-dot" role="img" aria-label="@L["Design:InspDirty"]" title="@L["Design:InspDirty"]"></span> }
     </a>
 </MoWorkbenchNavigation>
 

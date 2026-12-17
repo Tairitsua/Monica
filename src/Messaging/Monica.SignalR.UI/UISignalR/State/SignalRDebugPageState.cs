@@ -114,6 +114,9 @@ public sealed class SignalRDebugPageState(
     /// </summary>
     public List<HubMethodInfo> HubMethods { get; } = [];
 
+    // Late editor events belong to a particular selection and catalog, even when names recur.
+    internal long MethodEditorVersion { get; private set; }
+
     /// <summary>
     /// Gets the current method parameter values.
     /// </summary>
@@ -424,9 +427,15 @@ public sealed class SignalRDebugPageState(
     /// <summary>
     /// Invokes the currently selected hub method.
     /// </summary>
+    /// <remarks>
+    /// Captures arguments before authorization. Changing the method, refreshing the catalog or starting a new
+    /// browser session invalidates the request. A draft route change or automatic reconnect on the same hub
+    /// keeps the logical session. It must be connected when authorization completes.
+    /// </remarks>
     public async Task<bool> InvokeSelectedMethodAsync()
     {
-        if (!(await authorizer.AuthorizeAsync(SignalRPermissions.Send)).IsAllowed || _disposed) return false;
+        if (_disposed || !ConnectionState.IsConnected) return false;
+        var version = MethodEditorVersion;
         var selectedMethod = HubMethods.FirstOrDefault(method => method.Name == SelectedMethodName);
         if (selectedMethod is null)
         {
@@ -442,7 +451,11 @@ public sealed class SignalRDebugPageState(
             })
             .ToList();
 
-        var success = await jsClient.InvokeMethodAsync(SelectedMethodName, parameters);
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.Send);
+        if (!decision.IsAllowed || _disposed || version != MethodEditorVersion || !ConnectionState.IsConnected)
+            return false;
+
+        var success = await jsClient.InvokeMethodAsync(selectedMethod.Name, parameters);
         SyncFromJsClient();
         NotifyStateChanged();
         return success;
@@ -500,6 +513,7 @@ public sealed class SignalRDebugPageState(
         {
             return;
         }
+        if (SelectedMethodName != methodName) MethodEditorVersion++;
         SelectedMethodName = methodName;
 
         var selectedMethod = HubMethods.FirstOrDefault(method => method.Name == methodName);
@@ -692,6 +706,7 @@ public sealed class SignalRDebugPageState(
             return;
         }
 
+        MethodEditorVersion++;
         jsClient.SetHubMetadata(AvailableHubs, route);
         if (routeChanged || !jsClient.GetHubMethods().Any(method => method.Name == SelectedMethodName))
         {

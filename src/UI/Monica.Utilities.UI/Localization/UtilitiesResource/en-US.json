@@ -92,6 +92,8 @@
     "DefaultPort": "Default {0}",
     "PortRequired": "1–65535",
     "AwaitTarget": "Awaiting host",
+    "InvalidPort": "Enter a port from 1 to 65535. HTTP and HTTPS also allow a blank port.",
+    "InvalidTimeout": "Enter a non-negative whole number of milliseconds or leave the timeout blank for the default.",
     "InvalidTarget": "Invalid target or port",
     "Presets": "Preset targets",
     "PresetHelp": "Populates draft only; does not auto-run",

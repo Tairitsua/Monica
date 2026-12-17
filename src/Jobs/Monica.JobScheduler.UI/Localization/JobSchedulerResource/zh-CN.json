@@ -135,7 +135,7 @@
     "PlanNotice": "计划按声明时区计算；暂停、调度边界与容量仍可能影响实际准入。",
     "Next": "下次",
     "Planned": "计划",
-    "Inventory": "作业定义",
+    "Inventory": "作业定义概览",
     "PublishedDefinitions": "个已发布定义",
     "DefinitionBreakdown": "{0} 个周期作业 · {1} 个触发作业 · 另有 {2} 个未发布",
     "OwnerCadence": "目录构成",
@@ -305,7 +305,7 @@
     "IndependentPeaks": "独立刻度",
     "OtherStates": "活动 / 取消",
     "Peak": "峰值 {0}",
-    "ZoomHint": "点击区间放大",
+    "ZoomHint": "选择区间放大 · 拖动或按 Shift + 方向键选择范围",
     "ZoomSelection": "放大选中区间",
     "BucketData": "查看区间数据",
     "Interval": "时间区间",
@@ -490,7 +490,6 @@
       "AnyOwner": "全部所有者",
       "Type": "作业类型",
       "AnyType": "全部类型",
-      "AnyPolicy": "全部策略",
       "PageSize": "每页行数"
     },
     "Columns": {
@@ -581,9 +580,13 @@
     "QueryUnavailable": "暂时无法获取作业定义结果，请查看查询错误并刷新。",
     "AbsentDefinition": "已停止发布",
     "FacetLoadFailed": "类型与所有者筛选项未能刷新：{0}",
-    "SortLabel": "作业排序",
     "Pagination": {
-      "Range": "第 {first_item}–{last_item} 项，共 {all_items} 项"
+      "Pages": "页码",
+      "First": "首页",
+      "Previous": "上一页",
+      "Next": "下一页",
+      "Last": "末页",
+      "Range": "第 {0}–{1} 项，共 {2} 项"
     }
   },
   "Policy": {
@@ -594,6 +597,9 @@
     "MaxRecordsHelp": "留空继承 100；设为 0 可禁用按数量保留。",
     "MaxDaysHelp": "留空继承不限制保留时长。",
     "Saved": "运维策略已保存。",
+    "Unconfirmed": "无法确认提交结果。请复制草稿并重新打开策略编辑器，核对已保存的配置后再决定是否重试。",
+    "Unsynced": "部分编辑尚未同步。请重新编辑这些字段，或复制草稿后重新打开策略编辑器。",
+    "DiscardEdits": "要离开此页并丢弃本地策略草稿吗？如果提交结果不明，请先核对已保存的策略再重试。",
     "UnsavedChanges": "存在未保存的运维变更",
     "NoChanges": "尚未修改",
     "Provenance": {

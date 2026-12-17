@@ -5,21 +5,23 @@
 @using Monica.UI.Shared.Components.Markdown
 @using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IJSRuntime JSRuntime
 @inject NavigationManager NavigationManager
-@inject ISnackbar Snackbar
+@inject MoNotifications Notices
 @inject IStringLocalizer<AIResource> L
 
 <article class="message-wrapper @(IsUser ? "user-message" : "assistant-message")">
     @if (_isEditing)
     {
         <div class="edit-area">
-            <MudTextField T="string" @bind-Value="_editContent" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Lines="3" Sizing="InputSizing.Auto" MaxLines="12" aria-label="@L["Chat:Actions:Edit"]" />
+            <textarea class="mo-input" aria-label="@L["Chat:Actions:Edit"]"
+                      @bind="_editContent" @bind:event="oninput" rows="3"></textarea>
             <div class="edit-actions">
-                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="HandleCancelEdit">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleSaveEdit">@L["Workbench:EditAndResend"]</MudButton>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        @onclick="HandleCancelEdit">@L["Common:Actions:Cancel"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                        @onclick="HandleSaveEdit">@L["Workbench:EditAndResend"]</button>
             </div>
         </div>
     }
@@ -51,7 +53,7 @@
             }
             @if (Running && string.IsNullOrEmpty(DisplayContent) && Steps.Count == 0)
             {
-                <span class="waiting-label"><MudProgressCircular Size="Size.Small" Indeterminate="true" />@L["Workbench:Waiting"]</span>
+                <span class="waiting-label"><span class="mo-spinner" data-size="small" aria-hidden="true"></span>@L["Workbench:Waiting"]</span>
             }
             @if (!IsUser) { @MessageFooter() }
         </div>
@@ -64,13 +66,17 @@
         @if (IsUser) { <time datetime="@Message.CreatedAt.ToString("O")">@UiTime.FormatTime(Message.CreatedAt)</time> }
         @if (Status is ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted or ChatExecutionStatus.AwaitingApproval)
         {
-            <MudText Typo="Typo.caption" Color="@ChatExecutionPresentation.StatusColor(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</MudText>
+            <span class="mo-text mo-caption" data-tone="@ChatExecutionPresentation.StatusTone(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</span>
         }
         @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
         <div class="message-actions">
-            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
-            @if (IsUser) { <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
-            else { <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@Disabled" OnClick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]" /> }
+            <button type="button" class="mo-icon-button" data-size="small"
+                    @onclick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")"
+                    aria-label="@L["Chat:Actions:Copy"]"><MoIcon Icon="@MoIcons.Copy" /></button>
+            @if (IsUser) { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]"><MoIcon Icon="@MoIcons.Edit" /></button> }
+            else { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]"><MoIcon Icon="@MoIcons.Refresh" /></button> }
         </div>
     </footer>;
 
@@ -111,7 +117,7 @@
         _dialogs = CreateDialogOwner();
     }
 
-    private AIAdministrationDialogSession CreateDialogOwner() => new(DialogService, action => InvokeAsync(action));
+    private AIAdministrationDialogSession CreateDialogOwner() => new(Dialogs);
 
     protected override Task OnParametersSetAsync()
     {
@@ -147,11 +153,11 @@
                     token.ThrowIfCancellationRequested();
                     // The browser clipboard producer has no cancellation contract. Drain its real result.
                     var success = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", content);
-                    await PublishAsync(generation, () => Snackbar.Add(success ? L["Chat:Clipboard:Copied"] : L["Chat:Clipboard:CopyFailed"],
-                        success ? Severity.Success : Severity.Error));
+                    await PublishAsync(generation, () => Notices.Publish(success ? L["Chat:Clipboard:Copied"] : L["Chat:Clipboard:CopyFailed"],
+                        success ? MoNoticeKind.Success : MoNoticeKind.Error));
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception) { await PublishAsync(generation, () => Snackbar.Add(L["Chat:Clipboard:CopyFailed"], Severity.Error)); }
+                catch (Exception) { await PublishAsync(generation, () => Notices.Publish(L["Chat:Clipboard:CopyFailed"], MoNoticeKind.Error)); }
                 finally
                 {
                     _copying = false;
@@ -180,7 +186,7 @@
         if (_operations.IsRetired || Disabled) return;
         if (string.IsNullOrWhiteSpace(_editContent))
         {
-            Snackbar.Add(L["Chat:Validation:MessageRequired"], Severity.Warning);
+            Notices.Publish(L["Chat:Validation:MessageRequired"], MoNoticeKind.Warning);
             return;
         }
 
@@ -226,7 +232,7 @@
                     {
                         await dialogs.ShowAsync<ChatSourcePreviewDialog>(L["Chat:SourcePreview:Title"],
                             new() { [nameof(ChatSourcePreviewDialog.SourcePath)] = sourcePath },
-                            new() { FullWidth = true, MaxWidth = MaxWidth.False, Position = DialogPosition.CenterRight, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" });
+                            new() { Width = "600px" });
                         return;
                     }
                     if (CanPublish(generation)) NavigationManager.NavigateTo(targetUrl);
@@ -234,7 +240,7 @@
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception exception)
                 {
-                    await PublishAsync(generation, () => Snackbar.Add($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", Severity.Error));
+                    await PublishAsync(generation, () => Notices.Publish($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", MoNoticeKind.Error));
                 }
                 finally { _openingLink = false; }
             });

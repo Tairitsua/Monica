@@ -194,6 +194,7 @@
       "KeyNotFound": "未找到 Key：{0}",
       "KeyLoad": "加载 Key 失败",
       "KeyCheck": "检查 Key 失败",
+      "MemoryUpdateRejected": "内存存储拒绝了更新。请重新加载并核对 ETag。若原值按具体 .NET 类型写入，可能需要由应用更新。",
       "ETagMismatch": "ETag 已不匹配，该 Key 已被其他进程修改。",
       "KeySave": "保存 Key 失败",
       "KeyExists": "该 Key 已存在，请使用其他名称或编辑现有 Key。",

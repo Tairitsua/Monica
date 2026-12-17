@@ -1,7 +1,9 @@
+@using Monica.UI.Hosting
 @inherits DiscoveryComponent
 
 <PageTitle>@Title</PageTitle>
-<div class="mo-workbench-container sv-frame" @ref="_root">
+<MoPageModule Asset="_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js" />
+<mo-discovery-workbench class="mo-workbench-container sv-frame">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width sv-page" data-view="@View">
         <MoPageMasthead Title="@Title" Crumb="@T("eyebrow")" Icon="@Current.Icon">
             <Meta>
@@ -40,7 +42,7 @@
                         @(Error is not null ? T("autoFailing") : Auto ? T("autoOn", ServiceDiscoveryPageState.RefreshInterval.TotalSeconds) : T("autoOff"))
                     </button>
                 }
-                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="RefreshAsync">
+                <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@_busy" @onclick="RefreshAsync">
                     <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@T(IsEndpoint ? "epRefreshAction" : "refresh")
                 </button>
             </Actions>
@@ -78,7 +80,7 @@
                     @if (Error is not null)
                     {
                         <p class="mono sv-state-err" role="alert">@Error</p>
-                        <button type="button" class="btn btn-primary" @onclick="RefreshAsync">@T("retry")</button>
+                        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" @onclick="RefreshAsync">@T("retry")</button>
                     }
                 </MoContentState>
             </section>
@@ -101,4 +103,4 @@
             </CascadingValue>
         }
     </div>
-</div>
+</mo-discovery-workbench>

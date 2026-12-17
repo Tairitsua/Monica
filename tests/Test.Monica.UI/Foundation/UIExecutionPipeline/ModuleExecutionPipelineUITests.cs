@@ -44,7 +44,7 @@ public sealed class ModuleExecutionPipelineUITests
 
         dependencies.Should().Contain(typeof(ModuleExecutionPipeline));
         dependencies.Should().Contain(typeof(ModuleLocalization));
-        dependencies.Should().Contain(typeof(ModuleShellUI));
+        dependencies.Should().Contain(typeof(ModuleUIConsole));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class ModuleExecutionPipelineUITests
         transitiveDependencies.Should().BeEquivalentTo(directDependencies);
         transitiveDependencies.Should().Contain(typeof(ModuleExecutionPipeline));
         transitiveDependencies.Should().Contain(typeof(ModuleLocalization));
-        transitiveDependencies.Should().Contain(typeof(ModuleShellUI));
+        transitiveDependencies.Should().Contain(typeof(ModuleUIConsole));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class ModuleExecutionPipelineUITests
         });
 
         compose.Should().Throw<ModuleRegistrationException>()
-            .WithMessage($"*WebApplicationBuilder*{nameof(ModuleShellUI)}*");
+            .WithMessage($"*WebApplicationBuilder*{nameof(ModuleUIConsole)}*");
     }
 
     private static WebApplication Compose(bool useConvenienceEntry)
@@ -91,7 +91,7 @@ public sealed class ModuleExecutionPipelineUITests
                 options.Add(
                     typeof(ModuleExecutionPipelineUI).Assembly,
                     typeof(ModuleExecutionPipeline).Assembly,
-                    typeof(ModuleShellUI).Assembly);
+                    typeof(ModuleUIConsole).Assembly);
             });
             if (useConvenienceEntry)
             {

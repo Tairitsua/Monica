@@ -20,7 +20,7 @@
         </div>
     </TitleContent>
     <TabPanels>
-        <MudTabPanel Text="@L["Labels:SessionHost"]" TabContent="@TabLabel(L["Labels:SessionHost"], MoIcons.Info)">
+        <MoTab Label="@L["Labels:SessionHost"]" LabelContent="@TabLabel(L["Labels:SessionHost"], MoIcons.Info)">
             <div class="tm-sheet-stack">
                 <section class="tm-sheet-section">
                     <h3>@L["Labels:Session"]</h3>
@@ -68,12 +68,13 @@
                     </div>
                 </section>
             </div>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Labels:History"]" TabContent="@TabLabel(L["Labels:History"], MoIcons.History, Session.History.Length)">
+        </MoTab>
+        <MoTab Label="@L["Labels:History"]" LabelContent="@TabLabel(L["Labels:History"], MoIcons.History, Session.History.Length)">
             <TerminalHistory Session="Session" Limit="Environment.MaxHistoryEntries" Disabled="ReuseDisabled"
                              Search="@HistorySearch" SearchChanged="HistorySearchChanged" Reuse="Reuse" />
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Labels:Evidence"]" TabContent="@TabLabel(L["Labels:Evidence"], MoIcons.Receipt)" Disabled="@(LatestMode is null && ActiveTab != 2)">
+        </MoTab>
+        <MoTab Label="@L["Labels:Evidence"]" LabelContent="@TabLabel(L["Labels:Evidence"], MoIcons.Receipt)"
+               Disabled="@(LatestMode is null && ActiveTab != 2)">
             <div class="tm-sheet-stack">
                 @if (ResolvedMode == "current" && Session.ActiveCommand is { } command)
                 {
@@ -157,7 +158,7 @@
                     <div class="tm-inline-empty"><MoIcon Icon="@MoIcons.Terminal" Size="20px" />@L["Evidence:None"]</div>
                 }
             </div>
-        </MudTabPanel>
+        </MoTab>
     </TabPanels>
 </MoSideSheet>
 
@@ -211,8 +212,8 @@
             <div class="tm-sheet-cmd-btns">
                 @if (canReuse)
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowUpLeft"
-                               Disabled="@ReuseDisabled" OnClick="@(() => Reuse.InvokeAsync(text))">@L["Actions:Reuse"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            disabled="@ReuseDisabled" @onclick="@(() => Reuse.InvokeAsync(text))"><MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Actions:Reuse"]</button>
                 }
                 <MoCopyButton Value="@text" Label="@L["Actions:Copy"]" />
             </div>

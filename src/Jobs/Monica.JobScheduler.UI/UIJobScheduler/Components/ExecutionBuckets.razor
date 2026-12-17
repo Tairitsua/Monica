@@ -1,0 +1,27 @@
+<mo-execution-buckets style="--bucket-count:@Count" data-select-range="@RangeSelected.HasDelegate" @onchange="SelectRangeAsync">
+    @ChildContent
+</mo-execution-buckets>
+
+@code {
+    internal const string Script = "_content/Monica.JobScheduler.UI/js/execution-buckets.js";
+
+    /// <summary>Gets the number of intervals in each outcome lane of this snapshot.</summary>
+    [Parameter, EditorRequired] public int Count { get; set; }
+
+    /// <summary>Gets one lane per outcome followed by the common time axis.</summary>
+    /// <remarks>Each interval carries a zero-based data-bucket. Only the initial focus target has tabindex zero.</remarks>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Receives the selected inclusive interval bounds. Omit to keep ordinary link navigation.</summary>
+    [Parameter] public EventCallback<(int First, int Last)> RangeSelected { get; set; }
+
+    private Task SelectRangeAsync(ChangeEventArgs args)
+    {
+        if (args.Value is not string interval) return Task.CompletedTask;
+        var endpoints = interval.Split(':', 2);
+        return endpoints.Length == 2 && int.TryParse(endpoints[0], out var first) && int.TryParse(endpoints[1], out var last)
+            && first >= 0 && first <= last && last < Count
+            ? RangeSelected.InvokeAsync((first, last))
+            : Task.CompletedTask;
+    }
+}

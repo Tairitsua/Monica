@@ -1,10 +1,10 @@
 # Service discovery workbench
 
-Grant `ServiceDiscovery.View` for the scoped registry and endpoint discovery facades, their pages and registry reads. This read is sensitive because the evidence includes instance metadata and target addresses. Refreshing the declared target inventory uses the same permission. Only `ServiceDiscovery.Manage` authorizes releasing leadership or forcibly deleting a leader record. Membership and client resolution continue to use the host runtime.
+Grant `ServiceDiscovery.View` for the scoped registry and endpoint discovery facades, their pages and registry reads. This read is sensitive because the evidence includes instance metadata and target addresses. Refreshing the declared target inventory uses the same permission. Leader actions require `ServiceDiscovery.Manage`. Confirmation initially focuses Cancel. Navigation cancels an outstanding decision. Manual mode disables both commands.
 
 Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless membership and endpoint clients reference `Monica.ServiceDiscovery`.
 
-`monica.AddServiceDiscoveryUI()` adds the full Service Discovery workspace (bringing Service Discovery, Localization, and Shell UI); `monica.AddServiceEndpointDiscoveryUI()` adds only `/service-discovery-manage/endpoints` without requiring a membership store. Configure the underlying role, storage, or endpoints in [service discovery](service-discovery.md), and enforce host access via `$monica-infra-ui` (`references/shell-and-access.md`).
+`monica.AddServiceDiscoveryUI()` adds the full workspace. `monica.AddServiceEndpointDiscoveryUI()` adds only `/service-discovery-manage/endpoints` without requiring a membership store. Both use Console with optional `AddUIShell()`. Configure the underlying role, storage, or endpoints in [service discovery](service-discovery.md), and enforce host access via `$monica-infra-ui` (`references/shell-and-access.md`).
 
 ## Workspaces and routes
 
@@ -16,10 +16,15 @@ Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless memb
 | `/service-discovery-manage/current-host` | Local host identity, registration, election status, and provider lease side-by-side. |
 | `/service-discovery-manage/endpoints` | Outbound endpoint resolution diagnostics and bounded HTTP header-stage samples. |
 
+Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Role health links appear only when the local board is registered and authorized.
+
+Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdomain directory and endpoint targets. The discovery document loads the grid keyboard module once. Its custom element attaches local listeners when the workbench mounts and removes them when it leaves the document.
+
 ## Reading workbench evidence accurately
 
-- **Frozen inspectors:** opening a service (`?inspect=<appId>`) freezes a detached snapshot; periodic page refreshes do not overwrite the open inspector.
-- **Presence vs health:** `Running` reflects unexpired store registration entries, not HTTP readiness; `Offline` marks predefined services with no active registration.
-- **Leader lag & resignation:** a registration's `IsLeader` badge is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease shown on Current Host. Local resignation stops renewal; force-delete removes only the leader key.
-- **Endpoint samples:** HTTP observations end at response headers (2xx does not confirm payload decoding or business completion) and strip credentials, paths, queries, and bodies.
-- **Options:** set `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys` to surface custom environment metadata (such as `K8S_LISTENING_ADDRESSES`), and `DisableListeningAddressDisplay` to hide bound address links.
+- Opening a service with `?inspect=<appId>` freezes a detached snapshot. Reopen the inspector to see later updates.
+- `Running` reflects unexpired registrations. Check HTTP readiness separately. `Offline` marks predefined services with no active registration.
+- A registration's `IsLeader` badge is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease shown on Current Host. Resignation stops local renewal. Force-delete revokes the **current** application lease, even if its holder changed after capture.
+- HTTP observations end at response headers and omit credentials, paths, queries and bodies. A 2xx response alone cannot establish business completion.
+- Use `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys` to surface custom metadata in the roster. Reserved `LISTENING_ADDRESS` and `K8S_LISTENING_ADDRESSES` values display only HTTP(S) addresses without user information.
+- `DisableListeningAddressDisplay` defaults to false. Enable it to hide those two keys throughout the workbench, including inspector copy actions. Authorized facades retain full metadata. Configure `IncludeListeningAddresses` and `MetadataEnvironmentVariables` on each publisher to control registration.

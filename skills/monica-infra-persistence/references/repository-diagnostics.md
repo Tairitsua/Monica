@@ -21,7 +21,7 @@ app.MapMonica();
 app.Run();
 ```
 
-`AddRepositoryUI()` requires Repository, module-local localization, and the shell. Grant `Repository.View` for sensitive connection, activity and migration evidence. The scoped `RepositoryDiagnosticsFacade` requires `Repository.Migrate` for applying one or all pending migrations. The production workbench restriction remains an additional condition. Configure the host through shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
+`AddRepositoryUI()` requires Repository, module-local localization, and Console. Add `AddUIShell()` only when the host needs the default Shell. Grant `Repository.View` for sensitive connection, activity and migration evidence. The scoped `RepositoryDiagnosticsFacade` requires `Repository.Migrate` for applying one or all pending migrations. The production workbench restriction remains an additional condition. Configure host access in `$monica-infra-ui` (`references/shell-and-access.md`).
 
 ## Inspect an explicitly selected entity design model
 
@@ -52,10 +52,10 @@ The Persistence workbench has three Monitor destinations and retains the old opt
 | `/repository-dashboard/migrations` | Reconcile every registered migration assembly with database history, then review and apply pending migrations for the chosen scope. |
 | `/repository-dashboard/options` | Redirect to the options section on Overview. The redirect maps `context`, `q`, and `group` to the corresponding options selection and filters. |
 
-Pass `RepositoryDbContextRegistration.ContextId` as `context` on the Activity and Migrations routes and in single-context option links. Use `inspectContext` to open the Overview dossier. Treat this assembly-qualified identity as opaque and URI-escape the complete value.
+Pass `RepositoryDbContextRegistration.ContextId` as `context` on the Activity and Migrations routes and in single-context option links. Use `inspectContext` to open the Overview dossier. Treat this assembly-qualified identity as opaque and URI-escape the complete value. Use links relative to the application base so a host mounted under a path such as `/lab/` keeps that prefix during navigation and filtering.
 
 ```csharp
-var url = "/repository-dashboard/activity?context="
+var url = "repository-dashboard/activity?context="
     + Uri.EscapeDataString(registration.ContextId);
 ```
 
@@ -65,7 +65,7 @@ While asynchronous selection is pending, task links still prioritize the incomin
 
 The three workspaces share the last successful registry snapshot in their circuit. Refresh re-reads the registry. Initial Activity visits and selection changes fetch a provider sample for that registration on demand. Returning to a sampled registration can reuse its capture until an explicit refresh. A topology session badge is available after a context on that physical target has returned activity. Registry and activity have separate capture times. Connection strings begin masked. Revealing requires an operator action, and masking clears revealed values from circuit evidence even when refreshing fails.
 
-Overview records use `q`, `standing`, `provider`, and `target`. The options section uses `section=options`, `optScope=one`, `context`, `optQ`, and `optGroup`. Host-wide flags are stated once above the context comparison. The single-context ledger includes the same host flags with captured registration and EF options. A failed snapshot exposes the context error separately from the host flags.
+Set `MoQuerySearch.QueryKey` to `optQ` for options and keep `q` elsewhere. Same-page detail links use `data-mo-preserve-query="q optQ"` to retain both searches and the clicked record. Overview records use `q`, `standing`, `provider`, and `target`. The options section uses `section=options`, `optScope=one`, `context`, `optQ`, and `optGroup`. Host-wide flags are stated once above the context comparison. The single-context ledger includes the same host flags with captured registration and EF options. A failed snapshot exposes the context error separately from the host flags.
 
 ## Read provider activity
 
@@ -117,7 +117,9 @@ The UI's default migration policy and execution deadline are:
 
 The production gate belongs to the UI state. It does not prohibit an application's direct `RepositoryDiagnosticsFacade` calls or replace database permissions.
 
-Freeze the selected context's exact ID before opening a confirmation dialog and pass that same ID after approval. Do not reread mutable selection as the command target. Bulk confirmation means all registered contexts, independent of ledger filters or the selected detail view. Registration membership is captured by the backend registry; display its scope explicitly rather than presenting the bulk command as an update of visible or filtered rows.
+Capture the displayed context snapshot at render time. Reject stale clicks after selection or refresh. Submit the reviewed ID after approval. Bulk confirmation means all registered contexts, independent of ledger filters or the selected detail view. Registration membership is captured by the backend registry; display its scope explicitly rather than presenting the bulk command as an update of visible or filtered rows.
+
+Confirmation focuses Cancel. Escape cancels and the backdrop keeps the review open. Only explicit approval starts a command. Check migration history before retrying an interrupted command.
 
 Bulk updates visit every registration sequentially and recheck each context's pending migrations. Each visit produces an applied, skipped, or failed outcome. Completed updates remain committed when a later context fails. The EF Core provider's migrator owns its transactions and can execute transaction-suppressed commands. The service restores the previous EF timeout afterward. `AttemptedMigrations` records the pending inventory found before the command.
 
@@ -129,8 +131,10 @@ On a narrow workbench, the related-route links wrap to the available width. To i
 
 ## Preserve UI lifetime ownership
 
+The workbench binds chart navigation and option scrolling when the snapshot has registered contexts. An empty snapshot needs no chart module.
+
 `RepositoryDashboardState` is scoped to the circuit and borrowed by the three workbenches. It serializes selection, reads, and commands through one gate and rechecks the caller's token before adopting results. This coordination applies within one circuit.
 
-The consuming component owns its cancellation source and admitted operation, parameter synchronization, confirmation, and focus tasks. Retirement stops admission, cancels, closes or observes late native dialog references, drains all admitted tasks, and then disposes the component lifetime. A failure while draining one task does not excuse abandoning another. Session/guide dialogs own and drain their clipboard work. Do not dispose injected state during route retirement. The backend diagnostics service owns its separate async scopes and DbContexts; UI code does not retain or dispose those contexts. See page-state ownership in `$monica-architecture` (`references/page-state-pattern.md`) and Blazor lifecycle mechanics in `$monica-ui-development` (`references/blazor-best-practices.md`).
+A workbench admits one operation at a time including confirmation. Leaving the route cancels the pending `MoDialogSession` and operation token. Drain the operation, parameter synchronization and focus tasks before disposing the component lifetime. A failure while draining one task does not excuse abandoning another. Session/guide dialogs own and drain their clipboard work. Do not dispose injected state during route retirement. The backend diagnostics service owns its separate async scopes and DbContexts; UI code does not retain or dispose those contexts. See page-state ownership in `$monica-architecture` (`references/page-state-pattern.md`) and Blazor lifecycle mechanics in `$monica-ui-development` (`references/blazor-best-practices.md`).
 
 See `src/Persistence/Monica.Repository.UI/Modules/ModuleRepositoryUI.cs`, its `Pages/UIRepository*Page.razor` wrappers, `UIRepository/Components/RepositoryWorkbench.razor`, `RepositorySessionEvidence.razor`, `UIRepository/State/RepositoryDashboardState.cs`, `src/Persistence/Monica.Repository/Facades/RepositoryDiagnosticsFacade.cs`, and `Persistence/Services/RepositoryDbContextDiagnosticsService.cs` for implementation.

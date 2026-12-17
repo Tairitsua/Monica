@@ -72,10 +72,10 @@
     </EventBusDecision>
     <div class="eb-facts-band">
         <dl class="facts" aria-label="@L["Precision:OvLabel"]">
-            <div class="fact"><dt><span class="sw mo-vl-role--primary"></span>@L["Precision:OvFactHandlers"]</dt><dd>@subscriptions.Count</dd><span class="fact-sub">@L["Precision:OvFactHandlersSub", automatic, subscriptions.Count - automatic]</span></div>
-            <div class="fact"><dt><span class="sw mo-vl-role--success"></span>@L["Precision:OvFactActive"]</dt><dd>@model.Active <small>/ @subscriptions.Count</small></dd><span class="fact-sub">@L["Precision:OvFactActiveSub", held, disabled]</span></div>
-            <div class="fact"><dt><span class="sw @(model.ActiveGaps > 0 ? "mo-vl-role--warning" : "mo-vl-role--third") @(model.Reported == 0 ? "is-hatch" : null)"></span>@L["Precision:OvFactCoverage"]</dt><dd>@model.Reported <small>/ @model.Topics.Count</small></dd><span class="fact-sub">@L["Precision:OvFactCoverageSub", model.Reported, model.Topics.Count]</span></div>
-            <div class="fact"><dt><span class="sw mo-vl-role--info"></span>@L["Precision:OvFactProviders"]</dt><dd>@providers.Count</dd><span class="fact-sub">@L["Precision:OvFactProvidersSub", distProviders, providers.Count - distProviders]</span></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--primary"></span>@L["Precision:OvFactHandlers"]</dt><dd>@subscriptions.Count</dd><dd class="fact-sub">@L["Precision:OvFactHandlersSub", automatic, subscriptions.Count - automatic]</dd></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--success"></span>@L["Precision:OvFactActive"]</dt><dd>@model.Active <small>/ @subscriptions.Count</small></dd><dd class="fact-sub">@L["Precision:OvFactActiveSub", held, disabled]</dd></div>
+            <div class="fact"><dt><span class="sw @(model.ActiveGaps > 0 ? "mo-vl-role--warning" : "mo-vl-role--third") @(model.Reported == 0 ? "is-hatch" : null)"></span>@L["Precision:OvFactCoverage"]</dt><dd>@model.Reported <small>/ @model.Topics.Count</small></dd><dd class="fact-sub">@L["Precision:OvFactCoverageSub", model.Reported, model.Topics.Count]</dd></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--info"></span>@L["Precision:OvFactProviders"]</dt><dd>@providers.Count</dd><dd class="fact-sub">@L["Precision:OvFactProvidersSub", distProviders, providers.Count - distProviders]</dd></div>
         </dl>
     </div>
     <EventBusCirculationMatrix />
@@ -90,13 +90,10 @@
             {
                 <MoFilterChip Label="@label" Role="@tone" Count="@model.Topics.Count(topic => MatchesCoverage(topic, id))"
                               Pill="true" Class="mo-vl-chip--instrument" Selected="@(filter == id)"
-                              SelectedChanged='() => Workbench.EditQuery(("coverage", id == "all" ? null : id))' />
+                              data-mo-query-key="coverage" value="@(id == "all" ? null : id)" data-mo-replace />
             }
         </div>
-        <div class="eb-toolbar-end"><label class="eb-search"><MoIcon Class="i" Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" value="@search" placeholder="@L["Precision:TopicSearchPh"]" aria-label="@L["Precision:TopicSearchPh"]"
-                   @oninput='args => Workbench.EditQuery(("q", EmptyToNull(args.Value?.ToString())))' />
-        </label></div>
+        <div class="eb-toolbar-end"><MoQuerySearch Label="@L["Precision:TopicSearchPh"]" Query="@search" /></div>
     </div>
     <div class="eb-tl" role="table" aria-label="@L["Precision:TopicLedgerTitle"]">
         <div class="eb-tl-head" role="row">
@@ -110,7 +107,11 @@
         </div>
         @if (rows.Length == 0)
         {
-            <MoContentState Compact="true"><p>@L[model.Topics.Count == 0 ? "Precision:NoReportedTopics" : "Precision:NoTopicsMatch"]</p></MoContentState>
+            <div role="row">
+                <div role="cell" aria-colspan="7">
+                    <MoContentState Compact="true"><p>@L[model.Topics.Count == 0 ? "Precision:NoReportedTopics" : "Precision:NoTopicsMatch"]</p></MoContentState>
+                </div>
+            </div>
         }
         @foreach (var row in rows)
         {
@@ -123,7 +124,7 @@
                 EventBusCoverage.Recovering => "is-warn",
                 _ => ""
             };
-            <article class="eb-tl-item @rowTone" role="row" @key="row.Id">
+            <div class="eb-tl-item @rowTone" role="row" @key="row.Id">
                 <div class="eb-tl-main">
                     <div role="cell" class="eb-tl-cell eb-tl-topic" data-label="@L["Precision:ColTopic"]">
                         <a class="eb-link-btn mono eb-break" href="@href">@row.Topic</a>
@@ -164,7 +165,7 @@
                 {
                     <div class="eb-tl-diag mo-vl-role--neutral" role="cell" aria-colspan="7"><MoIcon Class="i" Icon="@MoIcons.RadioOff" Size="14px" /><span>@L["Precision:MxUnreportedNote"]</span></div>
                 }
-            </article>
+            </div>
         }
     </div>
     <footer class="eb-surface-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Precision:TopicLedgerFoot"]</footer>
@@ -174,10 +175,10 @@
     <EventBusSurfaceHeading Icon="@MoIcons.ChartColumn" Title="@L["Precision:DistTitle"]" Description="@L["Precision:DistSub"]" />
     <div class="eb-dist-controls">
         <div class="eb-seg" role="group" aria-label="@L["Precision:DistTitle"]">
-            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.EventKinds) ? "true" : "false")" @onclick='() => Workbench.EditQuery(("dist", null))'>
+            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.EventKinds) ? "true" : "false")" data-mo-query-key="dist" data-mo-replace>
                 <span>@L["Precision:DistTabEvents"]</span><span class="eb-seg-n mono">@model.EventKinds.Count</span>
             </button>
-            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.TopicKinds) ? "true" : "false")" @onclick='() => Workbench.EditQuery(("dist", "topics"))'>
+            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.TopicKinds) ? "true" : "false")" data-mo-query-key="dist" value="topics" data-mo-replace>
                 <span>@L["Precision:DistTabTopics"]</span><span class="eb-seg-n mono">@model.TopicKinds.Count</span>
             </button>
         </div>
@@ -200,7 +201,7 @@
     </div>
     <div class="eb-dist-foot">
         <div class="eb-mx-legend"><span><span class="sw mo-vl-role--success"></span>@L["Precision:DistActive"]</span><span><span class="sw mo-vl-role--error"></span>@L["Precision:DistRisk"]</span><span><span class="sw mo-vl-role--neutral"></span>@L["Precision:DistOther"]</span></div>
-        <a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL">@L["Precision:DistExplore", subscriptions.Count]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+        <a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL.TrimStart('/')">@L["Precision:DistExplore", subscriptions.Count]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
     </div>
 </section>
 
@@ -233,7 +234,6 @@
             (row.Status?.Provider ?? row.Provider?.ProviderType)?.ToString() }.Any(value => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
     }
 
-    private static string? EmptyToNull(string? value) => value is { Length: > 0 } ? value : null;
     private static string Width(int numerator, int total) => FormattableString.Invariant($"width:{100d * numerator / total:0.##}%");
     private static string SubscriptionDistributionLink(bool events, string key) =>
         EventBusRouteQuery.To(UIEventBusSubscriptionsPage.PAGE_URL, (events ? "event" : "topic", key));

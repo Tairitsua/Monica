@@ -1,0 +1,122 @@
+/* Shared shape only. Button and input states are owned by the native controls. */
+:where(.mo-chip) {
+    border-radius: var(--mo-chip-border-radius, 2rem);
+}
+
+:where(.mo-menu-list) {
+    border-radius: var(--mo-nav-menu-border-radius, var(--mo-radius-default));
+}
+
+/* A preview resets only brand roles; it never becomes an application theme wrapper. */
+:root,
+.mo-brand-icon[data-theme] {
+    --mo-color-brand-background: var(--mo-color-accent);
+    --mo-color-brand-foreground: var(--mo-color-on-accent);
+    --mo-color-brand-accent: var(--mo-color-on-accent);
+    --mo-brand-frame-radius: 8px;
+    --mo-brand-frame-width: 0;
+    --mo-brand-mark-width: 3;
+    --mo-brand-stroke-cap: round;
+    --mo-brand-stroke-join: round;
+    --mo-brand-grid-opacity: 0;
+    --mo-brand-leaf-opacity: 0;
+    --mo-brand-heart-opacity: 0;
+    --mo-brand-spark-opacity: 0;
+    --mo-brand-seal-opacity: 0;
+}
+
+/* Identity variants use one consistent Monica monogram and a theme-owned accent. */
+:root[data-theme^="grove-"],
+.mo-brand-icon[data-theme^="grove-"] {
+    --mo-color-brand-background: var(--mo-color-inverse);
+    --mo-color-brand-foreground: var(--mo-color-on-inverse);
+    --mo-color-brand-accent: var(--mo-color-accent);
+    --mo-brand-frame-radius: 10px;
+    --mo-brand-leaf-opacity: 1;
+}
+
+:root[data-theme="grove-light"],
+.mo-brand-icon[data-theme="grove-light"] {
+    --mo-color-brand-accent: var(--mo-color-tertiary);
+}
+
+:root[data-theme^="material-design-3-"],
+.mo-brand-icon[data-theme^="material-design-3-"] {
+    --mo-color-brand-background: var(--mo-color-tertiary);
+    --mo-color-brand-foreground: var(--mo-color-on-tertiary);
+    --mo-color-brand-accent: var(--mo-color-accent);
+    --mo-brand-frame-radius: 18px;
+    --mo-brand-mark-width: 3.5;
+}
+
+:root[data-theme^="fluent-design-"],
+.mo-brand-icon[data-theme^="fluent-design-"] {
+    --mo-brand-frame-radius: 5px;
+    --mo-brand-mark-width: 2.5;
+    --mo-brand-stroke-cap: square;
+    --mo-brand-stroke-join: miter;
+}
+
+:root[data-theme^="fresh-"],
+.mo-brand-icon[data-theme^="fresh-"] {
+    --mo-brand-frame-radius: 12px;
+    --mo-brand-leaf-opacity: 1;
+}
+
+:root[data-theme^="macaron-sweetheart-"],
+.mo-brand-icon[data-theme^="macaron-sweetheart-"] {
+    --mo-color-brand-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-accent);
+    --mo-brand-frame-radius: 14px;
+    --mo-brand-mark-width: 3.5;
+    --mo-brand-heart-opacity: 1;
+}
+
+:root[data-theme^="hermes-teal-"],
+.mo-brand-icon[data-theme^="hermes-teal-"] {
+    --mo-color-brand-accent: var(--mo-color-secondary);
+    --mo-brand-frame-radius: 2px;
+    --mo-brand-mark-width: 2;
+    --mo-brand-frame-width: 0.8;
+    --mo-brand-stroke-cap: square;
+    --mo-brand-stroke-join: miter;
+}
+
+:root[data-theme^="vibe-usage-matrix-"],
+.mo-brand-icon[data-theme^="vibe-usage-matrix-"] {
+    --mo-color-brand-background: var(--mo-color-background);
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-accent);
+    --mo-brand-frame-radius: 0px;
+    --mo-brand-frame-width: 1;
+    --mo-brand-mark-width: 2;
+    --mo-brand-stroke-cap: square;
+    --mo-brand-stroke-join: miter;
+    --mo-brand-grid-opacity: 0.2;
+}
+
+:root[data-theme^="ink-landscape-"],
+.mo-brand-icon[data-theme^="ink-landscape-"],
+:root[data-theme^="zen-ink-"],
+.mo-brand-icon[data-theme^="zen-ink-"] {
+    --mo-color-brand-background: var(--mo-color-surface);
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-error);
+    --mo-brand-frame-radius: 2px;
+    --mo-brand-frame-width: 0.8;
+    --mo-brand-mark-width: 3.5;
+    --mo-brand-stroke-cap: square;
+    --mo-brand-seal-opacity: 1;
+}
+
+:root[data-theme^="comic-burst-"],
+.mo-brand-icon[data-theme^="comic-burst-"] {
+    --mo-color-brand-accent: var(--mo-color-text);
+    --mo-brand-frame-radius: 0px;
+    --mo-brand-frame-width: 1.5;
+    --mo-brand-mark-width: 4;
+    --mo-brand-stroke-cap: square;
+    --mo-brand-stroke-join: miter;
+    --mo-brand-spark-opacity: 1;
+}

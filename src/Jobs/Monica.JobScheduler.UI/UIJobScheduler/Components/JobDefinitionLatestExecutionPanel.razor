@@ -8,17 +8,17 @@
 <section class="job-latest-panel" aria-labelledby="job-latest-heading">
     <header class="job-latest-panel__heading">
         <div>
-            <MudText Typo="Typo.h6" HtmlTag="h2" id="job-latest-heading">
+            <h2 id="job-latest-heading">
                 @L["JobDetail:LatestExecution:Title"]
-            </MudText>
-            <MudText Typo="Typo.body2">
+            </h2>
+            <p>
                 @L["JobDetail:LatestExecution:Description"]
-            </MudText>
+            </p>
         </div>
         @if (Execution is { } headingExecution)
         {
             <span class="job-latest-panel__status" data-state="@headingExecution.State.ToString().ToLowerInvariant()"
-                  data-tone="@JobSchedulerUiPresentation.GetStateColor(headingExecution.State).ToString().ToLowerInvariant()">
+                  data-tone="@JobSchedulerUiPresentation.GetStateTone(headingExecution.State)">
                 <span aria-hidden="true"></span>@L[$"ExecutionStates:{headingExecution.State}"]
             </span>
         }
@@ -28,25 +28,23 @@
     {
         <div class="job-latest-panel__empty"><MoContentState Compact="true">
             <MoIcon Icon="@MoIcons.Hourglass" Size="2.25rem" />
-            <MudText Typo="Typo.body2">
+            <p>
                 @L["JobDetail:LatestExecution:Empty"]
-            </MudText>
+            </p>
         </MoContentState></div>
     }
     else if (Execution is { } execution)
     {
         <div class="job-latest-panel__instance">
             <div>
-                <MudText Typo="Typo.caption">
+                <small>
                     @L["Executions:Columns:Instance"]
-                </MudText>
+                </small>
                 <code title="@execution.InstanceId">@execution.InstanceId</code>
             </div>
-            <MudButton Variant="Variant.Text"
-                       EndIcon="@MoIcons.Maximize"
-                       OnClick="() => OpenAsync(execution.InstanceId)">
+            <button type="button" class="mo-button" data-variant="text" @onclick="() => OpenAsync(execution.InstanceId)">
                 @L["Executions:Actions:Details"]
-            </MudButton>
+            <MoIcon Icon="@MoIcons.Maximize" /></button>
         </div>
 
         <dl class="job-latest-panel__facts">

@@ -8,12 +8,13 @@
         else
         {
             <SignalRKeyboardRegion Class="sr-method-region" Selector=".sr-method-opt">
-            <ul class="sr-method-list" role="listbox" aria-label="@T("Workspace:DeskTabs:Invoke")">
+            <ul class="sr-method-list" aria-label="@T("Workspace:DeskTabs:Invoke")">
+                @{ var draftHub = S.SelectedHubRoute; }
                 @foreach (var method in Filtered)
                 {
-                    <li @key="method.Name"><button class="sr-method-opt @(Selected?.Name == method.Name ? "is-selected" : null)" type="button" role="option" aria-selected="@Aria(Selected?.Name == method.Name)" @onclick="() => Select(method.Name)">
-                        <div class="sr-method-opt-copy"><strong>@method.Name</strong>@if (Description(method) is { Length: > 0 } description && description != method.Name) { <small>@description</small> }</div>
-                        <div class="sr-method-opt-tags"><span class="sr-param-count mono">@T("Workspace:ParameterCount", method.Args.Count)</span>@if (HasServerSend(method)) { <span class="sr-micro mo-vl-role--third">@T("Workspace:InvObservedTag")</span> }@if (method.IsListening) { <span class="sr-micro mo-vl-role--info">@T("Workspace:InvListeningTag")</span> }</div>
+                    <li @key="method.Name"><button class="sr-method-opt @(Selected?.Name == method.Name ? "is-selected" : null)" type="button" aria-pressed="@Aria(Selected?.Name == method.Name)" @onclick="() => Select(method, draftHub)">
+                        <span class="sr-method-opt-copy"><strong>@method.Name</strong>@if (Description(method) is { Length: > 0 } description && description != method.Name) { <small>@description</small> }</span>
+                        <span class="sr-method-opt-tags"><span class="sr-param-count mono">@T("Workspace:ParameterCount", method.Args.Count)</span>@if (HasServerSend(method)) { <span class="sr-micro mo-vl-role--third">@T("Workspace:InvObservedTag")</span> }@if (method.IsListening) { <span class="sr-micro mo-vl-role--info">@T("Workspace:InvListeningTag")</span> }</span>
                     </button></li>
                 }
             </ul>
@@ -22,7 +23,8 @@
     </div>
     @if (Selected is { } selected)
     {
-        <div class="sr-invoke-form">
+        var version = S.MethodEditorVersion;
+        <div class="sr-invoke-form" @key="version">
             <div class="sr-sig-box"><span class="sr-sig-label">@T("Workspace:InvSignatureLabel")</span><code class="mono sr-break">@Signature(selected)</code></div>
             @if (selected.Args.Count == 0) { <p class="sr-muted">@T("Workspace:InvNoParams")</p> }
             else
@@ -31,8 +33,9 @@
                     @foreach (var arg in selected.Args)
                     {
                         var valid = Valid(arg);
-                        <div class="sr-field" @key="(selected.Name, arg.Name)"><label for="@($"sr-arg-{arg.Name}")"><span>@arg.Name</span><code class="mono sr-type-tag">@arg.TypeName</code></label>
-                            <input id="@($"sr-arg-{arg.Name}")" class="sr-input mono @(!valid ? "is-invalid" : null)" aria-invalid="@Aria(!valid)" spellcheck="false" disabled="@_invoking" value="@Value(arg)" @oninput="args => S.MethodParameters[arg.Name] = args.Value?.ToString() ?? string.Empty" />
+                        <div class="sr-field" @key="arg.Name"><label for="@($"sr-arg-{arg.Name}")"><span>@arg.Name</span><code class="mono sr-type-tag">@arg.TypeName</code></label>
+                            <input id="@($"sr-arg-{arg.Name}")" class="sr-input mono @(!valid ? "is-invalid" : null)" aria-invalid="@Aria(!valid)" spellcheck="false" disabled="@_invoking"
+                                   @bind:get="Value(arg)" @bind:set="value => Edit(version, arg.Name, value)" @bind:event="oninput" />
                             @if (valid) { <span class="sr-field-help">@T($"Workspace:InvHelpers:{Kind(arg.TypeName)}", arg.TypeName)</span> }
                             else { <span class="sr-field-err" role="alert">@T($"Workspace:InvErrors:{ErrorKind(arg)}")</span> }
                         </div>
@@ -40,7 +43,7 @@
                 </div>
             }
             @if (!S.ConnectionState.IsConnected) { <p class="sr-connect-hint"><MoIcon Icon="@MoIcons.Info" Size="14px" />@T("Workspace:InvConnectHelp")</p> }
-            <div class="sr-form-actions"><button class="sr-btn sr-btn-primary" disabled="@(_invoking || !S.ConnectionState.IsConnected || selected.Args.Any(arg => !Valid(arg)))" @onclick="Invoke"><MoIcon Icon="@MoIcons.Play" Size="15px" />@T("Workspace:InvInvoke")</button>@if (selected.Args.Count > 0) { <button class="sr-btn sr-btn-outline" disabled="@_invoking" @onclick="Clear">@T("Workspace:InvClearParams")</button> }</div>
+            <div class="sr-form-actions"><button class="sr-btn sr-btn-primary" disabled="@(_invoking || !S.ConnectionState.IsConnected || selected.Args.Any(arg => !Valid(arg)))" @onclick="() => Invoke(version, selected)"><MoIcon Icon="@MoIcons.Play" Size="15px" />@T("Workspace:InvInvoke")</button>@if (selected.Args.Count > 0) { <button class="sr-btn sr-btn-outline" disabled="@_invoking" @onclick="() => Clear(version, selected)">@T("Workspace:InvClearParams")</button> }</div>
         </div>
     }
     else { <MoContentState Compact="true">@T("Workspace:InvEmptyCatalog")</MoContentState> }
@@ -66,13 +69,35 @@
         var name when name.Contains("[]", StringComparison.Ordinal) || name.Contains("list", StringComparison.Ordinal) || name.Contains("array", StringComparison.Ordinal) => "Array", _ => "Complex"
     };
     private string ErrorKind(SignalRHubParameterInfo arg) => Kind(arg.TypeName) is "Array" or "Complex" ? "Json" : Kind(arg.TypeName);
-    private void Select(string method) { S.SelectMethod(method); Context.Set("method", method); }
-    private void Clear() { if (Selected is { } method) foreach (var arg in method.Args) S.MethodParameters[arg.Name] = string.Empty; }
-    private Task Invoke() => Context.Run(async () =>
+    private void Select(HubMethodInfo method, string draftHub)
     {
-        if (_invoking || Selected is not { } selected || selected.Args.Any(arg => !Valid(arg))) return;
+        if (S.SelectedHubRoute != draftHub || !S.HubMethods.Contains(method)) return;
+        S.SelectMethod(method.Name);
+        Context.Set("method", method.Name);
+    }
+
+    private bool CanEdit(long version) => !_invoking && S.MethodEditorVersion == version;
+
+    private void Edit(long version, string name, string? value)
+    {
+        if (CanEdit(version)) S.MethodParameters[name] = value ?? string.Empty;
+    }
+
+    private void Clear(long version, HubMethodInfo method)
+    {
+        if (!CanEdit(version)) return;
+        foreach (var arg in method.Args) S.MethodParameters[arg.Name] = string.Empty;
+    }
+
+    private Task Invoke(long version, HubMethodInfo method) => Context.Run(async () =>
+    {
+        if (!CanEdit(version) || !S.ConnectionState.IsConnected || method.Args.Any(arg => !Valid(arg))) return;
         _invoking = true;
-        try { S.SelectMethod(selected.Name); await S.InvokeSelectedMethodAsync(); }
+        try
+        {
+            if (S.SelectedMethodName != method.Name) S.SelectMethod(method.Name);
+            await S.InvokeSelectedMethodAsync();
+        }
         finally { _invoking = false; }
     });
 }

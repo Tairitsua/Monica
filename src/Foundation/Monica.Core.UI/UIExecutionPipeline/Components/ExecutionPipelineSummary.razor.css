@@ -5,9 +5,9 @@
     gap: 28px;
     min-width: 0;
     padding: 23px 26px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 18%, var(--mud-palette-divider));
+    border: 1px solid color-mix(in srgb, var(--mo-color-accent) 18%, var(--mo-color-divider));
     border-radius: 10px;
-    background: linear-gradient(110deg, color-mix(in srgb, var(--mud-palette-primary) 8%, transparent), transparent 62%), var(--mud-palette-surface);
+    background: linear-gradient(110deg, color-mix(in srgb, var(--mo-color-accent) 8%, transparent), transparent 62%), var(--mo-color-surface);
 }
 
 .execution-pipeline-summary__scope {
@@ -23,10 +23,10 @@
     flex: 0 0 44px;
     width: 44px;
     height: 44px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 20%, var(--mud-palette-divider));
+    border: 1px solid color-mix(in srgb, var(--mo-color-accent) 20%, var(--mo-color-divider));
     border-radius: 9px;
-    color: var(--mud-palette-primary);
-    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    color: var(--mo-color-accent);
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
 }
 
 .execution-pipeline-summary__scope strong {
@@ -36,7 +36,7 @@
 
 .execution-pipeline-summary__scope p {
     margin: 6px 0 0;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 11px;
     line-height: 1.6;
 }
@@ -52,18 +52,18 @@
 .execution-pipeline-summary__facts > div {
     min-width: 0;
     padding-left: 20px;
-    border-left: 1px solid var(--mud-palette-divider);
+    border-left: 1px solid var(--mo-color-divider);
 }
 
 .execution-pipeline-summary__facts dt {
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 11px;
     line-height: 1.5;
 }
 
 .execution-pipeline-summary__facts dd {
     margin: 9px 0 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     font-size: 25px;
     font-weight: 500;
@@ -71,7 +71,7 @@
 }
 
 .execution-pipeline-summary__faults[data-has-faults="true"] dd {
-    color: var(--mud-palette-error);
+    color: var(--mo-color-error);
 }
 
 @container execution-page (max-width: 1050px) {

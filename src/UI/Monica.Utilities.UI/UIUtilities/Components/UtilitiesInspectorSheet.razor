@@ -7,7 +7,7 @@
 @using Monica.Utilities.UI.Connectivity.Services
 @using Monica.Utilities.UI.Text.Services
 @inject IStringLocalizer<UtilitiesResource> L
-@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject IHostEnvironment HostEnvironment
 @inject ConnectivityProbeState Probe
 @inject TextTransformState Text
@@ -27,14 +27,16 @@
     <TabPanels>
         @if (IsTextPage)
         {
-            <MudTabPanel Text="@L["Sheet:Provenance"]" Icon="@MoIcons.FileSearch">
+            <MoTab Label="@L["Sheet:Provenance"]" Icon="@MoIcons.FileSearch">
                 <div class="ut-sheet-section">
                     <div class="ut-sheet-bar">
                         <h3>@L["Sheet:Accepted"]</h3>
                         @if (Text.AcceptedRequest is { } accepted)
                         {
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft"
-                                       OnClick="() => OnRestoreInput.InvokeAsync((accepted.Input, _heading))">@L["Sheet:LoadInput"]</MudButton>
+                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                                    @onclick="() => OnRestoreInput.InvokeAsync(accepted.Input)">
+                                <MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Sheet:LoadInput"]
+                            </button>
                         }
                     </div>
                     @if (Text.AcceptedRequest is { } acceptedRequest && Text.LastResult is { } transformation)
@@ -72,11 +74,11 @@
                         <p class="ut-sheet-note">@L["Sheet:NoAttempted"]</p>
                     }
                 </div>
-            </MudTabPanel>
+            </MoTab>
         }
         else
         {
-            <MudTabPanel Text="@L["Sheet:Evidence"]" Icon="@MoIcons.FileCode">
+            <MoTab Label="@L["Sheet:Evidence"]" Icon="@MoIcons.FileCode">
                 <div class="ut-sheet-section">
                     @if (!string.IsNullOrEmpty(RunId) && InspectedRun is null)
                     {
@@ -84,8 +86,10 @@
                             @L["Sheet:RunMissingDetail", RunId]
                         </MoSemanticCallout>
                         <div>
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft"
-                                       OnClick="ShowLatestAsync">@L["Sheet:Latest"]</MudButton>
+                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                                    @onclick="ShowLatestAsync">
+                                <MoIcon Icon="@MoIcons.ArrowLeft" />@L["Sheet:Latest"]
+                            </button>
                         </div>
                     }
                     else if (InspectedRun is { } run)
@@ -125,15 +129,15 @@
                         </MoContentState>
                     }
                 </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Trail:Title"]" Icon="@MoIcons.History" BadgeData="@ProbeTrail.Count" BadgeColor="Color.Default">
+            </MoTab>
+            <MoTab Label="@L["Trail:Title"]" Icon="@MoIcons.History" Count="@ProbeTrail.Count">
                 <div class="ut-sheet-section">
                     <p class="ut-sheet-note">@L["Trail:Scope"]</p>
                     <ConnectivityProbeTrail Runs="@ProbeTrail" LatestRunId="@LatestProbe?.Id" IsBusy="@ProbeBusy" SelectedRun="@(InspectedRun?.Id)" OnInspect="InspectRunAsync" OnLoad="OnLoadProbe" />
                 </div>
-            </MudTabPanel>
+            </MoTab>
         }
-        <MudTabPanel Text="@L["Sheet:Options"]" Icon="@MoIcons.Sliders">
+        <MoTab Label="@L["Sheet:Options"]" Icon="@MoIcons.Sliders">
             <div class="ut-sheet-section">
                 <h3>@L[IsTextPage ? "Sheet:TextLimits" : "Sheet:EffectiveOptions"]</h3>
                 <p class="ut-sheet-note">@L[IsTextPage ? "Sheet:TextOptionsNote" : "Sheet:OptionsNote"]</p>
@@ -145,7 +149,7 @@
                     }
                     else
                     {
-                        <UtilitiesKeyValue Label="@L["Pipeline:Origin"]" Value="@($"{ShellOptions.Value.GetAppId()} ({HostEnvironment.EnvironmentName})")" />
+                        <UtilitiesKeyValue Label="@L["Pipeline:Origin"]" Value="@($"{ApplicationIdentity.ResolveAppId()} ({HostEnvironment.EnvironmentName})")" />
                         <UtilitiesKeyValue Label="@L["Sheet:DefaultTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.DefaultTimeoutMilliseconds)" />
                         <UtilitiesKeyValue Label="@L["Sheet:MaximumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.MaximumTimeoutMilliseconds)" />
                         <UtilitiesKeyValue Label="@L["Sheet:MinimumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, ConnectivityProbeRequest.MINIMUM_TIMEOUT_MILLISECONDS)" />
@@ -177,7 +181,7 @@
                     }
                 </ul>
             </div>
-        </MudTabPanel>
+        </MoTab>
     </TabPanels>
 </MoSideSheet>
 
@@ -192,7 +196,8 @@
     [Parameter, EditorRequired] public EventCallback<string> OnTabChanged { get; set; }
     [Parameter] public EventCallback<string> OnInspect { get; set; }
     [Parameter] public EventCallback<ConnectivityProbeRequest> OnLoadProbe { get; set; }
-    [Parameter] public EventCallback<(string Input, ElementReference DrawerHeading)> OnRestoreInput { get; set; }
+    /// <summary>Returns the exact input of the accepted transformation. The owner dismisses the sheet and restores editor focus.</summary>
+    [Parameter] public EventCallback<string> OnRestoreInput { get; set; }
     [Parameter] public EventCallback OnLatest { get; set; }
 
     private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web)

@@ -1,12 +1,12 @@
 # AI operator workbench
 
-`monica.AddAIUI()` adds the packaged AI Assistant chat interface and administration pages along with knowledge-base inventory, skill, MCP, localization, and shell dependencies. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
+`monica.AddAIUI()` adds the AI Assistant chat interface and administration pages to the Console document with knowledge-base, skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
 
 ## Routes and authorization
 
 | Route | Purpose |
 | --- | --- |
-| AI Assistant (chat page) | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
+| `/ai-chat` | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
 | `/ai-providers` | Runtime provider & model overrides, model discovery, and explicit connection/inference probes. |
 | `/ai/capabilities` | Runtime skills catalog, gate status, and file-root diagnostics. |
 | `/ai/capabilities/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
@@ -14,6 +14,22 @@
 - Grant `AI.View` for providers, skill metadata and `GET /ai/providers`. Connection details, provider changes, probes and capability management require `AI.Manage`. API keys remain write-only.
 - The chat route, streaming operations, attachments and history require `AI.Chat`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
+
+When a chat visit opens without a `session` parameter, the browser adds the initial session to that history entry only if the address is still current. Existing session links, a newer selection and browser history moves take precedence. Opening a different conversation adds its own history entry.
+
+The first chat document loads its keyboard and layout modules. Record sheets track their opener in the browser and release that tracking when the workbench leaves the document. Transcript scrolling and citation tracking attach only when a conversation has turns. New turns reuse that session's controller.
+
+## Dialogs and route lifetime
+
+AI editors use the Console's scoped `MoDialogs` and `MoNotifications`. A chat visit needs no separate dialog dispatcher. When hosting the editors in a custom interactive root, include the Console dialog outlets documented in `$monica-ui-components` (`references/visual-components.md`).
+
+Route owners cancel only their pending sessions and wait for registered business cleanup before releasing the visit. An editor with asynchronous work registers one idempotent retirement callback during initialization. Its owner awaits both `Completion` and `Retirement`. Keep the renderer dispatch passed to the [knowledge page state factories](knowledge-and-rag.md) for publishing state changes.
+
+## Bulk selection
+
+Archive selection survives search changes. **Select visible** targets the displayed results. Restore is immediate. Before permanent deletion, review every selected title and archive time, including filtered-out conversations. If a command arrives after a selection change, verify the refreshed targets and retry.
+
+Model discovery also preserves selections across filters. Updating the model list saves directly. In a provider draft, import first, review the updated list, then save the provider.
 
 ## Operational caveats
 

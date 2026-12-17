@@ -4,7 +4,7 @@
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @using Microsoft.Extensions.Hosting
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject IHostEnvironment Environment
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<StateStoreResource> L
@@ -14,7 +14,7 @@
     <Meta>
         <p class="ss-mh-sub">@L[Providers ? "Evidence:ProvidersSubtitle" : "Evidence:BrowserSubtitle"]</p>
         <div class="ss-mh-meta">
-            <span class="mo-vl-capsule mo-vl-role--warning"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i>@Shell.Value.GetAppName() · @Environment.EnvironmentName</span>
+            <span class="mo-vl-capsule mo-vl-role--warning"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i>@ApplicationIdentity.ResolveAppName(fallback: nameof(Monica)) · @Environment.EnvironmentName</span>
             <span class="mo-vl-capsule mo-vl-capsule--outline" title="@L["Workbench:RegistrationNotHealth"]">@L["Evidence:RegistrationOnly"]</span>
             <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Time.FormatZoneLabel(Workspace.Snapshot?.CapturedAt)</span>
         </div>
@@ -24,8 +24,7 @@
         {
             <div class="ss-mh-stamp"><span>@L["Evidence:Snapshot"]</span><time class="mo-vl-mono" datetime="@capturedAt.ToString("O")">@Time.FormatTime(capturedAt)</time></div>
         }
-        <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" OnClick="Workspace.RefreshAsync"
-                   Disabled="@Workspace.IsLoading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@Workspace.IsLoading" @onclick="Workspace.RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["KeyExplorer:Actions:RefreshProviders"]</button>
         @PrimaryAction
     </Actions>
 </MoPageMasthead>

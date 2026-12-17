@@ -253,8 +253,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Application/Monica.ApplicationModel/Repository/Persistence/",
             ],
             "monica-infra-ui": [
-                "src/UI/Monica.UI/Hosting/CircuitPrincipalAccessor.cs",
-                "src/UI/Monica.UI/Authorization/MoAuthorize.razor",
+                "src/UI/Monica.UI.Host/Hosting/CircuitPrincipalAccessor.cs",
+                "src/UI/Monica.UI.Host/Authorization/MoAuthorize.razor",
             ],
             "monica-infra-web": [
                 "src/Foundation/Monica.Core/Authorization/",
@@ -270,8 +270,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
             ],
             "monica-ui-components": [
-                "src/UI/Monica.UI/UIDiffHighlight/", "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
-                "src/UI/Monica.UI/Shared/",
+                "src/UI/Monica.UI.Console/UIDiffHighlight/", "src/UI/Monica.UI.Console/Modules/ModuleDiffHighlight.cs",
+                "src/UI/Monica.UI.Console/Shared/",
             ],
         }
         for expected, paths in boundaries.items():

@@ -95,8 +95,7 @@
                             @if (after + unretainedInside > 0) { <span>@L["LogChart:TapeGaps", (after + unretainedInside).ToString("N0")]</span> }
                         }
                     </div>
-                    <MudButton Class="lm-tape-btn" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChevronLeft" Disabled="@(first <= 1 || Frozen)"
-                               OnClick="@(() => Earlier.InvokeAsync())">@L[Frozen ? "LogChart:TapeFrozen" : first <= 1 ? "LogChart:TapeNoEarlier" : "LogChart:TapeLoadEarlier"]</MudButton>
+                    <button type="button" class="mo-button lm-tape-btn" data-variant="outlined" data-size="small" disabled="@(first <= 1 || Frozen)" @onclick="@(() => Earlier.InvokeAsync())"><MoIcon Icon="@MoIcons.ChevronLeft" />@L[Frozen ? "LogChart:TapeFrozen" : first <= 1 ? "LogChart:TapeNoEarlier" : "LogChart:TapeLoadEarlier"]</button>
                 </div>
                 <div class="lm-tape-bar" aria-hidden="true">
                     <div class="lm-tape-window" style="@Geometry(beforePct, retainedPct)">

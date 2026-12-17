@@ -19,8 +19,8 @@
     </TitleContent>
     <ChildContent>
         <div class="configuration-source-file" aria-busy="@(_loading ? "true" : "false")">
-            @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
-            @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
+            @if (_loading) { <progress class="mo-progress" data-tone="info"></progress> }
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
             @if (_fileView is not null && _definitionsReady && !_loading && _error is null)
             {
                 var blockCopy = _hasSensitiveContent && !_revealSensitive;
@@ -36,14 +36,9 @@
                         @if (_hasSensitiveContent)
                         {
                             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                                <MudButton Size="Size.Small"
-                                           Variant="Variant.Outlined"
-                                           StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
-                                           aria-pressed="@(_revealSensitive ? "true" : "false")"
-                                           aria-label="@EyeLabel"
-                                           OnClick="ToggleRevealSensitive">
+                                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ToggleRevealSensitive" aria-pressed="@(_revealSensitive ? "true" : "false")" aria-label="@EyeLabel"><MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" />
                                     @EyeLabel
-                                </MudButton>
+                                </button>
                             </MoAuthorize>
                         }
                     </header>
@@ -59,5 +54,5 @@
             }
         </div>
     </ChildContent>
-    <FooterContent><div class="configuration-source-file-actions"><MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton></div></FooterContent>
+    <FooterContent><div class="configuration-source-file-actions"><button type="button" class="mo-button" data-variant="text" @onclick="Close">@L["Common:Actions:Close"]</button></div></FooterContent>
 </MoSideSheet>

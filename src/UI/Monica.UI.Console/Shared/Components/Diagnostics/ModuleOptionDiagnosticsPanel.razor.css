@@ -1,0 +1,24 @@
+.option-diagnostics { container: module-option-panel / inline-size; display: grid; gap: 20px; min-width: 0; }
+.option-policy-message { display: grid; gap: 4px; min-width: 0; color: var(--mo-color-text); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.option-policy-message strong { font-size: 13px; font-weight: 600; }
+.option-projection-header { display: flex; align-items: start; justify-content: space-between; gap: 12px; min-width: 0; padding-bottom: 20px; border-bottom: 1px solid var(--mo-color-border); }
+.option-projection-identity { display: grid; gap: 4px; min-width: 0; }
+.option-projection-identity > span { color: var(--module-workbench-accent-ink, var(--mo-color-text)); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.option-projection-identity strong { font-family: var(--mo-font-family-mono); font-size: 12px; font-weight: 500; line-height: 1.8; }
+.option-projection-identity strong, .option-projection-identity small { overflow-wrap: anywhere; white-space: normal; }
+.option-projection-identity small { color: var(--module-workbench-muted-text, var(--mo-color-text)); font-size: 12px; }
+.option-projection-metrics { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: 4px; flex-wrap: wrap; max-width: 45%; }
+.option-diagnostics ::deep .mo-chip { white-space: normal; height: auto; min-height: 24px; margin: 0; border-radius: 4px; font-size: 12px; }
+.option-diagnostics ::deep .mo-chip[data-tone="primary"] { color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text)); }
+.option-diagnostics ::deep .mo-chip[data-tone="warning"] { color: color-mix(in srgb, var(--mo-color-warning) 70%, var(--mo-color-text)); }
+.option-diagnostics ::deep .mo-chip[data-tone="error"] { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); }
+
+.option-empty-state__icon { display: inline-flex; flex: 0 0 auto; color: var(--module-workbench-accent-ink, var(--mo-color-text)); }
+.option-empty-state--pending .option-empty-state__icon { color: color-mix(in srgb, var(--mo-color-warning) 70%, var(--mo-color-text)); }
+.option-empty-copy { display: grid; gap: 5px; min-width: 0; font-size: 12px; line-height: 1.8; }
+.option-empty-copy strong { color: var(--mo-color-text); font-size: 13px; font-weight: 500; }
+.option-tree { display: grid; gap: 0; min-width: 0; }
+@container module-option-panel (max-width: 520px) {
+    .option-projection-header { flex-direction: column; }
+    .option-projection-metrics { justify-content: flex-start; max-width: 100%; }
+}

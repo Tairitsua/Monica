@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using Test.Monica.UI.Shell.Support;
 using AwesomeAssertions;
 using Bunit;
@@ -13,7 +14,7 @@ using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
-using MudBlazor.Services;
+using Monica.UI.Hosting;
 using NSubstitute;
 using Test.Monica.UI.Shell.Components.Support;
 using Xunit;
@@ -26,8 +27,7 @@ public sealed class PageRouteViewTests
     public void ProtectedRoute_WhenAuthorizationIsPendingOrDenied_ShouldNotInstantiatePage()
     {
         using var context = CreateContext(out var policy, out var tracker);
-        var focus = context.JSInterop.SetupModule("./_content/Monica.UI/js/shell-page-focus.js")
-            .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
+        var focus = context.JSInterop.Setup<bool>("MoHost.focusDeniedHeading", _ => true).SetResult(false);
         var cut = RenderRoute<ProtectedTestPage>(context);
 
         cut.Markup.Should().Contain("RouteAccess:Checking");
@@ -131,8 +131,7 @@ public sealed class PageRouteViewTests
         using var context = CreateContext(out var policy, out _, addProductAssembly: false, includeShellState: true);
         var shell = context.Services.GetRequiredService<ShellState>();
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        context.JSInterop.SetupModule("./_content/Monica.UI/js/shell-page-focus.js")
-            .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
+        context.JSInterop.Setup<bool>("MoHost.focusDeniedHeading", _ => true).SetResult(false);
 
         navigation.NavigateTo("/mod-a/primary");
         var cut = RenderRoute<ModuleAPrimaryPage>(context);
@@ -215,16 +214,16 @@ public sealed class PageRouteViewTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
-        context.Services.AddSingleton<IStringLocalizer<SharedResource>>(new EchoStringLocalizer<SharedResource>());
+        context.Services.AddSingleton<IStringLocalizer<HostResource>>(new EchoStringLocalizer<HostResource>());
 
         policy = new ControllablePolicy();
         tracker = new RouteInstantiationTracker();
         var registry = new PageRegistry();
-        var shellOptions = new ModuleShellUIOption();
-        ModuleAContributor.Register(shellOptions, addToNav);
-        ModuleBContributor.Register(shellOptions);
-        shellOptions.ApplyNavigation(registry);
+        ConsoleCategories.Register(registry);
+        var consoleOptions = new ModuleUIConsoleOption();
+        ModuleAContributor.Register(consoleOptions, addToNav);
+        ModuleBContributor.Register(consoleOptions);
+        if (!addProductAssembly) consoleOptions.ApplyNavigation(registry);
         if (addProductAssembly)
         {
             registry.AddHostPageAssembly(typeof(UnregisteredTestPage).Assembly);
@@ -235,10 +234,14 @@ public sealed class PageRouteViewTests
         var control = policy;
         context.Services.AddSingleton(TestPagePermissions.Create((_, ct) => control.IsAuthorizedAsync(ct)));
         context.Services.AddSingleton(tracker);
+        context.Services.AddCallerIdentity();
+        context.Services.AddAuthorizationCore();
         context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<UIBrowserLifetime>();
         if (includeShellState)
         {
-            context.Services.AddSingleton(new ShellState(Options.Create(shellOptions), Substitute.For<IBrowserStorage>()));
+            context.Services.AddSingleton(new ShellState(Options.Create(new ModuleShellUIOption()), Substitute.For<IBrowserStorage>()));
+            context.Services.AddCascadingValue(provider => new PagePresentation(provider.GetRequiredService<ShellState>().SyncRoute));
         }
         return context;
     }
@@ -307,7 +310,7 @@ public sealed class PageRouteViewTests
 
     private sealed class ModuleAContributor
     {
-        public static void Register(ModuleShellUIOption options, bool addToNav)
+        public static void Register(ModuleUIConsoleOption options, bool addToNav)
         {
             options.ConfigureNavigation(registry =>
             {
@@ -324,7 +327,7 @@ public sealed class PageRouteViewTests
 
     private sealed class ModuleBContributor
     {
-        public static void Register(ModuleShellUIOption options)
+        public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true));

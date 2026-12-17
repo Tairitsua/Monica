@@ -140,6 +140,10 @@ public sealed partial class FileOpsWorkspaceController : IAsyncDisposable
         if (selected && _browse is not null) _selected.UnionWith(_browse.Entries.Select(entry => entry.FullPath));
     }
 
+    // A toolbar click may arrive after the checked paths changed, even when the count is unchanged.
+    internal bool MatchesSelection(FileOpsEntrySummary[] rendered) =>
+        !IsRetired && !IsBusy && _selected.SetEquals(rendered.Select(entry => entry.FullPath));
+
     /// <summary>Clears batch selection without replacing inspection or draft text.</summary>
     public void ClearSelection() { if (!IsRetired && !IsBusy) _selected.Clear(); }
     /// <summary>Tests a checked path using the current platform's path comparison.</summary>

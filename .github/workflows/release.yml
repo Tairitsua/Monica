@@ -315,8 +315,9 @@ jobs:
       - name: Build solution
         run: dotnet build Monica.slnx --configuration "${CONFIGURATION}" --no-restore -m -p:Version=${{ steps.version.outputs.version }}
 
-      - name: Test solution
-        run: dotnet test Monica.slnx --configuration "${CONFIGURATION}" --no-build --verbosity minimal --logger "trx;LogFilePrefix=release-tests" --results-directory tests/TestResults -m:1
+      - name: Check UI dependencies and run tests
+        shell: pwsh
+        run: scripts/run-tests.ps1 -NoBuild '--verbosity' 'minimal' '--logger' 'trx;LogFilePrefix=release-tests' '--results-directory' 'tests/TestResults'
 
       - name: Pack packages
         shell: bash

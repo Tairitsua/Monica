@@ -47,6 +47,16 @@ internal sealed class JobDefinitionCleanupPageState(JobSchedulerFacade facade, P
     internal JobDefinitionMaintenanceResult? Receipt { get; private set; }
     internal bool ReceiptIsRetirement { get; private set; }
 
+    internal readonly record struct CleanupSelection(JobDefinitionCleanupSnapshot? Inventory, JobId[] Targets);
+
+    internal CleanupSelection CaptureSelection() => new(Snapshot, [.. _selected]);
+
+    internal bool Shows(JobDefinitionCleanupSnapshot snapshot) =>
+        !_lifetime.IsRetired && !Busy && ReferenceEquals(Snapshot, snapshot);
+
+    internal bool Matches(CleanupSelection selection) =>
+        selection.Inventory is { } snapshot && Shows(snapshot) && _selected.SetEquals(selection.Targets);
+
     internal void Toggle(JobId id, bool selected) => _lifetime.TryApply(() =>
     {
         if (!selected) _selected.Remove(id);

@@ -1,0 +1,26 @@
+@using System.Text.Json
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.UI.Theming
+@inject IOptions<ModuleUIConsoleOption> Options
+
+@* The Console document renders this once, before stylesheets and outside interactive rendering. *@
+<script src="@Assets["_content/Monica.UI.Console/js/theme-startup.js"]"
+        data-storage-key="@ThemePreference.BrowserStorageKey"
+        data-themes="@ThemeTokens"
+        data-default-theme="@DefaultTheme"></script>
+
+@code {
+    private static readonly string ThemeTokens = JsonSerializer.Serialize(
+        Enum.GetValues<MonicaThemeKind>().ToDictionary(kind => (int)kind, kind => kind.ToCssToken()));
+
+    private string DefaultTheme
+    {
+        get
+        {
+            var options = Options.Value;
+            var kind = Enum.IsDefined(options.DefaultTheme) ? options.DefaultTheme : MonicaThemeKind.Default;
+            return kind.ToDataAttribute(options.DefaultDarkMode);
+        }
+    }
+}

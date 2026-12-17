@@ -1,13 +1,13 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudTabs>
-    <MudTabPanel Text="@L["ImportExport:Report:Changes", Review.Changes.Count]">
+<MoTabs>
+    <MoTab Label="@L["ImportExport:Report:Changes", Review.Changes.Count]">
         <ConfigurationPendingReviewList Changes="@Review.Changes" UndoRequested="UndoRequested" />
-    </MudTabPanel>
-    <MudTabPanel Text="@L["ImportExport:Report:Issues", Review.ValidationIssues.Count]">
+    </MoTab>
+    <MoTab Label="@L["ImportExport:Report:Issues", Review.ValidationIssues.Count]">
         <ConfigurationValidationIssueList Issues="@Review.ValidationIssues" ShowJump="false" UndoRequested="UndoRequested" />
-    </MudTabPanel>
-</MudTabs>
+    </MoTab>
+</MoTabs>
 
 @code {
     [Parameter, EditorRequired] public ConfigurationPendingReviewState Review { get; set; } = null!;

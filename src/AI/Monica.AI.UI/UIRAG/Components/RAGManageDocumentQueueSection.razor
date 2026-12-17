@@ -1,45 +1,172 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.KnowledgeBase.Models
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.UIRAG.State
 @inject IStringLocalizer<AIResource> L
 
+@{
+    var owner = PageState;
+    var generation = owner.SelectionGeneration;
+    var queue = owner.DocumentQueue;
+    var selection = owner.SelectedDocumentIds.ToArray();
+    bool CurrentQueue() => !owner.IsRetired && ReferenceEquals(owner, PageState)
+        && owner.SelectionGeneration == generation && ReferenceEquals(owner.DocumentQueue, queue);
+    bool CanEditSelection() => CurrentQueue() && !owner.HasActiveQueueWork && !owner.HasRagSupportActionInFlight;
+    bool CurrentSelection() => CanEditSelection() && owner.SelectedDocumentIds.SetEquals(selection);
+    var visibleItems = FilterDocuments();
+    var hiddenSelectedCount = PageState.SelectedDocumentIds.Except(visibleItems.Select(item => item.Id), StringComparer.OrdinalIgnoreCase).Count();
+}
 <section class="queue-surface">
     <header class="queue-heading">
         <h3>@L["RAG:DocumentQueue:Title"]</h3>
-        <div class="queue-search"><MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["KnowledgeWorkbench:SearchDocuments"]" aria-label="@L["KnowledgeWorkbench:SearchDocuments"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" /></div>
-        <div class="queue-actions"><MudMenu Icon="@MoIcons.MoreHorizontal" AriaLabel="@L["KnowledgeWorkbench:DocumentActions"]"><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudMenuItem Icon="@MoIcons.ClearList" IconColor="Color.Error" Disabled="@(!PageState.CanClearDocumentQueue)" OnClick="PageState.ClearDocumentQueueAsync">@L["KnowledgeWorkbench:RemovePendingSources"]</MudMenuItem></MoAuthorize></MudMenu></div>
+        <div class="queue-search">
+            <input class="mo-input" type="search" aria-label="@L["KnowledgeWorkbench:SearchDocuments"]"
+                   @bind="_search" @bind:event="oninput" placeholder="@L["KnowledgeWorkbench:SearchDocuments"]" />
+        </div>
+        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+            <MoPopover Menu="true" Context="actions">
+                <div @attributes="actions.Root" class="queue-actions">
+                    <button type="button" class="mo-icon-button" @attributes="actions.Trigger"
+                            aria-label="@L["KnowledgeWorkbench:DocumentActions"]">
+                        <MoIcon Icon="@MoIcons.MoreHorizontal" />
+                    </button>
+                    <div popover="manual" @attributes="actions.Popup" class="document-actions-menu" tabindex="-1"
+                         aria-label="@L["KnowledgeWorkbench:DocumentActions"]">
+                        <button type="button" role="menuitem" tabindex="-1" class="mo-button" data-tone="error"
+                                @onclick="@(() => CurrentQueue() && owner.CanClearDocumentQueue ? owner.ClearDocumentQueueAsync() : Task.CompletedTask)" disabled="@(!PageState.CanClearDocumentQueue)">
+                            <MoIcon Icon="@MoIcons.ClearList" />
+                            @L["KnowledgeWorkbench:RemovePendingSources"]
+                        </button>
+                    </div>
+                </div>
+            </MoPopover>
+        </MoAuthorize>
     </header>
     <div class="queue-filters">
-        <div class="status-filter-row"><div class="status-filters" role="group" aria-label="@L["RAG:DocumentQueue:Column:Status"]"><button type="button" aria-pressed="@((_status is null).ToString().ToLowerInvariant())" @onclick="() => _status = null">@L["KnowledgeWorkbench:AllDocuments"] <span>@PageState.DocumentQueue.Count</span></button>@foreach (var status in Enum.GetValues<DocumentStatus>()) { <button type="button" class="status-@status.ToString().ToLowerInvariant()" aria-pressed="@((_status == status).ToString().ToLowerInvariant())" @onclick="() => _status = status"><i></i>@L[$"RAG:DocumentQueue:Status:{status}"] <span>@PageState.DocumentQueue.Count(item => item.Status == status)</span></button> }</div><span class="queue-count">@L["KnowledgeWorkbench:VisibleDocuments", VisibleItems.Count, PageState.DocumentQueue.Count]</span></div>
+        <div class="status-filter-row">
+            <div class="status-filters" role="group" aria-label="@L["RAG:DocumentQueue:Column:Status"]">
+                <button type="button" aria-pressed="@(_status is null ? "true" : "false")" @onclick="() => _status = null">
+                    @L["KnowledgeWorkbench:AllDocuments"] <span>@PageState.DocumentQueue.Count</span>
+                </button>
+                @foreach (var status in Enum.GetValues<DocumentStatus>())
+                {
+                    <button type="button" class="status-@status.ToString().ToLowerInvariant()"
+                            aria-pressed="@(_status == status ? "true" : "false")" @onclick="() => _status = status">
+                        <i></i>@L[$"RAG:DocumentQueue:Status:{status}"] <span>@PageState.DocumentQueue.Count(item => item.Status == status)</span>
+                    </button>
+                }
+            </div>
+            <span class="queue-count">@L["KnowledgeWorkbench:VisibleDocuments", visibleItems.Count, PageState.DocumentQueue.Count]</span>
+        </div>
     </div>
     <div class="batch-toolbar">
         <div class="batch-summary">
-        <div class="batch-selection"><strong>@L["KnowledgeWorkbench:SelectedDocuments", PageState.SelectedDocumentIds.Count]</strong><MudButton Variant="Variant.Text" Size="Size.Small" OnClick="PageState.SelectAllIndexableDocuments" Disabled="@(!PageState.HasIndexableDocuments || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)">@L["KnowledgeWorkbench:SelectEligible"]</MudButton><MudButton Variant="Variant.Text" Size="Size.Small" OnClick="PageState.ClearDocumentSelection" Disabled="@(PageState.SelectedDocumentIds.Count == 0 || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)">@L["RAG:DocumentQueue:Actions:ClearSelection"]</MudButton>@if (HiddenSelectedCount > 0) { <small>@L["KnowledgeWorkbench:HiddenSelection", HiddenSelectedCount]</small> }</div>
+            <div class="batch-selection">
+                <strong>@L["KnowledgeWorkbench:SelectedDocuments", PageState.SelectedDocumentIds.Count]</strong>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        disabled="@(!PageState.HasIndexableDocuments || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)"
+                        @onclick="@(() => { if (CanEditSelection()) owner.SelectAllIndexableDocuments(); })">
+                    @L["KnowledgeWorkbench:SelectEligible"]
+                </button>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        disabled="@(PageState.SelectedDocumentIds.Count == 0 || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)"
+                        @onclick="@(() => { if (CurrentSelection()) owner.ClearDocumentSelection(); })">
+                    @L["RAG:DocumentQueue:Actions:ClearSelection"]
+                </button>
+                @if (hiddenSelectedCount > 0)
+                {
+                    <small>@L["KnowledgeWorkbench:HiddenSelection", hiddenSelectedCount]</small>
+                }
+            </div>
         @if (!PageState.CanStartBatchIndexing && !PageState.HasActiveQueueWork && !PageState.HasRagSupportActionInFlight)
         {
             <p class="batch-hint">@(!RAGManagePageState.HasEmbeddingBinding(PageState.SelectedKnowledgeBase!) ? L["KnowledgeWorkbench:IndexNeedsBinding"] : !PageState.HasIndexableDocuments ? L["KnowledgeWorkbench:IndexNoEligible"] : L["KnowledgeWorkbench:IndexNeedsSelection"])</p>
         }
         </div>
-        <div class="batch-actions"><MudNumericField T="int" @bind-Value="ParallelCount" Min="1" Max="10" Label="@L["RAG:ParallelIndexing:Label"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="PageState.HasActiveQueueWork" Class="parallel-input" /><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Play" OnClick="PageState.StartBatchIndexingAsync" Disabled="@(!PageState.CanStartBatchIndexing)">@L["KnowledgeWorkbench:IndexSelected"]</MudButton></MoAuthorize>@if (PageState.CanCancelBatchIndexing) { <MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.StopCircle" OnClick="PageState.CancelBatchIndexingAsync">@L["KnowledgeWorkbench:CancelBatch"]</MudButton></MoAuthorize> }</div>
+        <div class="batch-actions">
+            <label class="mo-field parallel-input">
+                <span>@L["RAG:ParallelIndexing:Label"]</span>
+                <select class="mo-input" @bind="ParallelCount" disabled="@PageState.HasActiveQueueWork">
+                    @for (var count = 1; count <= 10; count++)
+                    {
+                        <option value="@count">@count</option>
+                    }
+                </select>
+            </label>
+            <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                <button type="button" class="mo-button" data-tone="primary" data-variant="outlined"
+                        disabled="@(!PageState.CanStartBatchIndexing)"
+                        @onclick="@(() => CurrentSelection() && owner.CanStartBatchIndexing ? owner.StartBatchIndexingAsync() : Task.CompletedTask)">
+                    <MoIcon Icon="@MoIcons.Play" />@L["KnowledgeWorkbench:IndexSelected"]
+                </button>
+                @if (PageState.CanCancelBatchIndexing)
+                {
+                    <button type="button" class="mo-button" data-tone="warning" data-variant="outlined"
+                            @onclick="@(() => CurrentQueue() && owner.CanCancelBatchIndexing ? owner.CancelBatchIndexingAsync() : Task.CompletedTask)">
+                        <MoIcon Icon="@MoIcons.StopCircle" />@L["KnowledgeWorkbench:CancelBatch"]
+                    </button>
+                }
+            </MoAuthorize>
+        </div>
     </div>
-    @if (!string.IsNullOrWhiteSpace(PageState.QueueErrorMessage)) { <div class="queue-message" role="alert"><MoContentState Compact="true"><p>@PageState.QueueErrorMessage</p><MudButton OnClick="PageState.ReloadSelectedQueueAsync">@L["KnowledgeWorkbench:Retry"]</MudButton></MoContentState></div> }
+    @if (!string.IsNullOrWhiteSpace(PageState.QueueErrorMessage)) { <div class="queue-message" role="alert"><MoContentState Compact="true"><p>@PageState.QueueErrorMessage</p><button type="button"
+            class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedQueueAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div> }
     else
     {
-        <div class="queue-table-frame">
-            <MudTable T="DocumentQueueItem" Items="VisibleItems" Dense="false" Hover="true" Square="true" Elevation="0" RowsPerPage="10" Breakpoint="Breakpoint.Sm" Class="document-queue-table">
-                <HeaderContent><MudTh>@L["RAG:DocumentQueue:Column:Select"]</MudTh><MudTh>@L["RAG:DocumentQueue:Column:Name"]</MudTh><MudTh>@L["RAG:DocumentQueue:Column:Status"]</MudTh><MudTh>@L["RAG:DocumentQueue:Column:Chunks"]</MudTh><MudTh>@L["RAG:DocumentQueue:Column:Actions"]</MudTh></HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Select"]"><MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@PageState.SelectedDocumentIds.Contains(context.Id)" ValueChanged="(bool selected) => PageState.ToggleDocumentSelection(context, selected)" Disabled="@(!CanSelectDocument(context))" Dense="true" Color="Color.Primary" aria-label="@L["KnowledgeWorkbench:SelectDocument", context.Name]" /></MudTd>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Name"]"><div class="document-name-cell"><strong>@context.Name</strong>@if (context.Name != context.Id) { <code>@context.Id</code> }</div></MudTd>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Status"]"><span class="document-status status-@context.Status.ToString().ToLowerInvariant()"><i></i>@L[$"RAG:DocumentQueue:Status:{context.Status}"]</span>@if (context.Status == DocumentStatus.Indexing) { <div class="row-progress"><MudProgressLinear Value="context.Progress" Color="Color.Info" /><span>@context.Progress.ToString("0")%</span></div> }</MudTd>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Chunks"]"><span class="chunk-count">@context.ChunkCount</span></MudTd>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Actions"]"><div class="row-actions"><MudIconButton Icon="@MoIcons.Eye" Size="Size.Small" OnClick="() => PageState.ShowChunkViewerAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:ViewChunks"]" /><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudIconButton Icon="@MoIcons.Play" Size="Size.Small" Color="Color.Primary" Disabled="@(!PageState.CanStartDocumentIndexing(context))" OnClick="() => PageState.StartDocumentIndexingAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:StartIndex"]" /></MoAuthorize><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudIconButton Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@(context.Status == DocumentStatus.Indexing || PageState.HasRagSupportActionInFlight)" OnClick="() => PageState.ReindexDocumentAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:Reindex"]" /></MoAuthorize>@if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <MudIconButton Icon="@MoIcons.Error" Color="Color.Error" Size="Size.Small" OnClick="() => PageState.ShowIndexingErrorAsync(context)" aria-label="@L["Common:Error"]" /> }</div></MudTd>
-                </RowTemplate>
-                <NoRecordsContent><div class="queue-message"><MoContentState Compact="true"><p>@(PageState.DocumentQueue.Count == 0 ? L["KnowledgeWorkbench:NoQueueDocuments"] : L["KnowledgeWorkbench:NoDocumentsMatch"])</p>@if (PageState.DocumentQueue.Count > 0) { <MudButton OnClick="ClearFilters">@L["KnowledgeWorkbench:ClearFilters"]</MudButton> }</MoContentState></div></NoRecordsContent>
-                <PagerContent><MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(new[] { 10, 25, 50 })" /></PagerContent>
-            </MudTable>
-        </div>
+        <KnowledgeDocumentTable @key="PageState.SelectedKnowledgeBase?.Id" Items="visibleItems"
+                                Label="@L["RAG:DocumentQueue:Title"]" Filter="@((_search, _status))">
+            <HeaderContent>
+                <th scope="col" class="selection-column">@L["RAG:DocumentQueue:Column:Select"]</th>
+                <th scope="col" class="name-column">@L["RAG:DocumentQueue:Column:Name"]</th>
+                <th scope="col">@L["RAG:DocumentQueue:Column:Status"]</th>
+                <th scope="col">@L["RAG:DocumentQueue:Column:Chunks"]</th>
+                <th scope="col">@L["RAG:DocumentQueue:Column:Actions"]</th>
+            </HeaderContent>
+            <RowContent>
+                <td data-label="@L["RAG:DocumentQueue:Column:Select"]">
+                    <label class="mo-check"><input aria-label="@L["KnowledgeWorkbench:SelectDocument", context.Name]"
+                            type="checkbox" @bind:get="@PageState.SelectedDocumentIds.Contains(context.Id)"
+                            @bind:set="(bool selected) => { if (CurrentQueue() && CanSelectDocument(context)) owner.ToggleDocumentSelection(context, selected); }"
+                            disabled="@(!CanSelectDocument(context))" /></label>
+                </td>
+                <td data-label="@L["RAG:DocumentQueue:Column:Name"]">
+                    <div class="document-name-cell"><strong>@context.Name</strong>@if (context.Name != context.Id) { <code>@context.Id</code> }</div>
+                </td>
+                <td data-label="@L["RAG:DocumentQueue:Column:Status"]">
+                    <span class="document-status status-@context.Status.ToString().ToLowerInvariant()"><i></i>@L[$"RAG:DocumentQueue:Status:{context.Status}"]</span>@if (context.Status == DocumentStatus.Indexing) { <div class="row-progress"><progress class="mo-progress" data-tone="info" max="100" value="@context.Progress"></progress><span>@context.Progress.ToString("0")%</span></div> }
+                </td>
+                <td data-label="@L["RAG:DocumentQueue:Column:Chunks"]">
+                    <span class="chunk-count">@context.ChunkCount</span>
+                </td>
+                <td data-label="@L["RAG:DocumentQueue:Column:Actions"]">
+                    <div class="row-actions">
+                        <button type="button" class="mo-icon-button" data-size="small"
+                                @onclick="() => PageState.ShowChunkViewerAsync(context)"
+                                aria-label="@L["RAG:DocumentQueue:Actions:ViewChunks"]"><MoIcon Icon="@MoIcons.Eye" /></button>
+                        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                            <button type="button" class="mo-icon-button" data-tone="primary" data-size="small"
+                                    disabled="@(!PageState.CanStartDocumentIndexing(context))"
+                                    @onclick="() => PageState.StartDocumentIndexingAsync(context)"
+                                    aria-label="@L["RAG:DocumentQueue:Actions:StartIndex"]"><MoIcon Icon="@MoIcons.Play" /></button>
+                        </MoAuthorize>
+                        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                            <button type="button" class="mo-icon-button" data-size="small"
+                                    disabled="@(context.Status == DocumentStatus.Indexing || PageState.HasRagSupportActionInFlight)"
+                                    @onclick="() => PageState.ReindexDocumentAsync(context)"
+                                    aria-label="@L["RAG:DocumentQueue:Actions:Reindex"]"><MoIcon Icon="@MoIcons.Refresh" /></button>
+                        </MoAuthorize>
+                        @if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button"
+                                class="mo-icon-button" data-tone="error" data-size="small"
+                                @onclick="() => PageState.ShowIndexingErrorAsync(context)"
+                                aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }
+                    </div>
+                </td>
+            </RowContent>
+            <EmptyContent>
+                <div class="queue-message"><MoContentState Compact="true"><p>@(PageState.DocumentQueue.Count == 0 ? L["KnowledgeWorkbench:NoQueueDocuments"] : L["KnowledgeWorkbench:NoDocumentsMatch"])</p>@if (PageState.DocumentQueue.Count > 0) { <button type="button" class="mo-button" data-variant="text" @onclick="ClearFilters">@L["KnowledgeWorkbench:ClearFilters"]</button> }</MoContentState></div>
+            </EmptyContent>
+        </KnowledgeDocumentTable>
     }
 </section>
 @code {
@@ -48,8 +175,15 @@
     private string _search = string.Empty;
     private DocumentStatus? _status;
     private int ParallelCount { get => PageState.ParallelCount; set => PageState.ParallelCount = value; }
-    private IReadOnlyList<DocumentQueueItem> VisibleItems => PageState.DocumentQueue.Where(item => (_status is null || item.Status == _status) && (string.IsNullOrWhiteSpace(_search) || item.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) || item.Id.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
-    private int HiddenSelectedCount => PageState.SelectedDocumentIds.Except(VisibleItems.Select(item => item.Id), StringComparer.OrdinalIgnoreCase).Count();
+
+    private IReadOnlyList<DocumentQueueItem> FilterDocuments()
+    {
+        var query = _search.Trim();
+        return PageState.DocumentQueue.Where(item => (_status is null || item.Status == _status)
+            && (query.Length == 0 || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || item.Id.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+
     private bool CanSelectDocument(DocumentQueueItem document) => document.Status is DocumentStatus.Pending or DocumentStatus.Error && !PageState.HasActiveQueueWork && !PageState.HasRagSupportActionInFlight;
     private void ClearFilters() { _search = string.Empty; _status = null; }
 }

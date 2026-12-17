@@ -64,7 +64,7 @@ public sealed class ModuleEventBusUICompositionTests
         dependencies.Should().Contain(typeof(ModuleEventBus));
         dependencies.Should().Contain(typeof(ModuleResultEnvelope));
         dependencies.Should().Contain(typeof(ModuleLocalization));
-        dependencies.Should().Contain(typeof(ModuleShellUI));
+        dependencies.Should().Contain(typeof(ModuleUIConsole));
         using var scope = app.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<IDistributedEventBus>().Should()
             .BeOfType<ScopedDistributedEventBusGateway>();

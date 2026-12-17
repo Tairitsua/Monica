@@ -1,7 +1,7 @@
 @using Microsoft.Extensions.Localization
 @using Monica.Core.UI.Localization
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<SystemInfoResource> L
 @implements IDisposable
 
@@ -33,7 +33,7 @@
         catch (JSDisconnectedException) { return; }
         catch (JSException) { /* Browser rejection is reported through localized feedback. */ }
         finally { _copying = false; }
-        if (!_disposed) Snackbar.Add(L[copied ? "Page:Copy:Succeeded" : "Page:Copy:Failed"], copied ? Severity.Success : Severity.Error);
+        if (!_disposed) Notifications.Publish(L[copied ? "Page:Copy:Succeeded" : "Page:Copy:Failed"], copied ? MoNoticeKind.Success : MoNoticeKind.Error);
     }
 
     public void Dispose() => _disposed = true;

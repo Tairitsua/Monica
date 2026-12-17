@@ -1,23 +1,31 @@
-@using MudBlazor.Services
 @using Microsoft.JSInterop
+@using Monica.UI.Primitives
 @implements IAsyncDisposable
-@inject IKeyInterceptorService Keys
+@inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
+
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@Script"></script>
+}
 
 @code {
+    /// <summary>Id of the adjacent listbox. Render a keyed button per option and a sibling live readout.</summary>
     [Parameter, EditorRequired] public string ElementId { get; set; } = default!;
-    [Parameter, EditorRequired] public string TargetClass { get; set; } = default!;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    /// <summary>Also accept Left and Right for a board of cells. Vertical lists leave them to the browser.</summary>
+    [Parameter] public bool Horizontal { get; set; }
+
+    private string Script => Assets["_content/Monica.HealthCheck.UI/Components/HealthListKeyPolicy.razor.js"];
+    private MoElementModule? _module;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        string[] navigation = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
-        var options = navigation.Select(key => new KeyOptions { Key = key, PreventDown = "key+none" }).ToArray();
-        await Keys.SubscribeAsync(ElementId, new KeyInterceptorOptions(TargetClass, options), (Action<KeyboardEventArgs>?)null, null);
+        if (!firstRender) return Task.CompletedTask;
+        _module = new MoElementModule(JS, $"./{Script}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        return _module.InvokeVoidAsync("attach", ElementId, Horizontal);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        try { await Keys.UnsubscribeAsync(ElementId); }
-        catch (JSDisconnectedException) { }
-    }
+    /// <summary>Retires the module handle. The browser releases the observer with its list.</summary>
+    public ValueTask DisposeAsync() => _module?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

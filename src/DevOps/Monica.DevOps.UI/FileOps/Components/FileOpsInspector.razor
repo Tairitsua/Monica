@@ -59,16 +59,19 @@
                 @if (File is { })
                 {
                     <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                disabled="@(!CanSave)" @onclick="SaveAsync"><MoIcon Icon="@MoIcons.Save" />
                             @L["Design:InspSave"]
-                        </MudButton>
+                        </button>
                     </MoAuthorize>
-                    <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:InspReload"]</button>
+                    <button type="button" class="fo-outline" disabled="@Controller.IsBusy"
+                            @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:InspReload"]</button>
                 }
                 @if (CanDownload)
                 {
                     <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
-                        <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="@(() => Download.InvokeAsync(InspectedPath))">
+                        <button type="button" class="fo-outline" disabled="@Controller.IsBusy"
+                                @onclick="@(() => Download.InvokeAsync(InspectedPath))">
                             <MoIcon Icon="@MoIcons.Download" Size="15px" />@L["Design:InspDownload"]
                         </button>
                     </MoAuthorize>
@@ -76,7 +79,8 @@
                 @if (Entry is { CanDelete: true } deletable)
                 {
                     <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
-                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Controller.IsBusy" @onclick="@(() => DeleteAsync(deletable))">
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error"
+                                disabled="@Controller.IsBusy" @onclick="@(() => DeleteAsync(deletable))">
                             <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:ActDelete"]
                         </button>
                     </MoAuthorize>
@@ -143,7 +147,7 @@
                     <p>@UnavailableDescription</p>
                     @if (Entry?.TextPreview == FileOpsTextPreviewKind.Oversized && PolicyAvailable)
                     {
-                        <MudButton Variant="Variant.Outlined" Href="@UIFileOpsPolicyPage.PAGE_URL" StartIcon="@MoIcons.Sliders">@L["Design:InspAdjustTextLimit"]</MudButton>
+                        <a href="@UIFileOpsPolicyPage.Href" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Sliders" />@L["Design:InspAdjustTextLimit"]</a>
                     }
                     @if (Controller.InspectedFile is { } retained && !SamePath(retained.FullPath, InspectedPath))
                     {

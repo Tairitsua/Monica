@@ -1,3 +1,15 @@
-.setting-label { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; color: var(--mud-palette-text-primary); font-size: 12px; font-weight: 600; line-height: 1.5; }
-.setting-label ::deep .mud-icon-button { width: 18px; height: 18px; padding: 2px; color: var(--mud-palette-text-secondary); }
-.setting-label ::deep .mud-icon-button .mud-icon-root { width: 13px; height: 13px; font-size: 13px; }
+.setting-label { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; color: var(--mo-color-text); font-size: 12px; font-weight: 600; line-height: 1.5; }
+.setting-label .mo-icon-button { width: 22px; min-width: 22px; height: 22px; padding: 2px; color: var(--mo-color-text-muted); }
+.setting-guidance {
+    width: max-content;
+    max-width: min(22rem, 100vw - 1.5rem);
+    padding: .6rem .8rem;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
+    font-size: .85rem;
+    font-weight: 400;
+    line-height: 1.6;
+    box-shadow: var(--mo-shadow-1);
+}

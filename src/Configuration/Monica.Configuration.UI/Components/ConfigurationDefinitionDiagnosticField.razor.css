@@ -4,6 +4,6 @@
 
 .configuration-definition-diagnostic-field-value {
     overflow-wrap: anywhere;
-    color: var(--mud-palette-text-primary);
-    font-size: var(--mud-typography-body2-size);
+    color: var(--mo-color-text);
+    font-size: var(--mo-font-size-body-small);
 }

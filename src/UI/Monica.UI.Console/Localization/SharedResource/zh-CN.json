@@ -1,0 +1,313 @@
+{
+  "Pages": {},
+  "Clipboard": {
+    "Copied": "已复制到剪贴板",
+    "Failed": "复制到剪贴板失败"
+  },
+  "Pager": {
+    "Navigation": "分页",
+    "First": "第一页",
+    "Previous": "上一页",
+    "Next": "下一页",
+    "Last": "最后一页",
+    "Range": "第 {0}–{1} 条，共 {2} 条",
+    "Position": "{0} / {1}"
+  },
+  "Common": {
+    "Actions": "操作",
+    "Close": "关闭",
+    "Initializing": "初始化中",
+    "NotAvailable": "不适用",
+    "Null": "空值",
+    "Unavailable": "不可用"
+  },
+  "Theme": {
+    "Settings": "外观",
+    "Introduction": "选择主题与导航布局。",
+    "SelectStyle": "主题",
+    "ColorMode": "颜色模式",
+    "NavigationLayout": "导航布局",
+    "Sidebar": "侧边栏",
+    "SidebarDescription": "可收起，支持多层导航",
+    "Topbar": "顶部导航",
+    "TopbarDescription": "单行布局，分组菜单",
+    "Apply": "应用更改",
+    "Cancel": "取消",
+    "Dark": "深色",
+    "Light": "浅色",
+    "System": "跟随系统",
+    "Options": {
+      "Classic": {
+        "Name": "经典",
+        "Description": "熟悉的 Material 表面与清晰的视觉节奏"
+      },
+      "Default": {
+        "Name": "默认主题",
+        "Description": "以鲜明信号色、技术字体和清晰信息层次构建的精密运维界面"
+      },
+      "HermesTeal": {
+        "Name": "Hermes Teal",
+        "Description": "深青色、柔和对比与精致的控制台表面"
+      },
+      "VibeUsageMatrix": {
+        "Name": "黑客矩阵",
+        "Description": "终端绿与清晰利落的技术风格"
+      },
+      "MaterialDesign3": {
+        "Name": "Material Design 3",
+        "Description": "柔和的色彩层次与富有表现力的圆角控件"
+      },
+      "FluentDesign": {
+        "Name": "Fluent Design",
+        "Description": "轻盈层次、清晰强调与柔和景深"
+      },
+      "Fresh": {
+        "Name": "小清新",
+        "Description": "通透的薄荷色与清爽安静的工作空间"
+      },
+      "MacaronSweetheart": {
+        "Name": "马卡龙甜心",
+        "Description": "粉嫩色彩、柔和轮廓与俏皮细节"
+      },
+      "InkLandscape": {
+        "Name": "墨韵山水",
+        "Description": "沉静的水墨色调与疏朗的空间感"
+      },
+      "ZenInk": {
+        "Name": "禅墨",
+        "Description": "克制的墨色对比与恰到好处的留白"
+      },
+      "ComicBurst": {
+        "Name": "漫画爆裂",
+        "Description": "醒目的墨线轮廓与鲜明的印刷色强调"
+      },
+      "Grove": {
+        "Name": "Grove",
+        "Description": "暖石色、森林绿与优雅的标题排版"
+      }
+    }
+  },
+  "Layout": {
+    "EnterFocus": "专注全屏",
+    "ExitFocus": "退出专注",
+    "NotificationsTooltip": "通知",
+    "LanguageTooltip": "Language / 语言",
+    "UserMenu": {
+      "Label": "账户",
+      "Profile": "个人资料",
+      "Settings": "设置",
+      "Logout": "退出登录"
+    }
+  },
+  "NavBar": {
+    "More": "更多",
+    "MoreModules": "更多页面",
+    "Categories": {
+      "AI": "AI 工作区",
+      "KnowledgeRetrieval": "知识与检索",
+      "Documentation": "文档",
+      "Configuration": "配置",
+      "Infrastructure": "基础设施",
+      "Module": "模块系统",
+      "TaskScheduling": "任务调度",
+      "Monitor": "运维",
+      "Debug": "诊断",
+      "Uncategorized": "未分类",
+      "Intelligence": "智能",
+      "Platform": "平台"
+    },
+    "CategoryDescriptions": {
+      "AI": "与模型对话、比较服务提供方，并查看 AI 集成能力。",
+      "KnowledgeRetrieval": "组织知识库，追踪文档检索过程。",
+      "Documentation": "阅读指南、参考资料与 Markdown 文档。",
+      "Configuration": "检查托管配置，审阅配置变更。",
+      "Infrastructure": "检查主机基础设施、开发工具与集成。",
+      "Module": "探索模块组合、启动耗时与依赖关系。",
+      "TaskScheduling": "管理调度任务，查看执行历史。",
+      "Monitor": "跟踪健康、调度任务、运行时证据与服务运行情况。",
+      "Debug": "检查执行行为，使用故障排查能力。",
+      "Uncategorized": "访问宿主贡献的其他扩展能力。",
+      "Intelligence": "使用 AI 模型、知识与检索能力。",
+      "Platform": "检查模块组合并管理应用配置。"
+    },
+    "Navigation": "导航",
+    "ExpandSidebar": "展开侧边栏",
+    "CollapseSidebar": "收起侧边栏",
+    "OpenNavigation": "打开导航",
+    "CloseNavigation": "关闭导航",
+    "Explore": "浏览",
+    "MorePages": "浏览更多页面与工具。"
+  },
+  "DiffViewer": {
+    "Identical": "两侧内容完全一致",
+    "NewShort": "仅新值",
+    "OldShort": "仅旧值",
+    "CountKind": "{0}：{1}",
+    "FilterKind": "聚焦{0}行",
+    "Similarity": "{0}% 未变",
+    "Duration": "{0} ms",
+    "Context": "上下文 ±{0}",
+    "AllLines": "全部行",
+    "Find": "在差异中搜索",
+    "Wrap": "自动换行",
+    "Whitespace": "显示空白字符",
+    "CopyPatch": "复制统一补丁",
+    "CopyOutput": "复制输出",
+    "ChangedPaths": "按变更路径跳转",
+    "Paths": "变更路径",
+    "JumpToPath": "定位到 {0}",
+    "HunkPosition": "变更块 {0}/{1}",
+    "HunkNavigation": "变更块导航",
+    "HunkLines": "变更块 {0}，第 {1}–{2} 行",
+    "PreviousHunk": "上一个变更块",
+    "NextHunk": "下一个变更块",
+    "PreviousMatch": "上一个匹配项",
+    "NextMatch": "下一个匹配项",
+    "MatchPosition": "{0}/{1}",
+    "NoMatches": "无匹配项",
+    "CloseSearch": "关闭搜索",
+    "FoldedLines": "显示 {0} 行未变内容（{1}）",
+    "OldSide": "原始",
+    "NewSide": "更新",
+    "Changes": "变更",
+    "ProcessingTime": "耗时",
+    "ViewModes": {
+      "Split": "分割",
+      "Unified": "统一"
+    },
+    "DisplayModes": {
+      "NewValue": "仅更新内容",
+      "OldValue": "仅原始内容"
+    },
+    "OriginalContent": "原始内容",
+    "NewContent": "更新内容",
+    "NoDifferences": "在这些规则下没有变化。",
+    "ComparisonFailed": "差异对比失败",
+    "Title": "已接受的比较",
+    "Scope": "计数涵盖完整比较。",
+    "Added": "新增",
+    "Deleted": "删除",
+    "Modified": "修改",
+    "Layout": "布局",
+    "Display": "显示",
+    "Current": "已比较内容",
+    "Stale": "输入已更改 — 显示上次比较",
+    "ComparedAt": "本页比较时间：{0}",
+    "BothEmpty": "两份输入均为空。",
+    "Uncomputed": "输入文本以进行比较。",
+    "Absent": "无源文本行",
+    "SplitStacked": "此阅读区域逐对堆叠显示。",
+    "Comparing": "正在比较…",
+    "FailureStale": "先前一次比较尝试失败。",
+    "ExactMatching": "行匹配区分大小写及行首和行尾空白。",
+    "AcceptedWhitespace": "行匹配忽略行首和行尾空白。",
+    "AcceptedCase": "行匹配忽略大小写。",
+    "CharacterLimit": "字符细节上限：{0}",
+    "Receipt": "比较于 {0}",
+    "ExactRule": "精确匹配",
+    "WhitespaceRule": "忽略行首尾空白",
+    "CaseRule": "忽略大小写",
+    "NormalizedMatches": "{0} 行经规则归并",
+    "CompareNow": "立即比较",
+    "ChangedLines": "变更行数",
+    "LogicalLines": "/ {0} 逻辑行",
+    "SimilarityDetail": "行相似度 {0}%（{1} / {2} 行未变）",
+    "Finding": "在 {0} 逻辑行中检测到 {1}，分布于 {2} 个变更块：{3} {4} {5}。最大变更块为 {6}（含 {7} 行）。",
+    "ChangedFinding": "{0} 处行变更",
+    "NormalizedFinding": "全部 {0} 行在当前规则下匹配，其中 {1} 行经空白或大小写规则归并。",
+    "IdenticalFinding": "全部 {0} 行在当前规则下匹配。",
+    "SearchPlaceholder": "在差异行中搜索…",
+    "AllKinds": "全部",
+    "AtlasScope": "共 {0} 行、{1} 个变更块 · 点击或用 ← / → 键定位变更块",
+    "CompareSides": "比较",
+    "ScopeSide": "当前视图：{0}。计数涵盖完整比较范围。",
+    "SideLines": "{0} 行",
+    "NormalizedLine": "规则归并",
+    "CharacterFallback": "> 字符上限"
+  },
+  "DiffHighlightPage": {
+    "CompareMode": "比较方式",
+    "Modes": {
+      "Line": "行",
+      "Character": "字符",
+      "Mixed": "混合"
+    },
+    "OutputFormat": "输出",
+    "Formats": {
+      "Html": "HTML",
+      "Markdown": "Markdown 源码",
+      "PlainText": "纯文本"
+    }
+  },
+  "StackTrace": {
+    "Highlighted": "高亮",
+    "Raw": "原文",
+    "Caption": "诊断文本",
+    "WrapLines": "自动换行",
+    "Copy": "复制",
+    "CopyLabel": "复制诊断文本",
+    "Copied": "已复制",
+    "CopyFailed": "复制失败，请选中文本手动复制。",
+    "NotProvided": "未提供诊断文本。",
+    "WhitespaceOnly": "仅提供了空白字符。",
+    "SourceLabel": "完整诊断文本"
+  },
+  "Json": {
+    "Caption": "JSON",
+    "Editor": "JSON 编辑器",
+    "Formatted": "格式化",
+    "Raw": "原文",
+    "Format": "格式化",
+    "Minify": "压缩 JSON",
+    "LineNumbers": "行号",
+    "Wrap": "自动换行",
+    "Copy": "复制原文",
+    "Copied": "已复制",
+    "CopyFailed": "复制失败，请选中文本后复制。",
+    "Valid": "JSON 格式正确",
+    "Empty": "暂无内容",
+    "PlainText": "纯文本",
+    "Invalid": "JSON 格式错误 · 第 {0} 行，UTF-8 字节位置 {1}"
+  },
+  "Aria": {
+    "OptionDiagnostics": "模块配置诊断"
+  },
+  "ModuleDrawer": {
+    "Options": {
+      "RedactedPolicyTitle": "完整配置视图",
+      "RedactedPolicy": "列出模块配置类型的全部公开属性。敏感值会被脱敏，嵌套值按边界显示；计算属性和仅运行时值仍会显示属性和类型。",
+      "RevealPolicyTitle": "敏感调试披露已启用",
+      "RevealPolicy": "此实时视图仅限开发环境，并会绕过敏感标记的脱敏处理，因此可能显示凭据、令牌和私有端点。请避免截图或共享录屏。",
+      "VisibleCount": "已显示 {0} 项",
+      "SensitiveCount": "敏感 {0} 项",
+      "ProjectionTruncated": "部分嵌套值或集合项已截断",
+      "EntryTruncated": "部分显示",
+      "UnfinalizedTitle": "配置仍在完成中",
+      "Unfinalized": "模块配置完成后即可查看完整配置。",
+      "Empty": "此配置类型未定义任何公开配置属性。",
+      "Present": "已配置（值已脱敏）",
+      "NotPresent": "未配置",
+      "CollectionCount": "{0} 项",
+      "ObjectCount": "{0} 个属性",
+      "Unsupported": "仅显示类型（不读取值）",
+      "SensitiveProtected": "敏感 · 已保护",
+      "SensitiveRevealed": "敏感 · 可见",
+      "EmptyTitle": "没有公开配置属性",
+      "Profile": "配置档案 · {0}",
+      "Projection": "模块配置",
+      "ProjectionSummary": "模块配置摘要",
+      "Truncated": "{0}…（已截断）"
+    }
+  },
+  "Enums": {
+    "OptionKind": {
+      "Value": "值",
+      "Presence": "是否存在",
+      "Count": "数量",
+      "Object": "对象",
+      "Collection": "集合",
+      "Unavailable": "不可用",
+      "Unsupported": "不支持"
+    }
+  }
+}

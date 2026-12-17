@@ -1,0 +1,22 @@
+.mo-notifications {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-end: 1rem;
+    display: grid;
+    width: min(24rem, 100vw - 2rem);
+    gap: .5rem;
+    z-index: var(--mo-z-popover);
+    max-height: min(70dvh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.mo-notifications:empty { display: none; }
+
+/* Keep footer actions visible and clickable even when a full-size dialog reports an error. */
+dialog .mo-notifications {
+    position: static;
+    flex: none;
+    width: auto;
+    max-height: min(26dvh, 14rem);
+    padding: .5rem;
+}

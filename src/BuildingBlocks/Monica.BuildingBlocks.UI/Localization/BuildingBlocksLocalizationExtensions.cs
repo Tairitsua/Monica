@@ -2,7 +2,6 @@ using Microsoft.Extensions.Localization;
 using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 namespace Monica.BuildingBlocks.UI.Localization;
 

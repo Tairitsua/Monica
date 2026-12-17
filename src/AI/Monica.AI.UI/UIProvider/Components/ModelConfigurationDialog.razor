@@ -7,12 +7,12 @@
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog aiw-editor aiw-model-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog aiw-editor" Dismissible="@(!_saving)">
     <TitleContent>
         <AIWorkspaceEditorHeading Title="@(Model is null ? L["Settings:AddModel"] : L["Settings:EditModel"])"
                                   Caption="@ProviderCaption" Icon="@(_kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Braces)" Tone="MoVisualRole.Info" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="aiw-editor-fields model-form">
             @if (IsProviderDraft) { <p class="form-help">@L["Settings:Dialog:NestedModelScope"]</p> }
             <fieldset class="model-fields" aria-busy="@Busy.ToString().ToLowerInvariant()">
@@ -21,25 +21,38 @@
                         <h3>@L["Settings:Dialog:ModelIdentity"]</h3>
                         @if (OnDiscover is not null)
                         {
-                            <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Wand"
-                                       Disabled="@(Busy || string.IsNullOrWhiteSpace(_name))" OnClick="FetchMetadataAsync">@L["Settings:FillMetadata"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                    disabled="@(!CanUseDraft || string.IsNullOrWhiteSpace(_name))"
+                                    @onclick="FetchMetadataAsync"><MoIcon Icon="@MoIcons.Wand" />@L["Settings:FillMetadata"]</button>
                         }
                     </div>
-                    @if (_fetching) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-                    @if (_metadataMessage is not null) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@_metadataMessage</MudAlert> }
+                    @if (_fetching) { <progress class="mo-progress" data-tone="primary"></progress> }
+                    @if (_metadataMessage is not null) { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@_metadataMessage</div></div> }
                     <div class="form-grid">
-                        <MudTextField Class="aiw-mono-field" T="string" @ref="_nameField" @bind-Value="_name"
-                                      Label="@L["Settings:ModelId"]" Placeholder="gpt-5.2" Required="true" RequiredError="@L["Common:Validation:Required"]"
-                                      Disabled="@Busy" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" spellcheck="false" autocomplete="off" />
-                        <MudTextField Disabled="@Busy" T="string" @bind-Value="_display" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true"
-                                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square"
-                                   Disabled="@Busy" T="AIModelKind" @bind-Value="_kind" Label="@L["Settings:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                            <MudSelectItem T="AIModelKind" Value="@AIModelKind.Chat">@L["Workbench:Chat"]</MudSelectItem>
-                            <MudSelectItem T="AIModelKind" Value="@AIModelKind.Embedding">@L["Settings:Embedding"]</MudSelectItem>
-                        </MudSelect>
-                        <MudTextField Disabled="@Busy" T="string" @bind-Value="_description" Label="@L["Settings:Dialog:ModelDescription"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <label class="mo-field">
+                            <span>@L["Settings:ModelId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span>
+                            <input class="mo-input aiw-mono-field" @ref="_nameField" spellcheck="false"
+                                   autocomplete="off" aria-required="true" aria-label="@L["Settings:ModelId"]"
+                                   type="text" @bind="_name" @bind:event="oninput" placeholder="gpt-5.2"
+                                   disabled="@Busy" required />
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:DisplayName"]</span>
+                            <input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text"
+                                   @bind="_display" @bind:event="oninput" disabled="@Busy" />
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:ModelKind"]</span>
+                            <select class="mo-input" @bind="_kind" disabled="@Busy">
+                                <option value="@AIModelKind.Chat">@L["Workbench:Chat"]</option>
+                                <option value="@AIModelKind.Embedding">@L["Settings:Embedding"]</option>
+                            </select>
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:Dialog:ModelDescription"]</span>
+                            <input class="mo-input" aria-label="@L["Settings:Dialog:ModelDescription"]" type="text"
+                                   @bind="_description" @bind:event="oninput" disabled="@Busy" />
+                        </label>
                     </div>
                 </section>
                 <section class="form-section">
@@ -47,25 +60,37 @@
                     <div class="form-grid">
                         <div>
                             <ModelSettingLabel Label="@L["Workbench:ContextCapacity"]" Help="@L["Settings:ContextLimitHelp"]" />
-                            <MudTextField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_contextField"
-                                          @bind-Value="_contextText" Immediate="true" Placeholder="256K" aria-label="@L["Workbench:ContextCapacity"]"
-                                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidContext" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
+                            <input class="mo-input aiw-mono-field" @ref="_contextField"
+                                   aria-label="@L["Workbench:ContextCapacity"]"
+                                   aria-invalid="@(InvalidContext ? "true" : null)" type="search"
+                                   @bind="_contextText" @bind:event="oninput" placeholder="256K"
+                                   disabled="@Busy" />@if (InvalidContext) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
                             <span class="limit-preview">@TokenPreview(_contextText, _kind == AIModelKind.Chat)</span>
                         </div>
                         @if (_kind == AIModelKind.Chat)
                         {
                             <div>
                                 <ModelSettingLabel Label="@L["Settings:MaxOutput"]" Help="@L["Settings:OutputLimitHelp"]" />
-                                <MudTextField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_outputField"
-                                              @bind-Value="_outputText" Immediate="true" Placeholder="32K" aria-label="@L["Settings:MaxOutput"]"
-                                              Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidOutput" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
+                                <input class="mo-input aiw-mono-field" @ref="_outputField"
+                                       aria-label="@L["Settings:MaxOutput"]"
+                                       aria-invalid="@(InvalidOutput ? "true" : null)" type="search"
+                                       @bind="_outputText" @bind:event="oninput" placeholder="32K"
+                                       disabled="@Busy" />@if (InvalidOutput) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
                                 <span class="limit-preview">@TokenPreview(_outputText, false)</span>
                             </div>
                         }
                         else
                         {
-                            <MudNumericField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="int?" @bind-Value="_dimensions"
-                                             Label="@L["Settings:EmbeddingDimensions"]" Min="1" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" />
+                            <label class="mo-field">
+                                <span>@L["Settings:EmbeddingDimensions"]</span>
+                                <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
+                                       @bind="_dimensions.Text" @bind:event="oninput" disabled="@Busy"
+                                       aria-invalid="@(!_dimensions.IsValid ? "true" : null)" />
+                                @if (!_dimensions.IsValid)
+                                {
+                                    <small class="aiw-field-error" role="alert">@L["Common:Validation:IntegerMinimum", 1]</small>
+                                }
+                            </label>
                         }
                     </div>
                 </section>
@@ -114,27 +139,49 @@
                                         <div class="reasoning-row" @key="level">
                                             <div class="reasoning-row-heading">
                                                 <span class="mo-vl-badge mo-vl-role--neutral">@(string.IsNullOrWhiteSpace(level.Id) ? L["Settings:Dialog:ReasoningLevel"] : level.Id)</span>
-                                                <MudButton Ripple="false" Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Close" Disabled="@Busy"
-                                                           OnClick="@(() => RemoveLevel(level))">@L["Settings:RemoveLevel"]</MudButton>
+                                                <button type="button" class="mo-button" data-variant="text"
+                                                        data-size="small" disabled="@Busy"
+                                                        @onclick="@(() => RemoveLevel(level))"><MoIcon Icon="@MoIcons.Close" />@L["Settings:RemoveLevel"]</button>
                                             </div>
                                             <div class="reasoning-fields @(ProviderType == EAIProviderType.Anthropic ? "has-budget" : null)">
-                                                <MudTextField Class="aiw-mono-field" Disabled="@Busy" T="string" @bind-Value="level.Id"
-                                                              Label="@L["Settings:LevelId"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                                <MudTextField Disabled="@Busy" T="string" @bind-Value="level.DisplayName"
-                                                              Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                                <MudTextField Class="aiw-mono-field" Disabled="@Busy" T="string" @bind-Value="level.ProviderValue"
-                                                              Label="@L["Settings:ProviderValue"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:LevelId"]</span>
+                                                    <input class="mo-input aiw-mono-field"
+                                                           aria-label="@L["Settings:LevelId"]" type="text"
+                                                           @bind="level.Id" @bind:event="oninput" disabled="@Busy" />
+                                                </label>
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:DisplayName"]</span>
+                                                    <input class="mo-input" aria-label="@L["Settings:DisplayName"]"
+                                                           type="text" @bind="level.DisplayName" @bind:event="oninput"
+                                                           disabled="@Busy" />
+                                                </label>
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:ProviderValue"]</span>
+                                                    <input class="mo-input aiw-mono-field"
+                                                           aria-label="@L["Settings:ProviderValue"]" type="text"
+                                                           @bind="level.ProviderValue" @bind:event="oninput"
+                                                           disabled="@Busy" />
+                                                </label>
                                                 @if (ProviderType == EAIProviderType.Anthropic)
                                                 {
-                                                    <MudNumericField Class="aiw-mono-field" Disabled="@Busy" T="int?" @bind-Value="level.Budget" Label="@L["Settings:ThinkingBudget"]"
-                                                                     Min="1024" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                    <label class="mo-field">
+                                                        <span>@L["Settings:ThinkingBudget"]</span>
+                                                        <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
+                                                               @bind="level.Budget.Text" @bind:event="oninput" disabled="@Busy"
+                                                               aria-invalid="@(!level.Budget.IsValid ? "true" : null)" />
+                                                        @if (!level.Budget.IsValid)
+                                                        {
+                                                            <small class="aiw-field-error" role="alert">@L["Common:Validation:IntegerMinimum", 1024]</small>
+                                                        }
+                                                    </label>
                                                 }
                                             </div>
                                         </div>
                                     }
                                     <div>
-                                        <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy"
-                                                   OnClick="AddLevel">@L["Settings:AddLevel"]</MudButton>
+                                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                                disabled="@Busy" @onclick="AddLevel"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddLevel"]</button>
                                     </div>
                                 </div>
                             </details>
@@ -142,17 +189,18 @@
                     }
                 }
             </fieldset>
-            @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="aiw-editor-actions model-dialog-actions">
-            <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text"
+                    disabled="@Busy" @onclick="Reset"><MoIcon Icon="@MoIcons.Refresh" />@L["Settings:ResetForm"]</button>
             <div>
-                <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync"
-                           aria-disabled="@Busy.ToString().ToLowerInvariant()">@L["Settings:Dialog:SaveModel"]</MudButton>
+                <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                        @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveModel"]</button>
             </div>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>

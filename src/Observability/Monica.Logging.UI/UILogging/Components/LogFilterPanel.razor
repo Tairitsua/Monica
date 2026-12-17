@@ -1,33 +1,20 @@
 @inject IStringLocalizer<LoggingResource> L
 
-<div class="log-filter-shell">
-<MudPaper Class="log-filter-panel pa-3" Elevation="0" Outlined="true">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-        <MudTextField T="string"
-                      Value="@_keyword"
-                      ValueChanged="OnKeywordChanged"
-                      Placeholder="@L["Page:Components:Filter:Placeholder"]"
-                      Immediate="false"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@MoIcons.Search"
-                      OnKeyDown="HandleKeyDown"
-                      Class="log-filter-panel__input" />
-
-        <MudSwitch T="bool" Value="@_onlyCapture" ValueChanged="OnOnlyCaptureChanged" Color="Color.Primary">@L["Page:Components:Filter:OnlyMatches"]</MudSwitch>
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       Disabled="@IsApplying"
-                       OnClick="ApplyFilter">@L["Page:Components:Filter:Apply"]</MudButton>
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Secondary"
-                       Disabled="string.IsNullOrWhiteSpace(_keyword)"
-                       OnClick="ClearFilter">@L["Page:Components:Filter:Clear"]</MudButton>
-        </MudStack>
-    </MudStack>
-</MudPaper>
-</div>
+<form class="log-filter-panel" @onsubmit="ApplyFilter" @onsubmit:preventDefault>
+    <input type="search" class="mo-input" @bind:get="_keyword" @bind:set="OnKeywordChanged"
+           aria-label="@L["Design:KeywordLabel"]" placeholder="@L["Page:Components:Filter:Placeholder"]" />
+    <label class="mo-check">
+        <input type="checkbox" role="switch" @bind:get="_onlyCapture" @bind:set="OnOnlyCaptureChanged" />
+        @L["Page:Components:Filter:OnlyMatches"]
+    </label>
+    <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" disabled="@IsApplying">
+        @L["Page:Components:Filter:Apply"]
+    </button>
+    <button type="button" class="mo-button" data-tone="secondary" data-variant="outlined"
+            disabled="@string.IsNullOrWhiteSpace(_keyword)" @onclick="ClearFilter">
+        @L["Page:Components:Filter:Clear"]
+    </button>
+</form>
 
 @code {
     [Parameter]
@@ -76,12 +63,4 @@
     private Task ApplyFilter() => ApplyRequested.InvokeAsync(null);
 
     private Task ClearFilter() => ClearRequested.InvokeAsync(null);
-
-    private async Task HandleKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Enter")
-        {
-            await ApplyFilter();
-        }
-    }
 }

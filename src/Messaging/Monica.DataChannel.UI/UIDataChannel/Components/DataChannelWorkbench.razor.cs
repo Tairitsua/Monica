@@ -11,7 +11,7 @@ using Monica.DataChannel.Models;
 using Monica.DataChannel.UI.UIDataChannel.State;
 using Monica.DataChannel.UI.UIDataChannel.Support;
 using Monica.DataChannel.UI.Pages;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DataChannel.UI.UIDataChannel.Components;
 
@@ -20,8 +20,8 @@ public partial class DataChannelWorkbench : IAsyncDisposable
 {
     [Inject] private PermissionViewState Permissions { get; set; } = null!;
     [Inject] private DataChannelWorkbenchState State { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
+    [Inject] private MoNotifications Notifications { get; set; } = null!;
     [Inject] private IStringLocalizer<DataChannelResource> L { get; set; } = null!;
     [Inject] private ILogger<DataChannelWorkbench> Logger { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
@@ -33,7 +33,6 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     private readonly CancellationToken _token;
     private readonly object _ownershipGate = new();
     private readonly HashSet<TaskCompletionSource> _admitted = [];
-    private readonly HashSet<IDialogReference> _dialogs = [];
     private readonly HashSet<string> _pendingChannels = new(StringComparer.Ordinal);
     private Task? _dispose;
     private bool _retired;
@@ -77,7 +76,8 @@ public partial class DataChannelWorkbench : IAsyncDisposable
             if (_retired) return;
             var uri = Navigation.ToAbsoluteUri(args.Location);
             var ownPath = Exceptions ? UIDataChannelExceptionsPage.PAGE_URL : UIDataChannelPage.PAGE_URL;
-            if (!uri.AbsolutePath.TrimEnd('/').Equals(ownPath, StringComparison.OrdinalIgnoreCase)) return;
+            var mountedPath = Navigation.ToAbsoluteUri(ownPath.TrimStart('/')).AbsolutePath;
+            if (!uri.AbsolutePath.TrimEnd('/').Equals(mountedPath, StringComparison.OrdinalIgnoreCase)) return;
             Query = DataChannelQuery.Read(uri);
             StateHasChanged();
         });
@@ -109,17 +109,17 @@ public partial class DataChannelWorkbench : IAsyncDisposable
             {
                 if (component is null || !(await Permissions.EvaluateAsync(DataChannelPermissions.Debug, ct: token)).IsAllowed)
                 {
-                    Snackbar.Add(L["Design:DebuggerUnavailable"], Severity.Warning);
+                    Notifications.Publish(L["Design:DebuggerUnavailable"], MoNoticeKind.Warning);
                     return;
                 }
 
                 var title = L[channel.Status.Flow is null ? "Workbench:DebuggerDialogTitle" : "Typed:Debugger:Title"];
-                await ShowOwnedAsync<MessageDebuggerDialog>(title.Value, new DialogParameters
+                await ShowOwnedAsync<MessageDebuggerDialog>(title.Value, new Dictionary<string, object?>
                 {
                     [nameof(MessageDebuggerDialog.Channel)] = channel,
                     [nameof(MessageDebuggerDialog.InitialKey)] = DataChannelVisual.SelectionKey(component),
                     [nameof(MessageDebuggerDialog.OnCapturePointChanged)] = EventCallback.Factory.Create<string>(this, ChangeCapturePoint)
-                }, token, MaxWidth.False, closeButton: false, closeOnNavigation: false);
+                }, token, closeOnNavigation: false);
                 if (!_retired) await State.RefreshAsync(token);
             }
             finally
@@ -164,10 +164,9 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     {
         var exactId = channelId;
         var confirmation = await ShowOwnedAsync<ClearChannelHistoryDialog>(L["Workbench:ClearHistoryTitle"].Value,
-            new DialogParameters { [nameof(ClearChannelHistoryDialog.ChannelId)] = exactId }, token, MaxWidth.Small,
-            closeButton: false);
+            new Dictionary<string, object?> { [nameof(ClearChannelHistoryDialog.ChannelId)] = exactId }, token);
         token.ThrowIfCancellationRequested();
-        if (confirmation is not { Canceled: false, Data: true }) return;
+        if (confirmation is not { Accepted: true, Value: true }) return;
         var outcome = await State.ClearHistoryAsync(exactId, token);
         Report(outcome, "Workbench:HistoryCleared", exactId, token);
         await State.RefreshAsync(token);
@@ -193,35 +192,19 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     private void Report(Result result, string successKey, string channelId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (result.IsFailure()) Snackbar.Add(result.Message ?? L["Workbench:OperationFailed"].Value, Severity.Error);
-        else Snackbar.Add(L[successKey, channelId].Value, Severity.Success);
+        if (result.IsFailure()) Notifications.Publish(result.Message ?? L["Workbench:OperationFailed"].Value, MoNoticeKind.Error);
+        else Notifications.Publish(L[successKey, channelId].Value, MoNoticeKind.Success);
     }
 
-    private async Task<DialogResult?> ShowOwnedAsync<T>(string title, DialogParameters parameters,
-        CancellationToken cancellationToken, MaxWidth maxWidth = MaxWidth.Large, bool closeButton = true,
-        bool? closeOnNavigation = null)
-        where T : IComponent
+    private async Task<MoDialogOutcome> ShowOwnedAsync<T>(string title, Dictionary<string, object?> parameters,
+        CancellationToken cancellationToken, bool closeOnNavigation = true) where T : IComponent
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var reference = await DialogService.ShowAsync<T>(title, parameters,
-            new DialogOptions
-            {
-                FullWidth = true,
-                MaxWidth = maxWidth,
-                CloseButton = closeButton,
-                CloseOnEscapeKey = true,
-                CloseOnNavigation = closeOnNavigation
-            });
-        lock (_ownershipGate)
-        {
-            if (_retired || cancellationToken.IsCancellationRequested) { CancelDialog(reference); return null; }
-            _dialogs.Add(reference);
-        }
-        // Native acquisition has no cancellation parameter. Observe it completely, then close any
-        // published child as soon as its route or originating inspector retires.
-        await using var cancellation = cancellationToken.Register(() => CancelDialog(reference));
-        try { return await reference.Result; }
-        finally { lock (_ownershipGate) { _dialogs.Remove(reference); } }
+        var session = Dialogs.Open<T>(title, parameters, new MoDialogOptions { CloseOnNavigation = closeOnNavigation });
+        await using var cancellation = cancellationToken.Register(session.Cancel);
+        var result = await session.Completion;
+        await session.Retirement;
+        return result;
     }
 
     private Task RunOwned(Func<CancellationToken, Task> action)
@@ -245,7 +228,7 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         {
             Logger.LogError(exception, "DataChannel workbench operation failed");
             if (!_retired && !cancellationToken.IsCancellationRequested)
-                Snackbar.Add(L["Workbench:OperationFailed"].Value, Severity.Error);
+                Notifications.Publish(L["Workbench:OperationFailed"].Value, MoNoticeKind.Error);
         }
         finally
         {
@@ -268,21 +251,10 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     {
         Navigation.LocationChanged -= OnLocationChanged;
         var failures = new List<Exception>();
-        // Native dialog callbacks must run on this renderer-owned disposal context.
         try { _lifetime.Cancel(); }
         catch (Exception exception) { failures.Add(exception); }
-        IDialogReference[] dialogs;
         Task[] pending;
-        lock (_ownershipGate)
-        {
-            dialogs = _dialogs.ToArray();
-            pending = _admitted.Select(admission => admission.Task).ToArray();
-        }
-        foreach (var reference in dialogs)
-        {
-            try { CancelDialog(reference); }
-            catch (Exception exception) { failures.Add(exception); }
-        }
+        lock (_ownershipGate) pending = _admitted.Select(admission => admission.Task).ToArray();
         foreach (var operation in pending) await ObserveAsync(operation);
         _lifetime.Dispose();
         if (failures.Count > 0) throw new AggregateException("DataChannel workbench retirement failed.", failures);
@@ -293,12 +265,5 @@ public partial class DataChannelWorkbench : IAsyncDisposable
             catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
             catch (Exception exception) { failures.Add(exception); }
         }
-    }
-
-    private static void CancelDialog(IDialogReference reference)
-    {
-        var result = DialogResult.Cancel();
-        try { reference.Close(result); }
-        finally { reference.Dismiss(result); }
     }
 }

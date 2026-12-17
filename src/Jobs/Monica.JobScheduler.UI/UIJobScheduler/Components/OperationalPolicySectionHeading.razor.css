@@ -1,6 +1,6 @@
-.policy-section-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; color: var(--mud-palette-text-primary); }
+.policy-section-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; color: var(--mo-color-text); }
 .policy-section-heading > div:last-child { min-width: 0; }
-.policy-section-heading__icon { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface)); color: color-mix(in srgb, var(--mud-palette-primary) 25%, var(--mud-palette-text-primary)); }
-.policy-section-heading__icon ::deep :is(.mud-icon-root, .mo-icon) { color: inherit; }
+.policy-section-heading__icon { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--mo-color-accent) 6%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-accent) 25%, var(--mo-color-text)); }
+.policy-section-heading__icon ::deep .mo-icon { color: inherit; }
 .policy-section-heading ::deep h3 { font-size: 1.1rem; font-weight: 500; }
-.policy-section-heading ::deep .mud-typography-body2 { margin-top: 5px; color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); line-height: 1.55; }
+.policy-section-heading ::deep p { margin-top: 5px; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); line-height: 1.55; }

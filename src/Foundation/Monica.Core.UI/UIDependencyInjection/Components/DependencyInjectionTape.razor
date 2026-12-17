@@ -1,10 +1,12 @@
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 <div class="di-tape" @ref="_root" data-count="@Model.Descriptors.Length">
     <div class="di-tape-head">
-        <div><h3 id="di-tape-title">@L["Workbench:TapeTitle"]</h3><p>@L["Workbench:TapeNote", Model.Descriptors.Length]</p></div>
+        <div><h2 id="di-tape-title">@L["Workbench:TapeTitle"]</h2><p>@L["Workbench:TapeNote", Model.Descriptors.Length]</p></div>
         <div class="legend">
             <span><i class="swatch role-info" aria-hidden="true"></i>@L["Workbench:Legend:Auto"]</span>
             <span><i class="di-sw-other" aria-hidden="true"></i>@L["Workbench:Legend:Other"]</span>
@@ -158,6 +160,28 @@
             {
                 <button type="button" class="di-btn is-ghost is-small" @onclick="ClearFinding">@L["Workbench:Zoom:ClearHighlight"]</button>
             }
+            @if (_tape.Segments.Length > 1)
+            {
+                @* Preserve the plot's exact scale and offer the same ranges as full-size targets. *@
+                <MoPopover Menu="true" Context="ranges">
+                    <div @attributes="ranges.Root" class="mo-menu di-seg-menu">
+                        <button @attributes="ranges.Trigger" type="button" class="di-btn is-small">
+                            @L["Workbench:SegmentLabel"] <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+                        </button>
+                        <div @attributes="ranges.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                             aria-label="@L["Workbench:SegmentLabel"]">
+                            @foreach (var segment in _tape.Segments)
+                            {
+                                <button type="button" role="menuitem" tabindex="-1"
+                                        @onclick="() => OpenRange.InvokeAsync((segment.From, segment.To))">
+                                    <span class="mono">@($"#{segment.From}–#{segment.To}")</span>
+                                    <span>@Family(segment)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </MoPopover>
+            }
             @if (Model.Descriptors.Length > 1)
             {
                 <div class="di-tape-zoom" role="group" aria-label="@L["Workbench:Zoom:Label"]">
@@ -177,7 +201,8 @@
 </div>
 
 @code {
-    internal const string ModulePath = "./_content/Monica.Core.UI/UIDependencyInjection/Components/DependencyInjectionTape.razor.js";
+    internal static string GetModulePath(ResourceAssetCollection assets) =>
+        $"./{assets["_content/Monica.Core.UI/UIDependencyInjection/Components/DependencyInjectionTape.razor.js"]}";
 
     [Parameter, EditorRequired] public DependencyInjectionWorkbenchSnapshot Model { get; set; } = default!;
     [Parameter, EditorRequired] public EventCallback<string> OpenImplementation { get; set; }
@@ -188,8 +213,7 @@
     private Dictionary<int, int> _targetGaps = [];
     private ElementReference _root;
     private DotNetObjectReference<DependencyInjectionTape>? _reference;
-    private Task? _binding;
-    private IJSObjectReference? _module;
+    private MoElementModule? _module;
     private int _hover = -1;
     private (int From, int To)? _range;
     private RegistrationTape.Segment? _activeSegment;
@@ -215,27 +239,10 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && Model.Descriptors.Length > 0 && !_disposed)
-        {
-            _binding = BindAsync();
-            return _binding;
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private async Task BindAsync()
-    {
-        try
-        {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
-            if (!_disposed)
-            {
-                _reference = DotNetObjectReference.Create(this);
-                await _module.InvokeVoidAsync("bindTape", _root, _reference);
-            }
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
+        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        _reference = DotNetObjectReference.Create(this);
+        return _module.InvokeVoidAsync("bindTape", _root, _reference);
     }
 
     internal async Task PreviewFindingAsync((string Implementation, bool IsFocus, bool Active) change)
@@ -275,13 +282,7 @@
         if (_disposed) { return; }
         StateHasChanged();
         if (_module is not null)
-        {
-            try
-            {
-                await _module.InvokeVoidAsync("revealTapeFinding", _root, implementation, moveFocus);
-            }
-            catch (JSDisconnectedException) { }
-        }
+            await _module.InvokeVoidAsync("revealTapeFinding", _root, implementation, moveFocus);
     }
 
     private static string? PreviewValue(string? current, string implementation, bool active)
@@ -378,19 +379,10 @@
     private static RenderFragment SvgLabel(int y, string label, string? css = null)
         => @<g><text x="0" y="@y" class="di-t-label @css">@label</text></g>;
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _disposed = true;
-        try
-        {
-            if (_binding is not null) { await _binding; }
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("unbindTape", _root);
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException) { }
-        finally { _reference?.Dispose(); }
+        _reference?.Dispose();
+        return _module?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }

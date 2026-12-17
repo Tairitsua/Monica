@@ -1,16 +1,17 @@
-import * as d3 from '../../Monica.UI/lib/d3.min.mjs';
+import * as d3 from '../../Monica.UI.Console/lib/d3.min.mjs';
+import { onDetach } from '../../Monica.UI.Primitives/element-lifetime.js';
 
 // The layered, radial and force layouts share the same graph, semantic edges and camera.
 const easeOutCubic = progress => 1 - (1 - progress) ** 3;
 
 const ROLE_VAR = {
-    primary: "var(--mud-palette-primary)",
-    info: "var(--mud-palette-info)",
-    error: "var(--mud-palette-error)",
-    warning: "var(--mud-palette-warning)",
-    success: "var(--mud-palette-success)",
+    primary: "var(--mo-color-accent)",
+    info: "var(--mo-color-info)",
+    error: "var(--mo-color-error)",
+    warning: "var(--mo-color-warning)",
+    success: "var(--mo-color-success)",
     third: "var(--mo-color-role-third)",
-    neutral: "var(--mud-palette-text-secondary)"
+    neutral: "var(--mo-color-text-muted)"
 };
 
 function getCardSize(layout, granularity) {
@@ -341,8 +342,15 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
     let tierMeta = null;
     let lastLayoutKey = "";
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const minZoom = 0.32, maxZoom = 2.4;
     const zoom = d3.zoom()
-        .scaleExtent([0.32, 2.4])
+        // A pending transition can outlive the SVG's document-relative width and height.
+        .extent(() => {
+            const { width, height } = getBox();
+            return [[0, 0], [width, height]];
+        })
+        .scaleExtent([minZoom, maxZoom])
         .on("zoom", event => {
             viewport.attr("transform", event.transform);
             callbacks.onZoomChange?.(Math.round(event.transform.k * 100));
@@ -354,10 +362,10 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         callbacks.onClearSelection?.();
     });
 
-    const getBox = () => {
+    function getBox() {
         const rect = container.getBoundingClientRect();
-        return { width: Math.max(480, rect.width || 720), height: Math.max(460, rect.height || 540) };
-    };
+        return { width: rect.width || 720, height: rect.height || 540 };
+    }
 
     const getActiveNeighborhood = () => {
         const hoverEdge = state.hoverPairKey;
@@ -470,8 +478,7 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
     };
 
     const redrawGeometry = (animate = false) => {
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        const dur = animate && !reduced ? 460 : 0;
+        const dur = animate && !reducedMotion.matches ? 460 : 0;
         const cardSize = getCardSize(state.layout, state.granularity);
         const portOffsets = computePortOffsets(state.links, posMap);
 
@@ -558,16 +565,22 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         const padX = 28, padY = 28;
         const spanX = Math.max(1, maxX - minX + padX * 2);
         const spanY = Math.max(1, maxY - minY + padY * 2);
-        const k = Math.max(0.36, Math.min(1.15, Math.min(width / spanX, height / spanY)));
+        const k = Math.min(1.15, width / spanX, height / spanY);
+        // Keep the fitted scale reachable with the wheel and zoom controls on narrow screens.
+        zoom.scaleExtent([Math.min(minZoom, k), maxZoom]);
         const tx = (width - (minX + maxX) * k) / 2;
         const ty = (height - (minY + maxY) * k) / 2;
         const target = d3.zoomIdentity.translate(tx, ty).scale(k);
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        if (animate && !reduced) {
+        if (animate && !reducedMotion.matches) {
             svg.transition().duration(380).ease(easeOutCubic).call(zoom.transform, target);
         } else {
-            svg.call(zoom.transform, target);
+            svg.interrupt().call(zoom.transform, target);
         }
+    };
+
+    const zoomBy = factor => {
+        const selection = reducedMotion.matches ? svg.interrupt() : svg.transition().duration(220);
+        selection.call(zoom.scaleBy, factor);
     };
 
     const drag = d3.drag()
@@ -738,8 +751,9 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         applyVisualEmphasis();
     };
 
-    const resizeObserver = new ResizeObserver(() => {
-        if (state.nodes.length) fitView(false);
+    const resizeObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width && entry.contentRect.height) fitView(false);
+        else svg.interrupt();
     });
     resizeObserver.observe(container);
 
@@ -749,8 +763,8 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
             state.hoverPairKey = key;
             applyVisualEmphasis();
         },
-        zoomIn() { svg.transition().duration(220).call(zoom.scaleBy, 1.24); },
-        zoomOut() { svg.transition().duration(220).call(zoom.scaleBy, 0.8); },
+        zoomIn() { zoomBy(1.24); },
+        zoomOut() { zoomBy(0.8); },
         fitView() { fitView(true); },
         destroy() {
             resizeObserver.disconnect();
@@ -778,6 +792,13 @@ export function create(container, zoomOutput, reference) {
         onHoverNode: key => notify("hoverNode", key),
         onZoomChange: percent => { zoomOutput.textContent = percent + "%"; }
     });
+    // A lost create acknowledgement can leave .NET without a controller to release.
+    function stop() {
+        if (disposed) return;
+        disposed = true;
+        controller.destroy();
+    }
+    onDetach(container, stop);
     return {
         update: model => controller.update(model),
         hover: key => controller.setExternalHoverPair(key),
@@ -785,8 +806,7 @@ export function create(container, zoomOutput, reference) {
         zoomOut: () => controller.zoomOut(),
         fitView: () => controller.fitView(),
         async dispose() {
-            disposed = true;
-            controller.destroy();
+            stop();
             await Promise.allSettled(pending);
         }
     };

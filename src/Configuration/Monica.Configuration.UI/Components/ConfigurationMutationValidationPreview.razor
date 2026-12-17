@@ -4,7 +4,7 @@
 {
     @if (Preview.CanApply)
     {
-        <MudAlert Severity="Severity.Success" Dense="true">@L["Validation:Valid"]</MudAlert>
+        <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Validation:Valid"]</div></div>
     }
     else
     {

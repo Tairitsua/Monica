@@ -1,7 +1,11 @@
 .key-value-preview {
-    max-width: 300px;
+    display: inline-block;
+    max-width: min(100%, 300px);
     overflow: hidden;
     font-family: var(--mo-font-family-mono);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+.preview-error { color: var(--mo-color-error); overflow-wrap: anywhere; }
+.preview-empty { color: var(--mo-color-text-muted); }

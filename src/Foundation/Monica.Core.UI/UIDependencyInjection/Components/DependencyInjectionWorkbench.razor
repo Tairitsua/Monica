@@ -1,17 +1,22 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.Extensions.Options
 @using Monica.Modules
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject MoTimeFormatter Time
-@inject IOptions<ModuleShellUIOption> Shell
-@inject ISnackbar Snackbar
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
+@inject MoNotifications Notifications
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject DependencyInjectionPageSession Session
 @implements IDisposable
 
 <PageTitle>@Title</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@DependencyInjectionTape.GetModulePath(Assets)"></script>
+}
 <div class="mo-workbench-container">
     <div class="di-page mo-page-shell mo-page-shell--workbench" @ref="_root" aria-busy="@((Session.Busy || !_ready) ? "true" : null)">
         <MoPageMasthead Title="@Title" Icon="@PageIcon" HeadingId="di-page-title">
@@ -31,7 +36,7 @@
                             _ => L["Workbench:Status:Attention", attention]
                         })
                     </span>
-                    <span class="di-chip is-outline mono">@L["Workbench:Host", Shell.Value.GetAppId()]</span>
+                    <span class="di-chip is-outline mono">@L["Workbench:Host", ApplicationIdentity.ResolveAppId()]</span>
                     <span class="di-chip is-outline di-tip" tabindex="0" title="@L["Workbench:FixedTip"]"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Workbench:Fixed"]</span>
                 }
             </Meta>
@@ -118,8 +123,8 @@
 </div>
 
 @code {
-    internal const string CompositionPath = "/dependency-injection";
-    internal const string ServicesPath = "/dependency-injection/services";
+    private static readonly string CompositionPath = UIDependencyInjectionPage.PAGE_URL.TrimStart('/');
+    private static readonly string ServicesPath = UIDependencyInjectionServicesPage.PAGE_URL.TrimStart('/');
     private static readonly RenderFragment[] UnavailableHint = [@<code>EnableAutoRegistrationDiagnostics()</code>];
     private static readonly JsonSerializerOptions ExportOptions = new(JsonSerializerDefaults.Web)
     {
@@ -172,11 +177,11 @@
 
         if (Session.Failed)
         {
-            Snackbar.Add(Session.Snapshot is null ? L["Workbench:LoadFailed"] : L["Workbench:RefreshFailed"], Severity.Warning);
+            Notifications.Publish(Session.Snapshot is null ? L["Workbench:LoadFailed"] : L["Workbench:RefreshFailed"], MoNoticeKind.Warning);
         }
         else if (Session.Snapshot is { } model)
         {
-            Snackbar.Add(L["Workbench:Reread", Time.FormatTime(model.Raw.CapturedAt)], Severity.Success);
+            Notifications.Publish(L["Workbench:Reread", Time.FormatTime(model.Raw.CapturedAt)], MoNoticeKind.Success);
         }
     }
 
@@ -199,7 +204,7 @@
                 JsonSerializer.Serialize(model.Raw, ExportOptions));
             if (!_disposed)
             {
-                Snackbar.Add(L["Workbench:Exported", model.Descriptors.Length], Severity.Success);
+                Notifications.Publish(L["Workbench:Exported", model.Descriptors.Length], MoNoticeKind.Success);
             }
         }
         catch (JSDisconnectedException) { }
@@ -207,7 +212,7 @@
         {
             if (!_disposed)
             {
-                Snackbar.Add(L["Workbench:ExportFailed"], Severity.Error);
+                Notifications.Publish(L["Workbench:ExportFailed"], MoNoticeKind.Error);
             }
         }
     }
@@ -288,7 +293,7 @@
     {
         try
         {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.ModulePath);
+            await using var module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, DependencyInjectionTape.GetModulePath(Assets));
             if (!_disposed) { await module.InvokeVoidAsync(operation, _root); }
         }
         catch (JSDisconnectedException) { }

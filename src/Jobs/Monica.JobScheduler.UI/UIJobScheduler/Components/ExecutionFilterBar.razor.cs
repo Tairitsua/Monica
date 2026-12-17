@@ -5,7 +5,6 @@ using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Components;
 

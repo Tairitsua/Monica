@@ -1,0 +1,32 @@
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoDialogs Dialogs
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<button type="button" class="mo-icon-button action-button" @onclick="OpenThemeDialog"
+        aria-label="@L["Theme:Settings"]" title="@L["Theme:Settings"]" aria-haspopup="dialog"
+        aria-expanded="@(DialogOpen ? "true" : "false")">
+    <MoIcon Icon="@MoIcons.Palette" Size="20px" />
+</button>
+
+@code {
+    private MoDialogSession? _dialog;
+    private bool _retired;
+    private bool DialogOpen => _dialog?.Completion.IsCompleted == false;
+
+    private Task OpenThemeDialog()
+    {
+        if (_retired || DialogOpen)
+            return Task.CompletedTask;
+
+        _dialog = Dialogs.Open<ThemeDialog>(L["Theme:Settings"], options: new MoDialogOptions { Width = "47.5rem" });
+        return _dialog.Completion;
+    }
+
+    /// <summary>Cancel this selector's open session when its host leaves the document.</summary>
+    public void Dispose()
+    {
+        _retired = true;
+        _dialog?.Cancel();
+    }
+}

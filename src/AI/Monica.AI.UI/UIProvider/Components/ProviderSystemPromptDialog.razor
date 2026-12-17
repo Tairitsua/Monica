@@ -1,54 +1,49 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog">
     <TitleContent>
         <div class="prompt-dialog-heading">
             <MoDialogHeading Text="@L["Provider:Settings:SystemPrompt"]" />
             <p>@ProviderName</p>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="prompt-form">
 
-        <MudTextField T="string"
-                      @bind-Value="_prompt"
-                      Variant="Variant.Outlined"
-                      Lines="6"
-                      Sizing="InputSizing.Auto"
-                      MaxLines="12"
-                      Label="@L["Provider:Settings:SystemPrompt"]"
-                      ReadOnly="@IsReadOnly"
-                      Class="prompt-input" />
+        <label class="mo-field">
+            <span>@L["Provider:Settings:SystemPrompt"]</span>
+            <textarea class="mo-input prompt-input" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                      @bind="_prompt" rows="6" readonly="@IsReadOnly"></textarea>
+        </label>
 
         @if (IsReadOnly)
         {
-            <MudText Typo="Typo.body2">
+            <p class="mo-text mo-body2">
                 @L["Provider:Settings:ReadOnlyMessage"]
-            </MudText>
+            </p>
         }
         else
         {
-            <MudText Typo="Typo.body2">
+            <p class="mo-text mo-body2">
                 @L["Provider:Settings:NewSessionMessage"]
-            </MudText>
+            </p>
         }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="prompt-dialog-actions">
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Close"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="@IsReadOnly">
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Close"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@IsReadOnly" @onclick="Save">
             @L["Common:Actions:Save"]
-        </MudButton>
+        </button>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public string ProviderName { get; set; } = string.Empty;
     [Parameter] public string? SystemPrompt { get; set; }
     [Parameter] public bool IsReadOnly { get; set; }
@@ -65,7 +60,7 @@
 
     private void Save()
     {
-        if (!IsReadOnly) Dialog.Close(DialogResult.Ok(_prompt));
+        if (!IsReadOnly) Dialog.Accept(_prompt);
     }
 
     private void Cancel()

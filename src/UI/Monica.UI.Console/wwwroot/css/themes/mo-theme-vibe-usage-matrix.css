@@ -1,0 +1,57 @@
+:root[data-theme^="vibe-usage-matrix-"] {
+    --mo-scrollbar-radius: 0;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 38%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
+    --mo-vibe-font: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mo-font-family-mono: var(--mo-vibe-font);
+    --mo-card-border-radius: 0px;
+    --mo-dialog-border-radius: 0px;
+    --mo-input-border-radius: 0px;
+    --mo-button-border-radius: 0px;
+    --mo-nav-menu-border-radius: 0px;
+    --mo-appbar-backdrop-filter: blur(12px);
+    --mo-chip-border-radius: 0px;
+    position: relative;
+    isolation: isolate;
+    background: var(--mo-vibe-bg);
+}
+
+:root[data-theme="vibe-usage-matrix-light"] {
+    --mo-vibe-bg: #effff1;
+    --mo-vibe-panel: rgba(249, 255, 249, 0.92);
+    --mo-vibe-ghost: rgba(0, 179, 54, 0.18);
+    --mo-vibe-glow: rgba(0, 179, 54, 0.10);
+    --mo-vibe-selection-text: #041206;
+}
+
+:root[data-theme="vibe-usage-matrix-dark"] {
+    --mo-vibe-bg: #050505;
+    --mo-vibe-panel: rgba(0, 10, 0, 0.72);
+    --mo-vibe-ghost: rgba(0, 255, 65, 0.18);
+    --mo-vibe-glow: rgba(0, 255, 65, 0.18);
+    --mo-vibe-selection-text: #050505;
+}
+
+:root[data-theme^="vibe-usage-matrix-"]::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 16% 10%, var(--mo-vibe-glow) 0%, transparent 34%),
+        radial-gradient(circle at 84% 0%, color-mix(in srgb, var(--mo-vibe-glow) 78%, transparent) 0%, transparent 28%),
+        linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.05) 100%);
+}
+
+:root[data-theme^="vibe-usage-matrix-"] ::selection {
+    background: var(--mo-color-accent);
+    color: var(--mo-vibe-selection-text);
+}
+
+:where(:root[data-theme^="vibe-usage-matrix-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-vibe-panel);
+    border-color: var(--mo-vibe-ghost);
+    box-shadow: none;
+}

@@ -8,7 +8,7 @@
         <div class="system-info-load-state__skeleton" aria-hidden="true">
             <span></span><span></span><span></span>
         </div>
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <progress class="mo-progress" aria-label="@L["Page:States:LoadingTitle"]"></progress>
         <h2>@L["Page:States:LoadingTitle"]</h2>
     }
     else
@@ -20,9 +20,9 @@
         {
             <small>@Error</small>
         }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="RetryRequested">
-            @L["Page:Actions:Retry"]
-        </MudButton>
+        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" @onclick="RetryRequested">
+            <MoIcon Icon="@MoIcons.Refresh" /> @L["Page:Actions:Retry"]
+        </button>
     }
 </section>
 

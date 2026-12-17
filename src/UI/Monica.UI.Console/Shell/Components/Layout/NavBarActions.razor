@@ -1,0 +1,114 @@
+@using Monica.UI.Primitives
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.UI.Shell.State
+@inject ShellState Shell
+@inject IOptions<ModuleShellUIOption> Options
+@inject IStringLocalizer<SharedResource> L
+
+<div class="navbar-actions">
+    @if (Actions.EnableNavBarSearch)
+    {
+        <NavigationSearch />
+    }
+
+    @if (Actions.NavBarNotificationsAction is { } notifications)
+    {
+        <button type="button" class="mo-icon-button action-button action-button--secondary" @onclick="notifications"
+                aria-label="@L["Layout:NotificationsTooltip"]" title="@L["Layout:NotificationsTooltip"]">
+            <MoIcon Icon="@MoIcons.Bell" />
+        </button>
+    }
+
+    <button type="button" class="mo-icon-button action-button action-button--secondary action-button--focus"
+            data-mo-toggle-focus aria-keyshortcuts="Alt+Shift+F"
+            @onclick="Shell.ToggleFocusMode" aria-label="@L["Layout:EnterFocus"]" title="@L["Layout:EnterFocus"]">
+        <MoIcon Icon="@MoIcons.Scan" />
+    </button>
+
+    <ThemeSelector />
+
+    @if (Actions.ShowLanguageSwitcher)
+    {
+        <CultureSelector />
+    }
+
+    @if (HasUserActions)
+    {
+        <span class="user-divider" aria-hidden="true"></span>
+        <mo-shell-menu @attributes="Menu.Root" class="mo-menu user-menu-host">
+            <button @attributes="Menu.Trigger" type="button" class="user-button" aria-label="@UserLabel">
+                <span class="user-avatar" aria-hidden="true">
+                    @if (_initials.Length > 0)
+                    {
+                        @_initials
+                    }
+                    else
+                    {
+                        <MoIcon Icon="@MoIcons.User" Size="16px" />
+                    }
+                </span>
+                <span class="user-name">@UserLabel</span>
+                <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" Class="user-chevron" />
+            </button>
+            <div @attributes="Menu.Popup" popover="manual" aria-label="@UserLabel"
+                 class="mo-menu-list mo-shell-action-popover mo-user-menu-popover mo-appbar-menu-list mo-shell-action-list">
+                <div class="mo-shell-menu-header" role="presentation">
+                    <span class="mo-shell-menu-header__title">@UserLabel</span>
+                </div>
+                @if (Actions.UserProfileAction is { } profile)
+                {
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="profile">
+                        <MoIcon Icon="@MoIcons.User" /> @L["Layout:UserMenu:Profile"]
+                    </button>
+                }
+                @if (Actions.UserSettingsAction is { } settings)
+                {
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="settings">
+                        <MoIcon Icon="@MoIcons.Sliders" /> @L["Layout:UserMenu:Settings"]
+                    </button>
+                }
+                @if (Actions.UserLogoutAction is { } logout)
+                {
+                    @if (Actions.UserProfileAction is not null || Actions.UserSettingsAction is not null)
+                    {
+                        <hr class="mo-shell-menu-divider" />
+                    }
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="logout">
+                        <MoIcon Icon="@MoIcons.Logout" /> @L["Layout:UserMenu:Logout"]
+                    </button>
+                }
+            </div>
+        </mo-shell-menu>
+    }
+</div>
+
+@code {
+    private MoPopoverParts? _userMenu;
+    private MoPopoverParts Menu => _userMenu ??= MoPopoverParts.CreateMenu();
+    [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    private string? _name;
+    private string _initials = string.Empty;
+    private string UserLabel => _name ?? L["Layout:UserMenu:Label"].Value;
+    private ModuleShellUIOption Actions => Options.Value;
+    private bool HasUserActions =>
+        Actions.UserProfileAction is not null || Actions.UserSettingsAction is not null || Actions.UserLogoutAction is not null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!HasUserActions) return;
+
+        var authentication = Authentication;
+        _name = null;
+        _initials = string.Empty;
+        var identity = (await authentication).User.Identity;
+        if (authentication != Authentication || identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(identity.Name)) return;
+
+        _name = identity.Name;
+        _initials = string.Concat(_name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2)
+            .Select(part => StringInfo.GetNextTextElement(part))).ToUpperInvariant();
+    }
+}

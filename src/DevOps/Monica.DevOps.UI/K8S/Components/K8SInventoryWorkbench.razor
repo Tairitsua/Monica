@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<K8SUIResource> L
 @inject MoTimeFormatter Time
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 
 <CascadingValue Value="this">
     <K8SFamilyHeader Route="@Route" Title="@L[IsPods ? "Workspace:Titles:Pods" : "Pages:K8S:Title"]"
@@ -13,10 +13,11 @@
                      PodTotal="@Evidence?.Pods.Length" PodAttention="@(Evidence?.PodAttention ?? 0)"
                      StatusKey="@Status.Key" StatusRole="@Status.Role" Retained="@Retained" Busy="@Visit.IsBusy">
         <Actions>
-            <MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
-                       StartIcon="@MoIcons.Refresh" Disabled="@Visit.IsBusy" OnClick="Visit.RefreshAllAsync">
+            <button type="button" class="mo-button k8-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@Visit.IsBusy" @onclick="Visit.RefreshAllAsync">
+                <MoIcon Icon="@MoIcons.Refresh" />
                 @(Visit.Activity == K8SInventoryActivity.Reading ? L["Workspace:Refreshing"] : L["Workspace:RefreshAll"])
-            </MudButton>
+            </button>
         </Actions>
         <ChildContent>
             @if (ReadError is { } error)
@@ -74,19 +75,17 @@
                         <div class="k8-ns-left">
                             <div class="k8-ns-field">
                                 <span class="k8-ns-label"><MoIcon Icon="@MoIcons.Cube" Size="14px" />@L["Workspace:NsLabel"]</span>
-                                <MudSelect T="string" Value="@Visit.Namespace" ValueChanged="ChangeNamespace" Disabled="@Visit.IsBusy"
-                                           aria-label="@L["Workspace:NsLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                                           OuterClass="k8-namespace-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
-                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                                <select class="mo-input mo-select-compact k8-namespace-select" value="@Visit.Namespace"
+                                        aria-label="@L["Workspace:NsLabel"]" disabled="@Visit.IsBusy" @onchange="e => ChangeNamespace((string)e.Value!)">
                                     @if (Visit.Namespaces?.Any(ns => ns.Name == Visit.Namespace) != true)
                                     {
-                                        <MudSelectItem T="string" Value="@Visit.Namespace">@L["Workspace:NsMissing", Visit.Namespace]</MudSelectItem>
+                                        <option value="@Visit.Namespace">@L["Workspace:NsMissing", Visit.Namespace]</option>
                                     }
                                     @foreach (var ns in Visit.Namespaces ?? [])
                                     {
-                                        <MudSelectItem T="string" Value="@ns.Name">@(ns.Exists ? ns.Name : L["Workspace:NsMissing", ns.Name].Value)</MudSelectItem>
+                                        <option value="@ns.Name">@(ns.Exists ? ns.Name : L["Workspace:NsMissing", ns.Name].Value)</option>
                                     }
-                                </MudSelect>
+                                </select>
                             </div>
                             <div class="k8-ns-meta">
                                 @if (evidence is not null)
@@ -143,7 +142,7 @@
     internal bool Retained => Evidence is not null && (ReadError is not null || NamespaceMissing || !Visit.ContextMatchesNamespaceCapture || !Visit.CaptureMatchesConnection);
 
     private K8SNamespaceEvidence? _evidence;
-    private K8SDialogOwner _dialogs = null!;
+    private DevOpsDialogOwner _dialogs = null!;
     private Dictionary<string, Microsoft.Extensions.Primitives.StringValues> _query = [];
     private string? _observedUri;
     private Task _navigationWork = Task.CompletedTask;
@@ -191,7 +190,7 @@
         NavigationState.Search = Query("q");
         NavigationState.HasContext = NavigationState.Namespace.Length > 0;
         Visit = new(Facade, NavigationState, () => _retired ? Task.CompletedTask : InvokeAsync(StateHasChanged));
-        _dialogs = new(DialogService, InvokeAsync);
+        _dialogs = new(Dialogs);
         Navigation.LocationChanged += LocationChanged;
         _initialization = Visit.InitializeAsync();
         return _initialization;
@@ -282,10 +281,13 @@
     private async Task<bool> ConfirmAsync(K8SRestartPreview? restart, K8SScalePreview? scale, string scope, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var result = await _dialogs.ShowAsync<K8SOperationReviewDialog>(string.Empty,
-            new DialogParameters<K8SOperationReviewDialog> { { x => x.Restart, restart }, { x => x.Scale, scale }, { x => x.ScopeName, scope } },
-            new DialogOptions { MaxWidth = MaxWidth.False, CloseButton = true, BackdropClick = true, CloseOnEscapeKey = true });
-        return result is { Canceled: false };
+        var result = await _dialogs.ShowAsync<K8SOperationReviewDialog>(scope, new()
+        {
+            [nameof(K8SOperationReviewDialog.Restart)] = restart,
+            [nameof(K8SOperationReviewDialog.Scale)] = scale,
+            [nameof(K8SOperationReviewDialog.ScopeName)] = scope
+        });
+        return !_retired && result is { Accepted: true, Value: true };
     }
 
     private string ScopeLabel(K8SOperationRequest request) => request.Scope switch

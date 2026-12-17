@@ -6,7 +6,7 @@
 
 .k8-rev-facts {
     border-radius: 8px;
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
     overflow: hidden;
 }
 
@@ -15,7 +15,7 @@
 }
 
 .k8-rev-summary {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13.5px;
     font-weight: 500;
 }
@@ -25,7 +25,7 @@
     align-items: flex-start;
     gap: 8px;
     font-size: 12.5px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .k8-rev-note .mo-icon {
@@ -34,7 +34,7 @@
 }
 
 .k8-rev-note.is-shield {
-    color: color-mix(in srgb, var(--mud-palette-primary) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-accent) 76%, var(--mo-color-text));
 }
 
 .k8-rev-sec h3 {
@@ -44,7 +44,7 @@
     margin-bottom: 8px;
     font-size: 13.5px;
     font-weight: 600;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 
 .k8-rev-empty {
@@ -53,14 +53,14 @@
     gap: 8px;
     padding: 12px 14px;
     border-radius: 8px;
-    background: var(--mud-palette-background);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-background);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
 }
 
 .k8-rev-table-wrap {
     border-radius: 8px;
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }
 
 .k8-rev-table th, .k8-rev-table td {
@@ -75,7 +75,7 @@
 }
 
 .k8-wl-cell small {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
 }
 
@@ -87,14 +87,14 @@
 
 .k8-rev-disclosures details {
     border-radius: 8px;
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
     overflow: hidden;
 }
 
 .k8-rev-disclosures summary {
     padding: 9px 12px;
-    background: var(--mud-palette-background);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-background);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
@@ -114,7 +114,7 @@
     margin-bottom: 6px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .k8-rev-list {
@@ -136,11 +136,11 @@
     gap: 2px;
     padding: 6px 8px;
     border-radius: 6px;
-    background: var(--mud-palette-background);
+    background: var(--mo-color-background);
 }
 
 .k8-rev-list.is-ignored small {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .k8-rev-cmd-bar {
@@ -153,7 +153,7 @@
 
 .k8-rev-cmd-bar p {
     font-size: 12px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .k8-review-heading { display: flex; align-items: flex-start; gap: 12px; }
@@ -164,27 +164,27 @@
     height: 36px;
     flex: 0 0 36px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
 }
 .k8-review-heading h2 { font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
-.k8-review-heading p { margin-top: 3px; color: var(--mud-palette-text-secondary); font-size: 13px; }
-.k8-review-count { font: 500 11px/1.5 var(--mo-font-family-mono); padding: 1px 7px; border-radius: 999px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); }
+.k8-review-heading p { margin-top: 3px; color: var(--mo-color-text-muted); font-size: 13px; }
+.k8-review-count { font: 500 11px/1.5 var(--mo-font-family-mono); padding: 1px 7px; border-radius: 999px; background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); }
 .k8-review-swatch { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 3px; background: var(--mo-vl-role); }
 .k8-rev .mono { font-family: var(--mo-font-family-mono); overflow-wrap: anywhere; }
 .k8-rev-table-wrap { overflow-x: auto; }
 .k8-rev-table { width: 100%; border-collapse: collapse; text-align: start; }
-.k8-rev-table td, .k8-rev-table th { border-bottom: 1px solid var(--mud-palette-divider); }
-.k8-rev-table th { text-align: start; color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); }
-.k8-review-code { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--mud-palette-background); font: 12px/1.6 var(--mo-font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.k8-review-disclosure-link { color: var(--mud-palette-primary); font-size: 12px; margin-top: 8px; }
-.k8-review-disclosure-link:focus-visible { outline: 2px solid var(--mud-palette-primary); }
+.k8-rev-table td, .k8-rev-table th { border-bottom: 1px solid var(--mo-color-divider); }
+.k8-rev-table th { text-align: start; color: var(--mo-color-text-muted); background: var(--mo-color-surface-muted); }
+.k8-review-code { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--mo-color-background); font: 12px/1.6 var(--mo-font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.k8-review-disclosure-link { color: var(--mo-color-accent); font-size: 12px; margin-top: 8px; }
+.k8-review-disclosure-link:focus-visible { outline: 2px solid var(--mo-color-accent); }
 @media (max-width: 600px) {
     .k8-rev-two { grid-template-columns: minmax(0, 1fr); }
 }
 
-.k8-review-action.is-restart ::deep .mud-button {
-    border: 1px solid color-mix(in srgb, var(--mud-palette-warning) 36%, transparent);
-    background: color-mix(in srgb, var(--mud-palette-warning) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-warning) 78%, var(--mud-palette-text-primary));
+.k8-review-action[data-tone="warning"] {
+    border: 1px solid color-mix(in srgb, var(--mo-color-warning) 36%, transparent);
+    background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-warning) 78%, var(--mo-color-text));
 }

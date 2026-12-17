@@ -25,13 +25,13 @@
                 }
             </div>
             <div class="sw-hero__actions">
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.ShieldCheck" OnClick="Work.OpenBatchAuth">@L["Auth:BatchButton"]</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@loading" OnClick="Work.RefreshAllAsync">@L["Overview:RefreshAll"]</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Search" OnClick="SearchAll">@L["Overview:SearchAll"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="Work.OpenBatchAuth"><MoIcon Icon="@MoIcons.ShieldCheck" />@L["Auth:BatchButton"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@loading" @onclick="Work.RefreshAllAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Overview:RefreshAll"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" @onclick="SearchAll"><MoIcon Icon="@MoIcons.Search" />@L["Overview:SearchAll"]</button>
             </div>
         </div>
         <MoFactGrid Facts="@Facts(documents)" Class="mo-vl-facts--strip sw-facts-4" />
-        <div class="sw-dist-section"><h3>@L["Overview:Composition"]</h3><SwaggerMethodComposition Operations="@operations" Selected="@((string method) => Work.FilterMethodAsync(method, true))" /></div>
+        <div class="sw-dist-section"><h2>@L["Overview:Composition"]</h2><SwaggerMethodComposition Operations="@operations" Selected="@((string method) => Work.FilterMethodAsync(method, true))" /></div>
     </section>
 
     <section class="sw-surface">
@@ -69,7 +69,7 @@
                     </button>
                     <div class="sw-ledger-actions">
                         <button class="sw-text-action" @onclick="@(() => Work.OpenRawJson(doc))">JSON</button>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight" OnClick="@(() => Work.ShowDocument(doc.Name))">@L["Overview:OpenDoc"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="@(() => Work.ShowDocument(doc.Name))">@L["Overview:OpenDoc"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                     </div>
                 }
             </div>

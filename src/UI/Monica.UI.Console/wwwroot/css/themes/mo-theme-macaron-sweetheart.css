@@ -1,0 +1,31 @@
+:root[data-theme^="macaron-sweetheart-"] {
+    --mo-scrollbar-radius: 999px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 38%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
+    --mo-nav-menu-border-radius: 10px;
+    --mo-appbar-backdrop-filter: blur(14px) saturate(1.08);
+    --mo-macaron-border: rgba(var(--mo-color-accent-rgb), 0.24);
+    --mo-button-border-radius: 999px;
+    --mo-input-border-radius: 10px;
+    --mo-card-border-radius: 12px;
+    --mo-dialog-border-radius: 16px;
+    --mo-chip-border-radius: 999px;
+    background: var(--mo-macaron-bg);
+}
+
+:root[data-theme="macaron-sweetheart-light"] {
+    --mo-macaron-bg: #fff6fa;
+    --mo-macaron-surface: rgba(255, 255, 255, 0.94);
+}
+
+:root[data-theme="macaron-sweetheart-dark"] {
+    --mo-macaron-bg: #3b2835;
+    --mo-macaron-surface: rgba(74, 52, 68, 0.96);
+}
+
+:where(:root[data-theme^="macaron-sweetheart-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-macaron-surface);
+    border-color: var(--mo-macaron-border);
+    box-shadow: var(--mo-shadow-2);
+}

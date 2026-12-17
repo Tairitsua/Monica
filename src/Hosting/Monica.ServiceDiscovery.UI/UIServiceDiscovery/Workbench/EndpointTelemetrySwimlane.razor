@@ -32,7 +32,7 @@
             <div @key="address" class="sv-ep-lane @(current ? "is-selected" : null)" data-sv-keyrow>
                 <button type="button" class="sv-ep-lane-btn" data-sv-keymark aria-current="@(current ? "true" : null)"
                         aria-label="@Describe(target)" @onmouseenter="() => _active = address" @onfocus="() => _active = address"
-                        @onkeydown="DismissReadout" @onclick='() => Workbench.SetQuery(false, ("target", address), ("endpoint", null))'>
+                        @onkeydown="DismissReadout" data-mo-query-key="target" value="@address" data-mo-reset-keys="endpoint">
                     <span class="sv-ep-lane-label"><span class="sv-ep-lane-top"><b>@target.Target.Scope / @target.Target.AppId</b><span class="sv-hz-pill role-@EndpointRole(state)">@T("epStates:" + state)</span></span><small class="mono">@address</small></span>
                     <span class="sv-ep-lane-track" aria-hidden="true">
                         <span class="sv-hz-rule" style="left:33.33%"></span><span class="sv-hz-rule" style="left:66.67%"></span><span class="sv-hz-baseline"></span>

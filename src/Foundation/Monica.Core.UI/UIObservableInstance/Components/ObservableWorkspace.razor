@@ -1,25 +1,32 @@
 @using Microsoft.Extensions.Options
 @using Monica.Modules
+@using Monica.UI.Hosting
 @implements IAsyncDisposable
 @inject ObservableWorkspaceState Workspace
 @inject ObservableInstanceMonitorService MonitorService
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
-@inject IOptions<ModuleShellUIOption> Shell
-@inject IJSRuntime JS
-@inject IDialogService Dialogs
-@inject ISnackbar Snackbar
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 
-<div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page" @ref="_root">
-    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Error : MoIcons.Pulse)" Title="@L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]" Crumb="@L["Design:Eyebrow"]">
+@{ var pageTitle = L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]; }
+<PageTitle>@pageTitle</PageTitle>
+@if (HasTrackers)
+{
+    <MoPageModule Asset="@CHART_ASSET" />
+}
+<mo-observable-workspace class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page"
+                         data-registry="@(RevealRegistry ? "" : null)">
+    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Error : MoIcons.Pulse)" Title="@pageTitle" Crumb="@L["Design:Eyebrow"]">
         <Meta>
             <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()">
                 <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[StatusKey]
             </span>
             <MoCopyButton Value="@Environment.MachineName" Label="@L["Design:CopyHost", Environment.MachineName]">
                 <MoIcon Icon="@MoIcons.Server" Size="13px" />
-                <span>@L["Design:ScopeChip", Shell.Value.GetAppName()]</span>
+                <span>@L["Design:ScopeChip", ApplicationIdentity.ResolveAppName(fallback: nameof(Monica))]</span>
             </MoCopyButton>
             <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral" title="@Time.TimeZone.Id">
                 @L["Design:TzChip", Time.FormatZoneLabel(Workspace.Evidence?.ReadAt)]
@@ -37,8 +44,10 @@
                     <b>@L["Design:NotCaptured"]</b>
                 }
             </div>
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" StartIcon="@MoIcons.Refresh" Class="oi-refresh"
-                       Disabled="@_busy" OnClick="RefreshAsync">@L["Design:Refresh"]</MudButton>
+            <button type="button" class="mo-button oi-refresh" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@_busy" @onclick="RefreshAsync">
+                <MoIcon Icon="@MoIcons.Refresh" /> @L["Design:Refresh"]
+            </button>
         </Actions>
     </MoPageMasthead>
 
@@ -84,10 +93,10 @@
                 <p>@L[loading ? "Design:LoadingBody" : failed ? "Design:LoadFailedBody" : "Design:EmptyBody"]</p>
                 @if (!loading)
                 {
-                    <MudButton Color="Color.Primary" Variant="@(failed ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@_busy" OnClick="RefreshAsync">
-                        @L[failed ? "Design:Retry" : "Design:Refresh"]
-                    </MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="@(failed ? "filled" : "outlined")" data-size="small"
+                            disabled="@_busy" @onclick="RefreshAsync">
+                        <MoIcon Icon="@MoIcons.Refresh" /> @L[failed ? "Design:Retry" : "Design:Refresh"]
+                    </button>
                 }
             </MoContentState>
         </section>
@@ -96,7 +105,7 @@
     {
         @if (IsExceptions)
         {
-            <ObservableExceptions Evidence="evidence" Query="_query" ChangeFilters="SetFilters" Inspect="OpenInspection" />
+            <ObservableExceptions Evidence="evidence" Query="_query" Inspect="OpenInspection" />
             @ScopeFooter
         }
         else
@@ -112,7 +121,7 @@
         <ObservableSnapshotSheet @key="id" InstanceId="@id" Snapshot="@(capture.ById.GetValueOrDefault(id)?.Snapshot)"
                                  Query="_query" ChangeInspection="OpenInspection" Closed="CloseInspection" Clear="ClearHistoryAsync" Busy="_busy" />
     }
-</div>
+</mo-observable-workspace>
 
 @code {
     private RenderFragment ScopeFooter => @<footer class="oi-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" /><span>@L["Design:ScopeFooter"]</span></footer>;

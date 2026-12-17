@@ -1,0 +1,49 @@
+@using Monica.UI.Primitives
+@{
+    // Key only the declarations. Blazor updates retained keyed children in their previous order,
+    // which cannot tell the panels where a tab was inserted or moved in the current render.
+    var declarations = new List<MoTab>();
+}
+<CascadingValue @key="declarations" Value="declarations" IsFixed="true" Name="MoTabDeclarations">
+    @ChildContent
+</CascadingValue>
+<MoTabList Context="tablist">
+    <MoTabPanels TabList="tablist" Tabs="declarations" Class="@Class" Label="@Label" KeepAlive="KeepAlive"
+                 ActiveIndex="@Selected" ActiveIndexChanged="SelectAsync" Accessory="@Accessory" />
+</MoTabList>
+
+@code {
+    /// <summary>Ordered MoTab declarations.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Optional localized accessible name for the tablist.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Additional classes on the tabs root.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Optional status or controls beside the tablist.</summary>
+    [Parameter] public RenderFragment? Accessory { get; set; }
+
+    /// <summary>Zero-based selected index. Without a callback this sets the initial selection.</summary>
+    [Parameter] public int ActiveIndex { get; set; }
+
+    /// <summary>When supplied, the owner accepts a selection by updating ActiveIndex.</summary>
+    [Parameter] public EventCallback<int> ActiveIndexChanged { get; set; }
+
+    /// <summary>Keep all panels mounted, including inactive panels. By default only the active content is mounted.</summary>
+    [Parameter] public bool KeepAlive { get; set; }
+
+    private int _localIndex;
+    private int Selected => ActiveIndexChanged.HasDelegate ? ActiveIndex : _localIndex;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => _localIndex = ActiveIndex;
+
+    private Task SelectAsync(int index)
+    {
+        if (ActiveIndexChanged.HasDelegate) return ActiveIndexChanged.InvokeAsync(index);
+        _localIndex = index;
+        return Task.CompletedTask;
+    }
+}

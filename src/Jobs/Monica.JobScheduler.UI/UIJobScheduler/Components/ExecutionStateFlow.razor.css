@@ -2,9 +2,9 @@
     container: execution-flow / inline-size;
     min-width: 0;
     overflow: hidden;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .execution-flow__heading {
@@ -15,7 +15,7 @@
     gap: 14px;
     min-width: 0;
     padding: 20px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .execution-flow__heading > div {
@@ -25,8 +25,8 @@
 
 .execution-flow__heading h2 {
     margin: 0;
-    color: var(--mud-palette-text-primary);
-    font-family: var(--mud-typography-default-family);
+    color: var(--mo-color-text);
+    font-family: var(--mo-font-family-body);
     font-size: 18px;
     font-weight: 500;
     line-height: 1.4;
@@ -35,7 +35,7 @@
 
 .execution-flow__heading p {
     margin: 6px 0 0;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
     font-size: 13px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -44,10 +44,10 @@
 .execution-flow__count {
     max-width: 100%;
     padding: 5px 9px;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 6px;
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-background);
+    color: var(--mo-color-text);
+    background: var(--mo-color-background);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
@@ -93,12 +93,12 @@
 }
 
 .execution-flow__track {
-    stroke: var(--mud-palette-lines-default);
+    stroke: var(--mo-color-border);
 }
 
 .execution-flow__segment {
-    --state-tone: var(--mud-palette-info);
-    stroke: color-mix(in srgb, var(--state-tone) 55%, var(--mud-palette-text-primary));
+    --state-tone: var(--mo-color-info);
+    stroke: color-mix(in srgb, var(--state-tone) 55%, var(--mo-color-text));
     stroke-linecap: butt;
     cursor: help;
     opacity: 1;
@@ -107,23 +107,23 @@
 }
 
 .execution-flow__segment--running {
-    --state-tone: var(--mud-palette-primary);
+    --state-tone: var(--mo-color-accent);
 }
 
 .execution-flow__segment--succeeded {
-    --state-tone: var(--mud-palette-success);
+    --state-tone: var(--mo-color-success);
 }
 
 .execution-flow__segment--failed {
-    --state-tone: var(--mud-palette-error);
+    --state-tone: var(--mo-color-error);
 }
 
 .execution-flow__segment--cancelled {
-    --state-tone: var(--mud-palette-text-secondary);
+    --state-tone: var(--mo-color-text-muted);
 }
 
 .execution-flow__segment--skipped {
-    --state-tone: var(--mud-palette-warning);
+    --state-tone: var(--mo-color-warning);
 }
 
 .execution-flow__segment:hover,
@@ -137,7 +137,7 @@
 }
 
 .execution-flow__segment:focus-visible {
-    outline: 2px solid var(--mud-palette-text-primary);
+    outline: 2px solid var(--mo-color-text);
     outline-offset: 2px;
 }
 
@@ -148,13 +148,13 @@
     gap: 4px;
     width: 64%;
     min-width: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     text-align: center;
 }
 
 .execution-flow__total strong {
     max-width: 100%;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-display);
     font-size: 34px;
     font-weight: 500;
@@ -165,7 +165,7 @@
 
 .execution-flow__total > span {
     max-width: 100%;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text));
     font-size: 12px;
     line-height: 1.4;
     overflow-wrap: anywhere;
@@ -181,7 +181,7 @@
 
 .execution-flow__hint {
     margin: 0;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text));
     font-size: 12px;
     line-height: 1.5;
     text-align: center;
@@ -196,34 +196,34 @@
 
 .execution-flow__state,
 .execution-flow__total--detail {
-    --state-tone: var(--mud-palette-info);
-    --state-ink: color-mix(in srgb, var(--state-tone) 30%, var(--mud-palette-text-primary));
-    --state-mark: color-mix(in srgb, var(--state-tone) 55%, var(--mud-palette-text-primary));
+    --state-tone: var(--mo-color-info);
+    --state-ink: color-mix(in srgb, var(--state-tone) 30%, var(--mo-color-text));
+    --state-mark: color-mix(in srgb, var(--state-tone) 55%, var(--mo-color-text));
 }
 
 .execution-flow__state[data-state="running"],
 .execution-flow__total--detail[data-state="running"] {
-    --state-tone: var(--mud-palette-info);
+    --state-tone: var(--mo-color-info);
 }
 
 .execution-flow__state[data-state="succeeded"],
 .execution-flow__total--detail[data-state="succeeded"] {
-    --state-tone: var(--mud-palette-success);
+    --state-tone: var(--mo-color-success);
 }
 
 .execution-flow__state[data-state="failed"],
 .execution-flow__total--detail[data-state="failed"] {
-    --state-tone: var(--mud-palette-error);
+    --state-tone: var(--mo-color-error);
 }
 
 .execution-flow__state[data-state="cancelled"],
 .execution-flow__total--detail[data-state="cancelled"] {
-    --state-tone: var(--mud-palette-text-secondary);
+    --state-tone: var(--mo-color-text-muted);
 }
 
 .execution-flow__state[data-state="skipped"],
 .execution-flow__total--detail[data-state="skipped"] {
-    --state-tone: var(--mud-palette-warning);
+    --state-tone: var(--mo-color-warning);
 }
 
 .execution-flow__state {
@@ -233,10 +233,10 @@
     gap: 8px;
     min-width: 0;
     padding: 10px 12px;
-    border: 1px solid color-mix(in srgb, var(--state-tone) 18%, var(--mud-palette-lines-default));
+    border: 1px solid color-mix(in srgb, var(--state-tone) 18%, var(--mo-color-border));
     border-radius: 7px;
-    color: var(--mud-palette-text-primary);
-    background: color-mix(in srgb, var(--state-tone) 4%, var(--mud-palette-surface));
+    color: var(--mo-color-text);
+    background: color-mix(in srgb, var(--state-tone) 4%, var(--mo-color-surface));
     text-decoration: none;
     transition: border-color 140ms ease, background-color 140ms ease;
 }
@@ -244,7 +244,7 @@
 .execution-flow__state:hover,
 .execution-flow__state--active {
     border-color: var(--state-ink);
-    background: color-mix(in srgb, var(--state-tone) 8%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--state-tone) 8%, var(--mo-color-surface));
 }
 
 .execution-flow__state:focus-visible {
@@ -262,7 +262,7 @@
 
 .execution-flow__state-name {
     min-width: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13px;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -278,7 +278,7 @@
 }
 
 .execution-flow__state em {
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text));
     font-size: 12px;
     font-style: normal;
     font-variant-numeric: tabular-nums;

@@ -51,13 +51,10 @@
                     @L["Inspector:FrozenBody", UiTime.FormatTime(evidence.CapturedAt), UiTime.FormatTime(evidence.SnapshotTimestampUtc)]
                 </MoSemanticCallout>
                 <div class="telemetry-evidence-actions">
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChevronLeft"
-                               Disabled="@(evidence.SourceIndex == 0)" OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex - 1))">@L["Inspector:Previous"]</MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
-                               Disabled="@(evidence.SourceIndex >= series.Samples.Count - 1)"
-                               OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex + 1))">@L["Inspector:Next"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(evidence.SourceIndex == 0)" @onclick="@(() => Step.InvokeAsync(evidence.SourceIndex - 1))"><MoIcon Icon="@MoIcons.ChevronLeft" />@L["Inspector:Previous"]</button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(evidence.SourceIndex >= series.Samples.Count - 1)" @onclick="@(() => Step.InvokeAsync(evidence.SourceIndex + 1))">@L["Inspector:Next"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                     <span class="telemetry-evidence-copy mo-vl-role--primary">
-                        <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
+                        <MoCopyButton AsCommand="true" CommandVariant="text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
                     </span>
                 </div>
                 <section class="telemetry-evidence-primary">

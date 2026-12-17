@@ -9,7 +9,6 @@
 @using Monica.Core.Modularity.Diagnostics.Facades
 @using Monica.Core.Modularity.Diagnostics.Models
 @using Monica.Core.Results
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shell.Support
 @using Monica.UI.Shared.Components.Diagnostics
 @implements IAsyncDisposable
@@ -18,9 +17,9 @@
 @inject IStringLocalizer<EventBusResource> L
 @inject ILogger<EventBusProviderDetailDialog> Logger
 
-<MudDialog Visible="IsVisible" VisibleChanged="OnVisibleChangedAsync" Options="InlineOptions">
+<MoDialog Width="74rem" Open="@IsVisible" OpenChanged="OnVisibleChangedAsync">
     <TitleContent><MoDialogHeading Text="@L["ProviderInspector:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="provider-inspector">
             @if (_provider is not null)
             {
@@ -30,8 +29,8 @@
                 </header>
                 <p class="provider-inspector-scope">@L["ProviderInspector:Scope"]</p>
                 <div class="provider-inspector-tabs">
-                    <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" Elevation="0" Rounded="false" ActivePanelIndex="@_activeTabIndex" ActivePanelIndexChanged="OnActiveTabChangedAsync">
-                        <MudTabPanel Text="@L["Providers:Detail:Tabs:Info"]">
+                    <MoTabs ActiveIndex="@_activeTabIndex" ActiveIndexChanged="OnActiveTabChangedAsync">
+                        <MoTab Label="@L["Providers:Detail:Tabs:Info"]">
                             <section class="provider-inspector-section">
                                 <dl class="provider-inspector-facts">
                                     <div><dt>@L["Providers:Detail:Fields:ProviderType"]</dt><dd>@L.GetProviderKindText(_provider.ProviderType)</dd></div>
@@ -56,8 +55,8 @@
                                     <p class="provider-inspector-note">@L["ProviderInspector:CapabilitiesHelp"]</p>
                                 </section>
                             </section>
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L["Providers:Detail:Tabs:Options"]">
+                        </MoTab>
+                        <MoTab Label="@L["Providers:Detail:Tabs:Options"]">
                             <section class="provider-inspector-section">
                                 @if (_provider.OptionDiagnosticsTarget is null)
                                 {
@@ -65,7 +64,7 @@
                                 }
                                 else if (_optionDiagnosticsAccessDenied)
                                 {
-                                    <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">@L["Providers:Detail:Options:AccessDenied"]</MudAlert>
+                                    <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Providers:Detail:Options:AccessDenied"]</div></div>
                                 }
                                 else if (_optionDiagnosticsFailed)
                                 {
@@ -81,15 +80,15 @@
                                 }
                                 else
                                 {
-                                    <div class="provider-inspector-empty" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["ProviderInspector:LoadingOptions"]</p></div>
+                                    <div class="provider-inspector-empty" role="status"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@L["ProviderInspector:LoadingOptions"]</p></div>
                                 }
                                 @if (_provider.OptionDiagnosticsTarget is not null)
                                 {
-                                    <div class="provider-inspector-option-actions"><MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="BeginOptionLoadAsync" Disabled="@_retired" aria-disabled="@(_optionLoading ? "true" : "false")" aria-busy="@(_optionLoading ? "true" : "false")">@L["ProviderInspector:ReloadOptions"]</MudButton></div>
+                                    <div class="provider-inspector-option-actions"><button type="button" class="mo-button" data-tone="primary" data-variant="outlined" disabled="@_retired" @onclick="BeginOptionLoadAsync" aria-disabled="@(_optionLoading ? "true" : "false")" aria-busy="@(_optionLoading ? "true" : "false")"><MoIcon Icon="@MoIcons.Refresh" />@L["ProviderInspector:ReloadOptions"]</button></div>
                                 }
                             </section>
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L["Providers:Detail:Tabs:Subscriptions"]">
+                        </MoTab>
+                        <MoTab Label="@L["Providers:Detail:Tabs:Subscriptions"]">
                             <section class="provider-inspector-section">
                                 <p class="provider-inspector-note">@L["ProviderInspector:SubscriptionScope", _subscriptions.Count]</p>
                                 @if (_subscriptions.Count == 0)
@@ -99,26 +98,42 @@
                                 else
                                 {
                                     <div class="provider-inspector-table">
-                                        <MudTable T="SubscriptionViewModel" Items="@_subscriptions" Square="true" Elevation="0" Hover="true" Breakpoint="Breakpoint.Xs" RowsPerPage="10">
-                                            <HeaderContent><MudTh>@L["Providers:Columns:EventType"]</MudTh><MudTh>@L["Providers:Columns:Topic"]</MudTh><MudTh>@L["ProviderInspector:Registration"]</MudTh><MudTh>@L["ProviderInspector:Runtime"]</MudTh><MudTh>@L["Providers:Columns:DiscoveryMode"]</MudTh></HeaderContent>
-                                            <RowTemplate>
-                                                <MudTd DataLabel="@L["Providers:Columns:EventType"]"><div class="provider-inspector-event"><strong>@context.EventTypeShortName</strong><code>@context.EventType</code></div></MudTd>
-                                                <MudTd DataLabel="@L["Providers:Columns:Topic"]"><code>@context.TopicName</code></MudTd>
-                                                <MudTd DataLabel="@L["ProviderInspector:Registration"]"><span class="provider-inspector-state" data-tone="@context.StateColor">@L.GetSubscriptionStateText(context.State)</span></MudTd>
-                                                <MudTd DataLabel="@L["ProviderInspector:Runtime"]">
-                                                    @if (context.Scope == EventSubscriptionScope.Local) { <span class="provider-inspector-unreported">@L["ProviderInspector:NotApplicable"]</span> }
-                                                    else if (context.TopicStatus is { } status) { <span class="provider-inspector-state" data-tone="@EventBusPresentation.RuntimeColor(status.State)">@L.GetTopicRuntimeStateText(status.State)</span> }
-                                                    else { <span class="provider-inspector-unreported">@L["ProviderInspector:NotReported"]</span> }
-                                                </MudTd>
-                                                <MudTd DataLabel="@L["Providers:Columns:DiscoveryMode"]">@L.GetDiscoveryModeText(context.IsAutoDiscovered)</MudTd>
-                                            </RowTemplate>
-                                            <PagerContent><MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(new[] { 10, 25, 50 })" /></PagerContent>
-                                        </MudTable>
+                                        <PagedSubscriptions Items="@_subscriptions" InitialPageSize="10" PageSizes="@ProviderPageSizes" Context="rows">
+                                            <div class="mo-table-scroll">
+                                                <table class="mo-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">@L["Providers:Columns:EventType"]</th>
+                                                            <th scope="col">@L["Providers:Columns:Topic"]</th>
+                                                            <th scope="col">@L["ProviderInspector:Registration"]</th>
+                                                            <th scope="col">@L["ProviderInspector:Runtime"]</th>
+                                                            <th scope="col">@L["Providers:Columns:DiscoveryMode"]</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (var context in rows)
+                                                        {
+                                                            <tr @key="@context.SubscriptionId">
+                                                                <td data-label="@L["Providers:Columns:EventType"]"><div class="provider-inspector-event"><strong>@context.EventTypeShortName</strong><code>@context.EventType</code></div></td>
+                                                                <td data-label="@L["Providers:Columns:Topic"]"><code>@context.TopicName</code></td>
+                                                                <td data-label="@L["ProviderInspector:Registration"]"><span class="provider-inspector-state" data-tone="@context.StateRole">@L.GetSubscriptionStateText(context.State)</span></td>
+                                                                <td data-label="@L["ProviderInspector:Runtime"]">
+                                                                    @if (context.Scope == EventSubscriptionScope.Local) { <span class="provider-inspector-unreported">@L["ProviderInspector:NotApplicable"]</span> }
+                                                                    else if (context.TopicStatus is { } status) { <span class="provider-inspector-state" data-tone="@EventBusPresentation.RuntimeRole(status.State)">@L.GetTopicRuntimeStateText(status.State)</span> }
+                                                                    else { <span class="provider-inspector-unreported">@L["ProviderInspector:NotReported"]</span> }
+                                                                </td>
+                                                                <td data-label="@L["Providers:Columns:DiscoveryMode"]">@L.GetDiscoveryModeText(context.IsAutoDiscovered)</td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </PagedSubscriptions>
                                     </div>
                                 }
                             </section>
-                        </MudTabPanel>
-                    </MudTabs>
+                        </MoTab>
+                    </MoTabs>
                 </div>
             }
             else
@@ -126,9 +141,9 @@
                 <div class="provider-inspector-empty"><p>@L["ProviderInspector:NotSelected"]</p></div>
             }
         </div>
-    </DialogContent>
-    <DialogActions><MudButton Color="Color.Default" OnClick="CloseAsync">@L["Shared:Common:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-variant="text" @onclick="CloseAsync">@L["Shared:Common:Close"]</button></FooterContent>
+</MoDialog>
 
 @code {
     /// <summary>Gets or sets visibility when the component is used as an inline native dialog.</summary>
@@ -141,9 +156,9 @@
     [Parameter] public List<SubscriptionViewModel> Subscriptions { get; set; } = [];
     /// <summary>Gets or sets the source snapshot's capture time; compatibility callers fall back to the open time.</summary>
     [Parameter] public DateTimeOffset? CapturedAt { get; set; }
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [CascadingParameter] private MoDialogSession? Dialog { get; set; }
 
-    private static readonly DialogOptions InlineOptions = new() { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Large };
+    private static readonly int[] ProviderPageSizes = [10, 25, 50];
     private EventBusProviderInfo? _provider;
     private List<SubscriptionViewModel> _subscriptions = [];
     private DateTimeOffset _capturedAt;
@@ -157,13 +172,19 @@
     private bool _retired;
     private Task? _optionTask;
     private Task? _disposeTask;
-    private bool IsOpen => !_closed && (MudDialog is not null || IsVisible);
+    private bool IsOpen => !_closed && (Dialog is not null || IsVisible);
     private string ProviderKey => EventBusPresentation.KeyText(_provider?.ServiceKey, L);
+
+    protected override void OnInitialized()
+    {
+        if (Dialog is not null && !Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask()))
+            _retired = true;
+    }
 
     protected override void OnParametersSet()
     {
         if (_retired) return;
-        if (MudDialog is null && !IsVisible)
+        if (Dialog is null && !IsVisible)
         {
             _closed = false;
             _provider = null;
@@ -261,7 +282,7 @@
         if (_retired) return Task.CompletedTask;
         _closed = true;
         ResetOptions();
-        if (MudDialog is not null) { MudDialog.Close(); return Task.CompletedTask; }
+        if (Dialog is not null) { Dialog.Cancel(); return Task.CompletedTask; }
         return OnVisibleChangedAsync(false);
     }
 

@@ -64,17 +64,15 @@
     <div class="eb-toolbar">
         <div class="fchips" role="group" aria-label="@L["Precision:ChColType"]">
             <MoFilterChip Label="@L["Precision:ChFilterAll"]" Pill="true" Class="mo-vl-chip--instrument"
-                          Role="MoVisualRole.Primary" Count="@pool.Length" Selected="@(type is null)" SelectedChanged='() => Filter("type", null)' />
+                          Role="MoVisualRole.Primary" Count="@pool.Length" Selected="@(type is null)" data-mo-query-key="type" data-mo-reset-keys="page" data-mo-replace />
             @foreach (var kind in types)
             {
                 <MoFilterChip Label="@L.GetSubscriptionChangeTypeText(kind)" Pill="true" Class="mo-vl-chip--instrument"
                               Role="@EventBusVisuals.Role(kind)" Count="@pool.Count(change => change.ChangeType == kind)" ShowDot="true" Selected="@(type == kind)"
-                              SelectedChanged='() => Filter("type", type == kind ? null : kind.ToString())' />
+                              data-mo-query-key="type" value="@kind.ToString()" data-mo-toggle data-mo-reset-keys="page" data-mo-replace />
             }
         </div>
-        <div class="eb-toolbar-end"><label class="eb-search"><MoIcon Class="i" Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" value="@search" aria-label="@L["Precision:ChSearchPh"]" placeholder="@L["Precision:ChSearchPh"]" @oninput='args => Filter("q", args.Value?.ToString())' />
-        </label></div>
+        <div class="eb-toolbar-end"><MoQuerySearch Label="@L["Precision:ChSearchPh"]" Query="@search" ResetKeys="page" /></div>
     </div>
     @if (shown.Length == 0)
     {
@@ -83,11 +81,11 @@
             <h2>@L[entries.Count == 0 ? "Precision:ChEmptyTitle" : "Precision:ChNoMatch"]</h2>
             @if (entries.Count == 0)
             {
-                <p>@L["Precision:ChEmptyBody"]</p><a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
+                <p>@L["Precision:ChEmptyBody"]</p><a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL.TrimStart('/')"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
             }
             else
             {
-                <button class="btn btn-outline btn-sm" type="button" @onclick='() => Workbench.EditQuery(("type", null), ("q", null), ("page", null))'>@L["Precision:SubClearFilters"]</button>
+                <button class="btn btn-outline btn-sm" type="button" data-mo-reset-keys="type q page" data-mo-replace>@L["Precision:SubClearFilters"]</button>
             }
         </MoContentState>
     }
@@ -142,6 +140,4 @@
         new[] { change.Subscription.EventType, change.Subscription.TopicName, change.Subscription.ServiceKey,
             change.Subscription.SubscriptionId, change.Subscription.HandlerType, change.Subscription.ActionMethodName,
             L.GetSubscriptionChangeTypeText(change.ChangeType) }.Any(value => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
-
-    private void Filter(string key, string? value) => Workbench.EditQuery((key, string.IsNullOrEmpty(value) ? null : value), ("page", null));
 }

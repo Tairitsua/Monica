@@ -1,36 +1,33 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
-using Microsoft.JSInterop;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Results;
 using Monica.Core.UI.UIObservableInstance.Dialogs;
 using Monica.Core.UI.UIObservableInstance.Models;
 using Monica.Core.UI.UIObservableInstance.Support;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
-using MudBlazor;
+using Monica.UI.Shared.Services;
 
 namespace Monica.Core.UI.UIObservableInstance.Components;
 
 public partial class ObservableWorkspace
 {
+    internal const string CHART_ASSET = "_content/Monica.Core.UI/js/observable-instance.js";
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _operation;
     private Task? _retirement;
-    private Task<IJSObjectReference>? _browser;
-    private Task<IJSObjectReference>? _attachment;
-    private DotNetObjectReference<ObservableWorkspace>? _receiver;
-    private IDialogReference? _confirmation;
-    private ElementReference _root;
-    private readonly Queue<string> _pendingLocations = new();
+    private MoDialogSession? _confirmation;
+    private MoQueryNavigation _locations = null!;
     private ObservableViewQuery _query = default!;
     private bool _retired;
     private bool _busy;
-    private bool _registryRevealed;
 
     /// <summary>Gets or sets the shell-selected diagnostic view.</summary>
     [Parameter, EditorRequired] public string View { get; set; } = "Overview";
 
+    private bool HasTrackers => Workspace.Evidence?.Trackers.Length > 0;
+    private bool RevealRegistry => RendererInfo.IsInteractive && HasTrackers && !IsExceptions && _query["section"] == "registry";
     private bool IsExceptions => View == "Exceptions";
     private MoVisualRole StatusRole => Workspace.ReadError is not null
         ? Workspace.Evidence is null ? MoVisualRole.Error : MoVisualRole.Warning
@@ -44,6 +41,7 @@ public partial class ObservableWorkspace
     protected override Task OnInitializedAsync()
     {
         _query = new(Navigation);
+        _locations = new(Navigation);
         Navigation.LocationChanged += LocationChanged;
         return Workspace.Evidence is null ? RefreshAsync() : Task.CompletedTask;
     }
@@ -54,69 +52,11 @@ public partial class ObservableWorkspace
         _ = InvokeAsync(() =>
         {
             if (_retired) return;
-            if (_pendingLocations.Contains(args.Location, StringComparer.Ordinal))
-            {
-                while (_pendingLocations.Dequeue() != args.Location) { }
-                if (_pendingLocations.Count > 0) return;
-            }
-            else
-            {
-                _pendingLocations.Clear();
-            }
-
+            if (!_locations.Observe(args.Location)) return;
             _query = new(Navigation);
-            if (_query["section"] != "registry") _registryRevealed = false;
             StateHasChanged();
         });
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_retired) return;
-        try
-        {
-            if (firstRender)
-            {
-                _receiver = DotNetObjectReference.Create(this);
-                _attachment = AttachAsync();
-                await _attachment;
-            }
-            if (_retired || IsExceptions || _query["section"] != "registry" || _registryRevealed || Workspace.Evidence is null)
-                return;
-
-            _registryRevealed = true;
-            var browser = await BrowserAsync();
-            if (!_retired && _query["section"] == "registry")
-                await browser.InvokeVoidAsync("revealRegistry", _root);
-        }
-        catch (JSDisconnectedException) { }
-    }
-
-    private async Task<IJSObjectReference> AttachAsync()
-    {
-        var browser = await BrowserAsync();
-        return await browser.InvokeAsync<IJSObjectReference>("initialize", _root, _receiver);
-    }
-
-    /// <summary>Opens the source and sequence selected by a retention horizon input.</summary>
-    [JSInvokable]
-    public Task OpenChartEvidence(string id, string? tab, string? sequence) => InvokeAsync(() =>
-    {
-        if (_retired || IsExceptions) return;
-        var seq = long.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (long?)null;
-        OpenInspection(new ObservableInspection(id, tab, seq));
-    });
-
-    /// <summary>Applies or clears both retained-exception time bounds in one navigation.</summary>
-    [JSInvokable]
-    public Task SetChartWindow(string? from, string? to) => InvokeAsync(() =>
-    {
-        if (!_retired && IsExceptions)
-            SetFilters(new Dictionary<string, string?> { ["from"] = from, ["to"] = to });
-    });
-
-    private Task<IJSObjectReference> BrowserAsync() => _browser ??= JS.InvokeAsync<IJSObjectReference>(
-        "import", "./_content/Monica.Core.UI/js/observable-instance.js").AsTask();
 
     private string Link(string path) => ObservableViewQuery.Link(Navigation, path);
 
@@ -144,16 +84,7 @@ public partial class ObservableWorkspace
     }, replace: false);
 
     private void Navigate(IReadOnlyDictionary<string, object?> values, bool replace)
-    {
-        // Interactive navigation acknowledges the URL asynchronously. Compose rapid inputs over the
-        // requested URL so a search edit cannot discard a facet selected immediately before it.
-        var basis = _pendingLocations.Count == 0 ? Navigation.Uri : _pendingLocations.Last();
-        var uri = Navigation.GetUriWithQueryParameters(basis, values);
-        if (string.Equals(uri, basis, StringComparison.Ordinal)) return;
-
-        _pendingLocations.Enqueue(uri);
-        Navigation.NavigateTo(uri, new NavigationOptions { ReplaceHistoryEntry = replace });
-    }
+        => _locations.Set(values, replace);
 
     private Task RefreshAsync() => StartOperation(ReadAsync);
 
@@ -200,30 +131,23 @@ public partial class ObservableWorkspace
 
     private Task ClearHistoryAsync(ObservableInstanceSnapshot snapshot) => StartOperation(async token =>
     {
-        var parameters = new DialogParameters<ObservableClearHistoryDialog> { { dialog => dialog.Instance, snapshot } };
-        var dialog = await Dialogs.ShowAsync<ObservableClearHistoryDialog>(L["Design:ClearTitle"], parameters,
-            new DialogOptions { CloseOnEscapeKey = true, CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true });
-        if (_retired)
-        {
-            dialog.Close();
-            return;
-        }
+        _confirmation = Dialogs.Open<ObservableClearHistoryDialog>(
+            L["Design:ClearTitle"],
+            new Dictionary<string, object?> { [nameof(ObservableClearHistoryDialog.Instance)] = snapshot },
+            new MoDialogOptions { Width = "32rem" });
+        var decision = await _confirmation.Completion;
+        _confirmation = null;
 
-        _confirmation = dialog;
-        DialogResult? confirmation;
-        try { confirmation = await dialog.Result.WaitAsync(token); }
-        finally { _confirmation = null; }
-
-        if (confirmation is null || confirmation.Canceled || _retired) return;
+        if (!decision.Accepted || _retired) return;
         var result = await MonitorService.ClearHistoryAsync(snapshot.Identity, token);
         if (_retired) return;
         if (result.IsFailure())
         {
-            Snackbar.Add(L["Design:ClearRejectedToast"], Severity.Warning);
+            Notifications.Publish(L["Design:ClearRejectedToast"], MoNoticeKind.Warning);
             return;
         }
 
-        Snackbar.Add(L["Design:ClearedToast", snapshot.InstanceName], Severity.Success);
+        Notifications.Publish(L["Design:ClearedToast", snapshot.InstanceName], MoNoticeKind.Success);
         await ReadAsync(token);
     });
 
@@ -234,27 +158,14 @@ public partial class ObservableWorkspace
     {
         _retired = true;
         Navigation.LocationChanged -= LocationChanged;
+        _confirmation?.Cancel();
         await _lifetime.CancelAsync();
-        _confirmation?.Close();
         try
         {
             if (_operation is { } operation) await operation;
-            if (_attachment is { } attaching)
-            {
-                var connection = await attaching;
-                await connection.InvokeVoidAsync("stop");
-                await connection.DisposeAsync();
-            }
-            if (_browser is { } initialization)
-            {
-                var browser = await initialization;
-                await browser.DisposeAsync();
-            }
         }
-        catch (JSDisconnectedException) { }
         finally
         {
-            _receiver?.Dispose();
             _lifetime.Dispose();
         }
     }

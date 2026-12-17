@@ -1,5 +1,4 @@
 @using Monica.Core.TypeDiscovery.Abstractions
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject MoTimeFormatter UiTime
@@ -219,19 +218,18 @@
         <FooterContent>
             <div class="seeder-detail-footer">
                 <MoAuthorize Permission="@SeederPermissions.Execute" Context="access">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                               Disabled="@(!Session.CanRunSelected)" OnClick="@(() => RequestConfirmation(preview))">
+                    <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(!Session.CanRunSelected)" @onclick="@(() => RequestConfirmation(preview))"><MoIcon Icon="@MoIcons.Play" />
                         @(Session.IsExecuting ? L["Manual:Running"] : L["Manual:Run"])
-                    </MudButton>
+                    </button>
                 </MoAuthorize>
             </div>
         </FooterContent>
     </MoSideSheet>
 
-    <MudDialog Visible="@(_confirmedPreview is not null)" VisibleChanged="@ConfirmationVisibilityChanged"
-               Options="@ConfirmationOptions" DefaultFocus="DefaultFocus.FirstChild">
+    <MoDialog Open="@(_confirmedPreview is not null)" OpenChanged="ConfirmationVisibilityChanged"
+              Width="36rem" FocusSelector="[data-seeder-cancel]">
         <TitleContent><MoDialogHeading Text="@L["Manual:ConfirmTitle"]" /></TitleContent>
-        <DialogContent>
+        <ChildContent>
             @if (_confirmedPreview is { } confirmation)
             {
                 <div class="seeder-confirmation">
@@ -240,30 +238,22 @@
                     <p>@L["Manual:Effects"]</p>
                 </div>
             }
-        </DialogContent>
-        <DialogActions>
-            <MudButton Variant="Variant.Text" OnClick="CancelConfirmation">@L["Actions:Cancel"]</MudButton>
+        </ChildContent>
+        <FooterContent>
+            <button type="button" class="mo-button" data-variant="text" data-seeder-cancel autofocus @onclick="CancelConfirmation">@L["Actions:Cancel"]</button>
             <MoAuthorize Permission="@SeederPermissions.Execute" Context="access">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                           Disabled="@(!Session.CanRunSelected)" OnClick="ConfirmAsync">
+                <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(!Session.CanRunSelected)" @onclick="ConfirmAsync"><MoIcon Icon="@MoIcons.Play" />
                     @L["Manual:ConfirmRun"]
-                </MudButton>
+                </button>
             </MoAuthorize>
-        </DialogActions>
-    </MudDialog>
+        </FooterContent>
+    </MoDialog>
 }
 
 @code {
     [Parameter, EditorRequired] public SeederPageSession Session { get; set; } = default!;
     [Parameter] public EventCallback<string> Inspect { get; set; }
     [Parameter] public EventCallback Close { get; set; }
-
-    private static readonly DialogOptions ConfirmationOptions = new()
-    {
-        FullWidth = true,
-        MaxWidth = MaxWidth.Small,
-        CloseOnEscapeKey = true
-    };
 
     private readonly Stack<string> _history = new();
     private SeederRunPreview? _confirmedPreview;

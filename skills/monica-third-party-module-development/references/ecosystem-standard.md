@@ -59,7 +59,7 @@ The resulting route namespace is shared by the host rather than isolated by publ
 
 Navigation category identity follows a different rule from routes: derive it from each UI module's full manifest ecosystem key by removing only the final `.UI` segment. For example, `Acme.Monica.Toolkit.Audit.UI` owns category ID `Acme.Monica.Toolkit.Audit`. This keeps categories collision-resistant across publishers and gives multiple UI modules in one package independent identities.
 
-Every UI module contributes its category and localized pages through one `ModuleShellUIOption.ConfigureNavigation` callback declared by its concrete Shell dependency in `Describe`. It contributes the same module-owned resource marker through its concrete Localization dependency. Register `Navigation:Category` through `RegisterLocalizedCategory<TResource>` with an explicit deterministic order, assign the returned ID, and pass it to `RegisterLocalizedPage<TPage, TResource>` through `categoryId`. The scaffold's primary page uses `Navigation:Title`; additional pages use distinct module-owned `Navigation:*` keys. Every navigation page sets `addToNav: true` and an explicit navigation order. `RegisterLocalizedComponent` is a legacy API and is not ecosystem-v1 compliant.
+Every UI module contributes its category and localized pages through one `ModuleUIConsoleOption.ConfigureNavigation` callback declared by its Console dependency in `Describe`. It contributes the same module-owned resource marker through its concrete Localization dependency. Register `Navigation:Category` through `RegisterLocalizedCategory<TResource>` with an explicit deterministic order, assign the returned ID, and pass it to `RegisterLocalizedPage<TPage, TResource>` through `categoryId`. The scaffold's primary page uses `Navigation:Title`; additional pages use distinct module-owned `Navigation:*` keys. Every navigation page sets `addToNav: true` and an explicit navigation order. `RegisterLocalizedComponent` is a legacy API and is not ecosystem-v1 compliant.
 
 ## 3.1 Multiple packages in one repository
 
@@ -88,7 +88,7 @@ For each module named `{Name}`:
 | Host entry point | `monica.Add{Name}()` inside `builder.AddMonica(...)` |
 | Module file | `Modules/Module{Name}.cs` |
 
-Put independently published registration types in `<PackageId>.Modules`, for example `Acme.Monica.Observability.Modules`. Consumers opt into the package with its publisher-owned namespace. Fully qualify cross-package module and option types; Monica-owned module types such as `ModuleLocalization` and `ModuleShellUI` remain in `Monica.Modules`. Keep business APIs in the package root namespace or its feature namespaces.
+Put independently published registration types in `<PackageId>.Modules`, for example `Acme.Monica.Observability.Modules`. Consumers opt into the package with its publisher-owned namespace. Fully qualify cross-package module and option types; Monica-owned module types such as `ModuleLocalization` and `ModuleUIConsole` remain in `Monica.Modules`. Keep business APIs in the package root namespace or its feature namespaces.
 
 Implement `IUIModule` on UI strategies. Implement `IWebModule` on web-capable strategies and also implement `IWebHostRequiredModule` when their generated endpoints or middleware are essential; the standard scaffold treats `kind: web` as host-required. These markers describe runtime capabilities independently of manifest keys.
 

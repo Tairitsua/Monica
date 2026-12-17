@@ -1,216 +1,88 @@
-@using Monica.Core.UI.Localization
-@using Monica.Core.UI.UIObservableInstance.Models
-@using Monica.Core.UI.UIObservableInstance.Support
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<MudPaper Class="pa-4 mb-4" Elevation="2">
-    @if (Statistics == null)
+<section class="mo-vl-surface instance-statistics">
+    @if (Statistics is not { } stats)
     {
-        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-4">
-            <MudProgressCircular Color="Color.Info" Indeterminate="true" />
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Shared:States:LoadingStatistics"]</MudText>
-        </MudStack>
+        <MoContentState Compact="true" Loading="true" role="status">
+            <span class="mo-spinner" aria-hidden="true"></span> @L["Shared:States:LoadingStatistics"]
+        </MoContentState>
     }
     else
     {
-        <MudStack Spacing="3">
-            <!-- Title -->
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MoIcon Icon="@MoIcons.Dashboard" Style="color:var(--mud-palette-info)" Size="1.5rem" />
-                <MudText Typo="Typo.h6">@L["Statistics:Title"]</MudText>
-            </MudStack>
-
-            <!-- Statistics Cards Grid -->
-            <MudGrid>
-                <!-- Total Instances -->
-                <MudItem xs="12" sm="6" md="4">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:TotalInstances"]</MudText>
-                                <MoIcon Icon="@MoIcons.ClipboardList" Style="color:var(--mud-palette-primary)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4">@Statistics.TotalInstances</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <!-- Healthy Instances -->
-                <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:HealthyInstances"]</MudText>
-                                <MoIcon Icon="@MoIcons.Success" Style="color:var(--mud-palette-success)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4" Color="Color.Success">@Statistics.HealthyCount</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <!-- Unhealthy Instances -->
-                <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:UnhealthyInstances"]</MudText>
-                                <MoIcon Icon="@MoIcons.Warning" Style="color:var(--mud-palette-error)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@Statistics.UnhealthyCount</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <!-- Unknown Health Instances -->
-                <MudItem xs="12" sm="6" md="3">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:UnknownHealth"]</MudText>
-                                <MoIcon Icon="@MoIcons.Help" Style="color:var(--mud-palette-text-secondary)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4">@Statistics.UnknownHealthCount</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <!-- Total State Changes -->
-                <MudItem xs="12" sm="6" md="4">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:TotalStateChanges"]</MudText>
-                                <MoIcon Icon="@MoIcons.ArrowLeftRight" Style="color:var(--mud-palette-info)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4">@Statistics.TotalStateChanges</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <!-- Total Exceptions -->
-                <MudItem xs="12" sm="6" md="4">
-                    <MudPaper Class="pa-3" Elevation="1" Outlined="true">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:TotalExceptions"]</MudText>
-                                <MoIcon Icon="@MoIcons.Warning" Style="color:var(--mud-palette-warning)" Size="1.5rem" />
-                            </MudStack>
-                            <MudText Typo="Typo.h4" Color="@(Statistics.TotalExceptions > 0 ? Color.Warning : Color.Default)">@Statistics.TotalExceptions</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-            </MudGrid>
-
-            <!-- Log Level Distribution -->
-            @if (Statistics.LogLevelDistribution.Any())
-            {
-                <MudPaper Class="pa-3" Elevation="1">
-                    <MudStack Spacing="2">
-                        <MudText Typo="Typo.subtitle1">@L["Statistics:Sections:LogLevelDistribution"]</MudText>
-                        <MudStack Row="true" Spacing="2" Style="flex-wrap: wrap;">
-                            @foreach (var logLevel in Statistics.LogLevelDistribution.OrderByDescending(kvp => kvp.Key))
+        var percentage = stats.TotalInstances == 0 ? 0d : 100d * (stats.HealthyCount + stats.UnknownHealthCount) / stats.TotalInstances;
+        <h3><MoIcon Icon="@MoIcons.Dashboard" Size="1.2rem" /> @L["Statistics:Title"]</h3>
+        <dl class="instance-metrics">
+            @Metric(L["Statistics:Cards:TotalInstances"], stats.TotalInstances, MoIcons.ClipboardList, MoVisualRole.Primary)
+            @Metric(L["Statistics:Cards:HealthyInstances"], stats.HealthyCount, MoIcons.Success, MoVisualRole.Success)
+            @Metric(L["Statistics:Cards:UnhealthyInstances"], stats.UnhealthyCount, MoIcons.Warning, MoVisualRole.Error)
+            @Metric(L["Statistics:Cards:UnknownHealth"], stats.UnknownHealthCount, MoIcons.Help, MoVisualRole.Neutral)
+            @Metric(L["Statistics:Cards:TotalStateChanges"], stats.TotalStateChanges, MoIcons.ArrowLeftRight, MoVisualRole.Info)
+            @Metric(L["Statistics:Cards:TotalExceptions"], stats.TotalExceptions, MoIcons.Error, MoVisualRole.Warning)
+        </dl>
+        @if (stats.LogLevelDistribution.Count > 0)
+        {
+            <section>
+                <h4>@L["Statistics:Sections:LogLevelDistribution"]</h4>
+                <ul class="level-distribution">
+                    @foreach (var (level, count) in stats.LogLevelDistribution.OrderByDescending(pair => pair.Key))
+                    {
+                        <li class="mo-vl-capsule @ObservableInstanceDisplayMapping.GetLogLevelRole(level).ToCssClass()">
+                            <MoIcon Icon="@ObservableInstanceDisplayMapping.GetLogLevelIcon(level)" Size="14px" />
+                            @L.GetLogLevelText(level) <b>@count</b>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        <dl class="instance-rates">
+            <div>
+                <dt>@L["Shared:Fields:AverageHistory"]</dt>
+                <dd>@L["Shared:Fields:PerInstance", stats.AverageHistoryPerInstance.ToString("F2")]</dd>
+            </div>
+            <div>
+                <dt>@L["Shared:Fields:HealthRate"]</dt>
+                <dd>@percentage.ToString("F1")% <small>@L["Shared:Fields:HealthyInstanceRatio"]</small></dd>
+            </div>
+        </dl>
+        @if (stats.TopTypesByCount.Count > 0 || stats.TopGroupsByCount.Count > 0)
+        {
+            <div class="instance-distribution">
+                @if (stats.TopTypesByCount.Count > 0)
+                {
+                    <section>
+                        <h4>@L["Shared:Fields:TopTypeDistribution"]</h4>
+                        <ol>
+                            @foreach (var item in stats.TopTypesByCount.Take(5))
                             {
-                                var color = ObservableInstanceDisplayMapping.GetLogLevelColor(logLevel.Key);
-                                var icon = ObservableInstanceDisplayMapping.GetLogLevelIcon(logLevel.Key);
-                                <MudChip T="string" Color="@color" Icon="@icon">
-                                    @L.GetLogLevelText(logLevel.Key): @logLevel.Value
-                                </MudChip>
+                                <li><span title="@item.TypeName">@item.TypeShortName</span><b>@item.Count</b></li>
                             }
-                        </MudStack>
-                    </MudStack>
-                </MudPaper>
-            }
-
-            <!-- Additional Metrics -->
-            <MudGrid>
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="pa-3" Elevation="1">
-                        <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle1">@L["Shared:Fields:AverageHistory"]</MudText>
-                            <MudText Typo="Typo.h5">@L["Shared:Fields:PerInstance", Statistics.AverageHistoryPerInstance.ToString("F2")]</MudText>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="pa-3" Elevation="1">
-                        <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle1">@L["Shared:Fields:HealthRate"]</MudText>
-                            <MudStack Row="true" AlignItems="AlignItems.Baseline" Spacing="1">
-                                <MudText Typo="Typo.h5">@GetHealthPercentage()%</MudText>
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Shared:Fields:HealthyInstanceRatio"]</MudText>
-                            </MudStack>
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-            </MudGrid>
-
-            <!-- Top Types and Groups -->
-            @if (Statistics.TopTypesByCount.Any() || Statistics.TopGroupsByCount.Any())
-            {
-                <MudGrid>
-                    @if (Statistics.TopTypesByCount.Any())
-                    {
-                        <MudItem xs="12" md="6">
-                            <MudPaper Class="pa-3" Elevation="1">
-                                <MudStack Spacing="2">
-                                    <MudText Typo="Typo.subtitle1">@L["Shared:Fields:TopTypeDistribution"]</MudText>
-                                    <MudList T="string" Dense="true">
-                                        @foreach (var typeCount in Statistics.TopTypesByCount.Take(5))
-                                        {
-                                            <MudListItem T="string">
-                                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                                    <MudTooltip Text="@typeCount.TypeName">
-                                                        <MudText Typo="Typo.body2">@typeCount.TypeShortName</MudText>
-                                                    </MudTooltip>
-                                                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary">@typeCount.Count</MudChip>
-                                                </MudStack>
-                                            </MudListItem>
-                                        }
-                                    </MudList>
-                                </MudStack>
-                            </MudPaper>
-                        </MudItem>
-                    }
-
-                    @if (Statistics.TopGroupsByCount.Any())
-                    {
-                        <MudItem xs="12" md="6">
-                            <MudPaper Class="pa-3" Elevation="1">
-                                <MudStack Spacing="2">
-                                    <MudText Typo="Typo.subtitle1">@L["Shared:Fields:TopGroupDistribution"]</MudText>
-                                    <MudList T="string" Dense="true">
-                                        @foreach (var groupCount in Statistics.TopGroupsByCount.Take(5))
-                                        {
-                                            <MudListItem T="string">
-                                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                                                    <MudText Typo="Typo.body2">@(string.IsNullOrEmpty(groupCount.GroupId) ? L["Shared:Labels:Ungrouped"] : groupCount.GroupId)</MudText>
-                                                    <MudChip T="string" Size="Size.Small" Color="Color.Tertiary">@groupCount.Count</MudChip>
-                                                </MudStack>
-                                            </MudListItem>
-                                        }
-                                    </MudList>
-                                </MudStack>
-                            </MudPaper>
-                        </MudItem>
-                    }
-                </MudGrid>
-            }
-        </MudStack>
+                        </ol>
+                    </section>
+                }
+                @if (stats.TopGroupsByCount.Count > 0)
+                {
+                    <section>
+                        <h4>@L["Shared:Fields:TopGroupDistribution"]</h4>
+                        <ol>
+                            @foreach (var item in stats.TopGroupsByCount.Take(5))
+                            {
+                                <li><span>@(string.IsNullOrEmpty(item.GroupId) ? L["Shared:Labels:Ungrouped"] : item.GroupId)</span><b>@item.Count</b></li>
+                            }
+                        </ol>
+                    </section>
+                }
+            </div>
+        }
     }
-</MudPaper>
+</section>
 
 @code {
-    [Parameter]
-    public ObservableInstanceStatistics? Statistics { get; set; }
+    /// <summary>Captured totals for one inventory. A null value displays the loading state.</summary>
+    [Parameter] public ObservableInstanceStatistics? Statistics { get; set; }
 
-    private string GetHealthPercentage()
-    {
-        if (Statistics == null || Statistics.TotalInstances == 0)
-            return "0";
-
-        var percentage = (double)(Statistics.HealthyCount + Statistics.UnknownHealthCount) / Statistics.TotalInstances * 100;
-        return percentage.ToString("F1");
-    }
-
+    private static RenderFragment Metric(string label, int count, string icon, MoVisualRole role) =>
+        @<div class="@role.ToCssClass()">
+            <dt><MoIcon Icon="@icon" Size="16px" /> @label</dt>
+            <dd>@count.ToString("N0")</dd>
+        </div>;
 }

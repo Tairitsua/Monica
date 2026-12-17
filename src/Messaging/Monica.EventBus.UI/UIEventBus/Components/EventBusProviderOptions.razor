@@ -38,7 +38,7 @@ else if (_options is { } options)
 }
 else
 {
-    <MoContentState Compact="true" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["ProviderInspector:LoadingOptions"]</p></MoContentState>
+    <MoContentState Compact="true" role="status"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@L["ProviderInspector:LoadingOptions"]</p></MoContentState>
 }
 @if (Provider.HasOptionDiagnostics && !_denied)
 {

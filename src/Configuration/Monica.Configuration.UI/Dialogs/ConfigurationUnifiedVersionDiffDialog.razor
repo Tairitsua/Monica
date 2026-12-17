@@ -32,12 +32,12 @@
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="unified-version-diff-actions"><MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton></div>
+        <div class="unified-version-diff-actions"><button type="button" class="mo-button" data-variant="text" @onclick="Close">@L["Common:Actions:Close"]</button></div>
     </FooterContent>
 </MoSideSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Gets the immutable version comparison frozen when this native dialog is initialized.</summary>
     /// <remarks>The child comparison panel owns its definition reads and privacy-aware display.</remarks>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionComparison Comparison { get; set; } = null!;
@@ -64,5 +64,5 @@
     private static string VersionLabel(long version) => ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version);
     private string FormatTime(DateTimeOffset value) => TimeDisplay.Format(value);
     private string ValueOrEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:States:Empty"] : value;
-    private void Close() => MudDialog.Close();
+    private void Close() => Dialog.Cancel();
 }

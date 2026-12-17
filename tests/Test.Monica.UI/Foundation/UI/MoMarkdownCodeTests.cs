@@ -6,19 +6,12 @@ using Markdig.Extensions.AutoIdentifiers;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIRAG.Components;
-using Monica.Modules;
 using Monica.Testing.Localization;
-using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Markdown;
-using Monica.UI.Shared.Components.Visual;
-using Monica.UI.Shell.State;
-using MudBlazor;
-using MudBlazor.Services;
 using Test.Monica.UI.UIModuleSystem;
 using Xunit;
 
@@ -26,6 +19,8 @@ namespace Test.Monica.UI;
 
 public sealed class MoMarkdownCodeTests
 {
+    private const string CLIPBOARD_MODULE = "./_content/Monica.UI.Content/js/mo-markdown.js";
+
     [Theory]
     [InlineData("目标：src/Services/FlightPlanAppService.cs。", "src/Services/FlightPlanAppService.cs")]
     [InlineData("Read ../src/订单/OrderService.cs:52:4.", "../src/订单/OrderService.cs:52:4")]
@@ -38,15 +33,15 @@ public sealed class MoMarkdownCodeTests
     public async Task FilePaths_ShouldCopyOnlyTheRenderedValue(string markdown, string expected)
     {
         await using var context = CreateContext();
-        context.JSInterop.Setup<bool>("MoClipboard.copyText", expected).SetResult(true);
+        context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", expected).SetResult(true);
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value, markdown));
 
         var button = cut.Find("button.mo-markdown-code");
         button.QuerySelector("code")!.TextContent.Should().Be(expected);
         await button.ClickAsync(new MouseEventArgs());
 
-        context.JSInterop.VerifyInvoke("MoClipboard.copyText").Arguments.Should().Equal(expected);
-        cut.Find("[role=status]").TextContent.Should().Be("Markdown:Copied");
+        context.JSInterop.VerifyInvoke("copyText").Arguments.Should().Equal(expected);
+        cut.Find("[role=status]").TextContent.Should().Be(MarkdownText.Get("Copied"));
     }
 
     [Theory]
@@ -169,9 +164,9 @@ public sealed class MoMarkdownCodeTests
         cut.Find("pre code").TextContent.Should().Be(code);
         cut.Find("pre code .mo-code-tok--keyword").TextContent.Should().Be("var");
         cut.Find("pre code .mo-code-tok--string").TextContent.Should().Be("\"src/Order.cs\"");
-        context.JSInterop.Setup<bool>("MoClipboard.copyText", code).SetResult(true);
+        context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", code).SetResult(true);
         await cut.Find(".mo-markdown-code-block button").ClickAsync(new MouseEventArgs());
-        context.JSInterop.VerifyInvoke("MoClipboard.copyText").Arguments.Should().Equal(code);
+        context.JSInterop.VerifyInvoke("copyText").Arguments.Should().Equal(code);
         var mermaid = cut.FindComponents<MoMarkdownMermaidBlock>().Should().ContainSingle().Which;
         mermaid.Instance.Definition.ReplaceLineEndings("\n").Trim().Should().Be("graph TD\nA-->B");
         cut.WaitForAssertion(() => controller.Definition.Should().Be(mermaid.Instance.Definition));
@@ -219,7 +214,7 @@ public sealed class MoMarkdownCodeTests
         cut.FindComponents<MoMarkdownMermaidBlock>().Should().BeEmpty();
         cut.FindComponents<MoMarkdownCodeBlock>().Should().ContainSingle().Which.Instance.Language.Should().Be("mermaid");
         cut.Find("pre code").TextContent.Should().Be("graph TD\nA-->B");
-        cut.FindComponents<MoCopyButton>().Should().BeEmpty();
+        cut.FindComponents<MoMarkdownCopyButton>().Should().BeEmpty();
     }
 
     [Fact]
@@ -233,11 +228,11 @@ public sealed class MoMarkdownCodeTests
 
         cut.Find("figcaption").TextContent.Should().Contain("cs").And.Contain("Copy code");
         cut.FindComponent<MoMarkdownCodeBlock>().Instance.Text.Should().Be(code);
-        var copy = cut.FindComponents<MoCopyButton>().Should().ContainSingle().Which;
-        copy.Instance.Value.Should().Be(code);
-        context.JSInterop.Setup<bool>("MoClipboard.copyText", code).SetResult(true);
+        var copy = cut.FindComponents<MoMarkdownCopyButton>().Should().ContainSingle().Which;
+        copy.Instance.Text.Should().Be(code);
+        context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", code).SetResult(true);
         await cut.Find("figcaption button").ClickAsync(new MouseEventArgs());
-        context.JSInterop.VerifyInvoke("MoClipboard.copyText").Arguments.Should().Equal(code);
+        context.JSInterop.VerifyInvoke("copyText").Arguments.Should().Equal(code);
     }
 
     [Theory]
@@ -335,22 +330,22 @@ public sealed class MoMarkdownCodeTests
     public async Task StandardAndExtendedBlocks_ShouldPreserveTheirContentAndSemantics()
     {
         await using var context = CreateContext();
-        var props = new MoMarkdownProps { Heading = { OverrideTypo = _ => Typo.h4 }, Body = { OverrideTypo = Typo.body2 } };
+        var props = new MoMarkdownProps { Heading = { OverrideTypo = _ => MoMarkdownTypography.Heading4 }, Body = { OverrideTypo = MoMarkdownTypography.Small } };
         var styling = new MoMarkdownStyling { Table = { IsStriped = false, IsBordered = true, Dense = true, CellMinWidth = 80, Elevation = 0 } };
         var cut = context.Render<MoMarkdown>(parameters => parameters
             .Add(item => item.Value, "## Heading\n\n3. **First**\n   - `Order.Id`\n\n> **Quoted**\n\n| Left | Right |\n| :--- | ---: |\n| A | B |\n\n---\n\n- [x] Done\n\n~~Old~~ H~2~O X^2^ ++New++ ==Mark==")
             .Add(item => item.Props, props).Add(item => item.Styling, styling));
 
-        cut.Find("h2").ClassList.Should().Contain("mud-typography-h4");
+        cut.Find("h2").GetAttribute("data-mo-typography").Should().Be(nameof(MoMarkdownTypography.Heading4));
         cut.Find("ol").GetAttribute("start").Should().Be("3");
         cut.Find("ol > li > p > strong").TextContent.Should().Be("First");
         cut.Find("ol ul > li > p > code").TextContent.Should().Be("Order.Id");
-        cut.Find("blockquote p").ClassList.Should().Contain("mud-typography-body2");
+        cut.Find("blockquote p").GetAttribute("data-mo-typography").Should().Be(nameof(MoMarkdownTypography.Small));
         cut.Find("blockquote strong").TextContent.Should().Be("Quoted");
         cut.Find("thead th").GetAttribute("style").Should().Contain("text-align: left").And.Contain("min-width: 80px");
         cut.FindAll("tbody td")[1].GetAttribute("style").Should().Contain("text-align: right");
-        cut.FindComponent<MudSimpleTable>().Instance.Dense.Should().BeTrue();
-        cut.FindComponents<MudDivider>().Should().ContainSingle();
+        cut.Find("table").HasAttribute("data-dense").Should().BeTrue();
+        cut.FindAll("hr").Should().ContainSingle();
         var checkbox = cut.Find("input[type=checkbox]");
         checkbox.HasAttribute("disabled").Should().BeTrue();
         checkbox.HasAttribute("checked").Should().BeTrue();
@@ -419,15 +414,15 @@ public sealed class MoMarkdownCodeTests
     public async Task RefusedClipboardWrite_ShouldReportFailureAndAllowRetry()
     {
         await using var context = CreateContext();
-        var clipboard = context.JSInterop.Setup<bool>("MoClipboard.copyText", "Order.Id").SetResult(false);
+        var clipboard = context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", "Order.Id").SetResult(false);
         var cut = context.Render<MoMarkdownInlineCode>(parameters => parameters.Add(item => item.Text, "Order.Id"));
 
         await cut.Find("button").ClickAsync(new MouseEventArgs());
-        cut.Find("[role=status]").TextContent.Should().Be("Markdown:CopyFailed");
+        cut.Find("[role=status]").TextContent.Should().Be(MarkdownText.Get("CopyFailed"));
 
         clipboard.SetResult(true);
         await cut.Find("button").ClickAsync(new MouseEventArgs());
-        cut.Find("[role=status]").TextContent.Should().Be("Markdown:Copied");
+        cut.Find("[role=status]").TextContent.Should().Be(MarkdownText.Get("Copied"));
     }
 
     [Theory]
@@ -436,13 +431,13 @@ public sealed class MoMarkdownCodeTests
     public async Task ClipboardErrorOrTimeout_ShouldReportFailure(bool timeout)
     {
         await using var context = CreateContext();
-        context.JSInterop.Setup<bool>("MoClipboard.copyText", "Order.Id")
+        context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", "Order.Id")
             .SetException<Exception>(timeout ? new TaskCanceledException() : new JSException("Clipboard unavailable"));
         var cut = context.Render<MoMarkdownInlineCode>(parameters => parameters.Add(item => item.Text, "Order.Id"));
 
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
-        cut.Find("[role=status]").TextContent.Should().Be("Markdown:CopyFailed");
+        cut.Find("[role=status]").TextContent.Should().Be(MarkdownText.Get("CopyFailed"));
     }
 
     [Theory]
@@ -451,10 +446,10 @@ public sealed class MoMarkdownCodeTests
     public async Task LateClipboardCompletion_ShouldNotUpdateChangedOrDisposedContent(bool dispose)
     {
         await using var context = CreateContext();
-        var clipboard = context.JSInterop.Setup<bool>("MoClipboard.copyText", "Order.Id");
+        var clipboard = context.JSInterop.SetupModule(CLIPBOARD_MODULE).Setup<bool>("copyText", "Order.Id");
         var cut = context.Render<MoMarkdownInlineCode>(parameters => parameters.Add(item => item.Text, "Order.Id"));
         var copying = cut.Find("button").ClickAsync(new MouseEventArgs());
-        cut.WaitForAssertion(() => context.JSInterop.VerifyInvoke("MoClipboard.copyText"));
+        cut.WaitForAssertion(() => context.JSInterop.VerifyInvoke("copyText"));
 
         if (dispose) await cut.InvokeAsync(cut.Instance.Dispose);
         else cut.Render(parameters => parameters.Add(item => item.Text, "Order.Total"));
@@ -468,11 +463,7 @@ public sealed class MoMarkdownCodeTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
-        context.Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         context.Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
-        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIOption())));
-        context.Services.AddSingleton<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
         return context;
     }
 
@@ -485,7 +476,7 @@ public sealed class MoMarkdownCodeTests
             return ValueTask.FromResult<object?>(controller);
         });
         context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
-            "./_content/Monica.UI/js/mo-markdown-mermaid.js", module));
+            "./_content/Monica.UI.Content/js/mo-markdown-mermaid.js", module));
         return controller;
     }
 

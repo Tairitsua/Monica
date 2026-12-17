@@ -1,5 +1,5 @@
 using Monica.DataChannel.Models;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.DataChannel.UI.UIDataChannel.Abstractions;
 
@@ -9,14 +9,14 @@ namespace Monica.DataChannel.UI.UIDataChannel.Abstractions;
 public interface IDataChannelMiddlewareRowAction
 {
     /// <summary>
-    /// Gets the MudBlazor icon rendered for the action.
+    /// Gets the SVG path rendered by MoIcon, usually supplied by MoIcons.
     /// </summary>
     string Icon { get; }
 
     /// <summary>
-    /// Gets the semantic color rendered for the action.
+    /// Gets the semantic palette role of the action.
     /// </summary>
-    Color Color { get; }
+    MoVisualRole Role { get; }
 
     /// <summary>
     /// Gets the localized tooltip and accessible label for the action.

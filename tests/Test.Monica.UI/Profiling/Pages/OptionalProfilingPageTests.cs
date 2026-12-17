@@ -5,7 +5,7 @@ using Microsoft.Extensions.Localization;
 using Monica.Profiling.UI.Localization;
 using Monica.Profiling.UI.Pages;
 using Monica.Testing.Localization;
-using MudBlazor.Services;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.Profiling.Pages;
@@ -28,8 +28,10 @@ public sealed class OptionalProfilingPageTests
     private static BunitContext CreateContext()
     {
         var context = new BunitContext();
-        context.Services.AddMudServices();
-        context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        context.Services.AddScoped<MoNotifications>();
+        context.Services.AddSingleton<global::Monica.Core.IMonicaApplicationOptions>(
+            new global::Monica.Core.MonicaApplicationOptions { AppId = "profiling-test" });
+        context.Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         context.Services.AddSingleton<IStringLocalizer<MemoryAnalysisResource>,

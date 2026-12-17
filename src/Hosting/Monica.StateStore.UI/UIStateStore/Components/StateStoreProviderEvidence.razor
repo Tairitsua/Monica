@@ -3,7 +3,6 @@
 @using Monica.StateStore.Abstractions
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.UI.Support
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<StateStoreResource> L
@@ -18,7 +17,7 @@
             <ChildContent>
                 <MoContentState Compact="true"><MoIcon Icon="@MoIcons.SearchOff" Size="20px" />
                     <p>@L["Evidence:UnknownProviderBody"]</p><code class="mo-vl-mono evidence-id">@Identity</code>
-                    <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="DismissRequested">@L["Evidence:Close"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="DismissRequested">@L["Evidence:Close"]</button>
                 </MoContentState>
             </ChildContent>
         </MoSideSheet>
@@ -47,7 +46,7 @@
                 </div>
             </TitleContent>
             <TabPanels>
-                <MudTabPanel Text="@L["Evidence:OverviewTab"]">
+                <MoTab Label="@L["Evidence:OverviewTab"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         @if (Inventory.HasOverlap(provider))
                         {
@@ -115,8 +114,8 @@
                             <p>@L["Evidence:Sheet:SerializationBody"]</p>
                         </MoSemanticCallout>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Evidence:CapabilitiesTab"]">
+                </MoTab>
+                <MoTab Label="@L["Evidence:CapabilitiesTab"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         <section class="ss-sheet-sec">
                             <h3>@L["Evidence:Sheet:BrowserCapabilities"]</h3>
@@ -138,17 +137,16 @@
                             </ul>
                         </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Evidence:OptionsCol"]">
+                </MoTab>
+                <MoTab Label="@L["Evidence:OptionsCol"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         <StateStoreProviderOptions Provider="provider" />
                     </div>
-                </MudTabPanel>
+                </MoTab>
             </TabPanels>
             <FooterContent>
-                <MudButton Href="@StateStoreUi.Browser(provider.UniqueId)" Variant="Variant.Filled" Color="Color.Primary" Class="mo-vl-button"
-                           Ripple="false" StartIcon="@MoIcons.Code">@L["Evidence:BrowseKeys"]</MudButton>
-                <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="DismissRequested">@L["Evidence:Close"]</MudButton>
+                <a href="@StateStoreUi.Browser(provider.UniqueId)" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Code" />@L["Evidence:BrowseKeys"]</a>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="DismissRequested">@L["Evidence:Close"]</button>
             </FooterContent>
         </MoSideSheet>
     }

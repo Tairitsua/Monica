@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +8,7 @@ using Monica.JobScheduler.UI.Pages;
 using Monica.JobScheduler.UI.UIJobScheduler.Components;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.Modules;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 using static Monica.Modules.JobSchedulerPermissions;
@@ -77,7 +78,7 @@ public sealed class JobSchedulerPermissionTests
         context.Permissions.RequireTargets = true;
         context.Permissions.Allow = Demo;
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
-        var table = new TableState { PageSize = 20 };
+        var table = new SchedulerPage(1, 20);
         await state.LoadTableAsync(table, Xunit.TestContext.Current.CancellationToken);
         state.SelectAllRecurring(true);
         Assert.Empty(state.SelectedJobIds);
@@ -107,9 +108,9 @@ public sealed class JobSchedulerPermissionTests
             JobArgs = """{"report":"private-arguments"}"""
         }, Xunit.TestContext.Current.CancellationToken);
         var target = new JobAuthorizationResource(JobSchedulerUiTestContext.SCOPE, execution.Template.OwnerKey, execution.Template.JobKey);
-        await context.Services.GetRequiredService<IDialogService>().ShowAsync<ExecutionDetailDialog>("Execution",
-            new DialogParameters<ExecutionDetailDialog> { { dialog => dialog.InstanceId, execution.InstanceId } });
-        var provider = context.DialogProvider;
+        context.Services.GetRequiredService<MoDialogs>().Open<ExecutionDetailDialog>("Execution",
+            new Dictionary<string, object?> { [nameof(ExecutionDetailDialog.InstanceId)] = execution.InstanceId });
+        var provider = context.DialogOutlet;
 
         void AssertInspector(bool sensitive, bool cancel) => provider.WaitForAssertion(() =>
         {

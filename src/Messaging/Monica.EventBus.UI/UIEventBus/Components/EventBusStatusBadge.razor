@@ -1,6 +1,7 @@
 <span class="eventbus-status" data-tone="@Tone">@ChildContent</span>
 
 @code {
-    [Parameter] public Color Tone { get; set; } = Color.Default;
+    /// <summary>Visual role for the subscription status. Defaults to a neutral indicator.</summary>
+    [Parameter] public MoVisualRole Tone { get; set; } = MoVisualRole.Neutral;
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

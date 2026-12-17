@@ -3,12 +3,14 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="delete-confirmation" role="alert">
-    <MoIcon Icon="@MoIcons.Delete" Style="color:var(--mud-palette-error)" Size="2.25rem" />
+    <MoIcon Icon="@MoIcons.Delete" Style="color:var(--mo-color-error)" Size="2.25rem" />
     <h3>@L["Session:Archive:DeleteTitle", Count]</h3>
     <p>@L["Session:Archive:DeleteWarning"]</p>
     <div class="confirmation-actions">
-        <MudButton Class="mo-vl-button" Ripple="false" @ref="_cancelButton" Variant="Variant.Text" Disabled="@Working" OnClick="@OnCancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Error" Disabled="@Disabled" OnClick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</MudButton>
+        <button type="button" class="mo-button" data-variant="text"
+                disabled="@Working" @onclick="@OnCancel" @ref="_cancelButton">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="error" data-variant="filled"
+                disabled="@Disabled" @onclick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</button>
     </div>
 </div>
 
@@ -18,11 +20,11 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback OnConfirm { get; set; }
-    private MudButton? _cancelButton;
+    private ElementReference _cancelButton;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // This owner renders inside the dialog portal, after the safe action is present in the DOM.
-        if (firstRender && _cancelButton is { } button) await button.FocusAsync();
+        if (firstRender) await _cancelButton.FocusAsync();
     }
 }

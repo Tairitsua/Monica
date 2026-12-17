@@ -7,17 +7,20 @@
     <div class="ce-workspace">
         <section class="ce-draft">
             <p class="ce-label">@L["Workspace:CronEditor:Expression"]</p>
-            <MudTextField T="string" Value="@Draft.EffectiveExpression" ValueChanged="SetExpressionAsync" Immediate="true" AutoFocus="true" MaxLength="@JobDeclaration.CRON_EXPRESSION_MAX_LENGTH" Variant="Variant.Outlined" Error="@(!IsDraftValid)" Disabled="@Disabled" Class="ce-expression-field" aria-label="@L["Workspace:CronEditor:Expression"]" autocomplete="off" spellcheck="false" />
+            <input type="text" class="mo-input ce-expression-field" data-policy-edit="input" data-policy-field="expression"
+                   @bind:get="Draft.EffectiveExpression" @bind:set="SetExpressionAsync" @bind:event="oninput"
+                   maxlength="@JobDeclaration.CRON_EXPRESSION_MAX_LENGTH" aria-invalid="@(IsDraftValid ? "false" : "true")"
+                   disabled="@Disabled" aria-label="@L["Workspace:CronEditor:Expression"]" autofocus autocomplete="off" spellcheck="false" />
             <div class="ce-validation @(!IsDraftValid ? "is-error" : null)" aria-live="polite"><MoIcon Icon="@(IsDraftValid ? MoIcons.Success : MoIcons.Error)" Size="13px"/>@(IsDraftValid ? L["Workspace:CronEditor:Valid"] : ValidationError)</div>
             <div class="ce-format" role="group" aria-label="@L["Policy:Schedule:Format"]">
-                <button type="button" disabled="@Disabled" aria-pressed="@((Draft.Mode == CronExpressionMode.FiveFields).ToString().ToLowerInvariant())" @onclick="@(() => ChangeModeAsync(CronExpressionMode.FiveFields))">@L["Workspace:CronEditor:Five"]</button>
-                <button type="button" disabled="@Disabled" aria-pressed="@((Draft.Mode == CronExpressionMode.SixFieldsWithSeconds).ToString().ToLowerInvariant())" @onclick="@(() => ChangeModeAsync(CronExpressionMode.SixFieldsWithSeconds))">@L["Workspace:CronEditor:Six"]</button>
+                <button type="button" data-policy-edit="click" disabled="@Disabled" aria-pressed="@((Draft.Mode == CronExpressionMode.FiveFields).ToString().ToLowerInvariant())" @onclick="@(() => ChangeModeAsync(CronExpressionMode.FiveFields))">@L["Workspace:CronEditor:Five"]</button>
+                <button type="button" data-policy-edit="click" disabled="@Disabled" aria-pressed="@((Draft.Mode == CronExpressionMode.SixFieldsWithSeconds).ToString().ToLowerInvariant())" @onclick="@(() => ChangeModeAsync(CronExpressionMode.SixFieldsWithSeconds))">@L["Workspace:CronEditor:Six"]</button>
             </div>
             @if (_conversionFailure is not null) { <p class="ce-error" role="alert">@_conversionFailure</p> }
             <div class="ce-fields">@foreach (var field in Draft.Evaluation.Fields) { <div><span>@FieldLabel(field.Kind)</span><b>@field.Value</b></div> }</div>
             <p class="ce-hint">@L["Workspace:CronEditor:Syntax"]</p>
-            <div class="ce-presets"><h3>@L["Workspace:CronEditor:Presets"]</h3><div>@for(var i=0;i<CompactPresets.Length;i++) { var index=i;var expression=PresetExpression(index);<button type="button" disabled="@Disabled" aria-pressed="@((Draft.EffectiveExpression == expression).ToString().ToLowerInvariant())" @onclick="@(() => SetExpressionAsync(expression))">@L[$"Workspace:CronEditor:PresetNames:{index}"]</button> }</div></div>
-            <div class="ce-inherit"><MudButton Variant="Variant.Text" StartIcon="@MoIcons.Restore" Disabled="@(Disabled || Draft.OverrideExpression is null)" OnClick="ResetExpressionAsync">@L["Workspace:RestoreCron"]</MudButton><p>@L[Draft.OverrideExpression is null ? "Workspace:CronEditor:InheritedHint" : "Workspace:CronEditor:OverrideHint"]</p></div>
+            <div class="ce-presets"><h3>@L["Workspace:CronEditor:Presets"]</h3><div>@for(var i=0;i<CompactPresets.Length;i++) { var index=i;var expression=PresetExpression(index);<button type="button" data-policy-edit="click" disabled="@Disabled" aria-pressed="@((Draft.EffectiveExpression == expression).ToString().ToLowerInvariant())" @onclick="@(() => SetExpressionAsync(expression))">@L[$"Workspace:CronEditor:PresetNames:{index}"]</button> }</div></div>
+            <div class="ce-inherit"><button type="button" class="mo-button" data-variant="text" data-policy-edit="click" disabled="@(Disabled || Draft.OverrideExpression is null)" @onclick="ResetExpressionAsync"><MoIcon Icon="@MoIcons.Restore" />@L["Workspace:RestoreCron"]</button><p>@L[Draft.OverrideExpression is null ? "Workspace:CronEditor:InheritedHint" : "Workspace:CronEditor:OverrideHint"]</p></div>
             <fieldset class="ce-boundaries"><legend>@L["Architecture:BoundaryTitle"]</legend><p>@L["Architecture:BoundaryHelp"]</p>
                 <OperationalPolicyBoundaryEditor Compact="true" Label="@L["Policy:Schedule:StartBoundary"]" DeclaredUtc="@Draft.DeclaredStartTimeUtc" Draft="@Draft.StartBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="StartBoundaryChangedAsync" />
                 <OperationalPolicyBoundaryEditor Compact="true" Label="@L["Policy:Schedule:EndBoundary"]" DeclaredUtc="@Draft.DeclaredEndTimeUtc" Draft="@Draft.EndBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="EndBoundaryChangedAsync" />
@@ -34,7 +37,7 @@
             <div class="ce-current-next"><span>@L["Policy:Schedule:AuthoritativeNext"]</span><b>@FormatScheduleTime(Draft.AuthoritativeNextOccurrenceUtc)</b></div>
         </section>
     </div>
-    @if (!IsPresent || IsPaused) { <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Text">@L[IsPresent ? "Workspace:CronEditor:Paused" : "Workspace:CronEditor:Absent"]</MudAlert> }
+    @if (!IsPresent || IsPaused) { <div class="mo-alert" role="status" data-tone="warning">@L[IsPresent ? "Workspace:CronEditor:Paused" : "Workspace:CronEditor:Absent"]</div> }
     <p class="ce-note"><MoIcon Icon="@MoIcons.Info" Size="15px"/>@L["Workspace:CronEditor:Note"]</p>
 </div>
 
@@ -45,26 +48,16 @@ else
     <div class="schedule-editor__cadence" data-valid="@IsDraftValid.ToString().ToLowerInvariant()">
         <div class="schedule-editor__cadence-heading">
             <div>
-                <MudText Typo="Typo.subtitle1" HtmlTag="h4">@L["Policy:Schedule:CronTitle"]</MudText>
-                <MudText Typo="Typo.body2">
-                    @L["Policy:Schedule:CronDescription"]
-                </MudText>
+                <h4>@L["Policy:Schedule:CronTitle"]</h4>
+                <p>@L["Policy:Schedule:CronDescription"]</p>
             </div>
-            <MudSelect T="CronExpressionMode"
-                       Value="@Draft.Mode"
-                       ValueChanged="ChangeModeAsync"
-                       Label="@L["Policy:Schedule:Format"]"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense"
-                       Disabled="@Disabled"
-                       Class="schedule-editor__format" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                <MudSelectItem T="CronExpressionMode" Value="CronExpressionMode.FiveFields">
-                    @L["Policy:Schedule:FiveFields"]
-                </MudSelectItem>
-                <MudSelectItem T="CronExpressionMode" Value="CronExpressionMode.SixFieldsWithSeconds">
-                    @L["Policy:Schedule:SixFields"]
-                </MudSelectItem>
-            </MudSelect>
+            <label class="mo-field schedule-editor__format">
+                @L["Policy:Schedule:Format"]
+                <select class="mo-input mo-select" @bind:get="Draft.Mode" @bind:set="ChangeModeAsync" disabled="@Disabled">
+                    <option value="@CronExpressionMode.FiveFields">@L["Policy:Schedule:FiveFields"]</option>
+                    <option value="@CronExpressionMode.SixFieldsWithSeconds">@L["Policy:Schedule:SixFields"]</option>
+                </select>
+            </label>
         </div>
 
         <div class="schedule-editor__provenance schedule-editor__provenance--cron">
@@ -75,27 +68,19 @@ else
             <div class="schedule-editor__column schedule-editor__column--operator">
                 <div class="schedule-editor__column-heading">
                     <span>@L["Policy:Provenance:Override"]</span>
-                    <MudIconButton Icon="@MoIcons.Restore"
-                                   Size="Size.Small"
-                                   Disabled="@(Disabled || Draft.OverrideExpression is null)"
-                                   OnClick="ResetExpressionAsync"
-                                   aria-label="@L["Policy:Actions:ResetField"]" />
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            disabled="@(Disabled || Draft.OverrideExpression is null)"
+                            @onclick="ResetExpressionAsync" aria-label="@L["Policy:Actions:ResetField"]">
+                        <MoIcon Icon="@MoIcons.Restore" />
+                    </button>
                 </div>
-                <MudTextField T="string"
-                              Value="@Draft.OverrideExpression"
-                              ValueChanged="SetExpressionAsync"
-                              Label="@L["Policy:Schedule:CronExpression"]"
-                              Placeholder="@Draft.DeclaredExpression"
-                              HelperText="@L["Policy:Schedule:CronInputHelp"]"
-                              MaxLength="@JobDeclaration.CRON_EXPRESSION_MAX_LENGTH"
-                              Immediate="true"
-                              Error="@(!IsDraftValid)"
-                              ErrorText="@ValidationError"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Disabled="@Disabled"
-                               Class="schedule-editor__expression-input"
-                               aria-label="@L["Policy:Schedule:CronExpression"]" />
+                <label class="mo-field schedule-editor__expression-input">
+                    @L["Policy:Schedule:CronExpression"]
+                    <input type="text" class="mo-input" @bind:get="Draft.OverrideExpression" @bind:set="SetExpressionAsync"
+                           @bind:event="oninput" maxlength="@JobDeclaration.CRON_EXPRESSION_MAX_LENGTH"
+                           placeholder="@Draft.DeclaredExpression" disabled="@Disabled" aria-invalid="@(IsDraftValid ? "false" : "true")" />
+                    <small>@L["Policy:Schedule:CronInputHelp"]</small>
+                </label>
             </div>
             <div class="schedule-editor__column">
                 <span>@L["Policy:Provenance:Effective"]</span>
@@ -105,12 +90,12 @@ else
 
         @if (_conversionFailure is not null)
         {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+            <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />
                 @_conversionFailure
-            </MudAlert>
+            </div>
         }
 
-        <div class="schedule-editor__parsed-fields" aria-label="@L["Policy:Schedule:ParsedFields"]">
+        <div class="schedule-editor__parsed-fields" role="group" aria-label="@L["Policy:Schedule:ParsedFields"]">
             @foreach (var field in Draft.Evaluation.Fields)
             {
                 <div>
@@ -120,10 +105,8 @@ else
             }
         </div>
 
-        <MudAlert Severity="@(IsDraftValid ? Severity.Success : Severity.Error)"
-                  Variant="Variant.Outlined"
-                  Dense="true"
-                  Icon="@(IsDraftValid ? MoIcons.Success : MoIcons.Error)">
+        <div class="mo-alert" role="status" data-tone="@(IsDraftValid ? "success" : "error")">
+            <MoIcon Icon="@(IsDraftValid ? MoIcons.Success : MoIcons.Error)" />
             @if (!IsDraftValid)
             {
                 @ValidationError
@@ -132,15 +115,15 @@ else
             {
                 @(Description ?? L["Policy:Schedule:DescriptionUnavailable"])
             }
-        </MudAlert>
+        </div>
     </div>
 
     <div class="schedule-editor__timezone">
-        <MoIcon Icon="@MoIcons.Lock" Size="1.5rem" Style="color:var(--mud-palette-info);" />
+        <MoIcon Icon="@MoIcons.Lock" Size="1.5rem" Style="color:var(--mo-color-info);" />
         <div>
-            <MudText Typo="Typo.caption">@L["Policy:Schedule:ConfiguredTimeZone"]</MudText>
+            <small>@L["Policy:Schedule:ConfiguredTimeZone"]</small>
             <code>@Draft.TimeZoneId</code>
-            <MudText Typo="Typo.caption">@L["Policy:Schedule:TimeZoneLockedHelp"]</MudText>
+            <small>@L["Policy:Schedule:TimeZoneLockedHelp"]</small>
         </div>
     </div>
 
@@ -159,22 +142,19 @@ else
                                          Changed="EndBoundaryChangedAsync" />
     </div>
 
-    <MudExpansionPanels Elevation="0" Outlined="true" Dense="true" Class="schedule-editor__builders">
-        <MudExpansionPanel Text="@L["Policy:Schedule:SimpleSettings:Title"]" Icon="@MoIcons.ChevronDown">
+    <div class="schedule-editor__builders">
+        <details>
+            <summary>@L["Policy:Schedule:SimpleSettings:Title"]</summary>
             <div class="schedule-editor__simple-settings">
-                <MudSelect T="CronSimpleScheduleMode"
-                           @bind-Value="@_simpleSettings.Mode"
-                           Label="@L["Policy:Schedule:SimpleSettings:Mode"]"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Disabled="@Disabled" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                    @foreach (var mode in Enum.GetValues<CronSimpleScheduleMode>())
-                    {
-                        <MudSelectItem T="CronSimpleScheduleMode" Value="@mode">
-                            @L[$"Policy:Schedule:SimpleSettings:Modes:{mode}"]
-                        </MudSelectItem>
-                    }
-                </MudSelect>
+                <label class="mo-field">
+                    @L["Policy:Schedule:SimpleSettings:Mode"]
+                    <select class="mo-input mo-select" @bind="_simpleSettings.Mode" disabled="@Disabled">
+                        @foreach (var mode in Enum.GetValues<CronSimpleScheduleMode>())
+                        {
+                            <option value="@mode">@L[$"Policy:Schedule:SimpleSettings:Modes:{mode}"]</option>
+                        }
+                    </select>
+                </label>
 
                 @if (_simpleSettings.Mode != CronSimpleScheduleMode.Custom
                     && (Draft.Mode == CronExpressionMode.SixFieldsWithSeconds
@@ -185,38 +165,62 @@ else
                     <div class="schedule-editor__simple-fields">
                         @if (Draft.Mode == CronExpressionMode.SixFieldsWithSeconds)
                         {
-                            <MudNumericField T="int" @bind-Value="@_simpleSettings.Second"
-                                             Label="@L["Policy:Schedule:Fields:Second"]" Min="0" Max="59"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled"
-                                             aria-label="@L["Policy:Schedule:Fields:Second"]" />
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:Second"]
+                                <select class="mo-input mo-select" aria-label="@L["Policy:Schedule:Fields:Second"]" @bind="_simpleSettings.Second" disabled="@Disabled">
+                                    @for (var value = 0; value <= 59; value++)
+                                    {
+                                        <option value="@value">@value</option>
+                                    }
+                                </select>
+                            </label>
                         }
                         @if (_simpleSettings.Mode is CronSimpleScheduleMode.EveryDay
                             or CronSimpleScheduleMode.EveryWeek
                             or CronSimpleScheduleMode.EveryMonth)
                         {
-                            <MudNumericField T="int" @bind-Value="@_simpleSettings.Hour"
-                                             Label="@L["Policy:Schedule:Fields:Hour"]" Min="0" Max="23"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                            <MudNumericField T="int" @bind-Value="@_simpleSettings.Minute"
-                                             Label="@L["Policy:Schedule:Fields:Minute"]" Min="0" Max="59"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:Hour"]
+                                <select class="mo-input mo-select" @bind="_simpleSettings.Hour" disabled="@Disabled">
+                                    @for (var value = 0; value <= 23; value++)
+                                    {
+                                        <option value="@value">@value</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:Minute"]
+                                <select class="mo-input mo-select" @bind="_simpleSettings.Minute" disabled="@Disabled">
+                                    @for (var value = 0; value <= 59; value++)
+                                    {
+                                        <option value="@value">@value</option>
+                                    }
+                                </select>
+                            </label>
                         }
                         @if (_simpleSettings.Mode == CronSimpleScheduleMode.EveryWeek)
                         {
-                            <MudSelect T="int" @bind-Value="@_simpleSettings.DayOfWeek"
-                                       Label="@L["Policy:Schedule:Fields:DayOfWeek"]"
-                                       Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                                @for (var day = 0; day < 7; day++)
-                                {
-                                    <MudSelectItem T="int" Value="@day">@L[$"Policy:Schedule:Weekdays:{day}"]</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:DayOfWeek"]
+                                <select class="mo-input mo-select" @bind="_simpleSettings.DayOfWeek" disabled="@Disabled">
+                                    @for (var day = 0; day < 7; day++)
+                                    {
+                                        <option value="@day">@L[$"Policy:Schedule:Weekdays:{day}"]</option>
+                                    }
+                                </select>
+                            </label>
                         }
                         @if (_simpleSettings.Mode == CronSimpleScheduleMode.EveryMonth)
                         {
-                            <MudNumericField T="int" @bind-Value="@_simpleSettings.DayOfMonth"
-                                             Label="@L["Policy:Schedule:Fields:DayOfMonth"]" Min="1" Max="31"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:DayOfMonth"]
+                                <select class="mo-input mo-select" @bind="_simpleSettings.DayOfMonth" disabled="@Disabled">
+                                    @for (var value = 1; value <= 31; value++)
+                                    {
+                                        <option value="@value">@value</option>
+                                    }
+                                </select>
+                            </label>
                         }
                     </div>
                 }
@@ -225,40 +229,49 @@ else
                     <div class="schedule-editor__custom-fields">
                         @if (Draft.Mode == CronExpressionMode.SixFieldsWithSeconds)
                         {
-                            <MudTextField T="string" @bind-Value="@_simpleSettings.CustomSecond"
-                                          Label="@L["Policy:Schedule:Fields:Second"]"
-                                          Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
+                            <label class="mo-field">
+                                @L["Policy:Schedule:Fields:Second"]
+                                <input type="text" class="mo-input" @bind="_simpleSettings.CustomSecond" disabled="@Disabled" />
+                            </label>
                         }
-                        <MudTextField T="string" @bind-Value="@_simpleSettings.CustomMinute"
-                                      Label="@L["Policy:Schedule:Fields:Minute"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                        <MudTextField T="string" @bind-Value="@_simpleSettings.CustomHour"
-                                      Label="@L["Policy:Schedule:Fields:Hour"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                        <MudTextField T="string" @bind-Value="@_simpleSettings.CustomDayOfMonth"
-                                      Label="@L["Policy:Schedule:Fields:DayOfMonth"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                        <MudTextField T="string" @bind-Value="@_simpleSettings.CustomMonth"
-                                      Label="@L["Policy:Schedule:Fields:Month"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                        <MudTextField T="string" @bind-Value="@_simpleSettings.CustomDayOfWeek"
-                                      Label="@L["Policy:Schedule:Fields:DayOfWeek"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
+                        <label class="mo-field">
+                            @L["Policy:Schedule:Fields:Minute"]
+                            <input type="text" class="mo-input" @bind="_simpleSettings.CustomMinute" disabled="@Disabled" />
+                        </label>
+                        <label class="mo-field">
+                            @L["Policy:Schedule:Fields:Hour"]
+                            <input type="text" class="mo-input" @bind="_simpleSettings.CustomHour" disabled="@Disabled" />
+                        </label>
+                        <label class="mo-field">
+                            @L["Policy:Schedule:Fields:DayOfMonth"]
+                            <input type="text" class="mo-input" @bind="_simpleSettings.CustomDayOfMonth" disabled="@Disabled" />
+                        </label>
+                        <label class="mo-field">
+                            @L["Policy:Schedule:Fields:Month"]
+                            <input type="text" class="mo-input" @bind="_simpleSettings.CustomMonth" disabled="@Disabled" />
+                        </label>
+                        <label class="mo-field">
+                            @L["Policy:Schedule:Fields:DayOfWeek"]
+                            <input type="text" class="mo-input" @bind="_simpleSettings.CustomDayOfWeek" disabled="@Disabled" />
+                        </label>
                     </div>
                 }
 
                 <span class="schedule-editor__primary-action">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Wand"
-                               OnClick="ApplySimpleSettingsAsync" Disabled="@Disabled">@L["Policy:Schedule:SimpleSettings:Apply"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="filled" data-tone="primary"
+                            @onclick="ApplySimpleSettingsAsync" disabled="@Disabled">
+                        <MoIcon Icon="@MoIcons.Wand" />@L["Policy:Schedule:SimpleSettings:Apply"]
+                    </button>
                 </span>
             </div>
-        </MudExpansionPanel>
+        </details>
 
-        <MudExpansionPanel Text="@L["Policy:Schedule:Syntax:Title"]" Icon="@MoIcons.ChevronDown">
+        <details>
+            <summary>@L["Policy:Schedule:Syntax:Title"]</summary>
             <div class="schedule-editor__syntax">
-                <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true" Icon="@MoIcons.Info">
+                <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />
                     @L["Policy:Schedule:Syntax:RuntimeContract"]
-                </MudAlert>
+                </div>
                 <div class="schedule-editor__syntax-scroll">
                     <table aria-label="@L["Policy:Schedule:Syntax:FieldTable"]">
                         <thead>
@@ -309,8 +322,8 @@ else
                     </div>
                 </div>
             </div>
-        </MudExpansionPanel>
-    </MudExpansionPanels>
+        </details>
+    </div>
 
     <div class="schedule-editor__prospective">
         <div>
@@ -318,7 +331,7 @@ else
             <strong>@FormatScheduleTime(Draft.AuthoritativeNextOccurrenceUtc)</strong>
             <small>@L["Policy:Schedule:AuthoritativeObservedAt", UiTime.Format(Draft.ObservedAtUtc)]</small>
         </div>
-        <MoIcon Icon="@MoIcons.ArrowRight" Size="1.5rem" Style="color:var(--mud-palette-warning);" />
+        <MoIcon Icon="@MoIcons.ArrowRight" Size="1.5rem" Style="color:var(--mo-color-warning);" />
         <div>
             <span>@L["Policy:Schedule:ProposedNext"]</span>
             @if (IsPaused)
@@ -331,10 +344,9 @@ else
             }
         </div>
     </div>
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true"
-              Icon="@MoIcons.History">
+    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.History" />
         @L["Policy:Schedule:ProspectiveWarning"]
-    </MudAlert>
+    </div>
 
     <div class="schedule-editor__preview-scroll">
         <table aria-label="@L["Policy:Schedule:Preview:AriaLabel"]">

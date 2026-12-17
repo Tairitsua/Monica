@@ -89,11 +89,10 @@
             @Heading(L["Dossier:RelatedTitle"], L["Dossier:RelatedDescription"], MoIcons.Link, MoVisualRole.Primary)
             <div class="mo-vl-surface-body">
                 <div class="ma-related-actions">
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Code"
-                               OnClick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))">
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))"><MoIcon Icon="@MoIcons.Code" />
                         @L["Dossier:InspectExact"]
-                    </MudButton>
-                    <MoCopyButton AsCommand CommandVariant="Variant.Text" Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
+                    </button>
+                    <MoCopyButton AsCommand CommandVariant="text" Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
                 </div>
                 @if (_visible.Count > 0)
                 {

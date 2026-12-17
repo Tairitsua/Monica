@@ -3,8 +3,8 @@
 }
 
 .embedding-warning-wrapper ::deep .warning-alert {
-    background-color: var(--mud-palette-warning-lighten);
-    border-left: 4px solid var(--mud-palette-warning);
+    background-color: var(--mo-color-warning-light);
+    border-left: 4px solid var(--mo-color-warning);
 }
 
 .warning-content {
@@ -21,7 +21,7 @@
 
 .warning-title {
     font-weight: 600;
-    color: var(--mud-palette-warning-darken);
+    color: var(--mo-color-warning-strong);
 }
 
 .warning-details {
@@ -31,15 +31,15 @@
     padding-left: 28px;
 }
 
-.warning-details ::deep .mud-typography {
-    color: var(--mud-palette-text-primary);
+.warning-details .mo-text {
+    color: var(--mo-color-text);
 }
 
-.warning-details ::deep .mud-typography code,
-.warning-details ::deep .mud-typography strong {
+.warning-details .mo-text code,
+.warning-details .mo-text strong {
     font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
     font-weight: 600;
-    background-color: var(--mud-palette-action-default-hover);
+    background-color: var(--mo-color-hover);
     padding: 2px 4px;
     border-radius: 2px;
 }

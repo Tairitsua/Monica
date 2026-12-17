@@ -58,17 +58,14 @@
     <div class="eb-toolbar eb-pv-toolbar">
         <div class="fchips" role="group" aria-label="@L["Precision:SubFilterScope"]">
             <MoFilterChip Label="@L["Precision:PvFilterAll"]" Pill="true" Class="mo-vl-chip--instrument"
-                          Role="MoVisualRole.Primary" Count="@providers.Count" Selected="@(scope is null)" SelectedChanged='() => Workbench.EditQuery(("scope", null))' />
+                          Role="MoVisualRole.Primary" Count="@providers.Count" Selected="@(scope is null)" data-mo-query-key="scope" data-mo-replace />
             <MoFilterChip Label="@L["Precision:PvFilterDist"]" Pill="true" Class="mo-vl-chip--instrument"
-                          Role="MoVisualRole.Secondary" Count="@distributed" Selected='@(scope == "Distributed")' SelectedChanged='() => Workbench.EditQuery(("scope", "Distributed"))' />
+                          Role="MoVisualRole.Secondary" Count="@distributed" Selected='@(scope == "Distributed")' data-mo-query-key="scope" value="Distributed" data-mo-replace />
             <MoFilterChip Label="@L["Precision:PvFilterLocal"]" Pill="true" Class="mo-vl-chip--instrument"
-                          Role="MoVisualRole.Info" Count="@(providers.Count - distributed)" Selected='@(scope == "Local")' SelectedChanged='() => Workbench.EditQuery(("scope", "Local"))' />
+                          Role="MoVisualRole.Info" Count="@(providers.Count - distributed)" Selected='@(scope == "Local")' data-mo-query-key="scope" value="Local" data-mo-replace />
         </div>
         <div class="eb-toolbar-end">
-            <label class="eb-search"><MoIcon Class="i" Icon="@MoIcons.Search" Size="15px" />
-                <input type="search" value="@query" placeholder="@L["Precision:PvSearchPh"]" aria-label="@L["Precision:PvSearchPh"]"
-                       @oninput='args => Workbench.EditQuery(("q", args.Value is string { Length: > 0 } value ? value : null))' />
-            </label>
+            <MoQuerySearch Label="@L["Precision:PvSearchPh"]" Query="@query" />
             <span class="eb-shown">@L["Precision:PvShown", filtered.Length, providers.Count]</span>
         </div>
     </div>
@@ -76,7 +73,7 @@
     {
         <MoContentState>
             <MoIcon Icon="@MoIcons.SearchOff" Size="18px" /><h2>@L["Precision:PvEmptySearch"]</h2>
-            <button class="btn btn-outline btn-sm" type="button" @onclick='() => Workbench.EditQuery(("q", null), ("scope", null))'>@L["Precision:PvClearSearch"]</button>
+            <button class="btn btn-outline btn-sm" type="button" data-mo-reset-keys="q scope" data-mo-replace>@L["Precision:PvClearSearch"]</button>
         </MoContentState>
     }
     else
@@ -85,7 +82,7 @@
             @foreach (var group in filtered.GroupBy(provider => provider.ServiceKey is not null).OrderBy(group => group.Key))
             {
                 <div class="eb-pv-group">
-                    <header class="eb-pv-group-head"><h3>@L[group.Key ? "Precision:PvGroupKeyed" : "Precision:PvGroupDefault"]</h3><span class="count">@group.Count()</span></header>
+                    <header class="eb-pv-group-head"><h2>@L[group.Key ? "Precision:PvGroupKeyed" : "Precision:PvGroupDefault"]</h2><span class="count">@group.Count()</span></header>
                     <div class="eb-pv-rows">
                         @foreach (var provider in group)
                         {

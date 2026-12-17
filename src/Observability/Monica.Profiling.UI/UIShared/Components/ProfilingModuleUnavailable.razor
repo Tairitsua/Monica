@@ -6,9 +6,9 @@
         <MoIcon Icon="@Icon" Size="1.5rem" />
     </span>
     <div class="profiling-module-unavailable__copy">
-        <MudText Typo="Typo.overline" Class="profiling-module-unavailable__eyebrow">@Eyebrow</MudText>
-        <MudText Typo="Typo.h5" id="@HeadingId">@Title</MudText>
-        <MudText Typo="Typo.body1" Color="Color.Secondary">@Description</MudText>
+        <span class="profiling-module-unavailable__eyebrow">@Eyebrow</span>
+        <h2 id="@HeadingId">@Title</h2>
+        <p>@Description</p>
         @if (RegistrationHint is not null)
         {
             <code>@RegistrationHint</code>

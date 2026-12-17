@@ -1,0 +1,32 @@
+:root[data-theme^="zen-ink-"] {
+    --mo-scrollbar-radius: 1px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 80%, transparent);
+    --mo-nav-menu-border-radius: 2px;
+    --mo-appbar-backdrop-filter: blur(8px);
+    --mo-button-border-radius: 2px;
+    --mo-input-border-radius: 2px;
+    --mo-card-border-radius: 2px;
+    --mo-dialog-border-radius: 2px;
+    --mo-chip-border-radius: 2px;
+    background: var(--mo-zen-bg);
+}
+
+:root[data-theme="zen-ink-light"] {
+    --mo-zen-bg: #ffffff;
+    --mo-zen-surface: #fdfdfd;
+    --mo-zen-border: rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme="zen-ink-dark"] {
+    --mo-zen-bg: #121212;
+    --mo-zen-surface: #1c1c1c;
+    --mo-zen-border: rgba(255, 255, 255, 0.12);
+}
+
+:where(:root[data-theme^="zen-ink-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-zen-surface);
+    border-color: var(--mo-zen-border);
+    box-shadow: none;
+}

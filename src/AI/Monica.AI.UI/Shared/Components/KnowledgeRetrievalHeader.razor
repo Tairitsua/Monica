@@ -38,9 +38,10 @@
             <span class="kr-header-captured"><small>@K("captured")</small><time datetime="@snapshot.CapturedAt.ToString("O")">@Time.FormatTime(snapshot.CapturedAt)</time></span>
         }
         @if (Collection is not null) { @Actions }
-        <MudButton Variant="@(Actions is null || Collection is not null ? Variant.Filled : Variant.Outlined)"
-                   Color="@(Actions is null || Collection is not null ? Color.Primary : Color.Default)" Size="Size.Small" StartIcon="@MoIcons.Refresh"
-                   Disabled="@Busy" OnClick="@Refresh">@K("refresh")</MudButton>
+        <button type="button" class="mo-button"
+                data-tone="@(Actions is null || Collection is not null ? "primary" : "default")"
+                data-variant="@(Actions is null || Collection is not null ? "filled" : "outlined")" data-size="small"
+                disabled="@Busy" @onclick="@Refresh"><MoIcon Icon="@MoIcons.Refresh" />@K("refresh")</button>
         @if (Collection is null) { @Actions }
     </Actions>
 </MoPageMasthead>
@@ -48,7 +49,7 @@
     @foreach (var route in Routes.Where(route => _allowed.Contains(route.Url)))
     {
         var count = GetCount(route.Index);
-        <a href="@route.Url" aria-current="@(Collection is null && CurrentRoute == route.Url ? "page" : null)">
+        <a href="@route.Url.TrimStart('/')" aria-current="@(Collection is null && CurrentRoute == route.Url ? "page" : null)">
             <MoIcon Icon="@route.NavIcon" Size="15px" />@K($"nav.{route.Index}")
             @if (count.Value > 0)
             {

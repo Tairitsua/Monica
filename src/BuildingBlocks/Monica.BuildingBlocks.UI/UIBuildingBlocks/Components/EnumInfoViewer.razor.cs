@@ -1,3 +1,4 @@
+using Monica.UI.Shell.Support;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
@@ -10,6 +11,8 @@ using Monica.Core.Results;
 using Monica.BuildingBlocks.UI.Localization;
 using Monica.BuildingBlocks.UI.Pages;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.State;
+using Monica.UI.Hosting;
+using Monica.UI.Primitives;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
 
@@ -23,6 +26,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private MoTimeFormatter Time { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private UIBrowserLifetime BrowserLifetime { get; set; } = default!;
     [Inject] private ILogger<EnumInfoViewer> Logger { get; set; } = default!;
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -31,7 +35,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
     private EnumReferenceQuery _route = EnumReferenceQuery.Empty;
     private Task _refresh = Task.CompletedTask;
     private Task _interop = Task.CompletedTask;
-    private IJSObjectReference? _module;
+    private MoElementModule? _module;
     private ElementReference _root;
     private bool _busy;
     private bool _failed;
@@ -178,7 +182,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        var pagePath = Navigation.ToAbsoluteUri(UIBuildingBlocksEnumsPage.PAGE_URL).AbsolutePath;
+        var pagePath = Navigation.ToAbsoluteUri(UIBuildingBlocksEnumsPage.PAGE_URL.TrimStart('/')).AbsolutePath;
         if (!string.Equals(new Uri(args.Location).AbsolutePath.TrimEnd('/'), pagePath, StringComparison.OrdinalIgnoreCase))
         {
             return;
@@ -250,11 +254,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
         {
             if (_module is null)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{Assets[SCRIPT_PATH]}");
-                if (_disposed)
-                {
-                    return;
-                }
+                _module = new MoElementModule(JS, $"./{Assets[SCRIPT_PATH]}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
                 await _module.InvokeVoidAsync("attachSearchKeys", _root);
             }
 
@@ -268,7 +268,6 @@ public partial class EnumInfoViewer : IAsyncDisposable
                 await _module.InvokeVoidAsync("revealSelection", _root, focus, searchText);
             }
         }
-        catch (JSDisconnectedException) { }
         catch (JSException exception)
         {
             _interopFailed = true;
@@ -288,16 +287,13 @@ public partial class EnumInfoViewer : IAsyncDisposable
         _lifetime.Cancel();
         try
         {
-            await Task.WhenAll(_refresh, _interop);
+            // The render task still observes pending effects. A closing document cannot acknowledge a second wait.
+            if (_module is not null) await _module.DisposeAsync();
+            await _refresh;
         }
         finally
         {
             _lifetime.Dispose();
-            if (_module is not null)
-            {
-                try { await _module.DisposeAsync(); }
-                catch (JSDisconnectedException) { }
-            }
         }
     }
 }

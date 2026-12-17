@@ -6,7 +6,7 @@
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 @inject JobSchedulerFacade Facade
 @inject PermissionViewState Access
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 @inject Monica.UI.Shared.Services.MoTimeFormatter ClockFormatter
@@ -46,15 +46,15 @@
         <div class="pulse-seg" role="group" aria-label="@L["Analytics:Range:Title"]">
             @foreach (var minutes in new[] { 15, 60, 360 })
             {
-                <button type="button" aria-pressed="@((_minutes == minutes).ToString().ToLowerInvariant())" @onclick="@(() => ChangeRangeAsync(minutes))">@L[$"Workspace:Windows:{minutes}"]</button>
+                <button type="button" aria-pressed="@((_minutes == minutes).ToString().ToLowerInvariant())" data-mo-query-key="window" value="@(minutes switch { 15 => "15m", 360 => "6h", _ => "1h" })">@L[$"Workspace:Windows:{minutes}"]</button>
             }
         </div>
     </div>
     <dl class="scheduler-pulse__facts">
-        <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><small>@L["Workspace:DecidedReliability",Reliability]</small></div>
-        <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><small>@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</small></div>
-        <div data-tone="warning"><dt><i></i>@L["ExecutionStates:Skipped"]</dt><dd>@Count(JobExecutionState.Skipped).ToString("N0")</dd><small>@L["Workspace:SkipFact"]</small></div>
-        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@StateCounts.GetValueOrDefault(JobExecutionState.Running)</dd><small>@L["Workspace:LiveFact",StateCounts.GetValueOrDefault(JobExecutionState.Queued),Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</small></div>
+        <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:DecidedReliability",Reliability]</dd></div>
+        <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</dd></div>
+        <div data-tone="warning"><dt><i></i>@L["ExecutionStates:Skipped"]</dt><dd>@Count(JobExecutionState.Skipped).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:SkipFact"]</dd></div>
+        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@StateCounts.GetValueOrDefault(JobExecutionState.Running)</dd><dd class="scheduler-pulse__note">@L["Workspace:LiveFact",StateCounts.GetValueOrDefault(JobExecutionState.Queued),Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</dd></div>
     </dl>
     <div class="scheduler-pulse__instrument">
         <header>
@@ -64,10 +64,10 @@
                     <button type="button" aria-pressed="@((!_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=false)">@L["Workspace:ByStanding"]</button>
                     <button type="button" aria-pressed="@((_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=true)">@L["Workspace:ByOwner"]</button>
                 </div>
-                <label><span class="visually-hidden">@L["Workspace:PulseSearch"]</span><MoIcon Icon="@MoIcons.Search" Size="15px"/><input type="search" placeholder="@L["Workspace:PulseSearch"]" value="@_filter" @oninput="ChangeSearchAsync" /></label>
+                <MoQuerySearch Label="@L["Workspace:PulseSearch"]" Query="@Search" />
             </div>
         </header>
-        @if (_error is not null) { <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">@_error</MudAlert> }
+        @if (_error is not null) { <div class="mo-alert" role="status" data-tone="warning">@_error</div> }
         @if (_sample?.IsTruncated == true) { <p class="scheduler-pulse__limit">@L["Workspace:SampleTruncated"]</p> }
         <div class="scheduler-pulse__legend">
             @foreach (var state in new[] { JobExecutionState.Succeeded, JobExecutionState.Failed, JobExecutionState.Skipped, JobExecutionState.Running })
@@ -78,7 +78,7 @@
             <span class="pulse-timezone">@TimePresentation.FormatTimestamp(_acceptedAt)</span>
             <span class="pulse-projected"><i aria-hidden="true"></i>@L["Workspace:ProjectedAxis"]</span>
         </div>
-        <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@_loading">
+        <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@(_loading ? "true" : "false")">
             <div class="scheduler-pulse__axis">
                 <span title="@ClockFormatter.TimeZone.DisplayName">@AxisZone</span>
                 <div>
@@ -241,12 +241,8 @@
     [Parameter, EditorRequired] public IReadOnlyDictionary<JobExecutionState, int> StateCounts { get; set; } = new Dictionary<JobExecutionState, int>();
     /// <summary>Gets the route-held window size in minutes.</summary>
     [Parameter] public int WindowMinutes { get; set; } = 60;
-    /// <summary>Gets the callback persisting the selected range in the route.</summary>
-    [Parameter] public EventCallback<int> WindowChanged { get; set; }
     /// <summary>Gets the route-held name, key or owner search.</summary>
     [Parameter] public string? Search { get; set; }
-    /// <summary>Gets the callback persisting the search without adding a history entry for every keystroke.</summary>
-    [Parameter] public EventCallback<string> SearchChanged { get; set; }
     /// <summary>Gets the explicit refresh generation, independently of automatic overview captures.</summary>
     [Parameter] public int RefreshVersion { get; set; }
     [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
@@ -263,22 +259,20 @@
     private JobExecutionSummary? _hovered;
     private JobExecutionAnalyticsSnapshot? _analytics;
     private readonly Dictionary<string, bool> _expanded = new();
-    private string _filter = string.Empty;
     private string? _error;
     private DateTimeOffset _requestedAt, _acceptedAt;
     private long? _lastLoadTimestamp;
     private int _requestedRefreshVersion;
     private DateTimeOffset Start => _acceptedAt.AddMinutes(-_acceptedMinutes);
     private DateTimeOffset End => _acceptedAt.AddMinutes(_acceptedMinutes switch { 15 => 5, 360 => 60, 1440 => 240, _ => 15 });
-    private IEnumerable<SchedulerJobEvidence> FilteredJobs => _jobs.Where(job => string.IsNullOrEmpty(_filter)
-        || job.Definition.EffectiveConfiguration.JobName.Contains(_filter, StringComparison.CurrentCultureIgnoreCase)
-        || job.Definition.OwnerKey.Contains(_filter, StringComparison.OrdinalIgnoreCase)
-        || job.Definition.Declaration.JobKey.Contains(_filter, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<SchedulerJobEvidence> FilteredJobs => _jobs.Where(job => string.IsNullOrEmpty(Search)
+        || job.Definition.EffectiveConfiguration.JobName.Contains(Search, StringComparison.CurrentCultureIgnoreCase)
+        || job.Definition.OwnerKey.Contains(Search, StringComparison.OrdinalIgnoreCase)
+        || job.Definition.Declaration.JobKey.Contains(Search, StringComparison.OrdinalIgnoreCase));
 
-    protected override void OnInitialized() => _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), LoadAsync);
+    protected override void OnInitialized() => _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), LoadAsync);
     protected override Task OnParametersSetAsync()
     {
-        _filter = Search ?? string.Empty;
         var minutes = WindowMinutes is 15 or 60 or 360 or 1440 ? WindowMinutes : 60;
         var explicitRefresh = _requestedRefreshVersion != RefreshVersion;
         var rangeChanged = _minutes != minutes;
@@ -291,9 +285,6 @@
                 || TimeProvider.GetElapsedTime(started) < UiOptions.Value.PulseRefreshInterval)) return Task.CompletedTask;
         return LoadAsync();
     }
-    private Task ChangeRangeAsync(int minutes) => WindowChanged.HasDelegate ? WindowChanged.InvokeAsync(minutes) : ChangeLocalRangeAsync(minutes);
-    private Task ChangeLocalRangeAsync(int minutes) { _minutes = minutes; return LoadAsync(); }
-    private Task ChangeSearchAsync(ChangeEventArgs args) { _filter = args.Value?.ToString() ?? string.Empty; return SearchChanged.InvokeAsync(_filter); }
     private async Task LoadAsync()
     {
         if (_lifetime.IsRetired) return;
@@ -450,7 +441,7 @@
     private bool Expanded(string key) => _expanded.GetValueOrDefault($"{_byOwner}:{key}", _byOwner || key is "attention" or "unknown" or "inactive");
     private void Toggle(string key) => _expanded[$"{_byOwner}:{key}"] = !Expanded(key);
     private string GroupLabel(string key) => _byOwner ? key : L[$"Workspace:PulseGroups:{key}"];
-    private string JobUrl(JobDefinition job) => JobSchedulerUiUrls.JobDefinition(job.Id, Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery);
+    private string JobUrl(JobDefinition job) => JobSchedulerUiUrls.JobDefinition(job.Id, Navigation);
     private RenderFragment AttentionFinding(SchedulerJobEvidence job) =>
         @<MoRichFinding Template="@L["Workspace:JobAttentionFinding"].Value" Values="@([JobMark(job), ReasonText(job)])" />;
     private RenderFragment JobMark(SchedulerJobEvidence job) =>

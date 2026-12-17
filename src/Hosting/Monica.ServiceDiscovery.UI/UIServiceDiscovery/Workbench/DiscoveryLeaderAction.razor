@@ -4,79 +4,127 @@
 @implements IAsyncDisposable
 @using Monica.Core.Results
 @using Monica.ServiceDiscovery.Facades
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject ServiceDiscoveryFacade Facade
 
 <MoAuthorize Permission="@ServiceDiscoveryPermissions.Manage" Context="access">
-    <button type="button" class="btn btn-soft role-@(Release ? "warning" : "error")" disabled="@(Disabled || _pending is not null || _completed is not null)"
-            title="@DisabledReason" @onclick="RequestAsync">
-        <MoIcon Icon="@(Release ? MoIcons.Power : MoIcons.Delete)" Size="15px" />@T(Release ? "hostRelease" : "sheetForceDelete")
-    </button>
-    @if (DisabledReason is not null && Disabled)
+    @if (Release)
     {
-        <span class="sv-sheet-hint">@DisabledReason</span>
+        @Command
     }
-    @if (_completed is not null)
+    else
     {
-        <span class="sv-sheet-hint" role="status">@_completed</span>
+        <section class="sv-sheet-danger">
+            <div class="sv-sheet-danger-copy">
+                <h4>@T("sheetForceDelete")</h4>
+                <p>@T("confirmForceBody", AppId)</p>
+            </div>
+            <div class="sv-sheet-danger-act">
+                @Command
+                @if (Disabled && DisabledReason is not null)
+                {
+                    <span class="sv-sheet-hint">@DisabledReason</span>
+                }
+                @if (_completed is not null)
+                {
+                    <span class="sv-sheet-hint" role="status">@_completed</span>
+                }
+            </div>
+        </section>
     }
 </MoAuthorize>
 
 @code {
+    /// <summary>Application whose leader record would be revoked.</summary>
     [Parameter, EditorRequired] public string AppId { get; set; } = "";
+
+    /// <summary>Local instance named in a resignation request.</summary>
     [Parameter] public string? InstanceId { get; set; }
+
+    /// <summary>Request local resignation instead of revoking an application leader record.</summary>
     [Parameter] public bool Release { get; set; }
+
+    /// <summary>Localized explanation when a command is unavailable.</summary>
     [Parameter] public string? DisabledReason { get; set; }
+
+    /// <summary>Disables the command and cancels any open confirmation.</summary>
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Refreshes the owning workspace after the authorized command succeeds.</summary>
     [Parameter] public EventCallback OnSuccess { get; set; }
+
+    private (string AppId, string? InstanceId, bool Release) _target;
     private Task? _pending;
-    private IDialogReference? _confirmation;
+    private MoDialogSession? _confirmation;
     private string? _completed;
     private bool _disposed;
 
-    private Task RequestAsync() => _disposed || Disabled || _pending is not null ? Task.CompletedTask : _pending = RequestCoreAsync();
+    // Keep the opener focusable until the modal has captured it for restoration.
+    private RenderFragment Command => @<button type="button" class="mo-button" data-variant="outlined"
+            data-tone="@(Release ? "warning" : "error")" disabled="@(Disabled || _completed is not null)"
+            aria-disabled="@(_pending is not null ? "true" : null)" title="@DisabledReason" @onclick="RequestAsync">
+        <MoIcon Icon="@(Release ? MoIcons.Power : MoIcons.Delete)" Size="15px" />@T(Release ? "hostRelease" : "sheetForceDelete")
+    </button>;
+
+    protected override void OnParametersSet()
+    {
+        var target = (AppId, InstanceId, Release);
+        if (Disabled || target != _target) _confirmation?.Cancel();
+        if (target != _target) _completed = null;
+        _target = target;
+    }
+
+    private Task RequestAsync()
+    {
+        if (_disposed || Disabled || _pending is not null || _completed is not null) return Task.CompletedTask;
+        return _pending = RequestCoreAsync();
+    }
 
     private async Task RequestCoreAsync()
     {
+        var target = _target;
         try
         {
-            var appId = AppId;
-            var parameters = new DialogParameters<DiscoveryLeaderConfirmation>
+            _confirmation = Dialogs.Open<DiscoveryLeaderConfirmation>(
+                T(Release ? "confirmReleaseTitle" : "confirmForceTitle"),
+                new Dictionary<string, object?>
+                {
+                    [nameof(DiscoveryLeaderConfirmation.Message)] = Release ? T("confirmReleaseBody", InstanceId ?? AppId) : T("confirmForceBody", AppId),
+                    [nameof(DiscoveryLeaderConfirmation.Warning)] = T(Release ? "confirmReleaseWarn" : "confirmForceWarn"),
+                    [nameof(DiscoveryLeaderConfirmation.CancelText)] = T("cancel"),
+                    [nameof(DiscoveryLeaderConfirmation.ConfirmText)] = T(Release ? "confirmReleaseAction" : "confirmForceAction")
+                });
+            var answer = await _confirmation.Completion;
+            if (!answer.Accepted || _disposed || Disabled || target != _target) return;
+
+            var result = target.Release
+                ? await Facade.ReleaseLeaderAsync()
+                : await Facade.ForceDeleteLeaderAsync(target.AppId);
+            if (_disposed || target != _target) return;
+            if (!result.IsSuccess())
             {
-                { dialog => dialog.Message, Release ? T("confirmReleaseBody", InstanceId ?? appId) : T("confirmForceBody", appId) },
-                { dialog => dialog.Warning, T(Release ? "confirmReleaseWarn" : "confirmForceWarn") },
-                { dialog => dialog.CancelText, T("cancel") },
-                { dialog => dialog.ConfirmText, T(Release ? "confirmReleaseAction" : "confirmForceAction") }
-            };
-            var dialog = await DialogService.ShowAsync<DiscoveryLeaderConfirmation>(T(Release ? "confirmReleaseTitle" : "confirmForceTitle"),
-                parameters, new DialogOptions { CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small });
-            if (_disposed)
-            {
-                dialog.Close(DialogResult.Cancel());
+                Notifications.Publish(T(target.Release ? "hostReleaseFailed" : "sheetDeleteFailed"), MoNoticeKind.Error);
                 return;
             }
-            _confirmation = dialog;
-            var answer = await dialog.Result;
-            if (_disposed || Disabled || AppId != appId || answer is not { Canceled: false }) return;
-            var result = Release ? await Facade.ReleaseLeaderAsync() : await Facade.ForceDeleteLeaderAsync(appId);
-            if (_disposed) return;
-            if (result.IsSuccess())
-            {
-                var copy = T(Release ? "hostReleaseDone" : "sheetDeleteDone");
-                if (!Release) _completed = copy;
-                Snackbar.Add(copy, Severity.Success);
-                await OnSuccess.InvokeAsync();
-            }
-            else Snackbar.Add(T(Release ? "hostReleaseFailed" : "sheetDeleteFailed"), Severity.Error);
+
+            var copy = T(target.Release ? "hostReleaseDone" : "sheetDeleteDone");
+            if (!target.Release) _completed = copy;
+            Notifications.Publish(copy, MoNoticeKind.Success);
+            await OnSuccess.InvokeAsync();
         }
-        finally { _pending = null; _confirmation = null; }
+        finally
+        {
+            _pending = null;
+            _confirmation = null;
+        }
     }
 
+    /// <summary>Dismisses any outstanding request and drains a command that already started.</summary>
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
-        _confirmation?.Close(DialogResult.Cancel());
+        _confirmation?.Cancel();
         if (_pending is not null) await _pending;
     }
 }

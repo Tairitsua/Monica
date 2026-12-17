@@ -1,23 +1,22 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
-@implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
-@inject IJSRuntime JSRuntime
-<div class="context-indicator" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-    <MudMenu @ref="_menu" @bind-Open="_open" AriaLabel="@L["Workbench:Context"]" Dense="true" AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight">
-        <ActivatorContent Context="menu">
-            <span @ref="_activatorContent" class="context-activator @OccupancyRole" @onclick="@(args => menu.ToggleAsync(args))">
-                <span class="mud-sr-only">@L["Workbench:Context"]</span>
-                <span class="context-visual" aria-hidden="true">
-                <MudProgressLinear Value="@Percent" Color="@OccupancyColor" Class="context-ring" />
-                @if (Usage?.OccupancyRatio is { } ratio) { <span>@ratio.ToString("P0")</span> }
-                </span>
-            </span>
-        </ActivatorContent>
-        <ChildContent>
-            <div class="context-details" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                <MudText Typo="Typo.subtitle2">@L["Workbench:Context"]</MudText>
+
+<MoPopover Context="picker">
+    <div @attributes="picker.Root" class="context-indicator">
+        <button @attributes="picker.Trigger" class="context-activator @OccupancyRole" type="button"
+                aria-label="@L["Workbench:Context"]" aria-haspopup="dialog">
+            <progress class="mo-progress context-ring" data-tone="@OccupancyTone" max="100" value="@Percent"
+                      aria-label="@L["Workbench:Context"]"></progress>
+            @if (Usage?.OccupancyRatio is { } ratio)
+            {
+                <span>@ratio.ToString("P0")</span>
+            }
+        </button>
+        <div @attributes="picker.Popup" popover="manual" role="dialog" class="aiw-model-popover" aria-label="@L["Workbench:Context"]">
+            <div class="context-details">
+                <p class="mo-text mo-subtitle2">@L["Workbench:Context"]</p>
                 <dl>
                     <dt>@L["Workbench:ContextCapacity"]</dt><dd>@ChatExecutionPresentation.Tokens(Usage?.ContextWindow)</dd>
                     <dt>@L["Workbench:ContextCapacitySource"]</dt><dd>@CapacitySource</dd>
@@ -25,22 +24,55 @@
                     <dt>@L["Workbench:EstimatedNext"]</dt><dd>@ChatExecutionPresentation.Tokens(Usage?.EstimatedNextInputTokens)</dd>
                     <dt>@L["Workbench:ReservedOutput"]</dt><dd>@ChatExecutionPresentation.Tokens(Usage?.ReservedOutputTokens)</dd>
                 </dl>
-                <MudText Typo="Typo.caption">@L["Workbench:ContextEstimateHelp"]</MudText>
-                @if (Usage?.HasUnestimatedAttachments == true) { <MudText Typo="Typo.caption" Color="Color.Warning">@L["Workbench:AttachmentEstimate"]</MudText> }
-                <MudSwitch T="bool" Value="@AutomaticCompaction" ValueChanged="@AutomaticCompactionChanged" Disabled="@Disabled" Label="@L["Workbench:AutoCompact"]" Color="Color.Primary" />
+                <span class="mo-text mo-caption">@L["Workbench:ContextEstimateHelp"]</span>
+                @if (Usage?.HasUnestimatedAttachments == true) { <span class="mo-text mo-caption" data-tone="warning">@L["Workbench:AttachmentEstimate"]</span> }
+                <label class="mo-check"><input type="checkbox" role="switch" @bind:get="@AutomaticCompaction"
+                        @bind:set="AutomaticCompactionChanged.InvokeAsync"
+                        disabled="@Disabled" /><span>@L["Workbench:AutoCompact"]</span></label>
                 <details class="context-advanced">
                     <summary>@L["Workbench:CompactionSettings"]</summary>
-                    <MudNumericField T="double" @bind-Value="_thresholdPercent" Label="@L["Workbench:CompactionThreshold"]" Min="1" Max="99" Adornment="Adornment.End" AdornmentText="%" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                    <MudNumericField T="int" @bind-Value="_retainedTurns" Label="@L["Workbench:RetainedTurns"]" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                    <MudNumericField ClearIcon="@MoIcons.Close" T="int?" @bind-Value="_outputBudget" Label="@L["Workbench:OutputBudget"]" HelperText="@L["Workbench:OutputBudgetHelp"]" Min="1" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
-                    <MudText Typo="Typo.caption">@L["Workbench:CompactionSettingsHelp"]</MudText>
-                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="SavePreferencesAsync" Disabled="@(Disabled || !PreferencesValid)">@L["Common:Actions:Save"]</MudButton>
+                    <label class="mo-field">
+                        <span>@L["Workbench:CompactionThreshold"] (%)</span>
+                        <input class="mo-input aiw-mono-field" type="text" inputmode="decimal"
+                               @bind="_preferences.ThresholdPercent" @bind:event="oninput" disabled="@Disabled"
+                               aria-invalid="@(!_preferences.Threshold.HasValue ? "true" : null)" />
+                        @if (!_preferences.Threshold.HasValue)
+                        {
+                            <small class="aiw-field-error" role="alert">@L["Common:Validation:Percentage"]</small>
+                        }
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Workbench:RetainedTurns"]</span>
+                        <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
+                               @bind="_preferences.Retained.Text" @bind:event="oninput" disabled="@Disabled"
+                               aria-invalid="@(!_preferences.Retained.IsValid ? "true" : null)" />
+                        @if (!_preferences.Retained.IsValid)
+                        {
+                            <small class="aiw-field-error" role="alert">@L["Common:Validation:IntegerMinimum", 1]</small>
+                        }
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Workbench:OutputBudget"]</span>
+                        <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
+                               @bind="_preferences.Output.Text" @bind:event="oninput" disabled="@Disabled"
+                               aria-invalid="@(!_preferences.OutputFits(Usage?.ContextWindow) ? "true" : null)" />
+                        @if (!_preferences.OutputFits(Usage?.ContextWindow))
+                        {
+                            <small class="aiw-field-error" role="alert">@L["Workbench:InvalidOutputBudget"]</small>
+                        }
+                        <small>@L["Workbench:OutputBudgetHelp"]</small>
+                    </label>
+                    <span class="mo-text mo-caption">@L["Workbench:CompactionSettingsHelp"]</span>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(!CanSave)" @onclick="SavePreferencesAsync">@L["Common:Actions:Save"]</button>
                 </details>
-                <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" FullWidth="true" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize" Disabled="@Disabled" OnClick="@OnCompact">@L["Workbench:CompactNow"]</MudButton>
+                <button type="button" class="mo-button mo-full-width" data-variant="outlined" data-size="small"
+                        disabled="@Disabled" @onclick="@OnCompact"><MoIcon Icon="@MoIcons.Minimize" />@L["Workbench:CompactNow"]</button>
             </div>
-        </ChildContent>
-    </MudMenu>
-</div>
+        </div>
+    </div>
+</MoPopover>
+
 @code {
     [Parameter] public ChatContextUsage? Usage { get; set; }
     [Parameter] public bool AutomaticCompaction { get; set; }
@@ -51,67 +83,25 @@
     [Parameter] public int RetainedTurns { get; set; } = 4;
     [Parameter] public int? OutputBudget { get; set; }
     [Parameter] public EventCallback<(double Threshold, int RetainedTurns, int? OutputBudget)> CompactionPreferencesChanged { get; set; }
-    private double _thresholdPercent = 80, _lastThreshold = double.NaN;
-    private int _retainedTurns = 4, _lastRetained;
-    private int? _outputBudget, _lastOutputBudget;
-    private MudMenu? _menu;
-    private ElementReference _activatorContent;
-    private IJSObjectReference? _focusModule;
-    private bool _open, _closing, _disposed;
-    private Task? _closeTask, _retirement;
 
-    private Task HandleDismissalKeyAsync(KeyboardEventArgs args)
-    {
-        if (args.Key != "Escape" || !_open || _closing || _disposed || _menu is not { } menu) return Task.CompletedTask;
-        _closing = true;
-        return _closeTask = CloseAsync(menu);
-    }
-    private async Task CloseAsync(MudMenu menu)
-    {
-        try
-        {
-            await menu.CloseMenuAsync();
-            if (_disposed) return;
-            if (_focusModule is null)
-            {
-                // Import cannot be canceled without losing a late-created reference. Drain and retire it instead.
-                var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/UIChat/Components/ChatContextIndicator.razor.js");
-                if (_disposed) { await DisposeModuleAsync(module); return; }
-                _focusModule = module;
-            }
-            if (!_disposed) await _focusModule.InvokeVoidAsync("focusNativeActivator", _activatorContent);
-        }
-        catch (JSDisconnectedException) { }
-        finally { _closing = false; }
-    }
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-    private async Task RetireAsync()
-    {
-        _disposed = true;
-        try { if (_closeTask is not null) await _closeTask; }
-        finally
-        {
-            var module = _focusModule;
-            _focusModule = null;
-            if (module is not null) await DisposeModuleAsync(module);
-        }
-    }
-    private static async ValueTask DisposeModuleAsync(IJSObjectReference module)
-    {
-        try { await module.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-    }
-    private string OccupancyRole => Percent >= 90 ? "mo-vl-role--error" : Percent >= 75 ? "mo-vl-role--warning" : "mo-vl-role--info";
+    private readonly CompactionDraft _preferences = new();
+    private (double Threshold, int Retained, int? Output)? _lastPreferences;
+    private bool CanSave => !Disabled && _preferences.IsValid(Usage?.ContextWindow);
 
-    private bool PreferencesValid => double.IsFinite(_thresholdPercent) && _thresholdPercent is > 0 and < 100 && _retainedTurns > 0 && (_outputBudget is null or > 0)
-        && !(_outputBudget is { } output && Usage?.ContextWindow is { } context && output >= context);
     protected override void OnParametersSet()
     {
-        if (_lastThreshold == CompactionThreshold && _lastRetained == RetainedTurns && _lastOutputBudget == OutputBudget) return;
-        _lastThreshold = CompactionThreshold; _lastRetained = RetainedTurns; _lastOutputBudget = OutputBudget;
-        _thresholdPercent = CompactionThreshold * 100; _retainedTurns = RetainedTurns; _outputBudget = OutputBudget;
+        var current = (CompactionThreshold, RetainedTurns, OutputBudget);
+        if (_lastPreferences == current) return;
+        _lastPreferences = current;
+        _preferences.Reset(CompactionThreshold, RetainedTurns, OutputBudget);
     }
-    private Task SavePreferencesAsync() => PreferencesValid ? CompactionPreferencesChanged.InvokeAsync((_thresholdPercent / 100, _retainedTurns, _outputBudget)) : Task.CompletedTask;
+
+    private Task SavePreferencesAsync() => CanSave
+        ? CompactionPreferencesChanged.InvokeAsync((_preferences.Threshold!.Value, _preferences.Retained.Value!.Value, _preferences.Output.Value))
+        : Task.CompletedTask;
+
+    private string OccupancyRole => Percent >= 90 ? "mo-vl-role--error" : Percent >= 75 ? "mo-vl-role--warning" : "mo-vl-role--info";
+
     private double Percent => Math.Clamp((Usage?.OccupancyRatio ?? 0) * 100, 0, 100);
     private string CapacitySource => (Usage?.ContextWindowSource ?? ChatContextCapacitySource.Default) switch
     {
@@ -119,5 +109,5 @@
         ChatContextCapacitySource.Model => L["Workbench:ContextModelSource"],
         _ => L["Workbench:ContextDefaultSource"]
     };
-    private Color OccupancyColor => Usage?.OccupancyRatio switch { >= .9 => Color.Error, >= .75 => Color.Warning, null => Color.Default, _ => Color.Info };
+    private string? OccupancyTone => Usage?.OccupancyRatio switch { >= .9 => "error", >= .75 => "warning", null => null, _ => "info" };
 }

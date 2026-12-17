@@ -5,13 +5,12 @@
 @using Monica.Markdown.Models
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
-           Style="width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="kr-dialog">
     <TitleContent>
         <KnowledgeOverlayHeading Title="@L["KnowledgeBase:DocumentImport:Title"]" Caption="@(AvailableDocuments.FirstOrDefault() is { } source ? L["KnowledgeDialogs:SourceGroup", source.GroupKey].Value : null)"
-                                 Icon="@MoIcons.FolderOpen" Role="MoVisualRole.Info" Close="Cancel" />
+                                 Icon="@MoIcons.FolderOpen" Role="MoVisualRole.Info" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="document-selection-content">
             <div class="selection-header">
                 <label class="source-search">
@@ -20,12 +19,15 @@
                            placeholder="@L["KnowledgeDialogs:FilterSources"]" />
                 </label>
                 <div class="selection-actions">
-                    <MudButton Size="Size.Small" OnClick="SelectAll" Disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)">
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)"
+                            @onclick="SelectAll">
                         @L["RAG:DocumentSelection:SelectAll"]
-                    </MudButton>
-                    <MudButton Size="Size.Small" OnClick="DeselectAll" Disabled="@(SelectedDocuments.Count == 0)">
+                    </button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(SelectedDocuments.Count == 0)" @onclick="DeselectAll">
                         @L["RAG:DocumentSelection:DeselectAll"]
-                    </MudButton>
+                    </button>
                     <span class="selection-count">@L["RAG:DocumentSelection:Selected", SelectedDocuments.Count]</span>
                 </div>
             </div>
@@ -33,8 +35,8 @@
                 @foreach (var doc in FilteredDocuments)
                 {
                     <label class="document-item" @key="doc.RelativePath">
-                        <input type="checkbox" aria-label="@doc.Title" checked="@SelectedDocuments.Contains(doc.RelativePath)"
-                               @onchange="e => ToggleDocument(doc.RelativePath, e.Value is true)" />
+                        <input type="checkbox" aria-label="@doc.Title" @bind:get="@SelectedDocuments.Contains(doc.RelativePath)"
+                               @bind:set="value => ToggleDocument(doc.RelativePath, value)" />
                         <span class="document-info"><strong>@doc.Title</strong><small>@doc.RelativePath</small></span>
                         @if (ExistingDocumentIds.Contains(doc.RelativePath))
                         {
@@ -48,21 +50,22 @@
                 }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
+        @{ var selection = SelectedDocuments.ToArray(); }
         <div class="dialog-actions">
-            <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.FilePlus"
-                       OnClick="Submit" Disabled="@(SelectedDocuments.Count == 0)">
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@(SelectedDocuments.Count == 0)" @onclick="@(() => Submit(selection))"><MoIcon Icon="@MoIcons.FilePlus" />
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
-            </MudButton>
+            </button>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter]
     public List<MarkdownDocument> AvailableDocuments { get; set; } = new();
@@ -78,16 +81,8 @@
 
     private void ToggleDocument(string documentId, bool isChecked)
     {
-        if (isChecked)
-        {
-            if (!SelectedDocuments.Contains(documentId))
-                SelectedDocuments.Add(documentId);
-        }
-        else
-        {
-            SelectedDocuments.Remove(documentId);
-        }
-
+        if (isChecked) SelectedDocuments.Add(documentId);
+        else SelectedDocuments.Remove(documentId);
     }
 
     private void SelectAll()
@@ -102,12 +97,12 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
-    private void Submit()
+    private void Submit(string[] selection)
     {
-        if (SelectedDocuments.Count == 0) return;
-        MudDialog.Close(DialogResult.Ok(SelectedDocuments.ToList()));
+        if (selection.Length == 0 || !SelectedDocuments.SetEquals(selection)) return;
+        Dialog.Accept(selection.ToList());
     }
 }

@@ -65,7 +65,7 @@
                         var pool = Pool(context);
                         var standing = Standing(context);
                         var tabIndex = position++ == 0 ? 0 : -1;
-                        <a class="rp-conduit @(Workbench.Get("inspectContext") == id ? "is-selected" : null)"
+                        <a data-mo-preserve-query="q optQ" class="rp-conduit @(Workbench.Get("inspectContext") == id ? "is-selected" : null)"
                            href="@Workbench.Url(("inspectContext", id), ("tab", null))" data-rp-mark="@position"
                            tabindex="@(_focused is null ? tabIndex : _focused == id ? 0 : -1)" @onfocus="@(() => _focused = id)" @key="id">
                             <span class="rp-conduit-id">

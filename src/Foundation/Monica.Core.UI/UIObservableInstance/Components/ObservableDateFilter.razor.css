@@ -1,5 +1,28 @@
-.oi-date { min-width: 0; display: grid; gap: 4px; color: var(--mud-palette-text-secondary); font-size: 12px; }
-.oi-date > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px; }
-.oi-date ::deep .mud-input-control { margin: 0; }
-.oi-date ::deep .mud-input { font-size: 12px; }
-.oi-date ::deep input { padding: 7px 9px; }
+.oi-date {
+    container: oi-date / inline-size;
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    color: var(--mo-color-text-muted);
+    font-size: 12px;
+}
+
+.oi-date > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+}
+
+.oi-date input {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 4px 6px;
+    font-size: 12px;
+}
+
+@container oi-date (max-width: 318px) {
+    .oi-date > div { grid-template-columns: minmax(0, 1fr) auto; }
+    .oi-date input[type="date"] { grid-column: 1 / -1; }
+}

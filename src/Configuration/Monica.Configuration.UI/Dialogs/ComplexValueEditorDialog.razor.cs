@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.Configuration.Models;
 using Monica.Configuration.Serialization;
 using Monica.Configuration.UI.Models;
@@ -22,7 +22,7 @@ namespace Monica.Configuration.UI.Dialogs;
 /// or establish complete aggregate validity. The dialog owns and drains only its scrolling and local draft.</remarks>
 public partial class ComplexValueEditorDialog : IAsyncDisposable
 {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = null!;
 
     [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
@@ -131,7 +131,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         }
     }
 
-    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
 
     private static string Pressed(bool value) => value ? "true" : "false";
 
@@ -197,6 +196,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
 
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _focusNode = ActiveNode;
         _focusPath = ActiveNode.RelativePath;
         _originalValue = ConfigurationNodes.ReadTarget(DefinitionState, ActiveNode.RelativePath);
@@ -785,7 +785,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private void SwitchToJson()
     {
         if (_operations.IsRetired || _validationErrors.Count > 0) return;
-        MudDialog.Close(DialogResult.Ok(new ConfigurationComplexEditorResult(true, Changes())));
+        Dialog.Accept(new ConfigurationComplexEditorResult(true, Changes()));
     }
 
     private void Apply()
@@ -795,17 +795,19 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(new ConfigurationComplexEditorResult(false, Changes())));
+        Dialog.Accept(new ConfigurationComplexEditorResult(false, Changes()));
     }
 
     private void Cancel()
     {
         if (_operations.IsRetired) return;
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
     /// <summary>Stops late scrolling and joins both admitted work and JavaScript-session retirement.</summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         TaskCompletionSource completion;
         lock (_retirementGate)
@@ -843,11 +845,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
                 Code = ConfigurationValidationIssueCode.InvalidType, Message = error.Message
             }
             : Issues.FirstOrDefault(issue => issue.LogicalPath.Equals(path) || issue.LogicalPaths.Contains(path));
-
-    private static bool ScalarEditorShowsInlineError(ConfigurationNodeDefinition field)
-    {
-        return field.ValueKind == ConfigurationValueKind.TimeSpan;
-    }
 
     private string? OriginalField(LogicalPath path, ConfigurationNodeDefinition node) =>
         ReadScalarDisplayValue(ReadOriginalNode(path), node);

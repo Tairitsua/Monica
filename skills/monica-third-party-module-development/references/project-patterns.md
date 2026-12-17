@@ -68,7 +68,7 @@ All independently published module registration units and `Add*` extensions use 
 
 ## Host-selected UI package
 
-The UI package references the capability package. A terminal workbench used exclusively by hosts may keep its supporting services in its UI package. A headless consumer must be able to restore its runtime and ordinary tests without Monica UI or MudBlazor.
+The UI package references the capability package. A terminal workbench used exclusively by hosts may keep its supporting services in its UI package. A headless consumer must be able to restore its runtime and ordinary tests without the UI packages.
 
 ```text
 <UiPackageId>/
@@ -91,19 +91,19 @@ Rules:
 
 - The UI strategy derives from `MonicaModule<Module{Name}Option>` and implements `IUIModule`.
 - A UI strategy adds `IWebModule` only if it contributes middleware or endpoints, and adds `IWebHostRequiredModule` only when those contributions are essential. UI identity itself does not imply web capability.
-- The UI module declares its required runtime modules, localization, and shell dependencies in `Describe`.
+- The UI module declares its required runtime modules, localization, and `ModuleUIConsole` in `Describe`. The application can enable navigation chrome with `AddUIShell()`. Direct links work without it.
 - Register navigation with the UI module's own localization resource type. Derive its category ID from that UI module's key by removing only the final `.UI`; do not derive it from the package ID when a package contains multiple UI modules.
 - Derive every public UI route from the package family after removing `<Publisher>.Monica.` and a distribution-only final `.UI` segment. Convert the remaining PascalCase segments to readable kebab-case words: `Tairitsua.Monica.GachaPool` owns `/gacha-pool` and subroutes such as `/gacha-pool-history`. The host route namespace is shared, and Monica rejects duplicate normalized routes, so use distinct package families or package-family subroutes for extensions that must coexist. Never claim an unrelated generic route such as `/dashboard`.
 - Pages inject Facades directly. Do not add a UI service wrapper around a Facade.
 - Keep page code thin and move state/orchestration to `UI{Name}/State` or `Support`.
-- Use isolated `.razor.css`, MudBlazor primitives, and Monica/MudBlazor theme tokens.
+- Reference `Monica.UI.Console`, use native HTML and isolated `.razor.css` with `--mo-*` theme tokens, and import `Monica.UI.Icons` for `MoIcons`.
 
-Configure localization and shell contributions intrinsically from the UI module's `Describe` method:
+Contribute localization and Console pages from the UI module’s `Describe` method.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
     static option => option.AddResource<AuditResource>());
-module.Require<ModuleShellUI, ModuleShellUIOption>(
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
 {
     var category = registry.RegisterLocalizedCategory<AuditResource>(
@@ -113,7 +113,7 @@ module.Require<ModuleShellUI, ModuleShellUIOption>(
     registry.RegisterLocalizedPage<UIAuditPage, AuditResource>(
         "/toolkit-audit",
         "Navigation:Title",
-        Icons.Material.Filled.Extension,
+        MoIcons.Puzzle,
         categoryId: category,
         addToNav: true,
         navOrder: 80);

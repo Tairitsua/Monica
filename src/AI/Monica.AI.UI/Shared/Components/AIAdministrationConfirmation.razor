@@ -1,40 +1,42 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="@DensityClass" ContentClass="@DensityClass" ActionsClass="@DensityClass"
-           Style="@($"width:min({(Compact ? "480px" : "100vw")},calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px")">
+<MoDialog FocusSelector="[data-ai-cancel]">
     <TitleContent>
         @if (Compact)
         {
-            <KnowledgeOverlayHeading Title="@Title" Icon="@MoIcons.Warning" Role="MoVisualRole.Error" Close="Cancel" />
+            <KnowledgeOverlayHeading Title="@Title" Icon="@MoIcons.Warning" Role="MoVisualRole.Error" />
         }
         else { <MoDialogHeading Text="@Title" /> }
     </TitleContent>
-    <DialogContent><div class="ai-confirmation-content @(Compact ? "is-compact" : null)"><p>@Description</p></div></DialogContent>
-    <DialogActions>
+    <ChildContent><div class="ai-confirmation-content @(Compact ? "is-compact" : null)"><p>@Description</p></div></ChildContent>
+    <FooterContent>
         <div class="ai-confirmation-buttons @(Compact ? "is-compact" : null)">
-            <MudButton Class="mo-vl-button" Ripple="false" Size="@(Compact ? Size.Small : Size.Medium)" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Class="mo-vl-button" Ripple="false" Size="@(Compact ? Size.Small : Size.Medium)" Variant="Variant.Filled" Color="Color.Error"
-                       OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton>
+            <button type="button" class="mo-button" data-size="@(Compact ? "small" : null)" data-ai-cancel @onclick="Cancel">
+                @L[ConfirmText is null ? "Common:Close" : "Common:Cancel"]
+            </button>
+            @if (ConfirmText is not null)
+            {
+                <button type="button" class="mo-button" data-variant="filled" data-tone="error"
+                        data-size="@(Compact ? "small" : null)" @onclick="() => Dialog.Accept(true)">@ConfirmText</button>
+            }
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Gets or sets the native dialog's localized accessible title.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     /// <summary>Gets or sets the encoded action scope and consequences.</summary>
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
-    /// <summary>Gets or sets the localized affirmative action label.</summary>
-    [Parameter, EditorRequired] public string ConfirmText { get; set; } = string.Empty;
+    /// <summary>Localized affirmative action. Omit it for an informational message.</summary>
+    [Parameter] public string? ConfirmText { get; set; }
 
     /// <summary>Applies compact workbench typography and spacing.</summary>
     [Parameter] public bool Compact { get; set; }
 
-    private string? DensityClass => Compact ? "pa-0" : null;
     private void Cancel() => Dialog.Cancel();
 }

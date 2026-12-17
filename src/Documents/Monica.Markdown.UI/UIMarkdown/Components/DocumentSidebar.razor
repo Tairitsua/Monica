@@ -9,16 +9,17 @@
     </div>
     <div class="sidebar-pane-header">
         <h2 class="sidebar-pane-label">@L["MarkdownViewer:Toolbar:DocumentTree"]</h2>
-        <MudButton Size="Size.Small" Ripple="false" Class="mo-vl-button sidebar-atlas" StartIcon="@MoIcons.Grid" OnClick="OnOpenAtlas">
+        <button type="button" data-size="small" class="mo-button sidebar-atlas" @onclick="OnOpenAtlas">
+            <MoIcon Icon="@MoIcons.Grid" Size="16px" />
             @L["MarkdownViewer:Workbench:Atlas"]
-        </MudButton>
+        </button>
     </div>
 
     <div class="sidebar-tree">
         @if (IsLoading)
         {
             <MoContentState Compact="true" Loading="true">
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                <span class="mo-spinner" aria-hidden="true"></span>
                 <span>@L["MarkdownViewer:Workbench:LoadingTree"]</span>
             </MoContentState>
         }
@@ -26,10 +27,11 @@
         {
             <div class="sidebar-tree-error" role="alert">
                 <strong><MoIcon Icon="@MoIcons.Error" Size="14px" />@L["MarkdownViewer:States:TreeFailed"]</strong>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false"
-                           StartIcon="@MoIcons.Refresh" OnClick="OnRetry">
+                <button type="button" data-size="small" data-variant="outlined" class="mo-button"
+                        @onclick="OnRetry">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
                     @L["MarkdownViewer:Workbench:Retry"]
-                </MudButton>
+                </button>
             </div>
         }
         else if (CurrentGroup is { HasConfigurationError: true })
@@ -44,12 +46,10 @@
     </div>
     <div class="sidebar-footer">
         <span class="footer-value" title="@FooterValue">@FooterValue</span>
-        <MudIconButton Icon="@MoIcons.ChevronLeft"
-                       Size="Size.Small"
-                       OnClick="OnCollapseRequested"
-                       title="@L["MarkdownViewer:Navbar:HideSidebar"]"
-                       aria-label="@L["MarkdownViewer:Navbar:HideSidebar"]"
-                       Class="mo-vl-icon-button" data-markdown-close-pane="true" />
+        <button type="button" class="mo-icon-button" data-size="small" @onclick="OnCollapseRequested"
+                title="@L["MarkdownViewer:Navbar:HideSidebar"]" aria-label="@L["MarkdownViewer:Navbar:HideSidebar"]" data-markdown-close-pane="true">
+            <MoIcon Icon="@MoIcons.ChevronLeft" Size="16px" />
+        </button>
     </div>
 </div>
 

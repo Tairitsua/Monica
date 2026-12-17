@@ -13,6 +13,7 @@ using Monica.Markdown.UI.Pages;
 using Monica.Modules;
 using Monica.ServiceDiscovery.UI.Pages;
 using Monica.Core.UI.Pages;
+using Monica.UI.Hosting;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
@@ -23,10 +24,39 @@ namespace Test.Monica.UI.Shell.Support;
 
 public sealed class PageRegistryTests
 {
+    private static PageRegistry CreateConsoleRegistry()
+    {
+        var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
+        return registry;
+    }
+
+    [Fact]
+    public void ProductPages_DoNotRequireConsoleCategories()
+    {
+        var registry = new PageRegistry();
+        registry.AddHostPageAssembly(typeof(TestPage).Assembly);
+        registry.Seal();
+
+        Assert.Empty(registry.GetNavigationCategories());
+        Assert.Equal(UISurface.Product, registry.GetSurface(typeof(TestPage)));
+        Assert.Null(registry.GetSurface(typeof(ErrorPage)));
+    }
+
+    [Fact]
+    public void Seal_WhenPageWouldHaveTwoDocuments_ReportsTheConflictingComponent()
+    {
+        var registry = new PageRegistry();
+        registry.RegisterPage<TestPage>("admin", "Admin");
+        registry.AddHostPageAssembly(typeof(TestPage).Assembly);
+        var error = Assert.Throws<InvalidOperationException>(registry.Seal);
+        Assert.Contains(nameof(TestPage), error.Message);
+    }
+
     [Fact]
     public void RegisterLocalizedPage_WhenModuleOwnsResources_ShouldResolveThroughCurrentHostCatalog()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "Tairitsua.Monica.GachaPool",
             "Navigation:Category",
@@ -72,7 +102,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterPage_WhenDescriptionsAreLiteral_ShouldResolveWithoutRequestingResources()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterCategory(
             "package.diagnostics", "Diagnostics", description: "Inspect package runtime behavior.");
         registry.RegisterPage<TestPage>(
@@ -92,7 +122,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterPage_WhenDescriptionsAreOmitted_ShouldPublishNoDescription()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterCategory("package.extra", "Extra");
         registry.RegisterPage<TestPage>("package/extra", "Extra", categoryId: categoryId, addToNav: true);
         registry.Seal();
@@ -113,7 +143,7 @@ public sealed class PageRegistryTests
     [InlineData(" ")]
     public void Register_WhenOptionalDescriptionIsBlank_ShouldRejectStartupContribution(string blank)
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var literalCategory = () => registry.RegisterCategory("package.literal", "Literal", description: blank);
         var localizedCategory = () => registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "package.localized", "Navigation:Category", descriptionKey: blank);
@@ -130,7 +160,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterLocalizedPage_WithAccessPolicy_ShouldPublishOnePolicyIdentityForPageAndNavigation()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
             "protected",
             "Navigation:Title",
@@ -148,7 +178,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterPage_WhenRequiredPermissionIsInvalid_ShouldRejectStartupRegistration()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
 
         var act = () => registry.RegisterPage<TestPage>(
             "invalid-policy",
@@ -162,7 +192,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterLocalizedCategory_WhenDefinitionMatches_ShouldBeIdempotentAcrossCasing()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
 
         var first = registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "Tairitsua.Monica.GachaPool",
@@ -181,7 +211,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterLocalizedCategory_WhenDefinitionConflicts_ShouldRejectCollision()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "Tairitsua.Monica.GachaPool",
             "Navigation:Category",
@@ -199,7 +229,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterCategory_WhenDescriptionChanges_ShouldRejectConflictingMetadata()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterCategory("package.literal", "Literal", description: "First purpose.");
         registry.RegisterCategory("PACKAGE.LITERAL", "Literal", description: "First purpose.").Should().Be(categoryId);
         registry.RegisterLocalizedCategory<ThirdPartyResource>(
@@ -217,7 +247,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void GetNavItems_WhenPageReferencesUnknownCategory_ShouldFailBeforeRouting()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
             "gacha-pool",
             "Navigation:Title",
@@ -233,7 +263,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterCategory_WhenParentIsRegisteredLater_ShouldPublishParentAndIcon()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var parentId = NavigationCategoryId.Create("package.parent");
         var childId = registry.RegisterCategory("package.child", "Child", parentId: parentId, icon: "child-icon");
         registry.RegisterCategory(parentId.Value, "Parent");
@@ -247,7 +277,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void Seal_WhenCategoryReferencesMissingParent_ShouldRejectHierarchy()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterCategory("package.child", "Child", parentId: NavigationCategoryId.Create("package.missing"));
 
         var act = registry.Seal;
@@ -261,7 +291,7 @@ public sealed class PageRegistryTests
     [InlineData(false)]
     public void Seal_WhenCategoryHierarchyContainsCycle_ShouldRejectHierarchy(bool selfReference)
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var firstId = NavigationCategoryId.Create("package.first");
         var secondId = NavigationCategoryId.Create("package.second");
         registry.RegisterCategory(firstId.Value, "First", parentId: selfReference ? firstId : secondId);
@@ -279,7 +309,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterCategory_WhenParentOrIconConflicts_ShouldRejectCollision()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterCategory("package.child", "Child", icon: "first-icon");
 
         var changedIcon = () => registry.RegisterCategory("package.child", "Child", icon: "second-icon");
@@ -293,7 +323,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void Build_WhenOnlyNestedDestinationIsAuthorized_ShouldRetainAncestorsAndPruneEmptyBranches()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         var rootId = registry.RegisterCategory(
             "package.root", "Root", order: 20, icon: "root-icon", description: "Explore package capabilities.");
         var branchId = registry.RegisterLocalizedCategory<ThirdPartyResource>(
@@ -331,7 +361,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterPage_WhenRegistryIsSealed_ShouldRejectLateMutation()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterPage<TestPage>("first", "First page");
         registry.Seal();
 
@@ -346,19 +376,21 @@ public sealed class PageRegistryTests
     [InlineData(true)]
     public void IsComponentEnabled_WhenModuleAssemblyIsDiscovered_ShouldAdmitOnlyRegisteredTypes(bool addToNav)
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterPage<TestPage>("first", "First page", addToNav: addToNav);
         registry.Seal();
 
         Assert.Equal(typeof(TestPage).Assembly, Assert.Single(registry.GetAdditionalAssemblies()));
         registry.IsComponentEnabled(typeof(TestPage)).Should().BeTrue();
         registry.IsComponentEnabled(typeof(SecondTestPage)).Should().BeFalse();
+        Assert.Equal(UISurface.Console, registry.GetSurface(typeof(TestPage)));
+        Assert.Null(registry.GetSurface(typeof(SecondTestPage)));
     }
 
     [Fact]
     public void IsComponentEnabled_WhenHostAssemblyIsExplicitlyAdded_ShouldAdmitProductPagesWithoutRegistration()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.AddHostPageAssembly(typeof(TestPage).Assembly);
         registry.Seal();
 
@@ -370,7 +402,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void IsComponentEnabled_WhenShellHasNoRegisteredPages_ShouldAdmitOnlySystemPages()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.AddHostPageAssembly(typeof(ErrorPage).Assembly);
         registry.Seal();
 
@@ -384,7 +416,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void GetNavigationCategories_ShouldUseExplicitCultureIndependentOrder()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "Tairitsua.Monica.GachaPool",
             "Navigation:Category",
@@ -410,7 +442,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void BuiltInCategories_ShouldNestCapabilitiesUnderStableRootIdentities()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.Seal();
         var categories = registry.GetNavigationCategories().ToDictionary(static category => category.Id);
 
@@ -426,7 +458,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void ResolveText_WhenResourceDoesNotContainKey_ShouldUseRegisteredFallback()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
             "gacha-pool",
             "Navigation:Title",
@@ -444,7 +476,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void RegisterPage_WhenAnotherComponentOwnsTheRoute_ShouldRejectCollision()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterPage<TestPage>("/shared", "First page");
 
         var act = () => registry.RegisterPage<SecondTestPage>("SHARED", "Second page");
@@ -456,7 +488,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void ContributorContract_ShouldBeWriteOnlyAndCannotSealComposition()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         INavigationRegistryBuilder contributor = registry;
         IPageCatalog catalog = registry;
 
@@ -476,7 +508,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void GetNavItems_WhenOrdersMatch_ShouldUseRouteAsDeterministicTieBreaker()
     {
-        var registry = new PageRegistry();
+        var registry = CreateConsoleRegistry();
         registry.RegisterPage<SecondTestPage>("zeta", "Zeta", addToNav: true, navOrder: 30);
         registry.RegisterPage<TestPage>("alpha", "Alpha", addToNav: true, navOrder: 30);
         registry.Seal();
@@ -507,12 +539,12 @@ public sealed class PageRegistryTests
     [Fact]
     public void ConfigureNavigation_WhenModulesRegisterPages_ShouldDeriveDistinctModuleFocusScopesPerOwner()
     {
-        var shellOptions = new ModuleShellUIOption();
-        FirstModuleContributor.Register(shellOptions, captureTag: "captured");
-        SecondModuleContributor.Register(shellOptions);
+        var consoleOptions = new ModuleUIConsoleOption();
+        FirstModuleContributor.Register(consoleOptions, captureTag: "captured");
+        SecondModuleContributor.Register(consoleOptions);
 
-        var registry = new PageRegistry();
-        shellOptions.ApplyNavigation(registry);
+        var registry = CreateConsoleRegistry();
+        consoleOptions.ApplyNavigation(registry);
         registry.Seal();
 
         var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
@@ -527,12 +559,12 @@ public sealed class PageRegistryTests
     [Fact]
     public void ConfigureNavigation_WhenExplicitFocusScopeIsProvided_ShouldShareAcrossCompanionModulesAndAllowPageOverride()
     {
-        var shellOptions = new ModuleShellUIOption();
-        FirstModuleContributor.RegisterShared(shellOptions, " /shared.workbench/ ");
-        SecondModuleContributor.RegisterShared(shellOptions, "shared.workbench");
+        var consoleOptions = new ModuleUIConsoleOption();
+        FirstModuleContributor.RegisterShared(consoleOptions, " /shared.workbench/ ");
+        SecondModuleContributor.RegisterShared(consoleOptions, "shared.workbench");
 
-        var registry = new PageRegistry();
-        shellOptions.ApplyNavigation(registry);
+        var registry = CreateConsoleRegistry();
+        consoleOptions.ApplyNavigation(registry);
         registry.Seal();
 
         var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
@@ -549,8 +581,8 @@ public sealed class PageRegistryTests
     [InlineData(" /// ")]
     public void Register_WhenExplicitFocusScopeIsBlankOrSlashesOnly_ShouldRejectStartupContribution(string invalidScope)
     {
-        var registry = new PageRegistry();
-        var options = new ModuleShellUIOption();
+        var registry = CreateConsoleRegistry();
+        var options = new ModuleUIConsoleOption();
 
         var literalPage = () => registry.RegisterPage<TestPage>("literal", "Literal", focusScope: invalidScope);
         var localizedPage = () => registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
@@ -619,14 +651,14 @@ public sealed class PageRegistryTests
 
     private sealed class FirstModuleContributor
     {
-        public static void Register(ModuleShellUIOption options, string captureTag)
+        public static void Register(ModuleUIConsoleOption options, string captureTag)
         {
             options.ConfigureNavigation(RegisterStatic);
             options.ConfigureNavigation(registry =>
                 registry.RegisterPage<ThirdTestPage>("mod-a/captured", captureTag));
         }
 
-        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
             {
@@ -654,7 +686,7 @@ public sealed class PageRegistryTests
 
     private sealed class SecondModuleContributor
     {
-        public static void Register(ModuleShellUIOption options)
+        public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<SecondTestPage>(
@@ -664,7 +696,7 @@ public sealed class PageRegistryTests
                     addToNav: true));
         }
 
-        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<SecondTestPage>("shared/companion", "Companion"),

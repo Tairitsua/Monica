@@ -12,6 +12,7 @@ public partial class ConfigurationSourcesPage
 {
     /// <summary>Gets the runtime configuration sources route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.SOURCES_ROUTE;
+    private static readonly int[] InventoryPageSizes = [10, 25, 50];
     private readonly ConfigurationOperationLifetime _operations = new();
     private ConfigurationSourcesPageState? _state;
     [SupplyParameterFromQuery(Name = "file")] private string? FileKey { get; set; }
@@ -201,10 +202,6 @@ public partial class ConfigurationSourcesPage
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", next), replace: true);
         if (_ladder.TryGetValue(next, out var element)) await element.FocusAsync();
     }
-
-    private void SelectFilter(string filter) => SetQuery(nameof(Filter), filter == "All" ? null : filter);
-    private void SetQuery(string name, string? value) => Navigation.NavigateTo(
-        Navigation.GetUriWithQueryParameter(name == nameof(Search) ? "q" : "filter", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
 
     private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => _sourceInventories.Where(inventory =>
         (Filter switch { "Writable" => inventory.Source.IsWritable, "Managed" => inventory.Source.IsManagedByMonica,

@@ -1,15 +1,18 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Monica.UI.Hosting;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Core.UI.UIModuleSystem.Support;
 
 /// <summary>
 /// Owns one dependency graph's JavaScript module and browser handle, including serialized render and teardown races.
 /// </summary>
-internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) : IAsyncDisposable
+internal sealed class ModuleDependencyGraphInteropSession(
+    IJSRuntime jsRuntime,
+    string modulePath,
+    UIBrowserLifetime browser) : IAsyncDisposable
 {
-    internal const string GRAPH_MODULE_PATH = "./_content/Monica.Core.UI/js/module-dependency-graph.js";
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly object _disposeSync = new();
@@ -47,7 +50,8 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
 
             if (_module is null)
             {
-                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", GRAPH_MODULE_PATH);
+                using var call = browser.StartCall();
+                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, call.Token, modulePath);
                 if (_disposed)
                 {
                     await DisposeReferenceAsync(importedModule);
@@ -59,8 +63,10 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
 
             if (_handle is null)
             {
+                using var call = browser.StartCall();
                 var createdHandle = await _module.InvokeAsync<IJSObjectReference>(
                     "createGraph",
+                    call.Token,
                     element,
                     model,
                     callbackReference);
@@ -74,15 +80,16 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
             }
             else
             {
-                await _handle.InvokeVoidAsync("update", model);
+                using var call = browser.StartCall();
+                await _handle.InvokeVoidAsync("update", call.Token, model);
             }
 
             _renderIdentity = renderIdentity;
             return ModuleDependencyGraphRenderOutcome.Rendered;
         }
-        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested || browser.Closed.IsCancellationRequested)
         {
-            // Component lifetime ended before interop acquired the serialized gate.
+            // The component retired while waiting for the gate or the circuit closed during interop.
             return ModuleDependencyGraphRenderOutcome.Cancelled;
         }
         catch (JSDisconnectedException)
@@ -124,18 +131,19 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
                 return;
             }
 
+            using var call = browser.StartCall();
             if (argument is null)
             {
-                await _handle.InvokeVoidAsync(command);
+                await _handle.InvokeVoidAsync(command, call.Token);
             }
             else
             {
-                await _handle.InvokeVoidAsync(command, argument);
+                await _handle.InvokeVoidAsync(command, call.Token, argument);
             }
         }
-        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested || browser.Closed.IsCancellationRequested)
         {
-            // The graph owner ended while the command waited for the serialized handle.
+            // The graph owner or its circuit has retired.
         }
         catch (JSDisconnectedException)
         {
@@ -182,22 +190,32 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
             _gate.Release();
         }
 
-        await DisposeHandleAsync(handle);
-        await DisposeReferenceAsync(module);
+        try
+        {
+            await DisposeHandleAsync(handle);
+        }
+        finally
+        {
+            await DisposeReferenceAsync(module);
+        }
         // Calls that observed the pre-disposal state may still be about to enter the gate. Keeping these lightweight
         // coordination primitives alive lets cancellation settle those races without ObjectDisposedException.
     }
 
-    private static async ValueTask DisposeReferenceAsync(IJSObjectReference? reference)
+    private async ValueTask DisposeReferenceAsync(IJSObjectReference? reference)
     {
-        if (reference is null)
+        if (reference is null || browser.Closed.IsCancellationRequested)
         {
             return;
         }
 
         try
         {
-            await reference.DisposeAsync();
+            await reference.DisposeAsync().AsTask().WaitAsync(browser.Closed);
+        }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            // Reference release cannot receive an acknowledgement from a closed circuit.
         }
         catch (JSDisconnectedException)
         {
@@ -209,16 +227,21 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
         }
     }
 
-    private static async ValueTask DisposeHandleAsync(IJSObjectReference? handle)
+    private async ValueTask DisposeHandleAsync(IJSObjectReference? handle)
     {
-        if (handle is null)
+        if (handle is null || browser.Closed.IsCancellationRequested)
         {
             return;
         }
 
         try
         {
-            await handle.InvokeVoidAsync("dispose");
+            using var call = browser.StartCall();
+            await handle.InvokeVoidAsync("dispose", call.Token);
+        }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            // The browser owns removal of a detached graph.
         }
         catch (JSDisconnectedException)
         {
@@ -228,8 +251,10 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
         {
             // A destroyed browser context cannot retain usable observers or listeners.
         }
-
-        await DisposeReferenceAsync(handle);
+        finally
+        {
+            await DisposeReferenceAsync(handle);
+        }
     }
 }
 

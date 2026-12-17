@@ -1,148 +1,73 @@
-@using Monica.UI.Shared.Components.States
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.Core.UI.Localization
-@using Monica.Core.UI.UIObservableInstance.Models
-@using Monica.UI.UIStackTrace.Components
+@inject MoTimeFormatter UiTime
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<div class="history-timeline">
-    @if (History == null || !History.Any())
-    {
-        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" /><p>@L["Shared:States:NoStateHistory"]</p></MoContentState>
-    }
-    else
-    {
-        <MudTimeline TimelinePosition="TimelinePosition.Left" TimelineOrientation="TimelineOrientation.Vertical" Reverse="true">
-            @foreach (var entry in History.Take(DisplayLimit))
-            {
-                <MudTimelineItem Color="@entry.HistoryEntryColor" Icon="@entry.HistoryEntryIcon">
-                    <ItemContent>
-                        <div class="history-item">
-                            <MudStack Spacing="2">
-                                <!-- Header -->
-                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        <MudText Typo="Typo.subtitle2">
-                                            @L.GetEntryTypeDescription(entry)
-                                        </MudText>
-                                        @if (entry.LogLevel.HasValue)
-                                        {
-                                            <MudTooltip Text="@L["Shared:Labels:LogLevel", L.GetLogLevelText(entry.LogLevel)]">
-                                                <MudChip T="string" Size="Size.Small" Color="@entry.LogLevelColor" Icon="@entry.LogLevelIcon">
-                                                    @L.GetLogLevelText(entry.LogLevel)
-                                                </MudChip>
-                                            </MudTooltip>
-                                        }
-                                    </MudStack>
-                                    <MudStack Spacing="0" AlignItems="AlignItems.End">
-                                        <MudText Typo="Typo.body2">@UiTime.Format(entry.Timestamp)</MudText>
-
-                                    </MudStack>
-                                </MudStack>
-
-                                <!-- Message -->
-                                @if (!string.IsNullOrEmpty(entry.Message))
-                                {
-                                    <MudText Typo="Typo.body2">@entry.Message</MudText>
-                                }
-
-                                <!-- State Transition -->
-                                @if (entry.IsStateTransition)
-                                {
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                        <MudPaper Class="pa-2 flex-grow-1" Elevation="0" Outlined="true">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:Previous"]:</MudText>
-                                            <MudText Typo="Typo.body2">@entry.PreviousStateDisplay</MudText>
-                                        </MudPaper>
-                                        <MoIcon Icon="@MoIcons.ArrowRight" Size="1.25rem" Style="color:var(--mud-palette-text-secondary)" />
-                                        <MudPaper Class="pa-2 flex-grow-1" Elevation="0" Outlined="true">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:After"]:</MudText>
-                                            <MudText Typo="Typo.body2">@entry.CurrentStateDisplay</MudText>
-                                        </MudPaper>
-                                    </MudStack>
-                                }
-
-                                <!-- Exception Details -->
-                                @if (entry.IsException && entry.Exception != null)
-                                {
-                                    <MudExpansionPanels>
-                                        <MudExpansionPanel Icon="@MoIcons.ChevronDown">
-                                            <TitleContent>
-                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                    <MoIcon Icon="@MoIcons.Error" Size="1.25rem" Style="color:var(--mud-palette-error)" />
-                                                    <MudText Typo="Typo.body2">@entry.ExceptionType</MudText>
-                                                </MudStack>
-                                            </TitleContent>
-                                            <ChildContent>
-                                                <MudStack Spacing="2">
-                                                    <div>
-                                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:Message"]:</MudText>
-                                                        <MudText Typo="Typo.body2">@entry.ExceptionMessage</MudText>
-                                                    </div>
-                                                    @if (!string.IsNullOrEmpty(entry.ExceptionStackTrace))
-                                                    {
-                                                        <div>
-                                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:StackTrace"]:</MudText>
-                                                            <div class="history-evidence">
-                                                                <StackTraceViewer Message="@entry.ExceptionStackTrace" />
-                                                            </div>
-                                                        </div>
-                                                    }
-                                                </MudStack>
-                                            </ChildContent>
-                                        </MudExpansionPanel>
-                                    </MudExpansionPanels>
-                                }
-                            </MudStack>
-                        </div>
-                    </ItemContent>
-                </MudTimelineItem>
-            }
-        </MudTimeline>
-
-        @if (History.Count > DisplayLimit)
+@if (History is not { Count: > 0 } entries)
+{
+    <MoContentState Compact="true" role="status">
+        <MoIcon Icon="@MoIcons.Info" Size="1.5rem" /> <p>@L["Shared:States:NoStateHistory"]</p>
+    </MoContentState>
+}
+else
+{
+    <ol class="history-timeline">
+        @foreach (var entry in entries.Take(_limit))
         {
-            <MudStack Row="true" Justify="Justify.Center" Class="mt-4">
-                <MudButton StartIcon="@MoIcons.ChevronDown"
-                          Variant="Variant.Outlined"
-                          Color="Color.Primary"
-                          OnClick="LoadMore">
-                    @L["Shared:Actions:LoadMore", History.Count - DisplayLimit]
-                </MudButton>
-            </MudStack>
+            <li class="history-item @entry.HistoryEntryRole.ToCssClass()" @key="entry">
+                <span class="mo-vl-tile"><MoIcon Icon="@entry.HistoryEntryIcon" Size="16px" /></span>
+                <div class="history-evidence">
+                    <header>
+                        <strong>@L.GetEntryTypeDescription(entry)</strong>
+                        @if (entry.LogLevel.HasValue)
+                        {
+                            <span class="mo-vl-capsule @entry.LogLevelRole.ToCssClass()" title="@L["Shared:Labels:LogLevel", L.GetLogLevelText(entry.LogLevel)]">
+                                <MoIcon Icon="@entry.LogLevelIcon" Size="14px" /> @L.GetLogLevelText(entry.LogLevel)
+                            </span>
+                        }
+                        <time datetime="@entry.Timestamp.ToString("O", CultureInfo.InvariantCulture)">@UiTime.Format(entry.Timestamp)</time>
+                    </header>
+                    @if (!string.IsNullOrEmpty(entry.Message))
+                    {
+                        <p><span>@L["Shared:Fields:Message"]</span> @entry.Message</p>
+                    }
+                    @if (entry.IsStateTransition)
+                    {
+                        <dl>
+                            <div><dt>@L["Shared:Fields:Previous"]</dt><dd><code>@entry.PreviousStateDisplay</code></dd></div>
+                            <div><dt>@L["Shared:Fields:After"]</dt><dd><code>@entry.CurrentStateDisplay</code></dd></div>
+                        </dl>
+                    }
+                    @if (entry.IsException && entry.Exception is not null)
+                    {
+                        <ObservableExceptionEvidence Entry="entry" />
+                    }
+                </div>
+            </li>
         }
+    </ol>
+    @if (entries.Count > _limit)
+    {
+        <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="LoadMore">
+            <MoIcon Icon="@MoIcons.ChevronDown" /> @L["Shared:Actions:LoadMore", entries.Count - _limit]
+        </button>
     }
-</div>
+}
 
 @code {
-    [Parameter]
-    public List<ObservableStateHistoryViewModel>? History { get; set; }
+    /// <summary>Records in display order. Replacing this list resets the visible window.</summary>
+    [Parameter] public List<ObservableStateHistoryViewModel>? History { get; set; }
 
-    [Parameter]
-    public int InitialDisplayLimit { get; set; } = 20;
+    /// <summary>Number of entries initially visible. Defaults to 20. Each request reveals up to 20 more.</summary>
+    [Parameter] public int InitialDisplayLimit { get; set; } = 20;
 
-    private int DisplayLimit { get; set; }
-
-    protected override void OnInitialized()
-    {
-        DisplayLimit = InitialDisplayLimit;
-    }
+    private List<ObservableStateHistoryViewModel>? _source;
+    private int _limit;
 
     protected override void OnParametersSet()
     {
-        // Reset display limit when history changes
-        if (History != null && DisplayLimit > History.Count)
-        {
-            DisplayLimit = History.Count;
-        }
+        if (ReferenceEquals(_source, History)) return;
+        _source = History;
+        _limit = InitialDisplayLimit;
     }
 
-    private void LoadMore()
-    {
-        DisplayLimit += 20;
-        if (History != null && DisplayLimit > History.Count)
-        {
-            DisplayLimit = History.Count;
-        }
-    }
+    private void LoadMore() => _limit += 20;
 }

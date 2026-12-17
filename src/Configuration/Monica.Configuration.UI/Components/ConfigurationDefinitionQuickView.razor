@@ -12,7 +12,7 @@
     <ChildContent>
         @if (_loading)
         {
-            <MudProgressLinear Indeterminate="true" />
+            <progress class="mo-progress"></progress>
         }
         else
         {
@@ -27,12 +27,12 @@
                             <div><dt>@L["State:Target:WriteTarget"]</dt><dd>@state.TargetSourceKey</dd></div>
                         }
                     </dl>
-                    <MudTabs>
-                        <MudTabPanel Text="@L["Console:QuickView:Live"]">
+                    <MoTabs Class="cfg-qv-tabs">
+                        <MoTab Label="@L["Console:QuickView:Live"]" PanelKey="@("Live")">
                             @foreach (var value in Fields(state))
                             {
                                 var node = ConfigurationNodes.Resolve(state.Definition.Root, value.LogicalPath);
-                                <MudPaper Outlined="true" Class="pa-2 mb-2">
+                                <div class="mo-card pa-2 mb-2">
                                     <strong>@(node?.DisplayName ?? node?.Name ?? value.LogicalPath.ToCanonicalString())</strong>
                                     <div><code>@value.LogicalPath</code></div>
                                     <ConfigurationSensitiveText Value="@value.DisplayValue" IsSensitive="@(value.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(node))"
@@ -40,22 +40,22 @@
                                     @if (value.EffectiveSource is { } source) { <ConfigurationBadge>@source.DisplayName</ConfigurationBadge> }
                                     @if (state.Definition.Kind == ConfigurationKind.Startup && node is not null)
                                     { <ConfigurationStartupValues Definition="state.Definition" Node="node" Value="value" /> }
-                                </MudPaper>
+                                </div>
                             }
                             <ConfigurationValidationIssueList Issues="_issues" />
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L["Console:QuickView:Sources"]">
+                        </MoTab>
+                        <MoTab Label="@L["Console:QuickView:Sources"]" PanelKey="@("Sources")">
                             @foreach (var source in _sources)
                             {
-                                <MudPaper Outlined="true" Class="pa-2 mb-2">
+                                <div class="mo-card pa-2 mb-2">
                                     <strong>@source.Source.DisplayName</strong> · <code>@source.Source.SourceKey</code>
                                     <div>@L["Console:QuickView:Supplied"] @source.SuppliedValueCount · @L["Sources:Effective"] @source.EffectiveValueCount</div>
-                                </MudPaper>
+                                </div>
                             }
-                        </MudTabPanel>
+                        </MoTab>
                         @if (state.Definition.Kind == ConfigurationKind.Managed)
                         {
-                            <MudTabPanel Text="@L["Console:QuickView:Publishers"]">
+                            <MoTab Label="@L["Console:QuickView:Publishers"]" PanelKey="@("Publishers")">
                                 @if (_publication is { } publication)
                                 {
                                     <ConfigurationSchemaMetadataChip DefinitionRevision="publication.DefinitionRevision" SchemaVersion="publication.SchemaVersion" SchemaHash="@state.Definition.SchemaHash" />
@@ -64,24 +64,24 @@
                                         <div class="pa-2"><code>@publisher.PublisherKey</code> · @ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</div>
                                     }
                                 }
-                            </MudTabPanel>
+                            </MoTab>
                         }
-                        <MudTabPanel Text="@L["Console:QuickView:History"]">@HistoryList</MudTabPanel>
-                    </MudTabs>
+                        <MoTab Label="@L["Console:QuickView:History"]" PanelKey="@("History")">@HistoryList</MoTab>
+                    </MoTabs>
                 }
                 else
                 {
-                    <MudAlert Severity="Severity.Warning">@(_error ?? L["Console:QuickView:MissingDefinition", DefinitionKey].Value)</MudAlert>
+                    <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@(_error ?? L["Console:QuickView:MissingDefinition", DefinitionKey].Value)</div></div>
                     @HistoryList
                 }
             </div>
         }
     </ChildContent>
     <FooterContent>
-        <MudStack Row="true" Wrap="Wrap.Wrap">
-            <MudButton Href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath)" Variant="Variant.Filled" Color="Color.Primary">@L["Console:QuickView:OpenEditor"]</MudButton>
-            <MudButton Href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath)" Variant="Variant.Outlined">@L["Console:QuickView:OpenHistory"]</MudButton>
-        </MudStack>
+        <div class="mo-stack mo-row mo-wrap">
+            <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
+            <a href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-variant="outlined">@L["Console:QuickView:OpenHistory"]</a>
+        </div>
     </FooterContent>
 </MoSideSheet>
 
@@ -143,13 +143,13 @@
         @foreach (var row in _history)
         {
             var node = ConfigurationNodes.Resolve(_state?.Definition.Root, row.LogicalPath);
-            <MudPaper Outlined="true" Class="pa-2 mb-2">
+            <div class="mo-card pa-2 mb-2">
                 <code>@row.LogicalPath</code> · @TimeDisplay.Format(row.ModifiedTime)
                 <div><ConfigurationSensitiveText Value="@row.OldValue?.Json" IsSensitive="@ConfigurationNodes.ContainsSensitiveValue(node)" ResetKey="@row.HistoryId" />
                     → <ConfigurationSensitiveText Value="@(row.MutationKind == ConfigurationMutationKind.Remove ? null : row.NewValue.Json)" IsSensitive="@ConfigurationNodes.ContainsSensitiveValue(node)" ResetKey="@row.HistoryId" /></div>
-            </MudPaper>
+            </div>
         }
-        @if (_history.Count == 0) { <MudText>@L["History:Table:Empty"]</MudText> }
+        @if (_history.Count == 0) { <p class="mo-text mo-body1">@L["History:Table:Empty"]</p> }
     </div>;
 
     private void Dismiss() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>

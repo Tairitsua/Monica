@@ -1,0 +1,52 @@
+@attribute [Route(PAGE_URL)]
+@using System.Diagnostics
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Hosting
+@using Microsoft.Extensions.Localization
+@using Monica.UI.Localization
+@inject IStringLocalizer<HostResource> L
+@using Monica.UI.Shell.Support
+@inject NavigationManager Navigation
+@inject IHostEnvironment HostEnvironment
+
+<PageTitle>@L["Error:PageTitle"]</PageTitle>
+
+<ShellPageState HeadingId="error-page-title"
+                Title="@L["Error:Title"]"
+                Description="@L["Error:Message"]"
+                Tone="error"
+                HomeHref="@_homeHref" HomeLabel="@L["Common:GoHome"]"
+                EvidenceLabel="@L["Error:RequestId"]"
+                EvidenceValue="@RequestId">
+    @if (HostEnvironment.IsDevelopment())
+    {
+        <aside class="error-page__guidance" aria-labelledby="error-guidance-title">
+            <div>
+                <h2 id="error-guidance-title">@L["Error:DevelopmentHeading"]</h2>
+                <p>@L["Error:DevelopmentGuidance"]</p>
+            </div>
+        </aside>
+    }
+</ShellPageState>
+
+@code {
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
+    private string? _homeHref;
+    protected override async Task OnInitializedAsync()
+    {
+        var route = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        if (Presentation?.ResolveHomeAsync is { } resolveHome &&
+            await resolveHome(route.Length == 0 ? "/" : route, CancellationToken.None) is { } href)
+            _homeHref = new Uri(new Uri(Navigation.BaseUri), href.TrimStart('/')).ToString();
+    }
+
+    public const string PAGE_URL = "/Error";
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -7,7 +7,6 @@ using Monica.OpenTelemetry.UI.UIOpenTelemetry.Pages;
 using Monica.OpenTelemetry.UI.UIOpenTelemetry.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -44,7 +43,7 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
             static option => option.EnableInProcessCollector = true);
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<OpenTelemetryUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<OpenTelemetryUIResource>(

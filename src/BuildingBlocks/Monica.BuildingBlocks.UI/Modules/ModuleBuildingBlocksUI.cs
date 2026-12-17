@@ -7,7 +7,6 @@ using Monica.BuildingBlocks.UI.Pages;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -38,7 +37,7 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
         module.Require<ModuleBuildingBlocks>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<BuildingBlocksResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<BuildingBlocksResource>(

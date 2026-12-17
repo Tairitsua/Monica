@@ -4,72 +4,65 @@
 @using Microsoft.Extensions.Hosting
 @using Microsoft.JSInterop
 @using Monica.Configuration.UI.Localization
-@using Monica.UI.Shell.State
+@using Monica.Core.Identity
 @using Monica.UI.Shared.Components.Dialogs
 @implements IAsyncDisposable
 @inject ConfigurationParameterPackageService PackageService
 @inject IJSRuntime JSRuntime
 @inject IHostEnvironment HostEnvironment
-@inject UserContextState UserContext
+@inject ICallerPrincipalResolver Caller
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
+<MoDialog Width="58rem">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ImportExport:Export:Subtitle"]</MudText>
+    <ChildContent>
+        <div class="mo-stack mo-gap-3">
+            <p class="mo-text mo-body2" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
 
-            <MudSwitch T="bool"
-                       @bind-Value="_includeSensitive"
-                       Color="Color.Warning"
-                       Label="@L["ImportExport:Export:IncludeSensitive"]" />
+            <label class="mo-check">
+                <input type="checkbox" role="switch" @bind="_includeSensitive" disabled="@_exporting" />
+                <span>@L["ImportExport:Export:IncludeSensitive"]</span>
+            </label>
 
-            <MudGrid Spacing="2">
-                <MudItem xs="12" md="4">
-                    <MudTextField T="string"
-                                  @bind-Value="_exportedBy"
-                                  Label="@L["ImportExport:Export:ExportedBy"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudTextField T="string"
-                                  @bind-Value="_environmentName"
-                                  Label="@L["ImportExport:Export:EnvironmentName"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudTextField T="string"
-                                  @bind-Value="_systemVersion"
-                                  Label="@L["ImportExport:Export:SystemVersion"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
-                </MudItem>
-            </MudGrid>
+            <div class="mo-grid mo-gap-2">
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:ExportedBy"]</span>
+                        <input class="mo-input" type="text" @bind="_exportedBy" @bind:event="oninput" disabled="@(_downloadInteropSession is null || _exporting)" />
+                    </label>
+                </div>
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:EnvironmentName"]</span>
+                        <input class="mo-input" type="text" @bind="_environmentName" @bind:event="oninput" disabled="@_exporting" />
+                    </label>
+                </div>
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:SystemVersion"]</span>
+                        <input class="mo-input" type="text" @bind="_systemVersion" @bind:event="oninput" disabled="@_exporting" />
+                    </label>
+                </div>
+            </div>
 
             @if (!string.IsNullOrWhiteSpace(_error))
             {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
+                <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
             }
 
             @if (_exporting)
             {
                 <ConfigurationPackageProgressPanel Progress="@_progress" />
             }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.Download"
-                   Disabled="@_exporting"
-                   OnClick="DownloadAsync">
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_downloadInteropSession is null || _exporting)" @onclick="DownloadAsync"><MoIcon Icon="@MoIcons.Download" />
             @(_exporting ? L["Common:States:Loading"] : L["Common:Actions:Download"])
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+        </button>
+    </FooterContent>
+</MoDialog>
 
 @code {
     private const string PACKAGE_CONTENT_TYPE = "application/json;charset=utf-8";
@@ -80,7 +73,7 @@
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public string? DefinitionKey { get; set; }
     [Parameter] public string? DefinitionDisplayName { get; set; }
 
@@ -104,13 +97,25 @@
         ? L["ImportExport:Export:AllTitle"]
         : L["ImportExport:Export:DefinitionTitle", DefinitionDisplayName];
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        _downloadInteropSession = new ConfigurationDownloadInteropSession(JSRuntime);
-        _exportedBy = UserContext.UserName;
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _environmentName = HostEnvironment.EnvironmentName;
         _systemVersion = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                          ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                var principal = await Caller.GetPrincipalAsync(token);
+                _operations.TryApply(() =>
+                {
+                    _exportedBy = principal.Identity?.Name ?? string.Empty;
+                    _downloadInteropSession = new ConfigurationDownloadInteropSession(JSRuntime);
+                });
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
     private async Task DownloadAsync()
@@ -157,7 +162,7 @@
                 json);
             if (!_disposed && downloaded)
             {
-                MudDialog.Close(DialogResult.Ok(true));
+                Dialog.Accept(true);
             }
         }
         catch (Exception ex) when (!_disposed)
@@ -204,10 +209,12 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         _disposed = true;
         return _operations.RetireAsync(async () =>

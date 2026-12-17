@@ -1,0 +1,77 @@
+@using Markdig
+
+<section class="mo-mermaid-views" aria-label="@MarkdownText.Get("Mermaid:Views:Label")">
+    @if (_parsed.Error != MoMermaidViewError.None)
+    {
+        <div role="alert" class="mo-markdown-error">@ErrorMessage</div>
+    }
+    else
+    {
+        var view = _parsed.Views[_activeIndex];
+        <div class="mo-mermaid-views__choices" role="radiogroup" aria-label="@MarkdownText.Get("Mermaid:Views:Label")">
+            @for (var index = 0; index < _parsed.Views.Count; index++)
+            {
+                var option = index;
+                <label>
+                    <input type="radio" name="@_group" value="@option" checked="@(option == _activeIndex)"
+                           @onchange="() => _activeIndex = option" />
+                    <span>@_parsed.Views[option].Title</span>
+                </label>
+            }
+        </div>
+        <MoMarkdownMermaidBlock @key="view" Definition="@view.Definition" Title="@view.Title" Nodes="Nodes"
+                                NodeActivated="NodeActivated" FrameReader="FrameReader" />
+        @if (!string.IsNullOrWhiteSpace(view.Description))
+        {
+            <div class="mo-mermaid-view__description">
+                <MoMarkdownRenderer Value="@view.Description" MarkdownPipeline="MarkdownPipeline" DisableHtml="DisableHtml"
+                                    Props="Props" Styling="Styling" EnableCodeCopy="EnableCodeCopy"
+                                    LinkTemplate="LinkTemplate" OnLinkClick="OnLinkClick" EnableMermaid="false" />
+            </div>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>Named Markdown views: each ## heading precedes one Mermaid fence and optional explanatory Markdown.</summary>
+    [Parameter, EditorRequired] public string Definition { get; set; } = string.Empty;
+    /// <summary>Trusted node presentation shared across views; each diagram uses only its own aliases.</summary>
+    [Parameter] public IReadOnlyDictionary<string, MoMermaidNode>? Nodes { get; set; }
+    /// <summary>Host-owned node navigation, shared with the inline and immersive diagrams.</summary>
+    [Parameter] public EventCallback<string> NodeActivated { get; set; }
+    /// <summary>Inherits the embedding reader's parser policy, including its raw HTML policy.</summary>
+    [Parameter] public MarkdownPipeline? MarkdownPipeline { get; set; }
+    /// <summary>Defaults to true. View descriptions inherit the reader's HTML and URL policy.</summary>
+    [Parameter] public bool DisableHtml { get; set; } = true;
+    /// <summary>Inherits link and asset resolution from the embedding reader.</summary>
+    [Parameter] public MoMarkdownProps? Props { get; set; }
+    /// <summary>Inherits the embedding reader's Markdown typography.</summary>
+    [Parameter] public MoMarkdownStyling? Styling { get; set; }
+    /// <summary>Inherits the embedding reader's trusted reference-link template.</summary>
+    [Parameter] public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
+    /// <summary>Intercepts ordinary links within view descriptions.</summary>
+    [Parameter] public EventCallback<string> OnLinkClick { get; set; }
+    /// <summary>Enables path copying in view descriptions. Defaults to true.</summary>
+    [Parameter] public bool EnableCodeCopy { get; set; } = true;
+    /// <summary>Uses the framed diagram presentation for each named view.</summary>
+    [Parameter] public bool FrameReader { get; set; }
+
+    private readonly string _group = $"mo-mermaid-views-{Guid.NewGuid():N}";
+    private string? _lastDefinition;
+    private int _activeIndex;
+    private MoMermaidViewParseResult _parsed = new([], MoMermaidViewError.None);
+    private string ErrorMessage => _parsed.Error switch
+    {
+        MoMermaidViewError.Diagram => MarkdownText.Get("Mermaid:Views:DiagramError"),
+        MoMermaidViewError.DuplicateTitle => MarkdownText.Get("Mermaid:Views:DuplicateTitle"),
+        _ => MarkdownText.Get("Mermaid:Views:StructureError")
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_lastDefinition == Definition) return;
+        _lastDefinition = Definition;
+        _parsed = MoMermaidViewParser.Parse(Definition);
+        _activeIndex = 0;
+    }
+}

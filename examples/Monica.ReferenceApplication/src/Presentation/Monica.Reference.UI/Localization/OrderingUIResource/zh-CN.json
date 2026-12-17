@@ -20,6 +20,19 @@
     "Loading": "正在加载订单…",
     "Empty": "暂无订单，请创建第一份草稿。",
     "Summary": "共 {0} 个订单 · {1} 个草稿待审批",
-    "Saved": "订单已保存。"
+    "Saved": "订单已保存。",
+    "Unsaved": "要放弃尚未保存的订单并离开吗？",
+    "ReviewDrafts": "复核草稿",
+    "FindDraft": "从当前列表选择一份草稿，核对详情后再审批。",
+    "OrderOrCustomer": "订单号或客户",
+    "ShowDrafts": "展开草稿列表",
+    "NoMatch": "没有匹配的草稿。",
+    "ReviewSelection": "选择尚未确认，请先核对当前草稿。",
+    "CheckSelection": "核对选择",
+    "Unavailable": "当前订单已不可用，请选择其他草稿。",
+    "Review": "查看订单",
+    "DraftCount": "当前列表有 {0} 份草稿",
+    "ConfirmApproval": "审批这份订单？",
+    "Back": "返回草稿列表"
   }
 }

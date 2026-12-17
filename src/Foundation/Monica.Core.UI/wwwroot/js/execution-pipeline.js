@@ -1,31 +1,7 @@
-export function focusEvidence(headingId) {
-    let timeout;
-    const observer = new MutationObserver(focusWhenPresent);
-
-    function focusWhenPresent() {
-        const heading = document.getElementById(headingId);
-        if (!heading) return false;
-        observer.disconnect();
-        clearTimeout(timeout);
-        // Let the native focus trap remember its opener before focusing the evidence heading.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            const active = document.activeElement;
-            const inside = heading.closest(".mo-side-sheet")?.contains(active);
-            const interactive = active?.matches("button, a[href], input, textarea, select, [contenteditable='true']");
-            if (heading.isConnected && (!inside || !interactive)) {
-                heading.focus({ preventScroll: true });
-            }
-        }));
-        return true;
-    }
-
-    if (!focusWhenPresent()) {
-        observer.observe(document.body, { childList: true, subtree: true });
-        timeout = setTimeout(() => observer.disconnect(), 1200);
-    }
-}
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
 
 export function attachMatrix(matrix) {
+    if (!matrix?.isConnected) return;
     let menuObserver;
     let menuTimeout;
 
@@ -91,10 +67,8 @@ export function attachMatrix(matrix) {
         }
     }
     matrix.addEventListener("keydown", onKeyDown);
-    return {
-        dispose() {
-            stopMenuFocus();
-            matrix.removeEventListener("keydown", onKeyDown);
-        }
-    };
+    onDetach(matrix, () => {
+        stopMenuFocus();
+        matrix.removeEventListener("keydown", onKeyDown);
+    });
 }

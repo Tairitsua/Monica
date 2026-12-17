@@ -104,7 +104,7 @@ public sealed class ModuleK8SUITests
                 builder.AddAuthorization(auth => auth.AddPermissions("Test", global::Monica.Core.Authorization.Models.PermissionScope.Operational,
                     p => p.Read("Test.Denied")));
                 // This policy metadata seam exercises the existing component-wide alias gate without rendering.
-                builder.AddUIShell(options => options.ConfigureNavigation(registry =>
+                builder.AddUIConsole(options => options.ConfigureNavigation(registry =>
                     registry.RegisterPage<UIK8SPage>(
                         "/test/k8s-policy",
                         "K8S component policy",

@@ -4,6 +4,10 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 
+@if (Session?.Turns.Count > 0 && !RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@ChatMessageListInteropSession.MODULE_PATH"></script>
+}
 <div class="message-list" @ref="_messageListRef" data-follow-chat="@(EnableAutoScroll && IsSending ? "true" : "false")" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
     @if (Session?.Turns.Count is not > 0)
     {
@@ -74,7 +78,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_disposed && firstRender)
+        if (!_disposed && _interopSession is null && Session?.Turns.Count > 0)
         {
             _interopSession = new ChatMessageListInteropSession(JSRuntime);
             await _interopSession.InitializeAsync(_messageListRef);

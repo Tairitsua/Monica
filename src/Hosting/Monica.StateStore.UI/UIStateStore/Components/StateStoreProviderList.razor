@@ -3,39 +3,35 @@
 @inject IStringLocalizer<StateStoreResource> L
 
 <section class="provider-list-panel">
-        <div class="provider-list-panel__header">
-            <MudText Typo="Typo.h6">@L["ProviderList:Labels:RegisteredProviders"]</MudText>
-            <MudButton Variant="Variant.Outlined"
-                       StartIcon="@MoIcons.Refresh"
-                       OnClick="OnRefresh"
-                       Disabled="IsLoading">
-                @L["ProviderList:Actions:Refresh"]
-            </MudButton>
-        </div>
+    <div class="provider-list-panel__header">
+        <h2>@L["ProviderList:Labels:RegisteredProviders"]</h2>
+        <button type="button" class="mo-button" data-variant="outlined" disabled="@IsLoading" @onclick="OnRefresh"><MoIcon Icon="@MoIcons.Refresh" />
+            @L["ProviderList:Actions:Refresh"]
+        </button>
+    </div>
 
     @if (IsLoading)
     {
-            <MoContentState Loading="true" Compact="true">
-                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-            </MoContentState>
+        <MoContentState Loading="true" Compact="true">
+            <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
+        </MoContentState>
     }
     else if (!Providers.Any())
     {
-            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" /><p>@L["ProviderList:Messages:NoProvidersFound"]</p></MoContentState>
+        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" /><p>@L["ProviderList:Messages:NoProvidersFound"]</p></MoContentState>
     }
     else
     {
         <div class="provider-list-panel__rows">
             @foreach (var provider in Providers)
             {
-                <StateStoreProviderCard Provider="provider"
+                <StateStoreProviderCard @key="provider.UniqueId" Provider="provider"
                                        OnViewDetailsClicked="HandleViewDetails" />
             }
         </div>
     }
 </section>
 
-<!-- Provider details dialog -->
 <StateStoreProviderDetailDialog IsVisible="_showProviderDetail"
                                IsVisibleChanged="OnProviderDetailVisibilityChanged"
                                Provider="_selectedProvider" />

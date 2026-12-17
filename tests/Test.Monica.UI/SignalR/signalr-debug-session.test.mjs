@@ -108,6 +108,20 @@ test("all JavaScript-to-.NET callbacks use the tracked callback path", async () 
     assert.match(source, /Promise\.allSettled\(\[\.\.\.pendingCallbacks\]\)/);
 });
 
+test("catalog inspection can create and retire a session without loading a hub client", async () => {
+    const { createSession } = await import(`${moduleUrl.href}?catalog=${Date.now()}`);
+    const original = globalThis.signalR;
+    delete globalThis.signalR;
+    try {
+        const session = await createSession(createCallback());
+        assert.equal((await session.invokeMethod("Ping", [])).success, false);
+        await session.shutdown();
+        assert.equal(globalThis.signalR, undefined);
+    } finally {
+        globalThis.signalR = original;
+    }
+});
+
 test("shutdown overlapping connect suppresses publication and forces post-start cleanup", async () => {
     const startGate = deferred();
     const connection = new FakeConnection(startGate);

@@ -23,7 +23,7 @@ using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Shell.Support;
 using Monica.UI.Shared.Components.Diagnostics;
-using MudBlazor.Services;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.UI.Providers;
@@ -111,8 +111,7 @@ public sealed class ProviderOptionDiagnosticsTests
     public async Task EventBus_provider_dialog_WhenConfigurationTabHasNotOpened_ShouldNotInvokeDiagnosticsBoundary()
     {
         await using var context = CreateContext();
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateEventBusProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
@@ -129,8 +128,7 @@ public sealed class ProviderOptionDiagnosticsTests
     public async Task EventBus_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
     {
         await using var context = CreateContext(allow: false);
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateEventBusProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
@@ -148,8 +146,7 @@ public sealed class ProviderOptionDiagnosticsTests
     public async Task EventBus_provider_dialog_WhenPermissionIsGranted_ShouldShowOptions()
     {
         await using var context = CreateContext(allow: true);
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateEventBusProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
@@ -168,8 +165,7 @@ public sealed class ProviderOptionDiagnosticsTests
     {
         var authorization = new CountingAuthorizationService();
         await using var context = CreateContextWithPolicy(authorization);
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateEventBusProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
@@ -187,8 +183,7 @@ public sealed class ProviderOptionDiagnosticsTests
     public async Task StateStore_provider_dialog_WhenConfigurationTabHasNotOpened_ShouldLoadOnlyAfterExplicitSelection()
     {
         await using var context = CreateContext();
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateStateStoreProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
@@ -205,8 +200,7 @@ public sealed class ProviderOptionDiagnosticsTests
     public async Task StateStore_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
     {
         await using var context = CreateContext(allow: false);
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateStateStoreProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
@@ -225,8 +219,7 @@ public sealed class ProviderOptionDiagnosticsTests
     {
         var authorization = new CountingAuthorizationService();
         await using var context = CreateContextWithPolicy(authorization);
-        var surface = context.Render<MudBlazor.MudDialogProvider>();
-        _ = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
+        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
             .Add(component => component.Provider, CreateStateStoreProvider()));
         surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
@@ -346,9 +339,12 @@ public sealed class ProviderOptionDiagnosticsTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
+        context.JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;
+        context.JSInterop.SetupModule("./_content/Monica.UI.Primitives/tabs.js").Mode = JSRuntimeMode.Loose;
+        context.Services.AddScoped<MoDialogs>();
+        context.Services.AddScoped<MoNotifications>();
         context.Services.AddSingleton(TestPagePermissions.Create(allow));
-        context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        context.Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         context.Services.AddSingleton<IStringLocalizer<EventBusResource>, EchoStringLocalizer<EventBusResource>>();

@@ -13,7 +13,7 @@
             {
                 <button class="telemetry-facet-tag telemetry-facet-trigger mo-vl-mono" type="button"
                         aria-haspopup="dialog" aria-expanded="@(_open && _initialKey == pair.Key ? "true" : "false")"
-                        @ref="_tagTriggers[pair.Key]" @onclick="() => ToggleAsync(pair.Key)">
+                        @key="pair.Key" @onclick="() => Open(pair.Key)">
                     <span>@pair.Key</span><span class="telemetry-tag-equals">=</span><strong>@pair.Value</strong><MoIcon Icon="@MoIcons.ChevronDown" Size="12px" />
                 </button>
             }
@@ -28,23 +28,18 @@
     @if (AllSeries.Count > 1)
     {
         <div class="telemetry-facet-anchor">
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ListFilter"
-                       @ref="_allTrigger" aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")" OnClick="@(() => ToggleAsync(null))">
-                @L["Facet:FilterAll", AllSeries.Count]
-            </MudButton>
-            <MudPopover Open="_open" Paper="false" OverflowBehavior="OverflowBehavior.FlipAlways"
-                        AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                <div class="telemetry-facet-panel" role="dialog" aria-label="@L["Facet:Title"]" @onkeydown="DismissAsync">
-                    <div class="telemetry-facet-heading">
-                        <strong>@L["Facet:Title"]</strong>
-                        @if (_values.Count > 0)
-                        {
-                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" StartIcon="@MoIcons.FilterOff" OnClick="ResetAsync">
-                                @L["Facet:Reset"]
-                            </MudButton>
-                        }
-                        <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Action:Close"]" OnClick="CloseAsync" />
-                    </div>
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                    @onclick="@(() => Open(null))" aria-haspopup="dialog" aria-expanded="@(_open && _initialKey is null ? "true" : "false")">
+                <MoIcon Icon="@MoIcons.ListFilter" /> @L["Facet:FilterAll", AllSeries.Count]
+            </button>
+            <MoDialog @bind-Open="_open" Title="@L["Facet:Title"]" FocusSelector="input">
+                <div class="telemetry-facet-panel">
+                    @if (_values.Count > 0)
+                    {
+                        <button type="button" class="mo-button mo-vl-button" data-size="small" @onclick="ResetAsync">
+                            <MoIcon Icon="@MoIcons.FilterOff" /> @L["Facet:Reset"]
+                        </button>
+                    }
                     <TelemetrySearch @ref="_searchInput" Flush="true" Label="@L["Facet:Search"]" @bind-Value="_search" />
                     @if (_keys.Count > 0)
                     {
@@ -97,8 +92,7 @@
                         }
                     </div>
                 </div>
-            </MudPopover>
-            <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" LockScroll="false" Modal="false" />
+            </MoDialog>
         </div>
     }
 </div>
@@ -109,13 +103,11 @@
     [Parameter] public string? Unit { get; set; }
     [Parameter] public EventCallback<TagSetSamples> SeriesPicked { get; set; }
 
-    private bool _open, _needFocus;
+    private bool _open;
     private string _search = string.Empty;
     private string? _initialKey, _key;
     private IReadOnlyList<TelemetryTagCardinality> _keys = [];
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ElementReference> _tagTriggers = new(StringComparer.Ordinal);
-    private MudButton _allTrigger = null!;
     private TelemetrySearch? _searchInput;
     private IReadOnlyList<TagSetSamples>? _previous;
 
@@ -124,20 +116,15 @@
         if (ReferenceEquals(_previous, AllSeries)) return;
         _previous = AllSeries;
         if (_open && AllSeries.Count > 1) RefreshKeys(_key);
-        else _open = _needFocus = false;
+        else _open = false;
     }
 
-    private async Task ToggleAsync(string? key)
+    private void Open(string? key)
     {
-        if (_open && _initialKey == key)
-        {
-            await CloseAsync();
-            return;
-        }
         _initialKey = key;
         _values.Clear();
         _search = string.Empty;
-        _open = _needFocus = true;
+        _open = true;
         RefreshKeys(key);
     }
 
@@ -159,26 +146,10 @@
         if (_searchInput is not null) await _searchInput.FocusAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private Task PickAsync(TagSetSamples series)
     {
-        if (!_needFocus || _searchInput is null) return;
-        _needFocus = false;
-        await _searchInput.FocusAsync();
-    }
-
-    private Task DismissAsync(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
-
-    private async Task CloseAsync()
-    {
-        _open = _needFocus = false;
-        if (_initialKey is not null && _tagTriggers.TryGetValue(_initialKey, out var trigger)) await trigger.FocusAsync();
-        else await _allTrigger.FocusAsync();
-    }
-
-    private async Task PickAsync(TagSetSamples series)
-    {
-        await CloseAsync();
-        await SeriesPicked.InvokeAsync(series);
+        _open = false;
+        return SeriesPicked.InvokeAsync(series);
     }
 
     private static bool HasNonFinite(TagSetSamples item) => !double.IsFinite(item.CurrentValue) || item.NonFiniteSampleCount > 0;

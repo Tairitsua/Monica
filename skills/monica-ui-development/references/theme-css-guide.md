@@ -1,124 +1,67 @@
-# Monica Theme CSS Guide
+# Console theme CSS
 
-## Current Architecture
+## Document ownership
 
-Monica splits theming cleanly between C# `MudTheme` definitions and per-theme CSS stylesheets.
+`layout/mo-reset.css` scopes its baseline to `<html data-mo-surface="console">`. Use `:where()` to keep headings, native controls, focus, disabled and hidden states easy to override. Native fields inherit typography. Product supplies its own baseline.
 
-### C# theme layer
+The Console document imports `_content/Monica.UI.Console/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
 
-- Definitions live under `src/UI/Monica.UI/Theming/Definitions/`, implement `IThemeDefinition`, expose `MonicaThemeKind Kind`, and register in `ThemeCatalog`.
-- `ThemeState` (Scoped) owns the active kind, dark-mode flag, and token (`MonicaThemeKind.ToCssToken()`, e.g., `VibeUsageMatrix` → `vibe-usage-matrix`).
-- `ModuleUIOption.DefaultTheme` and `DefaultDarkMode` supply first-visit defaults; persisted browser preferences (`IBrowserStorage` key `theme:data`, stored in `localStorage` as `mo:theme:data`) win afterward.
-- `ThemeProviderHost` applies both `class="mo-theme-{theme-token}-{mode}"` and `data-theme="{theme-token}-{mode}"`.
+Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
 
-### CSS theme layer
+Popover and dialog primitives own position and dismissal. Disable transitions in reduced motion so popup coordinates take effect on the first frame.
 
-- Per-theme stylesheets live under `src/UI/Monica.UI/wwwroot/css/themes/` and are imported by `src/UI/Monica.UI/wwwroot/css/mo-theme-main.css`.
-- Keep color palettes, typography defaults, shadows, and MudBlazor layout tokens in C# `MudTheme`; use theme CSS for custom surfaces, borders, radii, shared component structures, and light/dark treatments.
+## Shell layout
 
-### Markdown and code highlighting
+Only documents using the shell have this geometry. `MainLayout.razor.css` and `NavBar.razor.css` own it across themes. Keep layout and color preferences independent. See `$monica-infra-ui` → `references/shell-and-access.md` for authorization, identity, destination matching and focus mode.
 
-`ThemeProviderHost` renders `MudThemeProvider` using the active `MudTheme` with native `PaletteLight` and `PaletteDark`. The Markdown renderer styles semantic code tokens through `wwwroot/css/markdown/mo-markdown-code.css`:
+| Layout | Preserve |
+| --- | --- |
+| Sidebar | A 64px category rail and a 232px context panel share one frame. Collapsing leaves the rail. A category button then opens a temporary 248px panel without resizing the page. |
+| Topbar | One 56px row for brand, root categories, width-aware overflow and configured actions. Expand deeper groups inside the category popup. |
+| Both | A 56px header and inset content sheet with 14px corners. The main scroll region is the `page` inline-size container. At 929px and below the sheet becomes edge-to-edge and navigation uses a temporary modal drawer. |
 
-- `--mo-code-text`, `--mo-code-background`
-- `--mo-code-keyword`, `--mo-code-type`, `--mo-code-function`, `--mo-code-number`, `--mo-code-string`, `--mo-code-comment`, `--mo-code-meta`
+Keep the adaptive Monica mark in the shell and preview. Retain configured actions and authorized counts. Preserve native links, navigation labels and the active page during layout changes. Check the rail in short viewports, focus after dismissal, overflow and nested groups. Compare widths around the breakpoint, a phone and a desktop. Verify [Apply, Cancel and reload](theme-authoring-pitfalls.md#first-paint-and-persistence).
 
-Custom themes inherit light/dark defaults derived from the Mud palette. Built-in themes assign explicit syntax palettes on both `:root[data-theme="<token>-<mode>"]` and `.mo-theme-<token>-<mode>`, so portaled dialogs match the active theme as well. Keep syntax colors in this CSS token contract and shared prose structure in `mo-markdown-default.css`, imported by `mo-theme-main.css`. Verify code blocks after switching theme and color mode, including newly rendered content.
+## Shared card surfaces
 
-### Shared typography roles
+Use `mo-card-surface` for an independent card or grouped evidence surface. Rows, dialogs, overlays, charts and structural panels keep their own interactions. Keep informational cards still with a subtle border or shadow response.
 
-`src/UI/Monica.UI/wwwroot/css/mo-fonts.css` defines shared local WOFF2 faces and public font roles: `--mo-font-family-body` resolves from `--mud-typography-default-family`, `--mo-font-family-display` from `--mud-typography-h1-family`, and `--mo-font-family-mono` owns diagnostic/code text. Never duplicate a theme's font list in feature CSS or add per-theme public-role overrides.
+Set `data-mo-card-tone` to `neutral`, `primary`, `secondary`, `info`, `success`, `warning` or `error` to resolve `--mo-card-accent`. For a compact group where a rail aids scanning, add `<span class="mo-card-surface__rail" aria-hidden="true"></span>` as a direct child. This leaves pseudo-elements available to themes. The rail defaults to 3px with a 12px block inset. Themes can adjust `--mo-card-rail-*` and `--mo-card-hover-*`. Use one primary cue per group.
 
-Shared faces keep stable CSS aliases (`MoGroveSerifSC` / `Noto Serif SC` share one variable CJK asset; `MoM3Text` / `MoM3Display` share one Roboto asset) with weight ranges matching actual variation axes. See [offline font requirements](offline-requirements.md) for coverage, provenance, and licensing. During theme switching, inspect the realized font on the element painting visible glyphs (both Latin and CJK, cold and warm loads) rather than trusting ancestor computed families alone.
+## Color roles
 
-### Shared scrollbars
+The native source is `src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css`. Shared component roles derive from it in `mo-theme-main.css` and the theme stylesheets. Feature CSS consumes those roles. Local spacing, layout and geometry belong in the component's isolated stylesheet.
 
-`ThemeProviderHost` sets `MudThemeProvider.DefaultScrollbar="true"` to disable MudBlazor's injected grey `html, body *` scrollbar rule. `components/mo-scrollbar.css` (imported by `mo-theme-main.css`) owns viewport, drawer, overlay, and nested panel scrollbars (including MudBlazor textarea selectors).
+| Purpose | Roles |
+| --- | --- |
+| Canvas, panel, quiet region | `--mo-color-background`, `--mo-color-surface`, `--mo-color-surface-muted` |
+| Body, supporting copy, disabled text | `--mo-color-text`, `--mo-color-text-muted`, `--mo-color-text-disabled` |
+| Boundaries | `--mo-color-divider`, `--mo-color-divider-light`, `--mo-color-border`, `--mo-color-input-border` |
+| Action fill and label | `--mo-color-accent-solid` and `--mo-color-on-accent-solid` |
+| Tinted status | `--mo-color-state-info-soft-background`, `--mo-color-state-info-soft-text`, `--mo-color-state-info-soft-border` |
+| Chart and illustration | `--mo-color-accent`, `--mo-color-secondary`, `--mo-color-role-third` and state colors |
+| Geometry and elevation | `--mo-radius-default`, `--mo-shadow-1`, `--mo-shadow-2`, `--mo-shadow-4`, `--mo-shadow-8` |
 
-- Define `--mo-color-scrollbar-thumb`, `--mo-color-scrollbar-thumb-hover`, `--mo-color-scrollbar-thumb-active`, and `--mo-scrollbar-radius` on both `:root[data-theme="..."]` and `.mo-theme-...` from active Mud palette roles so portals update on theme/mode switches.
-- Tracks stay transparent (8px target / 4px core on fine pointers; 12px target on coarse pointers; native scrollbars in forced-colors mode).
-- Keep overflow, overscroll, and stable gutters on component owners. Remove local scrollbar colors and `scrollbar-width: thin` overrides (preserve deliberate `scrollbar-width: none` on hidden navigation rails). Non-auto `scrollbar-width`/`scrollbar-color` suppresses Chromium WebKit pseudo-element styling; the shared renderer resets them in its WebKit branch.
+Solid pairs exist for `accent`, `secondary`, `info`, `success`, `warning` and `error`. Use the solid foreground on a quiet surface or pair it with its matching on-color for a filled control. Selection, severity and disabled state carry different meanings. Keep a readable text or icon cue beside color. Verify actual foreground contrast after hover, press and focus treatments.
 
-## Theme Authoring Workflow
+The `-rgb` roles contain three comma-separated channels. Use `rgba(var(--mo-color-accent-rgb), .12)` for an explicit alpha. Use `color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface))` for an opaque tint. Never append an alpha to a complete color token.
 
-1. Add a `MonicaThemeKind` enum value and an `IThemeDefinition` under `src/UI/Monica.UI/Theming/Definitions/` returning `Kind`.
-2. Register the definition in `ThemeCatalog` and add `Theme:Options:{EnumValue}:Name` and `:Description` localization entries.
-3. Define native light/dark palettes, and override the Markdown syntax tokens for the new theme only when the adaptive defaults are insufficient.
-4. Create `src/UI/Monica.UI/wwwroot/css/themes/mo-theme-{theme-token}.css` (ordered by tokens → shell → navigation → surfaces → forms → tables → overlays) and import it from `mo-theme-main.css`.
-5. Verify theme switching through native Appearance controls (awaiting control `aria-pressed="true"`, settled palette, layout, and transitions) in both modes across multiple pages.
+## Add or adjust a theme
 
-## CSS Structure Rules
+1. Give a new `MonicaThemeKind` a unique stable number. Keep `Default = 0` and `Classic = 1`. The latter retains the original Material palette. Add localized `Theme:Options:{Kind}:Name` and `Description` values for each supported culture.
+2. In `mo-palette.css` define one family block for fonts, sizing and geometry and one block per resolved color mode. Use the existing selectors for the document, brand icon and local palette preview. The common block recomputes derived roles in each scope. A child overriding an input cannot change a derived custom property already computed on its parent.
+3. Add a dedicated `themes/mo-theme-{token}.css` only for theme-specific treatments. Import it through `mo-theme-main.css`. Keep overlays, viewport geometry and shared interactions under their component owners.
+4. Render a preview with `data-mo-palette-preview` and `data-theme="@kind.ToDataAttribute(dark)"`. Pass `ThemeKind` and `IsDarkMode` to `MonicaIcon` for a standalone preview. Avoid adding a global theme class to preview descendants.
+5. Run the [palette and resource checks](repository-tooling.md) and inspect [browser behavior](theme-authoring-pitfalls.md). Compare [Precision](monica-precision-design-language.md) and [Grove](monica-grove-design-language.md) as distinct type and layout examples.
 
-### 1. Define tokens on both wrapper class and `data-theme` root
+## Markdown and code highlighting
 
-```css
-:root[data-theme="example-light"],
-.mo-theme-example-light {
-    --mo-example-panel: rgba(255, 255, 255, 0.92);
-}
-```
+The optional Content assets own syntax highlighting and prose styles. Use `--mo-code-text`, `--mo-code-background` and the keyword, type, function, number, string, comment and meta roles. Keep Markdown `StyleKey` independent of document color mode. Check existing and newly inserted blocks after a switch. Canvas and SVG renderers that require concrete colors read the computed roles on the owning element and refresh cached paint after the document changes.
 
-Defining tokens on `:root[data-theme="..."]` ensures portaled dialogs, popovers, tooltips, and scrollbars outside `.mo-theme-*` receive the active theme.
+## Shared typography roles
 
-### 2. Keep palette ownership in C#
+`mo-fonts.css` declares local WOFF2 faces and offline fallback stacks. Use `--mo-font-family-body` for interface text, `--mo-font-family-display` for display type and `--mo-font-family-mono` for diagnostics. Check the font used by actual Latin and CJK glyphs on a cold load. See [font provenance and coverage](offline-requirements.md).
 
-- **Palette vs text utilities:** `Color.Secondary` selects the Secondary accent, and native `mud-*-text` utilities carry `!important` that overrides muted isolated CSS. Use text-role tokens for prose, timestamps, and captions; remove unnecessary accent parameters instead of overriding them.
-- **Enabled icons (`ActionDefault`):** `ActionDefault` owns enabled native icon paint (menus, icon buttons) and must reach >= 3:1 contrast against actual surfaces at rest, hover, and focus while preserving `ActionDisabled`. Fix shared failures in the C# palette definition rather than scattering page overrides.
-- **Contrast pairs:** Pair every solid accent with its matching contrast-text role (`PrimaryContrastText`, etc.) and verify >= 4.5:1 small-text contrast in both modes—including inverted selected states and translucent hover fills.
+## Shared scrollbars
 
-### 3. Isolate theme previews from application wrapper styles
-
-Never apply `.mo-theme-*` wrapper classes to Appearance preview cards or icons—those wrappers can own viewport-level pseudo-element decorations and broad descendant rules. Scope previews via `data-theme` tokens and `MonicaIcon`'s `ThemeKind`/`IsDarkMode` parameters.
-
-### 4. Prefer shared MudBlazor selectors and clean specificity
-
-Target stable MudBlazor structures (`.mud-card`, `.mud-dialog`, `.mud-data-grid`, `.mud-tabs`, `.mud-input-outlined`) rather than page-only hooks.
-
-- **Dialog title Close action:** Native dialog title actions render outside feature isolated wrappers; style them via shared theme selectors anchored to the title/dialog (never relying on an animation transform that vanishes under `prefers-reduced-motion`).
-- **Focused floating field captions:** MudBlazor v9 colors focused captions with raw `Primary`. `themes/mo-theme-components.css` keeps enabled non-error focused captions on `TextPrimary` using `:where()` for theme/exclusion clauses (matching native specificity without `!important`), preserving disabled, error, and inverse-band roles.
-- **Keep button geometry overridable:** Never force pill radii, padding, or min-height onto global `.mud-button` rules with `!important`—Appearance cards and Topbar overflow measurement depend on component-owned geometry. Pair button fills with contrast-text roles and verify across every theme (including dark expressive themes that override button text color).
-
-## High-Risk Component Areas
-
-### Drawer positioning belongs to its layout owner
-
-Modal evidence inspectors use the [shared `MoSideSheet` contract](../../monica-ui-components/references/visual-components.md#modal-evidence-side-sheets) (backed by `MudDialog` and global `mo-side-sheet` CSS); never rebuild them with a page-local `MudDrawer`.
-
-For remaining native drawers (shell navigation and deliberately bounded panels):
-
-- Never apply `position: relative` to `.mud-drawer` or to elevated `.mud-paper` rules without excluding `.mud-drawer`—doing so pulls closed temporary drawers into the shell grid and collapses content height.
-- MudBlazor v9 treats a drawer as fixed only inside a cascading `MudLayout`. Full-viewport drawers outside `MudLayout` use `Class="mo-viewport-drawer"` (owned by `layout/mo-page-shell.css`); never remove the shell scroll owner's `position: relative` as a workaround.
-
-### Hidden measurement elements and absolute page content
-
-- **Navigation measurement rails:** Keep hidden overflow-measurement rails offscreen both horizontally and vertically; `visibility: hidden` + vertical offset alone still expands document horizontal scroll width.
-
-### Absolute page content belongs to the page scroll owner
-
-`.mo-body-content` establishes both the positioned containing block and page scroll host so absolutely positioned descendants (including 1px screen-reader labels) never expand `document`/`body` scroll dimensions. Keep that positioning on the shared scroll owner while native portals remain outside it.
-
-### Tabs, grids, flush tables, and portaled options
-
-- **`MudTabs` scrolling (`GetAllTabsSize`):** MudBlazor v9 sums tab bounding boxes without margins or flex gaps—never add inline margins/gaps between horizontal tabs (or block margins/gaps between vertical tabs), or scroll arrows disable while the last tab remains clipped. Use internal tab padding instead. For `ApplyEffectsToContainer="true"` and `MudDataGrid` hover-hidden headers, see [theme pitfalls](theme-authoring-pitfalls.md).
-- **Flush tables inside rounded cards:** Set `Square="true" Elevation="0"` on `MudTable` / `MudDataGrid`. `components/mo-table.css` zeros radius on `.mud-table-square` and its direct `.mud-table-container` so the outer card owns rounded clipping cleanly.
-- **Resolved contrast on actual glyph owners:** Palette preflight alone cannot catch theme cascade overrides or translucent ancestors—measure the actual element painting visible glyphs against its composed background in rest, hover, focus, and selected states.
-- **Portaled option labels:** Wrap feature-owned option text inside a native `<span class="owned-option-label">` so scoped selectors such as `.mud-selected-item:not(.mud-list-item-disabled) .owned-option-label` style portaled options without global overrides.
-- **Snackbars and overlays:** Whenever replacing container backgrounds, verify text, action button, icon, and all severity variants together.
-
-## Layout Hooks (`mo-theme-main.css`)
-
-Layout hooks are lightweight classes passed through parameters like `PopoverClass` or `ListClass` to express shared sizing, positioning, or scroll rules that MudBlazor parameters cannot express. They live only in `mo-theme-main.css`, use the `mo-{area}-{purpose}` prefix, and never define colors, borders, or shadows.
-
-| Class | Purpose | Used by |
-| --- | --- | --- |
-| `mo-nav-menu-popover` | 240px min-width for category menus | `NavBarDropdown` |
-| `mo-nav-menu-popover-more` | 220px min-width for overflow menu | `NavBarMore` |
-| `mo-nav-menu-popover-compact` | Fixed width in compact/mobile mode | `NavBarMore` (compact) |
-| `mo-nav-menu-popover-scrollable` | Viewport-offset max-height + scroll | `NavBarMore`, `NavBarDropdown` submenus |
-| `mo-nav-menu-popover-submenu` | Nested submenu max-height variant | `NavBarMore` submenus |
-| `mo-nav-menu-list` | `white-space: nowrap` for menu items | All NavBar menus |
-
-## Related References
-
-- [Theme authoring pitfalls](theme-authoring-pitfalls.md)
-- [Browser storage guide](browser-storage-guide.md)
+`components/mo-scrollbar.css` owns viewport and nested scrollbars. A theme sets `--mo-color-scrollbar-thumb`, its `-hover` and `-active` variants and `--mo-scrollbar-radius`. Keep overflow, stable gutters and overscroll behavior on the scroll owner. Preserve transparent tracks and the forced-colors fallback. A local `scrollbar-width` or `scrollbar-color` rule can override WebKit thumb styling.

@@ -3,7 +3,7 @@
     gap: 24px;
     min-width: 0;
     padding: 20px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .unified-version-rollback-context {
     display: grid;
@@ -11,13 +11,13 @@
     gap: 16px;
     min-width: 0;
     padding: 20px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-warning) 35%, var(--mud-palette-lines-default));
-    border-radius: var(--mud-default-borderradius);
-    background: color-mix(in srgb, var(--mud-palette-warning) 8%, var(--mud-palette-surface));
+    border: 1px solid color-mix(in srgb, var(--mo-color-warning) 35%, var(--mo-color-border));
+    border-radius: var(--mo-radius-default);
+    background: color-mix(in srgb, var(--mo-color-warning) 8%, var(--mo-color-surface));
 }
-.unified-version-rollback-context ::deep :is(.mud-icon-root, .mo-icon) {
+.unified-version-rollback-context ::deep .mo-icon {
     margin-top: 4px;
-    color: color-mix(in srgb, var(--mud-palette-warning) 25%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-warning) 25%, var(--mo-color-text));
 }
 .unified-version-rollback-context h3 {
     margin: 0;
@@ -36,7 +36,7 @@
     margin-bottom: 5px;
     font-size: 12px;
     line-height: 1.5;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
 }
 .unified-version-rollback-context dd { margin: 0; }
 .unified-version-rollback-context code {
@@ -54,26 +54,26 @@
     gap: 8px;
     width: 100%;
     padding: 16px 20px;
-    border-top: 1px solid var(--mud-palette-lines-default);
+    border-top: 1px solid var(--mo-color-border);
 }
 .unified-version-rollback-actions ::deep .unified-version-rollback-apply:not(:disabled) {
-    background: color-mix(in srgb, var(--mud-palette-warning) 45%, var(--mud-palette-text-primary));
-    color: var(--mud-palette-surface);
+    background: color-mix(in srgb, var(--mo-color-warning) 45%, var(--mo-color-text));
+    color: var(--mo-color-surface);
 }
 @media (max-width: 600px) {
     .unified-version-rollback-dialog { padding: 16px; }
     .unified-version-rollback-context { padding: 16px; }
     .unified-version-rollback-actions { padding: 16px; }
 }
-.unified-version-rollback-dialog ::deep :is(.mud-alert-text-info, .mud-alert-outlined-info) {
-    color: color-mix(in srgb, var(--mud-palette-info) 40%, var(--mud-palette-text-primary));
+.unified-version-rollback-dialog ::deep .mo-alert[data-tone="info"] {
+    color: color-mix(in srgb, var(--mo-color-info) 40%, var(--mo-color-text));
 }
-.unified-version-rollback-dialog ::deep :is(.mud-alert-text-success, .mud-alert-outlined-success) {
-    color: color-mix(in srgb, var(--mud-palette-success) 40%, var(--mud-palette-text-primary));
+.unified-version-rollback-dialog ::deep .mo-alert[data-tone="success"] {
+    color: color-mix(in srgb, var(--mo-color-success) 40%, var(--mo-color-text));
 }
-.unified-version-rollback-dialog ::deep :is(.mud-alert-text-warning, .mud-alert-outlined-warning) {
-    color: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-text-primary));
+.unified-version-rollback-dialog ::deep .mo-alert[data-tone="warning"] {
+    color: color-mix(in srgb, var(--mo-color-warning) 40%, var(--mo-color-text));
 }
-.unified-version-rollback-dialog ::deep :is(.mud-alert-text-error, .mud-alert-outlined-error) {
-    color: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-text-primary));
+.unified-version-rollback-dialog ::deep .mo-alert[data-tone="error"] {
+    color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
 }

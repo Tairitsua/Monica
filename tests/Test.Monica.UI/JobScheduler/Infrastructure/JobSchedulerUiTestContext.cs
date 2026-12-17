@@ -19,10 +19,10 @@ using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.Testing.Localization;
 using Monica.Testing.UI;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.State;
 using Test.Monica.JobScheduler.UI.Support;
-using MudBlazor;
-using MudBlazor.Services;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Test.Monica.JobScheduler.UI.Infrastructure;
 
@@ -38,6 +38,8 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         IJobSchedulerWorkerInsightProvider? workerInsight = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./_content/Monica.UI.Primitives/popover.js").Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./_content/Monica.JobScheduler.UI/Components/JobPolicyDialog.razor.js").Mode = JSRuntimeMode.Loose;
         var schedulerClock = timeProvider ?? TimeProvider.System;
         var configuredTimeZone = schedulerTimeZone ?? TimeZoneInfo.Utc;
         Store = new InMemoryJobSchedulerStore(schedulerClock);
@@ -58,7 +60,11 @@ public sealed class JobSchedulerUiTestContext : BunitContext
             new JobSchedulerRuntimeState(),
             NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
 
-        Services.AddMudServices();
+        Services.AddScoped<UIBrowserLifetime>();
+        Services.AddScoped<DraftNavigationGuard>();
+        Services.AddScoped<MoDialogs>();
+        Services.AddScoped<MoNotifications>();
+        JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
         Services.AddSingleton<IStringLocalizer<JobSchedulerResource>, EchoStringLocalizer<JobSchedulerResource>>();
         Services.AddSingleton<IThemeState, TestThemeState>();
@@ -85,15 +91,13 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         {
             Services.AddSingleton(workerInsight);
         }
-        PopoverProvider = Render<MudPopoverProvider>();
-        DialogProvider = Render<MudDialogProvider>();
+        SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
+        DialogOutlet = Render<MoDialogOutlet>();
     }
 
     public InMemoryJobSchedulerStore Store { get; }
 
-    public IRenderedComponent<MudDialogProvider> DialogProvider { get; }
-
-    public IRenderedComponent<MudPopoverProvider> PopoverProvider { get; }
+    public IRenderedComponent<MoDialogOutlet> DialogOutlet { get; }
 
     internal SchedulerTestPermissions Permissions { get; }
     internal CircuitAccess Access { get; }

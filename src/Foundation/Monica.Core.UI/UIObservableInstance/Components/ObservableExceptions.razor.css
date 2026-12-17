@@ -1,6 +1,6 @@
 .oi-exstrip {
     padding: 20px 28px 18px;
-    box-shadow: inset 0 1px 0 var(--mud-palette-divider);
+    box-shadow: inset 0 1px 0 var(--mo-color-divider);
 }
 .oi-explot-grid {
     display: grid;
@@ -21,16 +21,16 @@
     min-width: 0;
     text-align: start;
 }
-.oi-exlane-label:hover { background: var(--mud-palette-action-default-hover); }
+.oi-exlane-label:hover { background: var(--mo-color-hover); }
 .oi-exlane-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; }
 .oi-exlane-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oi-exlane-name b { font-size: 12px; color: var(--mud-palette-text-primary); flex: none; }
-.oi-exlane-label small { color: var(--mud-palette-text-secondary); font-size: 11px; flex: none; }
+.oi-exlane-name b { font-size: 12px; color: var(--mo-color-text); flex: none; }
+.oi-exlane-label small { color: var(--mo-color-text-muted); font-size: 11px; flex: none; }
 
 .oi-explot-canvas { position: relative; min-width: 0; }
 .oi-explot-lanes { display: flex; flex-direction: column; gap: 8px; }
 .oi-explot-hit { position: absolute; inset: 0; cursor: crosshair; border-radius: 4px; }
-.oi-explot-axis { grid-column: 2; display: flex; justify-content: space-between; color: var(--mud-palette-text-secondary); font-size: 11px; padding-top: 4px; }
+.oi-explot-axis { grid-column: 2; display: flex; justify-content: space-between; color: var(--mo-color-text-muted); font-size: 11px; padding-top: 4px; }
 
 .oi-ex-ledger { display: flex; flex-direction: column; }
 .oi-ex-item {
@@ -39,44 +39,44 @@
     gap: 14px 20px;
     align-items: start;
     padding: 16px 22px;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 .oi-ex-item:last-child { border-bottom: 0; }
 .oi-ex-seqcol { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-.oi-ex-seqnum { font-size: 15px; font-weight: 600; color: var(--mud-palette-text-primary); }
-.oi-ex-seqcol time { font-size: 11.5px; color: var(--mud-palette-text-secondary); }
+.oi-ex-seqnum { font-size: 15px; font-weight: 600; color: var(--mo-color-text); }
+.oi-ex-seqcol time { font-size: 11.5px; color: var(--mo-color-text-muted); }
 .oi-ex-body { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.oi-ex-type { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--mud-palette-error) 70%, var(--mud-palette-text-primary)); overflow-wrap: anywhere; }
-.oi-ex-msg { font-size: 13.5px; color: var(--mud-palette-text-primary); line-height: 1.5; overflow-wrap: anywhere; }
-.oi-ex-ctx { font-size: 12.5px; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.oi-ex-type { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); overflow-wrap: anywhere; }
+.oi-ex-msg { font-size: 13.5px; color: var(--mo-color-text); line-height: 1.5; overflow-wrap: anywhere; }
+.oi-ex-ctx { font-size: 12.5px; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 .oi-ex-src { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; font-size: 12px; }
-.oi-ex-src code { color: var(--mud-palette-text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+.oi-ex-src code { color: var(--mo-color-text-muted); font-size: 11px; overflow-wrap: anywhere; }
 .oi-ex-act { align-self: center; }
 
 
-.oi-reg-sub { margin-top: 12px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
-.oi-none { padding-block: 10px; color: var(--mud-palette-text-secondary); font-size: 13px; }
-.oi-exlane { position: relative; height: 30px; border-bottom: 2px dotted var(--mud-palette-divider); }
+.oi-reg-sub { margin-top: 12px; color: var(--mo-color-text-muted); font-size: 12.5px; }
+.oi-none { padding-block: 10px; color: var(--mo-color-text-muted); font-size: 13px; }
+.oi-exlane { position: relative; height: 30px; border-bottom: 2px dotted var(--mo-color-divider); }
 .oi-exbar {
     position: absolute; inset: auto auto -1px var(--oi-center); width: clamp(3px, calc(var(--oi-slot) * .58), 20px);
-    border-radius: 2px; transform: translateX(-50%); background: var(--mud-palette-error);
+    border-radius: 2px; transform: translateX(-50%); background: var(--mo-color-error);
 }
 .oi-explot-hit { touch-action: pan-y; }
 .oi-explot-highlight {
     display: none; position: absolute; inset: 0 auto 0 var(--oi-brush-start); width: var(--oi-brush-width);
-    border-radius: 3px; pointer-events: none; background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+    border-radius: 3px; pointer-events: none; background: color-mix(in srgb, var(--mo-color-accent) 10%, transparent);
 }
 .oi-plot-active .oi-explot-highlight { display: block; }
-.oi-plot-brushing .oi-explot-highlight { box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
+.oi-plot-brushing .oi-explot-highlight { box-shadow: inset 0 0 0 1px var(--mo-color-accent); }
 .oi-exlane-label { height: 30px; border-radius: 5px; }
-.oi-exlane-label[aria-pressed="true"] { background: color-mix(in srgb, var(--mud-palette-error) 10%, var(--mud-palette-surface)); }
-.oi-eviction-banner { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-warning) 25%, transparent); }
+.oi-exlane-label[aria-pressed="true"] { background: color-mix(in srgb, var(--mo-color-error) 10%, var(--mo-color-surface)); }
+.oi-eviction-banner { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-warning) 25%, transparent); }
 .oi-ex-ledger { margin: 0; padding: 0; list-style: none; }
 @container oi-page (max-width: 760px) {
     .oi-explot-grid { grid-template-columns: minmax(0, 1fr); }
     .oi-explot-axis { grid-column: 1; }
     .oi-explot-labels { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-    .oi-exlane-label { height: auto; padding: 4px 8px; background: var(--mud-palette-background); box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default); }
+    .oi-exlane-label { height: auto; padding: 4px 8px; background: var(--mo-color-background); box-shadow: inset 0 0 0 1px var(--mo-color-border); }
     .oi-ex-item { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 10px; }
     .oi-ex-seqcol { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
     .oi-ex-act { justify-self: start; }

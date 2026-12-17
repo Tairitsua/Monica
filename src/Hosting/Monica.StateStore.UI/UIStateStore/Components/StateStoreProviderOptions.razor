@@ -15,21 +15,21 @@
 <div class="provider-options">
     @if (Provider.OptionDiagnosticsTarget is null)
     {
-        <MudAlert Severity="Severity.Info" Dense="true" Icon="@MoIcons.Info">@L["ProviderDetail:Messages:ConfigurationShared"]</MudAlert>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["ProviderDetail:Messages:ConfigurationShared"]</div></div>
     }
     else if (_denied)
     {
-        <MudAlert Severity="Severity.Warning" Dense="true" Icon="@MoIcons.Warning">@L["ProviderDetail:Messages:ConfigurationAccessDenied"]</MudAlert>
+        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ProviderDetail:Messages:ConfigurationAccessDenied"]</div></div>
     }
     else if (_failed)
     {
-        <MudAlert Severity="Severity.Error" Dense="true" Icon="@MoIcons.Error">@L["ProviderDetail:Messages:ConfigurationLoadFailed"]<MudButton OnClick="LoadAsync">@L["ProviderDetail:Actions:RetryConfiguration"]</MudButton></MudAlert>
+        <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["ProviderDetail:Messages:ConfigurationLoadFailed"]<button type="button" class="mo-button" data-variant="text" @onclick="LoadAsync">@L["ProviderDetail:Actions:RetryConfiguration"]</button></div></div>
     }
     else if (_diagnostics is { } diagnostics)
     {
         @if (diagnostics.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback)
         {
-            <MudAlert Severity="Severity.Warning" Dense="true" Icon="@MoIcons.Warning">@L["ProviderDetail:Messages:ConfigurationDefaultProfileFallback", diagnostics.RequestedProfileName ?? Provider.ServiceKey ?? string.Empty]</MudAlert>
+            <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ProviderDetail:Messages:ConfigurationDefaultProfileFallback", diagnostics.RequestedProfileName ?? Provider.ServiceKey ?? string.Empty]</div></div>
         }
         <div class="ss-option-meta">
             <code class="mo-vl-mono">@diagnostics.OptionTypeName</code>
@@ -43,7 +43,7 @@
     }
     else
     {
-        <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /></MoContentState>
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span></MoContentState>
     }
 </div>
 

@@ -1,0 +1,22 @@
+@implements IAsyncDisposable
+@inject DraftNavigationGuard Guard
+
+@code {
+    private bool _attached;
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        Guard.Attach();
+        _attached = true;
+    }
+
+    /// <summary>Release this owner's interest in internal navigation. Native unload warnings belong to the document.</summary>
+    public ValueTask DisposeAsync()
+    {
+        if (!_attached) return ValueTask.CompletedTask;
+        _attached = false;
+        return Guard.DetachAsync();
+    }
+}

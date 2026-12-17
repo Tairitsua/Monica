@@ -347,6 +347,7 @@
     "WhitespaceKey": "空白服务键（{0} 个字符）"
   },
   "Registry": {
+    "RowsPerPage": "每页行数",
     "EventRoute": "事件 / 主题",
     "ProviderScope": "提供者 / 范围",
     "Registration": "注册状态",

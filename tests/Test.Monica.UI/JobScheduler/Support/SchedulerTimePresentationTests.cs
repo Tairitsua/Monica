@@ -194,7 +194,7 @@ public sealed class SchedulerTimePresentationTests
         new EchoStringLocalizer<JobSchedulerResource>(), CreateUiTimeFormatter(displayTimeZone));
 
     internal static MoTimeFormatter CreateUiTimeFormatter(CommonTimeZone? timeZone = null) => new(
-        Options.Create(new ModuleShellUIOption()),
+        Options.Create(new ModuleUIConsoleOption()),
         Options.Create(new ModuleClockOption { LocalTimeZone = timeZone }));
 
     internal static TimeZoneInfo CreateFixedTimeZone() => TimeZoneInfo.CreateCustomTimeZone(

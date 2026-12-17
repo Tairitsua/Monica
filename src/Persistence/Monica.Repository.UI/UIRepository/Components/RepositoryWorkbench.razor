@@ -1,5 +1,9 @@
 @using static Monica.Repository.UI.UIRepository.Support.RepositoryPresentation
 
+@if (State.Contexts.Count > 0 && !RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@WorkbenchModule"></script>
+}
 <div class="rp-page" @ref="_root" aria-busy="@(_busy ? "true" : "false")">
     <MoPageMasthead Icon="@ViewIcon" Title="@L[TitleKey]" Crumb="@L["Workbench:Eyebrow"]" Class="rp-mh">
         <Meta>
@@ -16,9 +20,11 @@
                 <span>@L["Workbench:CapturedAt"]</span>
                 <b class="mono">@UiTime.FormatTime(State.ContextsCapturedAt)</b>
             </div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="_busy" OnClick="RefreshAsync">
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@_busy" @onclick="RefreshAsync">
+                <MoIcon Icon="@MoIcons.Refresh" />
                 @L[_busy ? "Persistence:Refreshing" : "Common:Actions:Refresh"]
-            </MudButton>
+            </button>
         </Actions>
     </MoPageMasthead>
     <MoWorkbenchNavigation Label="@L["Workbench:Navigation"]" Compact="true">
@@ -56,7 +62,7 @@
             @if (_busy)
             {
                 <MoContentState Loading="true">
-                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+                    <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
                     <h2>@L["Dashboard:Messages:LoadingContexts"]</h2>
                     <p>@L["Dashboard:Messages:LoadingContextsDescription"]</p>
                 </MoContentState>
@@ -71,7 +77,8 @@
                     {
                         <code class="rp-read-error">@State.ErrorMessage</code>
                     }
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="RefreshAsync">
+                        <MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
                 </MoContentState>
             }
         </section>
@@ -101,9 +108,10 @@
                 <div class="rp-actions">
                     @foreach (var context in State.Contexts.Take(5))
                     {
-                        <MudButton Variant="Variant.Outlined" Href="@Url(("context", context.Registration.ContextId))" StartIcon="@MoIcons.Database">
+                        <a href="@Url(("context", context.Registration.ContextId))" class="mo-button" data-variant="outlined">
+                            <MoIcon Icon="@MoIcons.Database" />
                             @context.Registration.DbContextName
-                        </MudButton>
+                        </a>
                     }
                 </div>
             </MoContentState>

@@ -1,0 +1,16 @@
+:root[data-theme="hermes-teal-light"] .mo-markdown-style-default,
+:root[data-theme="hermes-teal-dark"] .mo-markdown-style-default,
+.mo-theme-hermes-teal-light .mo-markdown-style-default,
+.mo-theme-hermes-teal-dark .mo-markdown-style-default {
+    --mo-markdown-panel-background: color-mix(in srgb, var(--mo-markdown-base-surface) 94%, var(--mo-color-background, var(--mo-markdown-base-surface-muted)));
+    --mo-markdown-panel-border: color-mix(in srgb, var(--mo-markdown-base-accent) 18%, var(--mo-markdown-base-border));
+    --mo-markdown-accent: var(--mo-markdown-base-link);
+    --mo-markdown-inline-code-background: color-mix(in srgb, var(--mo-markdown-base-accent) 10%, transparent);
+}
+
+:root[data-theme="hermes-teal-light"] .mo-markdown-style-default .mo-markdown-body,
+:root[data-theme="hermes-teal-dark"] .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-hermes-teal-light .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-hermes-teal-dark .mo-markdown-style-default .mo-markdown-body {
+    font-family: 'MoHermesBody', 'Noto Serif SC', sans-serif;
+}

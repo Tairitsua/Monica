@@ -6,13 +6,13 @@
         <MoIcon Icon="@MoIcons.Error" Size="32px" />
         <strong>@L["Load:FailedTitle"]</strong>
         <p>@L["Load:FailedDescription"]</p>
-        <MudButton Color="Color.Primary" OnClick="RetryRequested">@L["Actions:Retry"]</MudButton>
+        <button type="button" class="mo-button" data-tone="primary" @onclick="RetryRequested">@L["Actions:Retry"]</button>
     </MoContentState>
 }
 else
 {
     <MoContentState Loading="true">
-        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
         <strong>@L["Load:Loading"]</strong>
         <p>@L["Workbench:LoadingBody"]</p>
     </MoContentState>

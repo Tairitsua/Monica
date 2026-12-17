@@ -7,7 +7,6 @@
 @using Monica.EventBus.UI.UIEventBus.Models
 @using Monica.EventBus.UI.UIEventBus.State
 @using Monica.EventBus.UI.UIEventBus.Support
-@using Monica.UI.Shared.Components.Dialogs
 @implements IAsyncDisposable
 @inject EventBusTestService TestService
 @inject IStringLocalizer<EventBusResource> L
@@ -15,7 +14,7 @@
 
 @using Monica.EventBus.Abstractions
 
-<MudDialog Style="width: min(760px, calc(100% - 32px)); max-width: none; margin: 16px; max-height: calc(100dvh - 32px);">
+<MoDialog Width="760px">
     <TitleContent>
         <div class="runtime-test-dialog-title">
             <span class="runtime-test-dialog-icon"><MoIcon Icon="@MoIcons.Flask" Size="18px" /></span>
@@ -25,7 +24,7 @@
             </div>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="runtime-test">
             @if (_subscription is null || _subscriptionId is null)
             {
@@ -55,26 +54,23 @@
                             }
                             <div class="runtime-test-editor-actions">
                                 <div>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Default" OnClick="ValidateJson" Disabled="@Inactive" aria-disabled="@BusyAttribute">@L["SubscriptionTestDialog:Actions:ValidateJson"]</MudButton>
-                                    <MudButton Size="Size.Small" Color="Color.Default" OnClick="LoadSampleJson" Disabled="@(Inactive || _replayLocalMessage)" aria-disabled="@BusyAttribute">@L["SubscriptionTestDialog:Actions:ResetSample"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@Inactive" @onclick="ValidateJson" aria-disabled="@BusyAttribute">@L["SubscriptionTestDialog:Actions:ValidateJson"]</button>
+                                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(Inactive || _replayLocalMessage)" @onclick="LoadSampleJson" aria-disabled="@BusyAttribute">@L["SubscriptionTestDialog:Actions:ResetSample"]</button>
                                 </div>
-                                <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Send" OnClick="PublishAsync" Disabled="@(Inactive || _replayLocalMessage)"
-                                           aria-disabled="@BusyAttribute" aria-busy="@(_publishing ? "true" : "false")">
+                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(Inactive || _replayLocalMessage)" @onclick="PublishAsync" aria-disabled="@BusyAttribute" aria-busy="@(_publishing ? "true" : "false")"><MoIcon Icon="@MoIcons.Send" />
                                     @(_publishing ? L["SubscriptionTestDialog:Actions:Publishing"] : L["SubscriptionTestDialog:Actions:PublishEvent"])
-                                </MudButton>
+                                </button>
                             </div>
                             <div class="runtime-test-local">
                                 <p class="runtime-test-note">@L["RuntimeTest:LocalDeliveryHelp"]</p>
-                                <MudCheckBox T="bool" Value="_replayLocalMessage" ValueChanged="SetReplayLocalMessage" Label="@L["RuntimeTest:ReplayMessage"]"
-                                             Dense="true" Disabled="@(Inactive || _commandBusy || _localMessage is null)" />
+                                <label class="mo-check"><input type="checkbox" @bind:get="_replayLocalMessage" @bind:set="SetReplayLocalMessage" disabled="@(Inactive || _commandBusy || _localMessage is null)" /><span>@L["RuntimeTest:ReplayMessage"]</span></label>
                                 @if (_localMessage is not null)
                                 {
                                     <p class="runtime-test-note">@L["RuntimeTest:MessageIdentity", _localMessage.Metadata.MessageId ?? string.Empty]</p>
                                 }
-                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Default" StartIcon="@MoIcons.Play" OnClick="DeliverLocallyAsync"
-                                           Disabled="@(Inactive || _commandBusy || !_subscription.CanDeliverLocally)" aria-busy="@(_deliveringLocally ? "true" : "false")">
+                                <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(Inactive || _commandBusy || !_subscription.CanDeliverLocally)" @onclick="DeliverLocallyAsync" aria-busy="@(_deliveringLocally ? "true" : "false")"><MoIcon Icon="@MoIcons.Play" />
                                     @(_deliveringLocally ? L["RuntimeTest:DeliveringLocally"] : L["RuntimeTest:DeliverLocally"])
-                                </MudButton>
+                                </button>
                                 @if (!_subscription.CanDeliverLocally)
                                 {
                                     <p class="runtime-test-note">@L["Services:Test:LocalTargetUnavailable"]</p>
@@ -90,14 +86,10 @@
                         </header>
                         <p class="runtime-test-note">@L["RuntimeTest:ReceiveHelp", TestService.RuntimeReceiptLimit]</p>
                         <div class="runtime-test-listener-actions">
-                            <MudButton Class="@(_listenerSnapshot.IsListening ? "is-stopping" : "is-starting")" Variant="Variant.Text" Size="Size.Small" Color="@(_listenerSnapshot.IsListening ? Color.Warning : Color.Info)"
-                                       StartIcon="@(_listenerSnapshot.IsListening ? MoIcons.StopCircle : MoIcons.Play)" OnClick="ToggleListeningAsync"
-                                       Disabled="@(Inactive || _commandBusy || listenerBlocked)"
-                                       aria-disabled="@BusyAttribute" aria-busy="@(_listenerBusy ? "true" : "false")">
+                            <button type="button" class="mo-button @(_listenerSnapshot.IsListening ? "is-stopping" : "is-starting")" data-tone="@(_listenerSnapshot.IsListening ? "warning" : "info")" data-variant="text" data-size="small" disabled="@(Inactive || _commandBusy || listenerBlocked)" @onclick="ToggleListeningAsync" aria-disabled="@BusyAttribute" aria-busy="@(_listenerBusy ? "true" : "false")"><MoIcon Icon="@(_listenerSnapshot.IsListening ? MoIcons.StopCircle : MoIcons.Play)" />
                                 @(_listenerSnapshot.IsListening ? L["SubscriptionTestDialog:Actions:StopListening"] : L["SubscriptionTestDialog:Actions:StartListening"])
-                            </MudButton>
-                            <MudButton Size="Size.Small" Color="Color.Default" OnClick="ClearMessages"
-                                       Disabled="@(Inactive || _commandBusy || _listenerSnapshot.MessageCount == 0)">@L["SubscriptionTestDialog:Actions:Clear"]</MudButton>
+                            </button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(Inactive || _commandBusy || _listenerSnapshot.MessageCount == 0)" @onclick="ClearMessages">@L["SubscriptionTestDialog:Actions:Clear"]</button>
                         </div>
                         @if (_listenerError is { } error)
                         {
@@ -129,9 +121,9 @@
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions><MudButton Color="Color.Default" Variant="Variant.Outlined" OnClick="Close">@L["SubscriptionTestDialog:Actions:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-variant="outlined" @onclick="Close">@L["SubscriptionTestDialog:Actions:Close"]</button></FooterContent>
+</MoDialog>
 
 @code {
     /// <summary>Gets or sets the registry row whose exact event, topic, scope and key are captured for this test.</summary>
@@ -143,7 +135,7 @@
     [Parameter] public SubscriptionViewModel? Subscription { get; set; }
     /// <summary>Gets or sets the provider kind from the workbench's captured route.</summary>
     [Parameter] public EventBusProviderKind ProviderKind { get; set; } = EventBusProviderKind.Unknown;
-    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly object _disposeSync = new();
@@ -172,6 +164,7 @@
 
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask())) return;
         _lifetimeToken = _lifetimeCancellation.Token;
         _subscription = Subscription is null ? null : EventBusWorkbenchState.CloneSubscription(Subscription);
         if (_subscription is not null && Guid.TryParse(_subscription.SubscriptionId, out var id))
@@ -384,7 +377,7 @@
     {
         if (Inactive) return;
         _closed = true;
-        MudDialog.Close();
+        Dialog.Cancel();
     }
 
     public ValueTask DisposeAsync()

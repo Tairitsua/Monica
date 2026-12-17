@@ -54,7 +54,7 @@
             }
         </HeaderContent>
         <TabPanels>
-            <MudTabPanel Text="@T("tabOverview")">
+            <MoTab Label="@T("tabOverview")">
                 <div class="bb-sheet-panel" @key="Key">
                     @if (_detail is { } detail)
                     {
@@ -62,10 +62,10 @@
                     }
                     else { @State(heading is null) }
                 </div>
-            </MudTabPanel>
+            </MoTab>
             @if (heading is not null)
             {
-                <MudTabPanel Text="@T("tabRelations", heading.Dependencies.Count, heading.DependedByCount)">
+                <MoTab Label="@T("tabRelations", heading.Dependencies.Count, heading.DependedByCount)">
                     <div class="bb-sheet-panel" @key="Key">
                         @if (_detail is { } detail)
                         {
@@ -74,12 +74,12 @@
                         }
                         else { @State(false) }
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@(heading.Alerts.Count == 0 ? T("tabTechnical", heading.MethodCount) : T("tabTechnicalWithAlerts", heading.MethodCount, heading.Alerts.Count))">
+                </MoTab>
+                <MoTab Label="@(heading.Alerts.Count == 0 ? T("tabTechnical", heading.MethodCount) : T("tabTechnicalWithAlerts", heading.MethodCount, heading.Alerts.Count))">
                     <div class="bb-sheet-panel" @key="Key">
                         @if (_detail is { } detail) { @Technical(detail) } else { @State(false) }
                     </div>
-                </MudTabPanel>
+                </MoTab>
             }
         </TabPanels>
     </MoSideSheet>

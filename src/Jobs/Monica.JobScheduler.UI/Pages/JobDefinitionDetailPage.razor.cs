@@ -12,7 +12,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.UI.Authorization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Pages;
 
@@ -43,9 +43,9 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
 
     [Inject] private JobDefinitionDetailPageStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private PermissionViewState Permissions { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoNotifications Notifications { get; set; } = null!;
     [Inject] private SchedulerTimePresentation TimePresentation { get; set; } = null!;
     [Inject] private TimeProvider TimeProvider { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
@@ -61,7 +61,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     private object? _commandAdmission;
     private bool _initialScheduleOpened;
     private string? _appliedEditor;
-    private string ReturnUrl => Return is { } value && (value == "/job-scheduler" || value.StartsWith("/job-scheduler/", StringComparison.Ordinal)) ? value : JobCatalogPage.PAGE_URL;
+    private string ReturnUrl => JobSchedulerUiUrls.ReturnLink(Navigation, Return);
     private string SelectedView => View is "schedule" or "policy" ? View : "evidence";
 
     private void SelectView(string view) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("view", view == "evidence" ? null : view));
@@ -79,7 +79,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
                 var access = await Permissions.EvaluateAsync(JobSchedulerPermissions.UpdatePolicy, resource, token);
                 if (_disposed || !ReferenceEquals(PageState, state)) return;
                 if (access.IsAllowed) await OpenDialogAsync(DetailDialogKind.Schedule);
-                else Snackbar.Add(L["Access:ActionDenied"], Severity.Info);
+                else Notifications.Publish(L["Access:ActionDenied"], MoNoticeKind.Info);
             });
         }
         catch (OperationCanceledException) when (_disposed) { }
@@ -102,7 +102,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
                 _dialogs = null;
                 if (previous is not null) await previous.DisposeAsync();
                 if (!_disposed && ReferenceEquals(PageState, state) && _dialogs is null)
-                    _dialogs = new(ProduceDialogAsync, CompleteDialogAsync);
+                    _dialogs = new(ProduceDialog, CompleteDialogAsync);
             }
             return;
         }
@@ -125,7 +125,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         if (!IsCurrentStateVersion(version)) return;
 
         var state = PageStateFactory.Create(jobId);
-        var dialogs = new SchedulerDialogSession<DetailDialogRequest>(ProduceDialogAsync, CompleteDialogAsync);
+        var dialogs = new SchedulerDialogSession<DetailDialogRequest>(ProduceDialog, CompleteDialogAsync);
         Func<Task> changed = () => HandleStateChangedAsync(state, version);
         state.Changed += changed;
         if (!IsCurrentStateVersion(version))
@@ -173,35 +173,34 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         return dialogs.OpenAsync(new(state, _stateVersion, summary, state.ObservedAtUtc, kind, instanceId));
     }
 
-    private Task<IDialogReference> ProduceDialogAsync(DetailDialogRequest request) => request.Kind switch
+    private MoDialogSession ProduceDialog(DetailDialogRequest request) => request.Kind switch
     {
-        DetailDialogKind.Execution => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, request.InstanceId!),
-        DetailDialogKind.Policy or DetailDialogKind.Schedule => DialogService.ShowAsync<JobPolicyDialog>(L[request.Kind == DetailDialogKind.Schedule ? "Workspace:EditCron" : "Policy:Title"],
-            new DialogParameters<JobPolicyDialog>
-            {
-                { dialog => dialog.Definition, request.Summary.Definition },
-                { dialog => dialog.OperationalSummary, request.Summary },
-                { dialog => dialog.ObservedAtUtc, request.ObservedAtUtc },
-                { dialog => dialog.ScheduleOnly, request.Kind == DetailDialogKind.Schedule }
-            }, WorkbenchDialogOptions),
-        DetailDialogKind.Trigger => DialogService.ShowAsync<JobTriggerDialog>(L["Trigger:Title"],
-            new DialogParameters<JobTriggerDialog> { { dialog => dialog.Definition, request.Summary.Definition } }, SmallDialogOptions),
+        DetailDialogKind.Execution => ExecutionDetailDialogLauncher.Open(Dialogs, L, request.InstanceId!),
+        DetailDialogKind.Policy or DetailDialogKind.Schedule => Dialogs.Open<JobPolicyDialog>(L[request.Kind == DetailDialogKind.Schedule ? "Workspace:EditCron" : "Policy:Title"],
+            new Dictionary<string, object?> {
+                [nameof(JobPolicyDialog.Definition)] = request.Summary.Definition,
+                [nameof(JobPolicyDialog.OperationalSummary)] = request.Summary,
+                [nameof(JobPolicyDialog.ObservedAtUtc)] = request.ObservedAtUtc,
+                [nameof(JobPolicyDialog.ScheduleOnly)] = request.Kind == DetailDialogKind.Schedule
+            }),
+        DetailDialogKind.Trigger => Dialogs.Open<JobTriggerDialog>(L["Trigger:Title"],
+            new Dictionary<string, object?> { [nameof(JobTriggerDialog.Definition)] = request.Summary.Definition }),
         _ => throw new ArgumentOutOfRangeException(nameof(request))
     };
 
-    private async Task CompleteDialogAsync(DetailDialogRequest request, DialogResult? result)
+    private async Task CompleteDialogAsync(DetailDialogRequest request, MoDialogOutcome result)
     {
         if (!IsCurrentStateVersion(request.Version) || !ReferenceEquals(PageState, request.State)) return;
         if (request.Kind == DetailDialogKind.Schedule && Edit == "cron") Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("edit", (string?)null), replace: true);
         var refresh = request.Kind == DetailDialogKind.Execution;
-        if (request.Kind is DetailDialogKind.Policy or DetailDialogKind.Schedule && result is { Canceled: false, Data: not null })
+        if (request.Kind is DetailDialogKind.Policy or DetailDialogKind.Schedule && result is { Accepted: true, Value: not null })
         {
-            Snackbar.Add(L["Policy:Saved"], Severity.Success);
+            Notifications.Publish(L["Policy:Saved"], MoNoticeKind.Success);
             refresh = true;
         }
-        if (request.Kind == DetailDialogKind.Trigger && result is { Canceled: false, Data: JobExecutionSummary execution })
+        if (request.Kind == DetailDialogKind.Trigger && result is { Accepted: true, Value: JobExecutionSummary execution })
         {
-            Snackbar.Add(L["Trigger:Queued", execution.InstanceId], Severity.Success);
+            Notifications.Publish(L["Trigger:Queued", execution.InstanceId], MoNoticeKind.Success);
             refresh = true;
         }
         if (refresh)
@@ -220,7 +219,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         var manualSuppressed = JobSchedulerUiPresentation.IsManualSuppressed(summary);
         if (!operatorPaused && manualSuppressed)
         {
-            Snackbar.Add(L["Catalog:Messages:PauseUnavailableManual"], Severity.Info);
+            Notifications.Publish(L["Catalog:Messages:PauseUnavailableManual"], MoNoticeKind.Info);
             return;
         }
         var disabled = !operatorPaused;
@@ -229,12 +228,12 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         var error = result;
         if (result.IsFailure())
         {
-            Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
+            Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], MoNoticeKind.Error);
             return;
         }
         var message = !disabled && manualSuppressed ? L["Catalog:Messages:ResumedManualRemains"]
             : disabled ? L["Catalog:Messages:Paused"] : L["Catalog:Messages:Resumed"];
-        Snackbar.Add(message, !disabled && manualSuppressed ? Severity.Info : Severity.Success);
+        Notifications.Publish(message, !disabled && manualSuppressed ? MoNoticeKind.Info : MoNoticeKind.Success);
     });
 
     private Task RunRecurringNowAsync() => RunCommandAsync(async state =>
@@ -246,10 +245,10 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         var execution = result.Data;
         if (result.IsFailure() || execution is null)
         {
-            Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:RunFailed"], Severity.Error);
+            Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:RunFailed"], MoNoticeKind.Error);
             return;
         }
-        Snackbar.Add(L["Catalog:Messages:Queued", execution.InstanceId], Severity.Success);
+        Notifications.Publish(L["Catalog:Messages:Queued", execution.InstanceId], MoNoticeKind.Success);
         await state.RefreshAsync();
     });
 
@@ -279,10 +278,6 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
 
     private bool IsCurrentStateVersion(int version) => !_disposed && version == Volatile.Read(ref _stateVersion);
 
-    private static DialogOptions SmallDialogOptions { get; } = new()
-    { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small };
-    private static DialogOptions WorkbenchDialogOptions { get; } = new()
-    { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.ExtraLarge, BackgroundClass = "scheduler-schedule-backdrop" };
 
     private static async Task RetireRouteAsync(JobDefinitionDetailPageState? state, Func<Task>? changed,
         SchedulerDialogSession<DetailDialogRequest>? dialogs)

@@ -1,33 +1,43 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.JSInterop
 @using Monica.Configuration.Utils
 @implements IAsyncDisposable
-@inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@ConfigurationScrollInteropSession.MODULE_PATH"></script>
+}
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
         <header class="configuration-catalog-heading">
             <div class="cfg-cat-title-row">
                 <h2>@L["Workbench:Catalog"]</h2>
-                <span class="cfg-cat-total" aria-label="@L["Workbench:DefinitionCount", Definitions.Count]">@_filteredDefinitions.Count / @Definitions.Count</span>
+                <span class="cfg-cat-total">
+                    @_filteredDefinitions.Count / <span aria-hidden="true">@Definitions.Count</span>
+                    <span class="mo-visually-hidden">@L["Workbench:DefinitionCount", Definitions.Count]</span>
+                </span>
                 @Actions
             </div>
-            <ConfigurationSearchBox @ref="_searchBox" Value="@SearchText" ValueChanged="OnSearchChanged"
-                                    Label="@L["State:SearchPlaceholder"]" Help="@L["Workbench:CatalogHelp"]"
-                                    ShortcutHint="/" KeyDown="OnSearchKeyDownAsync" PreventArrowEnterDefault="true" />
+            <div class="cfg-catalog-search" title="@L["Workbench:CatalogHelp"]">
+                <MoQuerySearch @ref="_searchBox" Query="@SearchText" Label="@L["State:SearchPlaceholder"]"
+                               ClearLabel="@L["Console:ClearSearch"]" />
+                <kbd class="cfg-kbd-hint" aria-hidden="true">/</kbd>
+            </div>
             <div class="cfg-cat-controls">
                 <div class="cfg-cat-axis-row">
                     <div class="cfg-group-controls" role="group" aria-label="@L["State:Definitions:GroupModeLabel"]">
                         @foreach (var mode in Enum.GetValues<ConfigurationDefinitionGroupMode>())
                         {
                             <button type="button" aria-pressed="@(_groupMode == mode ? "true" : "false")"
-                                    @onclick="() => OnGroupModeChanged(mode)">@GroupModeText(mode)</button>
+                                    data-mo-query-key="group" value="@(mode == ConfigurationDefinitionGroupMode.Category ? "category" : null)" data-mo-replace>@GroupModeText(mode)</button>
                         }
                     </div>
                     <div class="cfg-cat-axis-tools">
                         <button type="button" class="cfg-match-values" aria-pressed="@(MatchValues == true ? "true" : "false")"
-                                title="@L["Console:State:MatchValuesHelp"]" @onclick="ToggleMatchValues">
+                                title="@L["Console:State:MatchValuesHelp"]" data-mo-query-key="values" value="true" data-mo-toggle data-mo-replace>
                             <MoIcon Icon="@MoIcons.TextSearch" Size="12px" />@L["Console:State:MatchValuesShort"]
                         </button>
                         <button type="button" class="cfg-cat-fold-btn" disabled="@(IsSearching || _groups.Count == 0)"
@@ -40,7 +50,7 @@
                     @foreach (var filter in Enum.GetValues<ConfigurationDefinitionLifecycleFilter>())
                     {
                         <button type="button" aria-pressed="@(LifecycleFilter == filter ? "true" : "false")"
-                                @onclick="() => LifecycleFilterChanged.InvokeAsync(filter)">
+                                data-mo-query-key="lifecycle" value="@filter.ToString()" data-mo-reset-keys="definitionKey path" data-mo-replace>
                             <span>@LifecycleFilterText(filter)</span><b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b>
                         </button>
                     }
@@ -63,14 +73,14 @@
                         {
                             <span class="cfg-cat-val-tag">@L["Console:State:MatchValuesShort"]</span>
                         }
-                        <button type="button" class="cfg-cat-search-clear" @onclick="ClearSearchAsync">@L["Console:State:ClearSearchShort"]</button>
+                        <button type="button" class="cfg-cat-search-clear" data-cfg-clear data-mo-query-key="q" data-mo-replace>@L["Console:State:ClearSearchShort"]</button>
                     </div>
                 </div>
             }
         </header>
 
         <div class="configuration-definition-list-content">
-            <div class="configuration-definition-list-scroll" @ref="_scrollContainer">
+            <div class="configuration-definition-list-scroll" @ref="_scrollContainer" data-cfg-query="@SearchText">
                 @if (_groups.Count == 0)
                 {
                     <div class="cfg-cat-empty">@L[Definitions.Count == 0 ? "State:Definitions:Empty" : "State:Definitions:NoMatches"]</div>
@@ -94,11 +104,11 @@
                                 <span class="cfg-cat-group-title">
                                     @if (separator >= 0)
                                     {
-                                        <span class="cfg-cat-group-prefix"><MudHighlighter Text="@group.Name[..(separator + 1)]" HighlightedTexts="@_searchTerms" /></span><span class="cfg-cat-group-leaf"><MudHighlighter Text="@group.Name[(separator + 1)..]" HighlightedTexts="@_searchTerms" /></span>
+                                        <span class="cfg-cat-group-prefix"><MoSearchHit Text="@group.Name[..(separator + 1)]" Terms="@_searchTerms" /></span><span class="cfg-cat-group-leaf"><MoSearchHit Text="@group.Name[(separator + 1)..]" Terms="@_searchTerms" /></span>
                                     }
                                     else
                                     {
-                                        <span class="cfg-cat-group-leaf"><MudHighlighter Text="@group.Name" HighlightedTexts="@_searchTerms" /></span>
+                                        <span class="cfg-cat-group-leaf"><MoSearchHit Text="@group.Name" Terms="@_searchTerms" /></span>
                                     }
                                 </span>
                             </span>
@@ -111,7 +121,10 @@
                                 {
                                     <span class="cfg-cat-group-pill is-primary" title="@L["State:Footer:PendingCount"]">+@groupDrafts</span>
                                 }
-                                <span class="cfg-cat-group-count" aria-label="@L["Workbench:DefinitionCount", group.Items.Count]">@group.Items.Count</span>
+                                <span class="cfg-cat-group-count">
+                                    <span aria-hidden="true">@group.Items.Count</span>
+                                    <span class="mo-visually-hidden">@L["Workbench:DefinitionCount", group.Items.Count]</span>
+                                </span>
                             </span>
                         </button>
                         @if (!collapsed)
@@ -120,13 +133,11 @@
                                 @foreach (var definition in group.Items)
                                 {
                                     var selected = IsSelected(definition);
-                                    var keyboardActive = IsKeyboardActive(definition, null);
                                     <li @key="definition.DefinitionKey">
                                         @if (!definition.CanManage)
                                         {
                                             <ConfigurationDefinitionUnavailableItem Definition="@definition" SearchTerms="@_searchTerms"
-                                                Selected="@selected" KeyboardActive="@keyboardActive" SelectedRequested="@SelectedDefinitionChanged"
-                                                ProblemDetailsRequested="@ProblemDetailsRequested" PurgeRequested="@PurgeRequested" />
+                                                Selected="@selected" PurgeRequested="@PurgeRequested" />
                                         }
                                         else
                                         {
@@ -135,14 +146,15 @@
                                             var runtimeIssueCount = GetRuntimeValidationCount(definition);
                                             var glyph = GetGlyph(definition, runtimeIssueCount);
                                             var expanded = _expandedMatchDefinitions.Contains(definition.DefinitionKey);
-                                            <button type="button" class="cfg-cat-item @(selected ? "is-selected" : null) @(keyboardActive ? "is-kbd-active" : null)"
-                                                    aria-current="@(selected ? "true" : null)" @onclick="() => SelectedDefinitionChanged.InvokeAsync(definition)">
+                                            <button type="button" class="cfg-cat-item @(selected ? "is-selected" : null)" data-cfg-choice
+                                                    aria-current="@(selected ? "true" : null)" data-mo-query-key="definitionKey"
+                                                    value="@definition.DefinitionKey" data-mo-reset-keys="path sheet">
                                                 <span class="cfg-cat-glyph @glyph.Tone @(selected ? "is-selected" : null)" aria-hidden="true">
                                                     <MoIcon Icon="@glyph.Icon" Size="12px" />
                                                 </span>
                                                 <span class="cfg-cat-item-body">
                                                     <span class="cfg-cat-item-top">
-                                                        <span class="cfg-cat-name" title="@definition.DisplayName"><b><MudHighlighter Text="@definition.DisplayName" HighlightedTexts="@_searchTerms" /></b></span>
+                                                        <span class="cfg-cat-name" title="@definition.DisplayName"><b><MoSearchHit Text="@definition.DisplayName" Terms="@_searchTerms" /></b></span>
                                                         <span class="cfg-cat-tags">
                                                             @if (runtimeIssueCount > 0)
                                                             {
@@ -167,7 +179,7 @@
                                                         </span>
                                                     </span>
                                                     <span class="cfg-cat-sub-row">
-                                                        <code class="cfg-cat-key" title="@definition.ClrTypeName"><MudHighlighter Text="@ConfigurationCatalogSearch.GetOptionsTypeName(definition)" HighlightedTexts="@_searchTerms" /></code>
+                                                        <code class="cfg-cat-key" title="@definition.ClrTypeName"><MoSearchHit Text="@ConfigurationCatalogSearch.GetOptionsTypeName(definition)" Terms="@_searchTerms" /></code>
                                                         @if (matches.Count > 0)
                                                         {
                                                             <span class="cfg-cat-hit-cnt">@matches.Count</span>
@@ -181,22 +193,22 @@
                                                     @foreach (var match in VisibleNodeMatches(definition))
                                                     {
                                                         <li @key="match.PathLabel">
-                                                            <button type="button" class="cfg-cat-child-btn @(IsKeyboardActive(definition, match) ? "is-kbd-active" : null)"
-                                                                    @onclick="() => NodeSearchMatchSelected.InvokeAsync(match)">
+                                                            <a class="cfg-cat-child-btn" data-cfg-choice data-mo-preserve-query="q group values lifecycle review dock revision"
+                                                               href="@Navigation.StateSelection(match.DefinitionKey, match.Node.RelativePath)">
                                                                 <span class="cfg-cat-branch"><MoIcon Icon="@MoIcons.CornerDownRight" Size="12px" /></span>
                                                                 <span class="cfg-cat-child-text">
-                                                                    <span class="cfg-cat-child-name"><MudHighlighter Text="@match.DisplayName" HighlightedTexts="@_searchTerms" /></span>
-                                                                    <code class="cfg-cat-child-path"><MudHighlighter Text="@match.PathLabel" HighlightedTexts="@_searchTerms" /></code>
+                                                                    <span class="cfg-cat-child-name"><MoSearchHit Text="@match.DisplayName" Terms="@_searchTerms" /></span>
+                                                                    <code class="cfg-cat-child-path"><MoSearchHit Text="@match.PathLabel" Terms="@_searchTerms" /></code>
                                                                     @if (match.MatchedInDescription && match.DescriptionSnippet is { } description)
                                                                     {
-                                                                        <span class="cfg-cat-desc-hit"><MudHighlighter Text="@description" HighlightedTexts="@_searchTerms" /></span>
+                                                                        <span class="cfg-cat-desc-hit"><MoSearchHit Text="@description" Terms="@_searchTerms" /></span>
                                                                     }
                                                                     @if (match.MatchedInValue && match.ValueSnippet is { } value)
                                                                     {
-                                                                        <span class="cfg-cat-val-hit">@L["Console:State:SearchValueMatch"]: <MudHighlighter Text="@value" HighlightedTexts="@_searchTerms" /></span>
+                                                                        <span class="cfg-cat-val-hit">@L["Console:State:SearchValueMatch"]: <MoSearchHit Text="@value" Terms="@_searchTerms" /></span>
                                                                     }
                                                                 </span>
-                                                            </button>
+                                                            </a>
                                                         </li>
                                                     }
                                                     @if (matches.Count > MAX_VISIBLE_NODE_MATCHES)
@@ -230,17 +242,13 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
+    /// <summary>Reflects the editor selection. Catalog choices update the definitionKey and path in the page URL.</summary>
     [Parameter] public ConfigurationDefinitionSummary? SelectedDefinition { get; set; }
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedDefinitionChanged { get; set; }
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> PurgeRequested { get; set; }
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> ProblemDetailsRequested { get; set; }
     [Parameter] public ConfigurationDefinitionLifecycleFilter LifecycleFilter { get; set; } = ConfigurationDefinitionLifecycleFilter.Active;
-    [Parameter] public EventCallback<ConfigurationDefinitionLifecycleFilter> LifecycleFilterChanged { get; set; }
     [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> NodeSearchMatches { get; set; } =
         new Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>>(StringComparer.OrdinalIgnoreCase);
-    [Parameter] public EventCallback<ConfigurationNodeSearchMatch> NodeSearchMatchSelected { get; set; }
     [Parameter] public string SearchText { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> SearchTextChanged { get; set; }
     [Parameter] public IReadOnlyDictionary<string, int> PendingCountsByDefinition { get; set; } =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     [Parameter] public IReadOnlyDictionary<string, int> RuntimeValidationCountsByDefinition { get; set; } =
@@ -269,10 +277,8 @@
     private bool AllGroupsCollapsed => _groups.Count > 0 && _groups.All(g => IsCollapsed(g.Name));
     private string FoldLabel => L[AllGroupsCollapsed ? "Console:State:ExpandAllGroups" : "Console:State:CollapseAllGroups"];
 
-    private IReadOnlyList<CatalogKeyboardTarget> _keyboardTargets = [];
-    private int _kbdCursor = -1;
     private (string Search, string? Group, bool? Values, ConfigurationDefinitionLifecycleFilter Filter) _lastFilter;
-    private ConfigurationSearchBox? _searchBox;
+    private MoQuerySearch? _searchBox;
     private ElementReference _scrollContainer;
     private string? _previousSelectedKey;
     private readonly string _shortcutOwner = Guid.NewGuid().ToString("N");
@@ -286,7 +292,6 @@
         var filter = (SearchText, Group, MatchValues, LifecycleFilter);
         if (_lastFilter != filter)
         {
-            _kbdCursor = -1;
             _lastFilter = filter;
             _expandedMatchDefinitions.Clear();
         }
@@ -297,7 +302,6 @@
         _groups = _filteredDefinitions.GroupBy(GetGroupName, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CatalogGroup(g.Key, g.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray())).ToArray();
-        RebuildKeyboardTargets();
         var selectedKey = SelectedDefinition?.DefinitionKey;
         if (!IsSearching && selectedKey is not null && !string.Equals(selectedKey, _previousSelectedKey, StringComparison.OrdinalIgnoreCase))
             _scrollSelector = ".cfg-cat-item.is-selected";
@@ -309,7 +313,6 @@
     private void ToggleGroup(string name)
     {
         if (!_collapsedGroups.Add((_groupMode, name))) _collapsedGroups.Remove((_groupMode, name));
-        RebuildKeyboardTargets();
     }
 
     private void ToggleAllGroups()
@@ -320,56 +323,11 @@
             if (expand) _collapsedGroups.Remove((_groupMode, group.Name));
             else _collapsedGroups.Add((_groupMode, group.Name));
         }
-        RebuildKeyboardTargets();
     }
 
     private void ToggleMatches(string definitionKey)
     {
         if (!_expandedMatchDefinitions.Add(definitionKey)) _expandedMatchDefinitions.Remove(definitionKey);
-        RebuildKeyboardTargets();
-    }
-
-    private void RebuildKeyboardTargets()
-    {
-        (string DefinitionKey, string? Path)? previous = _kbdCursor >= 0 && _kbdCursor < _keyboardTargets.Count
-            ? _keyboardTargets[_kbdCursor].Identity : null;
-        var targets = new List<CatalogKeyboardTarget>();
-        foreach (var group in _groups.Where(g => !IsCollapsed(g.Name)))
-        foreach (var definition in group.Items)
-        {
-            targets.Add(new(definition, null));
-            targets.AddRange(VisibleNodeMatches(definition).Select(match => new CatalogKeyboardTarget(definition, match)));
-        }
-        _keyboardTargets = targets;
-        _kbdCursor = previous is null ? -1 : targets.FindIndex(t => t.Identity == previous);
-    }
-
-    private bool IsKeyboardActive(ConfigurationDefinitionSummary definition, ConfigurationNodeSearchMatch? match) =>
-        _kbdCursor >= 0 && _keyboardTargets[_kbdCursor].Identity == (definition.DefinitionKey, match?.PathLabel);
-
-    private async Task OnSearchKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-        {
-            _kbdCursor = -1;
-            await OnSearchChanged(string.Empty);
-            return;
-        }
-        if (_keyboardTargets.Count == 0) return;
-
-        if (args.Key is "ArrowDown" or "ArrowUp")
-        {
-            var count = _keyboardTargets.Count;
-            _kbdCursor = args.Key == "ArrowDown" ? (_kbdCursor + 1) % count
-                : _kbdCursor <= 0 ? count - 1 : _kbdCursor - 1;
-            _scrollSelector = ".is-kbd-active";
-        }
-        else if (args.Key == "Enter")
-        {
-            var target = _keyboardTargets[Math.Max(0, _kbdCursor)];
-            if (target.Match is { } match) await NodeSearchMatchSelected.InvokeAsync(match);
-            else await SelectedDefinitionChanged.InvokeAsync(target.Definition);
-        }
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender)
@@ -386,9 +344,9 @@
         {
             if (register)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", ConfigurationScrollInteropSession.MODULE_PATH);
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, ConfigurationScrollInteropSession.MODULE_PATH);
                 if (_disposed) return;
-                await _module.InvokeVoidAsync("registerCatalogSlashShortcut", _shortcutOwner, _searchBox!.InputElement);
+                await _module.InvokeVoidAsync("registerCatalogSlashShortcut", _shortcutOwner, _searchBox!.InputElement, _scrollContainer);
             }
             if (!_disposed && _scrollSelector is { } selector && _module is not null)
             {
@@ -423,16 +381,6 @@
         }
     }
 
-    private void ToggleMatchValues() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("values", MatchValues == true ? null : (bool?)true), replace: true);
-
-    private Task OnSearchChanged(string value) => SearchTextChanged.InvokeAsync(value);
-
-    private async Task ClearSearchAsync()
-    {
-        if (_searchBox is not null) await _searchBox.FocusAsync();
-        await OnSearchChanged(string.Empty);
-    }
-
     private string GroupModeText(ConfigurationDefinitionGroupMode groupMode) =>
         L[groupMode == ConfigurationDefinitionGroupMode.FromProject ? "State:Definitions:GroupModeProject" : "State:Definitions:GroupModeCategory"];
 
@@ -445,9 +393,6 @@
 
     private bool IsSelected(ConfigurationDefinitionSummary definition) =>
         string.Equals(definition.DefinitionKey, SelectedDefinition?.DefinitionKey, StringComparison.OrdinalIgnoreCase);
-
-    private void OnGroupModeChanged(ConfigurationDefinitionGroupMode groupMode) =>
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("group", groupMode == ConfigurationDefinitionGroupMode.Category ? "category" : null), replace: true);
 
     private string GetGroupName(ConfigurationDefinitionSummary definition)
     {
@@ -482,8 +427,4 @@
 
     private enum ConfigurationDefinitionGroupMode { FromProject, Category }
     private sealed record CatalogGroup(string Name, IReadOnlyList<ConfigurationDefinitionSummary> Items);
-    private sealed record CatalogKeyboardTarget(ConfigurationDefinitionSummary Definition, ConfigurationNodeSearchMatch? Match)
-    {
-        public (string DefinitionKey, string? Path) Identity => (Definition.DefinitionKey, Match?.PathLabel);
-    }
 }

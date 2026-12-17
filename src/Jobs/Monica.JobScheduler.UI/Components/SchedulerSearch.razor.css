@@ -1,0 +1,19 @@
+.scheduler-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.scheduler-search ::deep .mo-icon {
+    position: absolute;
+    inset-inline-start: .625rem;
+    pointer-events: none;
+    color: var(--mo-color-text-muted);
+}
+
+.scheduler-search input {
+    width: 100%;
+    min-width: 0;
+    padding-inline-start: 2rem;
+}

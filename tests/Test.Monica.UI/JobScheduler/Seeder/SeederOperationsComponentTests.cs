@@ -10,8 +10,7 @@ using Monica.JobScheduler.UI.UISeeder.Components;
 using Monica.JobScheduler.UI.UISeeder.State;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
-using MudBlazor;
-using MudBlazor.Services;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Seeder;
@@ -115,20 +114,18 @@ public sealed class SeederOperationsComponentTests
         await session.OpenDetailsAsync(seeder);
         await using var context = CreateContext();
 
-        var dialogs = context.Render<MudDialogProvider>();
-        _ = context.Render<SeederDetailsDrawer>(parameters => parameters
+        var dialogs = context.Render<SeederDetailsDrawer>(parameters => parameters
             .Add(component => component.Session, session));
 
         dialogs.WaitForAssertion(() =>
         {
-            var dialog = dialogs.Find("[role='dialog']");
+            var dialog = dialogs.Find("dialog");
             dialog.TextContent.Should().Contain("PolicySource:SeederOverride");
             dialog.TextContent.Should().Contain("Example.Seeders.CatalogSeeder");
             dialog.TextContent.Should().Contain("SeederStatus:Succeeded");
             dialog.TextContent.Should().Contain("System.InvalidOperationException");
             dialog.TextContent.Should().Contain("Search service unavailable");
             dialog.QuerySelectorAll("[data-testid='seeder-attempt-row']").Should().ContainSingle();
-            dialog.GetAttribute("aria-modal").Should().Be("true");
             var headingId = dialog.GetAttribute("aria-labelledby");
             dialog.QuerySelector($"[id='{headingId}']")!.TextContent.Should().Contain(seeder.SeederName);
         });
@@ -138,14 +135,15 @@ public sealed class SeederOperationsComponentTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
+        context.Services.AddScoped<MoDialogs>();
+        context.Services.AddScoped<MoNotifications>();
+        context.JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;
         context.Services.AddPagePermissions();
-        context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        context.Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         context.Services.AddSingleton<IStringLocalizer<SeederResource>, EchoStringLocalizer<SeederResource>>();
         context.Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
-        _ = context.Render<MudPopoverProvider>();
         return context;
     }
 

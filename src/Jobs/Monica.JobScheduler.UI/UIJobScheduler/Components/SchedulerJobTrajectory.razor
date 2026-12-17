@@ -3,7 +3,7 @@
 @inject SchedulerTimePresentation TimePresentation
 <section class="job-trajectory" aria-labelledby="job-trajectory-title">
     <header><div><h3 id="job-trajectory-title">@L["Workspace:RecentTrajectory"]</h3><p>@L["Workspace:RecentTrajectoryDescription",_records.Length]</p></div><a href="@LedgerUrl">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></header>
-    @if (Recent.Error is {} error) { <MudAlert Severity="Severity.Warning" Dense="true">@error</MudAlert> }
+    @if (Recent.Error is {} error) { <div class="mo-alert" role="status" data-tone="warning">@error</div> }
     @if (_records.Length > 0)
     {
         <div class="job-trajectory__plot" @key="_marks" role="group" aria-label="@L["Workspace:RecentTrajectory"]" @onmouseleave="@(() => _hovered = null)">

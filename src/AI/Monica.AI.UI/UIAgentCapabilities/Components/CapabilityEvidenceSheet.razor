@@ -33,20 +33,21 @@ else
             </span>
         </Subtitle>
         <TabPanels>
-            <MudTabPanel Text="@L["Workspace:Overview"]">
+            <MoTab Label="@L["Workspace:Overview"]">
                 <div class="capability-evidence">
                     <div class="capability-evidence-toolbar">
                         @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
                         {
                             <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
-                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                        data-size="small" disabled="@Busy" @onclick="@(() => OnProbe.InvokeAsync(entry))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
                             </MoAuthorize>
                         }
                         @if (entry.Kind == AgentCapabilityKind.Skill && OnEntryChanged.HasDelegate) { @EntrySwitch(entry) }
                         @Commands
                         @if (JumpHref is not null)
                         {
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ExternalLink" Href="@JumpHref">@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:OpenSkills" : "Workspace:OpenMcp"]</MudButton>
+                            <a href="@JumpHref" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.ExternalLink" />@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:OpenSkills" : "Workspace:OpenMcp"]</a>
                         }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(entry.Description)) { <p>@entry.Description</p> }
@@ -73,11 +74,10 @@ else
                         @if (Related is { } related)
                         {
                             <div class="capability-related-action">
-                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small"
-                                           StartIcon="@(related.Kind == AgentCapabilityKind.Mcp ? MoIcons.Workflow : MoIcons.Puzzle)"
-                                           OnClick="@(() => RelatedSelected.InvokeAsync(related.Key))">
+                                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                        @onclick="@(() => RelatedSelected.InvokeAsync(related.Key))"><MoIcon Icon="@(related.Kind == AgentCapabilityKind.Mcp ? MoIcons.Workflow : MoIcons.Puzzle)" />
                                     @L[related.Kind == AgentCapabilityKind.Mcp ? "Workspace:InspectMcp" : "Workspace:InspectSkill"]
-                                </MudButton>
+                                </button>
                             </div>
                         }
                     </section>
@@ -152,8 +152,8 @@ else
                         </section>
                     }
                 </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Workspace:ToolsAndSchema", entry.Tools.Count]">
+            </MoTab>
+            <MoTab Label="@L["Workspace:ToolsAndSchema", entry.Tools.Count]">
                 <div class="capability-evidence">
                     @if (entry.DiscoveryError is { } failure)
                     {
@@ -210,10 +210,10 @@ else
                         </article>
                     }
                 </div>
-            </MudTabPanel>
+            </MoTab>
             @if (entry.Kind == AgentCapabilityKind.Skill)
             {
-                <MudTabPanel Text="@L["Workspace:InstructionsResources"]">
+                <MoTab Label="@L["Workspace:InstructionsResources"]">
                     <div class="capability-evidence">
                         @if (!string.IsNullOrWhiteSpace(entry.Content))
                         {
@@ -239,7 +239,7 @@ else
                             <MoContentState Compact="true">@L["Workspace:NoResources"]</MoContentState>
                         }
                     </div>
-                </MudTabPanel>
+                </MoTab>
             }
         </TabPanels>
     </AIWorkspaceRecordSheet>

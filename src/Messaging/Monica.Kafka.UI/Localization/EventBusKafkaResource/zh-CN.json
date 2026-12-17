@@ -73,6 +73,7 @@
       "SecurityProtocol": "安全协议",
       "SaslMechanism": "SASL 机制",
       "SaslUsername": "SASL 用户名",
+      "KeepSaslPassword": "留空即保留已保存的密码。",
       "SaslPassword": "SASL 密码",
       "SslCaLocation": "SSL CA 路径",
       "JmxHint": "仅保存配置；此控制台不采集 JMX 指标。"
@@ -134,11 +135,13 @@
       "TopicName": "主题名称",
       "Partitions": "分区数",
       "ReplicationFactor": "副本因子",
-      "RetentionMs": "Retention ms",
+      "RetentionMs": "保留时间（毫秒）",
       "IncreaseTo": "增加到"
     },
     "Validation": {
       "NameRequired": "主题名称必填。",
+      "PartitionCount": "分区数必须是 1 至 2147483647 之间的整数。",
+      "ReplicationFactor": "副本因子必须是 1 至 32767 之间的整数。",
       "PartitionIncreaseRequired": "新的分区数量必须大于当前分区数量。",
       "RetentionRequired": "保留时间必须大于 0。"
     }
@@ -159,6 +162,7 @@
   },
   "Performance": {
     "Live": {
+      "IntervalRange": "刷新间隔必须是 1 至 3600 秒之间的整数。",
       "IntervalSeconds": "间隔（秒）"
     },
     "Messages": {

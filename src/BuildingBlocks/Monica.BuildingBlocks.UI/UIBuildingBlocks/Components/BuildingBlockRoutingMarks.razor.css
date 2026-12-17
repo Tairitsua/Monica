@@ -1,10 +1,10 @@
-.role-primary { --vl-role: var(--mud-palette-primary); }
-.role-info { --vl-role: var(--mud-palette-info); }
+.role-primary { --vl-role: var(--mo-color-accent); }
+.role-info { --vl-role: var(--mo-color-info); }
 .role-third { --vl-role: var(--mo-color-role-third); }
-.role-neutral { --vl-role: var(--mud-palette-text-secondary); }
-.role-success { --vl-role: var(--mud-palette-success); }
-.role-warning { --vl-role: var(--mud-palette-warning); }
-.role-error { --vl-role: var(--mud-palette-error); }
+.role-neutral { --vl-role: var(--mo-color-text-muted); }
+.role-success { --vl-role: var(--mo-color-success); }
+.role-warning { --vl-role: var(--mo-color-warning); }
+.role-error { --vl-role: var(--mo-color-error); }
 
 .bb-route-badge {
     display: inline-flex;
@@ -14,9 +14,9 @@
     height: 22px;
     padding: 0 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--vl-role) 13%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--vl-role) 13%, var(--mo-color-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vl-role) 34%, transparent);
-    color: color-mix(in srgb, var(--vl-role) 68%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--vl-role) 68%, var(--mo-color-text));
     font: 600 11px/1 var(--mo-font-family-mono);
     white-space: nowrap;
 }
@@ -25,16 +25,16 @@
 .bb-route-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vl-role); }
 
 .bb-route-badge.is-dashed {
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
     box-shadow: none;
-    border: 1px dashed color-mix(in srgb, var(--vl-role) 42%, var(--mud-palette-lines-inputs));
-    color: var(--mud-palette-text-secondary);
+    border: 1px dashed color-mix(in srgb, var(--vl-role) 42%, var(--mo-color-input-border));
+    color: var(--mo-color-text-muted);
 }
 
 .bb-route-badge.role-neutral {
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+    color: var(--mo-color-text-muted);
 }
 
 @keyframes bb-edge-flow {

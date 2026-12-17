@@ -1,0 +1,74 @@
+.mo-workbench-navigation {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--mo-color-border);
+}
+
+.mo-workbench-navigation ::deep a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    min-width: 0;
+    padding: 10px 14px;
+    border-radius: var(--mo-radius-default);
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
+    font-family: var(--mo-font-family-body);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.mo-workbench-navigation ::deep a:hover {
+    color: var(--mo-color-text);
+    background: var(--mo-color-hover);
+}
+
+.mo-workbench-navigation ::deep a[aria-current="page"] {
+    color: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text));
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
+}
+
+.mo-workbench-navigation ::deep a:focus-visible {
+    outline: 2px solid var(--mo-color-accent);
+    outline-offset: 2px;
+}
+
+.mo-workbench-navigation ::deep .mo-icon {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+    color: inherit;
+}
+
+@media (max-width: 700px) {
+    .mo-workbench-navigation { gap: 3px; }
+    .mo-workbench-navigation ::deep a { padding: 9px 10px; }
+}
+
+.mo-workbench-navigation--compact { gap: 4px; padding-bottom: 10px; }
+.mo-workbench-navigation--compact ::deep a { min-height: 32px; padding: 0 12px; gap: 7px; }
+.mo-workbench-navigation--compact ::deep a[aria-current="page"] { color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); }
+.mo-workbench-navigation--compact ::deep .mo-icon { width: 15px; height: 15px; }
+
+.mo-workbench-navigation--joined { padding-bottom: 0; border-bottom: 0; }
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a {
+    gap: 6px;
+    padding-inline: 10px;
+    border-radius: var(--mo-radius-control, 6px);
+    color: var(--mo-color-text-muted);
+    white-space: nowrap;
+}
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a:hover {
+    color: var(--mo-color-text);
+}
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a[aria-current="page"] {
+    background: color-mix(in srgb, var(--mo-color-accent) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 76%, var(--mo-color-text));
+}

@@ -1,0 +1,233 @@
+@using Monica.UI.Shared.Components.Branding
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shell.Models
+@using Monica.UI.Shell.State
+@using Monica.UI.Theming
+@inject ThemeState ThemeService
+@inject IStringLocalizer<SharedResource> L
+@implements IAsyncDisposable
+
+<MoDialog Class="mo-theme-dialog" Dismissible="@(!SelectionDisabled)" FocusSelector=".theme-dialog__mode[aria-pressed='true']">
+    <TitleContent>
+        <header class="theme-dialog__header">
+            <span class="theme-dialog__mark" aria-hidden="true"><MonicaIcon Size="46px" /></span>
+            <div>
+                <MoDialogHeading Text="@L["Theme:Settings"]" />
+                <p class="theme-dialog__intro">@L["Theme:Introduction"]</p>
+            </div>
+        </header>
+    </TitleContent>
+    <ChildContent>
+        <div class="theme-dialog">
+            <section class="theme-dialog__section" aria-labelledby="appearance-mode-heading">
+                <div class="theme-dialog__section-heading">
+                    <h3 id="appearance-mode-heading">@L["Theme:ColorMode"]</h3>
+                    <div class="theme-dialog__modes" role="group" aria-labelledby="appearance-mode-heading">
+                        @foreach (var mode in Modes)
+                        {
+                            <button type="button" class="@GetModeClass(mode.Dark)" disabled="@SelectionDisabled"
+                                    aria-pressed="@(_isDarkMode == mode.Dark ? "true" : "false")" @onclick="() => SetMode(mode.Dark)">
+                                <MoIcon Icon="@mode.Icon" Size="16px" /> @L[mode.Key]
+                            </button>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            @if (Shell is not null)
+            {
+                <section class="theme-dialog__section" aria-labelledby="appearance-navigation-heading">
+                    <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
+                    <div class="theme-dialog__layouts" role="group" aria-labelledby="appearance-navigation-heading">
+                        <div class="theme-dialog__layout-wrapper">
+                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
+                                       disabled="@SelectionDisabled"
+                                       aria-pressed="@(_layout == ShellNavigationLayout.Sidebar ? "true" : "false")"
+                                       @onclick="() => SetLayout(ShellNavigationLayout.Sidebar)">
+                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--sidebar" aria-hidden="true">
+                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
+                                </span>
+                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Sidebar"]</strong><small>@L["Theme:SidebarDescription"]</small></span>
+                                @if (_layout == ShellNavigationLayout.Sidebar)
+                                {
+                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
+                                }
+                            </button>
+                        </div>
+                        <div class="theme-dialog__layout-wrapper">
+                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
+                                       disabled="@SelectionDisabled"
+                                       aria-pressed="@(_layout == ShellNavigationLayout.Topbar ? "true" : "false")"
+                                       @onclick="() => SetLayout(ShellNavigationLayout.Topbar)">
+                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--topbar" aria-hidden="true">
+                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
+                                </span>
+                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Topbar"]</strong><small>@L["Theme:TopbarDescription"]</small></span>
+                                @if (_layout == ShellNavigationLayout.Topbar)
+                                {
+                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
+                                }
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            }
+
+            <section class="theme-dialog__section theme-dialog__section--catalog" aria-labelledby="appearance-theme-heading">
+                <div class="theme-dialog__section-heading">
+                    <h3 id="appearance-theme-heading">@L["Theme:SelectStyle"]</h3>
+                    <span class="theme-dialog__selection" aria-live="polite">@ThemeDisplayTextProvider.GetCurrentThemeSummary(L, _themeKind, _isDarkMode)</span>
+                </div>
+                <div class="theme-dialog__themes" role="group" aria-labelledby="appearance-theme-heading">
+                    @foreach (var option in _themeOptions)
+                    {
+                        var selected = _themeKind == option.Kind;
+                        <div class="theme-dialog__theme-wrapper">
+                            <button type="button" class="@(selected ? "theme-dialog__theme is-selected" : "theme-dialog__theme")"
+                                       disabled="@SelectionDisabled" aria-pressed="@(selected ? "true" : "false")" @onclick="() => SetTheme(option.Kind)">
+                                <span class="theme-dialog__preview" data-mo-palette-preview="" data-theme="@option.Kind.ToDataAttribute(PreviewDark)" aria-hidden="true">
+                                    <span class="theme-dialog__preview-top">
+                                        <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@PreviewDark" Size="18px" />
+                                        <span class="theme-dialog__preview-line"></span><span class="theme-dialog__preview-dot"></span>
+                                    </span>
+                                    <span class="theme-dialog__preview-content">
+                                        <span class="theme-dialog__preview-nav"><i></i><i></i><i></i></span>
+                                        <span class="theme-dialog__preview-panels"><i></i><span><i></i><i></i></span></span>
+                                    </span>
+                                </span>
+                                <span class="theme-dialog__theme-copy">
+                                    <span class="theme-dialog__theme-name"><strong>@option.DisplayName</strong>
+                                        @if (selected)
+                                        {
+                                            <MoIcon Icon="@MoIcons.Success" Size="20px" />
+                                        }
+                                    </span>
+                                    <small>@option.Description</small>
+                                </span>
+                            </button>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <div class="theme-dialog__actions">
+            <button type="button" class="mo-button" data-variant="text" disabled="@SelectionDisabled"
+                    @onclick="Session.Cancel">@L["Theme:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    disabled="@(SelectionDisabled || !HasChanges)" @onclick="ApplyAsync">@L["Theme:Apply"]</button>
+        </div>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    private static readonly (bool? Dark, string Key, string Icon)[] Modes =
+    [
+        (null, "Theme:System", MoIcons.Monitor),
+        (false, "Theme:Light", MoIcons.Sun),
+        (true, "Theme:Dark", MoIcons.Moon)
+    ];
+
+    private IReadOnlyList<(MonicaThemeKind Kind, string DisplayName, string Description)> _themeOptions = [];
+    private MonicaThemeKind _themeKind;
+    private ShellNavigationLayout _layout;
+    private bool? _isDarkMode;
+    private bool PreviewDark => _isDarkMode ?? ThemeService.SystemDarkMode;
+    private bool _applying;
+    private bool _retired;
+    private readonly object _lifetimeGate = new();
+    private TaskCompletionSource? _applyCompletion;
+
+    [CascadingParameter] private ShellState? Shell { get; set; }
+
+    [CascadingParameter]
+    private MoDialogSession Session { get; set; } = null!;
+
+    private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.Preference.IsDarkMode || Shell is not null && _layout != Shell.Layout;
+    private bool SelectionDisabled => _applying || _retired || Session.Completion.IsCompleted;
+
+    protected override void OnInitialized()
+    {
+        _themeKind = ThemeService.CurrentThemeKind;
+        _isDarkMode = ThemeService.Preference.IsDarkMode;
+        _layout = Shell?.Layout ?? default;
+        _themeOptions = ThemeDisplayTextProvider.GetThemeOptions(L);
+    }
+
+    private string GetModeClass(bool? dark) => _isDarkMode == dark ? "theme-dialog__mode is-selected" : "theme-dialog__mode";
+    private string GetLayoutClass(ShellNavigationLayout layout) => _layout == layout ? "theme-dialog__layout is-selected" : "theme-dialog__layout";
+
+    private void SetMode(bool? dark)
+    {
+        if (!SelectionDisabled)
+            _isDarkMode = dark;
+    }
+
+    private void SetLayout(ShellNavigationLayout layout)
+    {
+        if (!SelectionDisabled)
+            _layout = layout;
+    }
+
+    private void SetTheme(MonicaThemeKind theme)
+    {
+        if (!SelectionDisabled)
+            _themeKind = theme;
+    }
+
+    private Task ApplyAsync()
+    {
+        TaskCompletionSource completion;
+        (MonicaThemeKind Theme, bool? Dark, ShellNavigationLayout Layout) submitted;
+        lock (_lifetimeGate)
+        {
+            if (SelectionDisabled || !HasChanges)
+                return Task.CompletedTask;
+            submitted = (_themeKind, _isDarkMode, _layout);
+            _applying = true;
+            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _applyCompletion = completion;
+        }
+        return ApplyCoreAsync(submitted, completion);
+    }
+
+    private async Task ApplyCoreAsync(
+        (MonicaThemeKind Theme, bool? Dark, ShellNavigationLayout Layout) submitted,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            ThemeService.SetTheme(submitted.Theme, submitted.Dark);
+            if (Shell is not null) await Shell.SetLayoutAsync(submitted.Layout);
+            // Complete the owned mutation before the outlet can dispose this component.
+            completion.TrySetResult();
+            lock (_lifetimeGate)
+            {
+                if (_retired || Session.Completion.IsCompleted)
+                    return;
+                _retired = true;
+            }
+            Session.Accept();
+        }
+        catch (Exception exception)
+        {
+            completion.TrySetException(exception);
+            throw;
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    /// <summary>Stops draft admission and drains an already admitted layout update without canceling its storage write.</summary>
+    public ValueTask DisposeAsync()
+    {
+        lock (_lifetimeGate)
+        {
+            _retired = true;
+            return new(_applyCompletion?.Task ?? Task.CompletedTask);
+        }
+    }
+}

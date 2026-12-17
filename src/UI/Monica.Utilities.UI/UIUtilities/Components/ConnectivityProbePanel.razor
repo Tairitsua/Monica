@@ -3,7 +3,7 @@
 @inject IStringLocalizer<UtilitiesResource> L
 @inject ConnectivityProbeState State
 @inject IOptions<ModuleUtilitiesUIOption> UiOptions
-@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
@@ -38,8 +38,9 @@
                 {
                     <label class="ut-field ut-field-port">
                         <span class="ut-field-label">@L["Connectivity:Port"]</span>
-                        <input class="ut-input mo-vl-mono" type="number" min="1" max="65535" disabled="@State.IsBusy"
-                               placeholder="@PortPlaceholder" @bind="State.Port" @bind:event="oninput" />
+                        <input class="ut-input mo-vl-mono" type="text" inputmode="numeric" disabled="@State.IsBusy"
+                               aria-invalid="@Pressed(State.InvalidPort)" aria-describedby="@(State.InvalidPort ? "ut-port-error" : null)"
+                               placeholder="@PortPlaceholder" @bind="State.PortInput" @bind:event="oninput" />
                     </label>
                 }
                 @if (State.RequiresHttpPath)
@@ -52,20 +53,31 @@
                 }
                 <label class="ut-field ut-field-timeout">
                     <span class="ut-field-label">@L["Connectivity:Timeout"]</span>
-                    <input class="ut-input mo-vl-mono" type="number" min="250" max="@State.MaximumTimeoutMilliseconds"
-                           title="@L["Connectivity:TimeoutHelper"]" disabled="@State.IsBusy"
-                           @bind="TimeoutInput" @bind:event="oninput" />
+                    <input class="ut-input mo-vl-mono" type="text" inputmode="numeric" disabled="@State.IsBusy"
+                           aria-invalid="@Pressed(State.InvalidTimeout)" aria-describedby="@(State.InvalidTimeout ? "ut-timeout-error" : null)"
+                           title="@L["Connectivity:TimeoutHelper"]" @bind="State.TimeoutInput" @bind:event="oninput" />
                 </label>
                 <div class="ut-cmd-actions">
-                    <MudButton ButtonType="ButtonType.Submit" Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                               StartIcon="@(State.IsBusy ? MoIcons.Loader : MoIcons.Play)" Disabled="@State.IsBusy">
+                    <button type="submit" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled"
+                            disabled="@(State.IsBusy || State.HasInvalidNumbers)">
+                        <MoIcon Icon="@(State.IsBusy ? MoIcons.Loader : MoIcons.Play)" />
                         @L[State.IsBusy ? "Connectivity:Running" : "Connectivity:Run"]
-                    </MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Disabled="@State.IsBusy" OnClick="Reset">@L["Connectivity:Reset"]</MudButton>
+                    </button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined"
+                            disabled="@State.IsBusy" @onclick="Reset">
+                        @L["Connectivity:Reset"]
+                    </button>
                 </div>
             </div>
 
             <div class="ut-cmd-meta">
+                @if (State.HasInvalidNumbers)
+                {
+                    <div class="ut-input-errors" role="status">
+                        @if (State.InvalidPort) { <span id="ut-port-error">@L["Connectivity:InvalidPort"]</span> }
+                        @if (State.InvalidTimeout) { <span id="ut-timeout-error">@L["Connectivity:InvalidTimeout"]</span> }
+                    </div>
+                }
                 <div class="ut-preview-line">
                     <span class="ut-preview-tag">@L["Connectivity:NormalizedEndpoint"]</span>
                     <code class="ut-preview-ep mo-vl-mono">@endpoint</code>
@@ -165,7 +177,7 @@
             }
         </div>
 
-        <ConnectivityPipelineTrace Run="@State.LatestRun" Draft="@draft" Endpoint="@endpoint" Origin="@ShellOptions.Value.GetAppId()"
+        <ConnectivityPipelineTrace Run="@State.LatestRun" Draft="@draft" Endpoint="@endpoint" Origin="@ApplicationIdentity.ResolveAppId()"
                                    SelectedStage="@selectedStage" IsBusy="@State.IsBusy" OnSelect="SelectStage"
                                    OnEscalate="LoadEscalation" OnEvidence='() => ShowSheet("evidence")'
                                    Summary="@(view is not null ? ResultSummary(view.Result) : null)" />

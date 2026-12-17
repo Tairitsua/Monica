@@ -99,7 +99,7 @@ The following excerpt belongs to a Razor component named `RepositoryExample`. It
 
 Keep data initialization in `OnInitializedAsync` or `OnParametersSetAsync`; DOM-dependent work belongs in `OnAfterRenderAsync`. If parameter synchronization, focus, clipboard, dialogs, or other async work is admitted, retain and independently observe each task during retirement. Stop new admission before cancellation. Drain the actual operation rather than only a cancellation wrapper; a token cannot prove that a tokenless or cancellation-ignoring provider stopped. Dispose the cancellation source after drainage, and preserve unexpected failures without abandoning other work.
 
-Keep native dialog focus and results with MudBlazor. Opening a dialog produces an owned reference: observe a late `ShowAsync` result and close it if its component retired. Freeze a destructive action's exact identity before confirmation and use that identity afterward, rather than rereading selection. For interop and native dialog naming mechanics, use Blazor lifecycle guidance (`$monica-ui-development` → `references/blazor-best-practices.md`).
+In a Console page, `MoDialogs.Open<T>()` returns a `MoDialogSession` immediately. The browser owns focus inside the native dialog. Read `Completion` for the user’s decision and await `Retirement` when cleanup must finish before releasing the owner. Cancel any dialog you own when its component leaves. Capture the exact target of a destructive action before confirmation and use that identity after the user approves. See `$monica-ui-components` → `references/visual-components.md` for session ownership and `$monica-ui-development` → `references/blazor-best-practices.md` for interop teardown.
 
 ## Coordinate notifications and polling deliberately
 
@@ -113,4 +113,4 @@ Use a simple state bag for evidence and computed properties that need no asynchr
 
 Split independently selectable operational tasks into actual routes when they have different evidence or next actions. Preserve the exact portable identity across routes, including an identity that is currently unavailable; readable CLR labels are separate from selection IDs. Give each route a thin wrapper and let its composing component borrow shared evidence while owning its own admitted work. Browser persistence, localization, and visual hierarchy remain with their owning UI skills.
 
-Source examples: `src/Persistence/Monica.Repository.UI/Modules/ModuleRepositoryUI.cs`, `UIRepository/State/RepositoryDashboardState.cs`, `UIRepository/Components/RepositoryWorkbench.razor`, and `src/UI/Monica.UI/UIModuleSystem/State/ModuleSystemWorkbenchSession.cs`.
+Source examples: `src/Persistence/Monica.Repository.UI/Modules/ModuleRepositoryUI.cs`, `UIRepository/State/RepositoryDashboardState.cs`, `UIRepository/Components/RepositoryWorkbench.razor`, and `src/Foundation/Monica.Core.UI/UIModuleSystem/State/ModuleSystemWorkbenchSession.cs`.

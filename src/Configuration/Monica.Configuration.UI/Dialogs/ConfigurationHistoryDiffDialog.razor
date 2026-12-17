@@ -1,67 +1,67 @@
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="configuration-history-dialog" Style="width:min(1200px,95vw);max-height:92dvh">
+<MoDialog Class="configuration-history-dialog" Width="1200px">
     <TitleContent><MoDialogHeading Text="@(Title ?? L["History:Dialog:Title"].Value)" /></TitleContent>
-    <DialogContent>
-        <MudGrid Spacing="2">
-            <MudItem xs="12" md="4">
-                <MudStack Spacing="1">
+    <ChildContent>
+        <div class="mo-grid mo-gap-2">
+            <div class="mo-grid-item mo-xs-12 mo-md-4">
+                <div class="mo-stack mo-gap-1">
                     @if (Group is { } group)
                     {
-                        <MudText Typo="Typo.subtitle2">@group.Label</MudText>
-                        <MudText Typo="Typo.caption">@group.Reason</MudText>
+                        <p class="mo-text mo-subtitle2">@group.Label</p>
+                        <span class="mo-text mo-caption">@group.Reason</span>
                     }
                     @foreach (var row in _rows)
                     {
-                        <MudPaper Outlined="true" Class="pa-2" @key="row.HistoryId">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                        <div class="mo-card pa-2" @key="row.HistoryId">
+                            <div class="mo-stack mo-row mo-align-center mo-gap-1">
                                 @if (AllowRollback)
                                 {
-                                    <MudCheckBox T="bool" Value="@_selected.Contains(row.HistoryId)" ValueChanged="value => Toggle(row, value)" aria-label="@row.LogicalPath.ToCanonicalString()" />
+                                    <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)" aria-label="@row.LogicalPath.ToCanonicalString()" />
                                 }
                                 <button type="button" class="cfg-history-select" aria-pressed="@(_focused?.HistoryId == row.HistoryId ? "true" : "false")" @onclick="() => _focused = row">
                                     <strong>@DefinitionName(row.DefinitionKey)</strong><br /><code>@row.LogicalPath</code><br />
                                     <small>@TimeDisplay.Format(row.ModifiedTime)</small>
                                 </button>
-                            </MudStack>
-                        </MudPaper>
+                            </div>
+                        </div>
                     }
                     @if (_nextCursor is not null)
                     {
-                        <MudButton Variant="Variant.Outlined" Disabled="@_loading" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="LoadMoreAsync">@L["History:Actions:LoadMore"]</button>
                     }
-                    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-                </MudStack>
-            </MudItem>
-            <MudItem xs="12" md="8">
-                @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+                    @if (_loading) { <progress class="mo-progress"></progress> }
+                </div>
+            </div>
+            <div class="mo-grid-item mo-xs-12 mo-md-8">
+                @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
                 @if (_focused is { } focused)
                 {
                     <ConfigurationHistoryDiffPreview Rows="@(new[] { focused })" Definitions="_schemas" />
                 }
                 else if (!_loading)
                 {
-                    <MudText>@L["History:Dialog:NoPreview"]</MudText>
+                    <p class="mo-text mo-body1">@L["History:Dialog:NoPreview"]</p>
                 }
-            </MudItem>
-        </MudGrid>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</MudButton>
+            </div>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Close"]</button>
         @if (AllowRollback)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(_rollingBack || _selected.Count == 0)" OnClick="OpenRollbackAsync">@L["Rollback:Confirm"]</MudButton>
+                <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(_rollingBack || _selected.Count == 0)" @onclick="OpenRollbackAsync">@L["Rollback:Confirm"]</button>
             </MoAuthorize>
         }
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> Rows { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
     [Parameter] public ConfigurationDefinition? Definition { get; set; }
@@ -83,6 +83,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         if (Definition is { } definition) _schemas[definition.DefinitionKey] = definition;
         _rows.AddRange(InitialPage?.Items ?? Rows);
         _nextCursor = InitialPage?.NextCursor;
@@ -140,14 +141,14 @@
         {
             await RunAsync(async _ =>
             {
-                var parameters = new DialogParameters<RollbackConfirmationDialog>
+                var parameters = new Dictionary<string, object?>
                 {
-                    { dialog => dialog.GroupRows, rows }, { dialog => dialog.Group, _nextCursor is null && rows.Length == _rows.Count ? Group : null }
+                    [nameof(RollbackConfirmationDialog.GroupRows)] = rows,
+                    [nameof(RollbackConfirmationDialog.Group)] = _nextCursor is null && rows.Length == _rows.Count ? Group : null
                 };
-                var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(L["Rollback:SelectionTitle"], parameters,
-                    new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true }));
-                if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
-                    MudDialog.Close(DialogResult.Ok(applied));
+                var result = await _operations.ShowDialogAsync(() => Dialogs.Open<RollbackConfirmationDialog>(L["Rollback:SelectionTitle"], parameters));
+                if (!_operations.IsRetired && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })
+                    Dialog.Accept(applied);
             });
         }
         finally { if (!_operations.IsRetired) _rollingBack = false; }
@@ -163,5 +164,7 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

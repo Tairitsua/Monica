@@ -1,0 +1,30 @@
+:root[data-theme^="grove-"] {
+    --mo-scrollbar-radius: 999px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 60%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 84%, transparent);
+    --mo-button-border-radius: 6px;
+    --mo-card-border-radius: 8px;
+    --mo-dialog-border-radius: 12px;
+    --mo-input-border-radius: 6px;
+    --mo-chip-border-radius: 4px;
+    --mo-nav-menu-border-radius: 8px;
+    --mo-color-page-hero-background: var(--mo-color-inverse);
+    --mo-color-page-hero-text: var(--mo-color-on-inverse);
+    --mo-color-page-hero-action: var(--mo-color-on-inverse);
+    --mo-color-navigation-context-background: var(--mo-color-sidebar);
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
+}
+
+:root[data-theme="grove-light"] {
+    --mo-color-navigation-rail-background: var(--mo-color-inverse);
+}
+
+:root[data-theme="grove-dark"] {
+    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mo-color-background) 92%, var(--mo-color-inverse));
+}
+
+:where(:root[data-theme^="grove-"] .mo-card:not(.mo-self-painted)) {
+    border-color: var(--mo-color-border);
+    box-shadow: none;
+}

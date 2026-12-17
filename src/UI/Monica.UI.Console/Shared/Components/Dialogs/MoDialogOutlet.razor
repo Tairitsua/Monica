@@ -1,0 +1,30 @@
+@using Microsoft.AspNetCore.Components.Routing
+@inject MoDialogs Dialogs
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@foreach (var session in Dialogs.Active)
+{
+    <MoDialogPresenter @key="session" Session="session" />
+}
+
+@code {
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        Dialogs.Changed += Refresh;
+        Navigation.LocationChanged += OnNavigate;
+    }
+
+    private void OnNavigate(object? sender, LocationChangedEventArgs args) => Dialogs.Retire(navigation: true);
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>Cancel outstanding decisions when the document outlet is retired.</summary>
+    public void Dispose()
+    {
+        Dialogs.Changed -= Refresh;
+        Navigation.LocationChanged -= OnNavigate;
+        foreach (var session in Dialogs.Active) session.Cancel();
+    }
+}

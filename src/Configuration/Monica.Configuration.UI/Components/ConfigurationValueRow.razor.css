@@ -3,23 +3,23 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 .configuration-value-row-shell + .configuration-value-row-shell {
-    box-shadow: inset 0 1px 0 var(--mud-palette-divider);
+    box-shadow: inset 0 1px 0 var(--mo-color-divider);
 }
 .configuration-value-row-shell.is-staged {
-    background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface));
 }
 .configuration-value-row-shell.cfg-row-invalid {
-    background: color-mix(in srgb, var(--mud-palette-error) 5.5%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-error) 5.5%, var(--mo-color-surface));
 }
 .configuration-value-row-shell.jump-highlight {
-    outline: 1px solid color-mix(in srgb, var(--mud-palette-info) 50%, var(--mud-palette-divider));
+    outline: 1px solid color-mix(in srgb, var(--mo-color-info) 50%, var(--mo-color-divider));
     outline-offset: -1px;
 }
 .configuration-value-row-shell.jump-highlight:focus-visible {
-    outline: 2px solid var(--mud-palette-info);
+    outline: 2px solid var(--mo-color-info);
     outline-offset: -2px;
 }
 .configuration-value-row {
@@ -42,22 +42,22 @@
     gap: 6px;
     min-width: 0;
 }
-.configuration-value-name h4 {
+.configuration-value-name h3 {
     margin: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13.5px;
     line-height: 1.5;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 .configuration-value-path {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font: 400 11.5px/1.5 var(--mo-font-family-mono);
     overflow-wrap: anywhere;
 }
 .configuration-value-description {
     margin: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -67,8 +67,8 @@
     margin: 3px 0 0;
     padding: 6px 9px;
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -80,7 +80,7 @@
     min-width: 0;
 }
 .configuration-value-control { flex: 1 1 auto; min-width: 0; }
-.configuration-value-control ::deep .mud-input-control { min-width: 0; max-width: 100%; margin-top: 0; }
+.configuration-value-control ::deep .mo-input { min-width: 0; max-width: 100%; margin-top: 0; }
 .configuration-value-actions {
     display: flex;
     flex: none;
@@ -90,31 +90,31 @@
     padding-top: 2px;
 }
 .configuration-value-actions:empty { display: none; }
-.configuration-value-actions ::deep .mud-icon-button {
+.configuration-value-actions ::deep .mo-icon-button {
     width: 30px;
     height: 30px;
     padding: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     border-radius: var(--mo-button-border-radius, 6px);
 }
 .configuration-value-actions ::deep svg { width: 14px; height: 14px; }
-.configuration-value-actions ::deep .mud-icon-button:focus-visible {
-    background: var(--mud-palette-action-default-hover);
-    outline: 2px solid var(--mud-palette-primary);
+.configuration-value-actions ::deep .mo-icon-button:focus-visible {
+    background: var(--mo-color-hover);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: -2px;
 }
 .configuration-override-badge { min-width: 0; max-width: 100%; }
 .configuration-value-actions ::deep .configuration-value-undo {
-    color: color-mix(in srgb, var(--mud-palette-warning) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-warning) 80%, var(--mo-color-text));
 }
 .configuration-value-actions ::deep .configuration-value-undo:hover {
-    background: color-mix(in srgb, var(--mud-palette-warning) 14%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-warning) 14%, var(--mo-color-surface));
 }
 .configuration-value-complex.is-collection {
     padding: 10px 11px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
 .configuration-value-complex-actions, .configuration-value-collection-summary {
     display: flex;
@@ -125,23 +125,23 @@
 }
 .configuration-value-collection-summary {
     margin-block-end: 7px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 .configuration-value-collection-summary code {
     padding: 2px 7px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 999px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     font: 400 11.5px/1.45 var(--mo-font-family-mono);
     overflow-wrap: anywhere;
 }
-.configuration-value-complex-actions ::deep .mud-button-outlined { background: var(--mud-palette-surface); }
-.configuration-value-complex-actions ::deep .mud-button {
+.configuration-value-complex-actions ::deep .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); }
+.configuration-value-complex-actions ::deep .mo-button {
     min-width: 0;
     min-height: 28px;
     padding: 2px 8px;
-    border-color: var(--mud-palette-divider);
+    border-color: var(--mo-color-divider);
     font-size: 12px;
 }
 .configuration-scalar-validation-error {
@@ -159,8 +159,8 @@
     margin: 3px 0 0;
     padding: 6px 9px;
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.5;
     overflow-wrap: anywhere;

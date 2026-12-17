@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Dialogs;
 
 /// <summary>Inspects actual provider contribution counts for one locally scanned definition.</summary>
 /// <remarks>
 /// Initial definition identity is frozen for this native dialog's lifetime. The dialog owns its nested file
-/// producer, native result and acquired async component through idempotent retirement. Custom owners must
+/// decision and registered cleanup through idempotent retirement. Custom owners must
 /// await <see cref="DisposeAsync"/>; injected facade, dialog service and localizer remain borrowed.
 /// </remarks>
 public partial class ConfigurationDefinitionSourcesDialog
@@ -20,6 +20,8 @@ public partial class ConfigurationDefinitionSourcesDialog
     /// does not retarget an open inspector; create a new native dialog for another definition.
     /// </remarks>
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
+
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     private readonly ConfigurationOperationLifetime _operations = new();
     private readonly List<ConfigurationDefinitionSourceContribution> _contributions = [];
@@ -34,6 +36,7 @@ public partial class ConfigurationDefinitionSourcesDialog
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _definitionKey = Definition.DefinitionKey;
         _definitionDisplayName = Definition.DisplayName;
         _definitionKind = Definition.Kind;
@@ -76,17 +79,10 @@ public partial class ConfigurationDefinitionSourcesDialog
 
         try
         {
-            var parameters = new DialogParameters<ConfigurationSourceFileDialog>();
-            parameters.Add(dialog => dialog.SourceKey, sourceKey);
+            var parameters = new Dictionary<string, object?>();
+            parameters[nameof(ConfigurationSourceFileDialog.SourceKey)] = sourceKey;
             await _operations.ShowDialogAsync(
-                () => DialogService.ShowAsync<ConfigurationSourceFileDialog>(title, parameters, new DialogOptions
-                {
-                    MaxWidth = MaxWidth.ExtraLarge,
-                    FullWidth = true,
-                    CloseButton = true,
-                    CloseOnEscapeKey = true
-                }),
-                action => InvokeAsync(action));
+                () => Dialogs.Open<ConfigurationSourceFileDialog>(title, parameters));
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
         catch (Exception exception) when (!_operations.IsRetired)
@@ -108,5 +104,7 @@ public partial class ConfigurationDefinitionSourcesDialog
     /// Repeated calls share completion. Retirement cannot cancel the tokenless source-file read or dispose
     /// borrowed services; it closes the owned native child and joins its actual read and component drainage.
     /// </remarks>
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

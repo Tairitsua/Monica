@@ -1,64 +1,99 @@
 # Reuse shared visual components
 
-Select the existing component by semantic meaning before writing page-local markup. These components ship in `Monica.UI` and require normal UI hosting from `$monica-infra-ui` (`references/application-hosting.md`). Callers supply localized text, admitted values, navigation targets, and business state; components own their geometry and interaction semantics.
+These controls use the `Monica.UI.Console` document and styles. The page supplies localized text, authorized data, destinations and business state. For custom markup and styling see [interaction primitives](primitives.md).
 
 ## Select a component
 
-Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/UI/Monica.UI/wwwroot/css/components/mo-visual-language.css`; never copy or override its fill/radius/padding in page CSS):
+Import `Monica.UI.Shared.Components.Visual` for the following instruments. Keep their geometry and fills in `mo-visual-language.css`.
 
-| Need | Component | Caller responsibility and boundary |
-| --- | --- | --- |
-| Emphasize a number or subject in prose | `MoValueMark` | Choose a `MoVisualRole` (`Third` uses `--mo-color-role-third` for a third categorical identity); use `Href` only for navigation, never as a button or filter toggle. |
-| Localized finding with emphasized values | `MoRichFinding` | Supply unformatted resource `Template` (`L["..."].Value`) and ordered `Values` fragments. |
-| Long identifiers in headings, menus, or rows | `MoIdentifier.Wrap` | Render `<code>@MoIdentifier.Wrap(key)</code>` for optional breaks at separators and word boundaries. Pass the original `key` to copy and lookup actions. |
-| Single featured value and unit | `MoDisplayValue` | Supply formatted `Value`, optional `Unit`, and complete `AccessibleLabel`; `Compact` mutes the unit. |
-| Page identity with context and actions | `MoPageMasthead` | Supply `Title`, optional `Icon`, `SealAccent`, `Crumb`, `Meta`, and `Actions`; the page owns action hierarchy. |
-| Contiguous facts sharing a frame | `MoFactGrid` / `MoFact` | Supply localized labels and preformatted values (`mo-vl-facts--sheet` for inspectors, `mo-vl-facts--strip` for workbench strips). |
-| State explanation with icon tile | `MoSemanticCallout` | Set `Severity`, optional `Title`, and `ChildContent`; `Compact="true"` fits inside drawers. |
-| State or category filter | `MoFilterChip` | Supply `Label`, `Selected`, `SelectedChanged`, optional `Count` (zero stays operable) and `ShowDot`; `Pill="true"` selects capsule shape. |
-| Copy an identifier or evidence | `MoCopyButton` | Supply `Value` (empty disables) and localized `Label`. `AsCommand="true"` renders a compact labelled command. Use `CommandVariant="Variant.Filled"` and `CommandColor="Color.Primary"` when Copy is the surface's primary action. |
-| Page through filtered records | `MoCompactPager` | Supply 1-based `Page`, positive `PageSize`, filtered `Total`, and `PageChanged`. Hides on empty results. |
-| Two contributions on one scale | `MoTwoRoleMeter` | Supply both values, `ScaleMaximum`, roles, and `AccessibleDescription` on one shared scale. |
-| Ranked records with optional detail | `MoRankedLedger` / `MoLedgerRow` | Supply stable keys, provenance, and totals; set `OnRowSelected` only when clickable. |
-| Compact ordered evidence or dot counts | `MoSpine` / `MoDotDistribution` | Use `MoSpine` for ordered stages and `MoDotDistribution` for small item-per-square populations. |
-| Peer route rail inside a page family | `MoWorkbenchNavigation` | Pass localized `Label`, native anchors, and `aria-current="page"`; does not register routes or enforce auth. |
+| Task | Component and inputs |
+| --- | --- |
+| Emphasize values in prose | `MoValueMark` takes a `MoVisualRole` (`Third` for a third category). Use `Href` for navigation only. For translated sentences use [`MoRichFinding`](#compose-a-localized-finding). |
+| Wrap long identifiers | `<code>@MoIdentifier.Wrap(key)</code>` adds break opportunities. Copy and look up the original `key`. |
+| Feature one value | `MoDisplayValue` takes formatted `Value`, optional `Unit` and a complete `AccessibleLabel`. `Compact` mutes the unit. |
+| Identify a page | `MoPageMasthead` takes `Title` and optional `Icon`, `SealAccent`, `Crumb`, `Meta` and `Actions`. |
+| Group facts | Give `MoFactGrid` localized `MoFact` labels and formatted values. Use `mo-vl-facts--sheet` for inspectors or `mo-vl-facts--strip` for strips. |
+| Explain a state | Give `MoSemanticCallout` a `Severity`, optional `Title` and `ChildContent`. `Compact` fits drawers. |
+| Copy evidence | `MoCopyButton` takes `Value` (empty disables) and localized `Label`. `AsCommand` shows text. For a primary command set `CommandVariant="filled"` and `CommandTone="primary"`. |
+| Highlight search terms | `MoSearchHit` encodes plain `Text` and matches literal `Terms` using ordinal case-insensitive comparison. Earliest wins, then longest. |
+| Compare contributions | Give `MoTwoRoleMeter` both values, one `ScaleMaximum`, roles and an `AccessibleDescription`. |
+| Rank records | Give `MoRankedLedger` stable `MoLedgerRow` keys, provenance and totals. Set `OnRowSelected` for actionable rows only. |
+| Show stages or counts | Use `MoSpine` for ordered stages and `MoDotDistribution` for small populations with one square per item. |
 
-Shared workbench CSS helpers (applied directly on native MudBlazor/HTML controls without page-local overrides):
-- `mo-workbench-container` around `mo-page-shell mo-page-shell--workbench` measures container-query breakpoints against available workspace width.
-- Use `mo-vl-button` and `Ripple="false"` on workbench `MudButton` actions. Set `Class="mo-vl-button"` on a `MudMenu` with a labeled activator to apply the same button treatment. `mo-vl-icon-button` and `mo-vl-icon-button--regular` style icon buttons and icon menu activators.
-- `mo-select-compact` + `PopoverClass="mo-select-compact-popover"` with `Dense="true"` and `MoIcons.ChevronDown` / `MoIcons.ChevronUp` style dense outlined `MudSelect` controls; `mo-vl-number-compact` styles compact numeric fields.
-- `mo-vl-soft-action`, `mo-vl-search-clearable` / `mo-vl-search-clear`, and `mo-vl-dialog` (`--compact` / `--wide`) cover inline actions, search clear controls, and decision dialogs.
+For peer routes, `Monica.UI.Shared.Components.Navigation.MoWorkbenchNavigation` takes a localized `Label` and native anchors with `aria-current="page"` on the active route. The host owns routing and access.
 
-Related shared owners: `MoContentState` ([content states](content-states.md)), `MoTimeFormatter` ([page time display](time-display.md)), `MoJson` ([JSON](json.md)), `MoIcon` ([icons](icons.md)), and `MoDialogHeading` (localized accessible heading inside `MudDialog` `TitleContent`).
+For abbreviated values, supply a complete localized reading once in `<span class="mo-visually-hidden">…</span>`. Hide only the duplicate visual text with `aria-hidden="true"`. Assistive technology can ignore `aria-label` on a generic span.
+
+## Filter and page results
+
+- `MoFilterChip` takes `Label`, `Selected` and optional `Count` (zero remains operable), `ShowDot` and `Pill`. Use `SelectedChanged` for local state. For URL state supply `data-mo-query-key` and `value`, optionally `data-mo-toggle`, and omit the callback.
+- `Monica.UI.Shared.Components.Navigation.MoQuerySearch` takes `Label` and the applied `Query`. `QueryKey` defaults to `q`, `Placeholder` to the label. `ClearLabel` adds a clear button that refocuses `InputElement`. See `$monica-ui-development` → `references/native-controls.md#compose-url-filters` for browser bindings, resets and history.
+- For server-driven changes, keep one `Monica.UI.Shared.Services.MoQueryNavigation` per workbench. Call `Set` with query deltas or compose a URL from `Target`. Subscribe to location changes, skip intermediate acknowledgements when `Observe` returns false and unsubscribe on disposal. Resolve any navigation veto first. Only use this for same-page filters.
+- `MoCompactPager` takes 1-based `Page`, positive `PageSize`, filtered `Total` and `PageChanged`. It hides empty and single-page results by default. `ShowSinglePage` keeps a single page visible. `ShowBoundaryButtons` adds first and last controls. Give each register its own localized `Label`.
+
+## Workbench sizing
+
+- Wrap `mo-page-shell mo-page-shell--workbench` in `mo-workbench-container` for width measurement.
+- Add `mo-vl-button` to `mo-button` for a 34px action or use `data-size="small"` for 28px. Combine `mo-icon-button mo-vl-icon-button` for 24px or add `mo-vl-icon-button--regular` for 30px. A `mo-menu` with a direct button trigger can carry the density class.
+- Apply `mo-select-compact` to `select.mo-input` or its field, `mo-vl-number-compact` to numeric inputs, `mo-vl-soft-action` to inline actions and `mo-vl-search-clearable` with `mo-vl-search-clear` to clearable search.
+- A `MoDialog` with `mo-vl-dialog` accepts `mo-vl-dialog--compact` or `mo-vl-dialog--wide`. An explicit `Width` takes precedence.
+
+## Console dialogs and announcements
+
+Use `Monica.UI.Shared.Components.Dialogs`. `AddUIConsole()` registers scoped `MoDialogs` and `MoNotifications`. The interactive Console root renders `MoDialogOutlet` and `MoNotificationOutlet`. A custom root needs the same services and outlets. Each editor renders its own `MoDialog` or `MoSideSheet`.
+
+For an inline editor, bind `Open` and supply a localized `Title` or `TitleContent` containing a visible heading such as `MoDialogHeading`. `ChildContent` scrolls. `FooterContent` stays visible. The same owner decides all title-bar, Escape and backdrop requests. With `DismissRequested`, explicitly set `Open` to false or cancel the session after approval. Decline by leaving the surface open. Use `DismissOnBackdrop="false"` to ignore backdrop clicks or `Dismissible="false"` to block all user dismissal while working. The [headless modal contract](primitives.md) covers browser-local submission locks.
+
+Use `MoCommandPalette` for a service-opened search dialog. Pass its localized title to `MoDialogs.Open`, provide one `input[role=combobox]` with `data-mo-query` set to the rendered query, and keep a stable listbox with keyed option buttons. Each option needs a unique id, `tabindex="-1"` and its activation callback. Increment `Revision` when replacing results. The browser handles highlighting, scrolling and Enter on the acknowledged results. Recheck access before acting on a selected page.
+
+For service-owned editors, inject `MoDialogs`. Opening returns a session immediately. The editor receives it as a cascading parameter and completes it with `Session.Accept(value)` or `Session.Cancel()`. The owner can cancel its own pending session on retirement.
+
+```csharp
+var editor = Dialogs.Open<PolicyEditor>(title, new Dictionary<string, object?>
+{
+    [nameof(PolicyEditor.Policy)] = policy
+}, new MoDialogOptions { Width = "42rem" });
+var result = await editor.Completion;
+if (result.Accepted && result.Value is Policy updated)
+    await SaveAsync(updated);
+```
+
+A session captures its opening parameters. Keep draft state inside the editor and supply owner-managed cancellation to long-running operations. Completion reports the first decision and does not wait for renderer disposal. If the caller depends on completed cleanup, register one idempotent task factory with `Session.TryRegisterRetirement(RetireAsync)` during editor initialization. Start work only after successful registration. Reuse that task in component disposal. The caller observes cleanup and faults by awaiting `editor.Retirement` after the decision. Never wait for renderer disposal inside the callback.
+
+Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
+
+- Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Use `OpenConfirmation` when the owner needs the handle.
+- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. New notices appear in the active modal. Opening a second modal leaves earlier transient notices at their source. Persistent alerts follow the active modal. Closing an outlet returns outstanding notices to the next active outlet. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
 
 ## Modal evidence side sheets
 
-Use `Monica.UI.Shared.Components.Dialogs.MoSideSheet` for modal evidence inspectors. It composes native `MudDialog`, stays outside page scroll/container bounds, and owns focus, Escape/backdrop dismissal, viewport geometry, and body scrolling.
+Use `MoSideSheet` for a modal inspector. `HeaderContent` places a stationary toolbar below the heading. `InsetHeader` aligns its gutters with the body. `Width` defaults to 480px and is capped by the viewport. `Expanded` applies `ExpandedWidth` without replacing the dialog. Use `FocusHeadingOnOpen` or `FocusCloseOnOpen` for read-only evidence. Otherwise `FocusSelector` targets an initial field.
 
 ```razor
-@using Monica.UI.Shared.Components.Dialogs
-
-<MoSideSheet @bind-Open="_open" Title="@L["Inspector:Title"]">
-    <ChildContent>@EvidenceContent</ChildContent>
+<MoSideSheet @bind-Open="_open" Title="@L["Inspector:Title"]"
+             @bind-ActiveTabIndex="_index" Compact InsetHeader WrapTabs>
+    <TabPanels>
+        <MoTab Label="@L["Inspector:Summary"]">@Summary</MoTab>
+        <MoTab Label="@L["Inspector:Events"]" Count="@Events.Count">@Log</MoTab>
+    </TabPanels>
 </MoSideSheet>
 ```
 
-Key contract points:
-- **Inline vs service-opened:** bind `Open`/`OpenChanged` for inline sheets (accept `false` before reopening) or open via `IDialogService.ShowAsync<T>(title, parameters)` (in which case `Open` is ignored and the caller owns/closes the dialog reference on route retirement).
-- **Regions:** `TitleContent` replaces the text heading; `HeaderContent` renders a stationary toolbar (`InsetHeader="true"` aligns gutters with `Compact="true"` and `mo-side-sheet--separated-header`); `ChildContent` scrolls; `FooterContent` holds stationary decisions.
-- **Tabbed evidence:** supply `MudTabPanel` children via `TabPanels` and bind `ActiveTabIndex`; combine `InsetHeader` with `TabAccessory`, `WrapTabs="true"` (for narrow viewports), or `TonalTabs="true"` as needed.
-- **Sizing & dismissal:** `Width` defaults to `480px` (capped at viewport); `Expanded` + `ExpandedWidth` toggles wider layout. Set `Dismissible="false"` while admitted work runs, or handle `DismissRequested` to intercept Close/Escape/backdrop (e.g., draft discard confirmation or URL cleanup).
-- **Initial focus:** `FocusCloseOnOpen="true"` focuses Close for read-only sheets; `FocusHeadingOnOpen="true"` focuses the heading programmatically. Use `FocusSelector` when a field should receive initial focus.
+## Tabs
+
+Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering. An in-flight click follows the key to its current position. Without a key, activation requires the same position and label. Disabled and removed tabs ignore pending clicks.
+
+Bind `ActiveIndex` on `MoTabs` or `ActiveTabIndex` on a sheet for a controlled zero-based selection. Without a change callback the index initializes local state. Disabled or missing selections fall back to the first enabled tab. Arrow keys, Home and End move focus locally. Enter or Space activates the focused tab. Inactive content unmounts by default. Use `KeepAlive` on `MoTabs` to retain all panel drafts.
 
 ## Shared cursor menus
 
-Use `MoContextMenu<TItem>` for right-click context menus over MudBlazor menu/popover primitives. Supply page coordinates via `InitialX`/`InitialY` (`PageX`/`PageY`), retain `ContextItem`, clear `Visible` in `OnClose`, and increment `OpeningRevision` on every accepted right click so repeated clicks on the same record reopen reliably.
+Use `Monica.UI.Shared.Components.ContextMenu.MoContextMenu<TItem>`. Pass `PageX` and `PageY` through `InitialX` and `InitialY`, retain `ContextItem`, clear `Visible` in `OnClose`, and increment `OpeningRevision` on every accepted right click. `Label` supplies the localized accessible menu name. Retain a keyboard-accessible alternative for important actions.
 
-Always keep a keyboard-accessible alternative for important actions. Preserve the menu anchor's measurable box (never `display: contents`) so MudBlazor's viewport check does not push the popover offscreen.
+A leaf runs its captured action, then `OnItemClick`, then `OnClose` if the opening remains current. Faults propagate. A dismissal or replacement suppresses stale completion callbacks. Arrow keys navigate enabled commands and branches. Escape closes one layer at a time. Shortcut text is descriptive only.
 
 ## Compose a localized finding
 
-Pass unformatted `.Value` from `IStringLocalizer` to `MoRichFinding` so translations can reorder `{0}` / `{1}` slots safely:
+Pass unformatted `.Value` from `IStringLocalizer` to `MoRichFinding` so translations can reorder `{0}` and `{1}` slots.
 
 ```razor
 @using Monica.UI.Shared.Components.Visual
@@ -77,4 +112,4 @@ Pass unformatted `.Value` from `IStringLocalizer` to `MoRichFinding` so translat
 
 `MoRichFinding` HTML-encodes surrounding text, treats malformed/formatted placeholders as literals, and accepts trusted caller `RenderFragment`s (or `MoRichFinding.Compose(...)` in C#). Never put HTML in resource strings or concatenate translated prefix/suffix fragments around links.
 
-When a genuinely shared visual capability is missing, extend the shared owner rather than duplicating CSS into a page; see `$monica-ui-development` (`references/prototype-replication.md`).
+For missing shared capabilities see `$monica-ui-development` → `references/prototype-replication.md#extract-migrate-and-delete`.

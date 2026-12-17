@@ -15,7 +15,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 using NSubstitute;
 
 namespace Test.Monica.AI.UI.UIRAG.State;
@@ -33,14 +33,14 @@ public sealed class RAGManagePageStateLifecycleTests
         try
         {
             var boundary = new ControlledEmbeddings();
-            var snackbar = Substitute.For<ISnackbar>();
+            var notices = new MoNotifications();
             var localizer = Substitute.For<IStringLocalizer<AIResource>>();
             localizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
             localizer[Arg.Any<string>(), Arg.Any<object[]>()].Returns(call => new LocalizedString(call.ArgAt<string>(0), call.ArgAt<string>(0)));
             await using var application = await new LifecycleApplicationFactory(root).CreateAsync(seams => seams
                 .With<IAIProviderFactory>(boundary.Factory)
-                .With<ISnackbar>(snackbar)
-                .With<IDialogService>(Substitute.For<IDialogService>())
+                .With<MoNotifications>(notices)
+                .With<MoDialogs>(new MoDialogs())
                 .With<IStringLocalizer<AIResource>>(localizer), TestContext.Current.CancellationToken);
             await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
             var bases = scope.Resolve<KnowledgeBaseFacade>();
@@ -65,7 +65,7 @@ public sealed class RAGManagePageStateLifecycleTests
                 state.IsRetired.Should().BeTrue();
                 retirement.IsCompleted.Should().BeFalse();
                 boundary.RequestToken.IsCancellationRequested.Should().BeFalse();
-                var notificationsAtRetirement = snackbar.ReceivedCalls().Count();
+                var notificationsAtRetirement = notices.Active.Count;
                 boundary.Release.SetResult();
                 await Task.WhenAll(operation, retirement);
 
@@ -81,7 +81,7 @@ public sealed class RAGManagePageStateLifecycleTests
                 current.Status.Should().Be(ResultStatus.Ok);
                 current.Data!.ChunkCount.Should().Be(row.ChunkCount);
                 lateNotifications.Should().Be(0);
-                snackbar.ReceivedCalls().Count().Should().Be(notificationsAtRetirement);
+                notices.Active.Count.Should().Be(notificationsAtRetirement);
             }
             finally
             {
@@ -105,8 +105,8 @@ public sealed class RAGManagePageStateLifecycleTests
             localizer[Arg.Any<string>(), Arg.Any<object[]>()].Returns(call => new LocalizedString(call.ArgAt<string>(0), call.ArgAt<string>(0)));
             await using var application = await new LifecycleApplicationFactory(root).CreateAsync(seams => seams
                 .With<IAIProviderFactory>(boundary.Factory)
-                .With<ISnackbar>(Substitute.For<ISnackbar>())
-                .With<IDialogService>(Substitute.For<IDialogService>())
+                .With<MoNotifications>(new MoNotifications())
+                .With<MoDialogs>(new MoDialogs())
                 .With<IStringLocalizer<AIResource>>(localizer), TestContext.Current.CancellationToken);
             await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
             var bases = scope.Resolve<KnowledgeBaseFacade>();
@@ -237,7 +237,7 @@ public sealed class RAGManagePageStateLifecycleTests
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
             // Exercise the production page owner against the real backend without composing shell endpoints.
             services.AddScoped<RAGManagePageStateFactory>();
-            services.AddOptions<ModuleShellUIOption>();
+            services.AddOptions<ModuleUIConsoleOption>();
             services.AddOptions<ModuleClockOption>();
             services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         }

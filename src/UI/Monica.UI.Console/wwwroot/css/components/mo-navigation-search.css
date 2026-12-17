@@ -1,0 +1,29 @@
+/* The input stays in place while results are replaced. */
+.mo-command-search-dialog {
+    width: min(680px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-dialog-border-radius, 12px);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: var(--mo-shadow-24);
+    animation: mo-search-dialog-enter 140ms ease-out;
+}
+
+.mo-command-search-dialog::backdrop {
+    backdrop-filter: blur(3px);
+    background: color-mix(in srgb, var(--mo-color-overlay) 56%, transparent);
+}
+
+@keyframes mo-search-dialog-enter {
+    from { opacity: 0; transform: translateY(-6px); }
+}
+
+@media (max-width: 600px) {
+    .mo-command-search-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+}

@@ -1,0 +1,87 @@
+:root[data-theme^="comic-burst-"] {
+    --mo-scrollbar-radius: 2px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text) 32%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text) 82%, transparent);
+    --mo-font-family-mono: 'Komi Manga Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --mo-card-border-radius: 0px;
+    --mo-dialog-border-radius: 0px;
+    --mo-input-border-radius: 0px;
+    --mo-button-border-radius: 0px;
+    --mo-nav-menu-border-radius: 0px;
+    --mo-appbar-backdrop-filter: none;
+    --mo-appbar-gap: 20px;
+    --mo-comic-on-warn: #1b150d;
+    --mo-chip-border-radius: 0px;
+    position: relative;
+    isolation: isolate;
+    background: var(--mo-comic-page);
+}
+
+:root[data-theme="comic-burst-light"] {
+    --mo-comic-page: #f1eadc;
+    --mo-comic-surface: #faf5ea;
+    --mo-comic-ink: #1b150d;
+    --mo-comic-shadow: #1b150d;
+    --mo-comic-warn: #f5a300;
+    --mo-comic-tone: rgba(27, 21, 13, 0.16);
+    --mo-comic-speedline: rgba(27, 21, 13, 0.9);
+}
+
+:root[data-theme="comic-burst-dark"] {
+    --mo-comic-page: #0c0a07;
+    --mo-comic-surface: #16120c;
+    --mo-comic-ink: #f0e9da;
+    --mo-comic-shadow: #000000;
+    --mo-comic-warn: #ffc247;
+    --mo-comic-tone: rgba(240, 233, 218, 0.14);
+    --mo-comic-speedline: rgba(240, 233, 218, 0.85);
+}
+
+:root[data-theme^="comic-burst-"]::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+        radial-gradient(var(--mo-comic-tone) 1.4px, transparent 1.7px) 0 0 / 6px 6px,
+        repeating-conic-gradient(from 0deg at 88% 4%, var(--mo-comic-speedline) 0deg 0.45deg, transparent 0.45deg 4deg);
+    opacity: 0.12;
+    mask-image:
+        radial-gradient(ellipse 360px 280px at 0% 100%, #000 24%, transparent 72%),
+        radial-gradient(circle at 88% 4%, #000 0%, transparent 52%);
+}
+
+:root[data-theme^="comic-burst-"]::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image:
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)' opacity='0.65'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+    mix-blend-mode: multiply;
+}
+
+:root[data-theme="comic-burst-dark"]::after {
+    opacity: 0.06;
+    mix-blend-mode: screen;
+}
+
+:root[data-theme^="comic-burst-"] ::selection {
+    background: var(--mo-comic-warn);
+    color: var(--mo-comic-on-warn);
+}
+
+:where(:root[data-theme^="comic-burst-"] .mo-button[data-variant="filled"]) {
+    box-shadow: 2px 2px 0 var(--mo-comic-shadow);
+}
+
+:where(:root[data-theme^="comic-burst-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-comic-surface);
+    border: 2px solid var(--mo-comic-ink);
+    box-shadow: 3px 3px 0 var(--mo-comic-shadow);
+}

@@ -9,6 +9,10 @@
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JSRuntime
 @inject IBrowserStorage BrowserStorage
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@ChatReadingWidthSession.MODULE_PATH"></script>
+}
 <div class="chat-container" @ref="_root">
     <div class="reading-resize-guides" hidden="@ShowTrajectory">
         @ReadingGuide("left")
@@ -22,7 +26,7 @@
                 @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
                 @if (CanManageProviders)
                 {
-                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
+                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL.TrimStart('/')">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
                 }
             </MoSemanticCallout>
         </div>
@@ -33,7 +37,8 @@
             <MoSemanticCallout Compact="true" Severity="@(State.HasHistoryConflict ? MoVisualRole.Warning : MoVisualRole.Error)"
                                Title="@L[State.HasHistoryConflict ? "Workbench:HistoryConflictTitle" : "Workbench:HistoryUnavailableTitle"]">
                 @L[State.HasHistoryConflict ? "Workbench:HistoryConflict" : "Chat:History:Warnings:StorageUnavailable"]
-                @(" ")<button type="button" class="mo-vl-link chat-stage-action" @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
+                @(" ")<button type="button" class="mo-vl-link chat-stage-action"
+                        @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
             </MoSemanticCallout>
         </div>
     }
@@ -128,8 +133,7 @@
 
     internal async Task OpenSettingsAsync()
     {
-        if (_disposed || _settingsOpen || _readingWidth is not { } readingWidth) return;
-        _settingsOpen = true;
+        if (_disposed || _readingWidth is not { } readingWidth) return;
         try
         {
             var current = await readingWidth.GetPreferredAsync();
@@ -140,12 +144,10 @@
         finally
         {
             if (!_disposed) await readingWidth.PreviewAsync(null);
-            _settingsOpen = false;
         }
     }
 
     private ChatReadingWidthSession? _readingWidth;
-    private bool _settingsOpen;
     private bool _disposed;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

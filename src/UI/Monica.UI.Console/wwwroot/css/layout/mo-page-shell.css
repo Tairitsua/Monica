@@ -1,0 +1,79 @@
+/* Shared operational-page geometry. Pages opt in; the shell itself remains edge-to-edge. */
+:root {
+    --mo-page-gutter-inline: clamp(16px, 2vw, 32px);
+    --mo-page-gutter-block: clamp(18px, 2vw, 32px);
+    --mo-page-content-max-width: none;
+    --mo-page-section-gap: clamp(16px, 1.5vw, 24px);
+}
+
+.mo-console-document { display: contents; }
+.mo-console-document[inert]::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 3px;
+    background: var(--mo-color-accent-solid);
+    z-index: var(--mo-z-popover);
+    animation: mo-console-starting 1s alternate ease-in-out infinite;
+}
+
+@keyframes mo-console-starting { from { opacity: .3; } }
+
+.mo-standalone {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+    background: var(--mo-color-background);
+    color: var(--mo-color-text);
+    overflow: auto;
+    overscroll-behavior: contain;
+    container: page / inline-size;
+}
+
+.mo-page-shell {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--mo-page-content-max-width);
+    min-width: 0;
+    margin-inline: auto;
+    padding: var(--mo-page-gutter-block) var(--mo-page-gutter-inline);
+}
+
+.mo-page-shell--full-width {
+    --mo-page-content-max-width: none;
+}
+
+.mo-workbench-container { min-width: 0; container: page / inline-size; }
+.mo-page-shell--workbench { padding: 26px 31px 40px; }
+@container page (max-width: 720px) {
+    .mo-page-shell--workbench { padding: 20px 16px 36px; }
+}
+
+.mo-page-shell--compact {
+    --mo-page-gutter-inline: clamp(12px, 1.5vw, 24px);
+    --mo-page-gutter-block: clamp(14px, 1.5vw, 24px);
+}
+
+.mo-page-shell--edge-to-edge {
+    padding-inline: 0;
+}
+
+.mo-page-stack {
+    display: grid;
+    min-width: 0;
+    gap: var(--mo-page-section-gap);
+}
+
+/* Viewport drawers bypass local page geometry and use the browser's top layer. */
+dialog.mo-viewport-drawer {
+    position: fixed;
+}
+
+@media (max-width: 600px) {
+    :root {
+        --mo-page-gutter-inline: 12px;
+        --mo-page-gutter-block: 16px;
+    }
+}

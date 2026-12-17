@@ -5,42 +5,51 @@
 
 <div class="log-file-table">
     <div class="table-header-section">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
-            <MudText Typo="Typo.subtitle1">@L["Page:Components:Files:Title"]</MudText>
-            <MudButton Variant="Variant.Text" StartIcon="@MoIcons.Refresh" OnClick="HandleRefresh" Disabled="@IsLoading">@L["Page:Components:Files:Refresh"]</MudButton>
-        </MudStack>
-        <MudText Typo="Typo.caption" Color="Color.Secondary">
-            @L["Page:Components:Files:Directory", DisplayDirectory ?? L["Page:Components:Files:NotConfigured"]]
-        </MudText>
+        <div class="table-header-actions">
+            <h3>@L["Page:Components:Files:Title"]</h3>
+            <button type="button" class="mo-button" data-variant="text" disabled="@IsLoading" @onclick="HandleRefresh">
+                <MoIcon Icon="@MoIcons.Refresh" />@L["Page:Components:Files:Refresh"]
+            </button>
+        </div>
+        <small>@L["Page:Components:Files:Directory", DisplayDirectory ?? L["Page:Components:Files:NotConfigured"]]</small>
     </div>
-
-    <div class="table-container">
-        <MudTable Items="@Files" Dense="true" Hover="true" Loading="@IsLoading" Elevation="0">
-            <HeaderContent>
-                <MudTh>@L["Page:Components:Files:RelativePath"]</MudTh>
-                <MudTh>@L["Page:Components:Files:Size"]</MudTh>
-                <MudTh>@L["Page:Components:Files:LastModified"]</MudTh>
-                <MudTh></MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd>@context.RelativePath</MudTd>
-                <MudTd>@FormatSize(context.Size)</MudTd>
-                <MudTd>@UiTime.Format(context.LastModified)</MudTd>
-                <MudTd>
-                    <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
-                        <MudButton Variant="Variant.Text"
-                                   Size="Size.Small"
-                                   StartIcon="@MoIcons.Download"
-                                   OnClick="() => HandleDownload(context.RelativePath)">
-                            @L["Page:Components:Files:Download"]
-                        </MudButton>
-                    </MoAuthorize>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MoContentState Compact="true"><MoIcon Icon="@MoIcons.FolderOpen" Size="1.5rem" /><p>@L["Page:Components:Files:Empty"]</p></MoContentState>
-            </NoRecordsContent>
-        </MudTable>
+    <div class="table-container" aria-busy="@(IsLoading ? "true" : "false")">
+        @if (IsLoading)
+        {
+            <progress class="mo-progress" aria-label="@L["Workbench:LoadingFiles"]"></progress>
+        }
+        <table class="mo-table" aria-label="@L["Page:Components:Files:Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Page:Components:Files:RelativePath"]</th>
+                    <th scope="col">@L["Page:Components:Files:Size"]</th>
+                    <th scope="col">@L["Page:Components:Files:LastModified"]</th>
+                    <th scope="col">@L["Workbench:Actions"]</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var file in Files)
+            {
+                <tr @key="file.RelativePath">
+                    <td>@file.RelativePath</td>
+                    <td>@FormatSize(file.Size)</td>
+                    <td>@UiTime.Format(file.LastModified)</td>
+                    <td>
+                        <MoAuthorize Permission="@LoggingPermissions.Download">
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    aria-label="@L["Workbench:DownloadFile", file.FileName]" @onclick="() => HandleDownload(file.RelativePath)">
+                                <MoIcon Icon="@MoIcons.Download" /> @L["Page:Components:Files:Download"]
+                            </button>
+                        </MoAuthorize>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (!IsLoading && Files.Count == 0)
+        {
+            <MoContentState Compact><MoIcon Icon="@MoIcons.FolderOpen" Size="1.5rem" /><p>@L["Page:Components:Files:Empty"]</p></MoContentState>
+        }
     </div>
 </div>
 

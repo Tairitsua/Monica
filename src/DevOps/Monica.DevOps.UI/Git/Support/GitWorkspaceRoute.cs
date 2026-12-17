@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
+using Monica.DevOps.UI.Git.Pages;
 
 namespace Monica.DevOps.UI.Git.Support;
 
@@ -24,14 +25,22 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
     internal string? Event => Value("event");
     internal string? Credential => Value("inspectCred");
     internal bool HasEvidence => Repository is not null || Event is not null || Credential is not null;
+    internal string FilterKeys => kind switch
+    {
+        GitWorkspacePageKind.History => "q repo trigger outcome hour",
+        GitWorkspacePageKind.Credentials => "q type",
+        _ => "q sort states dirty credential window"
+    };
     private string RepositoryKey => kind == GitWorkspacePageKind.History ? "inspectRepo" : "repo";
 
     internal static string PathFor(GitWorkspacePageKind page) => page switch
     {
-        GitWorkspacePageKind.History => "/git-repositories/history",
-        GitWorkspacePageKind.Credentials => "/git-credentials",
-        _ => "/git-repositories"
+        GitWorkspacePageKind.History => UIGitSyncHistoryPage.PAGE_URL,
+        GitWorkspacePageKind.Credentials => UIGitCredentialsPage.PAGE_URL,
+        _ => UIGitRepositoriesPage.PAGE_URL
     };
+
+    internal static string Href(GitWorkspacePageKind page) => PathFor(page).TrimStart('/');
 
     internal string? Value(string key) =>
         QueryHelpers.ParseQuery(navigation.ToAbsoluteUri(navigation.Uri).Query).TryGetValue(key, out var values)
@@ -49,7 +58,7 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
                 pairs[key] = value;
         }
 
-        return QueryHelpers.AddQueryString(Path, pairs);
+        return QueryHelpers.AddQueryString(Href(kind), pairs);
     }
 
     internal void Filter(params (string Key, string? Value)[] changes)
@@ -72,11 +81,11 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
     internal string WithoutEvidence() => Link((RepositoryKey, null), ("event", null), ("inspectCred", null));
 
     internal static string RepositoriesForCredential(string id) =>
-        QueryHelpers.AddQueryString(PathFor(GitWorkspacePageKind.Repositories), "credential", id);
+        QueryHelpers.AddQueryString(Href(GitWorkspacePageKind.Repositories), "credential", id);
 
     internal static string CredentialPage(string id) =>
-        QueryHelpers.AddQueryString(PathFor(GitWorkspacePageKind.Credentials), "credential", id);
+        QueryHelpers.AddQueryString(Href(GitWorkspacePageKind.Credentials), "credential", id);
 
     internal static string HistoryForRepository(string id) =>
-        QueryHelpers.AddQueryString(PathFor(GitWorkspacePageKind.History), "repo", id);
+        QueryHelpers.AddQueryString(Href(GitWorkspacePageKind.History), "repo", id);
 }

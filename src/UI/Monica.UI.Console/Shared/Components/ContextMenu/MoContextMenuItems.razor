@@ -1,0 +1,51 @@
+@typeparam TItem
+@using Monica.UI.Primitives
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+@for (var index = 0; index < Items.Count; index++)
+{
+    var item = Items[index];
+    if (item.IsDivider)
+    {
+        <hr class="mo-context-menu-divider" />
+    }
+    else if (item.SubItems is { Count: > 0 } children)
+    {
+        var path = $"{Path}-{index}";
+        var branch = Menu.Submenu(path);
+        <button @attributes="branch.Trigger" type="button" class="mo-context-menu-item" disabled="@item.Disabled" tabindex="-1">
+            <MoIcon Icon="@item.Icon" Size="15px" />
+            <span class="mo-context-menu-label">@item.Text</span>
+            <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
+        </button>
+        <div @attributes="branch.Popup" popover="manual" class="mo-context-menu-popover" tabindex="-1" aria-label="@item.Text">
+            <MoContextMenuItems TItem="TItem" Menu="Menu" Path="@path" Items="children" OnItemRequested="OnItemRequested" />
+        </div>
+    }
+    else
+    {
+        <button type="button" role="menuitem" class="mo-context-menu-item" disabled="@item.Disabled"
+                tabindex="-1" @onclick="() => OnItemRequested.InvokeAsync(item)">
+            <MoIcon Icon="@item.Icon" Size="15px" />
+            <span class="mo-context-menu-label">@item.Text</span>
+            @if (!string.IsNullOrWhiteSpace(item.ShortcutText))
+            {
+                <kbd class="mo-context-menu-shortcut">@item.ShortcutText</kbd>
+            }
+        </button>
+    }
+}
+
+@code {
+    /// <summary>Bindings owned by the outer menu.</summary>
+    [Parameter, EditorRequired] public MoPopoverParts Menu { get; set; } = null!;
+
+    /// <summary>Structural branch path within the current menu presentation.</summary>
+    [Parameter] public string Path { get; set; } = string.Empty;
+
+    /// <summary>Items at this menu level.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ContextMenuItem<TItem>> Items { get; set; } = [];
+
+    /// <summary>Requests a leaf action for the exact opening that supplied these items.</summary>
+    [Parameter, EditorRequired] public EventCallback<ContextMenuItem<TItem>> OnItemRequested { get; set; }
+}

@@ -1,22 +1,23 @@
 ---
 name: monica-ui-design
-description: Design or prototype a Monica UI before or alongside Blazor implementation. Use for page and page-family redesigns, new module pages in an existing prototype workspace, interaction flows, visual direction, design notes, and implementation handoff.
+description: Design or prototype a Monica page, page family or interaction before or alongside Blazor implementation. Use for task analysis, visual direction, browser prototypes and implementation handoff.
 ---
 
-# Monica UI Design
+# Monica UI design
 
-Design from the domain's real evidence. Before drawing, learn what the module's states, policies, retention and observations mean in source, read the shipped page for what it answers and what it leaves unanswered, and write the operator's question for each route. Every number, mark and sentence on the page traces back to that evidence.
+Identify the user, the decision and the owning document. Inspect the current route and the data and actions it can actually supply.
+
+- **Product** follows the application's layout, accessibility and visual conventions. A form may need only fields, validation and a clear next action.
+- **Console** follows the workbench's evidence and navigation contracts, with or without a shell. Choose visual emphasis proportional to the task. An investigation may need a timeline while a permission denial needs an explanation and a safe way out.
 
 | Task | Read |
 | --- | --- |
-| Decide what a page shows: questions, judgments, display value, finding, scope, signature, states, actions | [Design method](references/design-method.md) |
-| Build and verify the prototype: workspace, fixtures, interactions, reflow, checks, design note, handoff | [Prototype practice](references/aesthetics-guidelines.md) |
-| Design prototype timestamps, deployment timezone display, or schedule-time context | Page time display (`$monica-ui-components` → `references/time-display.md#prototype-time-display`) |
-| Design an inspector or drawer using the existing shared implementation | [Inspectors and drawers](references/aesthetics-guidelines.md#inspectors-and-drawers) |
-| Signature region, color role map, scale tiers and shared component vocabulary | Visual language (`$monica-ui-development` → `references/monica-visual-language.md`) |
-| Evidence honesty, containment, scroll ownership, interaction state and page acceptance | Working-interface language (`$monica-ui-development` → `references/monica-workbench-design-language.md`) |
-| Theme paint, fonts and shell geometry | Precision Default (`$monica-ui-development` → `references/monica-precision-design-language.md`) or Grove (`$monica-ui-development` → `references/monica-grove-design-language.md`) |
+| Choose content, evidence, scope and actions | [Design method](references/design-method.md) |
+| Build a browser prototype or extend a page family | [Prototype practice](references/aesthetics-guidelines.md) |
+| Model an inspector or modal drawer | [Inspectors and drawers](references/aesthetics-guidelines.md#inspectors-and-drawers) |
+| Validate the prototype and prepare implementation | [Verification and handoff](references/aesthetics-guidelines.md#verification) |
+| Compose a Console workbench | `$monica-ui-development` → `references/monica-workbench-design-language.md` |
+| Map Console data to roles, surfaces and type | `$monica-ui-development` → `references/monica-visual-language.md` |
+| Model localized timestamps | `$monica-ui-components` → `references/time-display.md#prototype-time-display` |
 
-Every page gets a signature region built from real evidence, a multi-role color map and clear scale contrast. A neutral page with one accent is a defect, not a style, and so is a page that fills space with tiles, rates or charts the domain does not define. A page redesign does not replace the preserved Default palette; a prototype's paint stays a proposal until a theme contract adopts it.
-
-Produce the artifact the task needs: a design note, a wireframe, an interactive prototype or an implementation-ready page specification. When the repository already has a prototype workspace under `.ui-design/`, add pages to it and follow its README and agent guide, reusing its registry, shared vocabulary, page-family session and fixtures; otherwise use `.ui-design/{feature}/`. If the user also requested implementation, continue with `$monica-ui-development` in the same task. A design direction does not require a separate approval ceremony unless a consequential choice remains unresolved.
+Deliver the requested sketch, specification or working prototype. When implementation is requested, continue in the same task with `$monica-application-ui` for business pages or `$monica-ui-development` for framework workbenches. Resolve consequential product decisions with the owner.

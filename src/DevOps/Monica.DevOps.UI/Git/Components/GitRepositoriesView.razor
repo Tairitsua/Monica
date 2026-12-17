@@ -7,7 +7,7 @@
             <MoIcon Icon="@MoIcons.Inbox" Size="24px" />
             <h2>@Text.T("GitWorkbench:EmptyTitle")</h2>
             <p>@Text.T("GitWorkbench:EmptyBody")</p>
-            <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials)" Variant="Variant.Outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</MudButton>
+            <a href="@GitWorkspaceRoute.Href(GitWorkspacePageKind.Credentials)" class="mo-button" data-variant="outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</a>
         </MoContentState>
     </section>
 }
@@ -115,7 +115,8 @@ else
                 }
                 @if (HasFilters)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
                 }
             </div>
         </header>
@@ -137,8 +138,7 @@ else
             </div>
         }
         <div class="git-controls">
-            <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:InvSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
-                                Changed='value => Route.Filter(("q", value))' />
+            <MoQuerySearch Query="@Route.Value("q")" Label="@Text.T("GitWorkbench:InvSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")" />
             <div class="git-filters" role="group" aria-label="@Text.T("GitWorkbench:InvCols:State")">
                 @foreach (var state in States)
                 {
@@ -152,13 +152,13 @@ else
             </div>
             <div class="git-selection">
                 <label for="git-sort-records">@Text.T("GitWorkbench:InvSortLabel")</label>
-                <MudSelect T="string" InputId="git-sort-records" Value="@(Route.Value("sort") ?? "attention")"
-                           ValueChanged="SetSort" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                <select id="git-sort-records" class="mo-input" value="@(Route.Value("sort") ?? "attention")"
+                        data-mo-query-key="sort" data-mo-default="attention" data-mo-replace>
                     @foreach (var key in SortKeys)
                     {
-                        <MudSelectItem T="string" Value="@key">@Text.T($"GitWorkbench:InvSorts:{GitWorkspaceText.KeyPart(key)}")</MudSelectItem>
+                        <option value="@key">@Text.T($"GitWorkbench:InvSorts:{GitWorkspaceText.KeyPart(key)}")</option>
                     }
-                </MudSelect>
+                </select>
             </div>
         </div>
         @if (matches.Length == 0)
@@ -166,7 +166,8 @@ else
             <MoContentState Compact="true" role="status">
                 <MoIcon Icon="@MoIcons.Search" Size="20px" />
                 <p>@Text.T("GitWorkbench:InvNoMatches")</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
             </MoContentState>
         }
         else
@@ -186,7 +187,7 @@ else
                             <tr @key="repository.Id" class="@(selected ? "git-selected-row" : null)">
                                 <td data-label="@Text.T("GitWorkbench:InvCols:Repo")">
                                     <div class="git-cell-stack">
-                                        <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                                        <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
                                         <small>@Text.Display(repository.Provider) <span aria-hidden="true">·</span>
                                             <span class="mo-vl-mono" title="@Text.Safe(repository.RemoteUrl)">@RemoteHost(repository.RemoteUrl)</span></small>
                                     </div>
@@ -244,7 +245,7 @@ else
                                             ? MoVisualRole.Warning : MoVisualRole.Neutral;
                                         <div class="git-cell-stack">
                                             <a class="mo-vl-capsule mo-vl-mono @role.ToCssClass() @(role == MoVisualRole.Neutral ? "mo-vl-capsule--outline" : null)"
-                                               href="@Route.InspectCredential(Text.Safe(credentialId), id)">
+                                               data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectCredential(Text.Safe(credentialId), id)">
                                                 <MoIcon Icon="@MoIcons.Key" Size="14px" />@Text.Safe(credentialId)
                                             </a>
                                             @if (row.CredentialMissing) { <small class="git-inline-error">@Text.T("GitWorkbench:MissingCredInline")</small> }
@@ -255,14 +256,15 @@ else
                                 <td data-label="@Text.T("GitWorkbench:InvCols:Actions")">
                                     <div class="git-row-actions">
                                         <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
-                                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled)"
+                                                    aria-disabled="@(Workspace.IsBusy ? "true" : null)"
                                                     @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">@Text.T("GitWorkbench:SyncAction")</button>
                                         </MoAuthorize>
                                         <MoAuthorize Permission="@GitPermissions.Delete" Context="access">
-                                            <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Workspace.IsBusy"
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--error" aria-disabled="@(Workspace.IsBusy ? "true" : null)"
                                                     @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteAction")</button>
                                         </MoAuthorize>
-                                        <a class="git-icon-link" href="@Route.InspectRepository(id)" aria-label="@Text.T("GitWorkbench:InspectRecord", id)" title="@Text.T("GitWorkbench:InspectAction")">
+                                        <a class="git-icon-link" data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" aria-label="@Text.T("GitWorkbench:InspectRecord", id)" title="@Text.T("GitWorkbench:InspectAction")">
                                             <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
                                         </a>
                                     </div>
@@ -307,8 +309,10 @@ else
     private RenderFragment Fact(string key, MoVisualRole role, string value, string detail, string? unit = null) =>
         @<div class="git-fact">
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass()" aria-hidden="true"></i>@Text.T(key)</dt>
-            <dd>@value @if (unit is not null) { <small>@unit</small> }</dd>
-            <span class="git-fact-detail">@detail</span>
+            <dd>
+                @value @if (unit is not null) { <small>@unit</small> }
+                <span class="git-fact-detail">@detail</span>
+            </dd>
         </div>;
 
     private RenderFragment ValueMark(int count, MoVisualRole role) => @<MoValueMark Role="role">@count</MoValueMark>;
@@ -334,7 +338,6 @@ else
         Route.Filter(("states", string.Join(',', States.Where(active.Contains))));
     }
 
-    private void SetSort(string value) => Route.Filter(("sort", value == "attention" ? null : value));
     private void ClearFilters() => Route.Filter(("q", null), ("states", null), ("dirty", null), ("credential", null));
     private IEnumerable<GitRepositoryRow> Sort(IEnumerable<GitRepositoryRow> rows) => (Route.Value("sort") switch
     {

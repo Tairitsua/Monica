@@ -6,7 +6,6 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Support
 @using Monica.Core.Results
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
 @inject IStringLocalizer<AIResource> L
@@ -34,12 +33,13 @@
             }
             else if (Busy)
             {
-                <MoContentState Compact="true" Loading="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
+                <MoContentState Compact="true" Loading="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@K("loading")</p></MoContentState>
             }
             else if (_error is { } failure)
             {
                 <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@failure</p>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadAsync">@K("refresh")</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="LoadAsync">@K("refresh")</button>
                 </MoContentState>
             }
             else if (_kind == "error" && CollectionView is { } failed && Document is { } doc)
@@ -48,11 +48,12 @@
                     @if (StartIndexing.HasDelegate && failed.IsProviderValid && !Workbench.IsBatchActive(failed) && doc.Status == DocumentStatus.Error)
                     {
                         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play" OnClick="@(() => StartIndexing.InvokeAsync(doc))">@K("sheetRetryIndex")</MudButton>
+                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                    data-size="small" @onclick="@(() => StartIndexing.InvokeAsync(doc))"><MoIcon Icon="@MoIcons.Play" />@K("sheetRetryIndex")</button>
                         </MoAuthorize>
                     }
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Href="@CHUNKERS" StartIcon="@MoIcons.Split">@K("sheetGoChunkers")</MudButton>
-                    <MudButton Size="Size.Small" Href="@Collection(failed.Id)" StartIcon="@MoIcons.FolderOpen">@K("sheetOpenCollection")</MudButton>
+                    <a href="@CHUNKERS.TrimStart('/')" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.Split" />@K("sheetGoChunkers")</a>
+                    <a href="@Collection(failed.Id)" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("sheetOpenCollection")</a>
                 </div>
                 @if (Diagnose(doc) is { } diagnosis)
                 {
@@ -72,10 +73,10 @@
             else if (_kind == "kb" && CollectionView is { } kb)
             {
                 <div class="kr-evidence-actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="@Collection(kb.Id)" StartIcon="@MoIcons.FolderOpen">@K("sheetOpenCollection")</MudButton>
+                    <a href="@Collection(kb.Id)" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("sheetOpenCollection")</a>
                     @if (kb.IsBound)
                     {
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@IndexingLink(kb.Id)" StartIcon="@MoIcons.ListVideo">@K("sheetOpenIndexing")</MudButton>
+                        <a href="@IndexingLink(kb.Id)" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.ListVideo" />@K("sheetOpenIndexing")</a>
                     }
                 </div>
                 @if (!string.IsNullOrEmpty(kb.Collection.Description)) { <p class="kr-evidence-description">@kb.Collection.Description</p> }
@@ -210,8 +211,8 @@
     </MoContentState>;
 
     private RenderFragment ReadingTabs => @<text>
-        <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">@ReadingBody(false)</MudTabPanel>
-        <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">@ReadingBody(true)</MudTabPanel>
+        <MoTab Label="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">@ReadingBody(false)</MoTab>
+        <MoTab Label="@K("sheetRawMode")" Icon="@MoIcons.FileText">@ReadingBody(true)</MoTab>
     </text>;
 
     private RenderFragment ReadingMarks => @<div class="kr-evidence-marks">
@@ -237,7 +238,7 @@
     private RenderFragment ReadingBody(bool raw) => @<div class="kr-evidence">
         @if (Busy)
         {
-            <MoContentState Loading="true" Compact="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
+            <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@K("loading")</p></MoContentState>
         }
         else if (_chunks is { } view)
         {
@@ -268,7 +269,8 @@
         else if (_error is { } error)
         {
             <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@error</p>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadAsync">@K("refresh")</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="LoadAsync">@K("refresh")</button>
             </MoContentState>
         }
         else { @MissingContent }

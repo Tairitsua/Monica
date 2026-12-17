@@ -16,7 +16,7 @@ using Monica.UI.Shell.Support;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.State;
 using Monica.AI.UI.UIChat.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;
 
@@ -33,7 +33,7 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
     [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;
     [Inject] private McpFacade Mcp { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoNotifications Notices { get; set; } = null!;
     [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
     [SupplyParameterFromQuery(Name = "q")] private string? SessionFilter { get; set; }
     [SupplyParameterFromQuery(Name = "session")] private string? SessionInUrl { get; set; }
@@ -49,8 +49,10 @@ public partial class ChatPage : IAsyncDisposable
     private readonly AIAdministrationOperationLifetime _inspectionLifetime = new();
     private AgentCapabilityAdministrationState _capabilityState = null!;
     private ChatContainer? _chatBody;
+    private bool _settingsPending;
     private AIConfigurationSnapshot? _providerSnapshot;
     private string? _inspectionError;
+    private (string Location, string Id)? _initialSession;
     private string? _lastSessionUrl;
     private string? _lastInspectUrl;
     private bool _loadingEvidence;
@@ -86,11 +88,13 @@ public partial class ChatPage : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
+        var entry = Navigation.Uri;
         _capabilityState = new(Capabilities, Mcp, L, Observations, AgentCapabilityKind.Skill);
         PageState = StateFactory.Create();
-        PageState.SetDialogDispatcher(action => InvokeAsync(action));
         PageState.StateChanged += OnStateChanged;
         await PageState.InitializeAsync();
+        if (!_disposed && SessionInUrl is null && Navigation.Uri == entry && PageState.CurrentSessionId is { } current)
+            _initialSession = (entry, current);
         if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, _inspectionLifetime.Token);
     }
     private void OnStateChanged()
@@ -103,7 +107,6 @@ public partial class ChatPage : IAsyncDisposable
         {
             _layoutSession = new ChatLayoutInteropSession(JS, OnLayoutChangedAsync);
             await _layoutSession.InitializeAsync(_shellElement, _mainElement);
-            if (!_disposed && SessionInUrl is null && PageState.CurrentSessionId is { } current) Replace(("session", current));
         }
     }
 
@@ -129,10 +132,6 @@ public partial class ChatPage : IAsyncDisposable
 
     private void ToggleSessionDrawer() => SetSessionDrawerOpen(!_sessionDrawerOpen);
     private void CloseSessionDrawer() => SetSessionDrawerOpen(false);
-    private void HandleHistoryKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape" && _compactHistory && _sessionDrawerOpen) CloseSessionDrawer();
-    }
 
     private async Task CreateSessionAsync()
     {
@@ -153,6 +152,7 @@ public partial class ChatPage : IAsyncDisposable
     protected override async Task OnParametersSetAsync()
     {
         if (_disposed) return;
+        if (_initialSession is { } entry && Navigation.Uri != entry.Location) _initialSession = null;
         if (_lastSessionUrl != SessionInUrl)
         {
             _lastSessionUrl = SessionInUrl;
@@ -219,7 +219,13 @@ public partial class ChatPage : IAsyncDisposable
         2 => CapabilityEvidence?.Kind == AgentCapabilityKind.Skill ? "resources" : "connection",
         _ => null
     }));
-    private Task OpenSettingsAsync() => _chatBody?.OpenSettingsAsync() ?? Task.CompletedTask;
+    private async Task OpenSettingsAsync()
+    {
+        if (_disposed || _settingsPending || PageState.IsInputBlocked || _chatBody is not { } chat) return;
+        _settingsPending = true;
+        try { await chat.OpenSettingsAsync(); }
+        finally { _settingsPending = false; }
+    }
 
     private void Navigate(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values));
     private void Replace(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values), replace: true);
@@ -234,12 +240,12 @@ public partial class ChatPage : IAsyncDisposable
         if (_disposed) return;
         if (!outcome.Persisted)
         {
-            Snackbar.Add(outcome.Error ?? L["Error:Generic"].Value, Severity.Error);
+            Notices.Publish(outcome.Error ?? L["Error:Generic"].Value, MoNoticeKind.Error);
             return;
         }
 
-        Snackbar.Add(outcome.Warning ?? L["Common:Success"].Value,
-            outcome.Warning is null ? Severity.Success : Severity.Warning);
+        Notices.Publish(outcome.Warning ?? L["Common:Success"].Value,
+            outcome.Warning is null ? MoNoticeKind.Success : MoNoticeKind.Warning);
         if (outcome.Status != CapabilityMutationStatus.PersistedButRefreshFailed)
             await UpdateCapabilityCandidatesAsync();
     }

@@ -1,0 +1,64 @@
+/* Opt in to a rail and hover treatment. Structural surfaces keep their own geometry and paint. */
+:root {
+    --mo-card-hover-border: var(--mo-color-input-border);
+    --mo-card-hover-shadow: var(--mo-shadow-6);
+    --mo-card-hover-duration: 180ms;
+    --mo-card-rail-thickness: 3px;
+    --mo-card-rail-inset-block: 12px;
+    --mo-card-rail-radius: 999px;
+}
+
+.mo-card-surface {
+    --mo-card-accent: var(--mo-color-text-muted);
+    position: relative;
+    transition:
+        border-color var(--mo-card-hover-duration) ease,
+        box-shadow var(--mo-card-hover-duration) ease;
+}
+
+.mo-card-surface[data-mo-card-tone="neutral"] {
+    --mo-card-accent: var(--mo-color-text-muted);
+}
+
+.mo-card-surface[data-mo-card-tone="primary"] {
+    --mo-card-accent: var(--mo-color-accent);
+}
+
+.mo-card-surface[data-mo-card-tone="secondary"] {
+    --mo-card-accent: var(--mo-color-secondary);
+}
+
+.mo-card-surface[data-mo-card-tone="info"] {
+    --mo-card-accent: var(--mo-color-info);
+}
+
+.mo-card-surface[data-mo-card-tone="success"] {
+    --mo-card-accent: var(--mo-color-success);
+}
+
+.mo-card-surface[data-mo-card-tone="warning"] {
+    --mo-card-accent: var(--mo-color-warning);
+}
+
+.mo-card-surface[data-mo-card-tone="error"] {
+    --mo-card-accent: var(--mo-color-error);
+}
+
+.mo-card-surface > .mo-card-surface__rail {
+    position: absolute;
+    z-index: 1;
+    inset-block: var(--mo-card-rail-inset-block);
+    inset-inline-start: 0;
+    inline-size: var(--mo-card-rail-thickness);
+    border-start-end-radius: var(--mo-card-rail-radius);
+    border-end-end-radius: var(--mo-card-rail-radius);
+    background: var(--mo-card-accent);
+    pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .mo-card-surface:not(.mo-self-painted):hover {
+        border-color: var(--mo-card-hover-border);
+        box-shadow: var(--mo-card-hover-shadow);
+    }
+}

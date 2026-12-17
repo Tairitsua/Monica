@@ -53,6 +53,7 @@
       "Restore": "恢复会话",
       "RestoreSelected": "恢复所选",
       "DeleteSelected": "删除所选",
+      "DeleteTargets": "选中待永久删除的会话",
       "DeleteTitle": "永久删除 {0} 个会话？",
       "DeleteWarning": "会话的消息、执行记录和附件将永久删除，且无法撤销。",
       "DeleteConfirm": "永久删除",
@@ -60,6 +61,12 @@
     }
   },
   "Chat": {
+    "Connection": {
+      "Connecting": "正在连接…",
+      "Lost": "连接已断开",
+      "Failed": "连接出错",
+      "Reconnect": "重新连接"
+    },
     "History": {
       "Loading": "正在加载会话历史...",
       "Warnings": {
@@ -156,6 +163,9 @@
     "Confirm": "确认",
     "Close": "关闭",
     "Validation": {
+      "IntegerMinimum": "请输入不小于 {0} 的整数。",
+      "IntegerRange": "请输入 {0} 到 {1} 之间的整数。",
+      "Percentage": "请输入 1 到 99 之间的百分比。",
       "Required": "此字段为必填项"
     },
     "Actions": {
@@ -591,6 +601,7 @@
     "RetainedTurns": "原样保留的最近轮次",
     "CompactionSettingsHelp": "达到此占用比例时总结较早的上下文，完整原始对话始终保留。",
     "OutputBudget": "输出 Token 预算",
+    "InvalidOutputBudget": "请输入小于上下文容量的正整数，或留空使用默认值。",
     "OutputBudgetHelp": "留空时使用服务商默认值。设置上限后会为回答预留相应空间。",
     "Effort": "推理强度",
     "SearchModels": "搜索模型或提供商…",
@@ -685,6 +696,7 @@
     "NoDiscoveredModels": "端点未返回可用模型。",
     "DiscoveredModelCount": "共 {0} 个可用模型",
     "ImportSelectedModels": "导入所选模型（{0}）",
+    "NoDefaultChatModel": "无默认模型",
     "DefaultChatModel": "默认聊天模型",
     "DraftConnectionChanged": "获取期间连接设置已更改，请使用当前设置重新获取。",
     "DuplicateModelId": "此提供商中已存在相同标识的模型。",
@@ -752,6 +764,7 @@
     "DocumentCount": "{0} 个来源文档",
     "ModelBound": "已绑定嵌入模型",
     "NoCollectionsMatch": "没有符合筛选条件的知识库。",
+    "RowsPerPage": "每页行数",
     "DocumentActions": "文档操作",
     "SearchDocuments": "查找来源文档",
     "AllDocuments": "全部文档",
@@ -1473,6 +1486,8 @@
     "unroutedExtensions": "未路由扩展名",
     "unroutedUploadWarn": "注意：扩展名 {0} 当前无已注册分块器，可保存为来源文档，但建立 RAG 索引时会失败。",
     "uploadFileBtn": "上传文本文件…",
+    "uploadTooLarge": "文件超过 10 MiB。请选择较小的文件，或修改保留的正文后再提交。",
+    "uploadReadFailed": "文件读取失败。请重新选择文件，或修改保留的正文后再提交。",
     "uploadLimitHint": "支持 .md / .markdown / .txt / .pdf · 单文件最大 10 MiB · 按文本读取",
     "validationUnavailableFinding": "未能完成代表性向量校验。",
     "vectorErrorDiagnosis": "重试索引前，请探测配置的向量存储连接。",

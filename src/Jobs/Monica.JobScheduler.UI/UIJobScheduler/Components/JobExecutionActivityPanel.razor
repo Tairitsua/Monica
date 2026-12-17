@@ -8,17 +8,17 @@
 <section class="job-activity" aria-labelledby="job-activity-heading">
     <header class="job-activity__heading">
         <div>
-            <MudText Typo="Typo.overline">@L["JobDetail:Activity:Eyebrow"]</MudText>
-            <MudText Typo="Typo.h6" HtmlTag="h2" id="job-activity-heading">
+            <small class="scheduler-eyebrow">@L["JobDetail:Activity:Eyebrow"]</small>
+            <h2 id="job-activity-heading">
                 @L["JobDetail:Activity:Title"]
-            </MudText>
-            <MudText Typo="Typo.body2">
+            </h2>
+            <p>
                 @L["JobDetail:Activity:Description"]
-            </MudText>
+            </p>
         </div>
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+        <span class="mo-chip" data-size="small" data-tone="primary" data-variant="outlined">
             @L["JobDetail:Activity:Bounded", Running.ItemLimit]
-        </MudChip>
+        </span>
     </header>
 
     <div class="job-activity__streams">
@@ -28,21 +28,21 @@
                     <MoIcon Icon="@MoIcons.PlayCircle" Size="1.25rem" />
                 </span>
                 <div>
-                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="job-running-heading">
+                    <h3 id="job-running-heading">
                         @L["JobDetail:Activity:RunningTitle"]
-                    </MudText>
-                    <MudText Typo="Typo.caption">
+                    </h3>
+                    <small>
                         @L["JobDetail:Activity:RunningDescription"]
-                    </MudText>
+                    </small>
                 </div>
                 <strong>@Running.TotalCount</strong>
             </header>
 
             @if (Running.Error is not null)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+                <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />
                     @L["JobDetail:Activity:RunningLoadFailed", Running.Error]
-                </MudAlert>
+                </div>
             }
 
             @if (Running.Error is null && Running.Items.Count == 0)
@@ -87,21 +87,21 @@
                     <MoIcon Icon="@MoIcons.Error" Size="1.25rem" />
                 </span>
                 <div>
-                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="job-failed-heading">
+                    <h3 id="job-failed-heading">
                         @L["JobDetail:Activity:FailuresTitle"]
-                    </MudText>
-                    <MudText Typo="Typo.caption">
+                    </h3>
+                    <small>
                         @L["JobDetail:Activity:FailuresDescription"]
-                    </MudText>
+                    </small>
                 </div>
                 <strong>@Failures.TotalCount</strong>
             </header>
 
             @if (Failures.Error is not null)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+                <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />
                     @L["JobDetail:Activity:FailuresLoadFailed", Failures.Error]
-                </MudAlert>
+                </div>
             }
 
             @if (Failures.Error is null && Failures.Items.Count == 0)

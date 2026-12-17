@@ -1,22 +1,22 @@
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Support;
 
-/// <summary>Owns a scheduler dialog producer, its actual native result, and the completion callback.</summary>
+/// <summary>Owns a scheduler dialog producer, its decision, registered cleanup, and the completion callback.</summary>
 /// <remarks>
 /// A request must contain the exact target captured before admission. Duplicate admission is ignored. Retirement
-/// closes an accepted or late-produced reference and drains its actual result, even when requesting Close fails.
-/// Producers, Close, and callbacks run outside the gate. The callback must also guard its page or route owner
+/// cancels an active dialog or an opening that reenters its owner before returning.
+/// Opening, cancellation, and callbacks run outside the gate. The callback must also guard its page or route owner
 /// before updating UI or refreshing data.
 /// </remarks>
 internal sealed class SchedulerDialogSession<TRequest>(
-    Func<TRequest, Task<IDialogReference>> openDialog,
-    Func<TRequest, DialogResult?, Task> completed) : IAsyncDisposable
+    Func<TRequest, MoDialogSession> openDialog,
+    Func<TRequest, MoDialogOutcome, Task> completed) : IAsyncDisposable
 {
     private readonly object _gate = new();
     private TaskCompletionSource? _operation;
     private TaskCompletionSource? _retirement;
-    private IDialogReference? _dialog;
+    private MoDialogSession? _dialog;
     private bool _retired;
 
     internal Task OpenAsync(TRequest request)
@@ -35,11 +35,11 @@ internal sealed class SchedulerDialogSession<TRequest>(
 
     private async Task CompleteOpenAsync(TRequest request, TaskCompletionSource completion)
     {
-        IDialogReference? dialog = null;
+        MoDialogSession? dialog = null;
         Exception? failure = null;
         try
         {
-            dialog = await openDialog(request);
+            dialog = openDialog(request);
             bool closeLate;
             lock (_gate)
             {
@@ -47,20 +47,16 @@ internal sealed class SchedulerDialogSession<TRequest>(
                 if (!closeLate) _dialog = dialog;
             }
 
-            Exception? closeFailure = null;
-            if (closeLate)
+            MoDialogOutcome result;
+            try
             {
-                try { dialog.Close(DialogResult.Cancel()); }
-                catch (Exception exception) { closeFailure = exception; }
+                if (closeLate) dialog.Cancel();
+                result = await dialog.Completion;
             }
-
-            DialogResult? result;
-            try { result = await dialog.Result; }
-            catch (Exception exception) when (closeFailure is not null)
+            finally
             {
-                throw new AggregateException(closeFailure, exception);
+                await dialog.Retirement;
             }
-            if (closeFailure is not null) throw new AggregateException(closeFailure);
 
             bool canComplete;
             lock (_gate) canComplete = !_retired;
@@ -82,7 +78,7 @@ internal sealed class SchedulerDialogSession<TRequest>(
     public ValueTask DisposeAsync()
     {
         TaskCompletionSource completion;
-        IDialogReference? dialog;
+        MoDialogSession? dialog;
         Task? operation;
         lock (_gate)
         {
@@ -99,12 +95,12 @@ internal sealed class SchedulerDialogSession<TRequest>(
     }
 
     private static async Task CompleteRetirementAsync(
-        IDialogReference? dialog, Task? operation, TaskCompletionSource completion)
+        MoDialogSession? dialog, Task? operation, TaskCompletionSource completion)
     {
         var failures = new List<Exception>();
         if (dialog is not null)
         {
-            try { dialog.Close(DialogResult.Cancel()); }
+            try { dialog.Cancel(); }
             catch (Exception exception) { failures.Add(exception); }
         }
         if (operation is not null)

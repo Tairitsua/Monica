@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const packages = join(root, 'node_modules');
 const repository = resolve(root, '../..');
-const uiLib = join(repository, 'src/UI/Monica.UI/wwwroot/lib');
-const mermaidDirectory = join(uiLib, 'mermaid');
+const uiLib = join(repository, 'src/UI/Monica.UI.Console/wwwroot/lib');
+const mermaidDirectory = join(repository, 'src/UI/Monica.UI.Content/wwwroot/lib/mermaid');
 
 const options = {
     absWorkingDir: root,

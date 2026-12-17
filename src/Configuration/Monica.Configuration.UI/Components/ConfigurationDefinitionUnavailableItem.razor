@@ -1,22 +1,23 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-definition-unavailable-item @(Selected ? "is-selected" : null)">
-    <button type="button" class="cfg-cat-item @(Selected ? "is-selected" : null) @(KeyboardActive ? "is-kbd-active" : null)"
-            aria-current="@(Selected ? "true" : null)" @onclick="() => SelectedRequested.InvokeAsync(Definition)">
+    <button type="button" class="cfg-cat-item @(Selected ? "is-selected" : null)" data-cfg-choice
+            aria-current="@(Selected ? "true" : null)" data-mo-query-key="definitionKey"
+            value="@Definition.DefinitionKey" data-mo-reset-keys="path sheet">
         <span class="configuration-definition-unavailable-icon" aria-hidden="true">
             <MoIcon Icon="@MoIcons.Error" Size="12px" />
         </span>
         <span class="configuration-definition-unavailable-content">
             <span class="configuration-definition-unavailable-title-row">
-                <strong title="@Definition.DisplayName"><MudHighlighter Text="@Definition.DisplayName" HighlightedTexts="@SearchTerms" /></strong>
+                <strong title="@Definition.DisplayName"><MoSearchHit Text="@Definition.DisplayName" Terms="@SearchTerms" /></strong>
                 <ConfigurationBadge Role="MoVisualRole.Error">@StatusText</ConfigurationBadge>
                 @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                 {
                     <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge>
                 }
             </span>
-            <code class="cfg-fault-key" title="@Definition.DefinitionKey"><MudHighlighter Text="@Definition.DefinitionKey" HighlightedTexts="@SearchTerms" /></code>
-            <span class="configuration-definition-unavailable-problem"><MudHighlighter Text="@ProblemText" HighlightedTexts="@SearchTerms" /></span>
+            <code class="cfg-fault-key" title="@Definition.DefinitionKey"><MoSearchHit Text="@Definition.DefinitionKey" Terms="@SearchTerms" /></code>
+            <span class="configuration-definition-unavailable-problem"><MoSearchHit Text="@ProblemText" Terms="@SearchTerms" /></span>
         </span>
     </button>
     @if (Definition.MetadataDiagnostic is not null || Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
@@ -24,7 +25,7 @@
         <div class="configuration-definition-unavailable-action">
             @if (Definition.MetadataDiagnostic is not null)
             {
-                <button type="button" @onclick="() => ProblemDetailsRequested.InvokeAsync(Definition)"
+                <button type="button" data-mo-query-key="definitionKey" value="@Definition.DefinitionKey" data-mo-reset-keys="path sheet"
                         aria-label="@L["State:Definitions:ViewProblemDetailsAria", Definition.DisplayName]">
                     <MoIcon Icon="@MoIcons.ScanSearch" Size="12px" />@L["State:Definitions:ViewProblemDetails"]
                 </button>
@@ -47,12 +48,6 @@
     [Parameter] public IReadOnlyList<string> SearchTerms { get; set; } = [];
     /// <summary>Gets whether this unavailable definition is the current editor target.</summary>
     [Parameter] public bool Selected { get; set; }
-    /// <summary>Gets whether this definition is the active catalog keyboard target.</summary>
-    [Parameter] public bool KeyboardActive { get; set; }
-    /// <summary>Gets the callback for inspecting the unavailable definition in the editor.</summary>
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedRequested { get; set; }
-    /// <summary>Gets the callback for opening the authoritative metadata diagnostic.</summary>
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> ProblemDetailsRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> PurgeRequested { get; set; }
 
     private string StatusText => ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(Definition.Availability, L);

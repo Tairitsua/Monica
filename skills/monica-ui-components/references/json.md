@@ -1,6 +1,6 @@
 # JSON viewing and editing
 
-Use `Monica.UI.Shared.Components.Json.MoJson` for JSON evidence and drafts. It belongs to the shared `Monica.UI` library; feature modules do not need a separate JSON module or editor package. A normal Monica UI host supplies localization, theme assets, interactivity and `MoClipboard.copyText` through its shell. All assets are local.
+Use `Monica.UI.Shared.Components.Json.MoJson` from `Monica.UI.Console` for JSON evidence and drafts. The Console document supplies localization, theme assets, interactivity and `MoClipboard.copyText` with or without Shell. No additional editor package is required.
 
 ## Display a value or edit a draft
 
@@ -24,7 +24,7 @@ Use `Monica.UI.Shared.Components.Json.MoJson` for JSON evidence and drafts. It b
 
 Set `ReadOnly="false"` to edit. The native textarea retains selection, undo, IME and normal Tab navigation; it scrolls horizontally rather than wrapping. Syntax colors and the optional gutter track its scroll. No library intercepts keyboard shortcuts. Explicit Format and Minify commands change the bound draft only when it is valid JSON; invalid and empty drafts remain intact. Formatting preserves numeric lexemes and duplicate properties, and keeps Unicode readable. Text is always Razor-encoded, including values containing HTML; the formatting encoder never turns source into trusted markup.
 
-Syntax validation is strict `System.Text.Json` parsing with its default depth limit of 64. Comments, trailing commas and additional root values are rejected. `ValidationChanged` publishes changed syntax evidence on initialization, external value replacement and local edits. `MoJsonValidation` distinguishes valid JSON, empty input and invalid input, with parser details and **one-based UTF-8 byte positions**, not character columns. A scalar such as `null`, a string or an array is valid JSON. When a screen owns a separate plain-text field with its own toolbar, `MoJson.TryFormat(source, out formatted)` checks the same strict syntax and supplies the same indented projection. Keep the source on failure when the field accepts plain text. Callers still own schema/root-shape validation, form admission, access checks, redaction, save behavior and persistence; this component does not join `MudForm` or submit a draft. In particular, retain the configuration module's redaction baseline and analyzed-draft gates.
+Syntax validation is strict `System.Text.Json` parsing with its default depth limit of 64. Comments, trailing commas and additional root values are rejected. `ValidationChanged` publishes changed syntax evidence on initialization, external value replacement and local edits. `MoJsonValidation` distinguishes valid JSON, empty input and invalid input, with parser details and **one-based UTF-8 byte positions**, not character columns. A scalar such as `null`, a string or an array is valid JSON. When a screen owns a separate plain-text field with its own toolbar, `MoJson.TryFormat(source, out formatted)` checks the same strict syntax and supplies the same indented projection. Keep the source on failure when the field accepts plain text. Callers still own schema/root-shape validation, form admission, access checks, redaction, save behavior and persistence; the editor has no form submission side effects. In particular, retain the configuration module's redaction baseline and analyzed-draft gates.
 
 ## Configure the toolbar and search
 
@@ -34,6 +34,6 @@ A specialized read-only viewer can pass `SearchText` for case-insensitive litera
 
 ## Ownership and verification
 
-The component owns its scroll enhancement and clipboard admission. Retirement stops new commands, drains initialization and the actual clipboard producer, then releases its JavaScript references. A missing enhancement leaves an ordinary usable textarea; copy feedback reports failure rather than claiming success. No browser state or network editor service is required.
+Read-only instances load no editor script. Editable instances share one module per Console document. Each editor synchronizes its own scroll and keeps the native text visible until the highlighted projection matches the draft. If the module fails to load, editing still works. The component waits for any active clipboard write on disposal.
 
-Non-rendering tests under `tests/Test.Monica.UI/Foundation/Shared/` cover source fidelity, strict parsing, Unicode byte positions, numeric preservation, token spans and clipboard ownership. Filter these tests explicitly; do not run the bUnit rendering suite unless requested. Browser verification should cover native editing and invalid drafts, format/minify, exact-source copy, external replacements, line-number and wrapping toggles, long content scroll synchronization, theme contrast and narrow owners. Check real module callers as well as an isolated fixture.
+Check invalid drafts, external replacements, exact-source copy and long lines. With two editors open, scroll one, toggle line numbers, and switch it to read-only and back. Verify the other draft is unchanged. Leave during a pending import and check the server log after circuit disposal.

@@ -5,28 +5,32 @@
 
 <div class="analytics-scope">
     <div class="analytics-scope__controls">
-        <div class="analytics-scope__field"><span>@L["Catalog:Columns:Owner"]</span><MudSelect T="string" Value="@(Owner ?? string.Empty)" ValueChanged="SelectOwnerAsync"
-                   aria-label="@L["Catalog:Columns:Owner"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                   Disabled="@(_loading || CapturedAtUtc is null)" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-            <MudSelectItem T="string" Value="@string.Empty">@L["Catalog:Filters:AnyOwner"]</MudSelectItem>
-            @foreach (var owner in Owners)
-            {
-                <MudSelectItem T="string" Value="@owner">@owner</MudSelectItem>
-            }
-        </MudSelect></div>
-        <div class="analytics-scope__field"><span>@L["Executions:Columns:Definition"]</span><MudSelect T="string" Value="@(Job ?? string.Empty)" ValueChanged="SelectJobAsync"
-                   aria-label="@L["Executions:Columns:Definition"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                   Disabled="@(_loading || CapturedAtUtc is null)" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-            <MudSelectItem T="string" Value="@string.Empty">@L["Workspace:AllJobs"]</MudSelectItem>
-            @foreach (var definition in Jobs)
-            {
-                <MudSelectItem T="string" Value="@definition.Declaration.JobKey">@definition.EffectiveConfiguration.JobName</MudSelectItem>
-            }
-            @if (Job is not null && !Jobs.Any(definition => definition.Declaration.JobKey == Job))
-            {
-                <MudSelectItem T="string" Value="@Job">@Job</MudSelectItem>
-            }
-        </MudSelect></div>
+        <label class="analytics-scope__field">
+            <span>@L["Catalog:Columns:Owner"]</span>
+            <select class="mo-input" @bind:get="@(Owner ?? string.Empty)" @bind:set="SelectOwnerAsync"
+                    disabled="@(_loading || CapturedAtUtc is null)">
+                <option value="">@L["Catalog:Filters:AnyOwner"]</option>
+                @foreach (var owner in Owners)
+                {
+                    <option value="@owner">@owner</option>
+                }
+            </select>
+        </label>
+        <label class="analytics-scope__field">
+            <span>@L["Executions:Columns:Definition"]</span>
+            <select class="mo-input" @bind:get="@(Job ?? string.Empty)" @bind:set="SelectJobAsync"
+                    disabled="@(_loading || CapturedAtUtc is null)">
+                <option value="">@L["Workspace:AllJobs"]</option>
+                @foreach (var definition in Jobs)
+                {
+                    <option value="@definition.Declaration.JobKey">@definition.EffectiveConfiguration.JobName</option>
+                }
+                @if (Job is not null && !Jobs.Any(definition => definition.Declaration.JobKey == Job))
+                {
+                    <option value="@Job">@Job</option>
+                }
+            </select>
+        </label>
     </div>
     <p hidden="@(!_loading && _error is null && _hasLoadedChoices && _definitions.Count >= _total)">@(_loading ? L["Common:Loading"] : _error ?? (_hasLoadedChoices ? L["Workspace:ScopeChoices", _definitions.Count, _total] : L["Common:NotAvailable"]))</p>
 </div>
@@ -83,8 +87,8 @@
         finally { _lifetime.TryApply(() => { if (version == _version) _loading = false; }); }
     }
 
-    private Task SelectOwnerAsync(string value) => OwnerChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
-    private Task SelectJobAsync(string value) => JobChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
+    private Task SelectOwnerAsync(string? value) => OwnerChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
+    private Task SelectJobAsync(string? value) => JobChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => ValueTask.CompletedTask);
 }

@@ -1,0 +1,9 @@
+.mo-dialog-heading {
+    margin: 0;
+    font-family: var(--mo-font-family-body);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--mo-color-text);
+    overflow-wrap: anywhere;
+}

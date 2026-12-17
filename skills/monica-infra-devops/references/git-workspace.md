@@ -4,7 +4,11 @@ Grant `Git.View` for repository status and synchronization history. Manual synch
 
 The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
 
-Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService; `AddGitUI()` brings Localization and Shell UI and relies on host protection for the workbench (`$monica-infra-ui`, `references/shell-and-access.md`).
+Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService. `AddGitUI()` brings Localization and Console. Add `AddUIShell()` for the optional shell. The host controls access to each route (`$monica-infra-ui`, `references/shell-and-access.md`).
+
+Use `MoQuerySearch` for the Git search draft and `q` for the applied text. Opening repository evidence retains the current filters. For example, a host mounted at `/lab/` can open `/lab/git-repositories?sort=size&repo=alpha`. Closing the evidence sheet should retain `sort=size`. On the history page, `repo` filters the list and `inspectRepo` selects evidence independently.
+
+The repository and history documents load the activity module for keyboard navigation on the timeline and hourly strip. Opening Credentials alone does not load those charts.
 
 ## Register repositories and sync triggers
 
@@ -33,6 +37,8 @@ builder.AddMonica(monica =>
 - **Delete local:** removes the entire local directory including Git data and local-only files while keeping the registration and remote; re-cloning cannot recover discarded local-only files.
 - **Ready vs clean:** `Ready` is a runtime status, not proof of a clean worktree, remote connectivity, or valid credentials. Missing last-sync timestamps mean no successful sync in the current host process.
 - **In-memory history:** `GitFacade.GetSyncHistoryAsync()` retains active operations plus up to 200 completed operations host-wide (25 per repository) in process memory until restart.
+
+The Console workbench reserves one command while a confirmation is open. Cancel is focused initially. Escape or Cancel releases the reservation without starting a command. Accepting a captured operation starts it once, even if another click arrives before the response.
 
 ## Credentials and redaction
 

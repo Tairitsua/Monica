@@ -3,7 +3,7 @@
     {
         var choices = Choices(facet);
         <BuildingBlockPick Value="@View.Query[facet]" Label="@choices[0].Label" Options="@choices" Compact="true"
-                           OnChange="value => View.SetFilter(facet, value)" />
+                           QueryKey="@facet" ResetKeys="page connected" />
     }
 </div>
 

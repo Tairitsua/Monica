@@ -1,16 +1,24 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
-import { createSpatialGrid } from "../../Monica.UI/js/graph/canvas-graph-index.js";
-import { createCanvasGraphStage } from "../../Monica.UI/js/graph/canvas-graph-stage.js";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
+import { createSpatialGrid } from "../../Monica.UI.Console/js/graph/canvas-graph-index.js";
+import { createCanvasGraphStage } from "../../Monica.UI.Console/js/graph/canvas-graph-stage.js";
 import {
     createThemePalette, createTextMeasurer, createIconCache, roundedRectPath, topRoundedRectPath,
     bottomRoundedRectPath, drawPill, traceEdgeGeometry, drawChevronArrowhead
-} from "../../Monica.UI/js/graph/canvas-graph-theme.js";
+} from "../../Monica.UI.Console/js/graph/canvas-graph-theme.js";
 import { commitForceDrag, constellationEdgeGeometry } from "./buildingBlockGraphLayout.js";
 
-const token = name => `var(--mud-palette-${name})`;
-const background = token("background"), surface = token("surface"), gray = token("background-gray");
-const divider = token("divider"), lines = token("lines-inputs"), primaryText = token("text-primary"), secondaryText = token("text-secondary");
-const roleToken = role => role === "third" ? "var(--mo-color-role-third)" : role === "neutral" ? secondaryText : token(role);
+const background = "var(--mo-color-background)", surface = "var(--mo-color-surface)", gray = "var(--mo-color-surface-muted)";
+const divider = "var(--mo-color-divider)", lines = "var(--mo-color-input-border)";
+const primaryText = "var(--mo-color-text)", secondaryText = "var(--mo-color-text-muted)";
+const roleTokens = {
+    primary: "var(--mo-color-accent)",
+    info: "var(--mo-color-info)",
+    third: "var(--mo-color-role-third)",
+    success: "var(--mo-color-success)",
+    warning: "var(--mo-color-warning)",
+    error: "var(--mo-color-error)"
+};
+const roleToken = role => roleTokens[role] ?? secondaryText;
 const mix = (role, ratio, base = surface) => `color-mix(in srgb, ${roleToken(role)} ${ratio}%, ${base})`;
 const grayMix = (ratio, base = surface) => `color-mix(in srgb, ${gray} ${ratio}%, ${base})`;
 const statusRole = { Healthy: "success", Degraded: "warning", Faulted: "error", Inactive: "neutral",

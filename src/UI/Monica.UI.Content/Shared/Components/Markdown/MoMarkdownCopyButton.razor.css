@@ -1,0 +1,83 @@
+.mo-markdown-copy {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0.3rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--mo-markdown-base-border);
+    border-radius: 6px;
+    font: inherit;
+    cursor: copy;
+}
+
+.mo-markdown-copy:focus-visible {
+    outline: 2px solid var(--mo-markdown-base-accent);
+    outline-offset: 2px;
+}
+
+.mo-markdown-copy__status {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.mo-markdown-code {
+    display: inline-block;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    vertical-align: baseline;
+    overflow-wrap: anywhere;
+    user-select: text;
+    cursor: copy;
+}
+
+.mo-markdown-code code {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+.mo-markdown-code:focus-visible {
+    outline: 2px solid var(--mo-markdown-base-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+.mo-markdown-code ::deep .mo-markdown-code__icon {
+    width: 13px;
+    height: 13px;
+    font-size: 13px;
+    margin-inline-start: 3px;
+    vertical-align: -2px;
+    opacity: 0;
+}
+
+.mo-markdown-code:hover ::deep .mo-markdown-code__icon,
+.mo-markdown-code:focus-visible ::deep .mo-markdown-code__icon,
+.mo-markdown-code--copied ::deep .mo-markdown-code__icon,
+.mo-markdown-code--failed ::deep .mo-markdown-code__icon {
+    opacity: 1;
+}
+
+.mo-markdown-code--copied ::deep .mo-markdown-code__icon { color: var(--mo-markdown-base-success); }
+.mo-markdown-code--failed ::deep .mo-markdown-code__icon { color: var(--mo-markdown-base-error); }
+
+@media (hover: none) {
+    .mo-markdown-code ::deep .mo-markdown-code__icon { opacity: .82; }
+}

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSpatialGrid } from "../../../../src/UI/Monica.UI/wwwroot/js/graph/canvas-graph-index.js";
-import { createTextMeasurer, traceEdgeGeometry, chevronPoints } from "../../../../src/UI/Monica.UI/wwwroot/js/graph/canvas-graph-theme.js";
-import { createCanvasGraphStage } from "../../../../src/UI/Monica.UI/wwwroot/js/graph/canvas-graph-stage.js";
+import { createSpatialGrid } from "../../../../src/UI/Monica.UI.Console/wwwroot/js/graph/canvas-graph-index.js";
+import { createTextMeasurer, traceEdgeGeometry, chevronPoints } from "../../../../src/UI/Monica.UI.Console/wwwroot/js/graph/canvas-graph-theme.js";
+import { createCanvasGraphStage } from "../../../../src/UI/Monica.UI.Console/wwwroot/js/graph/canvas-graph-stage.js";
 
 test("spatial grid queries exact bounds across negative and positive cells without duplicate items", () => {
     const grid = createSpatialGrid(100);

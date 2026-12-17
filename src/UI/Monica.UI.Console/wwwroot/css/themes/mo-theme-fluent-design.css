@@ -1,0 +1,49 @@
+:root[data-theme^="fluent-design-"] {
+    --mo-scrollbar-radius: 999px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text) 28%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text) 48%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text) 70%, transparent);
+    --mo-fluent-radius-control: 4px;
+    --mo-appbar-padding-inline: 12px;
+    --mo-appbar-gap: 16px;
+    --mo-appbar-backdrop-filter: blur(20px) saturate(1.18);
+    --mo-nav-menu-border-radius: 8px;
+    --mo-card-border-radius: 8px;
+    --mo-dialog-border-radius: 8px;
+    --mo-color-page-hero-background: var(--mo-fluent-surface-card);
+    --mo-color-page-hero-text: var(--mo-color-text);
+    --mo-color-page-hero-action: var(--mo-color-accent);
+    --mo-color-highlight-background: var(--mo-fluent-accent-subtle);
+    --mo-color-highlight-text: var(--mo-color-text);
+    --mo-navbar-brand-gap: 10px;
+    --mo-navbar-brand-padding: 4px 8px 4px 4px;
+    --mo-navbar-brand-radius: var(--mo-fluent-radius-control);
+    --mo-navbar-brand-hover-background: var(--mo-fluent-fill-subtle-secondary);
+    --mo-navbar-brand-hover-opacity: 1;
+    --mo-navbar-control-radius: var(--mo-fluent-radius-control);
+    --mo-button-border-radius: 4px;
+    --mo-input-border-radius: 4px;
+    --mo-chip-border-radius: 4px;
+    background: var(--mo-fluent-mica-base);
+}
+
+:root[data-theme="fluent-design-light"] {
+    --mo-fluent-mica-base: #f3f3f3;
+    --mo-fluent-surface-card: rgba(255, 255, 255, 0.70);
+    --mo-fluent-fill-subtle-secondary: rgba(0, 0, 0, 0.037);
+    --mo-fluent-stroke-card: rgba(0, 0, 0, 0.0578);
+    --mo-fluent-accent-subtle: rgba(0, 103, 192, 0.12);
+}
+
+:root[data-theme="fluent-design-dark"] {
+    --mo-fluent-mica-base: #202020;
+    --mo-fluent-surface-card: rgba(48, 48, 48, 0.70);
+    --mo-fluent-fill-subtle-secondary: rgba(255, 255, 255, 0.0605);
+    --mo-fluent-stroke-card: rgba(255, 255, 255, 0.0837);
+    --mo-fluent-accent-subtle: rgba(96, 205, 255, 0.14);
+}
+
+:where(:root[data-theme^="fluent-design-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-fluent-surface-card);
+    border-color: var(--mo-fluent-stroke-card);
+}

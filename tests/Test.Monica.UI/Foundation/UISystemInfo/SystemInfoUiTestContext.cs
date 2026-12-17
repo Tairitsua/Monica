@@ -1,43 +1,49 @@
-using Test.Monica.UI.Shell.Support;
+using Monica.Core.Identity;
 using System.Globalization;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
-using Monica.Testing.Localization;
 using Monica.Core.UI.Localization;
+using Monica.Testing.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Localization;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.Support;
-using MudBlazor;
-using MudBlazor.Services;
 using NSubstitute;
+using Test.Monica.UI.Shell.Support;
 
 namespace Test.Monica.UI.UISystemInfo;
 
 internal sealed class SystemInfoUiTestContext : BunitContext
 {
-    internal IRenderedComponent<MudPopoverProvider> PopoverProvider { get; }
-    internal IRenderedComponent<MudDialogProvider> DialogProvider { get; }
+    internal IRenderedComponent<MoDialogOutlet> DialogOutlet { get; }
 
     internal SystemInfoUiTestContext(
         IStringLocalizer<SystemInfoResource>? localizer = null,
         Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
+        Services.AddScoped<MoDialogs>();
+        Services.AddScoped<UIBrowserLifetime>();
+        Services.AddScoped<MoNotifications>();
         Services.AddPagePermissions();
         Services.AddOptions();
         var pages = new PageRegistry();
+        ConsoleCategories.Register(pages);
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddSingleton(Substitute.For<ILocalizationCatalog>());
+        Services.AddCallerIdentity();
+        Services.AddAuthorizationCore();
         Services.AddScoped<PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());
         Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         configureServices?.Invoke(Services);
-        PopoverProvider = Render<MudPopoverProvider>();
-        DialogProvider = Render<MudDialogProvider>();
+        SetRendererInfo(new RendererInfo("Server", true));
+        DialogOutlet = Render<MoDialogOutlet>();
     }
 }
 

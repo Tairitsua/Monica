@@ -4,27 +4,45 @@ export function reveal(root, selector, block, focus = false) {
     if (focus) item?.focus({ preventScroll: true });
 }
 
-export async function revealRegistry(root) {
-    await document.fonts.ready;
-    if (root?.isConnected && root.querySelector(".is-registry-anchor"))
-        reveal(root, "#oi-registry", "start");
+customElements.define("mo-observable-workspace", class extends HTMLElement {
+    static observedAttributes = ["data-registry"];
+    #scope;
+
+    connectedCallback() {
+        this.#scope = new AbortController();
+        initialize(this, this.#scope.signal);
+    }
+
+    disconnectedCallback() {
+        this.#scope.abort();
+    }
+
+    attributeChangedCallback(name, previous, value) {
+        if (value === null) return;
+        // Wait for stable text metrics locally. A closed document cannot acknowledge a late interop reply.
+        document.fonts.ready.then(() => {
+            if (this.isConnected && this.hasAttribute("data-registry"))
+                reveal(this, "#oi-registry", "start");
+        });
+    }
+});
+
+// Preserve filters that have changed in the browser since the last server render.
+function navigate(changes, replaceHistoryEntry) {
+    const url = new URL(location.href);
+    for (const [key, value] of Object.entries(changes)) {
+        if (value == null) url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+    }
+    if (url.href !== location.href) Blazor.navigateTo(url.href, { replaceHistoryEntry });
 }
 
-export function initialize(root, receiver) {
-    const scope = new AbortController();
-    const signal = scope.signal;
+function initialize(root, signal) {
     const interaction = { track: null, point: null, keyboardTrack: null, cursor: -1, plot: null, bucket: 0, drag: null };
     const targetOf = event => event.target instanceof Element ? event.target : null;
     const chartPoints = track => [...track.querySelectorAll("[data-oi-point]")];
     const chartBuckets = plot => [...plot.querySelectorAll("[data-oi-bucket]")];
     const clamp = (number, low, high) => Math.max(low, Math.min(number, high));
-
-    function dispatch(name, ...args) {
-        if (signal.aborted) return;
-        receiver.invokeMethodAsync(name, ...args).catch(error => {
-            if (!signal.aborted) console.error(error);
-        });
-    }
 
     function readout(chart, text) {
         const status = chart?.querySelector("[data-oi-status]");
@@ -53,7 +71,7 @@ export function initialize(root, receiver) {
     function selectPoint(track, point) {
         const seq = point?.dataset.seq || track.dataset.exception;
         const tab = point?.dataset.tab || (seq ? "exceptions" : "current");
-        dispatch("OpenChartEvidence", track.dataset.id, tab, seq || null);
+        navigate({ inspect: track.dataset.id, tab: tab === "current" ? null : tab, seq: seq || null }, false);
     }
 
     function focusTrack(track, last = true) {
@@ -133,7 +151,7 @@ export function initialize(root, receiver) {
     function zoom(plot, first, last) {
         const buckets = chartBuckets(plot);
         if (first < 0 || last >= buckets.length) return;
-        dispatch("SetChartWindow", buckets[first].dataset.from, buckets[last].dataset.to);
+        navigate({ from: buckets[first].dataset.from, to: buckets[last].dataset.to, section: null }, true);
         clearPlot(plot);
     }
 
@@ -153,7 +171,7 @@ export function initialize(root, receiver) {
                 event.preventDefault();
                 return;
             case "Escape":
-                dispatch("SetChartWindow", null, null);
+                navigate({ from: null, to: null, section: null }, true);
                 clearPlot(plot);
                 event.preventDefault();
                 return;
@@ -275,6 +293,4 @@ export function initialize(root, receiver) {
         const plot = targetOf(event)?.closest("[data-oi-plot]");
         if (plot) clearPlot(plot);
     }, { signal });
-
-    return { stop: () => scope.abort() };
 }

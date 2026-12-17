@@ -27,31 +27,22 @@
     {
         <div class="dc-exact">
             <MoIcon Icon="@MoIcons.Crosshair" Size="15px" /><span>@L["Design:ExactChannel"]</span><code class="mono">@exact</code>
-            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" @onclick="ClearScope">@L["Design:ShowAllChannels"]</button>
+            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" data-mo-query-key="channel" data-mo-replace>@L["Design:ShowAllChannels"]</button>
         </div>
     }
     <div class="dc-toolbar">
-        <div class="dc-search">
-            <MoIcon Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" value="@Query.Search" placeholder="@L["Design:ExSearchPlaceholder"]" aria-label="@L["Design:ExLedgerTitle"]"
-                   @oninput="e => Change(Query with { Search = Filter(e.Value?.ToString()) })" />
-            @if (!string.IsNullOrEmpty(Query.Search))
-            {
-                <button type="button" class="icon-btn" aria-label="@L["Design:ClearSearch"]" @onclick="() => Change(Query with { Search = null })">
-                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                </button>
-            }
-        </div>
-        <MudSelect T="string" Class="dc-select" Value="@(Query.Sort ?? string.Empty)" ValueChanged="value => Change(Query with { Sort = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SortLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:ExSorts:Retained"]</MudSelectItem>
-            <MudSelectItem Value="@("lifetime")">@L["Design:ExSorts:Lifetime"]</MudSelectItem>
-            <MudSelectItem Value="@("latest")">@L["Design:ExSorts:Latest"]</MudSelectItem>
-            <MudSelectItem Value="@("name")">@L["Design:ExSorts:Name"]</MudSelectItem>
-        </MudSelect>
-        @if (Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search))
+        <MoQuerySearch Query="@Query.Search" Label="@L["Design:ExLedgerTitle"]" Placeholder="@L["Design:ExSearchPlaceholder"]"
+                       ClearLabel="@L["Design:ClearSearch"]" />
+        <select class="mo-input dc-select" aria-label="@L["Design:SortLabel"]" value="@(Query.Sort ?? string.Empty)"
+                data-mo-query-key="sort" data-mo-replace>
+            <option value="@string.Empty">@L["Design:ExSorts:Retained"]</option>
+            <option value="lifetime">@L["Design:ExSorts:Lifetime"]</option>
+            <option value="latest">@L["Design:ExSorts:Latest"]</option>
+            <option value="name">@L["Design:ExSorts:Name"]</option>
+        </select>
+        @if (Query.Evidence is not null || Query.Sort is not null || !string.IsNullOrWhiteSpace(Query.Search))
         {
-            <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@L["Design:ResetFilters"]</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="@FilterKeys" data-mo-replace>@L["Design:ResetFilters"]</button>
         }
     </div>
 
@@ -59,7 +50,7 @@
         @foreach (var chip in chips)
         {
             <MoFilterChip Pill="true" ShowDot="@(chip.Key is not null)" Class="dc-chip-mark" Label="@chip.Label" Count="@chip.Count"
-                          Role="chip.Role" Selected="@(Query.Evidence == chip.Key)" SelectedChanged="@(_ => Change(Query with { Evidence = chip.Key }))" />
+                          Role="chip.Role" Selected="@(Query.Evidence == chip.Key)" data-mo-query-key="evidence" value="@chip.Key" data-mo-replace />
         }
     </div>
     @if (rows.Length == 0)
@@ -68,7 +59,7 @@
             <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@(missingExact ? MoIcons.SearchOff : MoIcons.FilterOff)" Size="18px" /></span>
             <h2>@L[missingExact ? "Design:MissingChannelTitle" : "Design:NoMatchesTitle"]</h2>
             <p>@L[missingExact ? "Design:MissingChannelBody" : "Design:NoMatchesBody"]</p>
-            <button type="button" class="btn btn-outline btn-sm" @onclick="@(missingExact ? ClearScope : Reset)">
+            <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="@(missingExact ? "channel" : FilterKeys)" data-mo-replace>
                 @L[missingExact ? "Design:ShowAllChannels" : "Design:ResetFilters"]
             </button>
         </MoContentState>
@@ -131,6 +122,7 @@
 </section>
 
 @code {
+    private const string FilterKeys = "evidence q sort";
     /// <summary>Gets or sets detached channel evidence for the ledger.</summary>
     [Parameter, EditorRequired] public DataChannelView View { get; set; } = null!;
     /// <summary>Gets or sets URL-held ledger options.</summary>
@@ -141,9 +133,4 @@
     [Parameter] public EventCallback<string> OnClear { get; set; }
     /// <summary>Reports whether a channel is busy.</summary>
     [Parameter, EditorRequired] public Func<string, bool> IsBusy { get; set; } = null!;
-
-    private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
-    private Task ClearScope() => Change(Query with { Channel = null });
-    private Task Reset() => Change(Query with { Evidence = null, Search = null, Sort = null });
-    private static string? Filter(string? value) => string.IsNullOrEmpty(value) ? null : value;
 }

@@ -1,0 +1,13 @@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+<CascadingValue Value="Session" IsFixed="true">
+    <DynamicComponent Type="Session.ComponentType" Parameters="Session.Parameters" />
+</CascadingValue>
+
+@code {
+    /// <summary>One keyed session with immutable opening parameters.</summary>
+    [Parameter, EditorRequired] public MoDialogSession Session { get; set; } = null!;
+
+    // Opening another dialog must not reapply this dialog's parameters or reset its draft.
+    protected override bool ShouldRender() => false;
+}

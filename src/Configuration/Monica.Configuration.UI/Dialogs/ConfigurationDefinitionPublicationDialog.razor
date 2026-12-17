@@ -27,7 +27,7 @@
         <div class="cfg-publication-body">
             @if (_loading)
             {
-                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+                <div role="status"><progress class="mo-progress"></progress><p>@L["Common:States:Loading"]</p></div>
             }
             else if (_overview is null)
             {
@@ -41,13 +41,13 @@
                     @if (PurgeRequested.HasDelegate)
                     {
                         <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="PurgeRequested">@L["DefinitionPurge:Actions:Preview"]</MudButton>
+                            <button type="button" class="mo-button" data-tone="error" data-variant="outlined" @onclick="PurgeRequested"><MoIcon Icon="@MoIcons.Delete" />@L["DefinitionPurge:Actions:Preview"]</button>
                         </MoAuthorize>
                     }
                 }
                 <ConfigurationEvidenceTabs ActivePanelIndex="@((int)SelectedTab)" ActivePanelIndexChanged="SelectTab">
-                    <MudTabPanel Text="@L["DefinitionPublication:Tabs:RevisionHistory"]">
-                        <TabContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:RevisionHistory"], _histories.Count)</TabContent>
+                    <MoTab Label="@L["DefinitionPublication:Tabs:RevisionHistory"]">
+                        <LabelContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:RevisionHistory"], _histories.Count)</LabelContent>
                         <ChildContent>
                             @if (SelectedHistory is not { } selected)
                             {
@@ -138,9 +138,9 @@
                                 </div>
                             }
                         </ChildContent>
-                    </MudTabPanel>
-                    <MudTabPanel Text="@L["DefinitionPublication:Tabs:ReloadContributors"]">
-                        <TabContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:ReloadContributors"], _publishers.Count)</TabContent>
+                    </MoTab>
+                    <MoTab Label="@L["DefinitionPublication:Tabs:ReloadContributors"]">
+                        <LabelContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:ReloadContributors"], _publishers.Count)</LabelContent>
                         <ChildContent>
                             <div class="cfg-publication-contributors">
                                 <MoSemanticCallout Compact="true" Icon="@MoIcons.Refresh" Severity="@ConfigurationReloadBehaviorFormatter.Role(_overview.ReloadBehavior)"
@@ -170,7 +170,7 @@
                                                             }
                                                         </th>
                                                         <td>
-                                                            <span class="@Pill(ObservationRole(publisher.ObservationKind))">@ConfigurationReloadBehaviorObservationFormatter.Label(publisher.ObservationKind, L)</span>
+                                                            <span class="@Pill(ConfigurationReloadBehaviorObservationFormatter.Role(publisher.ObservationKind))">@ConfigurationReloadBehaviorObservationFormatter.Label(publisher.ObservationKind, L)</span>
                                                             <p>@ConfigurationReloadBehaviorObservationFormatter.Description(publisher.ObservationKind, L)</p>
                                                         </td>
                                                         <td>
@@ -191,7 +191,7 @@
                                 }
                             </div>
                         </ChildContent>
-                    </MudTabPanel>
+                    </MoTab>
                 </ConfigurationEvidenceTabs>
             }
         </div>
@@ -253,14 +253,6 @@
         ConfigurationDefinitionPublishChangeKind.SchemaChanged => MoVisualRole.Warning,
         _ => MoVisualRole.Neutral
     };
-
-    private static MoVisualRole ObservationRole(ConfigurationReloadBehaviorObservationKind kind) =>
-        ConfigurationReloadBehaviorObservationFormatter.Color(kind) switch
-        {
-            Color.Info => MoVisualRole.Info,
-            Color.Warning => MoVisualRole.Warning,
-            _ => MoVisualRole.Neutral
-        };
 
     private string ChangeLabel(ConfigurationDefinitionPublishChangeKind kind) => L[kind switch
     {

@@ -1,16 +1,22 @@
 @using Monica.UI.Shared.Services
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
-<section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" @ref="_root">
+@if (!RendererInfo.IsInteractive && (Query.Compare || _window.Channels.Length > 0))
+{
+    <script type="module" data-mo-module src="@DataChannelBindings.ModulePath"></script>
+}
+<section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" id="@_timelineId">
     <header class="dk-head">
         <div class="mo-vl-segment" role="group" aria-label="@L["Design:ExLedgerTitle"]">
-            <button type="button" aria-pressed="@Pressed(!Query.Compare)" @onclick="() => SetComparison(false)">
+            <button type="button" aria-pressed="@Pressed(!Query.Compare)" data-mo-query-key="panel" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Clock" Size="15px" />@L["Timeline:Title"]
             </button>
-            <button type="button" aria-pressed="@Pressed(Query.Compare)" @onclick="() => SetComparison(true)">
+            <button type="button" aria-pressed="@Pressed(Query.Compare)" data-mo-query-key="panel" value="pool" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Layers" Size="15px" />@L["Timeline:Compare"]
             </button>
         </div>
@@ -120,7 +126,7 @@
                         </div>
                         <div class="dk-record-top">
                             <div class="dk-description" aria-live="polite" aria-atomic="true">
-                                <span class="mud-sr-only">@selected.Channel.Id #@selected.Sequence · @UiTime.Format(selected.Timestamp)</span>
+                                <span class="dc-event-accessible">@selected.Channel.Id #@selected.Sequence · @UiTime.Format(selected.Timestamp)</span>
                                 <code class="mono">@selected.Type</code>
                                 <p>@selected.Message</p>
                             </div>
@@ -149,7 +155,7 @@
                 else
                 {
                     <span>@L[window.Outside ? "Timeline:Outside" : "Timeline:Missing"]</span>
-                    <button type="button" class="btn btn-outline btn-sm" @onclick="() => Reset(window.Outside)">
+                    <button type="button" class="btn btn-outline btn-sm" data-mo-query-key="@(window.Outside ? "minutes" : "cursor")" data-mo-replace>
                         @L[window.Outside ? "Timeline:All" : "Timeline:Reset"]
                     </button>
                 }
@@ -166,10 +172,10 @@
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
 
     private static readonly int[] Windows = [0, 30, 5];
-    private ElementReference _root;
+    private readonly string _timelineId = $"dc-timeline-{Guid.NewGuid():N}";
     private DotNetObjectReference<ExceptionTimeline>? _reference;
-    private IJSObjectReference? _observer;
-    private Task? _binding;
+    private JsModuleSession? _module;
+    private bool _retired;
     private int _bins = 30;
     private string? _focusKey;
     private ExceptionWindow _window = null!;
@@ -181,26 +187,32 @@
         if (!Query.Compare) _window = new ExceptionWindow(Rows, View.CapturedAt, Query, _bins);
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return _binding = ObserveAsync();
-        if (_focusKey is null || _focusKey != Query.Cursor || _observer is null) return Task.CompletedTask;
-        _focusKey = null;
-        return _observer.InvokeVoidAsync("focusSelection").AsTask();
-    }
-
-    private async Task ObserveAsync()
-    {
-        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DataChannel.UI/js/data-channel-horizon.js");
-        _reference = DotNetObjectReference.Create(this);
-        _observer = await module.InvokeAsync<IJSObjectReference>("observeTimeline", _root, _reference);
+        try
+        {
+            if (_module is null && !Query.Compare && _window.Channels.Length > 0)
+            {
+                _reference = DotNetObjectReference.Create(this);
+                _module = new JsModuleSession(JS, DataChannelBindings.ModulePath, BrowserLifetime, JsModuleSession.DocumentResolver);
+                await _module.InvokeVoidAsync("observeTimeline", _timelineId, _reference);
+            }
+            else if (_focusKey is not null && _focusKey == Query.Cursor && _module is not null)
+            {
+                _focusKey = null;
+                await _module.InvokeVoidAsync("focusSelection", _timelineId);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_retired) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     /// <summary>Regroups retained events when the timeline crosses a width threshold.</summary>
     [JSInvokable]
     public void Resize(int bins)
     {
-        if (_bins == bins) return;
+        if (_retired || _bins == bins) return;
         _bins = bins;
         Rebuild();
         StateHasChanged();
@@ -208,16 +220,11 @@
 
     public async ValueTask DisposeAsync()
     {
+        _retired = true;
         try
         {
-            if (_binding is not null) await _binding;
-            if (_observer is not null)
-            {
-                await _observer.InvokeVoidAsync("disconnect");
-                await _observer.DisposeAsync();
-            }
+            if (_module is not null) await _module.DisposeAsync();
         }
-        catch (JSDisconnectedException) { }
         finally { _reference?.Dispose(); }
     }
 
@@ -230,13 +237,11 @@
         return duration.Seconds == 0 ? whole : $"{whole} {L["Timeline:SecondStep", duration.Seconds]}";
     }
     private static string Pressed(bool value) => value ? "true" : "false";
-    private Task SetComparison(bool compare) => OnQuery.InvokeAsync(Query with { Compare = compare });
     private Task SetMinutes(int minutes) => OnQuery.InvokeAsync(Query with
     {
         Minutes = minutes,
         Cursor = _window.Selected is { } entry && (minutes == 0 || entry.Timestamp >= _window.End.AddMinutes(-minutes)) ? entry.Key : null
     });
-    private Task Reset(bool outside) => OnQuery.InvokeAsync(outside ? Query with { Minutes = 0 } : Query with { Cursor = null });
     private Task Open(ChannelEvidence channel, long? sequence = null) =>
         OnQuery.InvokeAsync(Query.Open(channel.Id, "exceptions") with { Sequence = sequence });
     private Task Pick(TimelineEntry entry) => OnQuery.InvokeAsync(Query with { Cursor = entry.Key });

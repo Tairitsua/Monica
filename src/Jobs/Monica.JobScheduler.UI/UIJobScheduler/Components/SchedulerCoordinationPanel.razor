@@ -25,7 +25,7 @@
                     var owner = SchedulerCoordinationPresentation.Owner(row);
                     var state = State(row);
                     <tr><td data-label="@L["Runtime:Coordinators:Partition"]">
-                        @if (owner is not null) { <a class="mono rt-coord-link" href="@($"/job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}")"><span>@owner</span><MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></a><small>@L["Runtime:Coordination:OwnerRole"]</small> }
+                        @if (owner is not null) { <a class="mono rt-coord-link" href="@($"job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}")"><span>@owner</span><MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></a><small>@L["Runtime:Coordination:OwnerRole"]</small> }
                         else { <b>@L["Runtime:Coordination:MaintenanceRole"]</b><small class="mono">@row.CoordinatorKey</small> }
                     </td><td data-label="@L["Runtime:Coordinators:Holder"]"><span class="mono rt-holder"><span>@row.WorkerInstanceId</span><MoCopyButton Value="@row.WorkerInstanceId" Label="@L["Workspace:CopyId"]" /></span>@if (state == "expired") { <small>@L["Runtime:Coordination:PreviousHolder"]</small> }</td>
                     <td data-label="@L["Runtime:Coordinators:Expiry"]"><time class="mono" datetime="@row.ExpiresAtUtc.ToString("O")">@TimePresentation.FormatTimestamp(row.ExpiresAtUtc)</time><small>@L[state == "expired" ? "Runtime:Coordination:Elapsed" : "Runtime:Coordination:Remaining", TimePresentation.FormatDuration((row.ExpiresAtUtc - Overview.Coordination.ObservedAtUtc).Duration())]</small></td>
@@ -34,7 +34,7 @@
             </tbody></table>
         }
         else { <p class="rt-empty">@L[_owner is not null || _filter != "all" ? "Runtime:Coordination:NoMatch" : "Runtime:Coordinators:Empty"]</p> }
-        @if (Rows.Count() > 5) { <button type="button" class="rt-show-coordinators" aria-expanded="@_expanded" @onclick="@(() => _expanded = !_expanded)">@L[_expanded ? "Runtime:Coordination:Collapse" : "Runtime:Coordination:ShowAll", Rows.Count()] <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" /></button> }
+        @if (Rows.Count() > 5) { <button type="button" class="rt-show-coordinators" aria-expanded="@(_expanded ? "true" : "false")" @onclick="@(() => _expanded = !_expanded)">@L[_expanded ? "Runtime:Coordination:Collapse" : "Runtime:Coordination:ShowAll", Rows.Count()] <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" /></button> }
         <footer class="rt-coordination-foot"><span>@L["Runtime:Coordinators:Observed"]<time class="mono">@TimePresentation.FormatTimestamp(Overview.Coordination.ObservedAtUtc)</time></span><p>@L["Runtime:Coordination:ObservationNote"]</p></footer>
     }
     <details class="rt-work"><summary>@L["Runtime:Coordination:LastWork"]<MoIcon Icon="@MoIcons.ChevronDown" Size="14px" /></summary><div>

@@ -1,4 +1,4 @@
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Support;
 
@@ -55,14 +55,14 @@ internal sealed class ConfigurationOperationLifetime
         }
     }
 
-    /// <summary>Retains a native dialog producer and its actual result, including a late reference.</summary>
+    /// <summary>Retains a dialog decision and waits for registered cleanup, including reentrant retirement.</summary>
     /// <remarks>
     /// The actual result is returned even after retirement. A caller must reject late UI adoption, but can reconcile
     /// a completed persistence outcome against its captured drafts. A cancelled dialog result is never a saved result.
     /// </remarks>
-    internal Task<DialogResult?> ShowDialogAsync(Func<Task<IDialogReference>> producer, Func<Action, Task>? dispatch = null) => RunAsync(async token =>
+    internal Task<MoDialogOutcome?> ShowDialogAsync(Func<MoDialogSession> open) => RunAsync(async token =>
     {
-        await using var session = new ConfigurationDialogSession(producer, token, dispatch);
+        await using var session = new ConfigurationDialogSession(open, token);
         return await session.OpenAsync();
     });
 
@@ -108,7 +108,6 @@ internal sealed class ConfigurationOperationLifetime
     private async Task CompleteRetirementAsync(Task[] operations, Func<ValueTask> cleanup, TaskCompletionSource completion)
     {
         var failures = new List<Exception>();
-        // Native dialog retirement callbacks require the caller's renderer context.
         try { _cancellation.Cancel(); }
         catch (Exception exception) { failures.Add(exception); }
         foreach (var operation in operations)

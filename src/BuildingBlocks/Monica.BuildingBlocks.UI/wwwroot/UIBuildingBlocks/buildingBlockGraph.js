@@ -50,7 +50,7 @@ const layoutChanged = (previous, next) => !previous ||
     Object.keys(next.displayFields).some(key => previous.displayFields[key] !== next.displayFields[key]);
 
 export function connect(root, receiver) {
-    if (instances.has(root)) return;
+    if (!root?.isConnected || instances.has(root)) return;
     const workspace = root.closest(".bb-graph-workbench");
     const canvas = root.querySelector(".bb-d3-wrap");
     const host = canvas.querySelector(".bb-d3-host");

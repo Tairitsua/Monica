@@ -2,12 +2,11 @@ using Microsoft.AspNetCore.Components;
 using Monica.JobScheduler.Seeder.Models;
 using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
-using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UISeeder.Support;
 
 /// <summary>
-/// Maps Seeder diagnostics states onto MudBlazor's shared semantic presentation roles.
+/// Maps Seeder diagnostics states onto shared semantic presentation roles.
 /// </summary>
 public static class SeederDisplay
 {
@@ -49,13 +48,13 @@ public static class SeederDisplay
 
     internal static string ToneColor(string tone) => tone switch
     {
-        "success" => "var(--mud-palette-success)",
-        "error" => "var(--mud-palette-error)",
-        "warning" => "var(--mud-palette-warning)",
-        "info" => "var(--mud-palette-info)",
-        "primary" => "var(--mud-palette-primary)",
+        "success" => "var(--mo-color-success)",
+        "error" => "var(--mo-color-error)",
+        "warning" => "var(--mo-color-warning)",
+        "info" => "var(--mo-color-info)",
+        "primary" => "var(--mo-color-accent)",
         "third" => "var(--mo-color-role-third)",
-        _ => "var(--mud-palette-text-secondary)"
+        _ => "var(--mo-color-text-muted)"
     };
 
     internal static MoVisualRole FilterRole(SeederStatus status) => status switch
@@ -84,21 +83,21 @@ public static class SeederDisplay
     public static bool IsActive(SeederRunStatus status) => status is
         SeederRunStatus.Waiting or SeederRunStatus.Running or SeederRunStatus.Aborting;
 
-    /// <summary>Gets the alert severity for an overall run status.</summary>
-    public static Severity Severity(SeederRunStatus status) => status switch
+    /// <summary>Gets the alert role for an overall run status.</summary>
+    public static MoVisualRole Role(SeederRunStatus status) => status switch
     {
-        SeederRunStatus.Succeeded => MudBlazor.Severity.Success,
-        SeederRunStatus.CompletedWithFailures => MudBlazor.Severity.Warning,
-        SeederRunStatus.Aborting => MudBlazor.Severity.Warning,
-        SeederRunStatus.Aborted => MudBlazor.Severity.Error,
-        SeederRunStatus.Cancelled => MudBlazor.Severity.Warning,
-        SeederRunStatus.Waiting => MudBlazor.Severity.Info,
-        SeederRunStatus.Running => MudBlazor.Severity.Info,
-        SeederRunStatus.Held => MudBlazor.Severity.Info,
-        _ => MudBlazor.Severity.Normal
+        SeederRunStatus.Succeeded => MoVisualRole.Success,
+        SeederRunStatus.CompletedWithFailures => MoVisualRole.Warning,
+        SeederRunStatus.Aborting => MoVisualRole.Warning,
+        SeederRunStatus.Aborted => MoVisualRole.Error,
+        SeederRunStatus.Cancelled => MoVisualRole.Warning,
+        SeederRunStatus.Waiting => MoVisualRole.Info,
+        SeederRunStatus.Running => MoVisualRole.Info,
+        SeederRunStatus.Held => MoVisualRole.Info,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the Material icon for an overall run status.</summary>
+    /// <summary>Gets the icon for an overall run status.</summary>
     public static string Icon(SeederRunStatus status) => status switch
     {
         SeederRunStatus.Waiting => MoIcons.Hourglass,
@@ -112,21 +111,21 @@ public static class SeederDisplay
         _ => MoIcons.Help
     };
 
-    /// <summary>Gets the semantic color for a seeder status.</summary>
-    public static Color Color(SeederStatus status) => status switch
+    /// <summary>Gets the presentation role for a seeder status.</summary>
+    public static MoVisualRole Role(SeederStatus status) => status switch
     {
-        SeederStatus.Pending => MudBlazor.Color.Default,
-        SeederStatus.Running => MudBlazor.Color.Info,
-        SeederStatus.Succeeded => MudBlazor.Color.Success,
-        SeederStatus.Failed => MudBlazor.Color.Error,
-        SeederStatus.Blocked => MudBlazor.Color.Warning,
-        SeederStatus.Cancelled => MudBlazor.Color.Default,
-        SeederStatus.Held => MudBlazor.Color.Info,
-        SeederStatus.Disabled => MudBlazor.Color.Default,
-        _ => MudBlazor.Color.Default
+        SeederStatus.Pending => MoVisualRole.Neutral,
+        SeederStatus.Running => MoVisualRole.Info,
+        SeederStatus.Succeeded => MoVisualRole.Success,
+        SeederStatus.Failed => MoVisualRole.Error,
+        SeederStatus.Blocked => MoVisualRole.Warning,
+        SeederStatus.Cancelled => MoVisualRole.Neutral,
+        SeederStatus.Held => MoVisualRole.Info,
+        SeederStatus.Disabled => MoVisualRole.Neutral,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the Material icon for a seeder status.</summary>
+    /// <summary>Gets the icon for a seeder status.</summary>
     public static string Icon(SeederStatus status) => status switch
     {
         SeederStatus.Pending => MoIcons.Clock,
@@ -140,42 +139,42 @@ public static class SeederDisplay
         _ => MoIcons.Help
     };
 
-    /// <summary>Gets the semantic color for an attempt status.</summary>
-    public static Color Color(SeederAttemptStatus status) => status switch
+    /// <summary>Gets the presentation role for an attempt status.</summary>
+    public static MoVisualRole Role(SeederAttemptStatus status) => status switch
     {
-        SeederAttemptStatus.Running => MudBlazor.Color.Info,
-        SeederAttemptStatus.Succeeded => MudBlazor.Color.Success,
-        SeederAttemptStatus.Failed => MudBlazor.Color.Error,
-        SeederAttemptStatus.Cancelled => MudBlazor.Color.Default,
-        _ => MudBlazor.Color.Default
+        SeederAttemptStatus.Running => MoVisualRole.Info,
+        SeederAttemptStatus.Succeeded => MoVisualRole.Success,
+        SeederAttemptStatus.Failed => MoVisualRole.Error,
+        SeederAttemptStatus.Cancelled => MoVisualRole.Neutral,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the semantic color for readiness criticality.</summary>
-    public static Color Color(SeederCriticality criticality) => criticality switch
+    /// <summary>Gets the presentation role for readiness criticality.</summary>
+    public static MoVisualRole Role(SeederCriticality criticality) => criticality switch
     {
-        SeederCriticality.Required => MudBlazor.Color.Primary,
-        SeederCriticality.Optional => MudBlazor.Color.Secondary,
-        _ => MudBlazor.Color.Default
+        SeederCriticality.Required => MoVisualRole.Primary,
+        SeederCriticality.Optional => MoVisualRole.Secondary,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the semantic color for failure behavior.</summary>
-    public static Color Color(SeederFailureBehavior behavior) => behavior switch
+    /// <summary>Gets the presentation role for failure behavior.</summary>
+    public static MoVisualRole Role(SeederFailureBehavior behavior) => behavior switch
     {
-        SeederFailureBehavior.ContinueAndRecord => MudBlazor.Color.Info,
-        SeederFailureBehavior.FailFast => MudBlazor.Color.Error,
-        _ => MudBlazor.Color.Default
+        SeederFailureBehavior.ContinueAndRecord => MoVisualRole.Info,
+        SeederFailureBehavior.FailFast => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the semantic color for Seeder readiness.</summary>
-    public static Color Color(SeederReadinessStatus status) => status switch
+    /// <summary>Gets the presentation role for Seeder readiness.</summary>
+    public static MoVisualRole Role(SeederReadinessStatus status) => status switch
     {
-        SeederReadinessStatus.Healthy => MudBlazor.Color.Success,
-        SeederReadinessStatus.Degraded => MudBlazor.Color.Warning,
-        SeederReadinessStatus.Unhealthy => MudBlazor.Color.Error,
-        _ => MudBlazor.Color.Default
+        SeederReadinessStatus.Healthy => MoVisualRole.Success,
+        SeederReadinessStatus.Degraded => MoVisualRole.Warning,
+        SeederReadinessStatus.Unhealthy => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
 
-    /// <summary>Gets the Material icon for Seeder readiness.</summary>
+    /// <summary>Gets the icon for Seeder readiness.</summary>
     public static string Icon(SeederReadinessStatus status) => status switch
     {
         SeederReadinessStatus.Healthy => MoIcons.Success,

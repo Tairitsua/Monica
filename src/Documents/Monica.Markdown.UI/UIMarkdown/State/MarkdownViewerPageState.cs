@@ -4,16 +4,17 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
-using MudBlazor;
 using Monica.Core.Localization.Models;
 using Monica.Core.Results;
 using Monica.Markdown.Facades;
-using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.UI.UIMarkdown.Dialogs;
 using Monica.Markdown.UI.UIMarkdown.Interop;
 using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Modules;
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Markdown;
 
 namespace Monica.Markdown.UI.UIMarkdown.State;
@@ -23,30 +24,29 @@ namespace Monica.Markdown.UI.UIMarkdown.State;
 /// </summary>
 internal sealed class MarkdownViewerPageStateFactory(
     MarkdownFacade markdownFacade,
-    IDialogService dialogService,
+    MoDialogs dialogService,
     NavigationManager navigationManager,
-    ISnackbar snackbar,
+    MoNotifications notifications,
     IJSRuntime jsRuntime,
     IStringLocalizer<MarkdownResource> localizer,
-    LocalizationProfile localizationProfile)
+    LocalizationProfile localizationProfile,
+    UIBrowserLifetime browser)
 {
     /// <summary>
     /// Creates and attaches a state instance to its owning component.
     /// </summary>
-    internal MarkdownViewerPageState Create(
-        Func<Task> renderRequestedAsync,
-        Func<Action, Task>? dispatchAsync = null)
+    internal MarkdownViewerPageState Create(Func<Task> renderRequestedAsync)
     {
         var state = new MarkdownViewerPageState(
             markdownFacade,
             dialogService,
             navigationManager,
-            snackbar,
+            notifications,
             jsRuntime,
             localizer,
             localizationProfile);
 
-        state.Attach(renderRequestedAsync, dispatchAsync);
+        state.Attach(renderRequestedAsync, browser);
         return state;
     }
 }
@@ -56,9 +56,9 @@ internal sealed class MarkdownViewerPageStateFactory(
 /// </summary>
 internal sealed class MarkdownViewerPageState(
     MarkdownFacade markdownFacade,
-    IDialogService dialogService,
+    MoDialogs dialogService,
     NavigationManager navigationManager,
-    ISnackbar snackbar,
+    MoNotifications notifications,
     IJSRuntime jsRuntime,
     IStringLocalizer<MarkdownResource> localizer,
     LocalizationProfile localizationProfile)
@@ -71,14 +71,6 @@ internal sealed class MarkdownViewerPageState(
     private readonly TaskCompletionSource _disposedCompletion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly LocalizationProfile _localizationProfile = localizationProfile;
-    private static readonly DialogOptions SideSheetOptions = new()
-    {
-        MaxWidth = MaxWidth.False,
-        FullWidth = true,
-        Position = DialogPosition.CenterRight,
-        CloseOnEscapeKey = true,
-        BackgroundClass = "mo-side-sheet-backdrop"
-    };
 
     private Func<Task>? _renderRequestedAsync;
     private bool _isAttached;
@@ -230,7 +222,7 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Attaches the page render callback and starts observing navigation changes.
     /// </summary>
-    public void Attach(Func<Task> renderRequestedAsync, Func<Action, Task>? dispatchAsync = null)
+    public void Attach(Func<Task> renderRequestedAsync, UIBrowserLifetime browser)
     {
         ObjectDisposedException.ThrowIf(IsDisposeRequested, this);
 
@@ -242,12 +234,8 @@ internal sealed class MarkdownViewerPageState(
         }
 
         navigationManager.LocationChanged += OnLocationChanged;
-        _interopSession = new MarkdownViewerInteropSession(jsRuntime, OnHashChangedAsync, OnViewportChangedAsync);
-        _dialogs = new MarkdownViewerDialogSession(dialogService, dispatchAsync ?? (action =>
-        {
-            action();
-            return Task.CompletedTask;
-        }));
+        _interopSession = new MarkdownViewerInteropSession(jsRuntime, browser, OnHashChangedAsync, OnViewportChangedAsync);
+        _dialogs = new MarkdownViewerDialogSession(dialogService, PrepareDialogAsync);
         _isAttached = true;
     }
 
@@ -267,25 +255,26 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Initializes and synchronizes DOM-bound behavior after the viewer has rendered.
     /// </summary>
-    public Task HandleAfterRenderAsync(ElementReference viewerRoot, bool firstRender) =>
-        _operations.RunAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, firstRender));
+    public Task HandleAfterRenderAsync(ElementReference viewerRoot, string modulePath) =>
+        _operations.RunAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, modulePath));
 
-    private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, bool firstRender)
+    private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, string modulePath)
     {
-        if (IsDisposeRequested || _interopSession is null)
+        if (IsDisposeRequested || _interopSession is not { } interop)
         {
             return;
         }
 
         if (!string.IsNullOrEmpty(viewerRoot.Id))
         {
-            await _interopSession.InitializeAsync(viewerRoot);
+            await interop.InitializeAsync(viewerRoot, modulePath);
+            if (IsDisposeRequested) return;
         }
 
         if (_pendingScrollToTop)
         {
             _pendingScrollToTop = false;
-            await _interopSession.ScrollToTopAsync();
+            await interop.ScrollToTopAsync();
         }
 
         if (_pendingHeadingTrackerRefresh)
@@ -306,8 +295,18 @@ internal sealed class MarkdownViewerPageState(
         {
             _pendingDocumentReveal = null;
             var document = SelectedDocument!;
-            await _interopSession!.RevealDocumentHeadingAsync(document.GroupKey, document.RelativePath, document.Culture);
+            await interop.RevealDocumentHeadingAsync(document.GroupKey, document.RelativePath, document.Culture);
         }
+    }
+
+    private async Task PrepareDialogAsync()
+    {
+        // Only the admitted dialog may remember focus or dismiss a temporary drawer.
+        if (_interopSession is not { } interop) return;
+        await interop.RememberDialogOpenerAsync();
+        if (IsDisposeRequested) return;
+        CloseTemporaryPanes();
+        await NotifyStateChangedAsync();
     }
 
     /// <summary>
@@ -321,33 +320,29 @@ internal sealed class MarkdownViewerPageState(
         {
             return;
         }
-        await _interopSession!.RememberDialogOpenerAsync();
-        CloseTemporaryPanes();
-        await NotifyStateChangedAsync();
-        if (IsDisposeRequested) return;
 
         bool? refreshSucceeded = null;
-        var parameters = new DialogParameters<DocumentGroupSwitcherDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { x => x.Groups, groups },
-            { x => x.SelectedGroupKey, SelectedGroupKey },
-            { x => x.RefreshCompleted, EventCallback.Factory.Create<bool>(this, (Action<bool>)(result => refreshSucceeded = result)) }
+            [nameof(DocumentGroupSwitcherDialog.Groups)] = groups,
+            [nameof(DocumentGroupSwitcherDialog.SelectedGroupKey)] = SelectedGroupKey,
+            [nameof(DocumentGroupSwitcherDialog.RefreshCompleted)] = EventCallback.Factory.Create<bool>(
+                this, (Action<bool>)(result => refreshSucceeded = result))
         };
 
         var originVersion = _locationVersion;
         var originUri = navigationManager.Uri;
         var result = await _dialogs!.ShowAsync<DocumentGroupSwitcherDialog>(
             localizer["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"],
-            parameters,
-            SideSheetOptions);
+            parameters);
 
-        if (IsDisposeRequested) return;
+        if (IsDisposeRequested || result is null) return;
         await _interopSession!.RestoreDialogOpenerAsync(".doc-masthead-library");
 
         // The dialog may have refreshed even when it was canceled or selected the same group.
         // Its actual async work is drained before reading the catalog's new snapshot.
         var selectedGroupKey = originVersion == _locationVersion
-            && result is { Canceled: false, Data: string key } ? key : null;
+            && result is { Accepted: true, Value: string key } ? key : null;
         if (refreshSucceeded == false)
         {
             IsStale = true;
@@ -375,32 +370,24 @@ internal sealed class MarkdownViewerPageState(
         {
             return;
         }
-        await _interopSession!.RememberDialogOpenerAsync();
-        CloseTemporaryPanes();
-        await NotifyStateChangedAsync();
-        if (IsDisposeRequested) return;
 
-        var parameters = new DialogParameters<DocumentSearchDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { x => x.CurrentGroup, CurrentGroup },
-            { x => x.CurrentCulture, SelectedCulture },
-            { x => x.SearchableLibraryCount, groups.Count(static group => !group.HasConfigurationError) }
+            [nameof(DocumentSearchDialog.CurrentGroup)] = CurrentGroup,
+            [nameof(DocumentSearchDialog.CurrentCulture)] = SelectedCulture,
+            [nameof(DocumentSearchDialog.SearchableLibraryCount)] = groups.Count(static group => !group.HasConfigurationError)
         };
 
         var originCulture = SelectedCulture;
         var originVersion = _locationVersion;
         var result = await _dialogs!.ShowAsync<DocumentSearchDialog>(
             localizer["MarkdownViewer:Dialogs:Search:Title"],
-            parameters,
-            SideSheetOptions);
+            parameters);
 
-        if (IsDisposeRequested)
-        {
-            return;
-        }
+        if (IsDisposeRequested || result is null) return;
 
         if (originVersion != _locationVersion
-            || result is not { Canceled: false, Data: MarkdownSearchSelection selection })
+            || result is not { Accepted: true, Value: MarkdownSearchSelection selection })
         {
             await _interopSession!.RestoreDialogOpenerAsync("[data-markdown-search-trigger]");
             return;
@@ -441,7 +428,7 @@ internal sealed class MarkdownViewerPageState(
 
             await ReloadAsync();
             if (!IsDisposeRequested && CatalogError is null && !IsStale)
-                snackbar.Add(localizer["MarkdownViewer:Workbench:Rescanned"], Severity.Success);
+                notifications.Publish(localizer["MarkdownViewer:Workbench:Rescanned"], MoNoticeKind.Success);
         }
         finally
         {
@@ -721,7 +708,7 @@ internal sealed class MarkdownViewerPageState(
             var dialogs = _dialogs;
             _dialogs = null;
 
-            // Initiate every owner's retirement before drainage. In particular, native Result
+            // Initiate every owner's retirement before drainage. In particular, dialog decisions
             // and queued JavaScript callbacks must be released while page producers are draining.
             var operationRetirement = _operations.RetireAsync().AsTask();
             var dialogRetirement = dialogs?.DisposeAsync().AsTask() ?? Task.CompletedTask;
@@ -830,7 +817,7 @@ internal sealed class MarkdownViewerPageState(
             SearchHit = selection.Query,
             TreeFilter = string.Equals(SelectedGroupKey, group.Key, StringComparison.Ordinal) ? TreeFilter : null
         };
-        if (string.Equals(location.ToRelativeUri(), "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri),
+        if (string.Equals(location.ToRelativeUri(), navigationManager.ToBaseRelativePath(navigationManager.Uri),
                 StringComparison.Ordinal))
             return QueueLocation(location);
 
@@ -1293,7 +1280,7 @@ internal sealed class MarkdownViewerPageState(
         }
 
         var targetUri = location.ToRelativeUri();
-        var currentUri = "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri);
+        var currentUri = navigationManager.ToBaseRelativePath(navigationManager.Uri);
 
         if (string.Equals(targetUri, currentUri, StringComparison.Ordinal))
         {
@@ -1371,7 +1358,7 @@ internal sealed class MarkdownViewerPageState(
         {
             if (!IsDisposeRequested && !operationCancellation.IsCancellationRequested)
             {
-                snackbar.Add(localizer["MarkdownViewer:Messages:LoadDataFailed"], Severity.Error);
+                notifications.Publish(localizer["MarkdownViewer:Messages:LoadDataFailed"], MoNoticeKind.Error);
             }
         }
         finally

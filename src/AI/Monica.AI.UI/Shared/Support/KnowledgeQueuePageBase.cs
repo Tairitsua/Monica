@@ -18,6 +18,66 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
     /// <summary>Explicitly selected document keys, including selections outside the current filter.</summary>
     [SupplyParameterFromQuery(Name = "selected")] public string[]? SelectedDocuments { get; set; }
 
+    // Compose edits on the last requested URL. Only another edit can replace a vetoed request.
+    private protected bool QueueNavigationStarted { get; private set; }
+    private protected (string From, string To)? QueueChange { get; private set; }
+    private readonly Queue<string> _intermediate = new();
+    private protected string? QueueHistoryState { get; private set; }
+    private string[]? _selection;
+    private protected string[]? QueueSelection => _selection ?? SelectedDocuments;
+
+    // Native fragment navigation need not notify the router. The browser owns the fragment.
+    private string QueueUrl
+    {
+        get
+        {
+            var hash = Nav.Uri.IndexOf('#');
+            return hash < 0 ? Nav.Uri : Nav.Uri[..hash];
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (QueueChange is not { } change || QueueUrl == change.From) return;
+        var current = QueueUrl;
+        if (current != change.To && Nav.HistoryEntryState == QueueHistoryState && _intermediate.Contains(current))
+        {
+            QueueChange = (current, change.To);
+            _intermediate.Clear();
+            return;
+        }
+
+        CompleteQueueChange(change);
+    }
+
+    private protected void CompleteQueueChange((string From, string To) change)
+    {
+        if (QueueChange != change) return;
+        QueueChange = null;
+        _intermediate.Clear();
+        _selection = null;
+    }
+
+    private protected void SetQueueQuery(string key, object? value) =>
+        SetQueueQuery(new Dictionary<string, object?> { [key] = value });
+
+    private protected void SetQueueQuery(IReadOnlyDictionary<string, object?> changes)
+    {
+        var from = QueueChange?.To ?? QueueUrl;
+        var to = Nav.GetUriWithQueryParameters(from, changes);
+        if (from == to) return;
+        QueueNavigationStarted = true;
+        if (QueueChange is { } pending)
+        {
+            // Keep only recent in-flight requests. Unrecognized addresses always win over local edits.
+            if (_intermediate.Count == 16) _intermediate.Dequeue();
+            _intermediate.Enqueue(pending.To);
+        }
+        QueueHistoryState = Nav.HistoryEntryState;
+        QueueChange = (QueueUrl, to);
+    }
+
     private bool _admitting;
     private protected bool IsAdmitting => _admitting;
     private protected int Concurrency { get; set; } = 5;
@@ -25,14 +85,18 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
     private protected RAGIndexingFacade IndexingFacade => Indexing;
     private protected RAGVectorStoreFacade VectorFacade => Vectors;
 
-    private protected void SetSelected(string[] selection) =>
-        SetQuery(new Dictionary<string, object?> { ["selected"] = selection.Length > 0 ? selection : null });
+    private protected void SetSelected(string[] selection)
+    {
+        SetQueueQuery("selected", selection.Length > 0 ? selection : null);
+        if (QueueChange is not null) _selection = selection;
+    }
 
     private protected Task StartOneAsync(DocumentQueueItem document) => StartBatchesAsync([document]);
 
     private protected Task StartBatchesAsync(IReadOnlyList<DocumentQueueItem> documents) => RunAsync(async token =>
     {
         if (_admitting || documents.Count == 0) return;
+        var concurrency = Concurrency;
         _admitting = true;
         try
         {
@@ -47,7 +111,7 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
             }
 
             token.ThrowIfCancellationRequested();
-            foreach (var batch in admitted) Workbench.SubmitBatch(batch.Id, batch.Documents, Concurrency);
+            foreach (var batch in admitted) Workbench.SubmitBatch(batch.Id, batch.Documents, concurrency);
             if (admitted.Count == 0) return;
             NeedsBatchObservation = true;
             SetSelected([]);

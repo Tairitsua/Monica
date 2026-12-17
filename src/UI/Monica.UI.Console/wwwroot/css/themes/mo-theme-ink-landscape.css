@@ -1,0 +1,32 @@
+:root[data-theme^="ink-landscape-"] {
+    --mo-scrollbar-radius: 2px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 40%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 62%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text-muted) 84%, transparent);
+    --mo-nav-menu-border-radius: 6px;
+    --mo-appbar-backdrop-filter: blur(10px);
+    --mo-button-border-radius: 4px;
+    --mo-input-border-radius: 4px;
+    --mo-card-border-radius: 6px;
+    --mo-dialog-border-radius: 6px;
+    --mo-chip-border-radius: 4px;
+    background: var(--mo-ink-bg);
+}
+
+:root[data-theme="ink-landscape-light"] {
+    --mo-ink-bg: #f7f2e8;
+    --mo-ink-surface: rgba(255, 250, 241, 0.96);
+    --mo-ink-border: rgba(47, 51, 46, 0.16);
+}
+
+:root[data-theme="ink-landscape-dark"] {
+    --mo-ink-bg: #171b17;
+    --mo-ink-surface: rgba(36, 42, 35, 0.96);
+    --mo-ink-border: rgba(240, 232, 216, 0.14);
+}
+
+:where(:root[data-theme^="ink-landscape-"] .mo-card:not(.mo-self-painted)) {
+    background: var(--mo-ink-surface);
+    border-color: var(--mo-ink-border);
+    box-shadow: none;
+}

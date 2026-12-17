@@ -1,9 +1,9 @@
+using Monica.UI.Hosting;
 using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -16,7 +16,6 @@ using Monica.Markdown.UI.UIMarkdown.Support;
 using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -36,7 +35,7 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
         services.AddTransient<MarkdownViewerPageStateFactory>();
         services.AddTransient<MarkdownDocumentSearchStateFactory>();
         services.AddTransient<MarkdownLocalAssetService>();
-        services.Replace(ServiceDescriptor.Scoped<IMoMarkdownAssetResolver, MarkdownAssetUrlResolver>());
+        services.AddScoped<IMoMarkdownAssetResolver, MarkdownAssetUrlResolver>();
     }
 
     /// <summary>
@@ -47,8 +46,12 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
         module.Require<ModuleMarkdown>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<MarkdownResource>());
-        module.Require<ModuleUI>();
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>
             {
@@ -165,7 +168,7 @@ public class ModuleMarkdownUIOption : MinimalApiModuleOptions<ModuleMarkdownUI>
     public string AssetEndpointBasePath { get; set; } = "/markdown-ui/assets";
 
     /// <summary>
-    /// Client-side debounce delay for search input, in milliseconds.
+    /// Delay before searching a typed query, in milliseconds. Defaults to 250. Scope changes search immediately.
     /// </summary>
     public int DocumentSearchDebounceMilliseconds { get; set; } = 250;
 

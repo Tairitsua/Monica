@@ -5,23 +5,15 @@
     <div class="numeric-policy-row__label">@Label</div>
     <div data-label="@L["Policy:Provenance:Declared"]"><code>@Declared</code></div>
     <div class="numeric-policy-row__override" data-label="@L["Policy:Provenance:Override"]">
-        <MudNumericField T="int?"
-                         Value="@Value"
-                         ValueChanged="SetValueAsync"
-                         Min="@Minimum"
-                         Error="@(Value is { } number && number < Minimum)"
-                         ErrorText="@L["Policy:Validation:NumericMinimum", Label, Minimum]"
-                         Variant="Variant.Outlined"
-                         Margin="Margin.Dense"
-                         Disabled="@Disabled"
-                         Placeholder="@L["Policy:InheritDefault"]"
-                         HelperText="@ZeroHint"
-                         aria-label="@Label" />
-        <MudIconButton Icon="@MoIcons.Restore"
-                       Size="Size.Small"
-                       Disabled="@(Disabled || Value is null)"
-                       OnClick="ResetAsync"
-                       aria-label="@L["Policy:Actions:ResetField"]" />
+        <div class="mo-field">
+            <input class="mo-input" type="text" inputmode="numeric" disabled="@Disabled"
+                   aria-label="@Label" aria-invalid="@(_error is null ? "false" : "true")"
+                   @bind:get="_text" @bind:set="SetValueAsync" @bind:event="oninput"
+                   placeholder="@L["Policy:InheritDefault"]" />
+            @if (_error is not null) { <small role="alert">@_error</small> }
+            else if (!string.IsNullOrEmpty(ZeroHint)) { <small>@ZeroHint</small> }
+        </div>
+        <button type="button" class="mo-icon-button" data-variant="text" data-size="small" disabled="@(Disabled || _text.Length == 0)" @onclick="ResetAsync" aria-label="@L["Policy:Actions:ResetField"]"><MoIcon Icon="@MoIcons.Restore" /></button>
     </div>
     <div data-label="@L["Policy:Provenance:Effective"]"><code>@Effective</code></div>
 </div>
@@ -59,7 +51,41 @@
     [Parameter]
     public string? ZeroHint { get; set; }
 
-    private Task SetValueAsync(int? value) => ValueChanged.InvokeAsync(value);
+    private string _text = string.Empty;
+    private string? _error;
+    private int? _accepted;
 
-    private Task ResetAsync() => ValueChanged.InvokeAsync(null);
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Value == _accepted) return;
+        _accepted = Value;
+        _text = Value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        _error = Value < Minimum ? L["Policy:Validation:NumericMinimum", Label, Minimum].Value : null;
+    }
+
+    private Task SetValueAsync(string? value)
+    {
+        _text = value ?? string.Empty;
+        int? parsed = null;
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var number))
+            {
+                _error = L["Policy:Validation:WholeNumber"];
+                return Task.CompletedTask;
+            }
+            if (number < Minimum)
+            {
+                _error = L["Policy:Validation:NumericMinimum", Label, Minimum];
+                return Task.CompletedTask;
+            }
+            parsed = number;
+        }
+        _error = null;
+        _accepted = parsed;
+        return ValueChanged.InvokeAsync(parsed);
+    }
+
+    private Task ResetAsync() => SetValueAsync(null);
 }

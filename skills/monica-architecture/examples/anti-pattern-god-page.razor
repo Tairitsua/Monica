@@ -5,20 +5,20 @@
    Every violation is annotated with ❌ and the correct approach.
 
    Violations demonstrated:
-   1. God Page — everything in one file (~500+ lines @code block)
+   1. God Page — orchestration, layout, and decisions in one file
    2. 20+ private fields — state machine hiding in a page
    3. CancellationTokenSource and Interlocked in @code
    4. 6+ Can*() guard methods
    5. Page calls a *UIService wrapper instead of Facade directly
-   6. Duplicated loading skeleton markup
+   6. Duplicated loading state markup
    ============================================================================ *@
 
 @page "/inventory/manage"
-@using Monica.UI.Icons
+@using Monica.UI.Shared.Components.Dialogs
 @implements IDisposable
 @inject InventoryUIService InventoryService   @* ❌ Should inject InventoryFacade directly *@
-@inject ISnackbar Snackbar
-@inject IDialogService DialogService
+@inject MoNotifications Notifications
+@inject MoDialogs Dialogs
 
 <PageTitle>Inventory Management</PageTitle>
 
@@ -26,100 +26,74 @@
     @* ❌ Panel 1: Should be extracted to UIInventory/Components/WarehouseListPanel.razor *@
     <div class="warehouse-list-panel">
         <div class="panel-header">
-            <MudText Typo="Typo.subtitle1">Warehouses</MudText>
-            <MudButton Size="Size.Small" OnClick="@ShowCreateWarehouseDialog">Create</MudButton>
-            <MudButton Size="Size.Small" Color="Color.Error"
-                       Disabled="@(_selectedWarehouse is null)"
-                       OnClick="@DeleteSelectedWarehouse">Delete</MudButton>
+            <h2>Warehouses</h2>
+            <button type="button" @onclick="ShowCreateWarehouseDialog">Create</button>
+            <button type="button" disabled="@(_selectedWarehouse is null)"
+                    @onclick="DeleteSelectedWarehouse">Delete</button>
         </div>
 
-        @* ❌ Loading skeleton duplicated — same markup appears in detail panel below *@
+        @* ❌ Loading state repeated in the detail panel *@
         @if (_isInitialLoading)
         {
             <div class="loading-state">
-                <MudText Typo="Typo.body2">@_loadingPhaseText</MudText>
-                <MudProgressLinear Value="@_loadingProgressValue" Color="Color.Primary" />
-                <MudSkeleton Height="64px" Width="100%" />
-                <MudSkeleton Height="64px" Width="100%" />
-                <MudSkeleton Height="64px" Width="100%" />
+                <p>@_loadingPhaseText</p>
+                <progress value="@_loadingProgressValue" max="100"></progress>
             </div>
         }
         else
         {
             @foreach (var wh in _warehouses)
             {
-                <div class="wh-card @(_selectedWarehouse?.Id == wh.Id ? "selected" : "")"
-                     @onclick="@(() => OnWarehouseSelected(wh))">
-                    <MudText Typo="Typo.body1">@wh.Name</MudText>
-                    <MudText Typo="Typo.caption">@wh.ItemCount items</MudText>
-                </div>
+                <button type="button" class="wh-card" aria-pressed="@(_selectedWarehouse?.Id == wh.Id ? "true" : "false")"
+                        @onclick="() => OnWarehouseSelected(wh)">
+                    <span>@wh.Name</span>
+                    <span>@wh.ItemCount items</span>
+                </button>
             }
         }
     </div>
 
-    @* ❌ Panel 2: Should be extracted to UIInventory/Components/WarehouseDetailPanel.razor *@
+    @* ❌ Extract this panel to UIInventory/Components/WarehouseDetailPanel.razor *@
     <div class="detail-panel">
         @if (_isInitialLoading)
         {
-            @* ❌ Duplicated loading skeleton *@
             <div class="loading-state">
-                <MudText Typo="Typo.body2">@_loadingPhaseText</MudText>
-                <MudProgressLinear Value="@_loadingProgressValue" Color="Color.Primary" />
+                <p>@_loadingPhaseText</p>
+                <progress value="@_loadingProgressValue" max="100"></progress>
             </div>
         }
         else if (_selectedWarehouse != null)
         {
-            @* ❌ Item queue table: Should be UIInventory/Components/ItemQueueSection.razor *@
-            <MudTable T="InventoryItem" Items="@_itemQueue" Dense="true">
-                <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Status</MudTh>
-                    <MudTh>Actions</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd>@context.Name</MudTd>
-                    <MudTd>
-                        @switch (context.Status)
-                        {
-                            case ItemStatus.Pending:
-                                <MudChip T="string" Size="Size.Small" Color="Color.Default">Pending</MudChip>
-                                break;
-                            case ItemStatus.Processing:
-                                <MudChip T="string" Size="Size.Small" Color="Color.Info">Processing</MudChip>
-                                break;
-                            case ItemStatus.Done:
-                                <MudChip T="string" Size="Size.Small" Color="Color.Success">Done</MudChip>
-                                break;
-                            case ItemStatus.Error:
-                                <MudChip T="string" Size="Size.Small" Color="Color.Error">Error</MudChip>
-                                break;
-                        }
-                    </MudTd>
-                    <MudTd>
-                        <MudIconButton Icon="@MoIcons.Play"
-                                       Size="Size.Small"
-                                       Disabled="@(!CanProcessItem(context))"
-                                       OnClick="@(() => ProcessItem(context))" />
-                        <MudIconButton Icon="@MoIcons.Delete"
-                                       Size="Size.Small"
-                                       Color="Color.Error"
-                                       OnClick="@(() => DeleteItem(context))" />
-                    </MudTd>
-                </RowTemplate>
-            </MudTable>
+            @* ❌ Move the table and its controls to UIInventory/Components/ItemQueueSection.razor *@
+            <table>
+                <thead><tr><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var item in _itemQueue)
+                    {
+                        <tr @key="item.Id">
+                            <td>@item.Name</td>
+                            <td>@item.Status</td>
+                            <td>
+                                <button type="button" disabled="@(!CanProcessItem(item))"
+                                        @onclick="() => ProcessItem(item)">Process</button>
+                                <button type="button" @onclick="() => DeleteItem(item)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
 
-            @* ❌ Batch controls: Should be part of ItemQueueSection component *@
             <div class="batch-controls">
-                <MudNumericField T="int" @bind-Value="@_parallelCount" Min="1" Max="10" />
-                <MudButton OnClick="@StartBatchProcessing"
-                           Disabled="@(!CanStartBatchProcessing())">Start</MudButton>
-                <MudButton OnClick="@CancelBatchProcessing"
-                           Disabled="@(!CanCancelBatchProcessing())">Cancel</MudButton>
+                <label>Parallel jobs <input type="number" @bind="_parallelCount" min="1" max="10" /></label>
+                <button type="button" @onclick="StartBatchProcessing"
+                        disabled="@(!CanStartBatchProcessing())">Start</button>
+                <button type="button" @onclick="CancelBatchProcessing"
+                        disabled="@(!CanCancelBatchProcessing())">Cancel</button>
             </div>
         }
         else
         {
-            <MudText Typo="Typo.h6" Color="Color.Secondary">Select a warehouse</MudText>
+            <p>Select a warehouse</p>
         }
     </div>
 </div>
@@ -178,7 +152,7 @@
         var result = await InventoryService.GetWarehousesAsync();
         if (result.IsFailure())
         {
-            Snackbar.Add($"Error: {result.Message}", Severity.Error);
+            Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
             return;
         }
         var whs = result.Data
@@ -210,7 +184,7 @@
         var result = await InventoryService.GetItemQueueAsync(_selectedWarehouse.Id);
         if (result.IsFailure())
         {
-            Snackbar.Add($"Error: {result.Message}", Severity.Error);
+            Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
             _itemQueue.Clear();
         }
         else
@@ -234,11 +208,11 @@
                 _selectedWarehouse.Id, _parallelCount);
             if (result.IsFailure())
             {
-                Snackbar.Add($"Error: {result.Message}", Severity.Error);
+                Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
             }
             else
             {
-                Snackbar.Add("Success", Severity.Success);
+                Notifications.Publish("Success", MoNoticeKind.Success);
             }
         }
         finally
@@ -256,7 +230,7 @@
         var result = await InventoryService.CancelBatchProcessingAsync(_selectedWarehouse.Id);
         if (result.IsFailure())
         {
-            Snackbar.Add($"Error: {result.Message}", Severity.Error);
+            Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
             return;
         }
         _batchInFlightWarehouseId = null;
@@ -275,7 +249,7 @@
             var result = await InventoryService.ProcessItemAsync(_selectedWarehouse.Id, item.Id);
             if (result.IsFailure())
             {
-                Snackbar.Add($"Error: {result.Message}", Severity.Error);
+                Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
             }
         }
         finally
@@ -291,29 +265,29 @@
     private async Task DeleteItem(InventoryItem item)
     {
         if (_selectedWarehouse is null) return;
-        var confirmed = await DialogService.ShowMessageBoxAsync(
+        var target = _selectedWarehouse;
+        var confirmed = await Dialogs.ConfirmAsync(
             "Confirm", $"Delete '{item.Name}'?",
-            yesText: "Delete", cancelText: "Cancel");
-        if (confirmed != true) return;
+            confirmLabel: "Delete", cancelLabel: "Cancel", danger: true);
+        if (!confirmed || target.Id != _selectedWarehouse?.Id) return;
 
-        var result = await InventoryService.RemoveItemAsync(_selectedWarehouse.Id, item.Id);
+        var result = await InventoryService.RemoveItemAsync(target.Id, item.Id);
         if (result.IsFailure())
         {
-            Snackbar.Add($"Error: {result.Message}", Severity.Error);
+            Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
         }
         else
         {
-            Snackbar.Add("Deleted", Severity.Success);
+            Notifications.Publish("Deleted", MoNoticeKind.Success);
             await LoadItemQueueAsync();
         }
     }
 
     private async Task ShowCreateWarehouseDialog()
     {
-        var dialog = await DialogService.ShowAsync<CreateWarehouseDialog>("Create Warehouse",
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
-        var result = await dialog.Result;
-        if (result is { Canceled: false })
+        var dialog = Dialogs.Open<CreateWarehouseDialog>("Create Warehouse");
+        var result = await dialog.Completion;
+        if (result.Accepted)
         {
             await LoadWarehousesAsync();
         }
@@ -322,15 +296,16 @@
     private async Task DeleteSelectedWarehouse()
     {
         if (_selectedWarehouse is null) return;
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Confirm", $"Delete warehouse '{_selectedWarehouse.Name}'?",
-            yesText: "Delete", cancelText: "Cancel");
-        if (confirmed != true) return;
+        var target = _selectedWarehouse;
+        var confirmed = await Dialogs.ConfirmAsync(
+            "Confirm", $"Delete warehouse '{target.Name}'?",
+            confirmLabel: "Delete", cancelLabel: "Cancel", danger: true);
+        if (!confirmed || target.Id != _selectedWarehouse?.Id) return;
 
-        var result = await InventoryService.DeleteWarehouseAsync(_selectedWarehouse.Id);
+        var result = await InventoryService.DeleteWarehouseAsync(target.Id);
         if (result.IsFailure())
         {
-            Snackbar.Add($"Error: {result.Message}", Severity.Error);
+            Notifications.Publish($"Error: {result.Message}", MoNoticeKind.Error);
         }
         else
         {

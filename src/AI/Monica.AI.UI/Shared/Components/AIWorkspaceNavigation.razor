@@ -27,11 +27,11 @@
     </MoWorkbenchNavigation>
     @if (ShowReadiness)
     {
-        <div class="ai-readiness" aria-label="@L["Workspace:Readiness"]">
+        <div class="ai-readiness" role="group" aria-label="@L["Workspace:Readiness"]">
             @{ var ready = ReadyModels; }
             @if (_canManageProviders)
             {
-                <a href="@ProviderManagePage.PAGE_URL" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
+                <a href="@ProviderManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
             }
             else
             {
@@ -39,11 +39,11 @@
             }
             @if (_canManageSkills && Skills is { } skills)
             {
-                <a href="@AgentCapabilityManagePage.PAGE_URL" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
+                <a href="@AgentCapabilityManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
             }
             @if (_canManageMcp && Mcp is { } mcp)
             {
-                <a href="@McpCapabilityManagePage.PAGE_URL" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
+                <a href="@McpCapabilityManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
             }
         </div>
     }
@@ -74,7 +74,7 @@
     private static bool IsReady(AIProviderSettings item) => item.Configuration.Enabled && item.ValidationErrors.Count == 0;
     private static string? Fraction(int? value, int? total) => value is { } count && total is { } population ? $"{count}/{population}" : null;
 
-    private RenderFragment NavLink(string route, string icon, string label, string? count, MoVisualRole role) => @<a href="@route" aria-current="@(route == Current ? "page" : null)">
+    private RenderFragment NavLink(string route, string icon, string label, string? count, MoVisualRole role) => @<a href="@route.TrimStart('/')" aria-current="@(route == Current ? "page" : null)">
         <MoIcon Icon="@icon" Size="15px" />@label
         @if (count is not null) { <span class="ai-nav-count @role.ToCssClass()">@count</span> }
     </a>;

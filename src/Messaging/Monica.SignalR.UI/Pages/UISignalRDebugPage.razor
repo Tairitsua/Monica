@@ -11,13 +11,18 @@
 @using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Components.Routing
 @using System.Globalization
-@inject ISnackbar SnackBar
+@inject MoNotifications Notifications
 @inject NavigationManager NavigationManager
 @inject SignalRDebugPageStateFactory PageStateFactory
 @inject ILogger<UISignalRDebugPage> Logger
 @implements IAsyncDisposable
 
 <PageTitle>@T(TitleKey)</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="_content/Monica.SignalR.UI/UISignalR/signalr-debug.js"></script>
+    <script type="module" data-mo-module src="_content/Monica.SignalR.UI/UISignalR/signalr-workspace.js"></script>
+}
 
 <div class="signalr-family mo-workbench-container">
     <CascadingValue Value="Context">
@@ -130,7 +135,7 @@
 
     private void NotifyFailure()
     {
-        if (!_disposed) SnackBar.Add(T("Pages:SignalRDebug:Notifications:OperationFailed"), Severity.Error);
+        if (!_disposed) Notifications.Publish(T("Pages:SignalRDebug:Notifications:OperationFailed"), MoNoticeKind.Error);
     }
 
     private void OnStateChanged() => _ = RunOperationAsync(() => InvokeAsync(() =>

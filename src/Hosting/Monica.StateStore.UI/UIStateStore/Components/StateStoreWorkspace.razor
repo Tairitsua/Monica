@@ -8,12 +8,13 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @inject StateStoreFacade Service
-@inject IJSRuntime JS
+@using Monica.UI.Hosting
 @inject IStringLocalizer<StateStoreResource> L
 @implements IAsyncDisposable
 
+<MoPageModule Asset="_content/Monica.StateStore.UI/UIStateStore/state-workspace.js" />
 <div class="mo-workbench-container">
-<div class="ss-page mo-page-shell mo-page-shell--workbench" @ref="_root">
+<mo-state-workspace class="ss-page mo-page-shell mo-page-shell--workbench">
     @Header(this)
     @if (_error is not null)
     {
@@ -30,7 +31,7 @@
     @if (Snapshot is null && _error is null)
     {
         <MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             <p>@L["Evidence:Discovering"]</p>
         </MoContentState>
     }
@@ -41,7 +42,7 @@
                 <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="18px" /></span>
                 <h2>@L["Dashboard:Messages:NoProviders"]</h2>
                 <p>@L["Dashboard:Messages:NoProvidersDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="RefreshAsync" Disabled="@_loading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@_loading" @onclick="RefreshAsync">@L["KeyExplorer:Actions:RefreshProviders"]</button>
             </MoContentState>
         </section>
     }
@@ -49,7 +50,7 @@
     {
         @ChildContent(this)
     }
-</div>
+</mo-state-workspace>
 </div>
 
 @code {
@@ -61,26 +62,10 @@
     private string? _error;
     private bool _loading;
     private bool _disposed;
-    private ElementReference _root;
-    private Task? _refresh, _connection;
-    private IJSObjectReference? _script;
+    private Task? _refresh;
 
     protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return Task.CompletedTask;
-        _connection = ConnectNavigationAsync();
-        return Task.WhenAll(_connection, RefreshAsync());
-    }
-
-    private async Task ConnectNavigationAsync()
-    {
-        try
-        {
-            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.StateStore.UI/UIStateStore/state-workspace.js");
-            if (!_disposed) await _script.InvokeVoidAsync("connectNavigation", _root);
-        }
-        catch (JSDisconnectedException) { }
-    }
+        => firstRender ? RefreshAsync() : Task.CompletedTask;
 
     internal Task RefreshAsync()
     {
@@ -123,9 +108,5 @@
     {
         _disposed = true;
         if (_refresh is not null) await _refresh;
-        if (_connection is not null) await _connection;
-        if (_script is null) return;
-        try { await _script.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
     }
 }

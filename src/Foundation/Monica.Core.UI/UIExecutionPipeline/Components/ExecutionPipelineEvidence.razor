@@ -2,20 +2,17 @@
 @using Monica.Core.Execution.Models
 @using Monica.Core.UI.UIExecutionPipeline.Models
 @using Monica.Core.UI.UIExecutionPipeline.Support
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
-@implements IAsyncDisposable
 @inject MoTimeFormatter UiTime
 @inject IStringLocalizer<ExecutionPipelineResource> L
-@inject IJSRuntime JS
 
-<MoSideSheet Open="true" OpenChanged="Dismiss" Width="560px" Compact="true" CloseLabel="@L["Pipeline:Close"]">
+<MoSideSheet Open="true" OpenChanged="Dismiss" Width="560px" Compact="true" FocusSelector=".ep-sheet-title" CloseLabel="@L["Pipeline:Close"]">
     <TitleContent>
         <div class="ep-sheet-head">
             <span class="mo-vl-tile @HeadingRole.ToCssClass()"><MoIcon Icon="@HeadingIcon" Size="16px" /></span>
             <div class="ep-sheet-id">
-                <h2 class="ep-sheet-title" id="@_headingId" tabindex="-1">@PipelineDisplay.BreakName(Heading)</h2>
+                <h2 class="ep-sheet-title" tabindex="-1">@PipelineDisplay.BreakName(Heading)</h2>
                 @if (_row is { } row)
                 {
                     <div class="ep-sheet-sub mo-vl-mono">@PipelineDisplay.BreakName(row.Plan.Descriptor.FullName)</div>
@@ -89,9 +86,6 @@
 
     private PipelineRow? _row;
     private PipelineRegistration? _registration;
-    private readonly string _headingId = $"pipeline-evidence-{Guid.NewGuid():N}";
-    private Task? _focus;
-    private bool _retired;
     private string Heading => _row?.Name ?? _registration?.Name ?? (IsPlan ? L["Pipeline:UnknownPlanTitle"] : L["Pipeline:UnknownBehaviorTitle"]);
     private string HeadingIcon => _row is not null ? MoIcons.Route : _registration is not null ? MoIcons.Puzzle : MoIcons.Search;
     private MoVisualRole HeadingRole => _row is { } row ? (row.Ready ? MoVisualRole.Neutral : StatusRole(row))
@@ -101,18 +95,6 @@
     {
         _row = IsPlan ? View.Plans.FirstOrDefault(row => row.Id == EvidenceKey) : null;
         _registration = IsPlan ? null : View.FindRegistration(EvidenceKey);
-    }
-
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? _focus = FocusHeadingAsync() : Task.CompletedTask;
-
-    private async Task FocusHeadingAsync()
-    {
-        try
-        {
-            await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/execution-pipeline.js");
-            if (!_retired) await script.InvokeVoidAsync("focusEvidence", _headingId);
-        }
-        catch (JSDisconnectedException) { }
     }
 
     private Task Dismiss(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
@@ -350,11 +332,4 @@
 
     private (string, string) Exact(string label, ExecutionTypeSnapshot type) => (L["Pipeline:Exact", label], type.Diagnostics.AssemblyQualifiedName);
     private string DiagnosticsText(PipelineRow row) => string.Join(Environment.NewLine, Diagnostics(row).Select(line => $"{line.Label}: {line.Value}"));
-
-    /// <summary>Stops pending focus work when the route retires the drawer.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        _retired = true;
-        if (_focus is not null) await _focus;
-    }
 }

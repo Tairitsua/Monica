@@ -1,0 +1,281 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+
+<div class="mo-markdown-mermaid-block @(FrameReader ? "mo-markdown-mermaid-block--framed" : null)" @ref="_blockRef">
+    @if (_renderError is not null)
+    {
+        <div class="mo-markdown-error" role="alert">
+            @MarkdownIcons.Draw(MarkdownIcons.Error) @_renderError
+        </div>
+    }
+    @if (!_diagramReady && _renderError is null && !string.IsNullOrWhiteSpace(Definition))
+    {
+        <div class="mo-markdown-mermaid-loading" role="status" data-markdown-search-ignore="true">@MarkdownText.Get("Mermaid:Rendering")</div>
+    }
+    <div class="mo-markdown-mermaid-frame">
+        @if (_diagramReady && FrameReader)
+        {
+            <div class="mo-markdown-mermaid-heading" data-markdown-search-ignore="true">
+                <span>@MarkdownIcons.Draw(MarkdownIcons.Workflow, 14)@MarkdownText.Get("Mermaid:DiagramLabel")</span>
+                @ExpandButton
+            </div>
+        }
+        <div @ref="_containerRef"
+             class="mo-markdown-mermaid-surface @(!_diagramReady ? "is-pending" : null)"
+             role="@(HasNodeActions ? "group" : "button")" tabindex="@(_diagramReady && !HasNodeActions ? "0" : "-1")"
+             aria-disabled="@(_diagramReady ? "false" : "true")"
+             aria-label="@MarkdownText.Get("Mermaid:Open")" aria-haspopup="dialog"></div>
+        @if (_diagramReady && !FrameReader)
+        {
+            @ExpandButton
+        }
+    </div>
+    @if (_diagramReady && _roles.Length > 0)
+    {
+        @Legend
+    }
+
+    <dialog @ref="_dialogRef" class="mo-mermaid-reader @(FrameReader ? "mo-mermaid-reader--framed" : null)"
+            aria-labelledby="@_titleId" aria-describedby="@_hintId" data-markdown-search-ignore="true">
+        <header class="mo-mermaid-reader__header">
+            <div class="mo-mermaid-reader__identity">
+                @if (FrameReader)
+                {
+                    <span class="mo-mermaid-reader__mark">@MarkdownIcons.Draw(MarkdownIcons.Workflow, 15)</span>
+                }
+                else
+                {
+                    @MarkdownIcons.Draw(MarkdownIcons.Maximize, 19)
+                }
+                <div>
+                    <span class="mo-mermaid-reader__title" id="@_titleId">@(Title ?? MarkdownText.Get(FrameReader ? "Mermaid:FramedTitle" : "Mermaid:Title"))</span>
+                    @if (FrameReader)
+                    {
+                        <span class="mo-mermaid-reader__layout">@MarkdownText.Get("Mermaid:Layout")</span>
+                    }
+                </div>
+            </div>
+            <div class="mo-mermaid-reader__tools" role="group" aria-label="@MarkdownText.Get("Mermaid:Controls")">
+                <button type="button" data-mo-mermaid-action="out" title="@MarkdownText.Get("Mermaid:ZoomOut")" aria-label="@MarkdownText.Get("Mermaid:ZoomOut")">@MarkdownIcons.Draw(MarkdownIcons.ZoomOut, FrameReader ? 16 : 18)</button>
+                <output data-mo-mermaid-zoom aria-label="@MarkdownText.Get("Mermaid:ZoomLevel")" aria-live="polite">100%</output>
+                <button type="button" data-mo-mermaid-action="in" title="@MarkdownText.Get("Mermaid:ZoomIn")" aria-label="@MarkdownText.Get("Mermaid:ZoomIn")">@MarkdownIcons.Draw(MarkdownIcons.ZoomIn, FrameReader ? 16 : 18)</button>
+                <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
+                @if (!FrameReader) { @ResetButton }
+                <button type="button" data-mo-mermaid-action="fit" class="mo-mermaid-reader__fit" title="@MarkdownText.Get("Mermaid:FitHint")">
+                    @if (!FrameReader) { @MarkdownIcons.Draw(MarkdownIcons.Scan, 17) }
+                    <span>@MarkdownText.Get(FrameReader ? "Mermaid:FitToView" : "Mermaid:Fit")</span>
+                </button>
+                @if (FrameReader) { @ResetButton }
+                <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
+                <button type="button" data-mo-mermaid-action="close" class="mo-mermaid-reader__close" title="@MarkdownText.Get("Mermaid:Close")" aria-label="@MarkdownText.Get("Mermaid:Close")">@MarkdownIcons.Draw(MarkdownIcons.Close, FrameReader ? 17 : 19)</button>
+            </div>
+        </header>
+        <div class="mo-mermaid-reader__viewport" data-mo-mermaid-viewport tabindex="0" role="region" aria-label="@MarkdownText.Get("Mermaid:Canvas")" aria-describedby="@_hintId">
+            <div class="mo-mermaid-reader__canvas" data-mo-mermaid-canvas></div>
+        </div>
+        @if (_roles.Length > 0) { @Legend }
+        <footer class="mo-mermaid-reader__footer">
+            <span id="@_hintId" class="mo-mermaid-reader__hint">
+                @if (!FrameReader) { @MarkdownIcons.Draw(MarkdownIcons.Focus, 15) }
+                @MarkdownText.Get(FrameReader ? "Mermaid:FramedHint" : "Mermaid:Hint")
+            </span>
+            <output class="mo-mermaid-reader__selection" hidden
+                    data-mo-mermaid-selection aria-label="@MarkdownText.Get("Mermaid:SelectedNode")" aria-live="polite"></output>
+        </footer>
+    </dialog>
+</div>
+
+@code {
+    /// <summary>The Mermaid source rendered with the current Monica palette. Successful diagrams include an immersive reader.</summary>
+    [Parameter, EditorRequired]
+    public string Definition { get; set; } = string.Empty;
+
+    /// <summary>Optional view title, also displayed in the immersive reader.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Shows an inline diagram header and a centered, bounded immersive reader. Defaults to false.</summary>
+    [Parameter] public bool FrameReader { get; set; }
+
+    /// <summary>Validated flowchart aliases and trusted presentation, provided by the embedding application.</summary>
+    [Parameter] public IReadOnlyDictionary<string, MoMermaidNode>? Nodes { get; set; }
+
+    /// <summary>Host-owned navigation for a configured alias. The same callback works in the immersive reader.</summary>
+    [Parameter] public EventCallback<string> NodeActivated { get; set; }
+
+    private readonly string _titleId = $"mo-mermaid-title-{Guid.NewGuid():N}";
+    private readonly string _hintId = $"mo-mermaid-hint-{Guid.NewGuid():N}";
+    private ElementReference _blockRef, _containerRef, _dialogRef;
+    private Task<IJSObjectReference>? _moduleImport;
+    private Task<IJSObjectReference>? _controllerTask;
+    private Task _renderTask = Task.CompletedTask;
+    private string? _lastDefinition, _renderError;
+    private string? _lastNodes;
+    private DotNetObjectReference<MoMarkdownMermaidBlock>? _callbackReference;
+    private long _requestedVersion;
+    private long _renderedVersion = -1;
+    private bool _diagramReady, _disposed;
+    private string[] _roles = [];
+    private bool HasNodeActions => NodeActivated.HasDelegate && Nodes?.Count > 0;
+    private RenderFragment ExpandButton => @<button type="button" class="mo-markdown-mermaid-expand"
+            data-mo-mermaid-action="open" data-markdown-search-ignore="true"
+            title="@MarkdownText.Get("Mermaid:Open")" aria-label="@MarkdownText.Get("Mermaid:Open")">
+        @MarkdownIcons.Draw(MarkdownIcons.Maximize, FrameReader ? 13 : 16)
+        <span>@MarkdownText.Get(FrameReader ? "Mermaid:Inspect" : "Mermaid:Expand")</span>
+    </button>;
+    private RenderFragment ResetButton => @<button type="button" data-mo-mermaid-action="reset"
+            title="@MarkdownText.Get("Mermaid:Reset")">@(FrameReader ? "100% (0)" : "100%")</button>;
+    private RenderFragment Legend => @<div class="mo-mermaid-legend" role="list" aria-label="@MarkdownText.Get("Mermaid:Legend")">
+        @foreach (var role in _roles)
+        {
+            <span role="listitem"><i class="mo-mermaid-legend__swatch mo-mermaid-legend__swatch--@role" aria-hidden="true"></i>@MarkdownText.Get($"Mermaid:Roles:{role}")</span>
+        }
+    </div>;
+
+    protected override void OnParametersSet()
+    {
+        var nodes = System.Text.Json.JsonSerializer.Serialize(new { Nodes, Interactive = NodeActivated.HasDelegate });
+        if (string.Equals(_lastDefinition, Definition, StringComparison.Ordinal) && _lastNodes == nodes) return;
+        _lastNodes = nodes;
+        _lastDefinition = Definition;
+        RequestDiagram();
+    }
+
+    private void RequestDiagram()
+    {
+        _requestedVersion++;
+        _diagramReady = false;
+        _renderError = null;
+        _roles = [];
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed || _renderedVersion == _requestedVersion) return Task.CompletedTask;
+        _renderTask = RenderPendingAsync(_renderTask);
+        return _renderTask;
+    }
+
+    private async Task RenderPendingAsync(Task previous)
+    {
+        await previous;
+        while (!_disposed && _renderedVersion != _requestedVersion)
+        {
+            var version = _requestedVersion;
+            var definition = Definition;
+            try
+            {
+                _moduleImport ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Content/js/mo-markdown-mermaid.js").AsTask();
+                IJSObjectReference module;
+                try
+                {
+                    module = await _moduleImport;
+                }
+                catch
+                {
+                    // Observe failed imports without retaining a permanently failed retry path.
+                    _moduleImport = null;
+                    throw;
+                }
+                if (_disposed) return;
+                _callbackReference ??= DotNetObjectReference.Create(this);
+                _controllerTask ??= module.InvokeAsync<IJSObjectReference>("connectReader", _blockRef, _containerRef, _dialogRef, _callbackReference).AsTask();
+                IJSObjectReference controller;
+                try
+                {
+                    controller = await _controllerTask;
+                }
+                catch
+                {
+                    _controllerTask = null;
+                    throw;
+                }
+                if (_disposed) return;
+                var rendered = await controller.InvokeAsync<MermaidRenderResult>("render", definition, Nodes, NodeActivated.HasDelegate);
+                if (_disposed) return;
+                if (version == _requestedVersion)
+                {
+                    _diagramReady = rendered.Rendered;
+                    _roles = rendered.Roles;
+                }
+            }
+            catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException)
+            {
+                return;
+            }
+            catch (Exception exception) when (exception is JSException or InvalidOperationException)
+            {
+                if (!_disposed && version == _requestedVersion)
+                {
+                    _diagramReady = false;
+                    _roles = [];
+                    _renderError = exception.Message;
+                }
+            }
+            if (_disposed) return;
+            _renderedVersion = version;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>Refreshes an active diagram when the browser observes a changed palette.</summary>
+    [JSInvokable]
+    public Task RefreshTheme() => InvokeAsync(() =>
+    {
+        if (_disposed) return;
+        _requestedVersion++;
+        _renderError = null;
+        StateHasChanged();
+    });
+
+    /// <summary>Accepts only current host bindings; callbacks are retired before their .NET target is disposed.</summary>
+    [JSInvokable]
+    public Task ActivateNode(string alias)
+        => !_disposed && NodeActivated.HasDelegate && Nodes?.ContainsKey(alias) == true
+            ? NodeActivated.InvokeAsync(alias) : Task.CompletedTask;
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        try
+        {
+            // Stop producers immediately, including a controller acquired while disposal began.
+            // Its pending render checks retirement before it inserts or refreshes any diagram.
+            if (_controllerTask is not null)
+            {
+                var controller = await _controllerTask;
+                try
+                {
+                    await controller.InvokeVoidAsync("dispose");
+                }
+                finally
+                {
+                    await controller.DisposeAsync();
+                }
+            }
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException or TaskCanceledException) { }
+        try
+        {
+            await _renderTask;
+        }
+        finally
+        {
+            // The renderer owns DOM removal. Only release the observed module resource here.
+            await DisposeModuleAsync();
+            _callbackReference?.Dispose();
+        }
+    }
+
+    private async ValueTask DisposeModuleAsync()
+    {
+        try
+        {
+            if (_moduleImport is not null) await (await _moduleImport).DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException or TaskCanceledException) { }
+    }
+
+    private sealed record MermaidRenderResult(bool Rendered, string[] Roles);
+}

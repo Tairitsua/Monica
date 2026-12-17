@@ -7,7 +7,6 @@ using Monica.Core.UI.Pages;
 using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -44,7 +43,7 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
         module.Require<ModuleAuthorization>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ExecutionPipelineResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<ExecutionPipelineResource>(

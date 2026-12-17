@@ -7,7 +7,7 @@
 @implements IAsyncDisposable
 
 <StateStoreKeyDialog Title="@L["KeyCreate:Dialogs:Title"]" Description="@L["KeyCreate:Dialogs:Description"]"
-                     Icon="@MoIcons.Add" FocusFirstField="true" Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="CreateAsync" Cancel="Cancel">
+                     Icon="@MoIcons.Add" FocusFirstField="true" Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="CreateAsync" Busy="isSaving" Cancel="Cancel">
     <ChildContent>
         <div class="key-create-fields">
             <div class="key-create-name">
@@ -22,15 +22,15 @@
 
         @if (errorMessage is not null)
         {
-            <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
+            <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@errorMessage</div></div>
         }
     </ChildContent>
     <Actions Context="formId">
-        <button type="button" class="key-dialog-button" @onclick="Cancel">@L["KeyCreate:Actions:Cancel"]</button>
+        <button type="button" class="key-dialog-button" disabled="@isSaving" @onclick="Cancel">@L["KeyCreate:Actions:Cancel"]</button>
         <button type="submit" form="@formId" class="key-dialog-button key-dialog-button--primary" disabled="@(!CanCreate)">
             @if (isSaving)
             {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             }
             else
             {
@@ -42,7 +42,7 @@
 </StateStoreKeyDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>
     /// Originating provider service identity, captured when the dialog initializes. Null selects the default provider.
     /// </summary>
@@ -51,6 +51,10 @@
     [Parameter] public string? InitialKey { get; set; }
     /// <summary>Supplies the active provider's TTL guidance.</summary>
     [Parameter] public StateStoreProviderInfo? Provider { get; set; }
+    /// <summary>
+    /// Runs after a successful creation and before the dialog accepts the same key as its result.
+    /// Do not await session retirement from this callback.
+    /// </summary>
     [Parameter] public EventCallback<StateStoreKeyInfo> OnCreated { get; set; }
 
     /// <summary>
@@ -102,6 +106,7 @@
         if (Provider?.ProviderType == EStateStoreProviderType.Redis && Provider.Target?.DefaultTTL == TimeSpan.Zero) ttl = "0";
         lifetimeCancellation = CancellationTokenSource.CreateLinkedTokenSource(ScopeCancellationToken);
         lifetimeToken = lifetimeCancellation.Token;
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask())) isDisposed = true;
     }
 
     private async Task CreateAsync()
@@ -153,7 +158,7 @@
                     return;
                 }
 
-                MudDialog.Close(DialogResult.Ok(true));
+                Dialog.Accept(newKey);
             }
         }
         catch (Exception ex)
@@ -180,11 +185,9 @@
         }
     }
 
-    private async Task Cancel()
+    private void Cancel()
     {
-        var retirement = DisposeAsync().AsTask();
-        MudDialog.Cancel();
-        await retirement;
+        if (!isSaving) Dialog.Cancel();
     }
 
     /// <summary>

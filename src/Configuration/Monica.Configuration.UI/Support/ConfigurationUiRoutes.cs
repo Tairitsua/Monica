@@ -108,6 +108,15 @@ internal static class ConfigurationUiRoutes
         return QueryHelpers.AddQueryString(route, PATH_QUERY_KEY, logicalPath.ToCanonicalString());
     }
 
+    /// <summary>Chooses a state editor target and closes any publication sheet without clearing the catalog filters.</summary>
+    internal static string StateSelection(this NavigationManager navigation, string? definitionKey, LogicalPath? path) =>
+        navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [DEFINITION_KEY_QUERY_KEY] = definitionKey,
+            [PATH_QUERY_KEY] = path is { Depth: > 0 } ? path.ToCanonicalString() : null,
+            ["sheet"] = null
+        });
+
     /// <summary>Builds an in-place reference link preserving all filters on the current page.</summary>
     internal static string Inspect(this NavigationManager navigation, string? definitionKey, string? path = null) =>
         navigation.GetUriWithQueryParameters(new Dictionary<string, object?>

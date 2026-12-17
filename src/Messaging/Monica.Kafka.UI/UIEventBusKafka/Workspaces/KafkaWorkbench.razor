@@ -3,8 +3,8 @@
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.Kafka.UI.UIEventBusKafka.Support
 @inject KafkaWorkbenchSessionFactory SessionFactory
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject NavigationManager Navigation
 @inject IStringLocalizer<EventBusKafkaResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
@@ -12,6 +12,10 @@
 
 <PageTitle>@L[$"Workbench:Titles:{Workspace}"]</PageTitle>
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@InspectorFocusModule"></script>
+}
 <div class="mo-workbench-container">
 <div @ref="_workbenchRoot" class="kafka-workbench mo-page-shell mo-page-shell--workbench mo-page-shell--full-width" aria-busy="@(IsWorking ? "true" : null)">
     <MoPageMasthead Title="@L[$"Workbench:Titles:{Workspace}"]" Icon="@(Workspace == KafkaWorkspace.Overview ? MoIcons.Database : NavigationItems.First(item => item.Workspace == Workspace).Icon)"
@@ -25,27 +29,25 @@
             {
                 <div class="kf-captured"><small>@L["Replica:Captured"]</small><time datetime="@at.ToString("O")">@UiTime.FormatTime(at)</time></div>
             }
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@IsWorking"
-                       OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? "filled" : "outlined")" disabled="@IsWorking" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
             @switch (Workspace)
             {
                 case KafkaWorkspace.Clusters:
                     <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateClusterAsync">@L["Replica:NewCluster"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@IsWorking" @onclick="OpenCreateClusterAsync"><MoIcon Icon="@MoIcons.Add" />@L["Replica:NewCluster"]</button>
                     </MoAuthorize>
                     break;
                 case KafkaWorkspace.Topics when State.CanAdminSelectedCluster:
                     <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateTopicAsync">@L["Replica:CreateTopic"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@IsWorking" @onclick="OpenCreateTopicAsync"><MoIcon Icon="@MoIcons.Add" />@L["Replica:CreateTopic"]</button>
                     </MoAuthorize>
                     break;
                 case KafkaWorkspace.Performance when State.CanAdminSelectedCluster:
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || !State.CanCapturePerformance || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@(IsWorking || !State.CanCapturePerformance || State.IsPerformanceSampling)" @onclick="CapturePerformanceAsync"><MoIcon Icon="@MoIcons.Camera" />@L["Replica:CaptureNow"]</button>
                     break;
                 case KafkaWorkspace.Overview when State.SelectedCluster is { Config.HasDirectKafkaAccess: true, IsReachable: false } candidate:
                     <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Cable" Disabled="@IsWorking" OnClick="@(() => TestClusterAsync(candidate))">@L["Clusters:Actions:Test"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@IsWorking" @onclick="@(() => TestClusterAsync(candidate))"><MoIcon Icon="@MoIcons.Cable" />@L["Clusters:Actions:Test"]</button>
                     </MoAuthorize>
                     break;
             }
@@ -66,7 +68,10 @@
                     <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
                     @if (count > 0)
                     {
-                        <span class="mo-vl-badge mo-vl-badge--count @role.ToCssClass()" aria-label="@L["Replica:AttentionCount", count]">@count</span>
+                        <span class="mo-vl-badge mo-vl-badge--count @role.ToCssClass()">
+                            <span aria-hidden="true">@count</span>
+                            <span class="mo-visually-hidden">@L["Replica:AttentionCount", count]</span>
+                        </span>
                     }
                 </a>
             }
@@ -74,26 +79,22 @@
         @if (Workspace != KafkaWorkspace.Clusters && State.Clusters.Count > 0)
         {
             <div class="kf-cluster-picker">
-                <MudSelect T="string" Value="@State.SelectedClusterId" ValueChanged="SelectContextAsync"
-                           aria-label="@L["Workbench:ClusterContext"]" Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                           Disabled="@IsWorking" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Workbench:ClusterContext"]" @bind:get="@State.SelectedClusterId" @bind:set="SelectContextAsync" disabled="@IsWorking">
                     @if (State.IsSelectedClusterUnavailable && State.SelectedClusterId is { } missingId)
                     {
-                        <MudSelectItem T="string" Value="@missingId">@missingId</MudSelectItem>
+                        <option value="@missingId">@missingId</option>
                     }
-                    @foreach (var cluster in State.Clusters)
+                    @foreach (var item in State.Clusters)
                     {
-                        <MudSelectItem T="string" Value="@cluster.Config.ClusterId">@cluster.Config.DisplayName</MudSelectItem>
+                        <option value="@item.Config.ClusterId">@item.Config.DisplayName</option>
                     }
-                </MudSelect>
+                </select>
                 @if (State.SelectedCluster is { } cluster)
                 {
                     <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
-                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
-                                       Disabled="@(IsWorking || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => TestClusterAsync(cluster))" />
+                        <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-size="small" disabled="@(IsWorking || !cluster.Config.HasDirectKafkaAccess)" @onclick="@(() => TestClusterAsync(cluster))" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"><MoIcon Icon="@MoIcons.Cable" /></button>
                     </MoAuthorize>
-                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
-                                   title="@L["Common:Actions:Details"]" aria-label="@L["Common:Actions:Details"]" />
+                    <a href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-size="small" title="@L["Common:Actions:Details"]" aria-label="@L["Common:Actions:Details"]"><MoIcon Icon="@MoIcons.Info" /></a>
                 }
             </div>
         }
@@ -102,7 +103,7 @@
     @if (State.IsLoading || !State.HasInitialized)
     {
         <section class="mo-vl-panel"><MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
             <strong>@L["Page:States:Loading"]</strong><p>@L["Page:States:LoadingDescription"]</p>
         </MoContentState></section>
     }
@@ -110,7 +111,7 @@
     {
         <section class="mo-vl-panel"><MoContentState>
             <MoIcon Icon="@MoIcons.Error" Size="20px" /><h2>@L["Replica:LoadFailed"]</h2><p>@State.ErrorMessage</p>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="outlined" @onclick="RefreshAsync">@L["Common:Actions:Refresh"]</button>
         </MoContentState></section>
     }
     else
@@ -134,13 +135,12 @@
                 @if (State.SelectedCluster is { Config.HasDirectKafkaAccess: true } selected)
                 {
                     <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Disabled="@IsWorking"
-                                   OnClick="@(() => TestClusterAsync(selected))" StartIcon="@MoIcons.Cable">@L["Clusters:Actions:Test"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@IsWorking" @onclick="@(() => TestClusterAsync(selected))"><MoIcon Icon="@MoIcons.Cable" />@L["Clusters:Actions:Test"]</button>
                     </MoAuthorize>
                 }
                 else
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Href="@WorkspaceUrl(KafkaWorkspace.Clusters)">@L["Workbench:Titles:Clusters"]</MudButton>
+                    <a href="@WorkspaceUrl(KafkaWorkspace.Clusters)" class="mo-button mo-vl-button" data-variant="outlined">@L["Workbench:Titles:Clusters"]</a>
                 }
             </MoContentState></section>
         }

@@ -1,0 +1,236 @@
+/* Shared offline font faces and semantic typography roles. */
+
+@font-face {
+    font-family: 'MoPrecision';
+    src: url('../fonts/Geist-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoDefaultBody';
+    src: url('../fonts/IBMPlexSans-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 100 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoDefaultDisplay';
+    src: url('../fonts/Oxanium-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoGroveDisplay';
+    src: url('../fonts/MonicaEditorial-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoGroveSerifSC';
+    src: url('../fonts/NotoSerifSC-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Noto Serif SC';
+    src: url('../fonts/NotoSerifSC-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Nunito';
+    src: url('../fonts/Nunito-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 1000;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoM3Text';
+    src: url('../fonts/Roboto-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoM3Display';
+    src: url('../fonts/Roboto-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoDefaultMono';
+    src: url('../fonts/GeistMono-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+/* Use the same physical face for medium through bold identifiers. */
+@font-face {
+    font-family: 'MoDefaultMono';
+    src: url('../fonts/GeistMono-Medium.woff2') format('woff2');
+    font-weight: 500 700;
+    font-display: swap;
+}
+
+/* Theme-specific families stay local. A font is fetched only when the active typography uses it. */
+@font-face {
+    font-family: 'Komi Manga Display';
+    src: url('../fonts/Komi-Anton-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0000-024F, U+1E00-1EFF;
+}
+
+@font-face {
+    font-family: 'Komi Manga Display';
+    src: url('../fonts/Komi-ZCOOL-QingKe-HuangYou.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+2E80-2EFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+@font-face {
+    font-family: 'Komi Manga Display';
+    src: url('../fonts/Komi-ZCOOL-QingKe-HuangYou.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+2E80-2EFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+@font-face {
+    font-family: 'Komi Manga Display';
+    src: url('../fonts/Komi-ZCOOL-QingKe-HuangYou.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+2E80-2EFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+@font-face {
+    font-family: 'Komi Manga Display';
+    src: url('../fonts/Komi-ZCOOL-QingKe-HuangYou.woff2') format('woff2');
+    font-weight: 900;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+2E80-2EFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+@font-face {
+    font-family: 'Komi Manga Mono';
+    src: url('../fonts/Komi-JetBrainsMono.woff2') format('woff2');
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoHermesBody';
+    src: url('../fonts/MonicaEditorialSans-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'MoHermesDisplay';
+    src: url('../fonts/Oswald-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Xiaolai';
+    src: url('../fonts/Xiaolai-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'DynaPuff';
+    src: url('../fonts/DynaPuff-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'DynaPuff';
+    src: url('../fonts/DynaPuff-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'DynaPuff';
+    src: url('../fonts/DynaPuff-SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('../fonts/GeistMono-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('../fonts/GeistMono-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('../fonts/GeistMono-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('../fonts/GeistMono-Black.woff2') format('woff2');
+    font-weight: 900;
+    font-display: swap;
+}
+
+:root {
+    --mo-font-family-body: 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mo-font-family-display: 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif;
+    --mo-font-family-mono: 'MoDefaultMono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+}
+
+:where(code, kbd, samp, pre, .mo-font-mono) {
+    font-family: var(--mo-font-family-mono);
+}
+
+.mo-font-body {
+    font-family: var(--mo-font-family-body);
+}
+
+.mo-font-display {
+    font-family: var(--mo-font-family-display);
+}

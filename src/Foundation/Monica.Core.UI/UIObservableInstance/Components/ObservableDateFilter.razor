@@ -3,10 +3,15 @@
 <div class="oi-date">
     <span>@Label</span>
     <div>
-        <MudDatePicker Date="@Value?.Date" DateChanged="ChangeDate" aria-label="@Label"
-                       Placeholder="@L["Design:DatePlaceholder"]" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" />
-        <MudTimePicker Time="@Value?.TimeOfDay" TimeChanged="ChangeTime" Disabled="@(Value is null)" aria-label="@L["Design:TimePart", Label]"
-                       Placeholder="@L["Design:TimePlaceholder"]" Margin="Margin.Dense" Variant="Variant.Outlined" />
+        <input type="date" class="mo-input" aria-label="@Label"
+               @bind:get="Value" @bind:set="ChangeDate" @bind:format="yyyy-MM-dd" />
+        <input type="time" class="mo-input" step="1" aria-label="@L["Design:TimePart", Label]" disabled="@(Value is null)"
+               @bind:get="Value" @bind:set="ChangeTime" @bind:format="HH:mm:ss" />
+        <button type="button" class="mo-icon-button" data-size="small" disabled="@(Value is null)"
+                title="@L["Design:ClearDate", Label]" aria-label="@L["Design:ClearDate", Label]"
+                @onclick="() => ValueChanged.InvokeAsync(null)">
+            <MoIcon Icon="@MoIcons.Close" />
+        </button>
     </div>
 </div>
 
@@ -19,6 +24,7 @@
     [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
 
     private Task ChangeDate(DateTime? date) => ValueChanged.InvokeAsync(date?.Date.Add(Value?.TimeOfDay ?? TimeSpan.Zero));
-    private Task ChangeTime(TimeSpan? time) => Value is { } date && time is { } clock
-        ? ValueChanged.InvokeAsync(date.Date.Add(clock)) : Task.CompletedTask;
+    private Task ChangeTime(DateTime? time) => Value is { } date
+        ? ValueChanged.InvokeAsync(date.Date.Add(time?.TimeOfDay ?? TimeSpan.Zero))
+        : Task.CompletedTask;
 }

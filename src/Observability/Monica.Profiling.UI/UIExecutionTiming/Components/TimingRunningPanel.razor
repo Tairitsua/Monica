@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @using Monica.Profiling.ExecutionTiming.Models
@@ -11,9 +12,8 @@
         <div><h2>@L["Running:Title"]</h2><p>@L["Design:RunningDescription"]</p></div>
         <span class="timing-result-count">@L["Common:VisibleCount", Matches.Count, Operations.Count]</span>
     </header>
-    <div class="timing-running-search"><MudTextField T="string" Class="timing-search" Value="@Search" ValueChanged="SearchChanged" Immediate="true"
-        DebounceInterval="180" aria-label="@L["Running:Search"]" Placeholder="@L["Design:RunningSearchPlaceholder"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-        Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" />
+    <div class="timing-running-search"><MoQuerySearch Query="@Search" QueryKey="rq" ResetKeys="rpage" Label="@L["Running:Search"]"
+                                Placeholder="@L["Design:RunningSearchPlaceholder"]" ClearLabel="@L["Common:Clear"]" />
     </div>
     @if (Matches.Count != 0)
     {
@@ -45,9 +45,7 @@
                         <strong>@TimingAssessment.RunningAge(age)</strong>
                         <small>@(baseline is null ? L["Design:FlightNoBaseline"] : L["Design:FlightBaseline", TimingAssessment.Milliseconds(baseline.AverageDurationMs)])</small>
                     </div>
-                    <MudIconButton Icon="@MoIcons.ChevronRight" Size="Size.Small"
-                                   aria-label="@L["Common:Inspect", operation.InvocationId]"
-                                   OnClick="@(() => OnInspect.InvokeAsync(new TimingRunningEvidence(operation, CapturedAt)))" />
+                    <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => OnInspect.InvokeAsync(new TimingRunningEvidence(operation, CapturedAt)))" aria-label="@L["Common:Inspect", operation.InvocationId]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
                 </article>
             }
         </div>
@@ -59,12 +57,8 @@
     }
     <footer class="timing-running-footer">
         <div><p>@L["Design:RunningCaptureNote"]</p><p>@L["Design:RunningDualReadNote"]</p></div>
-        <span class="timing-running-range">@L["Common:PageRange", Matches.Count == 0 ? 0 : (_page - 1) * PageSize + 1, Math.Min(_page * PageSize, Matches.Count), Matches.Count]</span>
-        @if (PageCount > 1)
-        {
-            <MudPagination Count="@PageCount" Selected="_page" SelectedChanged="ChangePage" ShowFirstButton="true" ShowLastButton="true"
-                           Color="Color.Primary" Size="Size.Small" aria-label="@L["Running:Pagination"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" />
-        }
+        <MoCompactPager Label="@L["Running:Pagination"]" Total="@Matches.Count" Page="@_page" PageSize="@PageSize"
+                        PageChanged="ChangePage" ShowBoundaryButtons ShowSinglePage ShowSinglePageControls="false" />
     </footer>
 </section>
 
@@ -81,23 +75,17 @@
     [Parameter] public string? Search { get; set; }
     private int _page = 1;
     private Dictionary<string, ExecutionTimingStatistics> _baselines = [];
-    private IReadOnlyList<RunningExecutionTimingInfo> Matches
-    {
-        get
-        {
-            var terms = (Search ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return Operations.Where(item => terms.All(term => item.OperationKey.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || item.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || item.InvocationId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
-                || item.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
-        }
-    }
+    private IReadOnlyList<RunningExecutionTimingInfo> Matches { get; set; } = [];
     private int PageCount => Math.Max(1, (Matches.Count + PageSize - 1) / PageSize);
     protected override void OnParametersSet()
     {
         _baselines = Statistics.ToDictionary(item => item.OperationKey);
+        var terms = (Search ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Matches = Operations.Where(item => terms.All(term => item.OperationKey.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || item.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || item.InvocationId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
+            || item.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
         _page = Math.Clamp(int.TryParse(PageNumber, out var page) ? page : 1, 1, PageCount);
     }
-    private void SearchChanged(string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string,object?> { ["rq"] = string.IsNullOrEmpty(value) ? null : value, ["rpage"]=null }), replace:true);
     private void ChangePage(int value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("rpage",value),replace:true);
 }

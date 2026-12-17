@@ -1,5 +1,4 @@
 @using Monica.JobScheduler.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 
 <MoSideSheet FocusSelector=".execution-detail__identity .mo-dialog-heading">
     <TitleContent>
@@ -20,19 +19,19 @@
             @if (_state is not { } state || !state.AccessChecked || state.IsLoading && !state.HasLoadedSnapshot)
             {
                 <div class="execution-detail__empty" role="status">
-                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                    <MudText Typo="Typo.body2">@L["Common:Loading"]</MudText>
+                    <span class="mo-spinner" aria-hidden="true"></span>
+                    <p>@L["Common:Loading"]</p>
                 </div>
             }
             else if (!state.IsAuthorized)
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />
                     @(state.Error ?? AccessDeniedDescription)
-                </MudAlert>
+                </div>
             }
             else if (state.Error is not null && !state.HasLoadedSnapshot)
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@state.Error</MudAlert>
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@state.Error</div>
             }
             else if (state.IsNotFound)
             {
@@ -42,7 +41,7 @@
                     <code>@InstanceId</code>
                     @if (state.Error is not null)
                     {
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@state.Error</MudAlert>
+                        <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@state.Error</div>
                     }
                 </div>
             }
@@ -51,43 +50,42 @@
                 <div class="execution-detail">
                     @if (state.IsLoading && !_refreshingAutomatically)
                     {
-                        <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Common:Loading"]" />
+                        <progress class="mo-progress" aria-label="@L["Common:Loading"]"></progress>
                     }
                     @if (state.Error is not null)
                     {
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">@L["ExecutionDetail:RefreshFailed", state.Error]</MudAlert>
+                        <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["ExecutionDetail:RefreshFailed", state.Error]</div>
                     }
                     @if (execution.CancellationRequestedAtUtc.HasValue && !execution.IsTerminal)
                     {
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+                        <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />
                             @L["ExecutionDetail:CancellationPending", TimePresentation.FormatExecutionTimestamp(execution.CancellationRequestedAtUtc)]
-                        </MudAlert>
+                        </div>
                     }
                     <div class="execution-detail__destinations">
                         @if (!execution.IsTerminal || _retainCancellationOpener)
                         {
                             <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">
-                                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.StopCircle" Class="execution-detail__cancel"
-                                           aria-disabled="@(state.IsMutating || execution.IsTerminal || execution.CancellationRequestedAtUtc.HasValue ? "true" : "false")" OnClick="@(() => CancelAsync(execution))">
+                                <button type="button" class="mo-button execution-detail__cancel" data-variant="text" data-tone="error" @onclick="@(() => CancelAsync(execution))" aria-disabled="@(state.IsMutating || execution.IsTerminal || execution.CancellationRequestedAtUtc.HasValue ? "true" : "false")"><MoIcon Icon="@MoIcons.StopCircle" />
                                     @L[execution.CancellationRequestedAtUtc.HasValue ? "Executions:Cancel:Pending" : "Executions:Actions:Cancel"]
-                                </MudButton>
+                                </button>
                             </SchedulerAction>
                         }
-                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Copy" OnClick="CopyInstanceIdAsync">@L["Workspace:CopyId"]</MudButton>
-                        @if (!Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.StartsWith(JobExecutionsPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+                        <button type="button" class="mo-button" data-variant="outlined" @onclick="CopyInstanceIdAsync"><MoIcon Icon="@MoIcons.Copy" />@L["Workspace:CopyId"]</button>
+                        @if (!JobSchedulerUiUrls.CurrentPath(Navigation).Equals(JobExecutionsPage.PAGE_URL.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
                         {
-                            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowRight" OnClick="OpenExecutionLedger">@L["Workspace:OpenLedger"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" @onclick="OpenExecutionLedger"><MoIcon Icon="@MoIcons.ArrowRight" />@L["Workspace:OpenLedger"]</button>
                         }
-                        <MudButton Variant="Variant.Text" StartIcon="@MoIcons.ArrowUpRight" OnClick="OpenJobDetails">@L["ExecutionDetail:Actions:ViewCatalog"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="text" @onclick="OpenJobDetails"><MoIcon Icon="@MoIcons.ArrowUpRight" />@L["ExecutionDetail:Actions:ViewCatalog"]</button>
                     </div>
                     <ExecutionDetailHero Execution="@execution" ObservedAtUtc="@observedAtUtc" />
                     @if (state.SensitiveUnavailable)
                     {
-                        <MudAlert Severity="Severity.Warning" Dense="true">@L["Access:SensitiveUnavailable"]</MudAlert>
+                        <div class="mo-alert" role="status" data-tone="warning">@L["Access:SensitiveUnavailable"]</div>
                     }
                     else if (state.SensitiveDetail is null)
                     {
-                        <MudAlert Severity="Severity.Info" Dense="true" Icon="@MoIcons.Lock">@L["Access:SensitiveDenied"]</MudAlert>
+                        <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Lock" />@L["Access:SensitiveDenied"]</div>
                     }
                     <ExecutionHistoryLedger Entries="@execution.History" Sensitive="@state.SensitiveDetail" />
                     <ExecutionEvidenceFacts Execution="@execution" Sensitive="@state.SensitiveDetail" ObservedAtUtc="@observedAtUtc" />
@@ -95,15 +93,15 @@
                         <summary>@L["ExecutionDetail:Diagnostics"]</summary>
                         <p>@L["ExecutionDetail:Observed"] <time>@TimePresentation.FormatExecutionTimestamp(observedAtUtc)</time></p>
                         <div class="execution-detail__destinations">
-                            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Copy" OnClick="CopyDiagnosticsAsync">@L["ExecutionDetail:Actions:CopySnapshot"]</MudButton>
-                            <MudButton Variant="Variant.Text" StartIcon="@MoIcons.Refresh" aria-disabled="@(state.IsLoading ? "true" : "false")" OnClick="RefreshAsync">@L["Common:Refresh"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" @onclick="CopyDiagnosticsAsync"><MoIcon Icon="@MoIcons.Copy" />@L["ExecutionDetail:Actions:CopySnapshot"]</button>
+                            <button type="button" class="mo-button" data-variant="text" @onclick="RefreshAsync" aria-disabled="@(state.IsLoading ? "true" : "false")"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Refresh"]</button>
                         </div>
                     </details>
                 </div>
             }
             else
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Executions:SnapshotUnavailable"]</MudAlert>
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@L["Executions:SnapshotUnavailable"]</div>
             }
         </div>
     </ChildContent>

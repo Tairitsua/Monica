@@ -5,23 +5,26 @@
     <header class="lh-head">
         <div class="lh-head-copy"><h2>@L["Design:HorizonTitle"]</h2><p>@L["Design:HorizonDesc"]</p></div>
         <div class="mo-vl-segment lh-group-toggle" role="group" aria-label="@L["Design:HorizonTitle"]">
-            <button type="button" aria-pressed="@(!ByHolder ? "true" : "false")" @onclick="@(() => Set("group", null))">
+            <button type="button" aria-pressed="@(!ByHolder ? "true" : "false")" data-mo-query-key="group" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Database" Size="14px" />@L["Design:GroupAuthority"]
             </button>
-            <button type="button" aria-pressed="@(ByHolder ? "true" : "false")" @onclick="@(() => Set("group", "holder"))">
+            <button type="button" aria-pressed="@(ByHolder ? "true" : "false")" data-mo-query-key="group" value="holder" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Server" Size="14px" />@L["Design:GroupHolder"]
             </button>
         </div>
     </header>
     <div class="lh-controls">
-        <label class="lh-search"><MoIcon Icon="@MoIcons.Search" Size="15px" /><input type="search" spellcheck="false" value="@Search" @oninput="@(e => Set("q", e.Value?.ToString()))" placeholder="@L["Design:Search"]" aria-label="@L["Design:Search"]" /></label>
+        <div class="lh-search">
+            <MoQuerySearch Query="@Search" Label="@L["Design:Search"]" ClearLabel="@L["Design:ClearSearch"]" />
+        </div>
         <div class="lh-sort">
             <span>@L["Design:SortLabel"]</span>
-            <MudSelect T="string" aria-label="@L["Design:SortLabel"]" Value="@(Sort ?? "urgency")" ValueChanged="@(v => Set("sort", v == "urgency" ? null : v))" Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem Value="@("urgency")">@L["Design:SortUrgency"]</MudSelectItem>
-                <MudSelectItem Value="@("tenure")">@L["Design:SortTenure"]</MudSelectItem>
-                <MudSelectItem Value="@("name")">@L["Design:SortName"]</MudSelectItem>
-            </MudSelect>
+            <select class="mo-input" aria-label="@L["Design:SortLabel"]" value="@(Sort ?? "urgency")"
+                    data-mo-query-key="sort" data-mo-default="urgency" data-mo-replace>
+                <option value="urgency">@L["Design:SortUrgency"]</option>
+                <option value="tenure">@L["Design:SortTenure"]</option>
+                <option value="name">@L["Design:SortName"]</option>
+            </select>
         </div>
     </div>
     <div class="lh-filter-row">
@@ -29,23 +32,23 @@
             @foreach (var (id, label, role) in States)
             {
                 <MoFilterChip Label="@L[label]" Role="@role" Pill="true" ShowDot="true" Class="mo-vl-chip--instrument" Selected="@(NormalizedState == id)"
-                              Count="@_scope.Count(row => Matches(row, id))" SelectedChanged="@(() => Set("state", id))" />
+                              Count="@_scope.Count(row => Matches(row, id))" data-mo-query-key="state" value="@id" data-mo-replace />
             }
         </div>
         <div class="lh-active-pills">
             @if (Authorities.FirstOrDefault(item => item.Authority.Id == Authority) is { } source)
             {
-                <button class="mo-vl-capsule @LeasePresentation.Role(source.Authority.Kind).ToCssClass()" @onclick="@(() => Set("authority", null))">
+                <button type="button" class="mo-vl-capsule @LeasePresentation.Role(source.Authority.Kind).ToCssClass()" data-mo-query-key="authority" data-mo-replace>
                     @L["Design:FilterAuthorityLabel", source.Authority.DisplayName]<MoIcon Icon="@MoIcons.Close" Size="12px" />
                 </button>
             }
             @if (Holder is not null)
             {
-                <button class="mo-vl-capsule mo-vl-role--primary" @onclick="@(() => Set("holder", null))">
+                <button type="button" class="mo-vl-capsule mo-vl-role--primary" data-mo-query-key="holder" data-mo-replace>
                     @L["Design:FilterHolderLabel", Holder]<MoIcon Icon="@MoIcons.Close" Size="12px" />
                 </button>
             }
-            @if (HasFilters) { <button class="lh-ghost" type="button" @onclick="ClearAsync">@L["Design:ClearFilters"]</button> }
+            @if (HasFilters) { <button class="lh-ghost" type="button" data-mo-reset-keys="authority holder state q" data-mo-replace>@L["Design:ClearFilters"]</button> }
             <span class="lh-shown mo-vl-mono">@L["Design:ShownCount", _sorted.Count, Rows.Count]</span>
         </div>
     </div>
@@ -57,13 +60,13 @@
             </span>
             <h3>@L[_unavailable ? "Evidence:Unavailable" : Rows.Count == 0 ? "Evidence:Empty" : "Inventory:NoMatch"]</h3>
             <p>@L[_unavailable ? "Evidence:Retry" : Rows.Count == 0 ? "Evidence:Retention" : "Inventory:NoMatchDescription"]</p>
-            @if (Rows.Count > 0) { <MudButton Variant="Variant.Outlined" OnClick="ClearAsync">@L["Design:ClearFilters"]</MudButton> }
-            else { <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="Retry">@L["Common:Refresh"]</MudButton> }
+            @if (Rows.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" data-mo-reset-keys="authority holder state q" data-mo-replace>@L["Design:ClearFilters"]</button> }
+            else { <button type="button" class="mo-button" data-variant="outlined" @onclick="Retry"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Refresh"]</button> }
         </MoContentState>
     }
     else
     {
-        <div class="lh-board" @onmouseleave="@(() => _active = null)">
+        <div class="lh-board">
             <div class="lh-col-head" aria-hidden="true">
                 <span>@L["Design:ColRole"]</span><span>@L["Design:ColHolder"]</span>
                 <div class="lh-axis-head">
@@ -112,7 +115,7 @@
                                 <h3 class="mo-vl-mono">@group.Id</h3>
                                 <span class="lh-group-scope">@(expired > 0 ? L["Horizon:MixedRecords", active, expired] : L["Design:AuthorityRecords", active]) · @sources</span>
                             </div>
-                            <button class="lh-ghost" type="button" @onclick="@(() => Set("holder", Holder == group.Id ? null : group.Id))">@L[Holder == group.Id ? "Design:ClearFilters" : "Design:FilterThisHolder"]</button>
+                            <button class="lh-ghost" type="button" data-mo-query-key="holder" value="@group.Id" data-mo-toggle data-mo-replace>@L[Holder == group.Id ? "Design:ClearFilters" : "Design:FilterThisHolder"]</button>
                         </header>
                     }
                     @if (group.Rows.Count == 0)
@@ -131,10 +134,14 @@
                             var title = LeasePresentation.Title(row.Record.Resource.Name, L);
                             var warning = row.Expired || row.Tight;
                             var selected = Selection == (row.Authority.Id, row.Record.Resource.Name);
-                            <button @key="(row.Authority.Id, row.Record.Resource)" data-lease-row
+                            <button @key="(row.Authority.Id, row.Record.Resource)" data-lease-row="@title"
+                                    data-acquired="@Time.FormatTime(row.Record.AcquiredAtUtc)" data-acquired-at="@row.Record.AcquiredAtUtc.ToString("O")"
+                                    data-confirmed="@Time.FormatTime(row.Record.ConfirmedAtUtc)" data-confirmed-at="@row.Record.ConfirmedAtUtc.ToString("O")"
+                                    data-observed="@Time.FormatTime(row.ObservedAtUtc)" data-observed-at="@row.ObservedAtUtc.ToString("O")"
+                                    data-expires="@Time.FormatTime(row.Record.ExpiresAtUtc)" data-expires-at="@row.Record.ExpiresAtUtc.ToString("O")"
                                     class="lh-row @(row.Expired ? "is-expired" : null) @(selected ? "is-selected" : null)" type="button"
                                     aria-label="@($"{title} · {row.Record.Resource.Name} · {row.Record.HolderId} · {signedRemaining} {remainingUnit}")"
-                                    aria-haspopup="dialog" @onfocus="@(() => _active = row)" @onmouseenter="@(() => _active = row)" @onclick="@(() => Inspect.InvokeAsync(row))">
+                                    aria-haspopup="dialog" @onclick="@(() => Inspect.InvokeAsync(row))">
                                 <span class="lh-cell-role">
                                     <span class="lh-role-head">
                                         <i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument @(row.Expired ? "mo-vl-role--warning" : "mo-vl-role--success")" aria-hidden="true"></i>
@@ -199,34 +206,28 @@
             @if (PageCount > 1)
             {
                 <div class="lh-paging">
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_page == 0)" OnClick="@(() => ChangePage(-1))">@L["Design:PreviousPage"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_page == 0)" @onclick="@(() => ChangePage(-1))">@L["Design:PreviousPage"]</button>
                     <span class="mo-vl-mono">@L["Design:PageOf", _page + 1, PageCount]</span>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_page == PageCount - 1)" OnClick="@(() => ChangePage(1))">@L["Design:NextPage"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_page == PageCount - 1)" @onclick="@(() => ChangePage(1))">@L["Design:NextPage"]</button>
                 </div>
             }
             <div class="lh-readout" aria-live="polite">
-                @if (_active is { } current)
-                {
-                    <div class="lh-readout-text mo-vl-mono">
-                        <strong>@LeasePresentation.Title(current.Record.Resource.Name, L)</strong>
-                        @foreach (var (label, instant) in new[] { ("Timestamps:Acquired", current.Record.AcquiredAtUtc), ("Timestamps:Confirmed", current.Record.ConfirmedAtUtc), ("Timestamps:Observed", current.ObservedAtUtc), ("Timestamps:Expires", current.Record.ExpiresAtUtc) })
-                        {
-                            <span>@L[label] <time datetime="@instant.ToString("O")">@Time.FormatTime(instant)</time></span>
-                        }
+                <div class="lh-readout-text mo-vl-mono" data-lease-readout>
+                    <strong></strong>
+                    <span>@L["Timestamps:Acquired"] <time data-lease-time="acquired"></time></span>
+                    <span>@L["Timestamps:Confirmed"] <time data-lease-time="confirmed"></time></span>
+                    <span>@L["Timestamps:Observed"] <time data-lease-time="observed"></time></span>
+                    <span>@L["Timestamps:Expires"] <time data-lease-time="expires"></time></span>
+                </div>
+                <div class="lh-legend-bar">
+                    <div class="mo-vl-legend">
+                        <span><i class="lh-leg-dot" aria-hidden="true"></i>@L["Design:LegendConfirmed"]</span>
+                        <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--success" aria-hidden="true"></i>@L["Design:LegendActive"]</span>
+                        <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--warning" aria-hidden="true"></i>@L["Design:LegendExpired"]</span>
+                        <span><i class="lh-leg-zero" aria-hidden="true"></i>@L["Design:LegendZero"]</span>
                     </div>
-                }
-                else
-                {
-                    <div class="lh-legend-bar">
-                        <div class="mo-vl-legend">
-                            <span><i class="lh-leg-dot" aria-hidden="true"></i>@L["Design:LegendConfirmed"]</span>
-                            <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--success" aria-hidden="true"></i>@L["Design:LegendActive"]</span>
-                            <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--warning" aria-hidden="true"></i>@L["Design:LegendExpired"]</span>
-                            <span><i class="lh-leg-zero" aria-hidden="true"></i>@L["Design:LegendZero"]</span>
-                        </div>
-                        <span class="lh-readout-hint">@L["Design:ReadoutIdle"]</span>
-                    </div>
-                }
+                    <span class="lh-readout-hint">@L["Design:ReadoutIdle"]</span>
+                </div>
             </div>
         </div>
     }
@@ -242,8 +243,6 @@
     [Parameter] public string? Group { get; set; }
     [Parameter] public string? Sort { get; set; }
     [Parameter] public (string? Authority, string? Resource) Selection { get; set; }
-    [Parameter] public EventCallback<(string Key, string? Value)> Filter { get; set; }
-    [Parameter] public EventCallback ClearFilters { get; set; }
     [Parameter] public EventCallback Retry { get; set; }
     [Parameter] public EventCallback<LeaseRow> Inspect { get; set; }
 
@@ -256,8 +255,8 @@
     private bool HasFilters => Authority is not null || Holder is not null || NormalizedState is not null || !string.IsNullOrWhiteSpace(Search);
     private int PageCount => Math.Max(1, (_sorted.Count + PageSize - 1) / PageSize);
     private int _page;
+    private (string? Search, string? Sort, string? Group, string? State, string? Authority, string? Holder) _applied;
     private bool _unavailable;
-    private LeaseRow? _active;
     private List<LeaseRow> _scope = [], _sorted = [];
     private double _left, _right;
     private double[] _ticks = [];
@@ -275,17 +274,20 @@
     }
 
     private static bool Matches(LeaseRow row, string? state) => state switch { "active" => !row.Expired, "expired" => row.Expired, _ => true };
-    private Task Set(string key, string? value) { ChangePage(-_page); return Filter.InvokeAsync((key, value)); }
-    private Task ClearAsync() { ChangePage(-_page); return ClearFilters.InvokeAsync(); }
 
     private void ChangePage(int delta)
     {
         _page = Math.Clamp(_page + delta, 0, PageCount - 1);
-        _active = null;
     }
 
     protected override void OnParametersSet()
     {
+        var filters = (Search, Sort, Group, NormalizedState, Authority, Holder);
+        if (_applied != filters)
+        {
+            _applied = filters;
+            _page = 0;
+        }
         var terms = Search?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         _scope = Rows.Where(row => (Authority is null || Authority == row.Authority.Id) && (Holder is null || Holder == row.Record.HolderId)
             && (terms.Length == 0 || MatchesSearch(row, terms))).ToList();
@@ -302,8 +304,6 @@
         _right = Bound(active.Select(row => row.RemainingSeconds).DefaultIfEmpty().Max());
         _ticks = new[] { -_left, -_left / 2, 0, _right / 2, _right };
         _page = Math.Clamp(_page, 0, PageCount - 1);
-        if (_active is { } prior)
-            _active = _sorted.FirstOrDefault(row => row.Authority.Id == prior.Authority.Id && row.Record.Resource == prior.Record.Resource);
     }
 
     private bool MatchesSearch(LeaseRow row, string[] terms)

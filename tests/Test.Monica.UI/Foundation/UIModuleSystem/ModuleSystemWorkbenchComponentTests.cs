@@ -17,12 +17,12 @@ using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
+using Monica.UI.Primitives;
 using Monica.UI.Shell.Support;
 using Monica.Core.UI.UIModuleSystem.Components;
 using Monica.UI.Shared.Components.Diagnostics;
 using Monica.Core.UI.UIModuleSystem.State;
 using Monica.Core.UI.UIModuleSystem.Support;
-using MudBlazor;
 using Test.Monica.UI.Shell.Support;
 using Xunit;
 
@@ -92,7 +92,9 @@ public sealed class ModuleSystemWorkbenchComponentTests
         cut.WaitForAssertion(() => cut.FindComponent<ModuleWorkbenchModuleDrawer>()
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
         var session = cut.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session;
-        await context.DialogProvider.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']").ClickAsync();
+        cut.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']");
+        var modal = cut.FindComponent<MoModal>();
+        await modal.InvokeAsync(() => modal.Instance.RequestDismissAsync(backdrop: false));
 
         cut.WaitForAssertion(() =>
         {
@@ -239,8 +241,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
             .Add(component => component.Session, session)
             .Add(component => component.Route, CreateRoute(context, $"?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}")));
 
-        context.DialogProvider.WaitForAssertion(() =>
-            context.DialogProvider.Find("[role='dialog'] h2").TextContent.Should().Be("BetaModule"));
+        cut.WaitForAssertion(() =>
+            cut.Find("dialog h2").TextContent.Should().Be("BetaModule"));
         session.SelectedModule!.ModuleKey.Should().Be(ModuleSystemWorkbenchTestData.BetaKey);
         session.IsModuleDrawerOpen.Should().BeTrue();
     }
@@ -365,9 +367,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
         {
             group.QuerySelector(":scope > summary")!.TextContent
                 .Should().Contain("ModuleDrawer:Options:SensitiveRevealed")
-                .And.NotContain("ModuleDrawer:Options:SensitiveProtected");
-            group.QuerySelector(":scope > summary .mud-chip")!.ClassList
-                .Should().Contain("mud-chip-color-error");
+                .And.NotContain("ModuleDrawer:Options:SensitiveProtected")
+                .And.NotContain("nested-debug-secret");
         }
 
         cut.Markup.Should().Contain("nested-debug-secret");
@@ -619,7 +620,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
 
     private static void AddOperationalAccess(IServiceCollection services, bool allow)
     {
-        services.AddSingleton<IOptions<ModuleShellUIOption>>(Options.Create(new ModuleShellUIOption()));
+        services.AddSingleton<IOptions<ModuleUIConsoleOption>>(Options.Create(new ModuleUIConsoleOption()));
         services.AddSingleton<IOptions<ModuleSystemUIOption>>(Options.Create(new ModuleSystemUIOption()));
         services.AddSingleton(TestPagePermissions.Create(allow));
     }

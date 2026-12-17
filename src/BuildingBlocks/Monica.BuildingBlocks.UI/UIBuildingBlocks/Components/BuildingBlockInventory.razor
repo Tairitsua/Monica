@@ -17,31 +17,25 @@
         </a>
     </header>
     <div class="bb-toolbar">
-        <label class="bb-search-box mo-vl-search-clearable">
-            <MoIcon Icon="@MoIcons.Search" Size="14px" />
-            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())" aria-label="@searchLabel" placeholder="@searchLabel" />
-            @if (View.Query["q"].Length > 0)
-            {
-                <button type="button" class="mo-vl-search-clear" aria-label="@T("clear")" @onclick="() => View.Search(null)">
-                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
-                </button>
-            }
-        </label>
+        <div class="bb-query">
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
+                           Label="@searchLabel" ClearLabel="@T("clear")" />
+        </div>
         @if (Backlog)
         {
             <button type="button" class="btn btn-outline btn-sm" aria-expanded="@(_kindsOpen ? "true" : "false")" @onclick="() => _kindsOpen = !_kindsOpen">
                 <MoIcon Icon="@MoIcons.Shapes" Size="14px" />@(View.Query.AllKinds ? T("controls:allKinds", View.Kinds.Count) : T("controls:kindSummary", View.Kinds.Count(item => View.Query.Includes(item.Kind)), View.Kinds.Count))
             </button>
         }
-        <BuildingBlockPick Label="@GapOptions[0].Label" Value="@View.Query[gap]" Options="@GapOptions" OnChange="value => View.SetFilter(gap, value)" />
+        <BuildingBlockPick Label="@GapOptions[0].Label" Value="@View.Query[gap]" Options="@GapOptions" QueryKey="@gap" ResetKeys="page connected" />
         @if (!Backlog)
         {
-            <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" OnChange='value => View.SetFilter("sort", value)' />
-            <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" @onclick='() => View.Toggle("deps")'>
+            <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" QueryKey="sort" ResetKeys="page connected" />
+            <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" data-mo-query-key="deps" value="1" data-mo-toggle data-mo-reset-keys="page connected">
                 @T("cat:onlyDeps") <span class="n">@View.Blocks.Count(block => Degree(block) != 0)</span>
             </button>
         }
-        <button type="button" class="fchip role-warning" aria-pressed="@Pressed("alerts")" @onclick='() => View.Toggle("alerts")'>
+        <button type="button" class="fchip role-warning" aria-pressed="@Pressed("alerts")" data-mo-query-key="alerts" value="1" data-mo-toggle data-mo-reset-keys="page connected">
             @T("cat:onlyAlerts") <span class="n">@View.Blocks.Count(block => block.Alerts.Count != 0)</span>
         </button>
         @if (View.Query.HasFilters)
@@ -106,7 +100,7 @@
                                     <div class="bb-inline-chips">
                                         @foreach (var tag in block.Tags)
                                         {
-                                            <button type="button" class="bb-mini-tag" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button>
+                                            <button type="button" class="bb-mini-tag" data-mo-query-key="tag" value="@tag" data-mo-toggle data-mo-reset-keys="page connected">#@tag</button>
                                         }
                                     </div>
                                 }
@@ -125,7 +119,7 @@
                                 var ownerLabel = block.Owner is { } owner ? "@" + owner : T("structure:unassignedCard");
                                 <td class="bb-owner-cell" data-label="@Column("colOwner")">
                                     <button type="button" class="mo-vl-capsule mo-vl-role--@(block.Owner is null ? "warning" : "success")" title="@ownerLabel"
-                                            @onclick='() => View.ToggleFacet("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
+                                            data-mo-query-key="owner" value="@(block.Owner ?? BuildingBlocksView.Unassigned)" data-mo-toggle data-mo-reset-keys="page connected">
                                         <span>@ownerLabel</span>
                                     </button>
                                 </td>
@@ -178,7 +172,7 @@
                         PageChanged='value => View.Change(("page", value.ToString(System.Globalization.CultureInfo.InvariantCulture)))'>
             <PageSizeContent>
                 <BuildingBlockPick Compact="true" Label="@T("ov:rowsPerPage")" Value="@size.ToString()" Options="@PageSizes"
-                                   OnChange='value => View.Change(("size", value), ("page", null))' />
+                                   QueryKey="size" ResetKeys="page" />
             </PageSizeContent>
         </MoCompactPager>
     }

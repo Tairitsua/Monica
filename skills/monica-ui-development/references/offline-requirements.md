@@ -4,19 +4,21 @@ All Monica UI modules and components must work completely offline in corporate i
 
 ## Core Requirements
 
-- **No external CDNs:** Never reference Google Fonts, Adobe Fonts, jsDelivr, cdnjs, or any remote URL in HTML, Razor, CSS (`@import`), or JS. Every stylesheet, script, image, font, and icon must be served locally (e.g., `_content/Monica.UI/...`).
+- **No external CDNs:** Never reference Google Fonts, Adobe Fonts, jsDelivr, cdnjs, or any remote URL in HTML, Razor, CSS (`@import`), or JS. Every stylesheet, script, image, font, and icon must be served locally (e.g., `_content/Monica.UI.Console/...`).
 - **WOFF2 runtime fonts only:** Store all shipped runtime web fonts as `.woff2` under `wwwroot/fonts/` and reference them with local `@font-face` rules. Never commit source `.ttf`/`.otf`/`.woff` files into UI packages; keep source fonts in ignored local caches such as `.tmp/monica-ui-font-sources/` (or pass via `--source-font`).
 - **Explicit offline fallback stacks:** Always declare sensible local/system fallbacks in font stacks (`body`, display, monospace, and CJK fallbacks) so text stays readable if a glyph falls outside a font's coverage.
 
 ## Font Management and Provenance
 
-### Font Downloader Tool (`scripts/font_downloader.py`)
+Run the font commands below from the root of the Monica checkout.
+
+### Font Downloader Tool
 
 Requires Python 3.6+ and `requests`. Evaluates one candidate family from its Google Fonts CSS URL by downloading its WOFF2 shards and writing a companion local `font-faces.css` manifest preserving `font-style`, `font-display`, `font-weight` (including variable ranges like `100 700`), and `unicode-range` descriptors:
 
 ```bash
-python scripts/font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" --subsets latin,latin-ext -o ./fonts
-python scripts/font_downloader.py "CSS_URL" --weights 400,500,600 --manifest theme-font-faces.css
+python skills/monica-ui-development/scripts/font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" --subsets latin,latin-ext -o ./fonts
+python skills/monica-ui-development/scripts/font_downloader.py "CSS_URL" --weights 400,500,600 --manifest theme-font-faces.css
 ```
 
 Google Fonts CSS often splits one family/weight across multiple unicode-range shards. Keep the generated manifest beside its shards (or update relative URLs together), verify glyph coverage before committing, and never rename a single shard as if it were the complete family. Shipped fonts come from the pinned-source conversions recorded in `font-provenance.json`, not from this tool: download into a scratch directory and keep unreferenced shards out of `wwwroot/fonts/`.
@@ -31,29 +33,29 @@ Google Fonts CSS often splits one family/weight across multiple unicode-range sh
 
 ### Font Subsetting Workflow
 
-The three CJK fonts are Monica's only subsets, and all keep one character set from `scripts/subset_ui_font.py --charset gb2312`: every character GB2312 encodes, the common punctuation and symbol ranges in `GB2312_EXTRA_RANGES`, and every character in `src/*/Monica*/Localization/**/*.json` (excluding test projects). It covers all localized UI text and common Simplified Chinese data, stays byte-identical when localization edits use GB2312 characters only, and lets anything else fall back to the declared system stack.
+The three CJK fonts are Monica's only subsets, and all keep one character set from `skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312`: every character GB2312 encodes, the common punctuation and symbol ranges in `GB2312_EXTRA_RANGES`, and every character in `src/*/Monica*/Localization/**/*.json` (excluding test projects). It covers all localized UI text and common Simplified Chinese data, stays byte-identical when localization edits use GB2312 characters only, and lets anything else fall back to the declared system stack.
 
 Cache the pinned sources recorded in `font-provenance.json` under `.tmp/monica-ui-font-sources/` and regenerate each subset when its source or contract changes:
 
 ```bash
 # Komi-ZCOOL-QingKe-HuangYou.woff2 (default source and target)
-python scripts/subset_ui_font.py --mode generate --charset gb2312
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312
 
 # Xiaolai-Regular.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/Xiaolai-Regular.woff2
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/Xiaolai-Regular.woff2
 
 # NotoSerifSC-Variable.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/NotoSerifSC-Variable.woff2
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/NotoSerifSC-Variable.woff2
 
 # Verify a committed subset is current: repeat its source and target with --mode check
-python scripts/subset_ui_font.py --mode check --charset gb2312
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode check --charset gb2312
 ```
 
 Omit `--charset` when a subset should follow the gathered text only (localization resources plus `--extra-text` / `--extra-text-file`). After regenerating, update the font's `subset` and `audit` blocks in `font-provenance.json`. See [repository tooling](repository-tooling.md) for detached-skill flags.
 
 ## Local SVG Icons
 
-`MoIcons` and MudBlazor Material SVG constants compile as local inline SVG fragments with zero external requests or icon fonts. Use [MoIcon authoring](moicon-authoring.md) for catalog updates and offline Lucide snapshot imports, and the [icon consumer contract](../../monica-ui-components/references/icons.md) for rendering and MudBlazor control slots. Any application choosing a font-based icon family must bundle and license that font locally.
+`MoIcon` renders `MoIcons` catalog entries as inline SVG. Use [MoIcon authoring](moicon-authoring.md) for catalog updates and offline Lucide snapshot imports, and the [icon consumer contract](../../monica-ui-components/references/icons.md) for rendering, accessible labels and sizes. Bundle and license any additional font family locally.
 
 ## Offline Verification Checklist
 

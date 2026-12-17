@@ -33,7 +33,7 @@
     </ChildContent>
 </DiscoverySignature>
 
-<div class="sv-ep-providers mo-vl-surface" aria-label="@T("epProvidersLabel")">
+<div class="sv-ep-providers mo-vl-surface" role="group" aria-label="@T("epProvidersLabel")">
     <div class="sv-ep-prov-head">
         <span class="sv-ep-prov-label"><MoIcon Icon="@MoIcons.Route" Size="15px" /><b>@T("epProvidersLabel")</b></span>
         <span class="chip @(Snapshot.EnablePassThrough ? "role-info" : "is-outline")">@T(Snapshot.EnablePassThrough ? "epPassThroughOn" : "epPassThroughOff")</span>
@@ -60,27 +60,31 @@ else
     <DiscoverySurface Title="@T("epWorkspaceTitle")" Count="@T("epShownTargets", _visible.Count, Snapshot.Targets.Count)" Class="sv-ep-work" Icon="@MoIcons.Network">
         <div class="sv-toolbar">
             <div class="sv-toolbar-row">
-                <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("epSearchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
-                <MudSelect T="string" Value="@Scope" ValueChanged='value => Workbench.Pick("scope", value == "all" ? null : value)'
-                           Class="sv-select-field" Dense Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("epScopeAll")">
-                    <MudSelectItem Value="@("all")">@T("epScopeAll") (@Scopes.Length)</MudSelectItem>
-                    @foreach (var scope in Scopes) { <MudSelectItem Value="@scope">@scope</MudSelectItem> }
-                </MudSelect>
-                @if (HasFilters) { <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@T("resetFilters")</button> }
+                <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("epSearchPlaceholder")" ClearLabel="@T("clearSearch")" />
+                <select class="mo-input mo-select-compact sv-select-field" aria-label="@T("epScopeAll")"
+                        value="@Scope" data-mo-query-key="scope" data-mo-default="all">
+                    <option value="all">@T("epScopeAll") (@Scopes.Length)</option>
+                    @if (Scope != "all" && !Scopes.Contains(Scope))
+                    {
+                        <option value="@Scope">@Scope</option>
+                    }
+                    @foreach (var scope in Scopes) { <option value="@scope">@scope</option> }
+                </select>
+                @if (HasFilters) { <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="q scope state">@T("resetFilters")</button> }
             </div>
             <div class="fchips" role="group" aria-label="@T("epFilterAll")">
                 @foreach (var filter in Filters)
                 {
                     <MoFilterChip Label="@T(filter.Label)" Role="@filter.Role" Pill ShowDot="@(filter.Key != "all")" Class="mo-vl-chip--instrument"
                           Selected="@(Filter == filter.Key)" Count="@_pool.Count(target => Matches(target, filter.Key))"
-                          SelectedChanged='value => Workbench.Pick("state", value && filter.Key != "all" ? filter.Key : null)' />
+                          data-mo-query-key="state" value="@(filter.Key == "all" ? null : filter.Key)" data-mo-toggle />
                 }
             </div>
         </div>
         @if (_visible.Count == 0 && Selected is null && !Missing)
         {
             <MoContentState><h2>@T("epNoMatchTitle")</h2><p>@T("epNoMatchBody")</p>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="Reset">@T("resetFilters")</button>
+                <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="q scope state">@T("resetFilters")</button>
             </MoContentState>
         }
         else
@@ -94,7 +98,7 @@ else
                         var errors = target.Calls.Count(IsHttpError);
                         <li @key="target.Target.Address" data-sv-keyrow>
                             <button type="button" class="sv-ep-item @(current ? "is-selected" : null)" aria-current="@(current ? "true" : null)" data-sv-keymark
-                                    @onclick="() => Select(target)">
+                                    data-mo-query-key="target" value="@Address(target)" data-mo-reset-keys="endpoint">
                                 <span class="sv-ep-item-top"><b>@target.Target.Scope / @target.Target.AppId</b><DiscoveryBadge Role="@EndpointRole(state)">@T("epStates:" + state)</DiscoveryBadge></span>
                                 <code class="sv-ep-item-uri">@Address(target)</code>
                                 <span class="sv-ep-item-meta mono">
@@ -109,7 +113,7 @@ else
                 {
                     <div class="sv-ep-dossier"><MoContentState Compact>
                         <h2>@T("epMissingTargetTitle", Requested!)</h2><p>@T("epMissingTargetBody")</p>
-                        <button type="button" class="btn btn-outline btn-sm" @onclick="() => Select(null)">@T("resetFilters")</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="target endpoint">@T("resetFilters")</button>
                     </MoContentState></div>
                 }
                 else if (Selected is { } target)
@@ -190,7 +194,5 @@ else
         _ => string.Equals(filter, State(target), StringComparison.OrdinalIgnoreCase)
     };
 
-    private void Select(ServiceEndpointSnapshot? target) => Workbench.SetQuery(false, ("target", Address(target)), ("endpoint", null));
-    private void Reset() => Workbench.SetQuery(false, ("q", null), ("scope", null), ("state", null));
     private sealed record Reason(string Role, string Label, IReadOnlyList<ServiceEndpointSnapshot> Targets);
 }

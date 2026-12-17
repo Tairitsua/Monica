@@ -13,7 +13,6 @@ using Monica.Core.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.Core.UI.UIObservableInstance.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -45,7 +44,7 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
         module.Require<ModuleStackTraceUI>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ObservableInstanceResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<ObservableInstanceResource>(

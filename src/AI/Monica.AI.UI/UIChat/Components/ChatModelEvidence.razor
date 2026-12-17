@@ -2,6 +2,7 @@
 @using Monica.AI.Configuration.Facades
 @using Monica.AI.Configuration.Models
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Pages
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.Shared.Support
 @using Monica.AI.UI.UIProvider.State
@@ -10,7 +11,7 @@
 @implements IAsyncDisposable
 @inject AIConfigurationFacade Configuration
 @inject AIWorkspaceProbeJournal Journal
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject MoTimeFormatter UiTime
 @inject IStringLocalizer<AIResource> L
 
@@ -23,13 +24,12 @@
                 @if (match.Model.Kind == AIModelKind.Chat)
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
-                                   Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
-                                   OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                                @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
                     </MoAuthorize>
                 }
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
-                           Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
+                <a href="@($"{ProviderManagePage.PAGE_URL.TrimStart('/')}?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>
             </div>
             <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />
             @if (Probe(match) is { } probe)
@@ -60,7 +60,7 @@ else
     private AIAdministrationDialogSession _confirmation = null!;
     private bool _busy;
 
-    protected override void OnInitialized() => _confirmation = new(DialogService, action => InvokeAsync(action));
+    protected override void OnInitialized() => _confirmation = new(Dialogs);
 
     private ProviderProbeOutcome? Probe(ModelEntry entry) => Snapshot is { } snapshot
         ? Journal.Providers.GetValueOrDefault((snapshot.Revision, entry.Provider.Configuration.ProviderId, entry.Model.ModelName))

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Monica.UI.Shell.Support;
 
 namespace Monica.AI.UI.UIChat.Support;
 
@@ -41,7 +42,7 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
                 return;
             }
 
-            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
+            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
             if (_disposed)
             {
                 return;
@@ -167,6 +168,9 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
         catch (JSDisconnectedException)
         {
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (JSException)
         {
         }
@@ -186,6 +190,9 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
             await reference.DisposeAsync();
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
         catch (JSException)

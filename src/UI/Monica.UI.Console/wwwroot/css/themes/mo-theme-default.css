@@ -1,0 +1,31 @@
+:root[data-theme^="default-"] {
+    --mo-scrollbar-radius: 4px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 32%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 48%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text-muted) 64%, transparent);
+    --mo-button-border-radius: 6px;
+    --mo-card-border-radius: 8px;
+    --mo-dialog-border-radius: 12px;
+    --mo-input-border-radius: 6px;
+    --mo-chip-border-radius: 999px;
+    --mo-nav-menu-border-radius: 8px;
+    --mo-color-page-hero-background: var(--mo-color-inverse);
+    --mo-color-page-hero-text: var(--mo-color-on-inverse);
+    --mo-color-page-hero-action: var(--mo-color-on-inverse);
+}
+
+:root[data-theme="default-light"] {
+    --mo-color-role-third: #63778E;
+}
+
+:root[data-theme="default-dark"] {
+    --mo-color-role-third: #8B9EB5;
+    --mo-color-page-hero-background: var(--mo-color-surface);
+    --mo-color-page-hero-text: var(--mo-color-text);
+    --mo-color-page-hero-action: var(--mo-color-text);
+}
+
+:where(:root[data-theme^="default-"] .mo-card:not(.mo-self-painted)) {
+    border-color: var(--mo-color-border);
+    box-shadow: none;
+}

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Monica.Core.UI.UIObservableInstance.Models;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.UIObservableInstance.Support;
 
@@ -10,29 +10,14 @@ namespace Monica.Core.UI.UIObservableInstance.Support;
 /// </summary>
 public static class ObservableInstanceDisplayMapping
 {
-    internal static string IconStyle(Color color) => color switch
+    /// <summary>Gets the Console role representing a mapped log level.</summary>
+    public static MoVisualRole GetLogLevelRole(LogLevel? level) => level switch
     {
-        Color.Info => "color:var(--mud-palette-info)",
-        Color.Warning => "color:var(--mud-palette-warning)",
-        Color.Error => "color:var(--mud-palette-error)",
-        Color.Success => "color:var(--mud-palette-success)",
-        _ => "color:var(--mud-palette-text-secondary)"
+        LogLevel.Information => MoVisualRole.Info,
+        LogLevel.Warning => MoVisualRole.Warning,
+        LogLevel.Error or LogLevel.Critical => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
-
-    /// <summary>
-    /// Gets the MudBlazor color used to represent a log level.
-    /// </summary>
-    public static Color GetLogLevelColor(LogLevel? level) =>
-        level switch
-        {
-            LogLevel.Trace => Color.Default,
-            LogLevel.Debug => Color.Default,
-            LogLevel.Information => Color.Info,
-            LogLevel.Warning => Color.Warning,
-            LogLevel.Error => Color.Error,
-            LogLevel.Critical => Color.Error,
-            _ => Color.Default
-        };
 
     /// <summary>
     /// Gets the icon used to represent a log level.
@@ -49,16 +34,13 @@ public static class ObservableInstanceDisplayMapping
             _ => MoIcons.Help
         };
 
-    /// <summary>
-    /// Gets the MudBlazor color used to represent health.
-    /// </summary>
-    public static Color GetHealthStateColor(HealthState state) =>
-        state switch
-        {
-            HealthState.Healthy => Color.Success,
-            HealthState.Unhealthy => Color.Error,
-            _ => Color.Default
-        };
+    /// <summary>Gets the Console role representing the tracker's current mapped health.</summary>
+    public static MoVisualRole GetHealthStateRole(HealthState state) => state switch
+    {
+        HealthState.Healthy => MoVisualRole.Success,
+        HealthState.Unhealthy => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
+    };
 
     /// <summary>
     /// Gets the icon used to represent health.

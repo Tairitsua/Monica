@@ -35,7 +35,7 @@
                             <button type="button" class="sv-dom-bar-item role-@CoverageRole(domain.Coverage) @(isCurrent ? "is-selected" : null) @(domain.Catalog is null ? "is-unlisted" : null)"
                                     data-sv-keymark aria-pressed="@DiscoveryWorkbench.Bool(isCurrent)"
                                     title="@T("domainBarReadout", Name(domain), domain.Hosts.Count, CallCount(domain.Inbound.Count), CallCount(domain.Outbound.Count))"
-                                    @onclick='() => Workbench.Pick("domain", domain.Id)'>
+                                    data-mo-query-key="domain" value="@domain.Id">
                                 <span class="sv-dom-bar-track"><span class="sv-dom-bar-fill" style="height:@Pct(Math.Max(.16, (double)domain.Inbound.Count / MaxInbound), 1)"></span></span>
                                 <span class="sv-dom-bar-count mono">@CallCount(domain.Inbound.Count)</span><span class="sv-dom-bar-id mono">@domain.Id</span>
                             </button>
@@ -50,13 +50,13 @@
 <div class="sv-dom-workspace">
     <section class="mo-vl-surface sv-dom-rail" aria-label="@Workbench.Title">
         <div class="sv-dom-rail-controls">
-            <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("domSearchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
+            <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("domSearchPlaceholder")" ClearLabel="@T("clearSearch")" />
             <div class="fchips" role="group" aria-label="@T("domFilterAll")">
-                <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("domFilterAll")" Count="@_pool.Count" Selected="@(Filter == "all")" SelectedChanged='() => Workbench.Pick("coverage", null)' />
+                <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("domFilterAll")" Count="@_pool.Count" Selected="@(Filter == "all")" data-mo-query-key="coverage" />
                 @foreach (var filter in Coverage)
                 {
                     <MoFilterChip Role="@filter.Role" Pill ShowDot Class="mo-vl-chip--instrument" Label="@T(filter.Label)" Count="@_pool.Count(domain => Matches(domain, filter.Key))" Selected="@(Filter == filter.Key)"
-                        SelectedChanged='value => Workbench.Pick("coverage", value ? filter.Key : null)' />
+                        data-mo-query-key="coverage" value="@filter.Key" data-mo-toggle />
                 }
             </div>
         </div>
@@ -66,7 +66,7 @@
                 var isCurrent = Picked?.Id == domain.Id;
                 <li data-sv-keyrow>
                     <button type="button" class="sv-dom-nav-btn @(isCurrent ? "is-selected" : null)" data-sv-keymark
-                            aria-pressed="@DiscoveryWorkbench.Bool(isCurrent)" @onclick='() => Workbench.Pick("domain", domain.Id)'>
+                            aria-pressed="@DiscoveryWorkbench.Bool(isCurrent)" data-mo-query-key="domain" value="@domain.Id">
                         <span class="sv-dom-nav-main"><span class="sv-dom-nav-top"><span class="sw role-@CoverageRole(domain.Coverage)"></span>
                             <b>@Name(domain)</b>
                             @if (domain.Catalog is null) { <span class="sv-hz-pill role-warning">@T("domUnlistedBadge")</span> }
@@ -87,7 +87,7 @@
                 <p>@T(Requested is not null ? "domMissingBody" : "domainDirectoryEmptyBody")</p>
                 @if (Requested is not null || Filter != "all" || Workbench.Param("q") is not null)
                 {
-                    <button type="button" class="btn btn-outline btn-sm" @onclick="Reset">@T("resetFilters")</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="domain coverage q">@T("resetFilters")</button>
                 }
             </MoContentState>
         }
@@ -254,7 +254,6 @@
     private IReadOnlyList<string> ObservedRoles(DomainRow row) => row.Hosts.SelectMany(host => host.State.RoleIds)
         .Where(role => Model.RoleById.GetValueOrDefault(role)?.Domain == row.Id).Distinct(StringComparer.Ordinal).Order().ToArray();
 
-    private void Reset() => Workbench.SetQuery(false, ("domain", null), ("coverage", null), ("q", null));
 
     private RenderFragment Fact(string key, string value, string role) =>
         @<div class="fact"><dt><span class="sw role-@role"></span>@T(key)</dt><dd>@value</dd></div>;

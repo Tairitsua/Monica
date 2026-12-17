@@ -10,7 +10,6 @@ using Monica.StateStore.UI.Services.Browser;
 using Monica.UI.Shell.Models;
 using Monica.UI.Localization;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -51,7 +50,7 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
         {
             option.AddResource<StateStoreResource>();
         });
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<StateStoreResource>(

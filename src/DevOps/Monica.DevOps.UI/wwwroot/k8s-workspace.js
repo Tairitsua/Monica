@@ -37,7 +37,7 @@ function onFocus(event) {
 }
 
 export function connect(root) {
-    if (!root) return;
+    if (!root?.isConnected) return;
     if (!wired.has(root)) {
         wired.add(root);
         root.addEventListener("keydown", onKeyDown);
@@ -46,18 +46,4 @@ export function connect(root) {
     for (const checkbox of root.querySelectorAll("input[data-k8-check]")) {
         checkbox.indeterminate = checkbox.getAttribute("aria-checked") === "mixed";
     }
-}
-
-export function focusReviewCancel(action) {
-    const trap = action?.closest(".mud-focus-trap");
-    if (!trap) return;
-
-    // MudBlazor saves the opener before moving to its fallback. Let the trap capture it first.
-    const focusCancel = target => {
-        if (target?.parentElement === trap && target.tabIndex === -1) {
-            action.querySelector("button")?.focus({ preventScroll: true });
-        }
-    };
-    if (trap.contains(document.activeElement)) focusCancel(document.activeElement);
-    else trap.addEventListener("focusin", event => focusCancel(event.target), { once: true });
 }

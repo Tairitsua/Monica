@@ -2,7 +2,7 @@
 
 Grant `BuildingBlocks.View` for the catalog pages, enum references, scoped `BuildingBlocksFacade` and enabled catalog endpoints. This read permission allows inspecting discovery results. Invoking a published operation still requires its own application authorization.
 
-Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. In a shell host, `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and the shell. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
+Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and Console pages. Add `AddUIShell()` only when the host needs shared navigation. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
 
 | Question | Where to look |
 | --- | --- |

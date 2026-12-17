@@ -795,8 +795,9 @@
           "ui"
         ],
         "sourcePaths": [
-          "src/UI/Monica.UI",
-          "src/UI/Monica.UI/wwwroot/css/components/mo-navigation-search.css",
+          "src/UI/Monica.UI.Console",
+          "src/UI/Monica.UI.Host",
+          "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css",
           "src/Application/Monica.Application.UI"
         ]
       }
@@ -839,18 +840,18 @@
           "stack-trace"
         ],
         "sourcePaths": [
-          "src/UI/Monica.UI/Shared",
-          "src/UI/Monica.UI/Icons",
-          "src/UI/Monica.UI/UIDiffHighlight",
-          "src/UI/Monica.UI/UIStackTrace",
-          "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
-          "src/UI/Monica.UI/Modules/ModuleStackTraceUI.cs",
+          "src/UI/Monica.UI.Primitives",
+          "src/UI/Monica.UI.Console/Shared",
+          "src/UI/Monica.UI.Console/Icons",
+          "src/UI/Monica.UI.Console/UIDiffHighlight",
+          "src/UI/Monica.UI.Console/UIStackTrace",
+          "src/UI/Monica.UI.Console/Modules/ModuleDiffHighlight.cs",
+          "src/UI/Monica.UI.Console/Modules/ModuleStackTraceUI.cs",
           "src/Documents/Monica.Markdown",
           "src/Documents/Monica.Markdown.UI",
-          "src/UI/Monica.UI/wwwroot/css/components",
-          "src/UI/Monica.UI/wwwroot/css/markdown",
-          "src/UI/Monica.UI/wwwroot/lib/mermaid",
-          "src/UI/Monica.UI/wwwroot/js/diff-reader.js"
+          "src/UI/Monica.UI.Console/wwwroot/css/components",
+          "src/UI/Monica.UI.Content",
+          "src/UI/Monica.UI.Console/wwwroot/js/diff-reader.js"
         ]
       }
     },

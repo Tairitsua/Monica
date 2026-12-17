@@ -12,7 +12,7 @@
     justify-content: space-between;
     gap: 14px;
     padding: 20px;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 
 .execution-pipeline-plan-list h2 {
@@ -24,9 +24,9 @@
 .execution-pipeline-plan-list__count {
     flex: 0 0 auto;
     padding: 4px 8px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 5px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-family: var(--mo-font-family-mono);
     font-size: 11px;
 }
@@ -46,28 +46,28 @@
     width: 100%;
     min-width: 0;
     padding: 19px 20px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     text-align: start;
-    font-family: var(--mud-typography-default-family);
+    font-family: var(--mo-font-family-body);
     border: 0;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
     background: transparent;
     cursor: pointer;
     transition: background-color 140ms ease;
 }
 
 .execution-pipeline-plan-list__plan:hover {
-    background: var(--mud-palette-action-default-hover);
+    background: var(--mo-color-hover);
 }
 
 .execution-pipeline-plan-list__plan:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: -3px;
 }
 
 .execution-pipeline-plan-list__plan--selected {
-    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
-    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    box-shadow: inset 3px 0 0 var(--mo-color-accent);
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
 }
 
 .execution-pipeline-plan-list__icon {
@@ -75,11 +75,11 @@
     align-items: center;
     justify-content: center;
     padding-top: 2px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
 }
 
 .execution-pipeline-plan-list__plan--selected .execution-pipeline-plan-list__icon {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
 }
 
 .execution-pipeline-plan-list__content {
@@ -97,7 +97,7 @@
 }
 
 .execution-pipeline-plan-list__content small {
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-family: var(--mo-font-family-mono);
     font-size: 10px;
     overflow-wrap: anywhere;
@@ -112,16 +112,16 @@
     min-width: 0;
 }
 
-.execution-pipeline-plan-list__badges ::deep .mud-tooltip-root {
+.execution-pipeline-plan-list__badges > * {
     min-width: 0;
     max-width: 100%;
 }
 
 .execution-pipeline-plan-list__badges code {
     padding: 3px 5px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 4px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-family: var(--mo-font-family-mono);
     font-size: 10px;
     line-height: 1.5;
@@ -129,17 +129,17 @@
 }
 
 .execution-pipeline-plan-list__behavior-count {
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 10px;
     line-height: 1.5;
 }
 
 .execution-pipeline-plan-list__chevron {
     padding-top: 3px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
 }
 
-.execution-pipeline-plan-list__chevron ::deep :is(.mud-icon-root, .mo-icon) {
+.execution-pipeline-plan-list__chevron ::deep .mo-icon {
     width: 14px;
     height: 14px;
 }
@@ -151,7 +151,7 @@
     gap: 12px;
     min-height: 220px;
     padding: 28px 20px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     text-align: center;
 }
 

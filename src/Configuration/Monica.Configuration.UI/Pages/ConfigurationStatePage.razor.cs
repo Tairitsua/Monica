@@ -5,7 +5,7 @@ using Monica.Configuration.UI.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -238,22 +238,12 @@ public partial class ConfigurationStatePage
         else _nodeMatches[key] = matches;
     }
 
-    private void ChangeSearch(string search) => SetQuery("q", string.IsNullOrEmpty(search) ? null : search);
-    private Task ChangeLifecycleAsync(ConfigurationDefinitionLifecycleFilter filter)
-    {
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["lifecycle"] = filter.ToString(), ["definitionKey"] = null, ["path"] = null }), replace: true);
-        return Task.CompletedTask;
-    }
-    private Task SelectDefinitionAsync(ConfigurationDefinitionSummary definition) => NavigateTo(definition.DefinitionKey, null);
     private Task SelectPathAsync(LogicalPath path) => NavigateTo(_selected?.DefinitionKey, path);
-    private Task SelectMatchAsync(ConfigurationNodeSearchMatch match) => NavigateTo(match.DefinitionKey, match.Node.RelativePath);
     private Task JumpIssueAsync(ConfigurationValidationIssue issue) => NavigateTo(issue.DefinitionKey, issue.LogicalPath);
     private Task JumpChangeAsync(PendingChange change) => NavigateTo(change.DefinitionKey, change.LogicalPath);
     private Task NavigateTo(string? definition, LogicalPath? path)
     {
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["definitionKey"] = definition, ["path"] = path is { Depth: > 0 } ? path.ToCanonicalString() : null, ["sheet"] = null }));
+        NavigationManager.NavigateTo(NavigationManager.StateSelection(definition, path));
         return Task.CompletedTask;
     }
 
@@ -269,18 +259,19 @@ public partial class ConfigurationStatePage
     private Task ReviewAsync() => RunDialogAsync(async () =>
     {
         var submitted = Pending.ToArray();
-        var parameters = new DialogParameters<SaveMutationGroupDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.Changes, submitted }, { dialog => dialog.ValidationIssues, StateStore.GetValidationIssues() },
-            { dialog => dialog.AllowDock, !Docked },
-            { dialog => dialog.Applied, EventCallback.Factory.Create<ConfigurationMutationGroupApplyResult>(StateStore, result => StateStore.AcceptApplied(submitted, result)) }
+            [nameof(SaveMutationGroupDialog.Changes)] = submitted,
+            [nameof(SaveMutationGroupDialog.ValidationIssues)] = StateStore.GetValidationIssues(),
+            [nameof(SaveMutationGroupDialog.AllowDock)] = !Docked,
+            [nameof(SaveMutationGroupDialog.Applied)] = EventCallback.Factory.Create<ConfigurationMutationGroupApplyResult>(StateStore, result => StateStore.AcceptApplied(submitted, result))
         };
         var result = await ShowAsync<SaveMutationGroupDialog>(L["Dialogs:SaveGroup:Title"], parameters);
-        if (_operations.IsRetired || result is not { Canceled: false, Data: SaveMutationGroupDialogResult review }) return;
+        if (_operations.IsRetired || result is not { Accepted: true, Value: SaveMutationGroupDialogResult review }) return;
         if (review.ApplyResult is { } applied)
         {
             StateStore.AcceptApplied(submitted, applied);
-            ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+            ConfigurationMutationFeedback.Show(applied, Notifications, L);
             await ReloadSelectionAsync();
         }
         else if (review.ReloadRequested)
@@ -297,30 +288,31 @@ public partial class ConfigurationStatePage
     private Task EditRootJsonAsync() => RunDialogAsync(async () =>
     {
         if (!CanEdit || _state is not { } state) return;
-        var parameters = new DialogParameters<ConfigurationJsonEditDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, state.Definition.Root },
-            { dialog => dialog.PendingChanges, StateStore.GetScope(state.Definition.DefinitionKey, LogicalPath.Root) }
+            [nameof(ConfigurationJsonEditDialog.DefinitionState)] = state,
+            [nameof(ConfigurationJsonEditDialog.Node)] = state.Definition.Root,
+            [nameof(ConfigurationJsonEditDialog.PendingChanges)] = StateStore.GetScope(state.Definition.DefinitionKey, LogicalPath.Root)
         };
-        var result = await ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options);
-        if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationJsonDraftResult draft })
+        var result = await ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters);
+        if (!_operations.IsRetired && result is { Accepted: true, Value: ConfigurationJsonDraftResult draft })
             StateStore.ReplaceScope(draft.DefinitionKey, draft.ScopePath, draft.Changes, draft.ValidationIssues);
     });
 
     private Task OpenImportAsync() => RunDialogAsync(async () =>
     {
-        var result = await ShowAsync<ConfigurationImportDialog>(L["ImportExport:Import:Title"], new DialogParameters<ConfigurationImportDialog>());
-        if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationImportReport report }) return;
+        var result = await ShowAsync<ConfigurationImportDialog>(L["ImportExport:Import:Title"]);
+        if (_operations.IsRetired || result is not { Accepted: true, Value: ConfigurationImportReport report }) return;
         var count = report.Drafts.Sum(StateStore.MergeImportDraft);
-        Snackbar.Add(L["ImportExport:Import:Staged", count, report.ValidationIssues.Count], Severity.Success);
+        Notifications.Publish(L["ImportExport:Import:Staged", count, report.ValidationIssues.Count], MoNoticeKind.Success);
         if (count < report.Changes.Count)
-            Snackbar.Add(L["ImportExport:Import:AncestorDraftConflict", report.Changes.Count - count], Severity.Warning);
+            Notifications.Publish(L["ImportExport:Import:AncestorDraftConflict", report.Changes.Count - count], MoNoticeKind.Warning);
     });
 
     private Task OpenExportAsync(string? key, string? name) => RunDialogAsync(async () =>
     {
         await ShowAsync<ConfigurationExportDialog>(L["Common:Actions:Export"], new()
-        { { dialog => dialog.DefinitionKey, key }, { dialog => dialog.DefinitionDisplayName, name } });
+        { [nameof(ConfigurationExportDialog.DefinitionKey)] = key, [nameof(ConfigurationExportDialog.DefinitionDisplayName)] = name });
     });
 
     private Task OpenSelectedPurgeAsync() => _selected is { } summary ? OpenPurgeAsync(summary) : Task.CompletedTask;
@@ -328,14 +320,14 @@ public partial class ConfigurationStatePage
     {
         var preview = await Facade.PreviewDefinitionPurgeAsync(summary.DefinitionKey);
         if (_operations.IsRetired) return;
-        if (preview.IsFailure() || preview.Data is null) { Snackbar.Add(preview.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
-        var result = await ShowAsync<ConfigurationDefinitionPurgeDialog>(L["DefinitionPurge:Title", preview.Data.DisplayName], new() { { dialog => dialog.Preview, preview.Data } });
-        if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationDefinitionPurgeRequest request }) return;
+        if (preview.IsFailure() || preview.Data is null) { Notifications.Publish(preview.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
+        var result = await ShowAsync<ConfigurationDefinitionPurgeDialog>(L["DefinitionPurge:Title", preview.Data.DisplayName], new() { [nameof(ConfigurationDefinitionPurgeDialog.Preview)] = preview.Data });
+        if (_operations.IsRetired || result is not { Accepted: true, Value: ConfigurationDefinitionPurgeRequest request }) return;
         var applied = await Facade.PurgeDefinitionAsync(request);
         if (applied.IsSuccess()) StateStore.UndoScope(request.DefinitionKey, LogicalPath.Root);
         if (_operations.IsRetired) return;
-        if (applied.IsFailure()) Snackbar.Add(applied.Message ?? L["Common:Errors:LoadFailed"], Severity.Error);
-        else { Snackbar.Add(L["DefinitionPurge:Messages:Succeeded", preview.Data.DisplayName], Severity.Success); ClosePublication(); await LoadCatalogAsync(); }
+        if (applied.IsFailure()) Notifications.Publish(applied.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error);
+        else { Notifications.Publish(L["DefinitionPurge:Messages:Succeeded", preview.Data.DisplayName], MoNoticeKind.Success); ClosePublication(); await LoadCatalogAsync(); }
     });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -345,27 +337,29 @@ public partial class ConfigurationStatePage
         await RunDialogAsync(async () =>
         {
             if (sheet == "sources")
-                await ShowAsync<ConfigurationDefinitionSourcesDialog>(L["Sources:Definition:Title"], new() { { dialog => dialog.Definition, state.Definition } });
+                await ShowAsync<ConfigurationDefinitionSourcesDialog>(L["Sources:Definition:Title"], new() { [nameof(ConfigurationDefinitionSourcesDialog.Definition)] = state.Definition });
             else
             {
                 var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey };
                 var page = await Facade.QueryHistoryPageAsync(request);
                 if (_operations.IsRetired) return;
-                if (page.IsFailure() || page.Data is null) { Snackbar.Add(page.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
+                if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
                 var result = await ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], new()
                 {
-                    { dialog => dialog.HistoryRequest, request }, { dialog => dialog.InitialPage, page.Data },
-                    { dialog => dialog.Definition, state.Definition }, { dialog => dialog.AllowRollback, _selected?.CanMutate == true }
+                    [nameof(ConfigurationHistoryDiffDialog.HistoryRequest)] = request,
+                    [nameof(ConfigurationHistoryDiffDialog.InitialPage)] = page.Data,
+                    [nameof(ConfigurationHistoryDiffDialog.Definition)] = state.Definition,
+                    [nameof(ConfigurationHistoryDiffDialog.AllowRollback)] = _selected?.CanMutate == true
                 });
-                if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
-                { ConfigurationMutationFeedback.Show(applied, Snackbar, L); await ReloadSelectionAsync(); }
+                if (!_operations.IsRetired && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })
+                { ConfigurationMutationFeedback.Show(applied, Notifications, L); await ReloadSelectionAsync(); }
             }
         });
         if (!_operations.IsRetired && Sheet == sheet) SetQuery("sheet", null);
     }
 
-    private Task<DialogResult?> ShowAsync<T>(string title, DialogParameters<T> parameters, DialogOptions? options = null) where T : ComponentBase =>
-        _operations.ShowDialogAsync(() => DialogService.ShowAsync<T>(title, parameters, options ?? new() { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true }));
+    private Task<MoDialogOutcome?> ShowAsync<T>(string title, Dictionary<string, object?>? parameters = null)
+        where T : ComponentBase => _operations.ShowDialogAsync(() => Dialogs.Open<T>(title, parameters));
 
     private async Task RunDialogAsync(Func<Task> action)
     {

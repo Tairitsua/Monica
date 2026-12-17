@@ -7,7 +7,6 @@ using Monica.Repository.UI.Pages;
 using Monica.Repository.UI.UIRepository.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -43,7 +42,7 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
         module.Require<ModuleRepository>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<RepositoryUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<RepositoryUIResource>(

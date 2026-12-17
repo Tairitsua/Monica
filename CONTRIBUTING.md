@@ -22,9 +22,9 @@ powershell -File scripts/run-tests.ps1 -NoBuild   # pwsh -File ... on Linux/macO
 
 `run-tests.ps1` enumerates test projects dynamically and runs them one at a time. Its default gate
 covers every test project, UI (bUnit) projects included; use `-UiOnly` for just the UI projects.
-CI runs the same gate on every push, and the release gate runs the full suite through
-`dotnet test`. Test assemblies retain xUnit collection parallelism, while collections that
-deliberately park worker threads opt into exclusive execution.
+Both CI and the release workflow use this runner. It checks UI dependency boundaries in the
+restored project graphs before running tests. Test assemblies retain xUnit collection parallelism.
+Collections that deliberately park worker threads opt into exclusive execution.
 
 ### Agent Skill checks
 
@@ -124,7 +124,7 @@ BREAKING CHANGE: replace ambient Mo registration with builder.AddMonica(monica =
 - Follow the [Monica coding standards](skills/monica-coding-standards/SKILL.md) for responsibility ownership, simplification, validation, and failure behavior.
 - Follow their [C# contracts](skills/monica-coding-standards/references/csharp-contracts.md) for public XML documentation, options, registration methods, and language conventions.
 - Facades may return `Result` or `Result<T>`; internal services should use standard .NET return types and exceptions.
-- Keep UI colors on MudBlazor palette variables or the approved Monica theme token contract.
+- Use Monica theme tokens for Console colors. Product components own their colors and styles.
 
 ## Release Process
 

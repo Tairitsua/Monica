@@ -1,0 +1,67 @@
+@* Compact filter toggle whose pressed state preserves the option's semantic palette role. *@
+<button @attributes="AdditionalAttributes" type="button"
+        class="mo-vl-chip @Role.ToCssClass() @(Pill ? "mo-vl-chip--pill" : null) @Class"
+        aria-pressed="@PressedText"
+        aria-label="@AriaLabel"
+        @onclick="Click">
+    @if (Icon is not null)
+    {
+        <MoIcon Icon="@Icon" Size="14px" />
+    }
+    else if (ShowDot)
+    {
+        <span class="mo-vl-chip-dot @(Count == 0 ? "mo-vl-chip-dot--empty" : null)" aria-hidden="true"></span>
+    }
+    <span>@Label</span>
+    @if (Count is { } count)
+    {
+        <span class="mo-vl-chip-count">@count</span>
+    }
+</button>
+
+@code {
+    /// <summary>Gets or sets the visible filter label.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets whether the filter is applied.</summary>
+    [Parameter] public bool Selected { get; set; }
+
+    /// <summary>Gets or sets the callback raised with the new selection state.</summary>
+    [Parameter] public EventCallback<bool> SelectedChanged { get; set; }
+
+    /// <summary>Gets or sets the semantic palette role; the pressed fill and dot keep this hue.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
+
+    /// <summary>Optional leading icon identifying the filter. Takes precedence over the semantic dot.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether a semantic dot renders inside the chip.</summary>
+    [Parameter] public bool ShowDot { get; set; }
+
+    /// <summary>Gets or sets the capsule silhouette for compact filter rails. Defaults to false.</summary>
+    [Parameter] public bool Pill { get; set; }
+
+    /// <summary>Gets or sets the exact record count for this option; a true zero stays readable and operable.</summary>
+    [Parameter] public int? Count { get; set; }
+
+    /// <summary>Gets or sets an accessible name overriding the composed label.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>Gets or sets an optional identification class.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// Additional native button attributes. For URL-only filters use data-mo-query-key and value,
+    /// optionally data-mo-toggle and data-mo-reset-keys, and omit <see cref="SelectedChanged"/>.
+    /// </summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private EventCallback<MouseEventArgs> Click => SelectedChanged.HasDelegate
+        ? EventCallback.Factory.Create<MouseEventArgs>(this, ToggleAsync)
+        : default;
+
+    private string PressedText => Selected ? "true" : "false";
+
+    private Task ToggleAsync() => SelectedChanged.InvokeAsync(!Selected);
+}

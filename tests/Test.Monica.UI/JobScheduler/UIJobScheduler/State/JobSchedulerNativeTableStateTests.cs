@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Results;
@@ -6,7 +7,6 @@ using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
-using MudBlazor;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 
@@ -15,7 +15,7 @@ namespace Test.Monica.JobScheduler.UI.UIJobScheduler.State;
 public sealed class JobSchedulerNativeTableStateTests
 {
     [Fact]
-    public async Task ExecutionLoadTableAsync_WhenMudStateIsProvided_ShouldMapPagingAndSorting()
+    public async Task ExecutionLoadTableAsync_WhenPageIsRequested_ShouldMapPagingAndSorting()
     {
         await using var context = new JobSchedulerUiTestContext();
         var execution = await context.Store.EnqueueAsync(new JobEnqueueRequest
@@ -32,16 +32,10 @@ public sealed class JobSchedulerNativeTableStateTests
             .CreatePageState();
         await state.InitializeAsync();
 
-        var result = await state.LoadTableAsync(new TableState
-        {
-            Page = 0,
-            PageSize = 10,
-            SortLabel = nameof(JobExecutionSortField.AvailableAtUtc),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        var result = await state.LoadTableAsync(new ExecutionPageRequest(1, 10, JobExecutionSortField.AvailableAtUtc, SortDescending: false), Xunit.TestContext.Current.CancellationToken);
 
         result.Items.Should().ContainSingle(item => item.InstanceId == execution.InstanceId);
-        result.TotalItems.Should().Be(1);
+        result.TotalCount.Should().Be(1);
         state.PageNumber.Should().Be(1);
         state.PageSize.Should().Be(10);
         state.SortField.Should().Be(JobExecutionSortField.AvailableAtUtc);
@@ -49,7 +43,7 @@ public sealed class JobSchedulerNativeTableStateTests
     }
 
     [Fact]
-    public async Task CatalogLoadTableAsync_WhenMudStateIsProvided_ShouldPageTheSelectedCatalogSort()
+    public async Task CatalogLoadTableAsync_WhenPageIsRequested_ShouldPageTheSelectedCatalogSort()
     {
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services
@@ -58,14 +52,10 @@ public sealed class JobSchedulerNativeTableStateTests
         await state.InitializeAsync();
         state.CatalogSort = "name";
 
-        var result = await state.LoadTableAsync(new TableState
-        {
-            Page = 1,
-            PageSize = 1
-        }, Xunit.TestContext.Current.CancellationToken);
+        var result = await state.LoadTableAsync(new SchedulerPage(2, 1), Xunit.TestContext.Current.CancellationToken);
 
         result.Items.Should().ContainSingle().Which.Definition.Id.Should().Be(context.RecurringDefinition.Id);
-        result.TotalItems.Should().Be(2);
+        result.TotalCount.Should().Be(2);
         state.PageNumber.Should().Be(2);
         state.PageSize.Should().Be(1);
     }
@@ -81,12 +71,7 @@ public sealed class JobSchedulerNativeTableStateTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        Func<Task> action = async () => await state.LoadTableAsync(new TableState
-        {
-            PageSize = 10,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        }, cancellation.Token);
+        Func<Task> action = async () => await state.LoadTableAsync(new ExecutionPageRequest(1, 10), cancellation.Token);
 
         await action.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -108,12 +93,7 @@ public sealed class JobSchedulerNativeTableStateTests
             .GetRequiredService<JobExecutionsStateFactory>()
             .CreatePageState();
         await state.InitializeAsync();
-        var tableState = new TableState
-        {
-            PageSize = 10,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        };
+        var tableState = new ExecutionPageRequest(1, 10);
         var initial = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
         initial.Items.Should().ContainSingle();
 
@@ -123,7 +103,7 @@ public sealed class JobSchedulerNativeTableStateTests
         var invalid = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
 
         invalid.Items.Should().BeEmpty();
-        invalid.TotalItems.Should().Be(0);
+        invalid.TotalCount.Should().Be(0);
         state.ObservedAtUtc.Should().BeNull();
     }
 
@@ -151,12 +131,7 @@ public sealed class JobSchedulerNativeTableStateTests
             .GetRequiredService<JobCatalogPageStateFactory>()
             .Create(20);
         await state.InitializeAsync();
-        var tableState = new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        };
+        var tableState = new SchedulerPage(1, 20);
         var initial = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
         var summary = initial.Items.Should().ContainSingle(item => item.Definition.Id == context.RecurringDefinition.Id).Which;
         state.ToggleSelection(summary);
@@ -198,15 +173,10 @@ public sealed class JobSchedulerNativeTableStateTests
         state.ApplyInitialQuery(present: false, owner: null);
         await state.InitializeAsync();
 
-        var result = await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        var result = await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
 
         state.PresentFilter.Should().BeFalse();
-        result.TotalItems.Should().Be(1);
+        result.TotalCount.Should().Be(1);
         result.Items.Should().ContainSingle()
             .Which.Definition.Declaration.JobKey.Should().Be(retiredDeclaration.JobKey);
         result.Items.Single().Definition.IsPresent.Should().BeFalse();
@@ -225,12 +195,7 @@ public sealed class JobSchedulerNativeTableStateTests
             .Create(20);
 
         await state.InitializeAsync();
-        var tableState = new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        };
+        var tableState = new SchedulerPage(1, 20);
         var summaries = (await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken))
             .Items!
             .Where(summary => summary.Definition.Declaration.JobKey == context.RecurringDefinition.Declaration.JobKey)
@@ -290,12 +255,7 @@ public sealed class JobSchedulerNativeTableStateTests
             .Create(20);
         state.ApplyInitialQuery(present: true, owner: JobSchedulerUiTestContext.OWNER);
         await state.InitializeAsync();
-        var tableState = new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        };
+        var tableState = new SchedulerPage(1, 20);
         var initial = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
         initial.Items.Should().HaveCount(2);
         state.SelectAllRecurring(true);
@@ -335,12 +295,7 @@ public sealed class JobSchedulerNativeTableStateTests
             .GetRequiredService<JobCatalogPageStateFactory>()
             .Create(20);
         await state.InitializeAsync();
-        var tableState = new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        };
+        var tableState = new SchedulerPage(1, 20);
         var initial = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
         state.ToggleSelection(initial.Items.Should().ContainSingle(item => item.Definition.Id == context.RecurringDefinition.Id).Which);
         state.SelectedJobIds.Should().ContainSingle();
@@ -349,7 +304,7 @@ public sealed class JobSchedulerNativeTableStateTests
         var failed = await state.LoadTableAsync(tableState, Xunit.TestContext.Current.CancellationToken);
 
         failed.Items.Should().BeEmpty();
-        failed.TotalItems.Should().Be(0);
+        failed.TotalCount.Should().Be(0);
         state.SelectedJobIds.Should().BeEmpty();
         state.Error.Should().Be("Authorization unavailable");
     }

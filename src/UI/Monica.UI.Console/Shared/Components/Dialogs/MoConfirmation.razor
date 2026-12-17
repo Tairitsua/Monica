@@ -1,0 +1,26 @@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+<MoDialog FocusSelector="[data-mo-cancel]" Width="28rem">
+    <ChildContent><p class="mo-confirmation-message">@Message</p></ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-mo-cancel autofocus @onclick="Session.Cancel">@CancelLabel</button>
+        <button type="button" class="mo-button" data-variant="filled" data-tone="@(Danger ? "error" : "primary")"
+                @onclick="() => Session.Accept(true)">@ConfirmLabel</button>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+
+    /// <summary>Localized plain-text question.</summary>
+    [Parameter, EditorRequired] public string Message { get; set; } = string.Empty;
+
+    /// <summary>Localized label for the accepting action.</summary>
+    [Parameter, EditorRequired] public string ConfirmLabel { get; set; } = string.Empty;
+
+    /// <summary>Localized label for the safe action.</summary>
+    [Parameter, EditorRequired] public string CancelLabel { get; set; } = string.Empty;
+
+    /// <summary>Highlights the accepting action as destructive when true.</summary>
+    [Parameter] public bool Danger { get; set; }
+}

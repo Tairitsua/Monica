@@ -43,8 +43,7 @@
                     <time datetime="@_at.ToString("O")" title="@L["Design:SheetPinnedAt", Time.FormatTime(_at)]">@L["Design:SheetPinnedTime", Time.FormatTime(_at)]</time>
                     <span role="status">@L[HasNewCapture ? "Design:SheetNewCapture" : "Design:SheetCurrent"]</span>
                 </div>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
-                           aria-disabled="@(HasNewCapture ? "false" : "true")" OnClick="LoadLatest">@L["Design:SheetLoadLatest"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="LoadLatest" aria-disabled="@(HasNewCapture ? "false" : "true")"><MoIcon Icon="@MoIcons.Refresh" />@L["Design:SheetLoadLatest"]</button>
             </div>
             @if (_op is null && _run is null)
             {
@@ -100,7 +99,7 @@
                             <p>@(TimingAssessment.HasBaseline(completed)
                                 ? L["Design:SheetInvocationCompare", TimingAssessment.Ratio(age, completed.AverageDurationMs), completed.ExecutionCount.ToString("N0"), TimingAssessment.Milliseconds(completed.AverageDurationMs)]
                                 : L["Design:FlightBaseline", TimingAssessment.Milliseconds(completed.AverageDurationMs)])</p>
-                            <MudButton Href="@Url(invocation.OperationKey, null)" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChartTrend">@L["Design:SheetOpenBaseline"]</MudButton>
+                            <a href="@Url(invocation.OperationKey, null)" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.ChartTrend" />@L["Design:SheetOpenBaseline"]</a>
                         }
                         else { <p>@L["Design:FlightNoBaseline"]</p> }
                     </div>
@@ -112,11 +111,11 @@
                         @if (_run is not null)
                         {
                             <div><dt>@L["Details:InvocationId"]</dt><dd><div class="timing-copy-line"><code>@_run.InvocationId</code>
-                                <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:SheetCopyInvocation"]" OnClick="@(() => CopyAsync(_run.InvocationId.ToString("D")))" />
+                                <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(_run.InvocationId.ToString("D")))" aria-label="@L["Design:SheetCopyInvocation"]"><MoIcon Icon="@MoIcons.Copy" /></button>
                             </div></dd></div>
                         }
                         <div><dt>@L["Details:OperationKey"]</dt><dd class="timing-key-field"><code class="timing-exact-key">@MoIdentifier.Wrap(key)</code>
-                            <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyKey"]" OnClick="@(() => CopyAsync(key))" />
+                            <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(key))" aria-label="@L["Design:CopyKey"]"><MoIcon Icon="@MoIcons.Copy" /></button>
                         </dd></div>
                         <div><dt>@L["Design:KExecutionPoint"]</dt><dd><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(key)">@(identity?.Point ?? L["Design:Points:Direct"].Value)</code></dd></div>
                         @if (identity is { } pipeline)
@@ -156,7 +155,7 @@
                     {
                         var utc = timestamp.UtcDateTime.ToString("O");
                         <div><dt>@L[label]</dt><dd><time datetime="@utc">@Time.Format(timestamp)</time>
-                            <div class="timing-copy-line"><small>@utc</small><MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyTimestamp", utc]" OnClick="@(() => CopyAsync(utc))" /></div>
+                            <div class="timing-copy-line"><small>@utc</small><button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(utc))" aria-label="@L["Design:CopyTimestamp", utc]"><MoIcon Icon="@MoIcons.Copy" /></button></div>
                         </dd></div>
                     }
                 </dl></section>

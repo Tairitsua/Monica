@@ -1,0 +1,129 @@
+@using Monica.UI.Primitives
+@using Platform.Protocol.PublishedLanguages.DomainOrdering.Models
+@inject IStringLocalizer<OrderingUIResource> L
+
+<button type="button" class="open-review" disabled="@(Busy || !RendererInfo.IsInteractive)"
+        @onclick="Open">@L["Ordering:ReviewDrafts"]</button>
+
+@if (_selection is not null)
+{
+    <MoModal Context="drawer" FocusSelector="[role=combobox]" Dismissible="@(!Busy && _review is null)"
+             DismissRequested="Close">
+        <dialog @attributes="drawer.Dialog" closedby="none" class="drawer" aria-labelledby="review-title">
+            <header>
+                <h2 id="review-title">@L["Ordering:ReviewDrafts"]</h2>
+                <button type="button" @attributes="drawer.Close" disabled="@Busy">@L["Ordering:Close"]</button>
+            </header>
+            <p>@L["Ordering:FindDraft"]</p>
+            <MoCombobox T="OrderDto" State="_selection" Context="picker" CommitRequested="Review">
+                <div @attributes="picker.Root">
+                    <div class="search">
+                        <label>
+                            @L["Ordering:OrderOrCustomer"]
+                            <input @attributes="picker.Input" autocomplete="off" disabled="@Busy" />
+                        </label>
+                        <button type="button" disabled="@Busy" tabindex="-1" @attributes="picker.Toggle"
+                                aria-label="@L["Ordering:ShowDrafts"]">⌄</button>
+                    </div>
+                    <div @attributes="picker.List" popover="manual" aria-label="@L["Ordering:ReviewDrafts"]">
+                        @foreach (var item in picker.Options)
+                        {
+                            <div @key="item.Choice.Key" @attributes="item.Attributes">
+                                <span>@item.Choice.Label</span>
+                                <strong>@item.Choice.Value.Total.ToString("N2")</strong>
+                            </div>
+                        }
+                        <p hidden @attributes="picker.Empty">@L["Ordering:NoMatch"]</p>
+                    </div>
+                    <div hidden @attributes="picker.Unconfirmed" role="alert">
+                        <p>@L["Ordering:ReviewSelection"]</p>
+                        <button type="button" @attributes="picker.Review">@L["Ordering:CheckSelection"]</button>
+                    </div>
+                    @if (_selection.Key is not null && _selection.Current is null)
+                    {
+                        <p role="status">@L["Ordering:Unavailable"]</p>
+                    }
+                    <footer>
+                        <button type="button" disabled="@Busy" @onclick="RefreshRequested">@L["Ordering:Refresh"]</button>
+                        <button type="button" class="primary" disabled="@Busy" @attributes="picker.Commit">@L["Ordering:Review"]</button>
+                    </footer>
+                </div>
+            </MoCombobox>
+            <p role="status">@(Busy ? L["Ordering:Loading"] : L["Ordering:DraftCount", _selection.Choices.Count])</p>
+            @if (_review is { } order)
+            {
+                <MoModal Context="confirmation" FocusSelector=".cancel" Dismissible="@(!Busy && !_approving)"
+                         DismissRequested="CancelReview">
+                    <dialog @attributes="confirmation.Dialog" closedby="none" class="confirmation" aria-labelledby="confirm-title">
+                        <h2 id="confirm-title">@L["Ordering:ConfirmApproval"]</h2>
+                        <dl>
+                            <dt>@L["Ordering:Number"]</dt><dd>@order.OrderNumber</dd>
+                            <dt>@L["Ordering:Customer"]</dt><dd>@order.CustomerName</dd>
+                            <dt>@L["Ordering:Total"]</dt><dd>@order.Total.ToString("N2")</dd>
+                        </dl>
+                        <footer>
+                            <button class="cancel" type="button" @attributes="confirmation.Close" disabled="@_approving">@L["Ordering:Back"]</button>
+                            <button class="primary" type="button" disabled="@(Busy || _approving)"
+                                    @onclick="() => ApproveAsync(order)">@L["Ordering:Approve"]</button>
+                        </footer>
+                    </dialog>
+                </MoModal>
+            }
+        </dialog>
+    </MoModal>
+}
+
+@code {
+    /// <summary>Current authorized query snapshot. Replace the list when refreshing the catalog.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OrderDto> Orders { get; set; } = [];
+    /// <summary>Blocks interaction while the page owns a read or write.</summary>
+    [Parameter] public bool Busy { get; set; }
+    /// <summary>Requests a new query snapshot from the page.</summary>
+    [Parameter, EditorRequired] public EventCallback RefreshRequested { get; set; }
+    /// <summary>Runs the page's normal approval operation for the explicitly confirmed order.</summary>
+    [Parameter, EditorRequired] public EventCallback<Guid> ApproveRequested { get; set; }
+
+    private IReadOnlyList<OrderDto>? _snapshot;
+    private MoSelection<OrderDto>? _selection;
+    private OrderDto? _review;
+    private bool _approving;
+
+    protected override void OnParametersSet()
+    {
+        if (_selection is null || ReferenceEquals(Orders, _snapshot)) return;
+        _selection.ReplaceChoices(Drafts());
+        if (!_approving && _review != _selection.Current?.Value) _review = null;
+    }
+
+    private MoChoice<OrderDto>[] Drafts()
+    {
+        _snapshot = Orders;
+        return [.. Orders.Where(order => order.Status == OrderStatus.Draft)
+            .Select(order => new MoChoice<OrderDto>(order.Id.ToString("N"), $"{order.OrderNumber} · {order.CustomerName}", order))];
+    }
+
+    private void Open() => _selection ??= new(Drafts());
+    private void Close()
+    {
+        _selection = null;
+        _snapshot = null;
+    }
+    private void CancelReview() => _review = null;
+    private void Review(MoChoice<OrderDto> choice)
+    {
+        if (!Busy && _selection?.Current == choice) _review = choice.Value;
+    }
+
+    private async Task ApproveAsync(OrderDto order)
+    {
+        if (Busy || _approving || order != _review || order != _selection?.Current?.Value) return;
+        _approving = true;
+        try { await ApproveRequested.InvokeAsync(order.Id); }
+        finally
+        {
+            _approving = false;
+            _review = null;
+            Close();
+        }
+    }
+}

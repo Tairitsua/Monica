@@ -1,0 +1,19 @@
+@using Monica.UI.Primitives
+
+<MoPopover Context="info">
+    <span @attributes="info.Root" class="scheduler-info">
+        <button @attributes="info.Trigger" type="button" class="mo-icon-button" data-size="small"
+                title="@Text" aria-label="@(Label ?? Text)" aria-description="@(Label is null ? null : Text)">
+            <MoIcon Icon="@MoIcons.Info" Size="1rem" />
+        </button>
+        <span @attributes="info.Popup" popover="manual" class="scheduler-info__text">@Text</span>
+    </span>
+</MoPopover>
+
+@code {
+    /// <summary>Localized information shown on demand and on hover.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>Optional short name for the trigger. The default is the full explanation.</summary>
+    [Parameter] public string? Label { get; set; }
+}

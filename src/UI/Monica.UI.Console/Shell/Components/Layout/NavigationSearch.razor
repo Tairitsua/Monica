@@ -1,0 +1,34 @@
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.UI.Localization
+@using Monica.UI.Shell.Support
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoDialogs Dialogs
+@inject NavigationManager Navigation
+@inject IOptions<ModuleShellUIOption> Options
+@inject IStringLocalizer<NavigationSearchResource> L
+@implements IAsyncDisposable
+
+<button type="button" class="navigation-search-trigger" data-mo-search aria-keyshortcuts="Control+K Meta+K" @onclick="RequestSearchAsync"
+        aria-label="@L["Search:Action"]" title="@L["Search:Action"]">
+    <MoIcon Icon="@MoIcons.Search" Size="16px" />
+    <span>@L["Search:Action"]</span>
+    <kbd>Ctrl K</kbd>
+</button>
+
+@code {
+    private NavigationSearchSession _session = null!;
+
+    protected override void OnInitialized()
+    {
+        _session = new NavigationSearchSession(
+            () => Dialogs.Open<NavigationSearchDialog>(L["Search:Title"]),
+            action => InvokeAsync(action),
+            entry => Navigation.NavigateTo(entry.Item.Href));
+    }
+
+    private Task RequestSearchAsync() => _session.RequestAsync(Options.Value.NavBarSearchAction);
+
+    /// <summary>Stop accepting searches and drain the current dialog or host callback.</summary>
+    public ValueTask DisposeAsync() => _session.DisposeAsync();
+}

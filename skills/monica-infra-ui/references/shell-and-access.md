@@ -4,7 +4,7 @@ The default Shell is optional. For foundation-only or business-application compo
 
 ## Register the shell and feature UI modules
 
-Use `Monica.UI` for the foundation and Shell; the example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
+Use `Monica.UI.Console` for the Console and optional Shell. The example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
 
 ```csharp
 using Monica.Core.Modularity.Extensions;
@@ -29,16 +29,19 @@ app.MapMonica();
 app.Run();
 ```
 
-- Many feature UI modules declare their own shell dependency; call `AddUIShell(...)` explicitly when setting host-wide options. Always register the underlying capability module alongside its UI module.
-- `ModuleShellUIOption.AppName`, `AppId`, and `AppVersion` override the host identity shown in the shell.
+- UI workbenches request `ModuleUIConsole`. This enables the Console document, the shared page catalog, themes, dialogs and Clock. A workbench can run alone with a body-only layout. Call `AddUIShell(...)` once to add navigation and the home resolver. Keep each capability’s own registration prerequisites.
+- `ModuleShellUIOption.AppName`, `AppId`, and `AppVersion` override the brand shown in the Shell. Workbench identity and exports use the application configured through `ConfigureApplication`.
 - `DefaultNavigationLayout` defaults to `ShellNavigationLayout.Sidebar` (`Topbar` is the alternative; `MaxVisibleCategories` defaults to `10`). Browser preferences saved under `mo:shell:preferences` override host defaults after interactive render.
 - `EnableNavBarSearch` defaults to `true` (Ctrl/Cmd+K registered-page palette). Set `false` to disable, or configure `NavBarSearchAction` to substitute a host-owned callback. Search is a navigation aid, never an authorization gate.
+- Assign `UserProfileAction`, `UserSettingsAction`, `UserLogoutAction` or `NavBarNotificationsAction` to expose each corresponding command. With no account commands, the Shell omits the account menu. Its label uses the authenticated name or a localized account label. The host owns each command and checks access when handling it.
+
+Desktop category panels are non-modal. Escape returns to the rail, and moving focus outside closes the panel. The mobile drawer uses a native modal and returns focus to its trigger. Topbar hover previews preserve keyboard focus. Click or press ArrowDown to focus a destination, then Escape to return. A destination remains a native link, including when it already represents the current page.
 
 ## Runtime focus mode and home destination
 
-Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page; dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. `AddUIHost()` alone retains its body layout.
+Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page. Read `[CascadingParameter] ShellState? Shell` and only show focus controls when present. Mark a page-owned exit button with `data-mo-toggle-focus` and `aria-keyshortcuts="Alt+Shift+F"`. The document forwards the shortcut to the active button, skipping composition, repeats and open modals. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when the exit retires. Use the optional `PagePresentation.ResolveHomeAsync` for a home link. `AddUIHost()` alone retains its body layout.
 
-`AddUIShell()` needs only `Monica.UI`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
+`AddUIShell()` needs only `Monica.UI.Console`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
 `ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized concrete registered page in ascending `PageDefinition.HomePriority` order, then an active GET `/` endpoint. Supply `homePriority` through `RegisterPage` or `RegisterLocalizedPage`; `null` opts out and parameterized routes are skipped. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
 
@@ -50,7 +53,13 @@ Use independent grants for each surface. For example, `Utilities.TextTransform` 
 
 Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
 
-`PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation, home selection and recovery links check the same combined set as direct navigation. Use separate route components for sections with independent grants. See $monica-infra-hosting (`references/host-composition.md`) for the Module System catalog example.
+`PageRouteView` checks admission before instantiating a page or publishing route data. Disabled components yield NotFound. The following rules apply with or without a Shell.
+
+- HTTP entry uses ASP.NET Core middleware. The interactive router combines inherited `[Authorize]`, `[RequirePermission]` and native requirement attributes against the live circuit principal. An unannotated route uses the host fallback policy. `[AllowAnonymous]` skips this policy layer. HTTP authentication schemes cannot be selected inside an existing circuit, so scheme-specific policies deny interactive entry.
+- A matched page provides [Blazor `RouteData`](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/?view=aspnetcore-10.0#resource-authorization) to the policy. A navigation or recovery check has no matched route resource. Design policies to handle these contexts and the HTTP resource explicitly. Keep operation authorization on the server.
+- Every distinct catalog permission on a component's aliases still applies, even with `[AllowAnonymous]`. Use separate components for independent grants. Navigation, home selection and recovery links also check access. See `$monica-infra-hosting` (`references/host-composition.md`) for the Module System catalog example.
+
+A denied interactive visit shows a sign-in prompt for an unauthenticated caller or an access error for a forbidden operation. Development can also show missing configuration for catalog permissions. Debug mode never grants access.
 
 Import `Monica.UI.Authorization` for conditional content in an interactive component.
 
@@ -66,12 +75,12 @@ The default child fragment also renders on success. The component reevaluates wh
 
 ## Contribute module navigation and routes
 
-UI modules register categories and pages during `Describe(ModuleDescriptor module)` via `ModuleShellUIOption.ConfigureNavigation(...)` (`RegisterPage` / `RegisterLocalizedPage` / `RegisterCategory` / `RegisterLocalizedCategory`):
+UI modules register categories and pages during `Describe(ModuleDescriptor module)` via `ModuleUIConsoleOption.ConfigureNavigation(...)` (`RegisterPage` / `RegisterLocalizedPage` / `RegisterCategory` / `RegisterLocalizedCategory`):
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
     static options => options.AddResource<ExampleResource>());
-module.Require<ModuleShellUI, ModuleShellUIOption>(static options =>
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
     options.ConfigureNavigation(static registry =>
     {
         var diagnostics = registry.RegisterLocalizedCategory<ExampleResource>(

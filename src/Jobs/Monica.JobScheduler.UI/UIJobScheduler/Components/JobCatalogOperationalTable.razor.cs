@@ -11,7 +11,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Components;
 
@@ -33,10 +33,10 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private IJSRuntime JsRuntime { get; set; } = null!;
 
     [Inject]
-    private ISnackbar Snackbar { get; set; } = null!;
+    private MoNotifications Notifications { get; set; } = null!;
 
     [Inject]
-    private IDialogService DialogService { get; set; } = null!;
+    private MoDialogs Dialogs { get; set; } = null!;
 
     [Inject] private NavigationManager Navigation { get; set; } = null!;
 
@@ -47,7 +47,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     /// Gets the server query used by the native table.
     /// </summary>
     [Parameter, EditorRequired]
-    public Func<TableState, CancellationToken, Task<TableData<JobOperationalSummary>>> ServerData { get; set; } = null!;
+    public Func<SchedulerPage, CancellationToken, Task<QueryResult<JobOperationalSummary>>> ServerData { get; set; } = null!;
 
     /// <summary>
     /// Gets the owner-scoped recurring job identities selected on the visible page.
@@ -129,9 +129,8 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private string CatalogStanding(JobOperationalSummary row) => StandingResolver?.Invoke(row) ?? (!row.Definition.IsPresent ? "absent" : row.Definition.IsDisabled ? "paused" : row.LatestExecution?.State == JobExecutionState.Failed ? "attention" : row.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy");
     private static string StandingTone(string standing) => standing switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
     private readonly SchedulerOperationLifetime _operations = new();
-    private IReadOnlyList<JobOperationalSummary> _visibleSummaries = [];
+    private SchedulerPaging<JobOperationalSummary> _paging = null!;
     private ExecutionDialogSession? _dialogs;
-    private MudTable<JobOperationalSummary>? _table;
     private int _disposed;
 
     private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
@@ -143,7 +142,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     {
         get
         {
-            var recurring = _visibleSummaries.Where(CanEdit).ToArray();
+            var recurring = _paging.Rows.Where(CanEdit).ToArray();
             return recurring.Length > 0
                    && recurring.All(summary => SelectedJobIds.Contains(summary.Definition.Id));
         }
@@ -151,62 +150,40 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     protected override void OnInitialized()
     {
+        _paging = new(_operations, PageSize, (page, token) => ServerData(page, token));
         _dialogs = new ExecutionDialogSession(
-            instanceId => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, instanceId),
+            instanceId => ExecutionDetailDialogLauncher.Open(Dialogs, L, instanceId),
             ReloadAsync);
     }
 
-    /// <summary>
-    /// Reloads the current native table page.
-    /// </summary>
-    public Task ReloadAsync() =>
-        _table is null || IsDisposed ? Task.CompletedTask : _table.ReloadServerData();
+    /// <inheritdoc />
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? ReloadAsync() : Task.CompletedTask;
 
-    /// <summary>
-    /// Reloads from the first native table page after a filter changes.
-    /// </summary>
-    public Task ReloadFromFirstPageAsync()
+    /// <summary>Reloads the current page and observes the actual server operation.</summary>
+    public Task ReloadAsync() => NavigateAsync(_paging.Current);
+
+    /// <summary>Reloads the first page after a filter change, keeping the selected page size.</summary>
+    public Task ReloadFromFirstPageAsync() => NavigateAsync(new(1, _paging.Current.Size));
+
+    private async Task NavigateAsync(SchedulerPage page)
     {
-        var table = _table;
-        if (table is null || IsDisposed)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (table.CurrentPage != 0)
-        {
-            table.NavigateTo(0);
-            return Task.CompletedTask;
-        }
-
-        return table.ReloadServerData();
-    }
-
-    private async Task<TableData<JobOperationalSummary>> LoadServerDataAsync(
-        TableState tableState,
-        CancellationToken cancellationToken)
-    {
-        return await _operations.RunAsync(async lifetimeToken =>
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, cancellationToken);
-            var tableData = await ServerData(tableState, linked.Token);
-            linked.Token.ThrowIfCancellationRequested();
-            if (_operations.TryApply(() =>
-            {
-                _visibleSummaries = tableData.Items?.ToArray() ?? [];
-            }))
-            {
-                await InvokeAsync(() => { if (!IsDisposed) StateHasChanged(); });
-            }
-            return tableData;
-        });
+        if (_operations.IsRetired) return;
+        var load = _paging.LoadAsync(page);
+        if (!load.IsCompleted) StateHasChanged();
+        await load;
+        if (_operations.IsRetired) return;
+        StateHasChanged();
     }
 
     private string GetCronDescription(JobOperationalSummary summary) =>
         CronDescriptionFormatter.DescribeOrNull(summary.Definition.EffectiveConfiguration.Schedule!.CronExpression, L)
         ?? L["Catalog:Cron:Unavailable"];
 
-    private Task OpenLatestExecutionAsync(string instanceId) => IsDisposed ? Task.CompletedTask
+    private Task DispatchAsync<T>(long revision, EventCallback<T> callback, T value) =>
+        !IsMutating && _paging.IsCurrent(revision) ? callback.InvokeAsync(value) : Task.CompletedTask;
+
+    private Task OpenLatestExecutionAsync(long revision, string instanceId) => !_paging.IsCurrent(revision) ? Task.CompletedTask
         : ExecutionSelected.HasDelegate ? ExecutionSelected.InvokeAsync(instanceId)
         : _dialogs is null ? Task.CompletedTask : _dialogs.OpenAsync(instanceId);
 
@@ -237,9 +214,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         }
 
         if (IsDisposed) return;
-        Snackbar.Add(
+        Notifications.Publish(
             copied ? L["Catalog:Actions:CopiedKey"] : L["Catalog:Actions:CopyKeyFailed"],
-            copied ? Severity.Success : Severity.Warning);
+            copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
     }
 
     private string GetNextRunStatusLabel(JobOperationalSummary summary) => summary.RecurringScheduleStatus switch
@@ -337,7 +314,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         : summary.RunningExecutionCount > 0 ? L["ExecutionStates:Running"] : GetLifecycleLabel(summary);
 
     private string GetDetailHref(JobOperationalSummary summary) =>
-        JobSchedulerUiUrls.JobDefinition(summary.Definition.Id, Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery);
+        JobSchedulerUiUrls.JobDefinition(summary.Definition.Id, Navigation);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()

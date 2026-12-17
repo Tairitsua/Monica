@@ -1,13 +1,4 @@
-.embedding-model-selector-wrapper { min-width: 0; display: flex; flex-direction: column; gap: 8px; color: var(--mud-palette-text-primary); }
-.embedding-model-selector-wrapper ::deep .model-select { min-width: 0; }
-.embedding-model-selector-wrapper ::deep .mud-input { font-family: var(--mud-typography-default-family,var(--mo-font-family-body)); font-size: 14px; }
-.model-option { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding: 3px 0; white-space: normal; overflow-wrap: anywhere; color: inherit; }
-.model-name { font-size: 14px; line-height: 1.45; font-weight: 500; }
-.model-provider, .model-dimensions { font-size: 12px; line-height: 1.5; font-weight: 400; }
-.model-description { font-size: 13px; line-height: 1.5; }
-.embedding-model-selector-wrapper ::deep .mud-input .model-option { display: flex; align-items: center; gap: 8px; padding: 0; overflow: hidden; white-space: nowrap; }
-.embedding-model-selector-wrapper ::deep .mud-input .model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-.embedding-model-selector-wrapper ::deep .mud-input .model-provider { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.embedding-model-selector-wrapper ::deep .mud-input .model-dimensions, .embedding-model-selector-wrapper ::deep .mud-input .model-description { display: none; }
-.model-info, .model-empty, .model-unavailable { margin: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; color: var(--mud-palette-text-primary); }
+.embedding-model-selector-wrapper { min-width: 0; display: flex; flex-direction: column; gap: 8px; color: var(--mo-color-text); }
+.model-info, .model-empty, .model-unavailable { margin: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; color: var(--mo-color-text); }
 .model-info span { display: block; margin-top: 4px; }
+.model-select { min-width: 0; font-size: 14px; }

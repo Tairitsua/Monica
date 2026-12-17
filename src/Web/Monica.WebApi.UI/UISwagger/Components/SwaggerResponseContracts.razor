@@ -44,9 +44,9 @@
                     @if (response.Content.Length > 1)
                     {
                         <div class="sw-media-select sw-media-select--inline">
-                            <MudSelect T="string" Value="@media.ContentType" ValueChanged="@((string value) => Tabs.ResponseMedia = value)" Variant="Variant.Outlined" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
-                                @foreach (var type in response.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
-                            </MudSelect>
+                            <select class="mo-input mo-select-compact" aria-label="@L["Request:ContentType"]" @bind:get="@media.ContentType" @bind:set="@(value => Tabs.ResponseMedia = value ?? string.Empty)">
+                                @foreach (var type in response.Content) { <option value="@type.ContentType">@type.ContentType</option> }
+                            </select>
                         </div>
                     }
                     else

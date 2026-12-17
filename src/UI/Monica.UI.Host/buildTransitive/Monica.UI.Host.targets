@@ -1,0 +1,32 @@
+<Project>
+  <!-- Preserve the SDK's bundle identity even if PackageId differs from AssemblyName. -->
+  <Target Name="MonicaCollectDocumentStyles" BeforeTargets="GetAssemblyAttributes"
+          DependsOnTargets="ResolveScopedCssInputs"
+          Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true' and '$(DisableScopedCssBundling)' != 'true'">
+    <PropertyGroup>
+      <_MonicaAssetBase>$(StaticWebAssetBasePath)</_MonicaAssetBase>
+      <_MonicaAssetBase Condition="'$(_MonicaAssetBase)' == ''">_content/$(PackageId)</_MonicaAssetBase>
+    </PropertyGroup>
+    <ItemGroup Condition="'@(ScopedCssInput)' != ''">
+      <AssemblyMetadata Include="Monica.UI.ScopedCss" Condition="'$(UsingMicrosoftNETSdkWeb)' != 'true'"
+                        Value="$(_MonicaAssetBase)/$(PackageId).bundle.scp.css" />
+      <AssemblyMetadata Include="Monica.UI.EntryBundle" Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'"
+                        Value="$(PackageId).bundle.scp.css" />
+      <AssemblyMetadata Include="Monica.UI.EntryCss" Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'"
+                        Value="@(ScopedCssInput, ', ')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The SDK's application bundle imports every referenced library, even when its pages are
+       disabled. Expose the Web project's own bundle to the running host as well as consumers. -->
+  <Target Name="MonicaExposeEntryStyles" AfterTargets="ResolveScopedCssAssets"
+          Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true' and '$(DisableScopedCssBundling)' != 'true'">
+    <ItemGroup>
+      <StaticWebAsset Condition="'%(StaticWebAsset.SourceId)' == '$(PackageId)' and
+                                 '%(StaticWebAsset.AssetTraitName)' == 'ScopedCss' and
+                                 '%(StaticWebAsset.AssetTraitValue)' == 'ProjectBundle'">
+        <AssetMode>All</AssetMode>
+      </StaticWebAsset>
+    </ItemGroup>
+  </Target>
+</Project>

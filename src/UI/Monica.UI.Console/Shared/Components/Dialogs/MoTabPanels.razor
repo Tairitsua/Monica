@@ -1,0 +1,79 @@
+@using Monica.UI.Primitives
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+@{
+    var current = CurrentTab();
+}
+<div class="mo-tabs @Class">
+    <div class="mo-tabs-header">
+        <div @attributes="TabList" class="mo-tab-list" aria-label="@Label">
+            @for (var i = 0; i < Tabs.Count; i++)
+            {
+                var tab = Tabs[i];
+                var selected = tab == current;
+                var target = new MoTabTarget(i, tab.PanelKey, tab.Label);
+                <button @key="tab.PanelKey" type="button" id="@(_id)-@(i)" role="tab" class="mo-tab"
+                        aria-selected="@(selected ? "true" : "false")" aria-controls="@(_id)-@(i)-panel"
+                        aria-label="@(tab.LabelContent is null ? null : tab.Label)" disabled="@tab.Disabled"
+                        tabindex="@(selected ? 0 : -1)" @onclick="() => ActivateAsync(target)">
+                    @if (tab.LabelContent is not null) { @tab.LabelContent }
+                    else
+                    {
+                        <MoIcon Icon="@tab.Icon" Size="16px" />
+                        <span>@tab.Label</span>
+                    }
+                    @if (tab.Count is { } count) { <span class="mo-tab-count">@count</span> }
+                </button>
+            }
+        </div>
+        @if (Accessory is not null) { <div class="mo-tabs-accessory">@Accessory</div> }
+    </div>
+    <div class="mo-tabs-panels">
+        @for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            <div @key="tab.PanelKey" id="@(_id)-@(i)-panel" role="tabpanel" class="mo-tab-panel"
+                 hidden="@(tab != current)" aria-labelledby="@(_id)-@(i)" tabindex="0">
+                @if (KeepAlive || tab == current) { @tab.ChildContent }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Browser behavior bindings for the tablist.</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, object> TabList { get; set; } = null!;
+
+    /// <summary>Current render's ordered declarations, supplied by MoTabs.</summary>
+    [Parameter, EditorRequired] public List<MoTab> Tabs { get; set; } = null!;
+    /// <inheritdoc cref="MoTabs.Class" />
+    [Parameter] public string? Class { get; set; }
+    /// <inheritdoc cref="MoTabs.Label" />
+    [Parameter] public string? Label { get; set; }
+    /// <inheritdoc cref="MoTabs.Accessory" />
+    [Parameter] public RenderFragment? Accessory { get; set; }
+    /// <inheritdoc cref="MoTabs.ActiveIndex" />
+    [Parameter] public int ActiveIndex { get; set; }
+    /// <inheritdoc cref="MoTabs.ActiveIndexChanged" />
+    [Parameter] public EventCallback<int> ActiveIndexChanged { get; set; }
+    /// <inheritdoc cref="MoTabs.KeepAlive" />
+    [Parameter] public bool KeepAlive { get; set; }
+
+    private readonly string _id = $"mo-tab-{Guid.NewGuid():N}";
+
+    private MoTab? CurrentTab() =>
+        Tabs.ElementAtOrDefault(ActiveIndex) is { Disabled: false } selected ? selected : Tabs.FirstOrDefault(tab => !tab.Disabled);
+
+    private Task ActivateAsync(MoTabTarget target)
+    {
+        // Declarations are recreated every render, including while a browser event is in flight.
+        for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            if (target.Matches(i, tab.PanelKey, tab.Label, tab.Disabled))
+                return i == ActiveIndex ? Task.CompletedTask : ActiveIndexChanged.InvokeAsync(i);
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Markdown;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
 using Monica.AI.UI.Shared.Support;
@@ -8,7 +10,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -47,8 +48,12 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
         module.Require<ModuleRAG>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
-        module.Require<ModuleUI>();
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>
                 registry.RegisterLocalizedPage<KnowledgeBaseManagePage, AIResource>(

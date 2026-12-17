@@ -1,0 +1,15 @@
+@using Monica.UI.Shell.Models
+
+<mo-context-navigation-tree class="context-navigation-tree">
+    <nav class="sidebar-tree" aria-label="@Group.DisplayName">
+        <NavigationTree Group="@Group" ActiveItem="@ActiveItem" />
+    </nav>
+</mo-context-navigation-tree>
+
+@code {
+    /// <summary>The authorized category rendered when its temporary contextual panel opens.</summary>
+    [Parameter, EditorRequired] public NavigationGroup Group { get; set; } = default!;
+
+    /// <summary>The active destination used to select a leaf and expand its ancestors.</summary>
+    [Parameter] public NavigationItem? ActiveItem { get; set; }
+}

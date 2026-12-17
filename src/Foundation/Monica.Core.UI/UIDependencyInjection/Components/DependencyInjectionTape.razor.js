@@ -1,3 +1,5 @@
+import { onDetach } from "../../../Monica.UI.Primitives/element-lifetime.js";
+
 const tapes = new WeakMap();
 const evidenceOpeners = new WeakMap();
 
@@ -17,19 +19,8 @@ export function restoreEvidenceOpener(root) {
             opener.focus({ preventScroll: true });
         }
     };
-    const sheet = document.querySelector(".mo-side-sheet .di-sheet-title")?.closest(".mo-side-sheet");
-    if (!sheet) {
-        requestAnimationFrame(restore);
-        return;
-    }
-    const observer = new MutationObserver(() => {
-        if (!sheet.isConnected || !root.isConnected) {
-            observer.disconnect();
-            requestAnimationFrame(restore);
-        }
-    });
-    observer.observe(sheet.parentElement.closest(".mud-dialog-container")?.parentElement ?? document.body, { childList: true, subtree: true });
-    setTimeout(() => observer.disconnect(), 1500);
+    // The inline sheet has left the render tree. Let native dialog restoration run first.
+    requestAnimationFrame(restore);
 }
 
 export async function focusEvidenceHeading(heading) {
@@ -103,6 +94,8 @@ export function bindTape(root, dotnet) {
         track
     });
 
+    onDetach(root, () => unbindTape(root));
+
     function scheduleAxis() {
         if (!axisFrame) axisFrame = requestAnimationFrame(drawAxis);
     }
@@ -159,7 +152,9 @@ export function bindTape(root, dotnet) {
         const key = [hover, from, to].join(":");
         if (controller.signal.aborted || (!open && key === last)) return;
         last = key;
-        dotnet.invokeMethodAsync("ReadPointer", hover, from, to, open).catch(() => unbindTape(root));
+        dotnet.invokeMethodAsync("ReadPointer", hover, from, to, open).catch(error => {
+            if (!controller.signal.aborted && root.isConnected) console.error(error);
+        });
     };
 
     const position = (event, hit) => {
@@ -241,7 +236,7 @@ export function revealTapeFinding(root, implementation, moveFocus) {
     }
 }
 
-export function unbindTape(root) {
+function unbindTape(root) {
     tapes.get(root)?.dispose();
     tapes.delete(root);
 }

@@ -5,13 +5,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.UI.Shell.State;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.Support;
 using Monica.WebApi.UI.Localization;
 using Monica.WebApi.UI.UISwagger.Components;
 using Monica.WebApi.UI.UISwagger.Models;
 using Monica.WebApi.UI.UISwagger.Services;
 using Monica.WebApi.UI.UISwagger.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.WebApi.UI.Pages;
 
@@ -21,12 +22,13 @@ public partial class UISwaggerPage
     [Inject] private IStringLocalizer<SwaggerUiResource> L { get; set; } = null!;
     [Inject] public SwaggerWorkbenchSession Session { get; set; } = null!;
     [Inject] public SwaggerCrossDocumentIndex Index { get; set; } = null!;
-    [Inject] public ShellState Shell { get; set; } = null!;
-    [Inject] private ShellHomeResolver HomeResolver { get; set; } = null!;
+    /// <summary>The optional navigation shell. Without it the workspace owns all toolbar actions.</summary>
+    [CascadingParameter] public ShellState? Shell { get; set; }
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
     [Inject] public NavigationManager Navigation { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
-    [Inject] private IOptions<ModuleShellUIOption> ShellOptions { get; set; } = null!;
+    [Inject] private UIBrowserLifetime Browser { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     [Parameter] public string? DocumentName { get; set; }
@@ -38,13 +40,12 @@ public partial class UISwaggerPage
     private IDisposable? _exitOwner;
     private SwaggerHttpInteropSession? _http;
     private DotNetObjectReference<UISwaggerPage>? _callback;
-    private IDialogReference? _quickSearchDialog;
+    private MoDialogSession? _quickSearchDialog;
     private ElementReference _root;
     private bool _disposed, _authOpen, _authBatchMode, _jsonOpen, _focusSearch, _focusRailToggle;
     private string? _authDocument;
     private SwaggerDocumentModel? _jsonDocument;
     private SwaggerSchemaInspectorSheet? _schemaSheet;
-    private Task? _interopInitialization;
     private Task? _retirement;
     private long _routeVersion;
     private readonly Dictionary<(string, string), string> _running = [];
@@ -62,10 +63,10 @@ public partial class UISwaggerPage
 
     protected override void OnInitialized()
     {
-        _exitOwner = Shell.RegisterFocusModeExitOwner();
+        _exitOwner = Shell?.RegisterFocusModeExitOwner();
         if (!RendererInfo.IsInteractive) return;
         Index.Changed += ExternalChanged;
-        Shell.OnChanged += ExternalChanged;
+        if (Shell is not null) Shell.OnChanged += ExternalChanged;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -92,7 +93,9 @@ public partial class UISwaggerPage
         try
         {
             var token = _lifetime.Token;
-            HomeHref = SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await HomeResolver.ResolveHrefAsync("/swagger", token));
+            HomeHref = Presentation?.ResolveHomeAsync is { } resolveHome
+                ? SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await resolveHome("/swagger", token))
+                : null;
             if (_disposed || routeVersion != _routeVersion || name is null) return;
 
             // Prime the selected document during prerender. Let the circuit connect before
@@ -124,10 +127,9 @@ public partial class UISwaggerPage
         if (firstRender && !_disposed)
         {
             var asset = Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"];
-            _http = new SwaggerHttpInteropSession(JS, $"./{asset}");
+            _http = new SwaggerHttpInteropSession(JS, $"./{asset}", Browser.Closed);
             _callback = DotNetObjectReference.Create(this);
-            _interopInitialization = InitializeInteropAsync();
-            await _interopInitialization;
+            await InitializeInteropAsync();
         }
         if (_disposed || _http is null) return;
         if (_focusSearch)
@@ -146,7 +148,7 @@ public partial class UISwaggerPage
     {
         try
         {
-            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input", ShellOptions.Value.EnableNavBarSearch);
+            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input");
             if (Configuration.PersistAuthorization)
             {
                 foreach (var name in Index.DocumentNames)
@@ -166,6 +168,7 @@ public partial class UISwaggerPage
         }
         catch (JSDisconnectedException) { }
         catch (ObjectDisposedException) when (_disposed) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     public void Changed()
@@ -230,18 +233,23 @@ public partial class UISwaggerPage
         await PersistDocumentCredentialsAsync(document);
     }
 
-    public async Task SaveCredentialsBatchAsync(IReadOnlyCollection<string> documents, IReadOnlyDictionary<string, SwaggerAuthCredential?> updates)
+    /// <summary>Applies every scheme to the specified documents before writing the session snapshots.</summary>
+    public Task SaveCredentialsBatchAsync(IReadOnlyCollection<string> documents, IReadOnlyDictionary<string, SwaggerAuthCredential?> updates)
     {
         foreach (var (scheme, credential) in updates)
             Session.SetCredentialsBatch(documents, scheme, credential);
-        Changed();
-        foreach (var document in documents)
-            await PersistDocumentCredentialsAsync(document);
+        return PersistCredentialChangesAsync(documents);
     }
 
-    public async Task ClearCredentialsBatchAsync(IReadOnlyCollection<string> documents)
+    /// <summary>Clears the specified documents and persists the resulting session snapshots when enabled.</summary>
+    public Task ClearCredentialsBatchAsync(IReadOnlyCollection<string> documents)
     {
         Session.ClearCredentials(documents);
+        return PersistCredentialChangesAsync(documents);
+    }
+
+    internal async Task PersistCredentialChangesAsync(IReadOnlyCollection<string> documents)
+    {
         Changed();
         foreach (var document in documents)
             await PersistDocumentCredentialsAsync(document);
@@ -257,25 +265,17 @@ public partial class UISwaggerPage
             await _http.InvokeVoidAsync("setSessionAuth", StorageKey(document), JsonSerializer.Serialize(values));
     }
 
-    [JSInvokable]
+    /// <summary>Opens one workbench palette and applies its accepted selection after cleanup.</summary>
     public async Task OpenQuickSearchAsync()
     {
         if (_disposed || _quickSearchDialog is not null) return;
-        IDialogReference? reference = null;
+        var reference = Dialogs.Open<SwaggerQuickSearchDialog>(L["Top:QuickSearch"]);
+        _quickSearchDialog = reference;
         try
         {
-            reference = await DialogService.ShowAsync<SwaggerQuickSearchDialog>(L["Top:QuickSearch"], new DialogOptions
-            {
-                NoHeader = true,
-                CloseOnEscapeKey = true,
-                Position = DialogPosition.Center,
-                MaxWidth = MaxWidth.False,
-                FullWidth = false,
-                BackgroundClass = "mo-shell-dialog-backdrop"
-            });
-            _quickSearchDialog = reference;
-            var result = await reference.Result;
-            if (!_disposed && result is { Canceled: false, Data: SwaggerQuickSearchSelection selection })
+            var result = await reference.Completion;
+            await reference.Retirement;
+            if (!_disposed && result is { Accepted: true, Value: SwaggerQuickSearchSelection selection })
             {
                 if (selection.Kind == SwaggerQuickSearchKind.Api) ShowOperation(selection.Document, selection.Key);
                 else if (selection.Kind == SwaggerQuickSearchKind.Schema) ShowSchema(selection.Document, selection.Key);
@@ -406,15 +406,21 @@ public partial class UISwaggerPage
     {
         _disposed = true;
         Index.Changed -= ExternalChanged;
-        Shell.OnChanged -= ExternalChanged;
+        if (Shell is not null) Shell.OnChanged -= ExternalChanged;
         _exitOwner?.Dispose();
         _lifetime.Cancel();
-        if (_quickSearchDialog is { } dialog && !dialog.Result.IsCompleted)
-            dialog.Dismiss(DialogResult.Cancel());
+        var dialog = _quickSearchDialog;
+        dialog?.Cancel();
         try
         {
-            if (_interopInitialization is not null) await _interopInitialization;
-            if (_http is not null) await _http.DisposeAsync();
+            try
+            {
+                if (dialog is not null) await dialog.Retirement;
+            }
+            finally
+            {
+                if (_http is not null) await _http.DisposeAsync();
+            }
         }
         finally
         {

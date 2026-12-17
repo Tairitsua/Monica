@@ -21,7 +21,13 @@
     gap: 8px 12px;
     min-width: 0;
 }
-.seeder-filter-selects ::deep .mud-input-control {
+.seeder-filter-selects label {
+    display: grid;
+    gap: .25rem;
+    font-size: .75rem;
+    min-width: 0;
+}
+.seeder-filter-selects select {
     min-width: 0;
 }
 .seeder-filter-statuses {
@@ -33,7 +39,7 @@
 .seeder-clear-filters {
     border: 0;
     background: transparent;
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font: inherit;
     font-size: .75rem;
     cursor: pointer;

@@ -1,0 +1,199 @@
+.stack-trace-viewer {
+    --trace-muted-ink: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    container-type: inline-size;
+    container-name: stack-trace;
+    border: 1px solid var(--mo-color-border);
+    border-radius: 8px;
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    font-family: var(--mo-font-family-body);
+}
+
+.trace-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--mo-color-border);
+    border-radius: 7px 7px 0 0;
+    background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface));
+}
+
+.trace-caption {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.trace-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.trace-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--mo-color-text);
+    font: 400 12px/1.4 var(--mo-font-family-body);
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.trace-copy {
+    min-width: 84px;
+    border-color: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-text));
+    background: var(--mo-color-surface);
+}
+
+.trace-copy ::deep .mo-icon {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: inherit;
+}
+
+.trace-wrap[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text));
+    font-weight: 500;
+}
+
+.trace-button:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+}
+
+.trace-button:not([aria-disabled="true"]):active {
+    background: color-mix(in srgb, var(--mo-color-accent) 17%, var(--mo-color-surface));
+}
+
+.trace-button[aria-disabled="true"] {
+    cursor: default;
+}
+
+.trace-button:focus-visible,
+.trace-source:focus-visible {
+    outline: 2px solid var(--mo-color-accent);
+    outline-offset: 2px;
+}
+
+.trace-feedback:empty {
+    padding: 0;
+}
+
+.trace-feedback,
+.trace-note {
+    margin: 0;
+    padding: 12px 16px 0;
+    color: var(--trace-muted-ink);
+    font: 400 12px/1.7 var(--mo-font-family-body);
+    overflow-wrap: anywhere;
+}
+
+.trace-note:last-child {
+    padding-bottom: 16px;
+}
+
+.trace-evidence {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 16px;
+}
+
+.stack-trace-viewer .trace-source,
+.stack-trace-viewer .trace-source > code {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--mo-color-text);
+    font: 400 13px/1.7 var(--mo-font-family-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    tab-size: 4;
+}
+
+.stack-trace-viewer.is-unwrapped .trace-evidence {
+    overflow-x: auto;
+}
+
+.stack-trace-viewer.is-unwrapped .trace-source {
+    width: max-content;
+    min-width: 100%;
+}
+
+.stack-trace-viewer.is-unwrapped .trace-source,
+.stack-trace-viewer.is-unwrapped .trace-source > code {
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+.trace-source ::deep .trace-token-type {
+    color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
+    font-weight: 500;
+}
+
+.trace-source ::deep .trace-token-method {
+    color: color-mix(in srgb, var(--mo-color-info) 35%, var(--mo-color-text));
+    font-weight: 500;
+}
+
+.trace-source ::deep .trace-token-location {
+    font-weight: 500;
+}
+
+.trace-source ::deep .trace-token-muted {
+    color: var(--trace-muted-ink);
+}
+
+@container stack-trace (max-width: 420px) {
+    .trace-caption {
+        flex-basis: 100%;
+    }
+
+    .trace-evidence {
+        padding: 12px;
+    }
+
+    .trace-feedback,
+    .trace-note {
+        padding-inline: 12px;
+    }
+
+    .trace-note:last-child {
+        padding-bottom: 12px;
+    }
+}
+
+.has-display-modes .trace-toolbar { justify-content: space-between; padding: 6px 10px; background: var(--mo-color-surface-muted); }
+.has-display-modes .trace-button { min-height: 28px; min-width: 0; padding: 3px 8px; }
+.has-display-modes .trace-copy { min-width: 0; border-color: var(--mo-color-input-border); }
+.has-display-modes .trace-modes button { min-height: 23px; padding-inline: 7px; font-size: 11.5px; }

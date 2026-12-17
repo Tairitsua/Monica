@@ -1,25 +1,34 @@
-using Monica.Testing.Authorization;
-using Xunit;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 using Monica.Core.Localization.Models;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Facades;
-using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
-using Monica.Markdown.UI.UIMarkdown.State;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.UI.UIMarkdown.Dialogs;
-using Monica.UI.Shared.Components.Markdown;
+using Monica.Markdown.UI.UIMarkdown.State;
+using Monica.Testing.Authorization;
 using Monica.Testing.Localization;
-using MudBlazor;
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Dialogs;
+using Monica.UI.Shared.Components.Markdown;
 using NSubstitute;
 using Test.Monica.Markdown.Support;
+using Xunit;
 
 namespace Test.Monica.Markdown.UIMarkdown.State;
 
-public sealed class MarkdownViewerPageStateTests
+public sealed class MarkdownViewerPageStateTests : IDisposable
 {
+    private readonly UIBrowserLifetime _browser = new(Options.Create(new CircuitOptions()));
+
+    public void Dispose() => _browser.Dispose();
+
     private const string MARKDOWN_LAYOUT_MODULE_PATH =
         "./_content/Monica.Markdown.UI/js/markdown-layout.js";
 
@@ -192,11 +201,13 @@ public sealed class MarkdownViewerPageStateTests
             Task.FromResult(new List<MarkdownDocumentGroup> { newGroup }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(oldGroup.RootNode));
         catalog.GetDocumentContentAsync(Arg.Any<MarkdownDocument>()).Returns(Task.FromResult("content"));
-        var dialogs = Substitute.For<IDialogService>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(Task.FromResult<DialogResult?>(canceled ? DialogResult.Cancel() : DialogResult.Ok("docs")));
-        dialogs.ShowAsync<DocumentGroupSwitcherDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
+        using var dialogs = new MoDialogs();
+        dialogs.Changed += () =>
+        {
+            if (dialogs.Active.SingleOrDefault() is not { } session) return;
+            if (canceled) session.Cancel();
+            else session.Accept("docs");
+        };
         var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", dialogs);
         await using var state = fixture.State;
         await state.InitializeAsync();
@@ -221,9 +232,7 @@ public sealed class MarkdownViewerPageStateTests
         catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
-        var dialogs = Substitute.For<IDialogService>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(Task.FromResult<DialogResult?>(DialogResult.Cancel()));
+        using var dialogs = new MoDialogs();
         var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", dialogs);
         await using var state = fixture.State;
         await state.InitializeAsync();
@@ -240,26 +249,22 @@ public sealed class MarkdownViewerPageStateTests
             if (!state.ShowSidebar && !state.ShowTableOfContents) closedPaneRendered = true;
             return Task.CompletedTask;
         };
-        Task<IDialogReference> AcquireNativeDialog()
+        var openings = new List<Type>();
+        dialogs.Changed += () =>
         {
+            if (dialogs.Active.SingleOrDefault() is not { } session) return;
             closedPaneRendered.Should().BeTrue();
             state.ShowSidebar.Should().BeFalse();
             state.ShowTableOfContents.Should().BeFalse();
-            return Task.FromResult(reference);
-        }
-        dialogs.ShowAsync<DocumentGroupSwitcherDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(_ => AcquireNativeDialog());
-        dialogs.ShowAsync<DocumentSearchDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(_ => AcquireNativeDialog());
+            openings.Add(session.ComponentType);
+            session.Cancel();
+        };
 
         if (switchGroups) await state.OpenGroupSwitcherAsync();
         else await state.OpenDocumentSearchAsync();
 
         closedPaneRendered.Should().BeTrue();
-        if (switchGroups)
-            _ = dialogs.Received(1).ShowAsync<DocumentGroupSwitcherDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>());
-        else
-            _ = dialogs.Received(1).ShowAsync<DocumentSearchDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>());
+        openings.Should().Equal(switchGroups ? typeof(DocumentGroupSwitcherDialog) : typeof(DocumentSearchDialog));
     }
 
     [Theory]
@@ -376,6 +381,36 @@ public sealed class MarkdownViewerPageStateTests
         state.SelectedCulture.Should().Be("en-US");
         state.DocumentContent.Should().Be("English content");
         state.ContentError.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAfterRenderAsync_WhenDisposedDuringImport_ShouldNotScrollTheRetiredArticle(bool disconnected)
+    {
+        var log = new JsInteropEventLog();
+        var import = new ControlledJsOperation(log, "runtime.import");
+        var module = new ControlledJsObjectReference(log, "module");
+        var document = CreateDocument();
+        var group = CreateGroup(document);
+        var catalog = Substitute.For<IMarkdownDocumentCatalog>();
+        catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
+        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
+        catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
+        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", importOperation: import);
+        var state = fixture.State;
+        await state.InitializeAsync();
+        await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
+
+        var render = state.HandleAfterRenderAsync(new ElementReference("viewer"), MARKDOWN_LAYOUT_MODULE_PATH);
+        await import.Started.WaitAsync(TestContext.Current.CancellationToken);
+        var retirement = state.DisposeAsync().AsTask();
+        if (disconnected) import.Fail(new JSDisconnectedException("Circuit closed"));
+        else import.Complete(module);
+
+        await Task.WhenAll(render, retirement);
+        module.Invocations.Should().BeEmpty();
+        module.DisposeCount.Should().Be(disconnected ? 0 : 1);
     }
 
     [Fact]
@@ -529,13 +564,14 @@ public sealed class MarkdownViewerPageStateTests
         state.CatalogError.Should().BeNull();
     }
 
-    private static ViewerStateFixture CreateFixture(
+    private ViewerStateFixture CreateFixture(
         IMarkdownDocumentCatalog catalog,
         string initialRelativeUri = "/markdown-docs",
-        IDialogService? dialogs = null)
+        MoDialogs? dialogs = null,
+        ControlledJsOperation? importOperation = null)
     {
         var eventLog = new JsInteropEventLog();
-        var import = new ControlledJsOperation(eventLog, "runtime.import");
+        var import = importOperation ?? new ControlledJsOperation(eventLog, "runtime.import");
         var runtime = new ControlledJsRuntime(
             eventLog,
             import,
@@ -549,9 +585,9 @@ public sealed class MarkdownViewerPageStateTests
         var fixture = new ViewerStateFixture(runtime, navigation);
         fixture.State = new MarkdownViewerPageState(
             facade,
-            dialogs ?? Substitute.For<IDialogService>(),
+            dialogs ?? new MoDialogs(),
             navigation,
-            Substitute.For<ISnackbar>(),
+            new MoNotifications(),
             runtime,
             new EchoStringLocalizer<MarkdownResource>(),
             LocalizationProfile.Create(
@@ -563,7 +599,7 @@ public sealed class MarkdownViewerPageStateTests
                     ["en-US"] = "English"
                 },
                 ".AspNetCore.Culture"));
-        fixture.State.Attach(fixture.RequestRenderAsync);
+        fixture.State.Attach(fixture.RequestRenderAsync, _browser);
         return fixture;
     }
 

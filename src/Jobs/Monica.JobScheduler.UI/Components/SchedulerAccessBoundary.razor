@@ -4,18 +4,18 @@
 
 @if (!AccessChecked)
 {
-    <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="pa-8" role="status">
-        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-        <MudText Typo="Typo.body1">@L["Access:Checking"]</MudText>
-    </MudStack>
+    <div class="scheduler-access" role="status">
+        <span class="mo-spinner" aria-hidden="true"></span>
+        <p>@L["Access:Checking"]</p>
+    </div>
 }
 else if (!IsAuthorized)
 {
-    <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="pa-8" role="alert">
-        <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mud-palette-warning);" />
-        <MudText Typo="Typo.h5">@L["Access:DeniedTitle"]</MudText>
-        <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Access:DeniedDescription"]</MudText>
-    </MudStack>
+    <div class="scheduler-access" role="alert">
+        <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mo-color-warning);" />
+        <h2>@L["Access:DeniedTitle"]</h2>
+        <p style="color:var(--mo-color-text-muted)">@L["Access:DeniedDescription"]</p>
+    </div>
 }
 else
 {

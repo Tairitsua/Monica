@@ -5,6 +5,8 @@
 
 @{
     var state = Workbench.State;
+    // An earlier render can still be clickable while a new selection travels to the browser.
+    var reviewTarget = Context;
     var registry = state.Contexts;
     var pending = registry.Where(context => !Incomplete(context) && context.PendingMigrationCount > 0).ToArray();
     var unreadable = registry.Where(Incomplete).ToArray();
@@ -66,12 +68,18 @@
         <div class="rp-heading-copy"><h2>@Context.Registration.DbContextName</h2><p>@L["Persistence:CommandScope", timeout]</p></div>
         <MoAuthorize Permission="@RepositoryPermissions.Migrate" Context="access">
             <div class="rp-actions">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Download" Size="Size.Small"
-                           Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || Context.PendingMigrationCount is not > 0)"
-                           OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, false))">@L["Migrations:Actions:UpdateSelected"]</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CheckCheck" Size="Size.Small"
-                           Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || pending.Length == 0)"
-                           OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, true))">@L["Persistence:UpdateAll", Workbench.KnownPending]</MudButton>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                        disabled="@(!state.MigrationUpdatesEnabled || state.ErrorMessage is not null || Context.PendingMigrationCount is not > 0)"
+                        aria-disabled="@(Workbench.Busy ? "true" : null)"
+                        @onclick="() => Workbench.ConfirmUpdateAsync(reviewTarget, false)">
+                    <MoIcon Icon="@MoIcons.Download" />@L["Migrations:Actions:UpdateSelected"]
+                </button>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        disabled="@(!state.MigrationUpdatesEnabled || state.ErrorMessage is not null || pending.Length == 0)"
+                        aria-disabled="@(Workbench.Busy ? "true" : null)"
+                        @onclick="() => Workbench.ConfirmUpdateAsync(reviewTarget, true)">
+                    <MoIcon Icon="@MoIcons.CheckCheck" />@L["Persistence:UpdateAll", Workbench.KnownPending]
+                </button>
             </div>
         </MoAuthorize>
     </header>
@@ -162,7 +170,9 @@
         {
             var context = contexts[i];
             if (i > 0) { @L["Persistence:ListSeparator"] }
-            <MoValueMark Role="role" Href="@Workbench.Url(("context", context.Registration.ContextId))">@context.Registration.DbContextName</MoValueMark>
+            <a data-mo-preserve-query="q optQ" href="@Workbench.Url(("context", context.Registration.ContextId))">
+                <MoValueMark Role="role">@context.Registration.DbContextName</MoValueMark>
+            </a>
         }
     </text>;
 }

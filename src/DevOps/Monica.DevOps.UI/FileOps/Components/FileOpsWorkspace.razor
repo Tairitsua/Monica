@@ -1,7 +1,12 @@
 @using Microsoft.AspNetCore.Components.Routing
+@using Monica.DevOps.UI.FileOps.Support
 @implements IAsyncDisposable
 
-<NavigationLock OnBeforeInternalNavigation="BeforeNavigationAsync" ConfirmExternalNavigation="@IsDirty" />
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@Assets[FileOpsTransferInteropSession.MODULE_ASSET]"></script>
+}
+<NavigationLock ConfirmExternalNavigation="@IsDirty" />
 <div class="mo-workbench-container">
 <div class="fo-page mo-page-shell mo-page-shell--workbench">
     <FileOpsFamilyHeader Controller="_controller" Browse="_browse" Config="_config" IsPolicy="IsPolicy"
@@ -10,7 +15,7 @@
     @if (_initializing || _legacyRedirect)
     {
         <MoContentState Class="fo-loading" Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
             <strong>@L["Design:LoadingTitle"]</strong>
         </MoContentState>
     }
@@ -20,7 +25,7 @@
         {
             <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Lock" Title="@L["Design:PolDeniedTitle"]">
                 <p>@L["Design:PolDeniedBody"]</p>
-                <MudButton Variant="Variant.Outlined" Href="@FilesHref" StartIcon="@MoIcons.ArrowLeft">@L["Design:BackToFiles"]</MudButton>
+                <a href="@FilesHref" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.ArrowLeft" />@L["Design:BackToFiles"]</a>
             </MoSemanticCallout>
         }
         else
@@ -58,7 +63,7 @@
         {
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:InvTruncatedTitle", capped.EntryLimit]">
                 @L["Design:InvTruncatedBanner", capped.EntryLimit]
-                @if (!_accessDenied) { <a class="fo-inline-link" href="@UIFileOpsPolicyPage.PAGE_URL">@L["Design:InvAdjustCap"]</a> }
+                @if (!_accessDenied) { <a class="fo-inline-link" href="@UIFileOpsPolicyPage.Href">@L["Design:InvAdjustCap"]</a> }
             </MoSemanticCallout>
         }
         <FileOpsInventory Controller="_controller" Browse="_browse" View="_inventory" Query="_query" Filter="SetFiltersAsync"

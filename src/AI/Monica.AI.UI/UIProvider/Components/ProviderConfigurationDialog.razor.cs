@@ -6,15 +6,15 @@ using Monica.AI.Configuration.Models;
 using Monica.AI.Providers;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIProvider.Components;
 
 /// <summary>Owns an unsaved provider draft, cancellable model discovery, and local model edits.</summary>
 public partial class ProviderConfigurationDialog
 {
-    /// <summary>The containing MudBlazor dialog.</summary>
-    [CascadingParameter] public IMudDialogInstance Dialog { get; set; } = null!;
+    /// <summary>The containing Console dialog session.</summary>
+    [CascadingParameter] public MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Saved values to edit, or null for a new provider.</summary>
     [Parameter] public AIProviderSettings? Provider { get; set; }
     /// <summary>Persists the complete draft; return a safe diagnostic to keep the dialog open on failure.</summary>
@@ -24,19 +24,20 @@ public partial class ProviderConfigurationDialog
     private bool _saving, _editingModel, _restoreModelsFocus;
     private ElementReference _modelsHeading;
     private AIProviderConfiguration? _initialConfiguration;
-    private MudTextField<string>? _idField, _urlField;
+    private ElementReference _idField, _urlField;
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     private AIAdministrationDialogSession _modelDialogs = null!;
     private CancellationTokenSource? _discoveryCancellation;
     private bool _discovering, _hasDiscovered;
+    private int _discoveryVersion;
     private string? _discoveryError, _defaultModel;
     private string _query = string.Empty;
     private List<AIModelConfiguration> _models = [];
     private IReadOnlyList<AIModelConfiguration> _discovered = [];
     private readonly HashSet<string> _selectedModels = new(StringComparer.OrdinalIgnoreCase);
-    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int Timeout, bool Clear)? _discoveryConnection;
-    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int Timeout, bool Clear) CurrentConnection =>
-        (_id.Trim(), string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(), _key, _type, _apiMode, _profile, _timeout, _clearKey);
+    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int? Timeout, bool Clear)? _discoveryConnection;
+    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int? Timeout, bool Clear) CurrentConnection =>
+        (_id.Trim(), string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(), _key, _type, _apiMode, _profile, _timeout.Value, _clearKey);
     private bool DiscoveryMatches => _discoveryConnection == CurrentConnection;
     private ICollection<AIModelConfiguration> FilteredDiscovery => _discovered.Where(model => model.ModelName.Contains(_query, StringComparison.OrdinalIgnoreCase)).ToArray();
     private string _id = string.Empty;
@@ -45,27 +46,26 @@ public partial class ProviderConfigurationDialog
     private OpenAIProviderApiMode _apiMode = OpenAIProviderApiMode.Chat;
     private OpenAIProtocolProfile _profile;
     private bool _enabled = true, _default, _clearKey;
-    private int _timeout = 120;
+    private readonly IntegerDraft _timeout = new() { Value = 120 };
+    private bool CanUseDraft => !_saving && !_discovering && !_editingModel && !_lifetime.IsRetired && _timeout.IsValid;
+
     protected override void OnInitialized()
     {
-        _modelDialogs = new(DialogService, action => InvokeAsync(action));
+        _modelDialogs = new(Dialogs);
+        if (!Dialog.TryRegisterRetirement(RetireAsync)) return;
         _initialConfiguration = Provider?.Configuration;
         if (_initialConfiguration is not { } value) return;
         _id = value.ProviderId; _name = value.DisplayName; _url = value.BaseUrl; _prompt = value.SystemPrompt;
         _type = value.ProviderType; _apiMode = value.OpenAIApiMode; _profile = value.OpenAIProtocolProfile; _enabled = value.Enabled;
-        _default = value.IsDefault; _timeout = value.TimeoutSeconds;
+        _default = value.IsDefault; _timeout.Value = value.TimeoutSeconds;
         _models = value.Models.ToList(); _defaultModel = value.DefaultModel;
     }
-    private async Task Cancel()
-    {
-        var retirement = DisposeAsync();
-        Dialog.Cancel();
-        await retirement;
-    }
-    private Task SaveAsync() => _lifetime.RunAsync(SaveCoreAsync);
+    private void Cancel() => Dialog.Cancel();
+    private Task SaveAsync(AIModelConfiguration[] models) =>
+        _models.SequenceEqual(models) ? _lifetime.RunAsync(SaveCoreAsync) : Task.CompletedTask;
     private async Task SaveCoreAsync(CancellationToken cancellationToken)
     {
-        if (_saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         if (string.IsNullOrWhiteSpace(_id)) { _error = L["Settings:IdRequired"]; await FocusFieldAsync(_idField); return; }
         if (!string.IsNullOrWhiteSpace(_url) && (!Uri.TryCreate(_url, UriKind.Absolute, out var endpoint) || endpoint.Scheme is not ("http" or "https")))
         { _error = L["Settings:InvalidUrl"]; await FocusFieldAsync(_urlField); return; }
@@ -76,7 +76,7 @@ public partial class ProviderConfigurationDialog
             var error = await OnSave(new ProviderConfigurationEdit(configuration, _key, _clearKey), cancellationToken);
             if (_lifetime.IsRetired) return;
             _error = error;
-            if (error is null) { _key = null; Dialog.Close(DialogResult.Ok(true)); }
+            if (error is null) { _key = null; Dialog.Accept(true); }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception) { if (!_lifetime.IsRetired) _error = L["Error:Generic"]; }
@@ -86,13 +86,13 @@ public partial class ProviderConfigurationDialog
     {
         DisplayName = _name, BaseUrl = string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(),
         ProviderType = _type, OpenAIApiMode = _apiMode, OpenAIProtocolProfile = _profile, SystemPrompt = _prompt, Enabled = _enabled,
-        IsDefault = _default, TimeoutSeconds = _timeout, Models = _models.ToArray(), DefaultModel = _defaultModel
+        IsDefault = _default, TimeoutSeconds = _timeout.Value!.Value, Models = _models.ToArray(), DefaultModel = _defaultModel
     };
 
     private Task FetchModelsAsync() => _lifetime.RunAsync(FetchModelsCoreAsync);
     private async Task FetchModelsCoreAsync(CancellationToken cancellationToken)
     {
-        if (_discovering || _saving || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         _discovering = true; _discoveryError = null;
         var connection = CurrentConnection;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -106,6 +106,7 @@ public partial class ProviderConfigurationDialog
             var error = result.WithoutData();
             var models = result.Data;
             if (result.IsFailure() || models is null) { _discoveryError = error.Message ?? L["Error:Generic"]; return; }
+            _discoveryVersion++;
             _discovered = models; _hasDiscovered = true; _discoveryConnection = connection; _selectedModels.Clear();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -113,19 +114,33 @@ public partial class ProviderConfigurationDialog
         finally { _discoveryCancellation = null; if (!_lifetime.IsRetired) _discovering = false; }
     }
 
-    private async Task FocusFieldAsync(MudTextField<string>? field)
+    private async Task FocusFieldAsync(ElementReference field)
     {
-        if (_lifetime.IsRetired || field is null) return;
+        if (_lifetime.IsRetired) return;
         try { await field.FocusAsync(); }
         catch (JSDisconnectedException) { }
     }
 
     private void CancelDiscovery() => _discoveryCancellation?.Cancel();
-    private void SelectModel(string id, bool selected) { if (_saving || _discovering || _editingModel || _lifetime.IsRetired || !DiscoveryMatches) return; if (selected) _selectedModels.Add(id); else _selectedModels.Remove(id); }
-    private void SelectVisible() { if (_saving || _discovering || _editingModel || _lifetime.IsRetired || !DiscoveryMatches) return; foreach (var model in FilteredDiscovery) _selectedModels.Add(model.ModelName); }
-    private void ImportSelected()
+    private bool CanSelect(int discovery) =>
+        discovery == _discoveryVersion && !_saving && !_discovering && !_editingModel && !_lifetime.IsRetired;
+
+    private void SelectModel(int discovery, string id, bool selected)
     {
-        if (_selectedModels.Count == 0 || _saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanSelect(discovery) || !DiscoveryMatches) return;
+        if (selected) _selectedModels.Add(id);
+        else _selectedModels.Remove(id);
+    }
+
+    private void SelectVisible(int discovery, ICollection<AIModelConfiguration> visible)
+    {
+        if (!CanSelect(discovery) || !DiscoveryMatches) return;
+        _selectedModels.UnionWith(visible.Select(model => model.ModelName));
+    }
+
+    private void ImportSelected(int discovery, string[] selection)
+    {
+        if (!CanSelect(discovery) || selection.Length == 0 || !_selectedModels.SetEquals(selection)) return;
         if (!DiscoveryMatches) { _discoveryError = L["Settings:DraftConnectionChanged"]; return; }
         foreach (var model in _discovered.Where(model => _selectedModels.Contains(model.ModelName)))
         {
@@ -143,14 +158,14 @@ public partial class ProviderConfigurationDialog
     }
     private Task EditModelAsync(AIModelConfiguration? model) => _lifetime.RunAsync(async cancellationToken =>
     {
-        if (_saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         _editingModel = true;
         var connection = CurrentConnection;
         var draft = new ProviderConfigurationEdit(BuildConfiguration(), _key, _clearKey);
         try
         {
             var result = await _modelDialogs.ShowAsync<ModelConfigurationDialog>(model is null ? L["Settings:AddModel"] : L["Settings:EditModel"],
-                new DialogParameters
+                new Dictionary<string, object?>
                 {
                     [nameof(ModelConfigurationDialog.Model)] = model,
                     [nameof(ModelConfigurationDialog.ProviderType)] = _type,
@@ -172,8 +187,8 @@ public partial class ProviderConfigurationDialog
                         ct.ThrowIfCancellationRequested();
                         return _lifetime.RunAsync(_ => SaveModelDraftAsync(model, saved));
                     })
-                }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true });
-            if (!_lifetime.IsRetired && result is { Canceled: false } && model is not null
+                }, new MoDialogOptions { Width = "58rem" });
+            if (!_lifetime.IsRetired && result is { Accepted: true } && model is not null
                 && !_models.Any(current => string.Equals(current.ModelName, model.ModelName, StringComparison.OrdinalIgnoreCase)))
                 _restoreModelsFocus = true;
         }
@@ -223,8 +238,18 @@ public partial class ProviderConfigurationDialog
             : L[model.SupportsImage == false && model.SupportsDocuments == false && model.SupportsTools == false && model.SupportsReasoning == false
                 ? "Settings:TextOnly" : "Settings:CapabilitiesUnknown"]);
     }
+    private readonly Lock _retireGate = new();
+    private Task? _retirement;
+
     /// <summary>Cancels and drains draft work, closes the owned nested editor, and clears transient credentials.</summary>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync()
+    {
+        lock (_retireGate) return _retirement ??= RetireCoreAsync();
+    }
+
+    private async Task RetireCoreAsync()
     {
         var retirement = _lifetime.RetireAsync(() =>
         {

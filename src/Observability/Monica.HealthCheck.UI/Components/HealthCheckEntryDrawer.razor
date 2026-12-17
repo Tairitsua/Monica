@@ -5,7 +5,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject ISnackbar Notifications
+@inject MoNotifications Notifications
 @inject IOptions<ModuleHealthCheckOption> Options
 @inject IStringLocalizer<HealthCheckResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
@@ -45,7 +45,7 @@
                 @if (entry is null)
                 {
                     <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:Inspector:MissingTitle"]">@L["Design:Inspector:MissingDesc", EntryName]</MoSemanticCallout>
-                    <div><MudButton Variant="Variant.Outlined" OnClick="@(() => Close(false))">@L["Design:Inspector:BackToRegistry"]</MudButton></div>
+                    <div><button type="button" class="mo-button" data-variant="outlined" @onclick="@(() => Close(false))">@L["Design:Inspector:BackToRegistry"]</button></div>
                 }
                 else
                 {
@@ -135,16 +135,16 @@
             {
                 var gate = HealthCheckEntryTable.Probes.First(probe => HealthCheckPageSession.MatchesProbe(entry, probe.Id));
                 <div class="hc-sheet-actions">
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Copy" OnClick="@(() => CopySnapshotAsync(snapshot, entry))">@L["Design:CopyJson"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => CopySnapshotAsync(snapshot, entry))"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyJson"]</button>
                     @if (entry.Name == "monica.application.roles")
                     {
-                        <MudButton Href="/health-checks/roles" Variant="Variant.Filled" StartIcon="@MoIcons.ShieldCheck" Size="Size.Small" Color="Color.Primary">@L["Roles:Title"]</MudButton>
+                        <a href="health-checks/roles" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"><MoIcon Icon="@MoIcons.ShieldCheck" />@L["Roles:Title"]</a>
                     }
                     else
                     {
-                        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Filter" OnClick="@(() => NavigateFilter("probe", gate.Id))">
+                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => NavigateFilter("probe", gate.Id))"><MoIcon Icon="@MoIcons.Filter" />
                         @L["Design:Inspector:FilterByGate", L[gate.Label]]
-                        </MudButton>
+                        </button>
                     }
                 </div>
             }
@@ -167,10 +167,10 @@
         entry = new { entry.Name, status = entry.Status.ToString(), entry.Description, durationMs = entry.Duration.TotalMilliseconds, entry.Tags, entry.Data, entry.Error }
     }, JsonOptions));
     private RenderFragment CopyControl(string value, string label) =>
-        @<MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@label" OnClick="@(() => CopyAsync(value))" />;
+        @<button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(value))" aria-label="@label"><MoIcon Icon="@MoIcons.Copy" /></button>;
     private async Task CopyAsync(string value)
     {
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", value);
-        Notifications.Add(L["Design:Copied"], Severity.Success);
+        Notifications.Publish(L["Design:Copied"], MoNoticeKind.Success);
     }
 }

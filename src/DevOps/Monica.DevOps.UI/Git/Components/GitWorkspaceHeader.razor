@@ -19,18 +19,21 @@
                 <b>—</b>
             }
         </div>
-        <MudButton Variant="@(CanSyncAll ? Variant.Outlined : Variant.Filled)" Color="@(CanSyncAll ? Color.Default : Color.Primary)"
-                   Disabled="@Workspace.IsBusy" OnClick="Refresh" DropShadow="false" Class="git-header-action">
+        <button type="button" class="mo-button git-header-action" data-tone="@(CanSyncAll ? null : "primary")"
+                data-variant="@(CanSyncAll ? "outlined" : "filled")"
+                disabled="@Workspace.IsBusy" @onclick="Refresh">
             <MoIcon Icon="@MoIcons.Refresh" Size="16px" Class="@(Workspace.IsLoading ? "git-spinning" : null)" />
             @Text.T(Kind == GitWorkspacePageKind.Credentials ? "GitWorkbench:RefreshMeta" : "GitWorkbench:Refresh")
-        </MudButton>
+        </button>
         @if (Kind == GitWorkspacePageKind.Repositories)
         {
             <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
-                <MudButton Variant="@(CanSyncAll ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
-                           Disabled="@(!CanSyncAll || Workspace.IsBusy)" OnClick="SyncAll" DropShadow="false" Class="git-header-action">
+                <button type="button" class="mo-button git-header-action" data-tone="primary"
+                        data-variant="@(CanSyncAll ? "filled" : "outlined")"
+                        disabled="@(!CanSyncAll)" aria-disabled="@(Workspace.IsBusy ? "true" : null)"
+                        @onclick="SyncAll">
                     <MoIcon Icon="@MoIcons.Refresh" Size="16px" /> @Text.T("GitWorkbench:SyncAll")
-                </MudButton>
+                </button>
             </MoAuthorize>
         }
     </Actions>
@@ -40,7 +43,7 @@
     @foreach (var page in Enum.GetValues<GitWorkspacePageKind>())
     {
         var (badge, alert) = Badge(page);
-        <a href="@GitWorkspaceRoute.PathFor(page)" aria-current="@(Kind == page ? "page" : null)">
+        <a href="@GitWorkspaceRoute.Href(page)" aria-current="@(Kind == page ? "page" : null)">
             <MoIcon Icon="@Icon(page)" />
             <span>@Text.T($"GitWorkbench:Nav{page}")</span>
             <span class="git-nav-count mo-vl-mono @(alert ? "git-nav-count-alert" : null)">@badge</span>

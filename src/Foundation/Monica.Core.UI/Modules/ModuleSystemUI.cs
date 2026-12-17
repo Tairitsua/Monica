@@ -10,7 +10,6 @@ using Monica.Core.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.Core.UI.UIModuleSystem.State;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -41,7 +40,7 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
         module.Require<ModuleSystem>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ModuleSystemResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(RegisterNavigation));
     }
 

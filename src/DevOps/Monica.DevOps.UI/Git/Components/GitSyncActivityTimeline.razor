@@ -23,11 +23,11 @@
             <h2>@Text.T("GitWorkbench:TlTitle")</h2>
             <p>@Text.T("GitWorkbench:TlDesc")</p>
         </div>
-        <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.History)" Variant="Variant.Outlined" Size="Size.Small" Class="git-history-link">
+        <a href="@GitWorkspaceRoute.Href(GitWorkspacePageKind.History)" class="mo-button git-history-link" data-variant="outlined" data-size="small">
             <MoIcon Icon="@MoIcons.History" Size="15px" /> @Text.T("GitWorkbench:TlOpenHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
-        </MudButton>
+        </a>
     </header>
-    <div class="git-timeline-legend" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
+    <div class="git-timeline-legend" role="group" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
         @foreach (var (key, label) in Legend)
         {
             <span><i class="git-glyph @key" aria-hidden="true"></i>@Text.T($"GitWorkbench:TlLegend:{GitWorkspaceText.KeyPart(label)}")</span>
@@ -35,24 +35,24 @@
         <span><i class="git-glyph git-hatch" aria-hidden="true"></i>@Text.T(History.EvictedThroughUtc.HasValue ? "GitWorkbench:RetentionGap" : "GitWorkbench:TlLegend:Unretained")</span>
     </div>
     <div class="git-axis-row" aria-hidden="true">
-        <span class="git-axis-zone mo-vl-mono">@Clock.FormatZoneLabel(end)</span>
+        <div class="git-axis-caption mo-vl-mono">
+            <span>@Clock.FormatZoneLabel(end)</span>
+            @if (hatch is > 0 and < 75)
+            {
+                <span>@Text.T(History.EvictedThroughUtc.HasValue ? "GitWorkbench:TlPrior" : "GitWorkbench:TlBoot") @Clock.Format(boundary, "HH:mm")</span>
+            }
+        </div>
         <div class="git-axis">
             @if (hatch > 0)
             {
                 <span class="git-axis-hatch git-hatch" style="@($"width:{GitActivityTime.Percent(hatch)}")"></span>
-                @if (hatch < 75)
-                {
-                    <span class="git-boot mo-vl-mono" style="@($"left:{GitActivityTime.Percent(hatch)}")">
-                        @Text.T(History.EvictedThroughUtc.HasValue ? "GitWorkbench:TlPrior" : "GitWorkbench:TlBoot") @Clock.Format(boundary, "HH:mm")
-                    </span>
-                }
             }
             @foreach (var tick in ticks.Where(tick => Position(tick, start, end) < 94 && (hatch <= 0 || Position(tick, start, end) > hatch + 7)))
             {
                 <span class="git-tick mo-vl-mono" style="@($"left:{GitActivityTime.Percent(Position(tick, start, end))}")">@Clock.Format(tick, "HH:mm")</span>
             }
-            <span class="git-now mo-vl-mono">@Text.T("GitWorkbench:TlNow") <b>@Clock.Format(end, "HH:mm")</b></span>
         </div>
+        <span class="git-now mo-vl-mono">@Text.T("GitWorkbench:TlNow") <b>@Clock.Format(end, "HH:mm")</b></span>
     </div>
 
     @foreach (var group in new[] { (Attention: true, Rows: attention), (Attention: false, Rows: ready) })
@@ -64,7 +64,8 @@
                 <div class="git-lane-group">
                     <button type="button" aria-expanded="@(!_collapsed.Contains(group.Attention) ? "true" : "false")"
                             @onclick="() => ToggleGroup(group.Attention)">
-                        <MoIcon Icon="@(_collapsed.Contains(group.Attention) ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" />
+                        <MoIcon Icon="@(_collapsed.Contains(group.Attention) ? MoIcons.ChevronRight : MoIcons.ChevronDown)"
+                                Size="14px" />
                         <i class="mo-vl-swatch @(group.Attention ? "mo-vl-role--error" : "mo-vl-role--success")" aria-hidden="true"></i>
                         <span>@Text.T(group.Attention ? "GitWorkbench:TlGroupAttention" : "GitWorkbench:TlGroupReady")</span>
                         <b class="git-nav-count mo-vl-mono">@group.Rows.Length</b>
@@ -83,7 +84,7 @@
                 var branch = repo.ResolvedBranch ?? repo.ConfiguredBranch;
                 <div @key="repo.Id" class="git-lane @(selected ? "git-lane-selected" : null)">
                     <div class="git-lane-label">
-                        <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                        <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
                         <div class="git-tags">
                             @{ var (flag, role) = Flag(row); }
                             <small class="git-lane-flag git-role-text @role.ToCssClass()">@flag</small>
@@ -107,7 +108,7 @@
                         }
                         @if (prior is not null)
                         {
-                            <a class="git-prior @GitWorkspaceModel.Role(prior.Outcome).ToCssClass()" href="@Route.InspectEvent(prior.Id, id)">
+                            <a class="git-prior @GitWorkspaceModel.Role(prior.Outcome).ToCssClass()" data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectEvent(prior.Id, id)">
                                 <MoIcon Icon="@MoIcons.ChevronLeft" Size="12px" />@Text.T("GitWorkbench:TlPrior")
                                 <time class="mo-vl-mono" datetime="@prior.ActivityAtUtc.ToString("O")">@Clock.Format(prior.ActivityAtUtc, "HH:mm")</time>
                             </a>
@@ -117,7 +118,7 @@
                             var x = Math.Clamp(Position(entry.ActivityAtUtc, start, end), 0.7, 99.3);
                             var detail = EventDetail(entry, repo);
                             var caption = Text.T("GitWorkbench:TlReadoutEvent", Clock.Format(entry.ActivityAtUtc, "HH:mm"), id, Text.Outcome(entry.Outcome), Text.Trigger(entry.Trigger), detail);
-                            <a class="git-plot-mark @Class(entry.Outcome)" href="@Route.InspectEvent(entry.Id, id)" tabindex="-1"
+                            <a class="git-plot-mark @Class(entry.Outcome)" data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectEvent(entry.Id, id)" tabindex="-1"
                                aria-label="@caption" data-caption="@caption" data-mark data-x="@x.ToString("0.###", CultureInfo.InvariantCulture)"
                                style="@($"--git-mark-x:{GitActivityTime.Percent(x)};--git-active-width:{GitActivityTime.Percent(100 - x)}")"><i aria-hidden="true"></i></a>
                         }

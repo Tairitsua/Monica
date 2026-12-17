@@ -1,0 +1,17 @@
+:root[data-theme^="fresh-"] {
+    --mo-scrollbar-radius: 8px;
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 32%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 56%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 80%, transparent);
+    --mo-button-border-radius: 8px;
+    --mo-card-border-radius: 12px;
+    --mo-input-border-radius: 8px;
+    --mo-dialog-border-radius: 12px;
+    --mo-chip-border-radius: 999px;
+    --mo-appbar-backdrop-filter: blur(12px);
+    --mo-nav-menu-border-radius: 8px;
+}
+
+:where(:root[data-theme^="fresh-"] .mo-card:not(.mo-self-painted)) {
+    box-shadow: var(--mo-shadow-2);
+}

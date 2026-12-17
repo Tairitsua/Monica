@@ -4,29 +4,37 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Class="aiw-compact-dialog" Visible="@Open" VisibleChanged="@OpenChanged" Options="@DialogOptions" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="aiw-compact-dialog" Width="36rem" Open="@Open" OpenChanged="@OpenChanged" Dismissible="@(!_working)">
     <TitleContent>
         <div class="archive-title"><MoIcon Icon="@MoIcons.Archive" Size="16px" /><span>@L["Session:Archive:Title"]</span></div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="archive-manager" aria-busy="@_working.ToString().ToLowerInvariant()">
             <p class="archive-description">@L["Session:Archive:Description"]</p>
             @if (HasConflict)
             {
-                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@L["Session:Archive:Conflict"]</MudAlert>
+                <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Session:Archive:Conflict"]</div></div>
             }
-            @if (_confirmationIds is { } confirmation)
+            @if (_confirmation is { } confirmation)
             {
+                <ul class="archive-delete-targets" aria-label="@L["Session:Archive:DeleteTargets"]" tabindex="0">
+                    @foreach (var session in confirmation)
+                    {
+                        <li>
+                            <bdi>@session.Title</bdi>
+                            <span class="archive-row-date">@L["Session:Archive:ArchivedOn", UiTime.Format(session.ArchivedAt) ?? string.Empty]</span>
+                        </li>
+                    }
+                </ul>
                 <ChatArchiveDeleteConfirmation Count="@confirmation.Length" Working="@_working" Disabled="@ActionsDisabled"
-                                               OnCancel="@CancelDeleteAsync" OnConfirm="@DeleteConfirmedAsync" />
+                                               OnCancel="@CancelDeleteAsync" OnConfirm="@(() => DeleteConfirmedAsync(confirmation))" />
             }
             else
             {
                 <div class="archive-search">
-                    <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@_search" ValueChanged="@SearchChanged" Immediate="true"
-                                  Placeholder="@L["Session:Archive:Search"]" aria-label="@L["Session:Archive:Search"]"
-                                  Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search"
-                                  Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Disabled="@_working" />
+                    <input class="mo-input" aria-label="@L["Session:Archive:Search"]" type="search"
+                           @bind:get="@_search" @bind:set="@SearchChanged" @bind:event="oninput"
+                           placeholder="@L["Session:Archive:Search"]" disabled="@_working" />
                 </div>
                 @if (Sessions.Count == 0)
                 {
@@ -34,47 +42,56 @@
                 }
                 else
                 {
+                    var visible = VisibleSessions();
+                    var allSelected = visible.Length > 0 && visible.All(item => _selected.Contains(item.SessionId));
+                    var targets = SelectedSessions.ToArray();
                     <div class="archive-selection-bar">
-                        <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@AllVisibleSelected" ValueChanged="@SelectVisible" Disabled="@(ActionsDisabled || VisibleSessions.Count == 0)"
-                                     Dense="true" Label="@L["Session:Archive:SelectVisible"]" />
+                        <label class="mo-check"><input type="checkbox" @bind:get="@allSelected"
+                                @bind:set="@(value => SelectVisible(visible, value))" disabled="@(ActionsDisabled || visible.Length == 0)" /><span>@L["Session:Archive:SelectVisible"]</span></label>
                         <span>@L["Session:Archive:Selected", _selected.Count]</span>
                     </div>
                     <div class="archive-items">
-                        @if (VisibleSessions.Count == 0)
+                        @if (visible.Length == 0)
                         {
                             <div class="archive-no-matches">@L["Session:Archive:NoMatches"]</div>
                         }
-                        @foreach (var session in VisibleSessions)
+                        @foreach (var session in visible)
                         {
                             <div class="archive-row" @key="session.SessionId">
-                                <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@_selected.Contains(session.SessionId)" ValueChanged="@(value => SelectSession(session.SessionId, value))"
-                                             Dense="true" Disabled="@ActionsDisabled" aria-label="@L["Session:Archive:SelectConversation", session.Title]" />
+                                <label class="mo-check"><input aria-label="@L["Session:Archive:SelectConversation", session.Title]"
+                                        type="checkbox" @bind:get="@_selected.Contains(session.SessionId)"
+                                        @bind:set="@(value => SelectSession(session, value))"
+                                        disabled="@ActionsDisabled" /></label>
                                 <div class="archive-row-content">
                                     <span class="archive-row-title" title="@session.Title">@session.Title</span>
                                     <span class="archive-row-date">@L["Session:Archive:ArchivedOn", UiTime.Format(session.ArchivedAt) ?? string.Empty]</span>
                                 </div>
                                 <span class="restore-action">
-                                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Unarchive" Size="Size.Small" Disabled="@ActionsDisabled"
-                                                   aria-label="@L["Session:Archive:RestoreConversation", session.Title]" title="@L["Session:Archive:Restore"]"
-                                                   OnClick="@(() => RestoreAsync([session.SessionId]))" />
+                                    <button type="button" class="mo-icon-button" data-size="small"
+                                            disabled="@ActionsDisabled"
+                                            @onclick="@(() => RestoreAsync(session))"
+                                            aria-label="@L["Session:Archive:RestoreConversation", session.Title]"
+                                            title="@L["Session:Archive:Restore"]"><MoIcon Icon="@MoIcons.Unarchive" /></button>
                                 </span>
                             </div>
                         }
                     </div>
                     <div class="archive-bulk-actions">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.Delete"
-                                   Disabled="@(ActionsDisabled || _selected.Count == 0)" OnClick="@BeginDelete">@L["Session:Archive:DeleteSelected"]</MudButton>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Unarchive"
-                                   Disabled="@(ActionsDisabled || _selected.Count == 0)" OnClick="@(() => RestoreAsync(_selected.ToArray()))">@L["Session:Archive:RestoreSelected"]</MudButton>
+                        <button type="button" class="mo-button" data-tone="error" data-variant="text"
+                                disabled="@(ActionsDisabled || _selected.Count == 0)"
+                                @onclick="@(() => BeginDelete(targets))"><MoIcon Icon="@MoIcons.Delete" />@L["Session:Archive:DeleteSelected"]</button>
+                        <button type="button" class="mo-button" data-variant="outlined"
+                                disabled="@(ActionsDisabled || _selected.Count == 0)"
+                                @onclick="@(() => RestoreSelectedAsync(targets))"><MoIcon Icon="@MoIcons.Unarchive" />@L["Session:Archive:RestoreSelected"]</button>
                     </div>
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <ChatArchiveCloseButton Disabled="@_working" FocusRequest="@_focusCloseRequest" OnClick="@CloseAsync" />
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [Parameter] public bool Open { get; set; }
@@ -86,45 +103,96 @@
     [Parameter, EditorRequired] public required Func<IReadOnlyList<string>, Task<bool>> DeleteSessions { get; set; }
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
     private string _search = string.Empty;
-    private string[]? _confirmationIds;
+    private ChatSessionSummary[]? _confirmation;
     private bool _working;
     private bool _disposed;
     private Task? _operation;
     private Task? _retirement;
     private int _focusCloseRequest;
-    private bool ActionsDisabled => Disabled || HasConflict || _working || _disposed;
-    private DialogOptions DialogOptions => new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = !_working, CloseOnEscapeKey = !_working, BackdropClick = !_working };
-    private IReadOnlyList<ChatSessionSummary> VisibleSessions => Sessions.Where(item => item.Title.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToArray();
-    private bool AllVisibleSelected => VisibleSessions.Count > 0 && VisibleSessions.All(item => _selected.Contains(item.SessionId));
+    private bool ActionsDisabled => !Open || Disabled || HasConflict || _working || _disposed;
+    private IEnumerable<ChatSessionSummary> SelectedSessions => Sessions.Where(item => _selected.Contains(item.SessionId));
+
+    private ChatSessionSummary[] VisibleSessions()
+    {
+        var query = _search.Trim();
+        return Sessions.Where(item => item.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+    }
 
     protected override void OnParametersSet()
     {
         _selected.IntersectWith(Sessions.Select(item => item.SessionId));
-        if (!Open) { _selected.Clear(); _search = string.Empty; _confirmationIds = null; _focusCloseRequest = 0; }
+        if (!Open)
+        {
+            _selected.Clear();
+            _search = string.Empty;
+            _confirmation = null;
+            _focusCloseRequest = 0;
+        }
+        else if (_confirmation is { } targets && !SelectedSessions.SequenceEqual(targets))
+        {
+            _confirmation = null;
+        }
     }
+
     private void SearchChanged(string? value) => _search = value ?? string.Empty;
-    private void SelectSession(string id, bool selected) { if (ActionsDisabled) return; if (selected) _selected.Add(id); else _selected.Remove(id); }
-    private void SelectVisible(bool selected)
+
+    private void SelectSession(ChatSessionSummary session, bool selected)
     {
-        foreach (var session in VisibleSessions) SelectSession(session.SessionId, selected);
+        if (ActionsDisabled || _confirmation is not null || !Sessions.Contains(session)) return;
+        if (selected) _selected.Add(session.SessionId);
+        else _selected.Remove(session.SessionId);
     }
-    private void BeginDelete() { if (!ActionsDisabled && _selected.Count > 0) _confirmationIds = _selected.ToArray(); }
+
+    private void SelectVisible(ChatSessionSummary[] visible, bool selected)
+    {
+        if (ActionsDisabled || _confirmation is not null) return;
+        var ids = visible.Select(session => session.SessionId);
+        if (selected)
+        {
+            _selected.UnionWith(ids);
+            _selected.IntersectWith(Sessions.Select(session => session.SessionId));
+        }
+        else _selected.ExceptWith(ids);
+    }
+
+    private void BeginDelete(ChatSessionSummary[] targets)
+    {
+        if (ActionsDisabled || _confirmation is not null || targets.Length == 0) return;
+        if (SelectedSessions.SequenceEqual(targets)) _confirmation = targets;
+    }
+
     private Task CancelDeleteAsync()
     {
         if (_working || _disposed) return Task.CompletedTask;
-        _confirmationIds = null;
+        _confirmation = null;
         _focusCloseRequest++;
         return Task.CompletedTask;
     }
+
     private Task CloseAsync() => _working || _disposed ? Task.CompletedTask : OpenChanged.InvokeAsync(false);
-    private Task RestoreAsync(IReadOnlyList<string> ids) => ApplyAsync(ids, RestoreSessions);
-    private Task DeleteConfirmedAsync() => _confirmationIds is { Length: > 0 } ids ? ApplyAsync(ids, DeleteSessions) : Task.CompletedTask;
-    private Task ApplyAsync(IReadOnlyList<string> ids, Func<IReadOnlyList<string>, Task<bool>> operation)
+
+    private Task RestoreAsync(ChatSessionSummary session) =>
+        _confirmation is null && Sessions.Contains(session)
+            ? ApplyAsync([session], RestoreSessions)
+            : Task.CompletedTask;
+
+    private Task RestoreSelectedAsync(ChatSessionSummary[] targets) =>
+        _confirmation is null && SelectedSessions.SequenceEqual(targets)
+            ? ApplyAsync(targets, RestoreSessions)
+            : Task.CompletedTask;
+
+    private Task DeleteConfirmedAsync(ChatSessionSummary[] targets) =>
+        ReferenceEquals(_confirmation, targets) && SelectedSessions.SequenceEqual(targets)
+            ? ApplyAsync(targets, DeleteSessions)
+            : Task.CompletedTask;
+
+    private Task ApplyAsync(ChatSessionSummary[] targets, Func<IReadOnlyList<string>, Task<bool>> operation)
     {
-        if (ActionsDisabled || ids.Count == 0) return Task.CompletedTask;
+        if (ActionsDisabled || targets.Length == 0) return Task.CompletedTask;
         _working = true;
-        return _operation = ApplyCoreAsync(ids.ToArray(), operation);
+        return _operation = ApplyCoreAsync(targets.Select(item => item.SessionId).ToArray(), operation);
     }
+
     private async Task ApplyCoreAsync(IReadOnlyList<string> ids, Func<IReadOnlyList<string>, Task<bool>> operation)
     {
         try
@@ -132,7 +200,7 @@
             if (await operation(ids) && !_disposed)
             {
                 _selected.ExceptWith(ids);
-                _confirmationIds = null;
+                _confirmation = null;
                 _focusCloseRequest++;
             }
         }

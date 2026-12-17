@@ -1,10 +1,17 @@
+@using Monica.UI.Shell.Support
+@using Monica.UI.Primitives
 @implements IAsyncDisposable
 @inject IStringLocalizer<K8SUIResource> L
 @inject K8SNavigationState Context
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
+@if (HasInventory && !RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@InventoryModule"></script>
+}
 <div class="k8-page" @ref="_root" aria-busy="@Busy.ToString().ToLowerInvariant()">
     <MoPageMasthead Title="@Title" Crumb="@L["Workspace:Eyebrow"]" Icon="@Icon" Class="k8-mh">
         <Meta>
@@ -58,8 +65,9 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private ElementReference _root;
-    private Task<IJSObjectReference>? _interactionModule;
-    private bool _disposed;
+    private const string InventoryModule = "./_content/Monica.DevOps.UI/k8s-workspace.js";
+    private bool HasInventory => Route != UIK8SRuntimeConfigPage.PAGE_URL;
+    private MoElementModule? _interactionModule;
 
     private RenderFragment Link(string route, string icon, string label, int? count = null, int attention = 0) => @<a
         href="@PeerUri(route)" aria-current="@(route == Route ? "page" : null)">
@@ -89,24 +97,12 @@
         _ => localizer["Workspace:CfgExecMissing"]
     };
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed) return;
-        try
-        {
-            _interactionModule ??= JS.InvokeAsync<IJSObjectReference>("import",
-                "./_content/Monica.DevOps.UI/k8s-workspace.js").AsTask();
-            var module = await _interactionModule;
-            if (!_disposed) await module.InvokeVoidAsync("connect", _root);
-        }
-        catch (JSDisconnectedException) { }
+        if (!HasInventory) return Task.CompletedTask;
+        _interactionModule ??= new(JS, InventoryModule, BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        return _interactionModule.InvokeVoidAsync("connect", _root);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        if (_interactionModule is null) return;
-        try { await (await _interactionModule).DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-    }
+    public ValueTask DisposeAsync() => _interactionModule?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

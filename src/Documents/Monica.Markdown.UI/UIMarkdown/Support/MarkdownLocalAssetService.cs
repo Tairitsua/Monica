@@ -29,7 +29,7 @@ public class MarkdownLocalAssetService(
     private readonly ModuleMarkdownUIOption _option = options.Value;
 
     /// <summary>
-    /// Builds a browser-safe URL for a local markdown image reference.
+    /// Builds an application-relative image URL and leaves explicit browser URLs unchanged.
     /// </summary>
     public string? BuildRenderUrl(
         string? originalUrl,
@@ -54,7 +54,7 @@ public class MarkdownLocalAssetService(
         var encodedDocumentPath = Uri.EscapeDataString(documentRelativePath);
         var encodedAssetPath = Uri.EscapeDataString(originalUrl);
 
-        return $"{endpointBasePath}/{encodedGroupKey}?documentRelativePath={encodedDocumentPath}&assetPath={encodedAssetPath}";
+        return $".{endpointBasePath}/{encodedGroupKey}?documentRelativePath={encodedDocumentPath}&assetPath={encodedAssetPath}";
     }
 
     /// <summary>

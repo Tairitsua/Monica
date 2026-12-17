@@ -12,13 +12,15 @@ using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.Kafka.UI.UIEventBusKafka.Support;
 using Monica.UI.Icons;
 using Monica.UI.Shell.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 
 /// <summary>Composes a routed Kafka task and owns its operations, dialogs, and sampler session.</summary>
 public partial class KafkaWorkbench
 {
+    private const string InspectorFocusModule = "./_content/Monica.Kafka.UI/js/inspector-focus.js";
+
     /// <summary>Gets or sets the task selected by the route wrapper.</summary>
     [Parameter] public KafkaWorkspace Workspace { get; set; }
     /// <summary>Gets or sets an exact portable cluster identity, including an unavailable identity.</summary>
@@ -30,7 +32,7 @@ public partial class KafkaWorkbench
     private readonly object _workSync = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly HashSet<Task> _operations = [];
-    private readonly HashSet<IDialogReference> _dialogs = [];
+    private readonly HashSet<MoDialogSession> _dialogs = [];
     private KafkaWorkbenchSession _session = null!;
     private Task? _retirement;
     private bool _commandBusy;
@@ -104,7 +106,7 @@ public partial class KafkaWorkbench
             }
             if (firstRender)
             {
-                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Kafka.UI/js/inspector-focus.js").AsTask();
+                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, InspectorFocusModule).AsTask();
                 var module = await _inspectorFocus;
                 if (_retired) return;
                 await module.InvokeVoidAsync("watch", _workbenchRoot);
@@ -152,7 +154,7 @@ public partial class KafkaWorkbench
         if (!await PageAccess.IsAuthorizedAsync(target, _lifetime.Token) || _retired || location != Navigation.Uri) return false;
 
         var match = matches[0];
-        Navigation.NavigateTo(QueryHelpers.AddQueryString(target, new Dictionary<string, string?>
+        Navigation.NavigateTo(QueryHelpers.AddQueryString(target.TrimStart('/'), new Dictionary<string, string?>
         {
             ["cluster"] = match.ClusterId,
             ["inspect"] = $"{kind}:{match.Subject}"
@@ -170,6 +172,7 @@ public partial class KafkaWorkbench
             KafkaWorkspace.Performance => UIEventBusKafkaPerformancePage.PAGE_URL,
             _ => UIEventBusKafkaPage.PAGE_URL
         };
+        path = path.TrimStart('/');
         var id = State.SelectedClusterId ?? ClusterId;
         return id is null ? path : $"{path}?cluster={Uri.EscapeDataString(id)}";
     }
@@ -244,7 +247,7 @@ public partial class KafkaWorkbench
             if (await State.TestClusterAsync(cluster.Config.ClusterId, activate: false, _lifetime.Token)) reached++;
             if (!_retired) StateHasChanged();
         }
-        if (!_retired) Snackbar.Add(L["Replica:BatchResult", reached, clusters.Count], reached == clusters.Count ? Severity.Success : Severity.Warning);
+        if (!_retired) Notifications.Publish(L["Replica:BatchResult", reached, clusters.Count], reached == clusters.Count ? MoNoticeKind.Success : MoNoticeKind.Warning);
     });
 
     private Task OpenCreateClusterAsync() => EditClusterAsync(null);
@@ -253,8 +256,8 @@ public partial class KafkaWorkbench
     {
         var result = await OpenOwnedAsync<CreateKafkaClusterDialog>(
             L[cluster is null ? "Clusters:Dialog:CreateTitle" : "Clusters:Dialog:EditTitle"],
-            new DialogParameters<CreateKafkaClusterDialog> { { dialog => dialog.Cluster, cluster } }, KafkaDialogPresets.Standard);
-        if (!_retired && result is { Canceled: false, Data: KafkaClusterConfig saved })
+            new Dictionary<string, object?> { [nameof(CreateKafkaClusterDialog.Cluster)] = cluster });
+        if (!_retired && result is { Accepted: true, Value: KafkaClusterConfig saved })
         {
             var previous = State.SelectedClusterId;
             var success = await State.UpsertClusterAsync(saved, _lifetime.Token);
@@ -285,8 +288,11 @@ public partial class KafkaWorkbench
         {
             if (id is null) return;
             var result = await OpenOwnedAsync<CreateKafkaTopicDialog>(L["Topics:Dialog:CreateTitle"],
-                new DialogParameters<CreateKafkaTopicDialog> { { dialog => dialog.ClusterId, id } }, KafkaDialogPresets.Standard);
-            if (!_retired && result is { Canceled: false, Data: KafkaTopicCreateRequest request })
+                new Dictionary<string, object?>
+                {
+                    [nameof(CreateKafkaTopicDialog.ClusterId)] = id
+                });
+            if (!_retired && result is { Accepted: true, Value: KafkaTopicCreateRequest request })
                 NotifyOutcome(await State.CreateTopicAsync(request, _lifetime.Token), "Topics:Messages:Created");
         });
     }
@@ -319,8 +325,12 @@ public partial class KafkaWorkbench
         {
             if (id is null) return;
             var result = await OpenOwnedAsync<KafkaPartitionDialog>(L["Topics:Dialog:PartitionsTitle"],
-                new DialogParameters<KafkaPartitionDialog> { { dialog => dialog.Topic, topic }, { dialog => dialog.ClusterId, id } }, KafkaDialogPresets.Standard);
-            if (!_retired && result is { Canceled: false, Data: int count })
+                new Dictionary<string, object?>
+                {
+                    [nameof(KafkaPartitionDialog.Topic)] = topic,
+                    [nameof(KafkaPartitionDialog.ClusterId)] = id
+                });
+            if (!_retired && result is { Accepted: true, Value: int count })
                 NotifyOutcome(await State.IncreasePartitionsAsync(id, name, count, _lifetime.Token), "Topics:Messages:PartitionsUpdated");
         });
     }
@@ -333,8 +343,12 @@ public partial class KafkaWorkbench
         {
             if (id is null) return;
             var result = await OpenOwnedAsync<KafkaRetentionDialog>(L["Topics:Dialog:RetentionTitle"],
-                new DialogParameters<KafkaRetentionDialog> { { dialog => dialog.Topic, topic }, { dialog => dialog.ClusterId, id } }, KafkaDialogPresets.Standard);
-            if (!_retired && result is { Canceled: false, Data: long retention })
+                new Dictionary<string, object?>
+                {
+                    [nameof(KafkaRetentionDialog.Topic)] = topic,
+                    [nameof(KafkaRetentionDialog.ClusterId)] = id
+                });
+            if (!_retired && result is { Accepted: true, Value: long retention })
                 NotifyOutcome(await State.UpdateRetentionAsync(id, name, retention, _lifetime.Token), "Topics:Messages:RetentionUpdated");
         });
     }
@@ -350,56 +364,37 @@ public partial class KafkaWorkbench
 
     private async Task<bool> ConfirmAsync(string title, string message, string identity, string action)
     {
-        var result = await OpenOwnedAsync<KafkaConfirmationDialog>(title, new DialogParameters<KafkaConfirmationDialog>
+        var result = await OpenOwnedAsync<KafkaConfirmationDialog>(title, new Dictionary<string, object?>
         {
-            { dialog => dialog.Title, title }, { dialog => dialog.Message, message },
-            { dialog => dialog.Identity, identity }, { dialog => dialog.Action, action }
-        }, KafkaDialogPresets.Standard);
-        return !_retired && result is { Canceled: false, Data: true };
+            [nameof(KafkaConfirmationDialog.Title)] = title,
+            [nameof(KafkaConfirmationDialog.Message)] = message,
+            [nameof(KafkaConfirmationDialog.Identity)] = identity,
+            [nameof(KafkaConfirmationDialog.Action)] = action
+        });
+        return !_retired && result is { Accepted: true, Value: true };
     }
 
-    private async Task<DialogResult?> OpenOwnedAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TDialog>(
-        string title, DialogParameters parameters, DialogOptions options) where TDialog : IComponent
+    private async Task<MoDialogOutcome?> OpenOwnedAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TDialog>(
+        string title, Dictionary<string, object?> parameters) where TDialog : IComponent
     {
         if (_retired) return null;
-        var dialog = await DialogService.ShowAsync<TDialog>(title, parameters, options);
-        bool closeImmediately;
-        lock (_workSync)
-        {
-            closeImmediately = _retired;
-            if (!closeImmediately) _dialogs.Add(dialog);
-        }
-        Exception? closeFailure = null;
-        if (closeImmediately)
-        {
-            try { dialog.Close(DialogResult.Cancel()); }
-            catch (Exception exception) { closeFailure = exception; }
-        }
-        // A late producer still owns its actual native result, even when requesting closure fails.
-        try
-        {
-            DialogResult? result;
-            try { result = await dialog.Result; }
-            catch (Exception exception) when (closeFailure is not null)
-            {
-                throw new AggregateException(closeFailure, exception);
-            }
-            if (closeFailure is not null) throw new AggregateException(closeFailure);
-            return result;
-        }
+        var dialog = Dialogs.Open<TDialog>(title, parameters);
+        lock (_workSync) _dialogs.Add(dialog);
+        if (_retired) dialog.Cancel();
+        try { return await dialog.Completion; }
         finally { lock (_workSync) _dialogs.Remove(dialog); }
     }
 
     private void NotifyOutcome(bool success, string successKey)
     {
         if (_retired) return;
-        if (success) Snackbar.Add(L[successKey], Severity.Success);
+        if (success) Notifications.Publish(L[successKey], MoNoticeKind.Success);
         else ShowError();
     }
 
     private void ShowError()
     {
-        if (!_retired) Snackbar.Add(State.ErrorMessage ?? L["Page:Messages:OperationFailed"].Value, Severity.Error);
+        if (!_retired) Notifications.Publish(State.ErrorMessage ?? L["Page:Messages:OperationFailed"].Value, MoNoticeKind.Error);
     }
 
     private Task DialogCommandAsync(Func<Task> action) => CommandAsync(action, dialogInteraction: true);
@@ -441,7 +436,7 @@ public partial class KafkaWorkbench
         {
             Logger.LogError(exception, "The Kafka workspace operation failed.");
             if (_retired) throw;
-            Snackbar.Add(L["Page:Messages:OperationFailed"], Severity.Error);
+            Notifications.Publish(L["Page:Messages:OperationFailed"], MoNoticeKind.Error);
         }
     }
 
@@ -486,12 +481,12 @@ public partial class KafkaWorkbench
         _session.PerformancePolling.StateChanged -= OnSamplingChanged;
         var failures = new List<Exception>();
         await ObserveRetirementAsync(_lifetime.CancelAsync());
-        IDialogReference[] dialogs;
+        MoDialogSession[] dialogs;
         Task[] operations;
         lock (_workSync) { dialogs = _dialogs.ToArray(); operations = _operations.ToArray(); }
         foreach (var dialog in dialogs)
         {
-            try { dialog.Close(DialogResult.Cancel()); }
+            try { dialog.Cancel(); }
             catch (Exception exception) { failures.Add(exception); }
         }
         foreach (var operation in operations) await ObserveRetirementAsync(operation);

@@ -26,9 +26,7 @@
             {
                 <li data-testid="execution-pipeline-applied-behavior">
                     <div class="execution-pipeline-behavior-chain__marker">
-                        <MudTooltip Text="@L["Page:Help:Plans:BehaviorPosition"]" Arrow="true" Placement="Placement.Top">
-                            <span class="execution-pipeline-behavior-chain__position">@behavior.Position</span>
-                        </MudTooltip>
+                        <span title="@L["Page:Help:Plans:BehaviorPosition"]" class="execution-pipeline-behavior-chain__position">@behavior.Position</span>
                     </div>
                     <div class="execution-pipeline-behavior-chain__content">
                         <div class="execution-pipeline-behavior-chain__type">
@@ -46,12 +44,8 @@
                             </div>
                         }
                         <div class="execution-pipeline-behavior-chain__policy">
-                            <MudTooltip Text="@L["Page:Help:Concepts:BehaviorOrder"]" Arrow="true" Placement="Placement.Top">
-                                <span>@L["Page:Plans:Order", behavior.Order]</span>
-                            </MudTooltip>
-                            <MudTooltip Text="@L["Page:Help:Concepts:Lifetime"]" Arrow="true" Placement="Placement.Top">
-                                <span>@L[$"Page:Lifetimes:{behavior.Lifetime}"]</span>
-                            </MudTooltip>
+                            <span title="@L["Page:Help:Concepts:BehaviorOrder"]">@L["Page:Plans:Order", behavior.Order]</span>
+                            <span title="@L["Page:Help:Concepts:Lifetime"]">@L[$"Page:Lifetimes:{behavior.Lifetime}"]</span>
                             <ExecutionPipelineSourceBadge SourceModuleKey="@behavior.SourceModuleKey" />
                         </div>
                     </div>

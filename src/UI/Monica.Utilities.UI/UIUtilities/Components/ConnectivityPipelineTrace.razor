@@ -1,7 +1,9 @@
 @using System.Net
+@using Monica.UI.Primitives
 @implements IAsyncDisposable
 @inject IStringLocalizer<UtilitiesResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @inject ConnectivityProbeState State
 
 @{
@@ -81,7 +83,7 @@
         var limitPosition = $"left:{ConnectivityProbeView.Percent(trace.BudgetPercent)}";
         var dns = trace.Stages[0];
         var reading = trace.Stages.Find(stage => stage.Id == (_pointerId ?? _focusId ?? SelectedStage)) ?? trace.DefaultStage;
-        <div class="ut-ruler" aria-label="@budgetLabel">
+        <div class="ut-ruler" role="group" aria-label="@budgetLabel">
             <div class="ut-ruler-axis">
                 <span class="ut-ruler-col-label">@ConnectivityProbeView.Milliseconds(L, 0)</span>
                 <div class="ut-ruler-axis-track"><span class="ut-ruler-limit-flag mo-vl-mono" style="@limitPosition">@budgetLabel</span></div>
@@ -135,8 +137,10 @@
                     }
                 }
                 <MoCopyButton AsCommand="true" Label="@L["Copy:Summary"]" Value="@Summary" />
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileSearch"
-                           OnClick="OnEvidence">@L["Sheet:Evidence"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                        @onclick="OnEvidence">
+                    <MoIcon Icon="@MoIcons.FileSearch" />@L["Sheet:Evidence"]
+                </button>
             </div>
         </footer>
     }
@@ -158,7 +162,7 @@
     private readonly ElementReference[] _stageButtons = new ElementReference[3];
     private string? _pointerId;
     private string? _focusId;
-    private Task<IJSObjectReference?>? _keyboard;
+    private MoElementModule? _keyboard;
     private bool _disposed;
 
     private RenderFragment ChainArrow => @<span class="ut-chain-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></span>;
@@ -253,14 +257,8 @@
     {
         var selected = stage == SelectedStage ? null : stage;
         await OnSelect.InvokeAsync(selected);
-        if (!reveal || selected is null || _keyboard is null) return;
-        try
-        {
-            if (await _keyboard is { } module && !_disposed)
-                await module.InvokeVoidAsync("revealEvidence", selected);
-        }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (_disposed) { }
+        if (reveal && selected is not null && _keyboard is { } keyboard)
+            await keyboard.InvokeVoidAsync("revealEvidence", _root, selected);
     }
 
     private async Task HandleKeysAsync(KeyboardEventArgs args, ConnectivityProbeView trace, int index)
@@ -284,30 +282,16 @@
         if (!_disposed) await _stageButtons[next].FocusAsync(preventScroll: true);
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? _keyboard = EnableKeyboardAsync() : Task.CompletedTask;
-
-    private async Task<IJSObjectReference?> EnableKeyboardAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        IJSObjectReference? module = null;
-        try
-        {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js");
-            if (!_disposed) await module.InvokeVoidAsync("enableKeyboard", _root);
-            return module;
-        }
-        catch (JSDisconnectedException) { return module; }
-        catch (OperationCanceledException) when (_disposed) { return module; }
+        if (Run is null || _keyboard is not null) return Task.CompletedTask;
+        _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js", BrowserLifetime.Closed);
+        return _keyboard.InvokeVoidAsync("enableKeyboard", _root);
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _disposed = true;
-        try
-        {
-            if (_keyboard is not null && await _keyboard is { } module)
-                await module.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) { }
+        return _keyboard?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }

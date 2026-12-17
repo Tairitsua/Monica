@@ -6,7 +6,7 @@ using Monica.Configuration.UI.Models;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -227,7 +227,7 @@ public partial class ConfigurationHistoryPage
             _historyLoadError = exception is ConfigurationCalendarRangeException ? message.Value : $"{message}: {exception.Message}";
             _groupLoadError = _historyLoadError;
             _loading = false;
-            Snackbar.Add(_historyLoadError, Severity.Error);
+            Notifications.Publish(_historyLoadError, MoNoticeKind.Error);
             return null;
         }
     }
@@ -241,7 +241,7 @@ public partial class ConfigurationHistoryPage
         if (result.IsFailure() || catalog is null)
         {
             _queries.TryApply(query, () => { _definitions.Clear(); _definitionDetails.Clear(); _metadataStoreDiagnostic = null; });
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
         _queries.TryApply(query, () =>
@@ -306,7 +306,7 @@ public partial class ConfigurationHistoryPage
                 _historyLoadError = error.Message ?? L["Common:Errors:LoadFailed"].Value;
                 if (!append) { _historyHasMore = false; _historyNextCursor = null; }
             });
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
         _queries.TryApply(query, () =>
@@ -339,7 +339,7 @@ public partial class ConfigurationHistoryPage
                 _groupLoadError = error.Message ?? L["Common:Errors:LoadFailed"].Value;
                 if (!append) { _groupsHaveMore = false; _groupsNextCursor = null; }
             });
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
         _queries.TryApply(query, () =>
@@ -381,36 +381,36 @@ public partial class ConfigurationHistoryPage
     private Task RollbackRowsAsync(ConfigurationValueHistory[] rows) => RunDialogAsync(async (owner, token) =>
     {
         if (rows.Length == 0) return;
-        if (!rows.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
-        var parameters = new DialogParameters<RollbackConfirmationDialog>();
-        if (rows.Length == 1) parameters.Add(dialog => dialog.HistoryRow, rows[0]);
-        parameters.Add(dialog => dialog.GroupRows, rows);
+        if (!rows.All(CanRollbackRow)) { Notifications.Publish(L["History:Actions:RollbackBlockedMetadata"], MoNoticeKind.Warning); return; }
+        var parameters = new Dictionary<string, object?>();
+        if (rows.Length == 1) parameters[nameof(RollbackConfirmationDialog.HistoryRow)] = rows[0];
+        parameters[nameof(RollbackConfirmationDialog.GroupRows)] = rows;
         var title = rows.Length == 1 ? L["Rollback:SingleTitle"] : L["Rollback:SelectionTitle"];
-        var result = await owner.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(title, parameters, EditorOptions));
+        var result = await owner.ShowDialogAsync(() => Dialogs.Open<RollbackConfirmationDialog>(title, parameters));
         await HandleRollbackResultAsync(result, owner);
     });
 
     private Task RollbackGroupAsync(ConfigurationMutationGroup group) => RunDialogAsync(async (owner, token) =>
     {
-        if (!CanRollbackGroup(group)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
+        if (!CanRollbackGroup(group)) { Notifications.Publish(L["History:Actions:RollbackBlockedMetadata"], MoNoticeKind.Warning); return; }
         var rows = await GetGroupRowsCoreAsync(group, owner);
         if (rows is null || owner.IsRetired) return;
-        if (!rows.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
-        var parameters = new DialogParameters<RollbackConfirmationDialog>();
-        parameters.Add(dialog => dialog.Group, group);
-        parameters.Add(dialog => dialog.GroupRows, rows);
-        var result = await owner.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(L["Rollback:GroupTitle"], parameters, EditorOptions));
+        if (!rows.All(CanRollbackRow)) { Notifications.Publish(L["History:Actions:RollbackBlockedMetadata"], MoNoticeKind.Warning); return; }
+        var parameters = new Dictionary<string, object?>();
+        parameters[nameof(RollbackConfirmationDialog.Group)] = group;
+        parameters[nameof(RollbackConfirmationDialog.GroupRows)] = rows;
+        var result = await owner.ShowDialogAsync(() => Dialogs.Open<RollbackConfirmationDialog>(L["Rollback:GroupTitle"], parameters));
         await HandleRollbackResultAsync(result, owner);
     });
 
     private Task ShowHistoryAsync(ConfigurationHistoryDisplayRow history) => RunDialogAsync(async (owner, token) =>
     {
-        var parameters = new DialogParameters<ConfigurationHistoryDiffDialog>();
-        parameters.Add(dialog => dialog.Rows, history.Rows.ToArray());
-        parameters.Add(dialog => dialog.Definitions, _definitions.ToArray());
-        parameters.Add(dialog => dialog.FocusPath, history.DisplayPath);
-        parameters.Add(dialog => dialog.Title, L["History:Dialog:MutationTitle", DefinitionDisplay(history.Representative.DefinitionKey)]);
-        var result = await owner.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, EditorOptions));
+        var parameters = new Dictionary<string, object?>();
+        parameters[nameof(ConfigurationHistoryDiffDialog.Rows)] = history.Rows.ToArray();
+        parameters[nameof(ConfigurationHistoryDiffDialog.Definitions)] = _definitions.ToArray();
+        parameters[nameof(ConfigurationHistoryDiffDialog.FocusPath)] = history.DisplayPath;
+        parameters[nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:MutationTitle", DefinitionDisplay(history.Representative.DefinitionKey)].Value;
+        var result = await owner.ShowDialogAsync(() => Dialogs.Open<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters));
         await HandleRollbackResultAsync(result, owner);
     });
 
@@ -419,19 +419,15 @@ public partial class ConfigurationHistoryPage
         var definitions = _definitions.ToArray();
         var rows = await GetGroupRowsCoreAsync(group, owner);
         if (rows is null || owner.IsRetired) return;
-        var parameters = new DialogParameters<ConfigurationHistoryDiffDialog>();
-        parameters.Add(dialog => dialog.Group, group);
-        parameters.Add(dialog => dialog.Rows, rows);
-        parameters.Add(dialog => dialog.Definitions, definitions);
-        parameters.Add(dialog => dialog.Title, L["History:Dialog:GroupTitle", group.Label]);
-        var result = await owner.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:GroupTitle", group.Label], parameters, EditorOptions));
+        var parameters = new Dictionary<string, object?>();
+        parameters[nameof(ConfigurationHistoryDiffDialog.Group)] = group;
+        parameters[nameof(ConfigurationHistoryDiffDialog.Rows)] = rows;
+        parameters[nameof(ConfigurationHistoryDiffDialog.Definitions)] = definitions;
+        parameters[nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:GroupTitle", group.Label].Value;
+        var result = await owner.ShowDialogAsync(() => Dialogs.Open<ConfigurationHistoryDiffDialog>(L["History:Dialog:GroupTitle", group.Label], parameters));
         await HandleRollbackResultAsync(result, owner);
     });
 
-    private static DialogOptions EditorOptions => new()
-    {
-        MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true
-    };
 
     private async Task<IReadOnlyList<ConfigurationValueHistory>?> GetGroupRowsCoreAsync(ConfigurationMutationGroup group, ConfigurationOperationLifetime owner)
     {
@@ -439,15 +435,15 @@ public partial class ConfigurationHistoryPage
         if (_disposed || owner.IsRetired) return null;
         var error = result;
         var rows = result.Data;
-        if (result.IsFailure() || rows is null) { Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error); return null; }
-        if (rows.Count == 0) { Snackbar.Add(L["History:Dialog:NoPreview"], Severity.Info); return null; }
+        if (result.IsFailure() || rows is null) { Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error); return null; }
+        if (rows.Count == 0) { Notifications.Publish(L["History:Dialog:NoPreview"], MoNoticeKind.Info); return null; }
         return rows.ToArray();
     }
 
-    private async Task HandleRollbackResultAsync(DialogResult? result, ConfigurationOperationLifetime owner)
+    private async Task HandleRollbackResultAsync(MoDialogOutcome? result, ConfigurationOperationLifetime owner)
     {
-        if (_disposed || owner.IsRetired || result is not { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied }) return;
-        ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+        if (_disposed || owner.IsRetired || result is not { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied }) return;
+        ConfigurationMutationFeedback.Show(applied, Notifications, L);
         await LoadAsync();
     }
 

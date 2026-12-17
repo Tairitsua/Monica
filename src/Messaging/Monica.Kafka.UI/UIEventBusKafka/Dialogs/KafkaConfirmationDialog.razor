@@ -1,18 +1,22 @@
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Class="mo-vl-dialog mo-vl-dialog--compact">
+<MoDialog Class="mo-vl-dialog mo-vl-dialog--compact" FocusSelector=".kf-cancel">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
-    <DialogContent><p>@Message</p><code class="mo-vl-dialog-identity">@Identity</code></DialogContent>
-    <DialogActions>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@Action</MudButton>
-    </DialogActions>
-</MudDialog>
+    <ChildContent><p>@Message</p><code class="mo-vl-dialog-identity">@Identity</code></ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button kf-cancel" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button mo-vl-button" data-tone="error" data-variant="filled" @onclick="() => Dialog.Accept(true)"><MoIcon Icon="@MoIcons.Delete" />@Action</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+    /// <summary>Localized confirmation heading.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>Localized consequences of the operation.</summary>
     [Parameter, EditorRequired] public string Message { get; set; } = "";
+    /// <summary>Exact cluster or topic identity to verify before accepting.</summary>
     [Parameter, EditorRequired] public string Identity { get; set; } = "";
+    /// <summary>Localized verb for the destructive action.</summary>
     [Parameter, EditorRequired] public string Action { get; set; } = "";
 }

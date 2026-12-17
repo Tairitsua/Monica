@@ -9,7 +9,6 @@ using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.Components;
 using Monica.AI.UI.UIChat.Support;
 using Monica.Testing.Localization;
-using MudBlazor.Services;
 
 namespace Test.Monica.AI.UI.UIChat.Components;
 
@@ -18,13 +17,13 @@ public sealed class ChatWorkbenchPresentationTests : BunitContext
     public ChatWorkbenchPresentationTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
+        JSInterop.SetupModule("./_content/Monica.UI.Primitives/popover.js");
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
-        Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
-        _ = Render<MudBlazor.MudPopoverProvider>();
+        SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
     }
 
     [Fact]
@@ -35,17 +34,18 @@ public sealed class ChatWorkbenchPresentationTests : BunitContext
 
         var usage = new ChatContextUsage { EstimatedNextInputTokens = 800 };
         var expectedPercent = (usage.OccupancyRatio ?? 0) * 100;
-        double.Parse(view.Find("[role='progressbar']").GetAttribute("aria-valuenow")!,
+        double.Parse(view.Find("progress").GetAttribute("value")!,
             System.Globalization.CultureInfo.InvariantCulture).Should().BeApproximately(expectedPercent, 0.000001);
         expectedPercent.Should().BeLessThan(1);
     }
 
     [Fact]
-    public void ContextActivator_ShouldOpenItsDetailsWithOneAccessibleControl()
+    public void ContextActivator_ShouldIdentifyItsDetailsWithOneAccessibleControl()
     {
         var view = Render<ChatContextIndicator>();
-        view.Find(".context-activator").Click();
-        view.FindComponent<MudBlazor.MudPopover>().Instance.Open.Should().BeTrue();
+        var trigger = view.Find("button[aria-controls]");
+        trigger.GetAttribute("aria-label").Should().NotBeNullOrEmpty();
+        trigger.GetAttribute("aria-controls").Should().Be(view.Find("[role='dialog']").Id);
         view.FindAll("[role='button'] [role='button'], button button").Should().BeEmpty();
     }
 

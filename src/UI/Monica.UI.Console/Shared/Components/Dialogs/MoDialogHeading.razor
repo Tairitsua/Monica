@@ -1,0 +1,9 @@
+<h2 class="mo-dialog-heading @Class" tabindex="-1">@Text</h2>
+
+@code {
+    /// <summary>Localized heading text. The containing title region labels the dialog.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>Additional heading classes.</summary>
+    [Parameter] public string? Class { get; set; }
+}

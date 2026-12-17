@@ -1,0 +1,40 @@
+.culture-selector {
+    display: inline-flex;
+    align-items: center;
+}
+
+.culture-selector__menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 8px;
+    color: var(--mo-color-shell-frame-muted);
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.culture-selector__menu ::deep .mo-icon {
+    width: 17px;
+    height: 17px;
+    font-size: 17px;
+}
+
+.culture-selector__menu:hover {
+    color: var(--mo-color-shell-frame-text);
+    background: var(--mo-color-shell-frame-hover);
+}
+
+.culture-selector__menu[aria-expanded="true"] {
+    color: var(--mo-color-accent);
+    background: var(--mo-color-surface);
+    box-shadow: var(--mo-shell-selected-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .culture-selector__menu {
+        transition: none;
+    }
+}

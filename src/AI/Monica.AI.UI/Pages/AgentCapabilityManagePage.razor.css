@@ -1,7 +1,7 @@
 .capability-filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.capability-source-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--mud-palette-divider); border-radius: 7px; background: var(--mud-palette-background-gray); }
-.capability-source-filter a { padding: 3px 9px; border-radius: 5px; color: var(--mud-palette-text-secondary); font-size: 12px; text-decoration: none; }
-.capability-source-filter a[aria-pressed=true] { background: var(--mud-palette-surface); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); color: var(--mud-palette-text-primary); }
+.capability-source-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--mo-color-divider); border-radius: 7px; background: var(--mo-color-surface-muted); }
+.capability-source-filter a { padding: 3px 9px; border-radius: 5px; color: var(--mo-color-text-muted); font-size: 12px; text-decoration: none; }
+.capability-source-filter a[aria-current=true] { background: var(--mo-color-surface); box-shadow: inset 0 0 0 1px var(--mo-color-divider); color: var(--mo-color-text); }
 .capability-identity { min-inline-size: 0; max-inline-size: 100%; }
 .capability-identity .aiw-row-link { min-inline-size: 0; }
 .capability-identity .aiw-row-link strong { overflow-wrap: anywhere; }
@@ -16,7 +16,7 @@
 .skill-access-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .skill-gate-sequence { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .skill-access-line ::deep .mo-vl-swatch { flex: none; }
-.skill-exposure-unavailable { color: var(--mud-palette-text-secondary); }
+.skill-exposure-unavailable { color: var(--mo-color-text-muted); }
 .skill-entry-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .skill-inspect-link {
     display: inline-flex;
@@ -25,15 +25,15 @@
     min-block-size: 28px;
     padding: 0 6px;
     border-radius: 6px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
 }
-.skill-inspect-link ::deep .mo-icon { flex: none; color: var(--mud-palette-text-secondary); }
-.skill-inspect-link:hover { color: var(--mud-palette-primary); background: var(--mud-palette-action-default-hover); }
-.skill-inspect-link:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.skill-inspect-link ::deep .mo-icon { flex: none; color: var(--mo-color-text-muted); }
+.skill-inspect-link:hover { color: var(--mo-color-accent); background: var(--mo-color-hover); }
+.skill-inspect-link:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 
 .aiw-mcp-inventory th { white-space: nowrap; }
 .aiw-mcp-inventory th:first-child { width: 28%; }

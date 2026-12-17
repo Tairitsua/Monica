@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>Monica.UI</RootNamespace>
+    <PackageDescription>Neutral Interactive Server hosting, page access and document routing for Monica applications.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
+    <None Update="buildTransitive/Monica.UI.Host.targets" Pack="true" PackagePath="buildTransitive/Monica.UI.Host.targets" />
+    <EmbeddedResource Include="Localization/**/*.json" />
+  </ItemGroup>
+</Project>

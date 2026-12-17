@@ -1,0 +1,265 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Monica.UI.Shell.Models
+@using Monica.UI.Shell.Support
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+@inject IJSRuntime JSRuntime
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
+@implements IAsyncDisposable
+
+<div class="mo-navigation-popover @Class">
+    <button type="button" @ref="_activatorRef" class="@(string.IsNullOrEmpty(Icon) ? "mo-button" : "mo-icon-button")"
+            aria-label="@Label" aria-expanded="@(_open ? "true" : "false")" aria-controls="@(_open ? _popupId : null)"
+            title="@(string.IsNullOrEmpty(Icon) ? null : Label)" @onclick="Toggle">
+        @if (string.IsNullOrEmpty(Icon))
+        {
+            @if (!string.IsNullOrEmpty(StartIcon))
+            {
+                <MoIcon Icon="@StartIcon" Size="16px" />
+            }
+            @Label
+            <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" />
+        }
+        else
+        {
+            <MoIcon Icon="@Icon" />
+        }
+    </button>
+
+    @if (_open)
+    {
+        <div id="@_popupId" popover="manual" class="@PopoverClass" data-align="@(Group is null ? "end" : "center")">
+            <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, Close)" IsFixed="true">
+                <div class="@SurfaceClass">
+                    @if (ShowOverview && Group is { } overviewGroup)
+                    {
+                        <NavigationMegaMenu Group="@overviewGroup" ActiveItem="@ActiveItem" />
+                    }
+                    else
+                    {
+                        @if (!string.IsNullOrWhiteSpace(Header))
+                        {
+                            @if (ShowOverview)
+                            {
+                                <div class="mo-navigation-popover__overview">
+                                    <span class="mo-navigation-popover__eyebrow">@L["NavBar:Explore"]</span>
+                                    <h2>@Header</h2>
+                                    @if (!string.IsNullOrWhiteSpace(HeaderDescription))
+                                    {
+                                        <p>@HeaderDescription</p>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mo-navigation-popover__header">@Header</div>
+                            }
+                        }
+                        <nav class="mo-navigation-popover__pages" aria-label="@Label">
+                            @if (Group is { } group)
+                            {
+                                <NavigationTree Group="@group" ActiveItem="@ActiveItem" ShowPageIcons="@(!ShowOverview)" />
+                            }
+                            else
+                            {
+                                @foreach (var root in Groups)
+                                {
+                                    <MoNavigationGroup @key="root.Id" Group="@root" ActiveItem="@ActiveItem"
+                                                       IsRoot="true" ShowGroupIcon="true" InitiallyExpanded="false"
+                                                       ShowPageIcons="@(!ShowOverview)" />
+                                }
+                            }
+                        </nav>
+                    }
+                </div>
+            </CascadingValue>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly string _popupId = $"mo-navigation-{Guid.NewGuid():N}";
+    private readonly ComponentRenderTracker _renderTracker = new();
+    private readonly object _retirementGate = new();
+    private TaskCompletionSource? _retirement;
+    private ElementReference _activatorRef;
+    private NavigationPopoverInteropSession? _hoverInterop;
+    private bool _open;
+    private bool _openedByHover;
+    private bool _focusFirst;
+    private bool _restoreFocus;
+    private long _pointerVersion;
+    private bool _disposed;
+    private string PopoverClass => ShowOverview ? "mo-navbar-menu-popover mo-navbar-menu-popover--overview" : "mo-navbar-menu-popover";
+    private string SurfaceClass => ShowOverview ? "mo-navigation-popover__surface mo-navigation-popover__surface--overview" : "mo-navigation-popover__surface";
+
+    /// <summary>Gets or sets one authorized category to render directly. When set, it takes precedence over <see cref="Groups"/>.</summary>
+    [Parameter] public NavigationGroup? Group { get; set; }
+
+    /// <summary>Gets or sets authorized root categories shown as expandable branches when <see cref="Group"/> is absent.</summary>
+    [Parameter] public IReadOnlyList<NavigationGroup> Groups { get; set; } = [];
+
+    /// <summary>Gets or sets the single active destination used to expand its ancestors.</summary>
+    [Parameter] public NavigationItem? ActiveItem { get; set; }
+
+    /// <summary>Gets or sets the localized activator and navigation label. Required for an accessible icon activator.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Gets or sets an optional icon activator. When absent, the activator displays <see cref="Label"/>.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Gets or sets an optional leading icon on a text activator. Ignored when <see cref="Icon"/> supplies an icon-only activator.</summary>
+    [Parameter] public string? StartIcon { get; set; }
+
+    /// <summary>Gets or sets an optional localized heading inside the popover.</summary>
+    [Parameter] public string? Header { get; set; }
+
+    /// <summary>Gets or sets a localized description beneath the heading when <see cref="ShowOverview"/> is enabled.</summary>
+    [Parameter] public string? HeaderDescription { get; set; }
+
+    /// <summary>Gets or sets whether to show a spacious category overview and simple destination rows. Defaults to false for compact menus.</summary>
+    [Parameter] public bool ShowOverview { get; set; }
+
+    /// <summary>Gets or sets whether a fine, hover-capable pointer opens this menu without moving keyboard focus. Defaults to false.</summary>
+    /// <remarks>Click, touch, and ArrowDown still open the menu with focus. Hover menus allow native Tab navigation and close when focus leaves.</remarks>
+    [Parameter] public bool OpenOnHover { get; set; }
+
+    /// <summary>Gets or sets additional presentation classes on the activator wrapper.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _hoverInterop = new NavigationPopoverInteropSession(JSRuntime, this, BrowserLifetime);
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed || _hoverInterop is not { } hoverInterop)
+        {
+            return;
+        }
+
+        var focusFirst = _focusFirst;
+        var restoreFocus = _restoreFocus;
+        _focusFirst = false;
+        _restoreFocus = false;
+        await hoverInterop.SynchronizeAsync(
+            _activatorRef, _popupId, OpenOnHover, _open, _openedByHover,
+            focusFirst, restoreFocus, _pointerVersion);
+    }
+
+    private void Toggle()
+    {
+        if (!_disposed)
+        {
+            if (_open && !_openedByHover)
+            {
+                Close(restoreFocus: true);
+            }
+            else
+            {
+                OpenWithFocus();
+            }
+        }
+    }
+
+    private void OpenWithFocus()
+    {
+        _open = true;
+        _openedByHover = false;
+        _focusFirst = true;
+        _restoreFocus = false;
+    }
+
+    private void Close() => Close(restoreFocus: false);
+
+    private void Close(bool restoreFocus)
+    {
+        _restoreFocus = _open && restoreFocus;
+        _open = false;
+        _openedByHover = false;
+        _focusFirst = false;
+    }
+
+    /// <summary>Receives ordered pointer and outside-dismissal notifications from this menu's browser observer.</summary>
+    /// <param name="open">Whether the pointer requested opening this menu or leaving its trigger and popup.</param>
+    /// <param name="interactionVersion">The observer's increasing interaction version, used to reject stale pointer notifications.</param>
+    /// <remarks>The observer never moves focus for hover opening or outside dismissal and stops before its callback reference is released.</remarks>
+    [JSInvokable]
+    public Task UpdatePointerNavigationAsync(bool open, long interactionVersion) => InvokeAsync(() =>
+    {
+        if (_disposed || (open && !OpenOnHover) || interactionVersion <= _pointerVersion)
+        {
+            return;
+        }
+
+        _pointerVersion = interactionVersion;
+        if (open)
+        {
+            if (!_open)
+            {
+                _open = true;
+                _openedByHover = true;
+                _restoreFocus = false;
+            }
+        }
+        else
+        {
+            Close();
+        }
+
+        StateHasChanged();
+    });
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (_disposed || !_open)
+        {
+            return;
+        }
+
+        _renderTracker.Queue(() => InvokeAsync(() =>
+        {
+            if (!_disposed && _open)
+            {
+                Close();
+                StateHasChanged();
+            }
+        }));
+    }
+
+    /// <summary>Stops route and pointer callbacks and drains renderer work, including when interop cleanup fails.</summary>
+    /// <remarks>Repeated callers share actual retirement completion and its unexpected cleanup failures.</remarks>
+    public ValueTask DisposeAsync()
+    {
+        TaskCompletionSource completion;
+        lock (_retirementGate)
+        {
+            if (_retirement is not null) return new(_retirement.Task);
+            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _retirement = completion;
+            _disposed = true;
+        }
+        Navigation.LocationChanged -= HandleLocationChanged;
+        var hoverInterop = _hoverInterop;
+        _hoverInterop = null;
+        _ = CompleteRetirementAsync(hoverInterop, completion);
+        return new(completion.Task);
+    }
+
+    private async Task CompleteRetirementAsync(NavigationPopoverInteropSession? hoverInterop, TaskCompletionSource completion)
+    {
+        var failures = new List<Exception>();
+        if (hoverInterop is not null)
+        {
+            try { await hoverInterop.DisposeAsync(); }
+            catch (Exception exception) { failures.Add(exception); }
+        }
+        try { await _renderTracker.CompleteAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count == 0) completion.TrySetResult();
+        else if (failures.Count == 1) completion.TrySetException(failures[0]);
+        else completion.TrySetException(new AggregateException("Navigation popover retirement failed.", failures));
+    }
+}

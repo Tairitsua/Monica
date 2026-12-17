@@ -1,0 +1,40 @@
+.instance-filters {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.instance-filters header,
+.instance-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+}
+
+.instance-filters h3 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.instance-filters header button { margin-inline-start: auto; }
+
+.instance-criteria {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .875rem;
+}
+
+.instance-filters fieldset {
+    border: 0;
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.instance-filters legend {
+    margin-bottom: .4rem;
+    color: var(--mo-color-text-muted);
+    font-size: .8rem;
+}

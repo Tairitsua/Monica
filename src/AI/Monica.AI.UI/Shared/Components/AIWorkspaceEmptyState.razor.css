@@ -8,8 +8,8 @@
 }
 .aiw-empty-state .mo-vl-tile { width: 36px; height: 36px; border-radius: 10px; }
 .aiw-empty-state .mo-vl-role--neutral {
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-background-gray);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-surface-muted);
 }
 .aiw-empty-state h2 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: inherit; }
-.aiw-empty-state p { margin: 0; max-width: 62ch; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.aiw-empty-state p { margin: 0; max-width: 62ch; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }

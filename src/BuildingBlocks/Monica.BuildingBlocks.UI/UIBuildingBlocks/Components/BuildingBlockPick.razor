@@ -1,21 +1,31 @@
-<MudSelect T="string" Value="@Value" ValueChanged="@OnChange" ToStringFunc="@LabelFor" Variant="Variant.Outlined"
-           Margin="Margin.Dense" Dense="true" FitContent="true" RelativeWidth="DropdownWidth.Adaptive"
-           OuterClass="@($"bb-pick-box {(Compact ? "is-sm" : "")}")" aria-label="@Label">
+<select class="mo-input bb-pick-box @(Compact ? "is-sm" : null)" aria-label="@Label" value="@Value"
+        data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys">
+    @if (!Options.Any(item => item.Value == Value))
+    {
+        <option value="@Value" disabled>@Value</option>
+    }
     @foreach (var item in Options)
     {
-        <MudSelectItem T="string" Value="@item.Value">
-            <span class="bb-pick-option" title="@item.Label">@item.Label</span>
-        </MudSelectItem>
+        <option value="@item.Value">@item.Label</option>
     }
-</MudSelect>
+</select>
 
 @code {
+    /// <summary>The selected filter key, including a key from a previous catalog snapshot.</summary>
     [Parameter] public string Value { get; set; } = "";
-    [Parameter, EditorRequired] public string Label { get; set; } = "";
-    [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Label)> Options { get; set; } = [];
-    [Parameter, EditorRequired] public EventCallback<string> OnChange { get; set; }
-    [Parameter] public bool Compact { get; set; }
 
-    private string LabelFor(string? value) => Options.FirstOrDefault(item => item.Value == (value ?? "")).Label
-        ?? value ?? Label;
+    /// <summary>Accessible name of the filter.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Stable keys and localized labels in display order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Label)> Options { get; set; } = [];
+
+    /// <summary>Query parameter updated by the selection. An empty option removes it.</summary>
+    [Parameter, EditorRequired] public string QueryKey { get; set; } = "";
+
+    /// <summary>Space-separated dependent query keys to remove, if any.</summary>
+    [Parameter] public string? ResetKeys { get; set; }
+
+    /// <summary>Uses a shorter field for graph and pagination controls. Defaults to false.</summary>
+    [Parameter] public bool Compact { get; set; }
 }

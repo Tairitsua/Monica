@@ -1,6 +1,10 @@
-.configuration-import-intro { margin: 0 0 20px; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.7; }
+.configuration-import-intro { margin: 0 0 20px; color: var(--mo-color-text-muted); font-size: 13px; line-height: 1.7; }
 .configuration-import-dialog-content { min-width: 0; }
-.configuration-import-dialog-content ::deep .configuration-import-upload { width: 100%; padding: 28px 20px; border-style: dashed; }
-.configuration-import-upload small { display: block; margin-top: 6px; color: var(--mud-palette-text-secondary); font-size: 11px; }
-.configuration-import-dialog-content ::deep .mud-tabs, .configuration-import-dialog-content ::deep .mud-tabs-panels { min-width: 0; }
-.configuration-import-dialog-content ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }
+.configuration-import-upload { position: relative; width: 100%; height: auto; padding: 28px 20px; border-style: dashed; }
+.configuration-import-upload ::deep input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.configuration-import-upload:focus-within { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }
+.configuration-import-upload:has(:disabled) { opacity: .55; }
+.configuration-import-upload ::deep input:disabled { cursor: wait; }
+.configuration-import-upload small { display: block; margin-top: 6px; color: var(--mo-color-text-muted); font-size: 11px; }
+.configuration-import-dialog-content ::deep .mo-tabs, .configuration-import-dialog-content ::deep .mo-tabs-panels { min-width: 0; }
+.configuration-import-dialog-content ::deep .mo-table-cell { white-space: normal; overflow-wrap: anywhere; }

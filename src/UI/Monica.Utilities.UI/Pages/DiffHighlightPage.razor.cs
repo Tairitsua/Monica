@@ -116,7 +116,14 @@ public partial class DiffHighlightPage : IAsyncDisposable
     private Task SetFormatAsync(EDiffOutputFormat value) { _state.Options.OutputFormat = value; return DraftChangedAsync(); }
     private Task SetWhitespaceAsync(bool value) { _state.Options.IgnoreWhitespace = value; return DraftChangedAsync(); }
     private Task SetCaseAsync(bool value) { _state.Options.IgnoreCase = value; return DraftChangedAsync(); }
-    private Task SetLimitAsync(int value) { _state.Options.MaxCharacterDiffLength = Math.Clamp(value, 100, 1000); return DraftChangedAsync(); }
+    private Task SetLimitAsync(int? value)
+    {
+        // Empty and incomplete numeric edits retain the last committed limit.
+        if (value is null) return Task.CompletedTask;
+        _state.Options.MaxCharacterDiffLength = Math.Clamp(value.Value, 100, 1000);
+        return DraftChangedAsync();
+    }
+
     private Task SetAutoAsync(bool value)
     {
         _state.AutoRefresh = value;

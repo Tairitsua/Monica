@@ -10,7 +10,21 @@
   <ItemGroup>
     <SupportedPlatform Include="browser" />
     <ProjectReference Include="..\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\UI\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="..\..\UI\Monica.UI.Console\Monica.UI.Console.csproj" />
     <EmbeddedResource Include="Localization\**\*.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <StaticWebAssetFingerprintPattern Include="DependencyInjectionTapeModule"
+                                     Pattern="UIDependencyInjection/Components/DependencyInjectionTape.razor.js"
+                                     Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="ExecutionPipelineChainMatrixModule"
+                                     Pattern="js/execution-pipeline.js"
+                                     Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="SystemInfoLifelineModule"
+                                     Pattern="js/system-info-lifeline.js"
+                                     Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="ModuleDependencyGraphCanvasModule"
+                                     Pattern="js/module-dependency-graph.js"
+                                     Expression="#[.{fingerprint}]" />
   </ItemGroup>
 </Project>

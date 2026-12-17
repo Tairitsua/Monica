@@ -5,13 +5,15 @@ description: Register and configure Monica Blazor UI hosting, the optional Shell
 
 # Monica Infrastructure UI
 
-Use `Monica.UI` for Blazor hosting and the optional Shell. Add `Monica.Core.UI` only for kernel workbenches. The feature owners describe their diagnostics; this skill covers page admission, navigation, themes and localization.
+Use `Monica.UI.Host` for Blazor hosting and `Monica.UI.Console` for Console workbenches and their optional Shell. Add `Monica.Core.UI` only for kernel workbenches. The feature owners describe their diagnostics; this skill covers page admission, navigation, themes and localization.
 
 ## Host composition and shell
 
 | Task | Read |
 | --- | --- |
-| Choose UI foundation vs Shell, map Blazor providers, or register page assemblies | [Application hosting](references/application-hosting.md) |
+| Register Product pages, Console modules or generated application calls | [Application hosting](references/application-hosting.md) |
+| Protect unsaved edits during navigation or connection loss | [Draft recovery](references/application-hosting.md#protect-unsaved-changes) |
+| Load styles in a mixed host or own startup | [Document styles](references/application-hosting.md#register-document-styles) and [custom root](references/application-hosting.md#start-a-custom-document) |
 | Enable the Shell, configure operational page access, register module navigation, or choose the home destination | [Shell and access](references/shell-and-access.md) |
 | Configure default themes, dark mode, bundled fonts, or host localization cultures | [Theme and localization](references/theme-and-localization.md) |
 | Build a reusable, theme-aware Canvas 2D graph in a hosted page | [Canvas graph primitives](references/canvas-graphs.md) |

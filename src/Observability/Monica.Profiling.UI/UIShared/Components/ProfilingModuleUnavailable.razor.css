@@ -7,9 +7,9 @@
     min-width: 0;
     min-height: 220px;
     padding: clamp(24px, 5vw, 48px);
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     text-align: center;
 }
 
@@ -19,8 +19,8 @@
     width: 44px;
     height: 44px;
     border-radius: 10px;
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-background-gray);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-surface-muted);
 }
 
 .profiling-module-unavailable__copy {
@@ -33,5 +33,15 @@
 
 .profiling-module-unavailable__copy code {
     font-family: var(--mo-font-family-mono);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
+
+.profiling-module-unavailable__eyebrow {
+    color: var(--mo-color-text-muted);
+    text-transform: uppercase;
+    font-size: .75rem;
+    letter-spacing: .08em;
+}
+
+.profiling-module-unavailable__copy h2 { font-size: 1.375rem; }
+.profiling-module-unavailable__copy p { color: var(--mo-color-text-muted); }

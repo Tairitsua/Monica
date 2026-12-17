@@ -73,6 +73,7 @@
       "SecurityProtocol": "Security protocol",
       "SaslMechanism": "SASL mechanism",
       "SaslUsername": "SASL username",
+      "KeepSaslPassword": "Leave blank to keep the stored password.",
       "SaslPassword": "SASL password",
       "SslCaLocation": "SSL CA location",
       "JmxHint": "Configuration only; this console does not collect JMX metrics."
@@ -139,6 +140,8 @@
     },
     "Validation": {
       "NameRequired": "Topic name is required.",
+      "PartitionCount": "Enter a partition count from 1 through 2147483647.",
+      "ReplicationFactor": "Enter a replication factor from 1 through 32767.",
       "PartitionIncreaseRequired": "The new partition count must be greater than the current partition count.",
       "RetentionRequired": "Retention must be greater than zero."
     }
@@ -159,6 +162,7 @@
   },
   "Performance": {
     "Live": {
+      "IntervalRange": "Enter a refresh interval from 1 through 3600 seconds.",
       "IntervalSeconds": "Interval (seconds)"
     },
     "Messages": {

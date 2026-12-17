@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.JSInterop
 @using Monica.DevOps.UI.FileOps.Support
 @implements IAsyncDisposable
@@ -20,15 +21,13 @@
                        value="@Query.Search" @oninput="SearchAsync" />
             </label>
             <div class="fo-sort" role="group" aria-label="@L["Design:InvSortLabel"]">
-                <MudSelect T="FileOpsSortField" Class="fo-sort-select" Value="Query.Sort" ValueChanged="@((FileOpsSortField value) => SortAsync(value, false))"
-                           aria-label="@L["Design:InvSortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" SelectionOnEnter="true"
-                           ToStringFunc="@((FileOpsSortField field) => L.Sort(field).Value)">
+                <select class="mo-input fo-sort-select" aria-label="@L["Design:InvSortLabel"]"
+                        @bind:get="Query.Sort" @bind:set="(FileOpsSortField value) => SortAsync(value, false)">
                     @foreach (var field in Enum.GetValues<FileOpsSortField>())
                     {
-                        <MudSelectItem Value="field">@L.Sort(field)</MudSelectItem>
+                        <option value="@field">@L.Sort(field)</option>
                     }
-                </MudSelect>
+                </select>
                 <button type="button" class="fo-outline" @onclick="@(() => SortAsync(Query.Sort, !Query.Descending))">
                     <MoIcon Icon="@SortIcon" Size="15px" />@L[Query.Descending ? "Design:InvDesc" : "Design:InvAsc"]
                 </button>
@@ -56,21 +55,24 @@
 
     @if (_checked.Length > 0)
     {
-        var canZip = _checked.All(e => e.IsDirectory || e.CanDownload);
-        var canDelete = _checked.All(e => e.CanDelete);
-        var label = L[Browse?.IsTruncated == true ? "Design:BatchSelectedShown" : "Design:BatchSelected", _checked.Length];
+        var selection = _checked;
+        var canZip = selection.All(e => e.IsDirectory || e.CanDownload);
+        var canDelete = selection.All(e => e.CanDelete);
+        var label = L[Browse?.IsTruncated == true ? "Design:BatchSelectedShown" : "Design:BatchSelected", selection.Length];
         <div class="fo-batch" role="region" aria-label="@label">
             <div class="fo-batch-main">
                 <strong>@label</strong>
                 <div class="fo-batch-actions">
-                    <button type="button" class="fo-ghost" disabled="@Controller.IsBusy" @onclick="ClearSelection">@L["Design:BatchClear"]</button>
+                    <button type="button" class="fo-ghost" disabled="@Controller.IsBusy"
+                            @onclick="() => ClearSelection(selection)">@L["Design:BatchClear"]</button>
                     <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
-                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="DownloadSelection">
+                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DownloadSelection)">
                             <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
                         </button>
                     </MoAuthorize>
                     <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
-                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error"
+                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DeleteSelection)">
                             <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
                         </button>
                     </MoAuthorize>
@@ -86,7 +88,8 @@
             <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.FolderOff" Size="18px" /></span>
             <h2>@L["Design:InvUnavailableTitle"]</h2>
             <p>@(Controller.LastRead?.Message ?? L["Design:InvUnavailableBody"].Value)</p>
-            <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:Refresh"]</button>
+            <button type="button" class="fo-outline" disabled="@Controller.IsBusy"
+                    @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:Refresh"]</button>
         </MoContentState>
     }
     else if (Browse.Entries.Count == 0)
@@ -114,45 +117,51 @@
     }
     else
     {
+        var visible = _rows;
         <div class="fo-table-wrap">
             <table class="fo-table">
                 <thead>
                     <tr>
                         <th class="fo-col-check" scope="col">
                             <input type="checkbox" class="fo-check" disabled="@Controller.IsBusy" @ref="_selectAll"
-                                   checked="@AllChecked" aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
-                                   aria-label="@L["Design:ColSelectAll"]" @onchange="SetVisibleSelection" />
+                                   aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
+                                   aria-label="@L["Design:ColSelectAll"]" @bind:get="AllChecked"
+                                   @bind:set="value => SetVisibleSelection(visible, value)" />
                             <span class="fo-select-caption">@L["Design:ColSelectAll"]</span>
                         </th>
                         @foreach (var field in Enum.GetValues<FileOpsSortField>())
                         {
                             <th class="@ColumnClass(field)" scope="col" aria-sort="@(Query.Sort == field ? Query.Descending ? "descending" : "ascending" : null)">
-                                <button type="button" class="fo-th-btn" @onclick="@(() => SortAsync(field, Query.Sort == field && !Query.Descending))">
+                                <button type="button" class="fo-th-btn"
+                                        @onclick="@(() => SortAsync(field, Query.Sort == field && !Query.Descending))">
                                     @L.Sort(field)
                                     @if (Query.Sort == field) { <MoIcon Icon="@SortIcon" Size="13px" /> }
                                 </button>
                             </th>
                         }
-                        <th class="fo-col-act" scope="col"><span class="mud-sr-only">@L["Design:ColActions"]</span></th>
+                        <th class="fo-col-act" scope="col">@L["Design:ColActions"]</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var entry in _rows)
+                    @foreach (var entry in visible)
                     {
                         var cap = FileOpsInventoryView.Classify(entry);
                         var inspected = IsInspected(entry);
                         var selected = Controller.IsSelected(entry);
                         <tr @key="entry.FullPath" class="fo-row @(inspected ? "is-inspected" : null) @(selected ? "is-checked" : null)">
                             <td class="fo-col-check">
-                                <input type="checkbox" class="fo-check" checked="@selected" aria-label="@L["Design:ActCheck", entry.Name]"
-                                       disabled="@Controller.IsBusy" @onchange="@((ChangeEventArgs args) => ToggleEntry(entry, args))" />
+                                <input type="checkbox" class="fo-check" @bind:get="selected" @bind:set="value => ToggleEntry(entry, value)"
+                                       aria-label="@L["Design:ActCheck", entry.Name]"
+                                       disabled="@Controller.IsBusy" />
                             </td>
                             <td class="fo-col-name" data-label="@L["Design:ColName"]">
                                 <div class="fo-entry">
                                     <span class="fo-entry-ico @FileOpsInventoryView.Role(cap).ToCssClass()">
-                                        <MoIcon Icon="@(entry.IsDirectory ? MoIcons.Folder : cap == FileOpsCapability.Editable ? MoIcons.FileCode : MoIcons.FileText)" Size="16px" />
+                                        <MoIcon Icon="@(entry.IsDirectory ? MoIcons.Folder : cap == FileOpsCapability.Editable ? MoIcons.FileCode : MoIcons.FileText)"
+                                                Size="16px" />
                                     </span>
-                                    <button type="button" class="fo-entry-btn" title="@entry.FullPath" @onclick="@(() => Open.InvokeAsync(entry))">
+                                    <button type="button" class="fo-entry-btn" title="@entry.FullPath"
+                                            @onclick="@(() => Open.InvokeAsync(entry))">
                                         <span class="fo-entry-name">@entry.Name</span>
                                     </button>
                                     <span class="fo-entry-tags">
@@ -244,7 +253,7 @@
         {
             if (_rows.Count > 0)
             {
-                _import ??= JS.InvokeAsync<IJSObjectReference>("import",
+                _import ??= JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver,
                     $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}").AsTask();
                 var module = await _import;
                 if (!_retired && _rows.Count > 0)
@@ -255,6 +264,7 @@
             await (_rows.Count > 0 ? _selectAll : _search).FocusAsync(preventScroll: true);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     private static string? ColumnClass(FileOpsSortField field) => field switch
@@ -274,20 +284,24 @@
 
     private void UpdateSelection() => _checked = Browse?.Entries.Where(Controller.IsSelected).ToArray() ?? [];
 
-    private void ToggleEntry(FileOpsEntrySummary entry, ChangeEventArgs args)
+    private void ToggleEntry(FileOpsEntrySummary entry, bool selected)
     {
-        Controller.ToggleEntrySelection(entry, args.Value is true);
+        Controller.ToggleEntrySelection(entry, selected);
         UpdateSelection();
     }
 
-    private void SetVisibleSelection(ChangeEventArgs args)
+    private void SetVisibleSelection(IReadOnlyList<FileOpsEntrySummary> visible, bool selected)
     {
-        Controller.SelectVisible(_rows, args.Value is true);
+        Controller.SelectVisible(visible, selected);
         UpdateSelection();
     }
 
-    private void ClearSelection()
+    private Task InvokeSelectionAsync(FileOpsEntrySummary[] selection, EventCallback command) =>
+        Controller.MatchesSelection(selection) ? command.InvokeAsync() : Task.CompletedTask;
+
+    private void ClearSelection(FileOpsEntrySummary[] selection)
     {
+        if (!Controller.MatchesSelection(selection)) return;
         Controller.ClearSelection();
         _restoreFocus = true;
         UpdateSelection();
@@ -299,5 +313,6 @@
         if (_import is null) return;
         try { await (await _import).DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

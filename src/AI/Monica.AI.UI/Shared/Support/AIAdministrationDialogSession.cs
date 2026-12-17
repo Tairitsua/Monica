@@ -1,71 +1,38 @@
 using Microsoft.AspNetCore.Components;
 using Monica.AI.UI.Shared.Components;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Shared.Support;
 
-/// <summary>Owns native dialog producers and results for one routed administration page.</summary>
-/// <remarks>
-/// The dialog service is borrowed. Cancellation closes only this session's dialog on the renderer.
-/// Async dialog components must retire idempotently: this session drains them after their native result,
-/// and the native provider subsequently disposes the rendered component.
-/// </remarks>
-internal sealed class AIAdministrationDialogSession(IDialogService dialogs, Func<Action, Task> dispatch) : IAsyncDisposable
+/// <summary>
+/// Owns a single decision and the editor's registered business work for one administration page.
+/// The scoped dialog outlet handles rendering and component disposal.
+/// </summary>
+internal sealed class AIAdministrationDialogSession(MoDialogs dialogs) : IAsyncDisposable
 {
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     private bool _opening;
 
-    internal async Task<DialogResult?> ShowAsync<T>(string title, DialogParameters parameters, DialogOptions? options = null)
+    internal async Task<MoDialogOutcome?> ShowAsync<T>(string title, Dictionary<string, object?> parameters, MoDialogOptions? options = null)
         where T : IComponent
     {
         if (_lifetime.IsRetired || _opening) return null;
         _opening = true;
         try
         {
-            return await _lifetime.RunAsync(async token =>
-            {
-                var reference = await dialogs.ShowAsync<T>(title, parameters, options ?? new()
-                {
-                    FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true
-                });
-                Task closing = Task.CompletedTask;
-                using var cancellation = token.Register(() =>
-                {
-                    // Native dialog results can resume inline while Close is still on the stack.
-                    var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    closing = completion.Task;
-                    _ = CloseAsync(completion);
-                });
-                async Task CloseAsync(TaskCompletionSource completion)
-                {
-                    try
-                    {
-                        await dispatch(() => reference.Close(DialogResult.Cancel()));
-                        completion.TrySetResult();
-                    }
-                    catch (Exception exception)
-                    {
-                        // A renderer failure must still release the result producer before retirement observes it.
-                        try { reference.Dismiss(DialogResult.Cancel()); }
-                        catch (Exception dismissFailure) { exception = new AggregateException(exception, dismissFailure); }
-                        completion.TrySetException(exception);
-                    }
-                }
-                try { return await reference.Result; }
-                finally
-                {
-                    // Escape/X can finish the native result before the renderer disposes its component.
-                    await Task.WhenAll(closing, RetireDialogAsync(reference.Dialog));
-                }
-            });
+            return await _lifetime.RunAsync(token => WaitAsync(
+                dialogs.Open<T>(title, parameters, options ?? new() { Width = "58rem" }), token));
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { return null; }
-        finally { if (!_lifetime.IsRetired) _opening = false; }
+        finally { _opening = false; }
     }
 
-    private static async Task RetireDialogAsync(object? component)
+    internal static async Task<MoDialogOutcome> WaitAsync(MoDialogSession session, CancellationToken token)
     {
-        if (component is IAsyncDisposable owner) await owner.DisposeAsync();
+        using var cancellation = token.Register(session.Cancel);
+        var decision = await session.Completion;
+        await session.Retirement;
+        return decision;
     }
 
     internal async Task<bool> ConfirmAsync(string title, string description, string confirmText, bool compact = false) =>
@@ -75,12 +42,7 @@ internal sealed class AIAdministrationDialogSession(IDialogService dialogs, Func
             [nameof(AIAdministrationConfirmation.Description)] = description,
             [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText,
             [nameof(AIAdministrationConfirmation.Compact)] = compact
-        }, new()
-        {
-            FullWidth = true, MaxWidth = MaxWidth.Small, CloseButton = false, CloseOnEscapeKey = true,
-            BackgroundClass = compact ? "mo-side-sheet-backdrop" : null
-        })
-        is { Canceled: false, Data: true };
+        }, new() { Width = compact ? "30rem" : "36rem" }) is { Accepted: true, Value: true };
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }

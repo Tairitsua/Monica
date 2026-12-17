@@ -1,0 +1,29 @@
+@attribute [Route(PAGE_URL)]
+@using Microsoft.Extensions.Localization
+@using Monica.UI.Localization
+@inject IStringLocalizer<HostResource> L
+@using Monica.UI.Shell.Support
+@inject NavigationManager Navigation
+
+<PageTitle>@L["PageNotFound:PageTitle"]</PageTitle>
+
+<ShellPageState HeadingId="not-found-page-title"
+                Title="@L["PageNotFound:Title"]"
+                Description="@L["PageNotFound:Message"]"
+                RecoveryHint="@L["PageNotFound:Recovery"]"
+                Tone="info"
+                HomeHref="@_homeHref" HomeLabel="@L["Common:GoHome"]" />
+
+@code {
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
+    private string? _homeHref;
+    protected override async Task OnInitializedAsync()
+    {
+        var route = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        if (Presentation?.ResolveHomeAsync is { } resolveHome &&
+            await resolveHome(route.Length == 0 ? "/" : route, CancellationToken.None) is { } href)
+            _homeHref = new Uri(new Uri(Navigation.BaseUri), href.TrimStart('/')).ToString();
+    }
+
+    public const string PAGE_URL = "/not-found";
+}

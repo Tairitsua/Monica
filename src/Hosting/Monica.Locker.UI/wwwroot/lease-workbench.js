@@ -1,23 +1,58 @@
-// The workbench owns both listeners, including when the horizon is regrouped or paged.
+import { onDetach } from "../Monica.UI.Primitives/element-lifetime.js";
+
 export function watchVisibility(target, root) {
-    let disposed = false;
+    if (!root?.isConnected) return;
     const changed = () => {
-        if (!disposed) target.invokeMethodAsync("VisibilityChanged", !document.hidden).catch(() => {});
+        if (root.isConnected) target.invokeMethodAsync("VisibilityChanged", !document.hidden).catch(() => {});
     };
 
-    document.addEventListener("visibilitychange", changed);
-    root?.addEventListener("keydown", moveBetweenRows);
-    changed();
-    return {
-        dispose() {
-            disposed = true;
-            document.removeEventListener("visibilitychange", changed);
-            root?.removeEventListener("keydown", moveBetweenRows);
+    const events = new AbortController();
+    const { signal } = events;
+    let current;
+
+    // Only the visible rows carry formatted times. A new snapshot can update or retire the focused row.
+    function display(row) {
+        current = row;
+        const panel = root.querySelector("[data-lease-readout]");
+        if (!panel) return;
+        panel.toggleAttribute("data-active", !!row);
+        if (!row) return;
+
+        panel.querySelector("strong").textContent = row.dataset.leaseRow;
+        for (const time of panel.querySelectorAll("time")) {
+            const name = time.dataset.leaseTime;
+            time.dateTime = row.dataset[name + "At"];
+            time.textContent = row.dataset[name];
         }
-    };
+    }
+
+    const refresh = new MutationObserver(records => {
+        if (!current) return;
+        if (!current.isConnected) display(null);
+        else if (records.some(record => record.target === current)) display(current);
+    });
+    refresh.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-observed-at"] });
+
+    document.addEventListener("visibilitychange", changed, { signal });
+    root.addEventListener("keydown", moveBetweenRows, { signal });
+    root.addEventListener("focusin", event => display(event.target.closest("[data-lease-row]")), { signal });
+    root.addEventListener("pointermove", event => {
+        const row = event.target.closest("[data-lease-row]");
+        if (row && row !== current) display(row);
+    }, { signal });
+    root.addEventListener("pointerout", event => {
+        if (current && !event.relatedTarget?.closest?.(".lh-board"))
+            display(root.querySelector("[data-lease-row]:focus-visible"));
+    }, { signal });
+    onDetach(root, () => {
+        events.abort();
+        refresh.disconnect();
+    });
+    changed();
 }
 
 function moveBetweenRows(event) {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const row = event.target.closest?.("[data-lease-row]");
     if (!row) return;

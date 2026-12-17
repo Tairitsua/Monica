@@ -82,14 +82,14 @@
     public void Dispose() => _retired = true;
 
     private RenderFragment Tabs => @<text>
-        <MudTabPanel Text="@L["Design:SheetTabs:Current"]">
+        <MoTab Label="@L["Design:SheetTabs:Current"]">
             <div class="oi-sheet-panel">
                 @Actions
                 @Current
             </div>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Design:SheetTabs:Timeline"]">
-            <TabContent>
+        </MoTab>
+        <MoTab Label="@L["Design:SheetTabs:Timeline"]">
+            <LabelContent>
                 <span class="oi-tab-label">@L["Design:SheetTabs:Timeline"]
                     <span class="oi-tab-count">@_frozen!.Retained</span>
                     @if (_frozen.RetainedExceptions.Length > 0)
@@ -97,21 +97,23 @@
                         <span class="oi-tab-count is-error">@_frozen.RetainedExceptions.Length @L["Design:ExShort"]</span>
                     }
                 </span>
-            </TabContent>
+            </LabelContent>
             <ChildContent>
                 <div class="oi-sheet-panel">
                     @Actions
                     <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" ChangeInspection="ChangeInspection" />
                 </div>
             </ChildContent>
-        </MudTabPanel>
+        </MoTab>
     </text>;
 
     private RenderFragment Actions => @<div class="oi-sheet-actions">
         @if (_frozen!.RetainedExceptions.Length > 0)
         {
-            <MudButton Href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.ExceptionsPath, ("source", InstanceId))"
-                       Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Error">@L["Design:OpenInExceptions"]</MudButton>
+            <a class="mo-button" data-size="small" data-variant="outlined"
+               href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.ExceptionsPath, ("source", InstanceId))">
+                <MoIcon Icon="@MoIcons.Error" /> @L["Design:OpenInExceptions"]
+            </a>
         }
         <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
             <button type="button" class="mo-vl-soft-action mo-vl-role--warning oi-clear" @ref="_clearButton"

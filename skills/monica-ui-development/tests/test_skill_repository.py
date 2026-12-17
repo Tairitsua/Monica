@@ -53,19 +53,6 @@ sys.argv = {[str(scripts / filename), *arguments]!r}
 runpy.run_path(sys.argv[0], run_name='__main__')
 """)
 
-    def source_root(self) -> Path:
-        source = self.sandbox / "mudblazor-source"
-        marker = source / "src/MudBlazor/Components/ThemeProvider/MudThemeProvider.razor.cs"
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text('var css = "--mud-palette-primary: value;";', encoding="utf-8")
-        return source
-
-    def styles(self) -> Path:
-        root = self.sandbox / "consumer/styles"
-        root.mkdir(parents=True)
-        (root / "component.css").write_text("color: var(--mud-palette-primary);", encoding="utf-8")
-        return root
-
     def detach(self) -> Path:
         (self.sandbox / "Monica.slnx").unlink()
         scripts = self.scripts_at("arbitrary-target", detached=True)
@@ -81,7 +68,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         return scripts
 
     def test_repository_defaults_are_shared_across_all_locations(self) -> None:
-        resource = self.repository / "src/UI/Monica.UI/Localization/Pages/demo.json"
+        resource = self.repository / "src/UI/Monica.UI.Console/Localization/Pages/demo.json"
         resource.parent.mkdir(parents=True)
         resource.write_text('{"title": "\\u2603"}', encoding="utf-8")
         excluded = self.repository / "src/Testing/Monica.Testing/Localization"
@@ -93,60 +80,33 @@ runpy.run_path(sys.argv[0], run_name='__main__')
                 scripts = self.scripts_at(location)
                 result = self.python(scripts, """
 import json
-import sync_mud_css_variables as generator
-import validate_mud_css_variables as validator
 import subset_ui_font as font
-print(json.dumps([str(generator.REPO_ROOT), str(generator.OUTPUT_JSON), str(validator.DEFAULT_VARIABLES_FILE), str(font.DEFAULT_SOURCE_FONT), str(font.DEFAULT_TARGET_FONT), [str(path) for path in font.discover_default_localization_dirs()]]))
+print(json.dumps([str(font.REPO_ROOT), str(font.DEFAULT_SOURCE_FONT), str(font.DEFAULT_TARGET_FONT), [str(path) for path in font.discover_default_localization_dirs()]]))
 """)
                 self.assertEqual(0, result.returncode, result.stderr)
-                root, cache, validator_cache, source, target, directories = json.loads(result.stdout)
+                root, source, target, directories = json.loads(result.stdout)
                 self.assertEqual(str(self.repository), root)
-                self.assertEqual(str(self.repository / ".tmp/monica-ui-development/mudblazor-css-variables.json"), cache)
-                self.assertEqual(cache, validator_cache)
                 self.assertEqual(str(self.repository / ".tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf"), source)
-                self.assertEqual(str(self.repository / "src/UI/Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
+                self.assertEqual(str(self.repository / "src/UI/Monica.UI.Console/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
                 self.assertEqual([str(resource.parent.parent)], directories)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
-
-    def test_generator_and_validator_reuse_one_repository_catalog(self) -> None:
-        source = self.source_root()
-        styles = self.styles()
-        cache = self.repository / ".tmp/monica-ui-development/mudblazor-css-variables.json"
-        for location in LOCATIONS:
-            with self.subTest(location=location):
-                scripts = self.scripts_at(location)
-                generated = self.cli(scripts, "sync_mud_css_variables.py", "--source-root", str(source))
-                self.assertEqual(0, generated.returncode, generated.stdout + generated.stderr)
-                self.assertTrue(cache.is_file())
-                self.assertIn(str(cache), generated.stdout)
-                validated = self.cli(scripts, "validate_mud_css_variables.py", "--root", str(styles), "--json")
-                self.assertEqual(0, validated.returncode, validated.stdout + validated.stderr)
-                self.assertEqual("PASSED", json.loads(validated.stdout)["summary"]["status"])
-        self.assertEqual([cache.parent.parent], list(self.sandbox.rglob(".tmp")))
 
     def test_detached_imports_and_help_remain_available(self) -> None:
         scripts = self.detach()
         result = self.python(scripts, """
 import json
 import subset_ui_font as font
-import sync_mud_css_variables as generator
-import validate_mud_css_variables as validator
-print(json.dumps([generator.REPO_ROOT, generator.OUTPUT_JSON, validator.DEFAULT_VARIABLES_FILE, font.REPO_ROOT]))
+print(json.dumps(font.REPO_ROOT))
 """)
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual([None] * 4, json.loads(result.stdout))
-        for filename in ("sync_mud_css_variables.py", "validate_mud_css_variables.py", "subset_ui_font.py"):
-            with self.subTest(filename=filename):
-                help_result = self.cli(scripts, filename, "--help")
-                self.assertEqual(0, help_result.returncode, help_result.stderr)
+        self.assertIsNone(json.loads(result.stdout))
+        help_result = self.cli(scripts, "subset_ui_font.py", "--help")
+        self.assertEqual(0, help_result.returncode, help_result.stderr)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
 
     def test_detached_missing_defaults_are_execution_time_flag_diagnostics(self) -> None:
         scripts = self.detach()
         for filename, arguments, flag in (
-            ("sync_mud_css_variables.py", (), "--source-root"),
-            ("sync_mud_css_variables.py", ("--source-root", "input-source"), "--output-json"),
-            ("validate_mud_css_variables.py", (), "--variables-file"),
             ("subset_ui_font.py", (), "--source-font"),
             ("subset_ui_font.py", ("--source-font", "input.ttf"), "--target-font"),
             ("subset_ui_font.py", ("--source-font", "input.ttf", "--target-font", "output.woff2"), "--localization-dir"),
@@ -158,54 +118,12 @@ print(json.dumps([generator.REPO_ROOT, generator.OUTPUT_JSON, validator.DEFAULT_
                 self.assertNotIn("Traceback", result.stderr)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
 
-    def test_explicit_catalog_destination_wins_and_failed_source_creates_nothing(self) -> None:
-        styles = self.styles()
-        for detached in (False, True):
-            with self.subTest(detached=detached):
-                scripts = self.detach() if detached else self.scripts_at("skills")
-                destination = self.sandbox / f"task-{detached}/catalog/mud.json"
-                failed = self.cli(scripts, "sync_mud_css_variables.py", "--source-root", str(self.sandbox / "missing-source"), "--output-json", str(destination))
-                self.assertEqual(1, failed.returncode, failed.stderr)
-                self.assertFalse(destination.parent.exists())
-                generated = self.cli(scripts, "sync_mud_css_variables.py", "--source-root", str(self.source_root()), "--output-json", str(destination))
-                self.assertEqual(0, generated.returncode, generated.stdout + generated.stderr)
-                self.assertEqual(["--mud-palette-primary"], json.loads(destination.read_text(encoding="utf-8"))["variables"])
-                validated = self.cli(scripts, "validate_mud_css_variables.py", "--root", str(styles), "--variables-file", str(destination), "--json")
-                self.assertEqual(0, validated.returncode, validated.stdout + validated.stderr)
-                self.assertEqual("PASSED", json.loads(validated.stdout)["summary"]["status"])
-        self.assertEqual([], list(self.sandbox.rglob(".tmp")))
-
-    def test_generator_requires_source_and_extracts_only_selected_input(self) -> None:
-        scripts = self.detach()
-        destination = self.sandbox / "selected-output/mud.json"
-        missing = self.cli(scripts, "sync_mud_css_variables.py", "--output-json", str(destination))
-        self.assertEqual(2, missing.returncode)
-        self.assertIn("--source-root", missing.stderr)
-        self.assertFalse(destination.parent.exists())
-
-        source = self.source_root()
-        empty_source = self.sandbox / "empty-source"
-        marker = empty_source / "src/MudBlazor/Components/ThemeProvider/MudThemeProvider.razor.cs"
-        marker.parent.mkdir(parents=True)
-        marker.write_text("// --mud-palette-primary: ignored;", encoding="utf-8")
-        empty = self.cli(scripts, "sync_mud_css_variables.py", "--source-root", str(empty_source), "--output-json", str(destination))
-        self.assertEqual(1, empty.returncode, empty.stdout + empty.stderr)
-        self.assertFalse(destination.parent.exists())
-
-        # Relative inputs and outputs belong to the caller, even with a decoy solution.
-        generated = self.cli(scripts, "sync_mud_css_variables.py", "--source-root", os.path.relpath(source, self.caller), "--output-json", os.path.relpath(destination, self.caller))
-        self.assertEqual(0, generated.returncode, generated.stdout + generated.stderr)
-        payload = json.loads(destination.read_text(encoding="utf-8"))
-        self.assertEqual(str(source), payload["source_root"])
-        self.assertEqual(["--mud-palette-primary"], payload["variables"])
-        self.assertEqual([], list(self.sandbox.rglob(".tmp")))
-
     def test_explicit_font_paths_and_reporting_work_with_and_without_repository(self) -> None:
         # Stub conversion, but execute both command flows and their path reports.
         resource = self.sandbox / "explicit-resources"
         resource.mkdir()
         (resource / "demo.json").write_text('{"title": "\\u2603"}', encoding="utf-8")
-        default_resource = self.repository / "src/UI/Monica.UI/Localization"
+        default_resource = self.repository / "src/UI/Monica.UI.Console/Localization"
         default_resource.mkdir(parents=True)
         (default_resource / "unselected.json").write_text('{"title": "\\u2665"}', encoding="utf-8")
         source = self.sandbox / "external-fonts/input.ttf"

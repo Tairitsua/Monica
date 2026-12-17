@@ -1,0 +1,36 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Markdown.UI.Localization
+@inject IStringLocalizer<MarkdownResource> L
+
+<div class="doc-query">
+    <span class="doc-query-icon"><MoIcon Icon="@MoIcons.Search" Size="15px" /></span>
+    <input @ref="_input" class="mo-input" type="text" role="searchbox" inputmode="search" autocomplete="off"
+           aria-label="@Label" placeholder="@Label" @bind:get="Value" @bind:set="ValueChanged.InvokeAsync" @bind:event="oninput" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="mo-icon-button" data-size="small" @onclick="ClearAsync"
+                aria-label="@L["MarkdownViewer:Toolbar:ClearSearch"]">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>Localized accessible name and placeholder.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>The current draft, including any leading or trailing spaces.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Receives each edit. The parent owns filtering or cancellation of remote queries.</summary>
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    private ElementReference _input;
+
+    private async Task ClearAsync()
+    {
+        await ValueChanged.InvokeAsync(string.Empty);
+        try { await _input.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+}

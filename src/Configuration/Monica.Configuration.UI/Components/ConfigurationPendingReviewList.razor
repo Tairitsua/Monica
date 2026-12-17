@@ -9,8 +9,7 @@
                 <ConfigurationBadge>@group.Count()</ConfigurationBadge>
                 @if (UndoRequested.HasDelegate)
                 {
-                    <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" Disabled="ActionsDisabled"
-                                   aria-label="@L["State:Actions:Undo"]" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForDefinition(group.Key))" />
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForDefinition(group.Key))" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
                 }
             </header>
             @foreach (var change in group)
@@ -25,13 +24,11 @@
                     <div>
                         @if (JumpChange.HasDelegate)
                         {
-                            <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" aria-label="@L["Common:Actions:Jump"]"
-                                           Disabled="ActionsDisabled" OnClick="() => JumpChange.InvokeAsync(change)" />
+                            <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => JumpChange.InvokeAsync(change)" aria-label="@L["Common:Actions:Jump"]"><MoIcon Icon="@MoIcons.ArrowRight" /></button>
                         }
                         @if (UndoRequested.HasDelegate)
                         {
-                            <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]"
-                                           Disabled="ActionsDisabled" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" />
+                            <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
                         }
                     </div>
                 </div>
@@ -40,7 +37,7 @@
     }
     @if (Changes.Count == 0)
     {
-        <MudText Typo="Typo.caption">@L["PendingReview:Empty"]</MudText>
+        <span class="mo-text mo-caption">@L["PendingReview:Empty"]</span>
     }
 </div>
 

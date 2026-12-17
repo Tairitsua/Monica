@@ -20,7 +20,7 @@ public static class ModuleMemoryAnalysisUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Adds the current-process memory and GC snapshot page to the Monica shell.
+        /// Adds the current-process memory and GC snapshot page to the Console surface.
         /// The page reads a snapshot when opened or refreshed.
         /// </summary>
         public ModuleRegistration<ModuleMemoryAnalysisUI, ModuleMemoryAnalysisUIOption> AddMemoryAnalysisUI(
@@ -45,7 +45,7 @@ public class ModuleMemoryAnalysisUI : MonicaModule<ModuleMemoryAnalysisUIOption>
             option.AddResource<ProfilingResource>();
             option.AddResource<MemoryAnalysisResource>();
         });
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
                 registry.RegisterLocalizedPage<UIMemoryAnalysisPage, MemoryAnalysisResource>(
                     UIMemoryAnalysisPage.PAGE_URL,

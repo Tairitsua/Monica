@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.States
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using Monica.Profiling.ExecutionTiming.Models
@@ -14,9 +15,8 @@
     @if (Statistics.Count != 0)
     {
         <div class="timing-ledger-controls">
-            <div><MudTextField T="string" Class="timing-search" Value="@Search" ValueChanged="SearchChanged" Immediate="true" DebounceInterval="180"
-                              aria-label="@L["Statistics:Search"]" Placeholder="@L["Design:LedgerSearchPlaceholder"]" Variant="Variant.Outlined"
-                              Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" /></div>
+            <div><MoQuerySearch Query="@Search" ResetKeys="page" Label="@L["Statistics:Search"]"
+                                Placeholder="@L["Design:LedgerSearchPlaceholder"]" /></div>
             <label class="timing-order">
                 <span>@L["Common:Order"]</span>
                 <select aria-label="@L["Common:Order"]" value="@(Sort ?? "mean")" @onchange="@((ChangeEventArgs args) => OrderChanged(args.Value?.ToString()))">
@@ -29,7 +29,7 @@
             </label>
             @if (!string.IsNullOrEmpty(Search) || Point is not null || Signal is not null)
             {
-                <MudButton Variant="Variant.Text" StartIcon="@MoIcons.Close" OnClick="ClearSearchAsync">@L["Common:Clear"]</MudButton>
+                <button type="button" class="mo-button" data-variant="text" @onclick="ClearSearchAsync"><MoIcon Icon="@MoIcons.Close" />@L["Common:Clear"]</button>
             }
         </div>
     }
@@ -46,7 +46,7 @@
     @if (Matches.Count != 0)
     {
         <div class="timing-ledger-paint">
-            <MudSimpleTable Dense="true" Hover="true" Square="true" Elevation="0">
+            <table aria-label="@L["Statistics:Title"]">
                 <thead><tr><th class="timing-identity-column">@L["Columns:Name"]</th><th class="timing-measure-column">@L["Design:LedgerDuration"]</th>
                     <th class="timing-frequency-column">@L["Design:LedgerSamples"]</th><th class="timing-allocation-column">@L["Statistics:AllocationPair"]</th>
                     <th class="timing-last">@L["Columns:LastRecordedAt"]</th><th class="timing-action-column"><span class="timing-accessible-label">@L["Common:Details"]</span></th></tr></thead>
@@ -102,13 +102,11 @@
                                 @if (item.LastRecordedAt is { } last) { <time datetime="@last.ToString("O")">@UiTime.Format(last)</time> }
                                 else { <span>—</span> }
                             </td>
-                            <td class="timing-action-column"><MudIconButton Icon="@MoIcons.ChevronRight" Size="Size.Small"
-                                aria-label="@L["Common:Inspect", item.DisplayName]"
-                                OnClick="@(() => OnInspect.InvokeAsync(new TimingCompletedEvidence(item, CapturedAt)))" /></td>
+                            <td class="timing-action-column"><button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => OnInspect.InvokeAsync(new TimingCompletedEvidence(item, CapturedAt)))" aria-label="@L["Common:Inspect", item.DisplayName]"><MoIcon Icon="@MoIcons.ChevronRight" /></button></td>
                         </tr>
                     }
                 </tbody>
-            </MudSimpleTable>
+            </table>
         </div>
     }
     else
@@ -119,12 +117,8 @@
     }
     <footer class="timing-ledger-footer">
         <div><p>@L["Design:LedgerFootScale",TimingAssessment.Duration(_peak)]</p><p>@L["Statistics:RateHelp"]</p></div>
-        @if (PageCount > 1)
-        {
-            <MudPagination Count="@PageCount" Selected="_page" SelectedChanged="ChangePage" ShowFirstButton="true" ShowLastButton="true"
-                           Size="Size.Small" Color="Color.Primary" aria-label="@L["Statistics:Pagination"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" />
-        }
-        <span>@L["Common:PageRange", FirstVisible, LastVisible, Matches.Count]</span>
+        <MoCompactPager Label="@L["Statistics:Pagination"]" Total="@Matches.Count" Page="@_page" PageSize="@PageSize"
+                        PageChanged="ChangePage" ShowBoundaryButtons ShowSinglePage ShowSinglePageControls="false" />
     </footer>
 </section>
 
@@ -167,8 +161,6 @@
     };
     private int PageCount => Math.Max(1,(Matches.Count+PageSize-1)/PageSize);
     private IEnumerable<ExecutionTimingStatistics> PageItems => Matches.Skip((_page-1)*PageSize).Take(PageSize);
-    private int FirstVisible => Matches.Count == 0 ? 0 : (_page-1)*PageSize+1;
-    private int LastVisible => Math.Min(_page*PageSize,Matches.Count);
     protected override void OnParametersSet()
     {
         _points = Statistics.ToDictionary(s => s.OperationKey,s => TimingAssessment.Group(s.OperationKey));
@@ -191,7 +183,6 @@
     }
     private void Change(string key,string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string,object?> { [key]=value, ["page"]=null }),replace:true);
     private void OrderChanged(string? value) => Change("sort",value);
-    private void SearchChanged(string? value) => Change("q",string.IsNullOrWhiteSpace(value) ? null : value);
     private void ChangePage(int value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("page",value),replace:true);
     private Task ClearSearchAsync()
     {

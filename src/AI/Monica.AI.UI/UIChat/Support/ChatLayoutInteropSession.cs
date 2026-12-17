@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Monica.UI.Shell.Support;
 
 namespace Monica.AI.UI.UIChat.Support;
 
 /// <summary>Owns the page's size observer and drains its callbacks before retiring the callback target.</summary>
 internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWorkbenchLayout, Task> changed) : IAsyncDisposable
 {
+    internal const string MODULE_PATH = "./_content/Monica.AI.UI/Pages/ChatPage.razor.js";
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private DotNetObjectReference<ChatLayoutInteropSession>? _callback;
@@ -20,12 +22,13 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
     {
         try
         {
-            _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/Pages/ChatPage.razor.js");
+            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
             if (_disposed) return;
             _callback = DotNetObjectReference.Create(this);
             _controller = await _module.InvokeAsync<IJSObjectReference>("createLayoutObserver", root, main, _callback);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     [JSInvokable]
@@ -44,6 +47,7 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
             if (_controller is not null) await _controller.InvokeVoidAsync("shutdown");
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
         finally
         {
             _callback?.Dispose();
@@ -62,5 +66,6 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
         if (reference is null) return;
         try { await reference.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

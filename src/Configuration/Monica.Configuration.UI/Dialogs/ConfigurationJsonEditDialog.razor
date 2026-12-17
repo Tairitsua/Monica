@@ -3,17 +3,17 @@
 @inject ConfigurationJsonDraftService DraftService
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-json-modal" Style="width:min(760px,95vw);max-height:90dvh">
+<MoDialog Class="configuration-json-modal" Width="760px" DismissOnBackdrop="false">
     <TitleContent><MoDialogHeading Text="@L["ImportExport:JsonEditor:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-json-edit-dialog">
             <div class="configuration-json-identity"><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
-            <MudText Typo="Typo.body2">@L["ImportExport:JsonEditor:Subtitle"]</MudText>
+            <p class="mo-text mo-body2">@L["ImportExport:JsonEditor:Subtitle"]</p>
             @if (Sensitive && !_revealed)
             {
-                <MudAlert Severity="Severity.Info">@L["Sensitive:MaskBanner:JsonDescription"]</MudAlert>
+                <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Sensitive:MaskBanner:JsonDescription"]</div></div>
                 <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Eye" OnClick="() => _revealed = true">@L["Sensitive:Actions:RevealJson"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="() => _revealed = true"><MoIcon Icon="@MoIcons.Eye" />@L["Sensitive:Actions:RevealJson"]</button>
                 </MoAuthorize>
             }
             else
@@ -21,7 +21,7 @@
                 @if (Sensitive)
                 {
                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                        <MudButton Variant="Variant.Text" StartIcon="@MoIcons.EyeOff" OnClick="() => _revealed = false">@L["Sensitive:Actions:MaskJson"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="text" @onclick="() => _revealed = false"><MoIcon Icon="@MoIcons.EyeOff" />@L["Sensitive:Actions:MaskJson"]</button>
                     </MoAuthorize>
                 }
                 <MoJson @bind-Value="_json" @bind-Value:after="() => _draft = null" ReadOnly="false" ShowToolbar="false" ShowStatus="false" Rows="12" MaxHeight="320px" Label="@L["ImportExport:JsonEditor:Json"]" />
@@ -34,24 +34,23 @@
                     }
                     else if (draft.ValidationIssues.Count == 0)
                     {
-                        <MudText Typo="Typo.caption">@L["ImportExport:JsonEditor:NoState"]</MudText>
+                        <span class="mo-text mo-caption">@L["ImportExport:JsonEditor:NoState"]</span>
                     }
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Outlined" Disabled="@(!CanAnalyze)" StartIcon="@MoIcons.Search" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-variant="outlined" disabled="@(!CanAnalyze)" @onclick="Analyze"><MoIcon Icon="@MoIcons.Search" />@L["ImportExport:JsonEditor:Analyze"]</button>
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" OnClick="Stage">@L["ImportExport:JsonEditor:Apply"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" @onclick="Stage">@L["ImportExport:JsonEditor:Apply"]</button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
@@ -76,6 +75,6 @@
     private void Stage()
     {
         _draft ??= DraftService.Analyze(DefinitionState, Node, _json);
-        if (_draft.ValidationIssues.Count == 0) MudDialog.Close(DialogResult.Ok(_draft));
+        if (_draft.ValidationIssues.Count == 0) Dialog.Accept(_draft);
     }
 }

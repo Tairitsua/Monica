@@ -1,6 +1,7 @@
 @inherits DiscoveryComponent
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime Browser
 @inject Microsoft.Extensions.Logging.ILogger<DiscoveryDependencyGraph> Logger
 @using Microsoft.Extensions.Logging
 
@@ -12,11 +13,11 @@
             <div class="sv-d3-overlay-state"><MoContentState Compact Loading="@(!_failed)"><p>@T(_failed ? "depGraphLoadError" : "loadingTitle")</p></MoContentState></div>
         }
         <div class="sv-d3-hud" role="toolbar" aria-label="@T("depZoomControls")">
-            <button type="button" class="icon-btn" aria-label="@T("depZoomIn")" @onclick='() => InvokeGraphAsync("zoomIn")'><MoIcon Icon="@MoIcons.Add" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depZoomIn")" @onclick='() => ChangeViewAsync("zoomIn")'><MoIcon Icon="@MoIcons.Add" Size="15px" /></button>
             <span class="sv-d3-zoom-pct mono" @ref="_zoom">100%</span>
-            <button type="button" class="icon-btn" aria-label="@T("depZoomOut")" @onclick='() => InvokeGraphAsync("zoomOut")'><MoIcon Icon="@MoIcons.Minus" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depZoomOut")" @onclick='() => ChangeViewAsync("zoomOut")'><MoIcon Icon="@MoIcons.Minus" Size="15px" /></button>
             <span class="sv-d3-hud-sep"></span>
-            <button type="button" class="icon-btn" aria-label="@T("depFitView")" @onclick='() => InvokeGraphAsync("fitView")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depFitView")" @onclick='() => ChangeViewAsync("fitView")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
         </div>
         <div class="sv-d3-hint mono" aria-hidden="true">@T("depGestureHint")</div>
     </div>
@@ -59,10 +60,13 @@
             var created = _graphController is null;
             if (created)
             {
-                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/domainDependencyGraph.js");
+                using var import = Browser.StartCall();
+                var path = Assets["_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/domainDependencyGraph.js"];
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", import.Token, $"./{path}");
                 if (_disposed) return;
                 _dotNetReference = DotNetObjectReference.Create(this);
-                _graphController = await module.InvokeAsync<IJSObjectReference>("create", _canvas, _zoom, _dotNetReference);
+                using var create = Browser.StartCall();
+                _graphController = await module.InvokeAsync<IJSObjectReference>("create", create.Token, _canvas, _zoom, _dotNetReference);
             }
             // Collect the latest parameters after interop awaits. State changes during a render are applied on the next pass.
             var model = Model;
@@ -80,9 +84,10 @@
             if (!_disposed && (created || !ReferenceEquals(Model, model) || Hover != hover)) StateHasChanged();
         }
         catch (JSDisconnectedException) { }
-        catch (JSException error)
+        catch (OperationCanceledException) when (_disposed || Browser.Closed.IsCancellationRequested) { }
+        catch (Exception error) when (error is JSException or OperationCanceledException)
         {
-            Logger.LogError(error, "The dependency graph failed to render.");
+            Logger.Log(error is JSException ? LogLevel.Error : LogLevel.Warning, error, "The dependency graph failed to render.");
             _failed = true;
             if (!_disposed) StateHasChanged();
         }
@@ -92,6 +97,15 @@
     public Task GraphInteraction(string kind, string? key) =>
         _disposed ? Task.CompletedTask : InvokeAsync(() => Interact.InvokeAsync((kind, key)));
 
+    private async Task ChangeViewAsync(string command)
+    {
+        try { await InvokeGraphAsync(command); }
+        catch (Exception error) when (error is JSException or OperationCanceledException)
+        {
+            Logger.LogWarning(error, "The dependency graph could not apply {ViewCommand}.", command);
+        }
+    }
+
     private async Task InvokeGraphAsync(string identifier, params object?[] arguments)
     {
         if (_disposed) return;
@@ -100,15 +114,18 @@
             await _interopGate.WaitAsync(_lifetimeCancellation.Token);
             try
             {
-                if (!_disposed && _graphController is not null)
-                    await _graphController.InvokeVoidAsync(identifier, _lifetimeCancellation.Token, arguments);
+                if (_disposed || _graphController is null) return;
+                using var call = Browser.StartCall();
+                using var retirement = _lifetimeCancellation.Token.Register(call.Cancel);
+                await _graphController.InvokeVoidAsync(identifier, call.Token, arguments);
             }
             finally { _interopGate.Release(); }
         }
-        catch (OperationCanceledException) when (_disposed) { }
+        catch (OperationCanceledException) when (_disposed || Browser.Closed.IsCancellationRequested) { }
         catch (JSDisconnectedException) { }
     }
 
+    /// <summary>Drains pending graph setup and commands before releasing the browser callback target.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
@@ -118,13 +135,22 @@
         await _interopGate.WaitAsync();
         try
         {
-            if (_graphController is not null)
-            {
-                await _graphController.InvokeVoidAsync("dispose");
-                await _graphController.DisposeAsync();
-            }
+            if (_graphController is null || Browser.Closed.IsCancellationRequested) return;
+            using var call = Browser.StartCall();
+            try { await _graphController.InvokeVoidAsync("dispose", call.Token); }
+            finally { await _graphController.DisposeAsync(); }
         }
         catch (JSDisconnectedException) { }
+        catch (JSException error)
+        {
+            Logger.LogWarning(error, "The dependency graph failed to release its controller.");
+        }
+        catch (OperationCanceledException error)
+        {
+            // Detaching the canvas also stops its observer if the browser could not acknowledge disposal.
+            if (!Browser.Closed.IsCancellationRequested)
+                Logger.LogWarning(error, "Timed out releasing the dependency graph.");
+        }
         finally
         {
             _dotNetReference?.Dispose();

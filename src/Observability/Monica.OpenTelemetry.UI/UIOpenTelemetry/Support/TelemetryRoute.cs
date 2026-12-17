@@ -8,8 +8,9 @@ namespace Monica.OpenTelemetry.UI.UIOpenTelemetry.Support;
 
 internal static class TelemetryRoute
 {
-    public const string OVERVIEW = UIOpenTelemetryDashboardPage.PAGE_URL;
-    public const string SERIES = UIOpenTelemetryDashboardPage.SERIES_URL;
+    // Links resolve against the host's base element, including its optional PathBase.
+    public static readonly string OVERVIEW = UIOpenTelemetryDashboardPage.PAGE_URL.TrimStart('/');
+    public static readonly string SERIES = UIOpenTelemetryDashboardPage.SERIES_URL.TrimStart('/');
 
     public static Dictionary<string, string?> Read(Uri uri) =>
         QueryHelpers.ParseQuery(uri.Query).ToDictionary(pair => pair.Key, pair => pair.Value.Count == 1 ? pair.Value[0] : null,
@@ -34,9 +35,9 @@ internal static class TelemetryRoute
             ["return"] = back
         });
 
-    public static string OverviewReturn(string? back) =>
-        back is not null && (back.Equals(OVERVIEW, StringComparison.Ordinal) ||
-            back.StartsWith(OVERVIEW + "?", StringComparison.Ordinal)) ? back : OVERVIEW;
+    public static string OverviewReturn(string? back, string overviewPath) =>
+        back is not null && (back.Equals(overviewPath, StringComparison.Ordinal) ||
+            back.StartsWith(overviewPath + "?", StringComparison.Ordinal)) ? back : overviewPath;
 
     public static string SampleToken(MetricPointSnapshot point) =>
         FormattableString.Invariant($"{point.TimestampUtc.UtcTicks}:{BitConverter.DoubleToUInt64Bits(point.Value):X16}");

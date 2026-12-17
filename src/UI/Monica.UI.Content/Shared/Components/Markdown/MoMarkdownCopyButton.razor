@@ -1,0 +1,93 @@
+@implements IDisposable
+@inject IJSRuntime JS
+
+<button type="button" class="@ButtonClass" title="@(_copied is null ? Hint : Feedback)"
+        aria-label="@(Inline ? string.Format(MarkdownText.Get("CopyCode"), Text) : Hint)"
+        @onclick="CopyAsync">
+    @if (Inline)
+    {
+        <code>@Text@CopyIcon</code>
+    }
+    else
+    {
+        @CopyIcon
+        @Label
+    }
+    <span class="mo-markdown-copy__status" role="status">@Feedback</span>
+</button>
+
+@code {
+    /// <summary>The exact clipboard payload, excluding Markdown delimiters.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>Optional command text. Null renders a localized icon-only action.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Inline paths show the payload instead of the command label.</summary>
+    protected virtual bool Inline => false;
+
+    private string Hint => Label ?? MarkdownText.Get("CopyHint");
+    private string? _renderedText;
+    private bool? _copied;
+    private bool _disposed;
+    private long _copyVersion;
+
+    private string Feedback => _copied switch
+    {
+        true => MarkdownText.Get("Copied"),
+        false => MarkdownText.Get("CopyFailed"),
+        _ => string.Empty
+    };
+
+    private string ButtonClass => Inline ? _copied switch
+    {
+        true => "mo-markdown-code mo-markdown-code--copied",
+        false => "mo-markdown-code mo-markdown-code--failed",
+        _ => "mo-markdown-code"
+    } : "mo-markdown-copy";
+
+    private RenderFragment CopyIcon => MarkdownIcons.Draw(_copied switch
+    {
+        true => MarkdownIcons.Check,
+        false => MarkdownIcons.Error,
+        _ => MarkdownIcons.Copy
+    }, Inline ? 13 : 16, "mo-markdown-code__icon");
+
+    protected override void OnParametersSet()
+    {
+        if (_renderedText == Text) return;
+        _renderedText = Text;
+        _copied = null;
+        _copyVersion++;
+    }
+
+    private async Task CopyAsync()
+    {
+        if (_disposed) return;
+        var version = ++_copyVersion;
+        var copied = false;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/Monica.UI.Content/js/mo-markdown.js");
+            if (_disposed || version != _copyVersion) return;
+            copied = await module.InvokeAsync<bool>("copyText", Text);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        catch (Exception exception) when (exception is JSException or TaskCanceledException)
+        {
+            // Report a refused clipboard write without claiming that the text was copied.
+        }
+
+        if (!_disposed && version == _copyVersion)
+        {
+            _copied = copied;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _disposed = true;
+}

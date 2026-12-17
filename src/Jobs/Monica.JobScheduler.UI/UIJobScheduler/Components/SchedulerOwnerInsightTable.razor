@@ -1,11 +1,22 @@
 @using System.Globalization
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
-@inject NavigationManager Navigation
 <section class="rt-owners" aria-labelledby="rt-owners-heading">
     <header class="rt-heading"><span class="tile" data-role="primary"><MoIcon Icon="@MoIcons.Package" Size="18px"/></span><div><h2 id="rt-owners-heading">@L["Runtime:Owners:Title"]</h2><p>@L[Overview.Configuration.AutonomousWork ? "Workspace:PublicationsDescription" : "Runtime:Coordination:ManualOwners"]</p></div><b>@Overview.Owners.Count</b></header>
     <div class="rt-owner-intro"><p class="rt-observation-finding"><span class="status" data-role="@(StaleCount > 0 ? "warning" : "success")"><i></i>@L[StaleCount > 0 ? "Workspace:StalePublications" : "Workspace:RecentPublications",StaleCount]</span></p><p>@L["Runtime:Owners:Description",SchedulerRuntimePresentation.FormatInterval(Overview.OwnerOnlineThreshold,L)]</p></div>
-    <div class="rt-toolbar"><div class="seg" role="group" aria-label="@L["Workspace:PublicationFilters:Title"]">@foreach(var key in new[]{"all","recent","stale"}) { <button type="button" aria-pressed="@((_freshness == key).ToString().ToLowerInvariant())" @onclick="@(() => SetFreshness(key))">@L[$"Workspace:PublicationFilters:{key}"] <span>@(key == "all" ? Overview.Owners.Count : key == "stale" ? StaleCount : Overview.Owners.Count-StaleCount)</span></button> }</div><label class="rt-search"><MoIcon Icon="@MoIcons.Search" Size="15px"/><input type="search" aria-label="@L["Workspace:SearchOwners"]" placeholder="@L["Workspace:SearchOwners"]" value="@_query" @oninput="SearchAsync"/></label></div>
+    <div class="rt-toolbar">
+        <div class="seg" role="group" aria-label="@L["Workspace:PublicationFilters:Title"]">
+            @foreach (var key in new[] { "all", "recent", "stale" })
+            {
+                <button type="button" aria-pressed="@(FreshnessFilter == key ? "true" : "false")"
+                        data-mo-query-key="freshness" value="@(key == "all" ? null : key)" data-mo-replace>
+                    @L[$"Workspace:PublicationFilters:{key}"]
+                    <span>@(key == "all" ? Overview.Owners.Count : key == "stale" ? StaleCount : Overview.Owners.Count - StaleCount)</span>
+                </button>
+            }
+        </div>
+        <MoQuerySearch Label="@L["Workspace:SearchOwners"]" Query="@Search" />
+    </div>
     <table class="rt-owner-table"><thead><tr><th>@L["Runtime:Owners:Owner"]</th><th>@L["Runtime:Owners:Liveness"]</th><th>@L["Workspace:PresentAbsent"]</th><th>@L["Workspace:RunningQueued"]</th></tr></thead><tbody>@foreach(var owner in Visible)
     {
         var freshness=Freshness(owner);var age=Overview.CapturedAtUtc-owner.LastObservedAtUtc;
@@ -20,14 +31,16 @@
 @code {
     /// <summary>Gets the exact durable definition-publication snapshot and its freshness threshold.</summary>
     [Parameter,EditorRequired] public JobSchedulerRuntimeOverview Overview { get; set; } = null!;
-    private string _query=string.Empty,_freshness="all";
+    /// <summary>The current owner key filter from the runtime route.</summary>
+    [Parameter] public string? Search { get; set; }
+    /// <summary>The route's freshness filter. An unknown value includes all owners.</summary>
+    [Parameter] public string? Filter { get; set; }
+
+    private string FreshnessFilter => Filter is "recent" or "stale" ? Filter : "all";
     private int StaleCount => Overview.Owners.Count(owner => Freshness(owner) != SchedulerOwnerObservationFreshness.Recent);
-    private IEnumerable<JobOwnerSummary> Visible => Overview.Owners.Where(owner => owner.OwnerKey.Contains(_query,StringComparison.OrdinalIgnoreCase) && (_freshness == "all" || (Freshness(owner)==SchedulerOwnerObservationFreshness.Recent) == (_freshness=="recent"))).OrderBy(owner => Freshness(owner)==SchedulerOwnerObservationFreshness.Recent).ThenByDescending(owner => owner.RunningCount).ThenBy(owner => owner.OwnerKey,StringComparer.Ordinal);
-    protected override void OnParametersSet() { var query=Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query); _query=query.TryGetValue("q",out var search) ? search.ToString() : string.Empty; _freshness=query.TryGetValue("freshness",out var value) && value.ToString() is "recent" or "stale" ? value.ToString() : "all"; }
-    private void SetFreshness(string value) { _freshness=value;Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("freshness",value=="all" ? null : value),replace:true); }
-    private void SearchAsync(ChangeEventArgs args) { _query=args.Value?.ToString() ?? string.Empty;Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q",string.IsNullOrEmpty(_query) ? null : _query),replace:true); }
+    private IEnumerable<JobOwnerSummary> Visible => Overview.Owners.Where(owner => owner.OwnerKey.Contains(Search ?? string.Empty, StringComparison.OrdinalIgnoreCase) && (FreshnessFilter == "all" || (Freshness(owner)==SchedulerOwnerObservationFreshness.Recent) == (FreshnessFilter=="recent"))).OrderBy(owner => Freshness(owner)==SchedulerOwnerObservationFreshness.Recent).ThenByDescending(owner => owner.RunningCount).ThenBy(owner => owner.OwnerKey,StringComparer.Ordinal);
     private SchedulerOwnerObservationFreshness Freshness(JobOwnerSummary owner) => SchedulerRuntimePresentation.ClassifyOwnerObservation(Overview.CapturedAtUtc,owner.LastObservedAtUtc,Overview.OwnerOnlineThreshold);
-    private static string CatalogUrl(string owner) => $"/job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}";
+    private static string CatalogUrl(string owner) => $"job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}";
     private static string ExecutionUrl(string owner,JobExecutionState state) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty,OwnerKey=owner,States=[state] });
     private string ObservationText(SchedulerOwnerObservationFreshness freshness) => L[freshness switch { SchedulerOwnerObservationFreshness.Recent => "Runtime:Owners:RecentObservation",SchedulerOwnerObservationFreshness.Stale => "Runtime:Owners:StaleObservation",_ => "Runtime:Owners:AheadOfCapture" }];
 }

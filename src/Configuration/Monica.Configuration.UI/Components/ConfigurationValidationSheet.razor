@@ -6,7 +6,7 @@
         <div class="configuration-validation-sheet">
             @if (Loading)
             {
-                <MudProgressLinear Indeterminate="true" />
+                <progress class="mo-progress"></progress>
             }
             else if (RuntimeReport is { } report)
             {
@@ -14,7 +14,7 @@
             }
             else
             {
-                <MudAlert Severity="Severity.Warning">@(RuntimeError ?? L["Validation:Unavailable"].Value)</MudAlert>
+                <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@(RuntimeError ?? L["Validation:Unavailable"].Value)</div></div>
             }
         </div>
     </ChildContent>

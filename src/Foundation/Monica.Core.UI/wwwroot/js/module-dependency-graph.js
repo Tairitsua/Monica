@@ -1,15 +1,15 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
 
 // The topology is composed of hard dependencies. Depth is the longest prerequisite chain
 // and orb size expresses direct dependent count. Visual treatment comes from the accepted workbench.
 const ROLE_VAR = {
-    primary: "var(--mud-palette-primary)",
-    info: "var(--mud-palette-info)",
+    primary: "var(--mo-color-accent)",
+    info: "var(--mo-color-info)",
     third: "var(--mo-color-role-third)",
-    success: "var(--mud-palette-success)",
-    warning: "var(--mud-palette-warning)",
-    error: "var(--mud-palette-error)",
-    neutral: "var(--mud-palette-text-secondary)"
+    success: "var(--mo-color-success)",
+    warning: "var(--mo-color-warning)",
+    error: "var(--mo-color-error)",
+    neutral: "var(--mo-color-text-muted)"
 };
 
 /** Computes orb core radius from real fan-in centrality (directDependentCount). */
@@ -627,7 +627,7 @@ function mountGraph(container, callbacks) {
                 .attr("marker-end", `url(#${uid}-arr-${role})`);
 
             g.select(".ms-orb-edge-flow")
-                .attr("stroke", highlighted ? `color-mix(in srgb, var(--mud-palette-text-primary) 52%, ${ROLE_VAR[role]})` : "none")
+                .attr("stroke", highlighted ? `color-mix(in srgb, var(--mo-color-text) 52%, ${ROLE_VAR[role]})` : "none")
                 .style("display", highlighted ? null : "none");
         });
     }
@@ -821,7 +821,13 @@ function mountGraph(container, callbacks) {
                     ev.stopPropagation();
                     callbacks.onInspectNode?.(n.id);
                 })
-                .on("focus", (_, n) => {
+                .on("focus", (ev, n) => {
+                    // Keyboard focus can land on a node outside the current zoomed viewport.
+                    if (ev.currentTarget.matches(":focus-visible")) {
+                        svg.interrupt();
+                        centerFocus(n.id, false);
+                        container.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+                    }
                     hoveredId = n.id;
                     callbacks.onHoverNode(n.id);
                     applyHighlightState();

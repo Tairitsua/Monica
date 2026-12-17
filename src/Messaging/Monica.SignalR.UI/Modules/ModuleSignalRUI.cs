@@ -10,7 +10,6 @@ using Monica.SignalR.UI.UISignalR.State;
 using Monica.SignalR.UI.UISignalR.Support;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -56,7 +55,7 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
                 typeof(ModuleSignalRUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<SignalRResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<SignalRResource>(

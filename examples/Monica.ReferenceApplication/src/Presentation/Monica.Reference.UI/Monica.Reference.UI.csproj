@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Shared/Platform.Protocol/Platform.Protocol.csproj" />
     <ProjectReference Include="../../../../../src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <ProjectReference Include="../../../../../src/UI/Monica.UI.Primitives/Monica.UI.Primitives.csproj" />
     <EmbeddedResource Include="Localization/**/*.json" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@
     <p>@K("sheetEmbedSubtitle")</p>
     @if (_models is null && _error is null)
     {
-        <MoContentState Loading="true" Compact="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@K("loading")</p></MoContentState>
     }
     else if (_error is not null)
     {
@@ -66,9 +66,9 @@
                         }
                     </div>
                     <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)"
-                                   aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
-                                   OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                disabled="@(!model.IsProviderValid)" @onclick="@(() => TestAsync(model))"
+                                aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</button>
                     </MoAuthorize>
                 </footer>
             </article>

@@ -321,8 +321,7 @@ public sealed class ObservableInstanceMonitorService(
             HistoryCount = instance.HistoryCount,
             ExceptionCount = instance.ExceptionCount,
             HasExceptions = instance.HasExceptions,
-            CurrentLogLevel = instance.CurrentLogLevel,
-            IsUnhealthy = instance.IsUnhealthy
+            CurrentLogLevel = instance.CurrentLogLevel
         };
     }
 

@@ -10,13 +10,13 @@
         <form class="ls-probe-form" @onsubmit="Submit" @onsubmit:preventDefault>
             <div class="ls-probe-field">
                 <span>@L["Design:ProbeAuthority"]</span>
-                <MudSelect T="string" aria-label="@L["Design:ProbeAuthority"]" Value="@Source.Id" ValueChanged="ChangeSource"
-                           ToStringFunc="DescribeSource" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <select class="mo-input" aria-label="@L["Design:ProbeAuthority"]" value="@Source.Id"
+                        @onchange="args => ChangeSource((string)args.Value!)">
                     @foreach (var item in Authorities)
                     {
-                        <MudSelectItem Value="@item.Authority.Id">@DescribeSource(item.Authority.Id)</MudSelectItem>
+                        <option value="@item.Authority.Id">@DescribeSource(item.Authority.Id)</option>
                     }
-                </MudSelect>
+                </select>
             </div>
             <label class="ls-probe-field">
                 <span>@L["Design:ProbeResource"]</span>
@@ -26,7 +26,7 @@
                            placeholder="@L["Design:ProbePlaceholder"]" aria-invalid="@(_error is null ? "false" : "true")" />
                 </span>
             </label>
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" StartIcon="@MoIcons.Crosshair">@L["Design:ProbeSubmit"]</MudButton>
+            <button type="submit" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Crosshair" />@L["Design:ProbeSubmit"]</button>
         </form>
         @if (_error is not null)
         {

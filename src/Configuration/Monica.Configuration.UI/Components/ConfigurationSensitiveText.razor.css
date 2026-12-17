@@ -17,12 +17,12 @@
 .cfg-sensitive-masked {
     font-family: var(--mo-font-family-mono);
     letter-spacing: 0.08em;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     user-select: none;
 }
 
 .cfg-sensitive-empty {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .cfg-sensitive-eye {
@@ -32,24 +32,24 @@
     width: 24px;
     height: 24px;
     padding: 0;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 5px;
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text-muted);
     cursor: pointer;
 }
 
 .cfg-sensitive-eye:hover {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-action-default-hover);
+    color: var(--mo-color-text);
+    background: var(--mo-color-hover);
 }
 
 .cfg-sensitive-eye[aria-pressed="true"] {
-    border-color: var(--mud-palette-primary);
-    color: var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
+    color: var(--mo-color-accent);
 }
 
 .cfg-sensitive-eye:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 1px;
 }

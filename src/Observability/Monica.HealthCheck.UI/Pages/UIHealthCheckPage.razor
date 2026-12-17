@@ -14,16 +14,16 @@
     @if (!_accessChecked)
     {
         <div class="health-page-state" role="status">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-            <MudText Typo="Typo.body1">@L["Access:Checking"]</MudText>
+            <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
+            <p class="mo-text mo-body1">@L["Access:Checking"]</p>
         </div>
     }
     else if (!_isAuthorized || _session?.IsAccessDenied == true)
     {
         <div class="health-page-state" role="alert">
-            <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mud-palette-warning);" />
-            <MudText Typo="Typo.h5">@L["Access:DeniedTitle"]</MudText>
-            <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Access:DeniedDescription"]</MudText>
+            <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mo-color-warning);" />
+            <h5 class="mo-text mo-h5">@L["Access:DeniedTitle"]</h5>
+            <p class="mo-text mo-body1" data-tone="secondary">@L["Access:DeniedDescription"]</p>
         </div>
     }
     else if (_session is { } session)
@@ -36,42 +36,37 @@
                     {
                         <div class="health-last-check"><span>@L[session.RefreshError is null ? "Page:LastChecked" : "Page:StaleChecked"]</span><time datetime="@snapshot.CheckedAt.ToString("O")" title="@UiTime.Format(snapshot.CheckedAt)">@UiTime.FormatTime(snapshot.CheckedAt)</time></div>
                         var pauseLabel = L[session.Paused ? "Design:ResumeAuto" : "Design:PauseAuto"];
-                        <MudButton Class="hc-pause-button" Variant="Variant.Outlined" StartIcon="@(session.Paused ? MoIcons.Play : MoIcons.Pause)"
-                                   aria-pressed="@(session.Paused ? "true" : "false")" aria-label="@pauseLabel" title="@pauseLabel"
-                                   OnClick="@(() => session.SetPausedAsync(!session.Paused))"><span>@pauseLabel</span></MudButton>
+                        <button type="button" class="mo-button hc-pause-button" data-variant="outlined" @onclick="@(() => session.SetPausedAsync(!session.Paused))" aria-pressed="@(session.Paused ? "true" : "false")" aria-label="@pauseLabel" title="@pauseLabel"><MoIcon Icon="@(session.Paused ? MoIcons.Play : MoIcons.Pause)" /><span>@pauseLabel</span></button>
                     }
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@session.IsRefreshing" OnClick="@(() => RefreshAsync(session))">@L["Actions:Refresh"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@session.IsRefreshing" @onclick="@(() => RefreshAsync(session))"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Refresh"]</button>
                 </Actions>
             </MoPageMasthead>
             <HealthWorkbenchNav Attention="@RoleAttention(session)" />
 
             @if (session.RefreshError is { } refreshError)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+                <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
                     @L["State:RefreshFailed", refreshError]
-                </MudAlert>
+                </div></div>
             }
 
             @switch (session.LoadState)
             {
                 case HealthCheckPageLoadState.InitialLoading:
                     <div class="health-page-state" role="status">
-                        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-                        <MudText Typo="Typo.h6">@L["State:Loading"]</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["State:LoadingDescription"]</MudText>
+                        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
+                        <h6 class="mo-text mo-h6">@L["State:Loading"]</h6>
+                        <p class="mo-text mo-body2" data-tone="secondary">@L["State:LoadingDescription"]</p>
                     </div>
                     break;
                 case HealthCheckPageLoadState.Failed:
                     <div class="health-page-state" role="alert">
-                        <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mud-palette-error);" />
-                        <MudText Typo="Typo.h6">@L["State:LoadFailed"]</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">@session.LoadError</MudText>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   StartIcon="@MoIcons.Refresh"
-                                   OnClick="@(() => RefreshAsync(session))">
+                        <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mo-color-error);" />
+                        <h6 class="mo-text mo-h6">@L["State:LoadFailed"]</h6>
+                        <p class="mo-text mo-body2" data-tone="secondary">@session.LoadError</p>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="outlined" @onclick="@(() => RefreshAsync(session))"><MoIcon Icon="@MoIcons.Refresh" />
                             @L["Actions:Retry"]
-                        </MudButton>
+                        </button>
                     </div>
                     break;
                 case HealthCheckPageLoadState.Ready when session.Snapshot is not null:

@@ -4,6 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="../../UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../UI/Monica.UI.Host/Monica.UI.Host.csproj" />
   </ItemGroup>
 </Project>

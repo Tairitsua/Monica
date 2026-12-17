@@ -1,0 +1,50 @@
+@using Monica.UI.Shell.State
+@using Monica.UI.Shell.Support
+@inherits LayoutComponentBase
+@inject ShellState Shell
+@inject IStringLocalizer<SharedResource> L
+@implements IAsyncDisposable
+
+<div class="mo-layout"
+     data-layout="@(Shell.Layout == Monica.UI.Shell.Models.ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")"
+     data-sidebar-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()"
+     data-focus-mode="@Shell.IsFocusMode.ToString().ToLowerInvariant()">
+    @if (!Shell.IsFocusMode)
+    {
+        <NavBar />
+    }
+    <div class="mo-main-content" @key="MAIN_CONTENT_KEY">
+        <main class="mo-body-content">
+            @Body
+        </main>
+    </div>
+    @if (Shell.IsFocusMode && !Shell.ActivePageOwnsFocusExit)
+    {
+        <button type="button" class="mo-focus-exit-pill" data-mo-toggle-focus aria-keyshortcuts="Alt+Shift+F"
+                @onclick="Shell.ToggleFocusMode">
+            <MoIcon Icon="@MoIcons.Minimize" Size="14px" />
+            @L["Layout:ExitFocus"] <kbd>Alt+Shift+F</kbd>
+        </button>
+    }
+</div>
+
+@code {
+    private const string MAIN_CONTENT_KEY = "shell-main";
+    private readonly ComponentRenderTracker _renderTracker = new();
+
+    protected override void OnInitialized()
+    {
+        Shell.OnChanged += HandleShellChanged;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? Shell.InitializeAsync() : Task.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        Shell.OnChanged -= HandleShellChanged;
+        await _renderTracker.CompleteAsync();
+    }
+
+    private void HandleShellChanged() => _renderTracker.Queue(() => InvokeAsync(StateHasChanged));
+}

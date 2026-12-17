@@ -2,8 +2,8 @@
     flex: none;
     min-width: 0;
     padding: 12px 20px 14px;
-    border-top: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 1%, var(--mud-palette-surface));
+    border-top: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-text) 1%, var(--mo-color-surface));
 }
 .composer-column {
     display: flex;
@@ -23,11 +23,11 @@
     position: relative;
     min-width: 0;
     border-radius: 10px;
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent));
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-input-border), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent));
 }
 .composer-column ::deep .input-container:focus-within {
-    box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent));
+    box-shadow: inset 0 0 0 1.5px var(--mo-color-accent), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent));
 }
 .input-top { position: relative; min-width: 0; }
 .composer-editor {
@@ -37,13 +37,13 @@
     overflow-y: auto;
     padding: 11px 14px 8px;
     outline: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13.5px;
     line-height: 1.65;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-.composer-editor:empty::before { content: attr(data-placeholder); color: var(--mud-palette-text-secondary); pointer-events: none; }
+.composer-editor:empty::before { content: attr(data-placeholder); color: var(--mo-color-text-muted); pointer-events: none; }
 .composer-editor[contenteditable=false] { cursor: not-allowed; }
 .input-bottom {
     display: flex;
@@ -53,14 +53,14 @@
     gap: 8px;
     min-width: 0;
     padding: 6px 10px 8px;
-    border-top: 1px solid var(--mud-palette-divider);
+    border-top: 1px solid var(--mo-color-divider);
 }
 .input-actions-left, .input-actions-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .input-actions-right { margin-inline-start: auto; justify-content: flex-end; }
 .input-actions-left ::deep .attachment-button,
 .input-send ::deep .composer-stop { width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
-.input-actions-left ::deep .attachment-button .mud-icon-root,
-.input-send ::deep .composer-stop .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
+.input-actions-left ::deep .attachment-button .mo-icon,
+.input-send ::deep .composer-stop .mo-icon { width: 16px; height: 16px; font-size: 16px; }
 /* Keep the native file input in the Tab order and show its focus on the visual picker. */
 .input-actions-left { position: relative; }
 .input-actions-left ::deep .file-input {
@@ -73,7 +73,7 @@
     white-space: nowrap;
 }
 .input-actions-left:has(.file-input:focus-visible) ::deep .attachment-button {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 1px;
 }
 .input-model { min-width: 0; }
@@ -89,19 +89,19 @@
     text-transform: none;
 }
 .input-send ::deep .composer-send-label:disabled {
-    background: color-mix(in srgb, var(--mud-palette-primary) 55%, var(--mud-palette-surface)) !important;
-    color: var(--mud-palette-primary-text) !important;
+    background: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-surface)) !important;
+    color: var(--mo-color-on-accent) !important;
 }
-.input-send ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
-.input-send ::deep .mud-button-icon-start .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
-.composer-hint { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+
+.input-send ::deep .mo-button > .mo-icon { width: 15px; height: 15px; font-size: 15px; }
+.composer-hint { color: var(--mo-color-text-muted); font-size: 11.5px; }
 .input-area[data-short=true] { padding-block: 8px; }
 .input-area[data-short=true] .composer-editor { max-height: 88px; }
 .input-area[data-short=true] .composer-hint { display: none; }
 @media (max-width: 600px) { .input-area { padding: 10px 12px 12px; } }
 
 .composer-editor ::deep .composer-reference-token {
-    --reference-role: var(--mud-palette-primary);
+    --reference-role: var(--mo-color-accent);
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -110,14 +110,14 @@
     margin: 0 2px;
     padding: 1px 5px 1px 7px;
     border-radius: 5px;
-    background: color-mix(in srgb, var(--reference-role) 13%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--reference-role) 13%, var(--mo-color-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--reference-role) 28%, transparent);
-    color: color-mix(in srgb, var(--reference-role) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--reference-role) 76%, var(--mo-color-text));
     font: 600 12px / 1.5 var(--mo-font-family-mono, monospace);
     vertical-align: baseline;
     user-select: all;
 }
-.composer-editor ::deep .composer-reference-token.mcp { --reference-role: var(--mud-palette-info); }
+.composer-editor ::deep .composer-reference-token.mcp { --reference-role: var(--mo-color-info); }
 .composer-editor ::deep .composer-reference-token-icon { width: 13px; height: 13px; flex: 0 0 13px; fill: currentColor; }
 .composer-editor ::deep .composer-reference-token-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-editor ::deep .composer-reference-token button {
@@ -132,20 +132,29 @@
 .composer-editor ::deep .composer-reference-token .composer-reference-remove { border-radius: 3px; padding-inline: 3px; }
 .composer-editor ::deep .composer-reference-token button:hover { text-decoration: underline; }
 
-.input-area ::deep .mo-ai-capability-popover { width: min(520px, calc(100vw - 38px)); }
-.input-area ::deep .capability-picker {
-    max-height: 276px;
+.capability-picker {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(520px, calc(100vw - 38px));
+    color: var(--mo-color-text);
+    box-shadow: var(--mo-shadow-3);
     overflow-y: auto;
     padding: 6px;
-    border: 1px solid var(--mud-palette-lines-inputs);
+    border: 1px solid var(--mo-color-input-border);
     border-radius: var(--mo-radius-panel, 12px);
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
-.capability-picker-heading { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px 6px; color: var(--mud-palette-text-secondary); font-size: 11px; }
+.capability-picker-heading { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px 6px; color: var(--mo-color-text-muted); font-size: 11px; }
 .capability-picker-heading strong { font-weight: 600; }
-.capability-picker-heading kbd { color: var(--mud-palette-text-secondary); font: 500 10.5px var(--mo-font-family-mono, monospace); }
-.capability-empty { display: flex; gap: 8px; align-items: center; padding: 10px; color: var(--mud-palette-text-secondary); }
+.capability-picker-heading kbd { color: var(--mo-color-text-muted); font: 500 10.5px var(--mo-font-family-mono, monospace); }
+.capability-empty { display: flex; gap: 8px; align-items: center; padding: 10px; color: var(--mo-color-text-muted); }
 .candidate-item {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: center;
@@ -156,20 +165,20 @@
     font-size: 12.5px;
     text-align: start;
 }
-.candidate-item:is(:hover, .selected) { background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface)); }
+.candidate-item:is(:hover, [aria-selected=true]) { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }
 .candidate-icon {
     display: grid;
     place-items: center;
     width: 28px;
     height: 28px;
     border-radius: 7px;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 26%, transparent);
-    color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mo-color-text));
 }
 .candidate-icon ::deep .mo-icon { width: 15px; height: 15px; }
 .candidate-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .candidate-title, .candidate-description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .candidate-title { font-weight: 600; }
-.candidate-description { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.candidate-description { color: var(--mo-color-text-muted); font-size: 11.5px; }
 .candidate-item > .mo-vl-badge { font-size: 10px; }

@@ -1,97 +1,57 @@
-# Page Auto-Refresh Pattern
+# Poll an interactive Blazor page
 
-Use this pattern for Blazor pages that need local polling or refresh ticks.
+Load the initial snapshot in `OnInitializedAsync` or `OnParametersSetAsync`. Start one page-owned loop after that snapshot renders interactively. A partial render while the first read is pending can already have `firstRender == true`.
 
-## Why
+## Run one read at a time
 
-- `System.Timers.Timer.Elapsed` can fire after navigation and disposal.
-- `PeriodicTimer.WaitForNextTickAsync(token)` keeps the loop in user code.
-- Cancel the page token, await the loop, then dispose the timer.
+This fragment assumes a fixed target, a single polling owner and no competing writer. The page supplies `HasSnapshot`, `ReadSnapshotAsync` and `ApplySnapshot`. The timer resumes on the renderer's synchronization context. The loop explicitly requests a render after each update.
 
-## Pattern
+```razor
+@implements IAsyncDisposable
 
-```csharp
-private readonly CancellationTokenSource _cts = new();
-private readonly CancellationToken _lifetimeToken;
-private PeriodicTimer? _refreshTimer;
-private Task? _refreshLoop;
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private Task? _poll;
 
-public MyPage()
-{
-    _lifetimeToken = _cts.Token;
-}
-
-protected override async Task OnAfterRenderAsync(bool firstRender)
-{
-    if (!firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
-        return;
+        if (HasSnapshot && _poll is null && !_stop.IsCancellationRequested)
+            _poll = PollAsync(_stop.Token);
     }
 
-    if (await LoadDataAsync() && _autoRefreshEnabled)
+    private async Task PollAsync(CancellationToken token)
     {
-        StartAutoRefresh();
-    }
-}
-
-private void StartAutoRefresh()
-{
-    if (_lifetimeToken.IsCancellationRequested)
-    {
-        return;
-    }
-
-    StopAutoRefresh();
-    _refreshTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-    _refreshLoop = RefreshLoopAsync(_refreshTimer, _lifetimeToken);
-}
-
-private void StopAutoRefresh()
-{
-    _refreshTimer?.Dispose();
-    _refreshTimer = null;
-}
-
-private async Task RefreshLoopAsync(PeriodicTimer timer, CancellationToken token)
-{
-    try
-    {
-        while (await timer.WaitForNextTickAsync(token))
-        {
-            await InvokeAsync(RefreshDataAsync);
-        }
-    }
-    catch (OperationCanceledException)
-    {
-    }
-}
-
-public async ValueTask DisposeAsync()
-{
-    await _cts.CancelAsync();
-
-    if (_refreshLoop is not null)
-    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         try
         {
-            await _refreshLoop;
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                var snapshot = await ReadSnapshotAsync(token);
+                if (token.IsCancellationRequested) return;
+
+                ApplySnapshot(snapshot);
+                StateHasChanged();
+            }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
         {
+            await DispatchExceptionAsync(error);
         }
     }
 
-    _refreshTimer?.Dispose();
-    _cts.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        try { await Task.WhenAll(_stop.CancelAsync(), _poll ?? Task.CompletedTask); }
+        finally { _stop.Dispose(); }
+    }
 }
 ```
 
-## Rules
+Represent recoverable read failures in the page state. Keep the last good readings, their timestamp and controls mounted, and mark the data stale. Unexpected exceptions above end the loop and reach Blazor's error handling. See `UIExecutionTimingPage` for a workbench with a separate polling state owner.
 
-- Snapshot the lifetime token once; do not read `_cts.Token` after disposal windows.
-- Catch `OperationCanceledException` silently on navigation and shutdown.
-- Use the same token for refresh work and page-scoped async calls.
-- Once a snapshot is visible, keep controls mounted and background progress out of the content flow. Render the timestamp, counts, and readings from the same published snapshot, as in `UIExecutionTimingPage`.
-- Keep the loop page-local; do not extract a shared base class just for two pages.
-- Use `StopAutoRefresh()` before re-creating the timer on interval changes.
-- Guard `StartAutoRefresh()` with `IsCancellationRequested` so late lifecycle continuations do nothing.
+## Coordinate other work
+
+- Include the initial read and any manual refresh in the page's [lifetime management](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime). If actions can overlap, serialize them or [discard superseded results](adaptive-list-table-pattern.md#own-server-queries-and-selection).
+- For a variable interval, keep one timer and update its `Period` while active. To replace a loop, cancel and await the previous one before starting another. Disposing a timer alone leaves any read already in progress running.
+- For events outside the renderer, marshal the update through `InvokeAsync`. Check that the page and target are still current inside the callback.

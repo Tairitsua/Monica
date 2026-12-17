@@ -11,7 +11,9 @@
 @code {
     private bool _sending;
     private bool CanSend => S.ConnectionState.IsConnected && !_sending && !string.IsNullOrWhiteSpace(S.Message);
-    private Task OnKeyDown(KeyboardEventArgs args) => args.Key == "Enter" && !args.ShiftKey ? Send() : Task.CompletedTask;
+    private Task OnKeyDown(KeyboardEventArgs args) => args is
+        { Key: "Enter", IsComposing: false, Repeat: false, ShiftKey: false, AltKey: false, CtrlKey: false, MetaKey: false }
+            ? Send() : Task.CompletedTask;
     private Task Send() => Context.Run(async () =>
     {
         if (!CanSend) return;

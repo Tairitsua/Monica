@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
 import test from "node:test";
+import { registerHooks } from "node:module";
 
 const moduleUrl = new URL("../../../../src/Web/Monica.WebApi.UI/wwwroot/UISwagger/swagger-workbench.js", import.meta.url);
+// Resolve the sibling Razor class library as it is served under _content in a published app.
+const lifetime = new URL("../../../../src/UI/Monica.UI.Primitives/wwwroot/element-lifetime.js", import.meta.url);
+const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+        return nextResolve(specifier === "../../Monica.UI.Primitives/element-lifetime.js" ? lifetime.href : specifier, context);
+    }
+});
 const { createSession } = await import(moduleUrl.href);
+hook.deregister();
 const defaultLimit = 1_572_864;
 
 async function execute(t, body, maxInlineResponseBytes = defaultLimit) {
@@ -73,4 +82,53 @@ test("a smaller configured threshold also bounds the truncated preview", async t
     assert.equal(result.isTruncated, true);
     assert.equal(result.bodyText, '"abcdef');
     assert.ok(result.downloadToken);
+});
+
+for (const retirement of ["release", "detach"]) test(`workspace ${retirement} aborts fetches and revokes retained images without replay`, async t => {
+    globalThis.window = { location: new URL("https://workbench.test/swagger") };
+    t.after(() => { delete globalThis.window; });
+    const session = createSession();
+    let calls = 0;
+    const pending = [];
+    t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+        calls++;
+        if (url.endsWith("thumbnail"))
+            return new Response("sample", { headers: { "content-type": "image/png" } });
+        pending.push(signal);
+        return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    });
+    const send = async name => {
+        const stream = await session.executeRequest(name, {
+            url: "https://workbench.test/" + name, method: "GET", headers: {}, contentType: "",
+            allowedOrigins: [], credentials: "same-origin", maxInlineResponseBytes: defaultLimit
+        }, {});
+        return JSON.parse(await stream.text());
+    };
+
+    const image = await send("thumbnail");
+    assert.ok(resolveObjectURL(image.imageObjectUrl));
+    const first = send("first");
+    const second = send("second");
+    if (retirement === "release") {
+        await session.releaseAll();
+    } else {
+        let mutated;
+        globalThis.MutationObserver = class {
+            constructor(callback) { mutated = callback; }
+            observe() {}
+            disconnect() {}
+        };
+        t.after(() => { delete globalThis.MutationObserver; });
+        const root = Object.assign(new EventTarget(), { isConnected: true, parentNode: {}, querySelector: () => root });
+        Object.assign(globalThis.window, { addEventListener() {}, removeEventListener() {} });
+        session.attachWorkspaceHelpers(null, root, "input");
+        root.isConnected = false;
+        mutated();
+    }
+    assert.equal(resolveObjectURL(image.imageObjectUrl), undefined);
+    assert.equal(pending.length, 2);
+    assert.ok(pending.every(signal => signal.aborted));
+    for (const result of await Promise.all([first, second, send("late")])) assert.equal(result.aborted, true);
+    assert.equal(calls, 3);
+    await session.releaseAll();
 });

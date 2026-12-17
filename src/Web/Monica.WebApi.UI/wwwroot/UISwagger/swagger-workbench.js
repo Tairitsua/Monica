@@ -1,3 +1,5 @@
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
+
 // A browser-owned request session. Upload files remain in HTML input elements; only response evidence crosses interop.
 export function createSession() {
     const requests = new Map();
@@ -5,6 +7,17 @@ export function createSession() {
     const downloadUrls = new Set();
     let disposed = false;
     let detachHelpers = () => {};
+    let retirement;
+    function releaseAll() {
+        if (disposed) return retirement;
+        disposed = true;
+        for (const controller of requests.values()) controller.abort();
+        for (const token of retained.keys()) releaseResponse(token);
+        for (const url of downloadUrls) URL.revokeObjectURL(url);
+        downloadUrls.clear();
+        retirement = detachHelpers();
+        return retirement;
+    }
     const releaseResponse = token => {
         const entry = retained.get(token);
         if (entry?.url) URL.revokeObjectURL(entry.url);
@@ -91,22 +104,16 @@ export function createSession() {
             setTimeout(() => { URL.revokeObjectURL(url); downloadUrls.delete(url); }, 1000);
         },
         releaseResponse,
-        releaseAll() {
-            disposed = true;
-            for (const controller of requests.values()) controller.abort();
-            for (const token of retained.keys()) releaseResponse(token);
-            for (const url of downloadUrls) URL.revokeObjectURL(url);
-            downloadUrls.clear();
-            return detachHelpers();
-        },
+        releaseAll,
         getSessionAuth(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
         setSessionAuth(key, value) { try { sessionStorage.setItem(key, value); } catch { /* unavailable storage */ } },
         removeSessionAuth(key) { try { sessionStorage.removeItem(key); } catch { /* unavailable storage */ } },
-        attachWorkspaceHelpers(dotNetRef, root, searchSelector, shellSearchEnabled) {
+        attachWorkspaceHelpers(dotNetRef, root, searchSelector) {
             detachHelpers();
             // Navigation can remove the workbench while the module is importing.
             const resizer = root?.querySelector(".sw-rail-resizer");
             if (disposed || !resizer?.isConnected) return;
+            onDetach(root, releaseAll);
             let saved;
             try { saved = Number(localStorage.getItem("mo:swagger:rail-width")); } catch { /* storage unavailable */ }
             if (saved >= 236 && saved <= 420) root.style.setProperty("--sw-rail-width", saved + "px");
@@ -132,13 +139,10 @@ export function createSession() {
             const keydown = event => {
                 if (disposed || !root.isConnected || event.isComposing || event.keyCode === 229 || event.repeat) return;
                 const command = event.ctrlKey || event.metaKey;
-                const dialog = document.querySelector(".mud-dialog-container");
+                const dialog = document.querySelector("dialog[open]");
                 const input = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])");
                 if (dialog || event.altKey) return;
-                if (command && event.key.toLowerCase() === "k" &&
-                    (!shellSearchEnabled || root.closest(".mo-layout")?.dataset.focusMode === "true")) {
-                    event.preventDefault(); notify("OpenQuickSearchAsync");
-                } else if (command && event.key === "Enter") {
+                if (command && event.key === "Enter") {
                     event.preventDefault(); notify("ExecuteShortcutAsync");
                 } else if (!command && !input && event.key === "/") {
                     event.preventDefault();

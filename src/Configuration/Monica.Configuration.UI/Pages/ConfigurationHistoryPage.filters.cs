@@ -31,8 +31,25 @@ public partial class ConfigurationHistoryPage
         return ApplyScopeAsync();
     }
 
+    private CancellationTokenSource? _pathDelay;
+
+    private Task DebouncePathAsync()
+    {
+        _pathDelay?.Cancel();
+        return _operations.RunAsync(async token =>
+        {
+            using var delay = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _pathDelay = delay;
+            try { await Task.Delay(350, delay.Token); }
+            catch (OperationCanceledException) when (delay.IsCancellationRequested) { return; }
+            finally { if (_pathDelay == delay) _pathDelay = null; }
+            if (!token.IsCancellationRequested) await ApplyScopeAsync();
+        });
+    }
+
     private Task ApplyScopeAsync()
     {
+        _pathDelay?.Cancel();
         var next = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["definitionKey"] = string.IsNullOrWhiteSpace(_definitionKey) ? null : _definitionKey,

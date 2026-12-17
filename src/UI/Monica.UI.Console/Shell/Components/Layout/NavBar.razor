@@ -1,0 +1,168 @@
+@using Monica.UI.Primitives
+@using Monica.UI.Shell.Models
+@using Monica.UI.Shell.State
+@using Monica.UI.Shell.Support
+
+<header class="mo-navbar" data-layout="@(Shell.Layout == ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")">
+    <div class="mobile-navigation-toggle">
+        <button type="button" class="mo-icon-button" @ref="_mobileNavigationTrigger" @onclick="OpenMobileNavigation"
+                aria-label="@L["NavBar:OpenNavigation"]" aria-haspopup="dialog">
+            <MoIcon Icon="@MoIcons.Menu" />
+        </button>
+    </div>
+    <div class="topbar-brand"><NavBarBrand HomeHref="@_homeHref" /></div>
+    <div class="sidebar-breadcrumb">
+        <MoIcon Icon="@(ActiveCategory?.Icon ?? MoIcons.Shapes)" Size="16px" />
+        <span class="breadcrumb-category">@ActiveCategory?.DisplayName</span>
+        @foreach (var ancestor in ActiveAncestors)
+        {
+            <span class="breadcrumb-divider" aria-hidden="true">/</span>
+            <span class="breadcrumb-category">@ancestor.DisplayName</span>
+        }
+        @if (ActiveItem is not null)
+        {
+            <span class="breadcrumb-divider" aria-hidden="true">/</span>
+            <span class="breadcrumb-page">@ActiveItem.ResolveText(LocalizationCatalog)</span>
+        }
+    </div>
+    <nav class="navbar-nav" data-visible-count="@EffectiveVisibleCategoryCount" @ref="_desktopNavRef" aria-label="@L["NavBar:Navigation"]">
+        @if (Shell.Layout != ShellNavigationLayout.Sidebar)
+        {
+            @foreach (var category in VisibleCategories)
+            {
+                <NavBarDropdown @key="category.Id" Group="@category" ActiveItem="@ActiveItem" />
+            }
+            @if (HasMoreCategories)
+            {
+                <NavBarMore Categories="@MoreCategories" ActiveItem="@ActiveItem" />
+            }
+        }
+    </nav>
+    <NavBarActions />
+    <div class="navbar-measurements" @ref="_measurementRailRef" aria-hidden="true">
+        @if (Shell.Layout != ShellNavigationLayout.Sidebar)
+        {
+            @foreach (var category in AllCategories)
+            {
+                <div data-nav-measure="category">
+                    <span class="navbar-measure-link">
+                        @if (!string.IsNullOrEmpty(category.Icon))
+                        {
+                            <MoIcon Icon="@category.Icon" Class="navbar-measure-icon" />
+                        }
+                        @category.DisplayName
+                        <MoIcon Icon="@MoIcons.ChevronDown" Class="navbar-measure-chevron" />
+                    </span>
+                </div>
+            }
+            <div data-nav-measure="more">
+                <span class="navbar-measure-link">@L["NavBar:More"]
+                    <MoIcon Icon="@MoIcons.ChevronDown" Class="navbar-measure-chevron" />
+                </span>
+            </div>
+        }
+    </div>
+</header>
+
+<aside class="mo-sidebar" aria-label="@L["NavBar:Navigation"]" data-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()">
+    <div class="category-rail">
+        <div class="rail-brand"><NavBarBrand HomeHref="@_homeHref" IconOnly="true" /></div>
+        <nav class="rail-categories" @ref="_categoryRailRef" aria-label="@L["NavBar:Navigation"]" @onkeydown="HandleContextDrawerKeyDown">
+            @foreach (var category in AllCategories)
+            {
+                <div @key="category.Id" class="rail-category @(IsSelectedCategory(category) ? "selected" : null)" data-navigation-category-id="@category.Id.Value">
+                    @if (Shell.SidebarCollapsed)
+                    {
+                        <button type="button" class="mo-icon-button" @ref="_contextNavigationTriggers[category.Id]"
+                                @onclick="@(() => OpenContextNavigation(category))"
+                                title="@category.DisplayName" aria-label="@category.DisplayName"
+                                aria-expanded="@(IsContextCategoryOpen(category) ? "true" : "false")"
+                                aria-controls="@(IsContextCategoryOpen(category) ? "mo-context-navigation" : null)">
+                            <MoIcon Icon="@GetCategoryIcon(category)" />
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="mo-icon-button" @onclick="@(() => SelectCategory(category))"
+                                title="@category.DisplayName" aria-label="@category.DisplayName"
+                                aria-pressed="@(category == SelectedCategory ? "true" : "false")">
+                            <MoIcon Icon="@GetCategoryIcon(category)" />
+                        </button>
+                    }
+                </div>
+            }
+        </nav>
+        <div class="rail-collapse">
+            <button type="button" class="mo-icon-button" @onclick="Shell.ToggleSidebarAsync"
+                    title="@L["NavBar:ExpandSidebar"]" aria-label="@L["NavBar:ExpandSidebar"]">
+                <MoIcon Icon="@MoIcons.ExpandSidebar" />
+            </button>
+        </div>
+    </div>
+    <div class="sidebar-context">
+        <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
+        <div class="sidebar-pages">
+        @if (SelectedCategory is { } selected)
+        {
+            <NavigationCategoryHeader Group="@selected" />
+            <nav class="sidebar-tree" aria-label="@selected.DisplayName">
+                <NavigationTree @key="selected.Id" Group="@selected" ActiveItem="@ActiveItem" />
+            </nav>
+        }
+        </div>
+        <div class="sidebar-footer">
+            <button type="button" class="sidebar-collapse" @onclick="Shell.ToggleSidebarAsync">
+                <MoIcon Icon="@MoIcons.CollapseSidebar" Size="16px" />
+                <span>@L["NavBar:CollapseSidebar"]</span>
+            </button>
+        </div>
+    </div>
+</aside>
+
+@if (IsContextNavigationOpen && ContextCategory is { } contextCategory)
+{
+    <div class="context-navigation-host">
+        <div class="mo-context-navigation-overlay" aria-hidden="true" @onclick="CloseContextNavigation"></div>
+        <aside id="mo-context-navigation" class="mo-context-navigation" aria-label="@contextCategory.DisplayName">
+            <div class="context-navigation-content" @onkeydown="HandleContextDrawerKeyDown">
+                <div class="context-navigation-header">
+                    <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
+                    <button type="button" class="mo-icon-button" data-size="small" @onclick="CloseContextNavigation"
+                            aria-label="@L["NavBar:CloseNavigation"]">
+                        <MoIcon Icon="@MoIcons.Close" />
+                    </button>
+                </div>
+                <NavigationCategoryHeader Group="@contextCategory" />
+                <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, OnNavigation)" IsFixed="true">
+                    <ContextNavigationTree @key="contextCategory.Id" Group="@contextCategory" ActiveItem="@ActiveItem" />
+                </CascadingValue>
+            </div>
+        </aside>
+    </div>
+}
+
+@if (_mobileNavigationOpen)
+{
+    <MoModal DismissRequested="CloseMobileNavigation" Context="modal" FocusSelector="[data-mo-close]">
+        <dialog @attributes="modal.Dialog" closedby="none" class="mo-mobile-navigation mo-viewport-drawer" aria-label="@L["NavBar:Navigation"]">
+            <div class="mobile-navigation-content">
+                <div class="mobile-navigation-header">
+                    <NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" />
+                    <button type="button" @attributes="modal.Close" class="mo-icon-button" aria-label="@L["NavBar:CloseNavigation"]">
+                        <MoIcon Icon="@MoIcons.Close" />
+                    </button>
+                </div>
+                <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, OnNavigation)" IsFixed="true">
+                    <nav class="mobile-navigation-tree" aria-label="@L["NavBar:Navigation"]">
+                        <div class="sidebar-navigation-label">@L["NavBar:Explore"]</div>
+                        @foreach (var category in AllCategories)
+                        {
+                            <MoNavigationGroup @key="category.Id" Group="@category" ActiveItem="@ActiveItem"
+                                               IsRoot="true" ShowGroupIcon="true" InitiallyExpanded="false" />
+                        }
+                    </nav>
+                </CascadingValue>
+            </div>
+        </dialog>
+    </MoModal>
+}

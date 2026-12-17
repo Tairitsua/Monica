@@ -79,32 +79,32 @@ else
                 }
                 @if (HasFilters)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
                 }
             </div>
         </header>
         <div class="git-controls git-history-controls">
-            <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
-                                Changed='value => Route.Filter(("q", value))' />
+            <MoQuerySearch Query="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")" />
             <div class="git-selection">
-                <MudSelect T="string" Value="@repository" ValueChanged='value => Route.Filter(("repo", value))'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllRepos")">
-                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</MudSelectItem>
+                <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllRepos")" value="@repository"
+                        data-mo-query-key="repo" data-mo-replace>
+                    <option value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</option>
                     @foreach (var option in RepositoryOptions(repository))
                     {
-                        <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                        <option value="@option">@option</option>
                     }
-                </MudSelect>
+                </select>
             </div>
             <div class="git-selection">
-                <MudSelect T="string" Value="@trigger" ValueChanged='value => Route.Filter(("trigger", value))'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllTriggers")">
-                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</MudSelectItem>
+                <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllTriggers")" value="@trigger"
+                        data-mo-query-key="trigger" data-mo-replace>
+                    <option value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</option>
                     @foreach (var item in Triggers)
                     {
-                        <MudSelectItem T="string" Value="@(item?.ToString() ?? "DeleteLocal")">@Text.Trigger(item)</MudSelectItem>
+                        <option value="@(item?.ToString() ?? "DeleteLocal")">@Text.Trigger(item)</option>
                     }
-                </MudSelect>
+                </select>
             </div>
             <div class="git-filters git-history-filters" role="group" aria-label="@Text.T("GitWorkbench:HistAllOutcomes")">
                 <MoFilterChip Label="@Text.T("GitWorkbench:HistAllOutcomes")" Role="MoVisualRole.Primary" Selected="@(outcome is null)"
@@ -123,7 +123,8 @@ else
             <MoContentState Compact="true" role="status">
                 <MoIcon Icon="@MoIcons.Search" Size="20px" />
                 <p>@Text.T("GitWorkbench:HistNoMatches")</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
             </MoContentState>
         }
         else
@@ -143,7 +144,7 @@ else
                                     <time class="mo-vl-mono" datetime="@at.ToString("O")">@Clock.Format(at)</time>
                                 </td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Repo")"><div class="git-cell-stack">
-                                    <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                                    <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
                                     <small class="mo-vl-mono">@Text.Display(entry.Branch)</small>
                                 </div></td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Trigger")"><span class="mo-vl-capsule mo-vl-capsule--outline">@Text.Trigger(entry.Trigger)</span></td>
@@ -161,7 +162,7 @@ else
                                     <p class="git-ledger-message @(entry.Outcome == GitHistoryOutcome.Failed ? "git-inline-error" : null)" title="@message">@message</p>
                                 </td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Action")">
-                                    <a class="git-icon-link" href="@url" title="@Text.T("GitWorkbench:InspectAction")" aria-label="@Text.T("GitWorkbench:InspectRecord", id)">
+                                    <a class="git-icon-link" data-mo-preserve-query="@Route.FilterKeys" href="@url" title="@Text.T("GitWorkbench:InspectAction")" aria-label="@Text.T("GitWorkbench:InspectRecord", id)">
                                         <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
                                     </a>
                                 </td>

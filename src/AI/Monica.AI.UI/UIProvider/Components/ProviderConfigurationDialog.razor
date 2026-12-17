@@ -6,54 +6,83 @@
 @using Monica.Core.Results
 @using Monica.AI.UI.Shared.Components
 @inject IStringLocalizer<AIResource> L
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog aiw-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog aiw-editor" Dismissible="@(!_saving)">
     <TitleContent>
         <AIWorkspaceEditorHeading Title="@(Provider is null ? L["Settings:AddProvider"] : L["Settings:EditProvider"])"
                                   Caption="@L["Settings:ProviderHelp"]" Icon="@MoIcons.Network" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         @{ var keyHelp = L[Provider?.HasApiKey == true ? "Settings:KeyPresent" : "Settings:KeyHelp"]; }
         <div class="aiw-editor-fields provider-form">
             <fieldset class="connection-fields" disabled="@(_saving || _editingModel)">
                 <div class="form-grid">
-                    <MudTextField Class="aiw-mono-field" T="string" @ref="_idField" @bind-Value="_id" Immediate="true" Label="@L["Settings:ProviderId"]"
-                                  Placeholder="e.g. openai-prod" Required="true" RequiredError="@L["Common:Validation:Required"]" spellcheck="false" autocomplete="off"
-                                  Disabled="@(Provider is not null || _saving || _editingModel)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudTextField Disabled="@(_saving || _editingModel)" T="string" @bind-Value="_name" Label="@L["Settings:DisplayName"]" Placeholder="Internal AI Gateway" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true"
-                               OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square"
-                               Disabled="@(_saving || _editingModel)" T="EAIProviderType" @bind-Value="_type" Label="@L["Settings:Protocol"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        <MudSelectItem T="EAIProviderType" Value="@EAIProviderType.OpenAI">OpenAI</MudSelectItem>
-                        <MudSelectItem T="EAIProviderType" Value="@EAIProviderType.Anthropic">Anthropic</MudSelectItem>
-                    </MudSelect>
-                    <MudNumericField Class="aiw-mono-field" Disabled="@(_saving || _editingModel)" T="int" @bind-Value="_timeout" Label="@L["Settings:Timeout"]"
-                                     Min="1" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <label class="mo-field">
+                        <span>@L["Settings:ProviderId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span>
+                        <input class="mo-input aiw-mono-field" @ref="_idField" spellcheck="false" autocomplete="off"
+                               aria-required="true" aria-label="@L["Settings:ProviderId"]" type="text"
+                               @bind="_id" @bind:event="oninput" placeholder="e.g. openai-prod"
+                               disabled="@(Provider is not null || _saving || _editingModel)" required />
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Settings:DisplayName"]</span>
+                        <input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text"
+                               @bind="_name" @bind:event="oninput" placeholder="Internal AI Gateway"
+                               disabled="@(_saving || _editingModel)" />
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Settings:Protocol"]</span>
+                        <select class="mo-input" @bind="_type" disabled="@(_saving || _editingModel)">
+                            <option value="@EAIProviderType.OpenAI">OpenAI</option>
+                            <option value="@EAIProviderType.Anthropic">Anthropic</option>
+                        </select>
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Settings:Timeout"]</span>
+                        <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
+                               @bind="_timeout.Text" @bind:event="oninput" disabled="@(_saving || _editingModel)"
+                               aria-invalid="@(!_timeout.IsValid ? "true" : null)" />
+                        @if (!_timeout.IsValid)
+                        {
+                            <small class="aiw-field-error" role="alert">@L["Common:Validation:IntegerMinimum", 1]</small>
+                        }
+                    </label>
                 </div>
-                <MudTextField Class="aiw-mono-field" Disabled="@(_saving || _editingModel)" T="string" @ref="_urlField" @bind-Value="_url" Immediate="true"
-                              Label="@L["Settings:BaseUrl"]" Placeholder="@L["Settings:BaseUrlHelp"]" aria-description="@L["Settings:BaseUrlHelp"]"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" spellcheck="false" autocomplete="off" />
-                <MudTextField Class="aiw-mono-field" Disabled="@(_saving || _editingModel)" T="string" @bind-Value="_key" Immediate="true" Label="@L["Settings:ApiKey"]" InputType="InputType.Password" autocomplete="new-password"
-                              Placeholder="@keyHelp" aria-description="@keyHelp" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                @if (Provider?.HasApiKey == true) { <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="bool" @bind-Value="_clearKey" Label="@L["Settings:ClearKey"]" /> }
+                <label class="mo-field">
+                    <span>@L["Settings:BaseUrl"]</span>
+                    <input class="mo-input aiw-mono-field" @ref="_urlField" aria-description="@L["Settings:BaseUrlHelp"]"
+                           spellcheck="false" autocomplete="off" aria-label="@L["Settings:BaseUrl"]" type="text"
+                           @bind="_url" @bind:event="oninput" placeholder="@L["Settings:BaseUrlHelp"]"
+                           disabled="@(_saving || _editingModel)" />
+                </label>
+                <label class="mo-field">
+                    <span>@L["Settings:ApiKey"]</span>
+                    <input class="mo-input aiw-mono-field" autocomplete="new-password" aria-description="@keyHelp"
+                           aria-label="@L["Settings:ApiKey"]" type="password"
+                           @bind="_key" @bind:event="oninput" placeholder="@keyHelp"
+                           disabled="@(_saving || _editingModel)" />
+                </label>
+                @if (Provider?.HasApiKey == true) { <label class="mo-check"><input type="checkbox" @bind="_clearKey" disabled="@(_saving || _editingModel)" /><span>@L["Settings:ClearKey"]</span></label> }
                 @if (_type == EAIProviderType.OpenAI)
                 {
                     <div class="form-grid">
-                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="OpenAIProviderApiMode" @bind-Value="_apiMode" Label="@L["Settings:ApiMode"]" Variant="Variant.Outlined">
-                            <MudSelectItem T="OpenAIProviderApiMode" Value="@OpenAIProviderApiMode.Chat">Chat Completions</MudSelectItem>
-                            <MudSelectItem T="OpenAIProviderApiMode" Value="@OpenAIProviderApiMode.Responses">Responses</MudSelectItem>
-                        </MudSelect>
+                        <label class="mo-field">
+                            <span>@L["Settings:ApiMode"]</span>
+                            <select class="mo-input" @bind="_apiMode" disabled="@(_saving || _editingModel)">
+                                <option value="@OpenAIProviderApiMode.Chat">Chat Completions</option>
+                                <option value="@OpenAIProviderApiMode.Responses">Responses</option>
+                            </select>
+                        </label>
                         <div>
                             <ModelSettingLabel Label="@L["Settings:ProtocolProfile"]" Help="@L["Settings:ProtocolProfileHelp"]" />
-                            <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense"
-                                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square"
-                                       Disabled="@(_saving || _editingModel)" T="OpenAIProtocolProfile" @bind-Value="_profile" aria-label="@L["Settings:ProtocolProfile"]" Variant="Variant.Outlined">
-                                <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.Auto">@L["Settings:ProfileAuto"]</MudSelectItem>
-                                <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.Standard">@L["Settings:ProfileStandard"]</MudSelectItem>
-                                <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.DeepSeek">DeepSeek</MudSelectItem>
-                            </MudSelect>
+                            <select class="mo-input" aria-label="@L["Settings:ProtocolProfile"]"
+                                    @bind="_profile" disabled="@(_saving || _editingModel)">
+                                <option value="@OpenAIProtocolProfile.Auto">@L["Settings:ProfileAuto"]</option>
+                                <option value="@OpenAIProtocolProfile.Standard">@L["Settings:ProfileStandard"]</option>
+                                <option value="@OpenAIProtocolProfile.DeepSeek">DeepSeek</option>
+                            </select>
                         </div>
                     </div>
                 }
@@ -63,8 +92,11 @@
                     <AIWorkspaceSwitch Compact="true" @bind-Value="_default" Disabled="@(_saving || _editingModel)"
                                        Label="@L["Settings:DefaultProvider"]" AccessibleName="@L["Settings:DefaultProvider"]" />
                 </div>
-                <MudTextField Disabled="@(_saving || _editingModel)" T="string" @bind-Value="_prompt" Label="@L["Provider:Settings:SystemPrompt"]"
-                              Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <label class="mo-field">
+                    <span>@L["Provider:Settings:SystemPrompt"]</span>
+                    <textarea class="mo-input" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                              @bind="_prompt" @bind:event="oninput" rows="3" disabled="@(_saving || _editingModel)"></textarea>
+                </label>
             </fieldset>
             <details class="aiw-editor-disclosure draft-models">
                 <summary><MoIcon Icon="@MoIcons.Bot" Size="14px" /><span>@L["Settings:Dialog:DraftModels"]</span><span class="aiw-editor-count">@_models.Count</span></summary>
@@ -72,38 +104,54 @@
                     <div class="models-heading" @ref="_modelsHeading" tabindex="-1">
                         <p class="draft-models-help">@L["Settings:DraftModelsHelp"]</p>
                         <div class="model-buttons">
-                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" StartIcon="@MoIcons.Search" OnClick="FetchModelsAsync" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:FetchAvailableModels"]</MudButton>
-                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditModelAsync(null))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:AddModel"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="FetchModelsAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Search" />@L["Settings:FetchAvailableModels"]</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => EditModelAsync(null))" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
                         </div>
                     </div>
                     @if (_discovering)
                     {
-                        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-                        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="CancelDiscovery">@L["Settings:CancelDiscovery"]</MudButton>
+                        <progress class="mo-progress" data-tone="primary"></progress>
+                        <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                @onclick="CancelDiscovery">@L["Settings:CancelDiscovery"]</button>
                     }
-                    @if (_discoveryError is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_discoveryError</MudAlert> }
+                    @if (_discoveryError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_discoveryError</div></div> }
                     @if (_hasDiscovered && !DiscoveryMatches)
                     {
-                        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Settings:DraftConnectionChanged"]</MudAlert>
+                        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Settings:DraftConnectionChanged"]</div></div>
                     }
                     @if (_hasDiscovered && DiscoveryMatches)
                     {
+                        var discovery = _discoveryVersion;
+                        var visible = FilteredDiscovery;
+                        var selection = _selectedModels.ToArray();
                         <div class="discovery-context">
                             <div class="aiw-menu-search discovery-toolbar">
-                                <MudTextField Class="aiw-search-field" T="string" @bind-Value="_query" Immediate="true" Placeholder="@L["Settings:SearchModels"]" aria-label="@L["Settings:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
-                                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="SelectVisible" Disabled="@(_discovering || _saving || _editingModel)">@L["Settings:SelectVisibleModels"]</MudButton>
+                                <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchModels"]"
+                                       type="text" @bind="_query" @bind:event="oninput"
+                                       placeholder="@L["Settings:SearchModels"]" />
+                                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                        disabled="@(_discovering || _saving || _editingModel)"
+                                        @onclick="@(() => SelectVisible(discovery, visible))">@L["Settings:SelectVisibleModels"]</button>
                             </div>
                             <div class="draft-discovery-list">
-                                <Virtualize Items="@FilteredDiscovery" Context="model" ItemSize="56">
+                                <Virtualize Items="@visible" Context="model" ItemSize="56">
                                     <div class="discovered-model" @key="model.ModelName">
-                                        <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@_selectedModels.Contains(model.ModelName)" ValueChanged="@(value => SelectModel(model.ModelName, value))" Disabled="@(_discovering || _saving || _editingModel)" aria-label="@L["Settings:SelectModel", model.ModelName]" />
+                                        <label class="mo-check"><input aria-label="@L["Settings:SelectModel", model.ModelName]"
+                                                type="checkbox" @bind:get="@_selectedModels.Contains(model.ModelName)"
+                                                @bind:set="@(value => SelectModel(discovery, model.ModelName, value))"
+                                                disabled="@(_discovering || _saving || _editingModel)" /></label>
                                         <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
                                     </div>
                                 </Virtualize>
-                                @if (_discovered.Count == 0) { <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["Settings:NoDiscoveredModels"]</MudText></MoContentState> }
-                                else if (FilteredDiscovery.Count == 0) { <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["Settings:NoModelMatches"]</MudText></MoContentState> }
+                                @if (_discovered.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoDiscoveredModels"]</p></MoContentState> }
+                                else if (visible.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoModelMatches"]</p></MoContentState> }
                             </div>
-                            <div class="models-heading"><MudText Typo="Typo.caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</MudText><MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" OnClick="ImportSelected" aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</MudButton></div>
+                            <div class="models-heading"><span class="mo-text mo-caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button"
+                                    class="mo-button" data-variant="outlined" data-size="small"
+                                    @onclick="@(() => ImportSelected(discovery, selection))"
+                                    aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</button></div>
                         </div>
                     }
                     <div class="draft-configured-list">
@@ -111,21 +159,36 @@
                         {
                             <div class="configured-model" @key="model.ModelName">
                                 <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
-                                <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" OnClick="@(() => EditModelAsync(model))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())" aria-label="@L["Settings:EditModel"]" />
-                                <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Delete" Size="Size.Small" OnClick="@(() => RemoveModel(model))" Disabled="@(_discovering || _saving || _editingModel)" aria-label="@L["Settings:DeleteModel"]" />
+                                <button type="button" class="mo-icon-button" data-size="small"
+                                        @onclick="@(() => EditModelAsync(model))" disabled="@(!CanUseDraft)"
+                                        aria-label="@L["Settings:EditModel"]"><MoIcon Icon="@MoIcons.Edit" /></button>
+                                <button type="button" class="mo-icon-button" data-size="small"
+                                        disabled="@(_discovering || _saving || _editingModel)"
+                                        @onclick="@(() => RemoveModel(model))" aria-label="@L["Settings:DeleteModel"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                             </div>
                         }
                     </div>
                     @if (_models.Count > 0)
                     {
-                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_defaultModel" Label="@L["Settings:DefaultChatModel"]" Disabled="@(_saving || _discovering || _editingModel)" Clearable="true" Variant="Variant.Outlined">
-                            @foreach (var model in _models.Where(model => model.Kind == AIModelKind.Chat)) { <MudSelectItem T="string" Value="@model.ModelName">@model.ModelName</MudSelectItem> }
-                        </MudSelect>
+                        <label class="mo-field">
+                            <span>@L["Settings:DefaultChatModel"]</span>
+                            <select class="mo-input" @bind="_defaultModel" disabled="@(_saving || _discovering || _editingModel)">
+                                <option value="">@L["Settings:NoDefaultChatModel"]</option>
+                                @foreach (var model in _models.Where(model => model.Kind == AIModelKind.Chat)) { <option value="@model.ModelName">@model.ModelName</option> }
+                            </select>
+                        </label>
                     }
                 </div>
             </details>
-            @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
         </div>
-    </DialogContent>
-    <DialogActions><div class="aiw-editor-actions"><MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync" aria-disabled="@((_saving || _discovering || _editingModel).ToString().ToLowerInvariant())">@L["Settings:Dialog:SaveProvider"]</MudButton></div></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        @{ var models = _models.ToArray(); }
+        <div class="aiw-editor-actions">
+            <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    @onclick="@(() => SaveAsync(models))" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveProvider"]</button>
+        </div>
+    </FooterContent>
+</MoDialog>

@@ -4,7 +4,7 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
 @using Monica.UI.Shared.Components.Dialogs
-@implements IAsyncDisposable
+@implements IDisposable
 
 <MoSideSheet Open="true" OpenChanged="OnSheetVisibilityChanged" CloseLabel="@L["Common:Close"]" Width="520px" Compact="true">
     <TitleContent>
@@ -20,7 +20,7 @@
             {
                 <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:RefreshFailed"]">@L["Evidence:ExactFailed"]</MoSemanticCallout>
             }
-            @if (_revokeError) { <MudAlert Severity="Severity.Error" Dense="true">@L["Admin:Failed"]</MudAlert> }
+            @if (_revokeError) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Admin:Failed"]</div></div> }
             @if (Evidence is { } evidence && evidence.Snapshot.Leases.FirstOrDefault() is { } record)
             {
                 var observed = evidence.Snapshot.ObservedAtUtc;
@@ -61,7 +61,7 @@
                         </div>
                         <div class="ls-grant-badges">
                             <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@L["Design:HeldFor", Span(row.Tenure.TotalSeconds)]</span>
-                            <MudButton Variant="Variant.Text" Size="Size.Small" Href="@HolderUrl(record.HolderId)">@L["Design:FilterThisHolder"]</MudButton>
+                            <a href="@HolderUrl(record.HolderId)" class="mo-button" data-variant="text" data-size="small">@L["Design:FilterThisHolder"]</a>
                         </div>
                     </div>
                 </section>
@@ -116,7 +116,7 @@
                     @if (evidence.CanRevoke)
                     {
                         <MoAuthorize Permission="@LockerPermissions.Revoke" Context="access">
-                            <MudButton Class="ls-revoke-trigger" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.Key" Disabled="@Busy" OnClick="OpenConfirmation">@L["Admin:Revoke"]</MudButton>
+                            <button type="button" class="mo-button ls-revoke-trigger" data-tone="warning" data-variant="outlined" disabled="@Busy" @onclick="OpenConfirmation"><MoIcon Icon="@MoIcons.Key" />@L["Admin:Revoke"]</button>
                         </MoAuthorize>
                     }
                 </section>
@@ -137,11 +137,33 @@
         </div>
     </ChildContent>
 </MoSideSheet>
-<MudDialog @ref="_confirmation" @bind-Visible="_confirmOpen" Options="_dialogOptions" DefaultFocus="DefaultFocus.LastChild">
-    <TitleContent><MoDialogHeading Text="@L["Admin:ConfirmTitle"]" /></TitleContent>
-    <DialogContent><p>@L["Admin:ConfirmDescription"]</p><p class="mo-vl-mono">@_target?.Authority.Id / @_target?.Authority.Scope / @_target?.Snapshot.Leases.FirstOrDefault()?.Resource.Name</p><MudAlert Severity="Severity.Warning" Dense="true">@L["Admin:Warning"]</MudAlert><MudCheckBox T="bool" @bind-Value="_acknowledged" Label="@L["Admin:Acknowledge"]" /></DialogContent>
-    <DialogActions><MoAuthorize Permission="@LockerPermissions.Revoke" Context="access"><MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!_acknowledged || Busy)" OnClick="ConfirmAsync">@L["Admin:Revoke"]</MudButton></MoAuthorize><MudButton Disabled="@Busy" OnClick="@(() => _confirmOpen = false)">@L["Common:Cancel"]</MudButton></DialogActions>
-</MudDialog>
+@if (_target is { } target)
+{
+    <MoDialog Open Title="@L["Admin:ConfirmTitle"]" Width="36rem" FocusSelector=".ls-cancel-revoke"
+              Dismissible="@(!_submitting)" DismissOnBackdrop="false" DismissRequested="CancelConfirmation">
+        <ChildContent>
+            <div class="ls-confirm-revoke">
+                <p>@L["Admin:ConfirmDescription"]</p>
+                <p class="mo-vl-mono">@target.Authority.Id / @target.Authority.Scope / @target.Snapshot.Leases.Single().Resource.Name</p>
+                <div class="mo-alert" data-tone="warning">
+                    <MoIcon Icon="@MoIcons.Warning" /><span>@L["Admin:Warning"]</span>
+                </div>
+                <label class="mo-check">
+                    <input type="checkbox" @bind="_acknowledged" disabled="@_submitting" />
+                    <span>@L["Admin:Acknowledge"]</span>
+                </label>
+            </div>
+        </ChildContent>
+        <FooterContent>
+            <MoAuthorize Permission="@LockerPermissions.Revoke">
+                <button type="button" class="mo-button" data-tone="warning" data-variant="filled"
+                        disabled="@(!_acknowledged || Busy || _submitting)" @onclick="ConfirmAsync">@L["Admin:Revoke"]</button>
+            </MoAuthorize>
+            <button type="button" class="mo-button ls-cancel-revoke" data-variant="text"
+                    disabled="@_submitting" @onclick="CancelConfirmation">@L["Common:Cancel"]</button>
+        </FooterContent>
+    </MoDialog>
+}
 
 @code {
     [Parameter] public LeaseResourceEvidence? Evidence { get; set; }
@@ -152,12 +174,8 @@
     [Parameter] public EventCallback Close { get; set; }
     [Parameter] public EventCallback Refresh { get; set; }
     [Parameter] public Func<LeaseResourceEvidence, Task<bool>>? Revoke { get; set; }
-    private bool _confirmOpen, _acknowledged, _revokeError, _submitting, _retired;
-    private MudDialog? _confirmation;
-    private Task<IDialogReference>? _confirmationOpening;
-    private Task? _retirement;
+    private bool _acknowledged, _revokeError, _submitting, _retired;
     private LeaseResourceEvidence? _target;
-    private readonly DialogOptions _dialogOptions = new() { CloseOnEscapeKey = true, BackdropClick = false, MaxWidth = MaxWidth.Small, FullWidth = true };
     private string Span(double seconds) => LeasePresentation.Span(seconds, L);
     private string Delta(TimeSpan difference) => difference.TotalHours >= 1
         ? $"{(long)difference.TotalHours} {L["Common:Hours"]} {difference.Minutes} {L["Common:Minutes"]}"
@@ -170,20 +188,25 @@
         ["group"] = "holder", ["holder"] = holder, ["targetAuthority"] = null, ["source"] = null, ["resource"] = null
     });
     private RenderFragment ExactRefresh => @<div class="ls-exact-bar">
-        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="@(() => Refresh.InvokeAsync())">@L["Evidence:RefreshExact"]</MudButton>
+        <button type="button" class="mo-button" data-variant="outlined" disabled="@Busy" @onclick="@(() => Refresh.InvokeAsync())"><MoIcon Icon="@MoIcons.Refresh" />@L["Evidence:RefreshExact"]</button>
         <p>@L["Evidence:ExactHint"]</p>
     </div>;
     private RenderFragment Identity(string label, string value) => @<div><dt>@L[label]</dt><dd><code>@value</code>@CopyControl(value, L[label])</dd></div>;
-    private RenderFragment CopyControl(string value, string label) => @<MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyValue", label]"
-        OnClick="@(() => JS.InvokeVoidAsync("navigator.clipboard.writeText", value).AsTask())" />;
+    private RenderFragment CopyControl(string value, string label) => @<button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => JS.InvokeVoidAsync("navigator.clipboard.writeText", value).AsTask())" aria-label="@L["Design:CopyValue", label]"><MoIcon Icon="@MoIcons.Copy" /></button>;
     private Task OnSheetVisibilityChanged(bool visible) => !visible && !_retired ? Close.InvokeAsync() : Task.CompletedTask;
-    private Task OpenConfirmation()
+    private void OpenConfirmation()
     {
-        if (_retired || _confirmOpen || _confirmationOpening is { IsCompleted: false }) return Task.CompletedTask;
+        if (_retired || Busy || _target is not null || Evidence is not { CanRevoke: true }) return;
         _target = Evidence;
         _acknowledged = false;
-        return _confirmationOpening = _confirmation!.ShowAsync();
+        _revokeError = false;
     }
+
+    private void CancelConfirmation()
+    {
+        if (!_submitting) _target = null;
+    }
+
     private async Task ConfirmAsync()
     {
         if (!_acknowledged || Busy || _submitting || _retired || _target is null || Revoke is null) return;
@@ -191,17 +214,11 @@
         try
         {
             _revokeError = !await Revoke(_target);
-            _confirmOpen = false;
+            _target = null;
         }
         finally { _submitting = false; }
     }
 
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-
-    private async Task RetireAsync()
-    {
-        _retired = true;
-        // Drain native opening so route retirement also closes a late-created provider portal.
-        if (_confirmationOpening is not null) (await _confirmationOpening).Close();
-    }
+    /// <summary>Stop admitting actions. The workbench drains its own reads and revocation.</summary>
+    public void Dispose() => _retired = true;
 }

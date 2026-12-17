@@ -1,20 +1,22 @@
-using Monica.Testing.Authorization;
-using Bunit;
 using System.Collections.Immutable;
+using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
-using Monica.Core.Execution;
 using Monica.Core.Execution.Abstractions;
 using Monica.Core.Execution.Facades;
 using Monica.Core.Execution.Models;
+using Monica.Core.Execution;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.Modules;
+using Monica.Testing.Authorization;
 using Monica.Testing.Localization;
-using MudBlazor;
-using MudBlazor.Services;
+using Monica.UI.Hosting;
+using Monica.UI.Localization;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Test.Monica.UI.ExecutionPipeline;
 
@@ -23,8 +25,10 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
     internal ExecutionPipelineUiTestContext(ExecutionPipelineCatalogSnapshot snapshot)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
-        Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        Services.AddScoped<UIBrowserLifetime>();
+        Services.AddScoped<MoNotifications>();
+        Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
+        Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<ExecutionPipelineResource>, EchoStringLocalizer<ExecutionPipelineResource>>();
@@ -34,8 +38,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
             serviceProvider.GetRequiredService<IExecutionPipelineCatalog>(),
             NullLogger<ExecutionPipelineCatalogFacade>.Instance));
         Services.AddScoped<ExecutionPipelinePageState>();
-        _ = Render<MudPopoverProvider>();
-        _ = Render<MudSnackbarProvider>();
+        SetRendererInfo(new RendererInfo("Server", true));
     }
 
     internal static ExecutionPipelineCatalogSnapshot CreateSnapshot(

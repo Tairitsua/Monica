@@ -24,8 +24,8 @@
     height: 1.25rem;
     padding: 0 0.375rem;
     border-radius: 999px;
-    color: var(--mud-palette-error-text);
-    background: var(--mud-palette-error);
+    color: var(--mo-color-on-error);
+    background: var(--mo-color-error);
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1;

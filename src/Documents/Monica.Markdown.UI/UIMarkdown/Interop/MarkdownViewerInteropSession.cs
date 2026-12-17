@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Microsoft.JSInterop.Infrastructure;
 using Monica.Markdown.Models;
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Markdown;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Markdown.UI.UIMarkdown.Interop;
 
@@ -10,13 +13,11 @@ namespace Monica.Markdown.UI.UIMarkdown.Interop;
 /// </summary>
 internal sealed class MarkdownViewerInteropSession(
     IJSRuntime jsRuntime,
+    UIBrowserLifetime browser,
     Func<string?, Task> hashChangedAsync,
     Func<double, double, Task>? viewportChangedAsync = null)
     : IAsyncDisposable
 {
-    private const string MARKDOWN_LAYOUT_MODULE_PATH =
-        "./_content/Monica.Markdown.UI/js/markdown-layout.js";
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TaskCompletionSource _disposedCompletion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,7 +32,7 @@ internal sealed class MarkdownViewerInteropSession(
     /// Imports the viewer module and creates the instance-scoped JavaScript session.
     /// </summary>
     /// <remarks>Initialization is idempotent; pane visibility belongs to the measured workspace state.</remarks>
-    internal async Task InitializeAsync(ElementReference viewerRoot)
+    internal async Task InitializeAsync(ElementReference viewerRoot, string modulePath)
     {
         await _gate.WaitAsync();
 
@@ -47,9 +48,12 @@ internal sealed class MarkdownViewerInteropSession(
                 return;
             }
 
-            var module = await jsRuntime.InvokeAsync<IJSObjectReference>(
-                "import",
-                MARKDOWN_LAYOUT_MODULE_PATH);
+            IJSObjectReference module;
+            using (var call = browser.StartCall())
+            {
+                module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, call.Token, modulePath);
+            }
+
             DotNetObjectReference<MarkdownViewerInteropSession>? callbackReference = null;
             IJSObjectReference? viewerSession = null;
             var ownershipPublished = false;
@@ -62,8 +66,10 @@ internal sealed class MarkdownViewerInteropSession(
                 }
 
                 callbackReference = DotNetObjectReference.Create(this);
+                using var call = browser.StartCall();
                 viewerSession = await module.InvokeAsync<IJSObjectReference>(
                     "createMarkdownViewerSession",
+                    call.Token,
                     viewerRoot,
                     callbackReference);
 
@@ -102,6 +108,10 @@ internal sealed class MarkdownViewerInteropSession(
                 }
             }
         }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            // A permanently closed circuit cannot finish attaching a viewer.
+        }
         catch (JSDisconnectedException)
         {
             return;
@@ -125,12 +135,7 @@ internal sealed class MarkdownViewerInteropSession(
         string? currentAnchorId)
     {
         var version = Volatile.Read(ref _headingTrackerVersion);
-        return InvokeViewerAsync(
-            viewerSession => viewerSession.InvokeVoidAsync(
-                "observeActiveHeading",
-                headings,
-                currentAnchorId,
-                version));
+        return InvokeViewerVoidAsync("observeActiveHeading", headings, currentAnchorId, version);
     }
 
     /// <summary>
@@ -139,14 +144,13 @@ internal sealed class MarkdownViewerInteropSession(
     internal Task<bool> HighlightSearchHitAsync(MarkdownSearchLocator locator)
     {
         return InvokeViewerAsync(
-            viewerSession => viewerSession.InvokeAsync<bool>(
-                "highlightSearchHit",
-                locator.AnchorId,
-                locator.HeadingLevel,
-                locator.MatchedText,
-                locator.PrefixContext,
-                locator.SuffixContext),
-            false);
+            "highlightSearchHit",
+            false,
+            locator.AnchorId,
+            locator.HeadingLevel,
+            locator.MatchedText,
+            locator.PrefixContext,
+            locator.SuffixContext);
     }
 
     /// <summary>
@@ -154,13 +158,12 @@ internal sealed class MarkdownViewerInteropSession(
     /// </summary>
     internal Task ClearSearchHitAsync()
     {
-        return InvokeViewerAsync(
-            viewerSession => viewerSession.InvokeVoidAsync("clearSearchHit"));
+        return InvokeViewerVoidAsync("clearSearchHit");
     }
 
     /// <summary>Reveals the current document heading only when JavaScript confirms the same rendered source.</summary>
     internal Task RevealDocumentHeadingAsync(string groupKey, string relativePath, string? culture) =>
-        InvokeViewerAsync(session => session.InvokeVoidAsync("revealDocumentHeading", groupKey, relativePath, culture));
+        InvokeViewerVoidAsync("revealDocumentHeading", groupKey, relativePath, culture);
 
     /// <summary>
     /// Receives active-heading changes from this viewer's JavaScript session.
@@ -196,13 +199,13 @@ internal sealed class MarkdownViewerInteropSession(
         finally { _gate.Release(); }
     }
 
-    internal Task RememberDialogOpenerAsync() => InvokeViewerAsync(session => session.InvokeVoidAsync("rememberDialogOpener"));
+    internal Task RememberDialogOpenerAsync() => InvokeViewerVoidAsync("rememberDialogOpener");
 
     internal Task RestoreDialogOpenerAsync(string fallbackSelector) =>
-        InvokeViewerAsync(session => session.InvokeVoidAsync("restoreDialogOpener", fallbackSelector));
+        InvokeViewerVoidAsync("restoreDialogOpener", fallbackSelector);
 
     /// <summary>Returns the shell's reading viewport to the start of the workspace.</summary>
-    internal Task ScrollToTopAsync() => InvokeViewerAsync(session => session.InvokeVoidAsync("scrollToTop"));
+    internal Task ScrollToTopAsync() => InvokeViewerVoidAsync("scrollToTop");
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -270,38 +273,12 @@ internal sealed class MarkdownViewerInteropSession(
 
     private bool IsDisposeRequested => Volatile.Read(ref _disposeRequested) != 0;
 
-    private async Task InvokeViewerAsync(
-        Func<IJSObjectReference, ValueTask> invokeAsync)
+    private Task InvokeViewerVoidAsync(string identifier, params object?[] args) =>
+        InvokeViewerAsync<IJSVoidResult?>(identifier, null, args);
+
+    private async Task<T> InvokeViewerAsync<T>(string identifier, T fallback, params object?[] args)
     {
         await _gate.WaitAsync();
-
-        try
-        {
-            if (IsDisposeRequested || _viewerSession is null)
-            {
-                return;
-            }
-
-            try
-            {
-                await invokeAsync(_viewerSession);
-            }
-            catch (JSDisconnectedException)
-            {
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    private async Task<T> InvokeViewerAsync<T>(
-        Func<IJSObjectReference, ValueTask<T>> invokeAsync,
-        T fallback)
-    {
-        await _gate.WaitAsync();
-
         try
         {
             if (IsDisposeRequested || _viewerSession is null)
@@ -309,14 +286,16 @@ internal sealed class MarkdownViewerInteropSession(
                 return fallback;
             }
 
-            try
-            {
-                return await invokeAsync(_viewerSession);
-            }
-            catch (JSDisconnectedException)
-            {
-                return fallback;
-            }
+            using var call = browser.StartCall();
+            return await _viewerSession.InvokeAsync<T>(identifier, call.Token, args);
+        }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            return fallback;
+        }
+        catch (JSDisconnectedException)
+        {
+            return fallback;
         }
         finally
         {
@@ -324,17 +303,20 @@ internal sealed class MarkdownViewerInteropSession(
         }
     }
 
-    private static async Task ShutdownAndDisposeViewerAsync(IJSObjectReference viewerSession)
+    private async Task ShutdownAndDisposeViewerAsync(IJSObjectReference viewerSession)
     {
         try
         {
-            try
-            {
-                await viewerSession.InvokeVoidAsync("shutdown");
-            }
-            catch (JSDisconnectedException)
-            {
-            }
+            if (browser.Closed.IsCancellationRequested) return;
+            using var call = browser.StartCall();
+            await viewerSession.InvokeVoidAsync("shutdown", call.Token);
+        }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            // A permanent disconnect cannot acknowledge browser-side shutdown.
+        }
+        catch (JSDisconnectedException)
+        {
         }
         finally
         {
@@ -342,11 +324,16 @@ internal sealed class MarkdownViewerInteropSession(
         }
     }
 
-    private static async Task DisposeReferenceAsync(IJSObjectReference reference)
+    private async Task DisposeReferenceAsync(IJSObjectReference reference)
     {
+        if (browser.Closed.IsCancellationRequested) return;
         try
         {
-            await reference.DisposeAsync();
+            await reference.DisposeAsync().AsTask().WaitAsync(browser.Closed);
+        }
+        catch (OperationCanceledException) when (browser.Closed.IsCancellationRequested)
+        {
+            // Reference release has no cancellation-token overload.
         }
         catch (JSDisconnectedException)
         {

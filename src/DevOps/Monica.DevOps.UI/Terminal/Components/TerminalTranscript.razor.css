@@ -2,7 +2,7 @@
     block-size: 100%;
     overflow: auto;
     scrollbar-gutter: stable;
-    background: color-mix(in srgb, var(--mud-palette-background) 74%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-background) 74%, var(--mo-color-surface));
     padding: 8px 0 10px;
     overscroll-behavior: contain;
 }
@@ -13,22 +13,22 @@
     gap: 4px 10px;
     margin-block: -8px 8px;
     padding: 6px 16px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-warning) 7%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-secondary);
+    border-bottom: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-warning) 7%, var(--mo-color-surface));
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
-.tm-trunc-bar b { color: var(--mud-palette-text-primary); }
+.tm-trunc-bar b { color: var(--mo-color-text); }
 .tm-trunc-swatch {
     flex: none;
     width: 16px;
     height: 16px;
     border-radius: 4px;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-warning) 45%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-warning) 45%, transparent);
     background-image: var(--tm-unobserved-pattern);
 }
 .tm-transcript:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: -2px;
 }
 .tm-lines {
@@ -43,15 +43,15 @@
     gap: 10px;
     min-height: 22px;
     padding: 1px 16px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .tm-line.is-turn-start {
     margin-top: 8px;
     padding-top: 6px;
     padding-bottom: 5px;
-    border-top: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-primary) 68%, var(--mud-palette-text-primary));
+    border-top: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 68%, var(--mo-color-text));
     font-weight: 500;
 }
 .tm-lines > .tm-line.is-turn-start:first-child {
@@ -59,26 +59,26 @@
     border-top: 0;
 }
 .tm-line.is-stderr {
-    background: color-mix(in srgb, var(--mud-palette-error) 8%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 70%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-error) 8%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text));
 }
 .tm-line.is-system {
-    background: color-mix(in srgb, var(--mo-color-role-third) 7%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-color-role-third) 72%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-role-third) 7%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-role-third) 72%, var(--mo-color-text));
 }
 .tm-line.is-turn-highlight {
-    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
 }
 .tm-line-no {
     flex: 0 0 34px;
     text-align: right;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
     user-select: none;
 }
 .tm-line-time {
     flex: 0 0 64px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
     user-select: none;
 }
@@ -87,10 +87,10 @@
     text-align: center;
     font-weight: 700;
     user-select: none;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
-.tm-line.is-input .tm-line-cue { color: var(--mud-palette-primary); }
-.tm-line.is-stderr .tm-line-cue { color: var(--mud-palette-error); }
+.tm-line.is-input .tm-line-cue { color: var(--mo-color-accent); }
+.tm-line.is-stderr .tm-line-cue { color: var(--mo-color-error); }
 .tm-line.is-system .tm-line-cue { color: var(--mo-color-role-third); }
 
 .tm-line-text {
@@ -116,17 +116,17 @@
     width: 24px;
     height: 24px;
     border-radius: var(--mo-input-border-radius, 6px);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 .tm-line-act:hover:not(:disabled) {
-    background: var(--mud-palette-action-default-hover);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-hover);
+    color: var(--mo-color-text);
 }
 .tm-mark {
     padding: 0 2px;
     border-radius: 3px;
-    background: color-mix(in srgb, var(--mud-palette-warning) 28%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--mo-color-warning) 28%, var(--mo-color-surface));
+    color: var(--mo-color-text);
 }
 
 /* Empty & no-match states inside transcript */
@@ -138,18 +138,18 @@
     padding: 16px 24px;
     text-align: start;
 }
-.tm-transcript-state ::deep .tm-empty-transcript h3 {
+.tm-transcript-state ::deep .tm-empty-transcript h2 {
     font-size: 15px;
     font-weight: 600;
 }
 .tm-transcript-state ::deep .tm-empty-transcript p {
     max-width: 60ch;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 13px;
 }
 .tm-transcript-state .mo-vl-tile.mo-vl-role--neutral {
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
 }
 .tm-empty-examples .mo-vl-capsule {
     height: 24px;
@@ -177,7 +177,7 @@
     white-space: nowrap;
 }
 .tm-empty-examples button:disabled, .tm-line-act:disabled { opacity: .48; }
-.tm-line-act:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.tm-line-act:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 
 @container terminal (max-width: 680px) {
     .tm-line { padding: 2px 10px; gap: 6px; }

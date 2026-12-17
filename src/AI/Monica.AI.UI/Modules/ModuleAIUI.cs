@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Markdown;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
@@ -11,7 +13,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -50,8 +51,12 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
         module.Require<ModuleMcp>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
-        module.Require<ModuleUI>();
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(RegisterNavigation);
         });

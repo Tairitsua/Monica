@@ -4,6 +4,10 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@Assets[SCRIPT_PATH]"></script>
+}
 <div class="mo-workbench-container er-frame" @ref="_root">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width er-page">
         <MoPageMasthead Title="@L["Pages:EnumReference:Title"]" Crumb="@L["EnumInfoViewer:Desk:Eyebrow"]" Icon="@MoIcons.Braces">
@@ -36,11 +40,10 @@
                         <b>@L["EnumInfoViewer:Desk:NotCaptured"]</b>
                     }
                 </div>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Href="@UIBuildingBlocksCatalogPage.PAGE_URL" StartIcon="@MoIcons.Workflow">
+                <a href="@UIBuildingBlocksCatalogPage.PAGE_URL.TrimStart('/')" class="mo-button mo-vl-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Workflow" />
                     @L["EnumInfoViewer:Actions:OpenCatalog"]
-                </MudButton>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                           Disabled="@_busy" OnClick="RefreshAsync">@L["Shared:Actions:Refresh"]</MudButton>
+                </a>
+                <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Shared:Actions:Refresh"]</button>
             </Actions>
         </MoPageMasthead>
 
@@ -70,8 +73,7 @@
                         <h2>@L["EnumInfoViewer:States:FailedTitle"]</h2>
                         <p>@L["EnumInfoViewer:States:FailedBody"]</p>
                         <p class="er-state-error"><code class="mo-vl-mono">@L["EnumInfoViewer:States:ReadDiagnostic"]</code></p>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync">@L["EnumInfoViewer:Actions:Retry"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["EnumInfoViewer:Actions:Retry"]</button>
                     </MoContentState>
                 }
             </section>
@@ -143,8 +145,7 @@
                         <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Braces" Size="18px" /></span>
                         <h2>@L["EnumInfoViewer:States:EmptyTitle"]</h2>
                         <p>@L["EnumInfoViewer:States:EmptyBody"]</p>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
-                                   Disabled="@_busy" OnClick="RefreshAsync">@L["EnumInfoViewer:Actions:Retry"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@_busy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["EnumInfoViewer:Actions:Retry"]</button>
                     </MoContentState>
                 </section>
             }
@@ -169,7 +170,7 @@
                         <header class="er-pane-head">
                             @PaneTitle("01", L["EnumInfoViewer:Panels:Assemblies"], L.GetCountText(BuildingBlocksCountText.Assembly, desk.Assemblies.Count))
                         </header>
-                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
+                        <div class="er-pane-list" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
                             @for (var i = 0; i < desk.Assemblies.Count; i++)
                             {
                                 var index = i;
@@ -178,7 +179,7 @@
                                         aria-pressed="@Pressed(desk.AssemblySelected(i))" aria-current="@(desk.CurrentAssembly(i) ? "true" : null)"
                                         @onclick="@(() => SelectAssembly(index))">
                                     <span class="er-record-top">
-                                        <strong><MudHighlighter Text="@assembly.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></strong>
+                                        <strong><MoSearchHit Text="@assembly.Name" Terms="@desk.Terms" /></strong>
                                         <span class="er-count">@assembly.Enums.Count</span>
                                     </span>
                                     <span class="er-record-meta">
@@ -195,7 +196,7 @@
                             @PaneTitle("02", L["EnumInfoViewer:Panels:Enums"], L.GetCountText(BuildingBlocksCountText.Enum, selectedAssembly.Enums.Count))
                             <MoCopyButton Value="@selectedAssembly.Identity" Label="@L["EnumInfoViewer:Copy:Assembly"]" />
                         </header>
-                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
+                        <div class="er-pane-list" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
                             @for (var i = 0; i < selectedAssembly.Enums.Count; i++)
                             {
                                 var index = i;
@@ -205,7 +206,7 @@
                                         aria-pressed="@Pressed(desk.EnumSelected(i))" aria-current="@(desk.CurrentEnum(i) ? "true" : null)"
                                         @onclick="@(() => SelectEnum(index))">
                                     <span class="er-record-top">
-                                        <strong class="mo-vl-mono"><MudHighlighter Text="@type.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></strong>
+                                        <strong class="mo-vl-mono"><MoSearchHit Text="@type.Name" Terms="@desk.Terms" /></strong>
                                         <span class="er-count">@type.Members.Count</span>
                                     </span>
                                     @if (hits > 0)
@@ -236,7 +237,7 @@
                                 <MoIcon Icon="@MoIcons.Info" Size="13px" /> <span>@L["EnumInfoViewer:Desk:PositionHint"]</span>
                             </p>
                         }
-                        <div class="er-pane-list er-value-scroll" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Values"]">
+                        <div class="er-pane-list er-value-scroll" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Values"]">
                             @if (selectedEnum is null)
                             {
                                 <p class="er-placeholder">@L["EnumInfoViewer:States:SelectEnum"]</p>
@@ -258,18 +259,18 @@
                                             var description = EnumReferenceDesk.GetDescription(member, CultureInfo.CurrentUICulture);
                                             <tr @key="member.Name" role="row" class="@desk.MemberClass(i)" aria-current="@(desk.CurrentMember(i) ? "true" : null)">
                                                 <td role="cell" class="er-numeric" data-label="@L["EnumInfoViewer:Panels:PositionColumn"]">
-                                                    <span class="er-position-pill"><MudHighlighter Text="@member.Position.ToString(CultureInfo.InvariantCulture)" HighlightedTexts="@desk.Terms" Class="er-mark" /></span>
+                                                    <span class="er-position-pill"><MoSearchHit Text="@member.Position.ToString(CultureInfo.InvariantCulture)" Terms="@desk.Terms" /></span>
                                                 </td>
                                                 <td role="cell" data-label="@L["EnumInfoViewer:Panels:NameColumn"]">
                                                     <div class="er-member-name">
-                                                        <code class="mo-vl-mono"><MudHighlighter Text="@member.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></code>
+                                                        <code class="mo-vl-mono"><MoSearchHit Text="@member.Name" Terms="@desk.Terms" /></code>
                                                         <MoCopyButton Value="@member.Name" Label="@L["EnumInfoViewer:Copy:Member", member.Name]" />
                                                     </div>
                                                 </td>
                                                 <td role="cell" data-label="@L["EnumInfoViewer:Panels:DescriptionColumn"]">
                                                     @if (description.Text is { } text)
                                                     {
-                                                        <span><MudHighlighter Text="@text" HighlightedTexts="@desk.Terms" Class="er-mark" /></span>
+                                                        <span><MoSearchHit Text="@text" Terms="@desk.Terms" /></span>
                                                     }
                                                     else
                                                     {

@@ -34,9 +34,10 @@
             }
         </div>
         <div class="tm-result-actions">
-            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@ReuseDisabled"
-                       OnClick="@(() => Reuse.InvokeAsync(completed.Command))">@L["Actions:Reuse"]</MudButton>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Details">@L["Actions:Details"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                    disabled="@ReuseDisabled" @onclick="@(() => Reuse.InvokeAsync(completed.Command))"><MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Actions:Reuse"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    @onclick="Details">@L["Actions:Details"]</button>
         </div>
     }
 </div>

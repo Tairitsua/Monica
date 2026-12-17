@@ -171,6 +171,26 @@ public sealed partial class FileOpsWorkspaceControllerTests
     }
 
     [Fact]
+    public async Task MatchesSelection_WhenChecksChangeBeforeToolbarClick_ShouldRequireTheExactRenderedPaths()
+    {
+        var service = new ControlledFileOpsServices();
+        await using var state = new FileOpsWorkspaceController(service.CreateFacade());
+        await ObserveAsync(state.InitializeAsync());
+        var alpha = state.SortedEntries.Single(entry => entry.Name == "alpha.txt");
+        var beta = state.SortedEntries.Single(entry => entry.Name == "beta.txt");
+        state.ToggleEntrySelection(alpha, true);
+        Assert.True(state.MatchesSelection([alpha]));
+
+        state.ToggleEntrySelection(beta, true);
+        Assert.False(state.MatchesSelection([alpha]));
+        Assert.True(state.MatchesSelection([beta, alpha]));
+
+        state.ToggleEntrySelection(alpha, false);
+        Assert.False(state.MatchesSelection([alpha]));
+        Assert.True(state.MatchesSelection([beta]));
+    }
+
+    [Fact]
     public async Task RefreshAsync_WhenTruncatedInventoryOmitsInspectedFile_ShouldKeepDraftAndUseDirectFileEvidence()
     {
         var service = new ControlledFileOpsServices();

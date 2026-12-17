@@ -1,0 +1,48 @@
+.mo-mermaid-views { min-width: 0; margin: 24px 0; }
+.mo-mermaid-views__choices {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--mo-markdown-base-border);
+    overflow-x: auto;
+}
+
+.mo-mermaid-views__choices label {
+    position: relative;
+    display: flex;
+    cursor: pointer;
+}
+
+.mo-mermaid-views__choices input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.mo-mermaid-views__choices span {
+    padding: 0.6rem 1rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    color: var(--mo-markdown-base-text-muted);
+}
+
+.mo-mermaid-views__choices input:checked + span {
+    color: var(--mo-markdown-base-link);
+    border-bottom-color: currentColor;
+}
+
+.mo-mermaid-views__choices input:focus-visible + span {
+    outline: 2px solid var(--mo-markdown-base-accent);
+    outline-offset: -2px;
+}
+
+.mo-mermaid-views ::deep .mo-markdown-mermaid-block { margin: 0; }
+.mo-mermaid-view__description { min-width: 0; margin-top: 18px; }
+.mo-mermaid-view__description ::deep .mo-markdown-body > ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 18px 28px; padding-left: 22px; }
+.mo-mermaid-view__description ::deep .mo-markdown-body > ol > li { padding-left: 3px; }
+.mo-mermaid-view__description ::deep .mo-markdown-body > ol > li::marker { color: var(--mo-markdown-base-accent); font-weight: 600; }

@@ -1,10 +1,10 @@
 .configuration-evidence-page {
-    --storage-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
+    --storage-muted: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
     display: grid;
     gap: 20px;
     width: 100%;
     min-width: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 
 .configuration-evidence-page ::deep time,
@@ -43,6 +43,6 @@
     padding: 20px;
 }
 
-.configuration-evidence-page ::deep .mud-alert-text-error {
-    color: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-text-primary));
+.configuration-evidence-page ::deep .mo-alert[data-tone="error"] {
+    color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
 }

@@ -7,11 +7,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Monica.ServiceDiscovery\Monica.ServiceDiscovery.csproj" />
-    <ProjectReference Include="..\..\UI\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="..\..\UI\Monica.UI.Console\Monica.UI.Console.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="DiscoveryGraph" Pattern="UIServiceDiscovery/domainDependencyGraph.js" Expression="#[.{fingerprint}]" />
   </ItemGroup>
 
 </Project>

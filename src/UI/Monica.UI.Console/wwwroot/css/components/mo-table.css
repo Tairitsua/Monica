@@ -1,0 +1,11 @@
+/* Sort controls inherit the heading's size. The table scroll owner supplies the focus boundary. */
+:where(.mo-table th[aria-sort] > button) {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    text-align: start;
+}
+
+:where(.mo-table th:is([aria-sort="ascending"], [aria-sort="descending"]) > button .mo-icon) {
+    color: var(--mo-color-accent-solid);
+}

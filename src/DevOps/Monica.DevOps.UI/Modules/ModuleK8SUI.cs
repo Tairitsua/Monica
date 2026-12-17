@@ -28,7 +28,7 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
         module.Require<ModuleK8S>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<K8SUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<K8SUIResource>(

@@ -3,10 +3,12 @@
 @using Monica.AI.UI.UIChat.Support
 @inject IStringLocalizer<AIResource> L
 
-<div class="execution-metrics" aria-label="@L["Workbench:Metrics"]">
+<div class="execution-metrics" role="group" aria-label="@L["Workbench:Metrics"]">
     @if (Requests.LastOrDefault(request => !request.IsCompaction) is { ModelName: { } model } recent)
     {
-        <button type="button" data-aiw-opener class="mo-vl-badge mo-vl-role--neutral model-evidence" title="@L["Workspace:ModelEvidence"]" @onclick="@(() => OnInspectModel.InvokeAsync((recent.ProviderId, model)))">@model</button>
+        <button type="button" data-aiw-opener class="mo-vl-badge mo-vl-role--neutral model-evidence"
+                title="@L["Workspace:ModelEvidence"]"
+                @onclick="@(() => OnInspectModel.InvokeAsync((recent.ProviderId, model)))">@model</button>
     }
     @if (Elapsed is { } elapsed) { <span title="@L["Workbench:Elapsed"]">@ChatExecutionPresentation.Duration(elapsed)</span> }
     @if (FirstToken is { } firstToken) { <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(firstToken)</span> }

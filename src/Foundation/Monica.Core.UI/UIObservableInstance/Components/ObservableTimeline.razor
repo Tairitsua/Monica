@@ -3,6 +3,7 @@
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 <div class="oi-timeline" @ref="_root">
     <div class="oi-sheet-hfilt">
@@ -126,8 +127,7 @@
         [("timeline", "All", MoVisualRole.Primary), ("transitions", "Transitions", MoVisualRole.Info), ("exceptions", "Exceptions", MoVisualRole.Error)];
     private ObservableStateEntrySnapshot[] _matches = [];
     private ElementReference _root;
-    private Task<IJSObjectReference>? _browser;
-    private Task? _retirement;
+    private MoElementModule? _browser;
     private string? _facet;
     private long? _sequence;
     private bool _reveal;
@@ -179,22 +179,14 @@
         _reveal = false;
         var focus = _focus;
         _focus = false;
-        try
-        {
-            var module = await (_browser ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/observable-instance.js").AsTask());
-            if (!_retired) await module.InvokeVoidAsync("reveal", _root, "[data-pinned]", "nearest", focus);
-        }
-        catch (JSDisconnectedException) { }
+        _browser ??= new MoElementModule(JS, $"./{Assets[ObservableWorkspace.CHART_ASSET]}", BrowserLifetime.Closed);
+        await _browser.InvokeVoidAsync("reveal", _root, "[data-pinned]", "nearest", focus);
     }
 
-    /// <summary>Releases the owned module reference even when import completes during retirement.</summary>
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-
-    private async Task RetireAsync()
+    /// <summary>Releases the timeline's browser module.</summary>
+    public ValueTask DisposeAsync()
     {
         _retired = true;
-        if (_browser is null) return;
-        try { await (await _browser).DisposeAsync(); }
-        catch (JSDisconnectedException) { }
+        return _browser?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }

@@ -45,11 +45,11 @@ public sealed class MoTimeFormatterTests
     [Fact]
     public void Format_WhenOptionsOverrideFormats_ShouldApplyToAllDisplayShapes()
     {
-        var shell = new ModuleShellUIOption();
-        shell.TimeDisplay.DateTimeFormat = "yyyy/MM/dd HH:mm";
-        shell.TimeDisplay.DateFormat = "yyyy/MM/dd";
-        shell.TimeDisplay.TimeFormat = "HH:mm";
-        var formatter = Create(CommonTimeZone.China, shell);
+        var console = new ModuleUIConsoleOption();
+        console.TimeDisplay.DateTimeFormat = "yyyy/MM/dd HH:mm";
+        console.TimeDisplay.DateFormat = "yyyy/MM/dd";
+        console.TimeDisplay.TimeFormat = "HH:mm";
+        var formatter = Create(CommonTimeZone.China, console);
         formatter.Format(Instant).Should().Be("2026/10/16 23:04");
         formatter.FormatRange(Instant, Instant.AddMinutes(1)).Should().Be("2026/10/16 23:04 → 23:05");
         formatter.FormatDate(Instant).Should().Be("2026/10/16");
@@ -86,9 +86,9 @@ public sealed class MoTimeFormatterTests
     [Fact]
     public void FormatWallTime_WhenScheduleZoneDiffersFromClock_ShouldRetainItsDeclaredOffset()
     {
-        var shell = new ModuleShellUIOption();
-        shell.TimeDisplay.DateTimeFormat = "yyyy-MM-dd HH:mm:ss zzz";
-        Create(CommonTimeZone.China, shell).FormatWallTime(Instant.ToOffset(TimeSpan.FromHours(9)))
+        var console = new ModuleUIConsoleOption();
+        console.TimeDisplay.DateTimeFormat = "yyyy-MM-dd HH:mm:ss zzz";
+        Create(CommonTimeZone.China, console).FormatWallTime(Instant.ToOffset(TimeSpan.FromHours(9)))
             .Should().Be("2026-10-17 00:04:05 +09:00");
     }
 
@@ -120,7 +120,7 @@ public sealed class MoTimeFormatterTests
         formatter.Format((DateTimeOffset?)null).Should().Be("—");
     }
 
-    private static MoTimeFormatter Create(CommonTimeZone? zone = null, ModuleShellUIOption? shell = null) =>
-        new(Options.Create(shell ?? new ModuleShellUIOption()),
+    private static MoTimeFormatter Create(CommonTimeZone? zone = null, ModuleUIConsoleOption? console = null) =>
+        new(Options.Create(console ?? new ModuleUIConsoleOption()),
             Options.Create(new ModuleClockOption { LocalTimeZone = zone }));
 }

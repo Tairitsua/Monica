@@ -2,8 +2,8 @@
 @using Microsoft.JSInterop
 @inject ConfigurationFacade Facade
 @inject ConfigurationStateStore StateStore
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
@@ -11,7 +11,7 @@
     <div class="configuration-value-row">
         <header class="configuration-value-identity">
             <div class="configuration-value-name">
-                <h4>@(Node.DisplayName ?? Node.Name)</h4>
+                <h3>@(Node.DisplayName ?? Node.Name)</h3>
                 @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
                 @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
                 @if (Definition.Kind == ConfigurationKind.Managed && Node.ResolveEffectiveReloadBehavior(Definition).RequiresProcessRestart())
@@ -74,19 +74,19 @@
                             <div class="configuration-value-complex-actions">
                                 @if (CanEdit && Node.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
                                 {
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Layers" OnClick="OpenComplexAsync">@L["State:Actions:EditComplex"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="OpenComplexAsync"><MoIcon Icon="@MoIcons.Layers" />@L["State:Actions:EditComplex"]</button>
                                 }
-                                <MudButton Size="Size.Small" StartIcon="@MoIcons.Eye" OnClick="OpenPreviewAsync">@L["State:Actions:PreviewValue"]</MudButton>
+                                <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenPreviewAsync"><MoIcon Icon="@MoIcons.Eye" />@L["State:Actions:PreviewValue"]</button>
                                 @if (CanEdit)
                                 {
-                                    <MudButton Size="Size.Small" StartIcon="@MoIcons.Braces" OnClick="OpenJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenJsonAsync"><MoIcon Icon="@MoIcons.Braces" />@L["Common:Actions:EditJson"]</button>
                                 }
                             </div>
                         </div>
                     }
                     @if (Issue is not null)
                     {
-                        <p class="configuration-value-readonly">@Issue.Message</p>
+                        <p class="configuration-value-readonly" role="alert">@Issue.Message</p>
                     }
                 }
             </div>
@@ -95,21 +95,21 @@
                 {
                     @if (Node.IsNullable)
                     {
-                        <MudTooltip Text="@L["State:Target:SetNull"]"><MudIconButton Icon="@MoIcons.Minus" Size="Size.Small" aria-label="@L["State:Target:SetNull"]" OnClick="SetNullAsync" /></MudTooltip>
+                        <button title="@L["State:Target:SetNull"]" type="button" class="mo-icon-button" data-size="small" @onclick="SetNullAsync" aria-label="@L["State:Target:SetNull"]"><MoIcon Icon="@MoIcons.Minus" /></button>
                     }
                     @if (TargetValue is not null || HasPending)
                     {
-                        <MudTooltip Text="@L["State:Target:Remove"]"><MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" aria-label="@L["State:Target:Remove"]" OnClick="RemoveAsync" /></MudTooltip>
+                        <button title="@L["State:Target:Remove"]" type="button" class="mo-icon-button" data-size="small" @onclick="RemoveAsync" aria-label="@L["State:Target:Remove"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                     }
                 }
-                <MudTooltip Text="@L["Sources:Chain:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Chain:Title"]" OnClick="OpenSourceChainAsync" /></MudTooltip>
+                <button title="@L["Sources:Chain:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenSourceChainAsync" aria-label="@L["Sources:Chain:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
                 @if (Definition.Kind == ConfigurationKind.Managed)
                 {
-                    <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick="OpenHistoryAsync" /></MudTooltip>
+                    <button title="@L["History:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenHistoryAsync" aria-label="@L["History:Title"]"><MoIcon Icon="@MoIcons.History" /></button>
                 }
                 @if (HasPending || StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) is not null)
                 {
-                    <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Class="configuration-value-undo" Icon="@MoIcons.Undo" Size="Size.Small" OnClick="UndoAsync" aria-label="@L["State:Actions:Undo"]" /></MudTooltip>
+                    <button title="@L["State:Actions:Undo"]" type="button" class="mo-icon-button configuration-value-undo" data-size="small" @onclick="UndoAsync" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
                 }
             </div>
         </div>
@@ -204,13 +204,14 @@
 
     private async Task OpenJsonCoreAsync(ConfigurationDefinitionState state, ConfigurationNodeDefinition node)
     {
-        var parameters = new DialogParameters<ConfigurationJsonEditDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.PendingChanges, StateStore.GetScope(state.Definition.DefinitionKey, node.RelativePath) }
+            [nameof(ConfigurationJsonEditDialog.DefinitionState)] = state,
+            [nameof(ConfigurationJsonEditDialog.Node)] = node,
+            [nameof(ConfigurationJsonEditDialog.PendingChanges)] = StateStore.GetScope(state.Definition.DefinitionKey, node.RelativePath)
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationJsonDraftResult draft })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationJsonDraftResult draft })
         {
             StateStore.ReplaceScope(draft.DefinitionKey, draft.ScopePath, draft.Changes, draft.ValidationIssues);
             await Changed.InvokeAsync();
@@ -219,14 +220,16 @@
 
     private Task OpenComplexAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ComplexValueEditorDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.PendingChanges, ScopeChanges }, { dialog => dialog.FocusPath, HighlightedPath },
-            { dialog => dialog.Issues, FieldIssues }
+            [nameof(ComplexValueEditorDialog.DefinitionState)] = state,
+            [nameof(ComplexValueEditorDialog.Node)] = node,
+            [nameof(ComplexValueEditorDialog.PendingChanges)] = ScopeChanges,
+            [nameof(ComplexValueEditorDialog.FocusPath)] = HighlightedPath,
+            [nameof(ComplexValueEditorDialog.Issues)] = FieldIssues
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, ComplexValueEditorDialog.Options));
-        if (!Current(state, node) || result is not { Canceled: false, Data: ConfigurationComplexEditorResult draft }) return;
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters));
+        if (!Current(state, node) || result is not { Accepted: true, Value: ConfigurationComplexEditorResult draft }) return;
         StateStore.ReplaceScope(state.Definition.DefinitionKey, node.RelativePath, draft.Changes);
         await Changed.InvokeAsync();
         if (draft.EditJson && Current(state, node)) await OpenJsonCoreAsync(state, node);
@@ -234,25 +237,28 @@
 
     private Task OpenPreviewAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ConfigurationCurrentValuePreviewDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.EffectiveValue, EffectiveValue }, { dialog => dialog.PendingChanges, ScopeChanges },
-            { dialog => dialog.AllowJsonEdit, CanEdit }
+            [nameof(ConfigurationCurrentValuePreviewDialog.DefinitionState)] = state,
+            [nameof(ConfigurationCurrentValuePreviewDialog.Node)] = node,
+            [nameof(ConfigurationCurrentValuePreviewDialog.EffectiveValue)] = EffectiveValue,
+            [nameof(ConfigurationCurrentValuePreviewDialog.PendingChanges)] = ScopeChanges,
+            [nameof(ConfigurationCurrentValuePreviewDialog.AllowJsonEdit)] = CanEdit
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationCurrentValuePreviewDialog>(
-            L["State:Actions:PreviewValue"], parameters, ConfigurationCurrentValuePreviewDialog.Options));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationCurrentValuePreviewResult.EditJson })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationCurrentValuePreviewDialog>(
+            L["State:Actions:PreviewValue"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationCurrentValuePreviewResult.EditJson })
             await OpenJsonCoreAsync(state, node);
     });
 
     private Task OpenSourceChainAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ConfigurationSourceChainDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.Definition, state.Definition }, { dialog => dialog.Node, node }
+            [nameof(ConfigurationSourceChainDialog.Definition)] = state.Definition,
+            [nameof(ConfigurationSourceChainDialog.Node)] = node
         };
-        await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSourceChainDialog>(L["Sources:Chain:Title"], parameters, DialogOptions));
+        await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationSourceChainDialog>(L["Sources:Chain:Title"], parameters));
     });
 
     private Task OpenHistoryAsync() => RunDialogAsync(async (state, node) =>
@@ -260,22 +266,23 @@
         var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey, LogicalPath = node.RelativePath };
         var page = await Facade.QueryHistoryPageAsync(request);
         if (!Current(state, node)) return;
-        if (page.IsFailure() || page.Data is null) { Snackbar.Add(page.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
-        var parameters = new DialogParameters<ConfigurationHistoryDiffDialog>
+        if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.HistoryRequest, request }, { dialog => dialog.InitialPage, page.Data },
-            { dialog => dialog.Definition, state.Definition }, { dialog => dialog.AllowRollback, !ReadOnly },
-            { dialog => dialog.Title, L["History:Dialog:FieldTimelineTitle", node.DisplayName ?? node.Name].Value }
+            [nameof(ConfigurationHistoryDiffDialog.HistoryRequest)] = request,
+            [nameof(ConfigurationHistoryDiffDialog.InitialPage)] = page.Data,
+            [nameof(ConfigurationHistoryDiffDialog.Definition)] = state.Definition,
+            [nameof(ConfigurationHistoryDiffDialog.AllowRollback)] = !ReadOnly,
+            [nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:FieldTimelineTitle", node.DisplayName ?? node.Name].Value
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, DialogOptions));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })
         {
-            ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+            ConfigurationMutationFeedback.Show(applied, Notifications, L);
             await CommittedChanged.InvokeAsync();
         }
     });
 
-    private static DialogOptions DialogOptions => new() { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true };
     private bool Current(ConfigurationDefinitionState state, ConfigurationNodeDefinition node) =>
         !_operations.IsRetired && ReferenceEquals(DefinitionState, state) && ReferenceEquals(Node, node);
 

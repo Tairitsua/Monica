@@ -17,7 +17,7 @@
             <div><dt>@L["KnowledgeRetrieval:chkMetricHeadings"]</dt><dd>@Result.Chunks.Select(c => c.Section).Where(s => !string.IsNullOrEmpty(s)).Distinct().Count()</dd></div>
         </dl>
     </header>
-    <div class="kr-ruler-track" data-kr-roving aria-label="@Label">
+    <div class="kr-ruler-track" data-kr-roving role="group" aria-label="@Label">
         @foreach (var chunk in Result.Chunks)
         {
             var role = chunk.Index % 2 == 0 ? MoVisualRole.Primary : MoVisualRole.Info;

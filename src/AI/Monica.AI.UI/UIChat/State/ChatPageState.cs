@@ -15,8 +15,8 @@ using Monica.AI.UI.Shared.Support;
 using Microsoft.AspNetCore.Components;
 using Monica.Modules;
 using Monica.Core.Results;
-using MudBlazor;
 using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIChat.State;
 
@@ -31,14 +31,13 @@ public sealed partial class ChatPageState(
     ChatAttachmentFacade attachmentFacade,
     IOptions<ModuleAIUIOption> options,
     IOptions<ModuleAIOption> aiOptions,
-    ISnackbar snackbar,
-    IDialogService dialogService,
+    MoNotifications notices,
+    MoDialogs dialogService,
     KnowledgeBaseFacade knowledgeBaseFacade,
     IStringLocalizer<AIResource> localizer) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly AIAdministrationOperationLifetime _operations = new();
-    private Func<Action, Task>? _dialogDispatch;
     private readonly ModuleAIUIOption _options = options.Value;
     private readonly List<ChatAttachmentReference> _attachments = [];
     private CancellationTokenSource? _requestCancellation;
@@ -118,14 +117,6 @@ public sealed partial class ChatPageState(
     /// <summary>Initializes server-owned data without browser interop.</summary>
     public Task InitializeAsync() => _initialization ??= _operations.RunAsync(_ => InitializeCoreAsync());
 
-    /// <summary>Binds the owning component's renderer dispatcher before initialization. The dispatcher is borrowed.</summary>
-    public void SetDialogDispatcher(Func<Action, Task> dispatch)
-    {
-        ArgumentNullException.ThrowIfNull(dispatch);
-        if (_initialization is not null || _disposed) throw new InvalidOperationException("Bind the renderer before initializing the chat visit.");
-        _dialogDispatch = dispatch;
-    }
-
     private Task<bool> RunCommandAsync(Func<Task<bool>> command, bool allowConflict = false)
     {
         if (_disposed || IsHistoryBusy || (HasHistoryConflict || HasHistoryLoadFailure) && !allowConflict) return Task.FromResult(false);
@@ -140,36 +131,11 @@ public sealed partial class ChatPageState(
         });
     }
 
-    private async Task<DialogResult?> ShowDialogAsync<T>(string title, DialogParameters parameters,
-        DialogOptions options, CancellationToken token) where T : IComponent
+    private Task<MoDialogOutcome> ShowDialogAsync<T>(string title, Dictionary<string, object?> parameters,
+        MoDialogOptions options, CancellationToken token) where T : IComponent
     {
         token.ThrowIfCancellationRequested();
-        var dispatch = _dialogDispatch ?? throw new InvalidOperationException("The chat visit requires its renderer dispatcher for native dialogs.");
-        // ShowAsync itself cannot be canceled. Adopt and close a late reference before draining it.
-        var reference = await dialogService.ShowAsync<T>(title, parameters, options);
-        Task closing = Task.CompletedTask;
-        using var cancellation = token.Register(() =>
-        {
-            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            closing = completion.Task;
-            _ = CloseAsync(completion);
-        });
-        async Task CloseAsync(TaskCompletionSource completion)
-        {
-            try { await dispatch(() => reference.Close(DialogResult.Cancel())); completion.TrySetResult(); }
-            catch (Exception exception)
-            {
-                try { reference.Dismiss(DialogResult.Cancel()); }
-                catch (Exception failure) { exception = new AggregateException(exception, failure); }
-                completion.TrySetException(exception);
-            }
-        }
-        try { return await reference.Result; }
-        finally
-        {
-            if (reference.Dialog is IAsyncDisposable owner) await Task.WhenAll(closing, owner.DisposeAsync().AsTask());
-            else await closing;
-        }
+        return AIAdministrationDialogSession.WaitAsync(dialogService.Open<T>(title, parameters, options), token);
     }
 
     private async Task InitializeCoreAsync()
@@ -224,7 +190,7 @@ public sealed partial class ChatPageState(
             ChatHistoryWorkspaceWarningKind.PersistenceWarning => localizer["Chat:History:Warnings:PersistenceWarning", warning.Details ?? string.Empty],
             _ => localizer["Chat:History:Warnings:StorageUnavailable"]
         };
-        snackbar.Add(message, Severity.Warning);
+        notices.Publish(message, MoNoticeKind.Warning);
     }
 
     /// <inheritdoc />

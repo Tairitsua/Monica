@@ -1,0 +1,40 @@
+@using Monica.UI.Shell.Support
+@inject IPageCatalog Catalog
+@inject NavigationManager Navigation
+
+@if (_destination is null)
+{
+    @ChildContent
+}
+else
+{
+    <mo-document-reload hidden @key="_destination" data-location="@_destination"></mo-document-reload>
+}
+
+@code {
+    /// <summary>Surface selected by the HTTP endpoint for this document.</summary>
+    [Parameter, EditorRequired] public UISurface Surface { get; set; }
+
+    /// <summary>Outer component selected by the router, before any page instance is created.</summary>
+    [Parameter, EditorRequired] public Type Page { get; set; } = null!;
+
+    /// <summary>Access evaluation and page rendering for same-document visits.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    private string? _destination;
+
+    protected override void OnParametersSet()
+    {
+        if (Catalog.GetSurface(Page) is not { } target || target == Surface)
+        {
+            _destination = null;
+            return;
+        }
+
+        if (!RendererInfo.IsInteractive)
+            throw new InvalidOperationException($"The HTTP document does not own '{Page.FullName}'.");
+
+        // The router sees this location only after pending navigation guards have allowed the visit.
+        _destination = Navigation.Uri;
+    }
+}

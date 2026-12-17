@@ -1,0 +1,36 @@
+mo-query-search {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    position: relative;
+    color: var(--mo-color-text-muted);
+}
+
+mo-query-search ::deep > svg {
+    position: absolute;
+    inset-inline-start: .65rem;
+    pointer-events: none;
+}
+
+input.mo-input {
+    width: 100%;
+    min-height: 34px;
+    padding-block: 0;
+    padding-inline-start: 2rem;
+    font-size: 13px;
+}
+
+.mo-vl-search-clearable input {
+    padding-inline-end: 2.25rem;
+}
+
+.mo-vl-search-clear {
+    position: absolute;
+    inset-inline-end: .35rem;
+}
+
+mo-query-search:not(:defined) button,
+input:placeholder-shown + button {
+    display: none;
+}

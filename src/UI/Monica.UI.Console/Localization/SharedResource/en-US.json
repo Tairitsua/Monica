@@ -1,0 +1,313 @@
+{
+  "Pages": {},
+  "Clipboard": {
+    "Copied": "Copied to clipboard",
+    "Failed": "Could not copy to clipboard"
+  },
+  "Pager": {
+    "Navigation": "Pagination",
+    "First": "First page",
+    "Previous": "Previous page",
+    "Next": "Next page",
+    "Last": "Last page",
+    "Range": "{0}–{1} of {2}",
+    "Position": "{0} / {1}"
+  },
+  "Common": {
+    "Actions": "Actions",
+    "Close": "Close",
+    "Initializing": "Initializing",
+    "NotAvailable": "N/A",
+    "Null": "null",
+    "Unavailable": "Unavailable"
+  },
+  "Theme": {
+    "Settings": "Appearance",
+    "Introduction": "Choose your theme and navigation layout.",
+    "SelectStyle": "Theme",
+    "ColorMode": "Color mode",
+    "NavigationLayout": "Navigation layout",
+    "Sidebar": "Sidebar",
+    "SidebarDescription": "Collapsible, with nested navigation",
+    "Topbar": "Topbar",
+    "TopbarDescription": "One row, with grouped menus",
+    "Apply": "Apply changes",
+    "Cancel": "Cancel",
+    "Dark": "Dark",
+    "Light": "Light",
+    "System": "System",
+    "Options": {
+      "Classic": {
+        "Name": "Classic",
+        "Description": "Familiar Material surfaces with a clean rhythm"
+      },
+      "Default": {
+        "Name": "Default",
+        "Description": "A precise operational theme with vivid signal colors, technical typography, and clear information hierarchy"
+      },
+      "HermesTeal": {
+        "Name": "Hermes Teal",
+        "Description": "Deep teal, quiet contrast, and refined dashboard surfaces"
+      },
+      "VibeUsageMatrix": {
+        "Name": "Hacker Matrix",
+        "Description": "Terminal green with a crisp technical character"
+      },
+      "MaterialDesign3": {
+        "Name": "Material Design 3",
+        "Description": "Soft color layers and expressive rounded controls"
+      },
+      "FluentDesign": {
+        "Name": "Fluent Design",
+        "Description": "Lightweight layers, clear accents, and quiet depth"
+      },
+      "Fresh": {
+        "Name": "Fresh",
+        "Description": "Airy mint tones and a calm, light workspace"
+      },
+      "MacaronSweetheart": {
+        "Name": "Macaron Sweetheart",
+        "Description": "Pastel colors, gentle shapes, and playful details"
+      },
+      "InkLandscape": {
+        "Name": "Ink Landscape",
+        "Description": "Quiet ink tones with an editorial sense of space"
+      },
+      "ZenInk": {
+        "Name": "Zen Sumi-e",
+        "Description": "Minimal ink contrast and considered white space"
+      },
+      "ComicBurst": {
+        "Name": "Comic Burst",
+        "Description": "Bold ink outlines and vivid print-inspired accents"
+      },
+      "Grove": {
+        "Name": "Grove",
+        "Description": "Warm stone, forest green, and editorial typography"
+      }
+    }
+  },
+  "Layout": {
+    "EnterFocus": "Focus mode",
+    "ExitFocus": "Exit focus",
+    "NotificationsTooltip": "Notifications",
+    "LanguageTooltip": "Language / 语言",
+    "UserMenu": {
+      "Label": "Account",
+      "Profile": "Profile",
+      "Settings": "Settings",
+      "Logout": "Logout"
+    }
+  },
+  "NavBar": {
+    "More": "More",
+    "MoreModules": "More destinations",
+    "Categories": {
+      "AI": "AI workspace",
+      "KnowledgeRetrieval": "Knowledge & Retrieval",
+      "Documentation": "Documentation",
+      "Configuration": "Configuration",
+      "Infrastructure": "Infrastructure",
+      "Module": "Module System",
+      "TaskScheduling": "Task Scheduling",
+      "Monitor": "Operations",
+      "Debug": "Diagnostics",
+      "Uncategorized": "Uncategorized",
+      "Intelligence": "Intelligence",
+      "Platform": "Platform"
+    },
+    "CategoryDescriptions": {
+      "AI": "Converse with models, compare providers, and inspect AI integrations.",
+      "KnowledgeRetrieval": "Organize knowledge bases and trace document retrieval.",
+      "Documentation": "Read guides, reference material, and rendered Markdown.",
+      "Configuration": "Inspect managed settings and review configuration changes.",
+      "Infrastructure": "Inspect host infrastructure, developer tools, and integrations.",
+      "Module": "Explore module composition, startup timing, and dependencies.",
+      "TaskScheduling": "Manage scheduled work and inspect job execution history.",
+      "Monitor": "Follow health, scheduled work, runtime evidence, and service operations.",
+      "Debug": "Inspect execution behavior and use troubleshooting utilities.",
+      "Uncategorized": "Access host extensions beyond the shared navigation categories.",
+      "Intelligence": "Work with AI models, knowledge, and retrieval.",
+      "Platform": "Inspect module composition and manage application configuration."
+    },
+    "Navigation": "Navigation",
+    "ExpandSidebar": "Expand sidebar",
+    "CollapseSidebar": "Collapse sidebar",
+    "OpenNavigation": "Open navigation",
+    "CloseNavigation": "Close navigation",
+    "Explore": "Explore",
+    "MorePages": "Browse additional pages and tools."
+  },
+  "DiffViewer": {
+    "Identical": "Both sides are identical",
+    "NewShort": "New only",
+    "OldShort": "Old only",
+    "CountKind": "{0}: {1}",
+    "FilterKind": "Focus {0} lines",
+    "Similarity": "{0}% same",
+    "Duration": "{0} ms",
+    "Context": "Context ±{0}",
+    "AllLines": "All lines",
+    "Find": "Find in diff",
+    "Wrap": "Wrap lines",
+    "Whitespace": "Show whitespace",
+    "CopyPatch": "Copy unified patch",
+    "CopyOutput": "Copy output",
+    "ChangedPaths": "Jump by changed path",
+    "Paths": "Paths",
+    "JumpToPath": "Jump to {0}",
+    "HunkPosition": "Hunk {0}/{1}",
+    "HunkNavigation": "Change blocks",
+    "HunkLines": "Hunk {0}, lines {1}–{2}",
+    "PreviousHunk": "Previous hunk",
+    "NextHunk": "Next hunk",
+    "PreviousMatch": "Previous match",
+    "NextMatch": "Next match",
+    "MatchPosition": "{0}/{1}",
+    "NoMatches": "No matches",
+    "CloseSearch": "Close search",
+    "FoldedLines": "Show {0} unchanged lines ({1})",
+    "OldSide": "Original",
+    "NewSide": "Updated",
+    "Changes": "Changes",
+    "ProcessingTime": "Processing Time",
+    "ViewModes": {
+      "Split": "Split",
+      "Unified": "Unified"
+    },
+    "DisplayModes": {
+      "NewValue": "Updated only",
+      "OldValue": "Original only"
+    },
+    "OriginalContent": "Original content",
+    "NewContent": "Updated content",
+    "NoDifferences": "No changes under these rules.",
+    "ComparisonFailed": "Comparison failed",
+    "Title": "Accepted comparison",
+    "Scope": "Counts describe the complete comparison.",
+    "Added": "Added",
+    "Deleted": "Deleted",
+    "Modified": "Modified",
+    "Layout": "Layout",
+    "Display": "Show",
+    "Current": "Content compared",
+    "Stale": "Inputs changed — showing the last comparison",
+    "ComparedAt": "Compared here at {0}",
+    "BothEmpty": "Both inputs are empty.",
+    "Uncomputed": "Enter text to compare.",
+    "Absent": "No source line",
+    "SplitStacked": "Split pairs are stacked in this reader.",
+    "Comparing": "Comparing…",
+    "FailureStale": "An earlier comparison attempt failed.",
+    "ExactMatching": "Line matching includes case and leading/trailing whitespace.",
+    "AcceptedWhitespace": "Line matching ignores leading/trailing whitespace.",
+    "AcceptedCase": "Line matching ignores case.",
+    "CharacterLimit": "Character detail limit: {0}",
+    "Receipt": "Compared at {0}",
+    "ExactRule": "Exact matching",
+    "WhitespaceRule": "Ignore edge whitespace",
+    "CaseRule": "Ignore case",
+    "NormalizedMatches": "{0} normalized matches",
+    "CompareNow": "Compare now",
+    "ChangedLines": "Changed lines",
+    "LogicalLines": "/ {0} logical lines",
+    "SimilarityDetail": "{0}% similar ({1} / {2} unchanged)",
+    "Finding": "Found {1} across {0} logical lines in {2} change blocks: {3}, {4}, {5}. The largest is {6} ({7} lines).",
+    "ChangedFinding": "{0} line changes",
+    "NormalizedFinding": "All {0} lines match under the current rules. {1} matched after normalization.",
+    "IdenticalFinding": "All {0} lines match under the current rules.",
+    "SearchPlaceholder": "Find in diff…",
+    "AllKinds": "All",
+    "AtlasScope": "{0} lines, {1} change blocks · Click or use ← / → to locate a change block",
+    "CompareSides": "Compare",
+    "ScopeSide": "Showing {0}. Counts cover the complete comparison.",
+    "SideLines": "{0} lines",
+    "NormalizedLine": "Normalized match",
+    "CharacterFallback": "> character limit"
+  },
+  "DiffHighlightPage": {
+    "CompareMode": "Compare by",
+    "Modes": {
+      "Line": "Line",
+      "Character": "Character",
+      "Mixed": "Mixed"
+    },
+    "OutputFormat": "Output",
+    "Formats": {
+      "Html": "HTML",
+      "Markdown": "Markdown source",
+      "PlainText": "Plain text"
+    }
+  },
+  "StackTrace": {
+    "Highlighted": "Highlighted",
+    "Raw": "Raw",
+    "Caption": "Diagnostic text",
+    "WrapLines": "Wrap lines",
+    "Copy": "Copy",
+    "CopyLabel": "Copy diagnostic text",
+    "Copied": "Copied",
+    "CopyFailed": "Could not copy. Select the text and copy it manually.",
+    "NotProvided": "No diagnostic text was provided.",
+    "WhitespaceOnly": "Only whitespace was provided.",
+    "SourceLabel": "Complete diagnostic text"
+  },
+  "Json": {
+    "Caption": "JSON",
+    "Editor": "JSON editor",
+    "Formatted": "Formatted",
+    "Raw": "Raw",
+    "Format": "Format",
+    "Minify": "Minify JSON",
+    "LineNumbers": "Line numbers",
+    "Wrap": "Wrap lines",
+    "Copy": "Copy original text",
+    "Copied": "Copied",
+    "CopyFailed": "Copy failed. Please select and copy the text.",
+    "Valid": "Valid JSON",
+    "Empty": "No content",
+    "PlainText": "Plain text",
+    "Invalid": "Invalid JSON · line {0}, UTF-8 byte {1}"
+  },
+  "Aria": {
+    "OptionDiagnostics": "Module configuration diagnostics"
+  },
+  "ModuleDrawer": {
+    "Options": {
+      "RedactedPolicyTitle": "Complete configuration view",
+      "RedactedPolicy": "Every public property on the module option type is listed. Sensitive values are redacted and nested values are bounded; computed and runtime-only values remain identified by property and type.",
+      "RevealPolicyTitle": "Sensitive debug disclosure is active",
+      "RevealPolicy": "Sensitive markers are bypassed in this Development-only live view, so credentials, tokens, and private endpoints may be visible. Avoid screenshots or shared recordings.",
+      "VisibleCount": "{0} entries shown",
+      "SensitiveCount": "{0} sensitive",
+      "ProjectionTruncated": "Some nested values or collection items are truncated",
+      "EntryTruncated": "Partially shown",
+      "UnfinalizedTitle": "Configuration is still being finalized",
+      "Unfinalized": "Module configuration will be available after option finalization completes.",
+      "Empty": "This option type defines no public configuration properties.",
+      "Present": "Configured (value redacted)",
+      "NotPresent": "Not configured",
+      "CollectionCount": "{0} item(s)",
+      "ObjectCount": "{0} properties",
+      "Unsupported": "Value not projected",
+      "SensitiveProtected": "Sensitive · protected",
+      "SensitiveRevealed": "Sensitive · visible",
+      "EmptyTitle": "No public configuration properties",
+      "Profile": "Profile · {0}",
+      "Projection": "MODULE CONFIGURATION",
+      "ProjectionSummary": "Module configuration summary",
+      "Truncated": "{0}… (truncated)"
+    }
+  },
+  "Enums": {
+    "OptionKind": {
+      "Value": "Value",
+      "Presence": "Presence",
+      "Count": "Count",
+      "Object": "Object",
+      "Collection": "Collection",
+      "Unavailable": "Unavailable",
+      "Unsupported": "Unsupported"
+    }
+  }
+}

@@ -11,7 +11,7 @@
 
 .settings-section + .settings-section {
     padding-top: 14px;
-    border-top: 1px solid var(--mud-palette-divider);
+    border-top: 1px solid var(--mo-color-divider);
 }
 
 .settings-heading,
@@ -34,18 +34,16 @@
     font-weight: 650;
 }
 
-.settings-heading ::deep .mud-button-root {
+.settings-heading .mo-button {
     min-height: 28px;
     padding: 3px 9px;
     font-size: 12px;
     border-radius: 6px;
 }
 
-.settings-heading ::deep .mud-button-icon-start { margin-inline: 0 5px; }
-
 .settings-code { font-family: var(--mo-font-family-mono, monospace); }
 .settings-heading .mo-vl-badge { font-size: 11px; font-weight: 600; }
-.settings-occupancy, .width-range-row > span { color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.settings-occupancy, .width-range-row > span { color: var(--mo-color-text-muted); white-space: nowrap; }
 
 .width-presets {
     display: inline-flex;
@@ -55,9 +53,9 @@
     gap: 2px;
     padding: 2px;
     max-width: 100%;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 9px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
 
 .width-presets button {
@@ -70,23 +68,23 @@
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
 }
 
 .width-presets button span { font-size: 11px; font-weight: 600; }
-.width-presets button:hover { background: var(--mud-palette-action-default-hover); }
+.width-presets button:hover { background: var(--mo-color-hover); }
 .width-presets button[aria-pressed="true"] {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }
 
 .width-presets button:focus-visible,
 .width-range-row input:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
 }
 
@@ -101,7 +99,7 @@
     width: 100%;
     min-width: 0;
     margin: 0;
-    accent-color: var(--mud-palette-primary);
+    accent-color: var(--mo-color-accent);
     cursor: pointer;
     appearance: none;
     height: 20px;
@@ -112,7 +110,7 @@
 .width-range-row input::-webkit-slider-runnable-track {
     height: 7px;
     border-radius: 999px;
-    background: linear-gradient(to right, var(--mud-palette-primary) var(--width-progress), var(--mud-palette-lines-inputs) var(--width-progress));
+    background: linear-gradient(to right, var(--mo-color-accent) var(--width-progress), var(--mo-color-input-border) var(--width-progress));
 }
 
 .width-range-row input::-webkit-slider-thumb {
@@ -121,12 +119,12 @@
     height: 15px;
     margin-top: -4px;
     border-radius: 50%;
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
 }
 
 .settings-hint {
     margin: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.5;
 }

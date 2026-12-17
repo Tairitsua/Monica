@@ -7,7 +7,6 @@ using Monica.Profiling.UI.Pages;
 using Monica.Profiling.UI.UIExecutionTiming.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -41,7 +40,7 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
             option.AddResource<ProfilingResource>();
             option.AddResource<ExecutionTimingResource>();
         });
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<ExecutionTimingResource>(

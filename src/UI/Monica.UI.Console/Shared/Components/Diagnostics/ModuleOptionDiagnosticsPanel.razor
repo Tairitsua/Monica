@@ -1,0 +1,101 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Core.Modularity.Diagnostics.Models
+@using Monica.UI.Localization
+@inject IStringLocalizer<SharedResource> L
+
+<section class="option-diagnostics" aria-label="@L["Aria:OptionDiagnostics"]">
+    @if (Diagnostics.ExposureMode == ModuleOptionDiagnosticsExposureMode.RevealSensitive)
+    {
+        <div class="mo-alert" data-tone="error" data-variant="filled" role="alert">
+            <MoIcon Icon="@MoIcons.Error" />
+            <div class="option-policy-message">
+                <strong>@L["ModuleDrawer:Options:RevealPolicyTitle"]</strong>
+                <span>@L["ModuleDrawer:Options:RevealPolicy"]</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="mo-alert" data-tone="info" data-variant="outlined" role="status">
+            <MoIcon Icon="@MoIcons.Info" />
+            <div class="option-policy-message">
+                <strong>@L["ModuleDrawer:Options:RedactedPolicyTitle"]</strong>
+                <span>@L["ModuleDrawer:Options:RedactedPolicy"]</span>
+            </div>
+        </div>
+    }
+
+    <div class="option-projection-header">
+        <div class="option-projection-identity">
+            <span>@L["ModuleDrawer:Options:Projection"]</span>
+            <strong title="@Diagnostics.OptionTypeName">@Diagnostics.OptionTypeName</strong>
+            @if (!string.IsNullOrWhiteSpace(Diagnostics.ProfileName))
+            {
+                <small>@L["ModuleDrawer:Options:Profile", Diagnostics.ProfileName]</small>
+            }
+        </div>
+        <div class="option-projection-metrics" role="group" aria-label="@L["ModuleDrawer:Options:ProjectionSummary"]">
+            <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="primary">
+                @L["ModuleDrawer:Options:VisibleCount", DisplayedEntryCount]
+            </span>
+            @if (Diagnostics.SensitiveEntryCount > 0)
+            {
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="@(Diagnostics.ContainsRevealedSensitiveValues ? "error" : "warning")">
+                    @L["ModuleDrawer:Options:SensitiveCount", Diagnostics.SensitiveEntryCount]
+                </span>
+            }
+            @if (Diagnostics.IsTruncated)
+            {
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="warning">
+                    @L["ModuleDrawer:Options:ProjectionTruncated"]
+                </span>
+            }
+        </div>
+    </div>
+
+    @if (!Diagnostics.IsFinalized)
+    {
+        <MoContentState Compact="true" Class="option-empty-state--pending" role="status">
+            <span class="option-empty-state__icon">
+                <MoIcon Icon="@MoIcons.Hourglass" Size="2.25rem" />
+            </span>
+            <div class="option-empty-copy">
+                <strong>@L["ModuleDrawer:Options:UnfinalizedTitle"]</strong>
+                <span>@L["ModuleDrawer:Options:Unfinalized"]</span>
+            </div>
+        </MoContentState>
+    }
+    else if (Diagnostics.Entries.IsEmpty)
+    {
+        <MoContentState Compact="true" role="status">
+            <span class="option-empty-state__icon">
+                <MoIcon Icon="@MoIcons.FilterOff" Size="2.25rem" />
+            </span>
+            <div class="option-empty-copy">
+                <strong>@L["ModuleDrawer:Options:EmptyTitle"]</strong>
+                <span>@L["ModuleDrawer:Options:Empty"]</span>
+            </div>
+        </MoContentState>
+    }
+    else
+    {
+        <div class="option-tree" role="list">
+            @foreach (var entry in Diagnostics.Entries)
+            {
+                <ModuleOptionDiagnosticEntryView Entry="@entry"
+                                                 Level="0"
+                                                 RevealSensitiveMode="@(Diagnostics.ExposureMode == ModuleOptionDiagnosticsExposureMode.RevealSensitive)" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public ModuleOptionDiagnostics Diagnostics { get; set; } = default!;
+
+    private int DisplayedEntryCount => Diagnostics.Entries.Sum(CountDisplayedEntries);
+
+    private static int CountDisplayedEntries(ModuleOptionDiagnosticEntry entry) =>
+        1 + entry.Children.Sum(CountDisplayedEntries);
+}

@@ -15,18 +15,21 @@
                             CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
             <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="ReloadAsync">@L["Capabilities:Refresh"]</MudButton>
+                <button type="button" class="mo-button" data-tone="@(IsSkill ? "primary" : null)"
+                        data-variant="@(IsSkill ? "filled" : "outlined")"
+                        disabled="@Busy" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Capabilities:Refresh"]</button>
             </MoAuthorize>
             @if (!IsSkill)
             {
                 <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                 </MoAuthorize>
             }
         </Actions>
     </AIAdministrationHeader>
 
-    @if (Busy) { <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Capabilities:Administration:Loading"]" /> }
+    @if (Busy) { <progress class="mo-progress" data-tone="primary" aria-label="@L["Capabilities:Administration:Loading"]"></progress> }
     @if (_state.Error is { } error)
     {
         <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)"
@@ -48,8 +51,8 @@
             <AIWorkspaceEmptyState Icon="@MoIcons.Workflow" Title="@L["Workspace:EmptyMcpTitle"]" Description="@L["Workspace:EmptyMcpBody"]">
                 <Actions>
                     <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
-                                   Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                     </MoAuthorize>
                 </Actions>
             </AIWorkspaceEmptyState>
@@ -66,7 +69,9 @@
                     <span class="mo-vl-capsule mo-vl-role--neutral">@VisibleEntries.Count / @Entries.Count</span></div>
                 <div class="aiw-inv-controls">
                     <label class="aiw-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
-                        <input type="search" value="@Query" @oninput="OnSearch" placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
+                        <input type="search" value="@Query" @oninput="OnSearch"
+                               placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]"
+                               aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
                     </label>
                     @if (IsSkill)
                     {
@@ -271,8 +276,9 @@
                 </div>
                 <div class="aiw-sources-right">
                     @if (issueCount > 0) { <span class="mo-vl-capsule mo-vl-role--warning"><i class="mo-vl-swatch"></i>@L["Workspace:SourceIssues", issueCount]</span> }
-                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" EndIcon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" aria-expanded="@(expanded ? "true" : "false")"
-                               aria-controls="ai-skill-root-status" OnClick="@(() => _sourcesExpanded = !expanded)">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="@(() => _sourcesExpanded = !expanded)"
+                            aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(expanded ? "ai-skill-root-status" : null)">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]<MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
                 </div>
             </div>
             @if (expanded)
@@ -456,7 +462,8 @@
         <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
             @if (includeProbe)
             {
-                <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        disabled="@Busy" @onclick="@(() => TestAndShowAsync(entry))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
             }
             @if (CanCopyMcpConfig(entry))
             {
@@ -469,19 +476,21 @@
             @if (entry.IsUserManaged)
             {
                 @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy)
-                @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, Color.Error)
+                @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, "error")
             }
         </MoAuthorize>
         @if (!expanded && Related(entry) is { } skill)
         {
-            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Puzzle" Href="@InspectHref(skill)" Size="Size.Small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]" />
+            <a href="@InspectHref(skill)" class="mo-icon-button" data-size="small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]"><MoIcon Icon="@MoIcons.Puzzle" /></a>
         }
     </text>;
 
-    private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, Color color = Color.Default) =>
-        expanded ? @<MudButton Ripple="false" Size="Size.Small" Color="@color" Variant="@(color == Color.Error ? Variant.Text : Variant.Outlined)"
-                             Class="@(color == Color.Error ? "mo-vl-button record-danger-button" : "mo-vl-button")" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
-            : @<MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
+    private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, string? tone = null) =>
+        expanded ? @<button type="button" class="mo-button @(tone == "error" ? "record-danger-button" : null)"
+                data-tone="@tone" data-variant="@(tone == "error" ? "text" : "outlined")" data-size="small"
+                disabled="@disabled" @onclick="@invoke"><MoIcon Icon="@icon" />@label</button>
+            : @<button type="button" class="mo-icon-button" data-tone="@tone" data-size="small"
+                    disabled="@disabled" @onclick="@invoke" aria-label="@label" title="@label"><MoIcon Icon="@icon" /></button>;
 
     private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div class="capability-identity">
         <div class="aiw-cell-id">
@@ -499,10 +508,10 @@
         @<span class="aiw-status-text @Role(entry).ToCssClass()"><i class="mo-vl-swatch"></i>@L[StatusKey(entry)]</span>;
 
     private RenderFragment SourceMode(string? value, string label) => @<a href="@Route(("source", value))"
-        aria-pressed="@(Same(value, Source) ? "true" : "false")">@L[label]</a>;
+        aria-current="@(Same(value, Source) ? "true" : null)">@L[label]</a>;
 
     private RenderFragment Filter(string key, string? value, string label, int count, MoVisualRole role) => @<a class="aiw-chip @role.ToCssClass() @(count == 0 ? "is-zero" : null)"
-        aria-pressed="@(Same(value, key == "avail" ? Availability : Source) ? "true" : "false")" href="@Route((key, value))">
+        aria-current="@(Same(value, key == "avail" ? Availability : Source) ? "true" : null)" href="@Route((key, value))">
         <i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></a>;
 
     private RenderFragment Reason(MoVisualRole role, string label, int count) => @<span class="@role.ToCssClass()"><i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></span>;
@@ -534,6 +543,6 @@
                       role="img" aria-label="@description" title="@description">@L[code]</span>;
     }
 
-    private static RenderFragment Issues(IReadOnlyList<string> issues) => @<MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
-        <ul class="aiw-err-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></MudAlert>;
+    private static RenderFragment Issues(IReadOnlyList<string> issues) => @<div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
+        <ul class="aiw-err-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></div></div>;
 }

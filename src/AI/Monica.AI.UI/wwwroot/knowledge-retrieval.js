@@ -1,6 +1,7 @@
 const workspaceFocus = new WeakMap();
 
 export function bindRoving(root) {
+    if (!root?.isConnected) return;
     const state = { last: null, opener: null, generation: 0 };
     workspaceFocus.set(root, state);
     root.addEventListener("focusin", event => { state.last = event.target; });
@@ -39,7 +40,8 @@ export function trackEvidenceFocus(root, open) {
     if (!state) return;
     const generation = ++state.generation;
     if (open) {
-        state.opener = root.contains(document.activeElement) ? document.activeElement : state.last;
+        const active = root.contains(document.activeElement) ? document.activeElement : state.last;
+        state.opener = active?.closest("dialog") ? null : active;
         return;
     }
 
@@ -53,6 +55,8 @@ export function trackEvidenceFocus(root, open) {
 
         const opener = state.opener;
         state.opener = null;
+        // The native modal usually restored the opener already. Never take focus back from the user.
+        if (document.activeElement && document.activeElement !== document.body) return;
         if (root.contains(opener) && opener.getClientRects().length && !opener.disabled) {
             opener.focus({ preventScroll: true });
         } else {
@@ -64,3 +68,20 @@ export function trackEvidenceFocus(root, open) {
     };
     requestAnimationFrame(restore);
 }
+
+// Server-side edits can arrive after browser history has moved to another queue or selection.
+customElements.define("mo-knowledge-query", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            const current = new URL(location.href);
+            current.hash = "";
+            if (!this.isConnected || current.href !== new URL(this.dataset.from).href) return;
+            Blazor.navigateTo(this.dataset.to + location.hash, {
+                replaceHistoryEntry: true,
+                historyEntryState: this.dataset.state
+            });
+            // Undo still supersedes an earlier request. A same-URL replacement need not notify the router.
+            if (this.dataset.from === this.dataset.to) this.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+    }
+});

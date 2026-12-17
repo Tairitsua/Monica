@@ -11,9 +11,10 @@ using Monica.Repository.UI.Pages;
 using Monica.Repository.UI.UIRepository.State;
 using Monica.Repository.UI.UIRepository.Support;
 using Monica.UI.Icons;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
-using MudBlazor;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Repository.UI.UIRepository.Components;
 
@@ -26,16 +27,17 @@ public partial class RepositoryWorkbench : IAsyncDisposable
     [Inject] private MoTimeFormatter UiTime { get; set; } = null!;
     [Inject] private IStringLocalizer<RepositoryUIResource> L { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [Inject] private IDialogService Dialogs { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
+    [Inject] private MoNotifications Notifications { get; set; } = null!;
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
     private Task? _operation;
     private Task? _navigation;
+    private const string WorkbenchModule = "./_content/Monica.Repository.UI/js/repository-workbench.js";
     private Task? _afterRender;
     private Task? _retirement;
-    private IDialogReference? _confirmation;
+    private MoDialogSession? _confirmation;
     private IJSObjectReference? _module;
     private ElementReference _root;
     private IReadOnlyDictionary<string, StringValues> _query = new Dictionary<string, StringValues>();
@@ -113,8 +115,10 @@ public partial class RepositoryWorkbench : IAsyncDisposable
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs change)
     {
-        if (_retired || !string.Equals(Navigation.ToAbsoluteUri(change.Location).AbsolutePath.TrimEnd('/'), Path, StringComparison.OrdinalIgnoreCase))
-            return;
+        if (_retired) return;
+        var path = Navigation.ToAbsoluteUri(change.Location).AbsolutePath.TrimEnd('/');
+        var expected = Navigation.ToAbsoluteUri(Path.TrimStart('/')).AbsolutePath;
+        if (!string.Equals(path, expected, StringComparison.OrdinalIgnoreCase)) return;
         _navigation = InvokeAsync(() => ReadLocationAsync(change.Location));
     }
 
@@ -166,22 +170,20 @@ public partial class RepositoryWorkbench : IAsyncDisposable
 
     internal Task ConfirmUpdateAsync(RepositoryDbContextSnapshot selected, bool all) => RunAsync(async token =>
     {
-        if (!State.MigrationUpdatesEnabled) return;
-        var targets = all ? State.Contexts : [selected];
+        if (!State.MigrationUpdatesEnabled || !ReferenceEquals(selected, State.SelectedContext)) return;
+        var targets = all ? State.Contexts.ToArray() : [selected];
         var title = L[all ? "Migrations:Confirm:AllTitle" : "Migrations:Confirm:SelectedTitle"];
-        var parameters = new DialogParameters<RepositoryMigrationConfirmation>
+        var dialog = Dialogs.Open<RepositoryMigrationConfirmation>(title, new Dictionary<string, object?>
         {
-            { dialog => dialog.All, all },
-            { dialog => dialog.Targets, targets },
-            { dialog => dialog.Timeout, State.MigrationCommandTimeout },
-        };
-        var dialog = await Dialogs.ShowAsync<RepositoryMigrationConfirmation>(title, parameters,
-            new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false, FullWidth = true, MaxWidth = MaxWidth.Small });
-        if (_retired) { Cancel(dialog); return; }
+            [nameof(RepositoryMigrationConfirmation.All)] = all,
+            [nameof(RepositoryMigrationConfirmation.Targets)] = targets,
+            [nameof(RepositoryMigrationConfirmation.Timeout)] = State.MigrationCommandTimeout
+        }, new() { Width = "37.5rem" });
         _confirmation = dialog;
-        var answer = await dialog.Result;
+        if (_retired) dialog.Cancel();
+        var answer = await dialog.Completion;
         _confirmation = null;
-        if (_retired || answer is null || answer.Canceled) return;
+        if (_retired || answer is not { Accepted: true, Value: true }) return;
 
         IReadOnlyList<RepositoryMigrationUpdateResult> outcomes;
         if (all)
@@ -197,39 +199,33 @@ public partial class RepositoryWorkbench : IAsyncDisposable
         if (_retired) return;
         if (State.MigrationCommandError is not null)
         {
-            Snackbar.Add(L["Migrations:Messages:UpdateFailed"], Severity.Error);
+            Notifications.Publish(L["Migrations:Messages:UpdateFailed"], MoNoticeKind.Error);
             return;
         }
         var failed = outcomes.Count(result => !result.Succeeded);
         var skipped = outcomes.Count(result => result.Skipped);
-        Snackbar.Add(L["Workbench:BulkOutcome", outcomes.Count - failed - skipped, skipped, failed],
-            failed > 0 ? Severity.Warning : Severity.Success);
+        Notifications.Publish(L["Workbench:BulkOutcome", outcomes.Count - failed - skipped, skipped, failed],
+            failed > 0 ? MoNoticeKind.Warning : MoNoticeKind.Success);
     });
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _afterRender = BindAsync(_afterRender, firstRender);
+    protected override Task OnAfterRenderAsync(bool firstRender) => _afterRender = BindAsync(_afterRender);
 
-    private async Task BindAsync(Task? previous, bool firstRender)
+    private async Task BindAsync(Task? previous)
     {
         if (previous is not null) await previous;
-        if (_retired) return;
+        if (_retired || State.Contexts.Count == 0) return;
         try
         {
-            if (firstRender)
+            if (_module is null)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Repository.UI/js/repository-workbench.js");
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, WorkbenchModule);
                 if (!_retired) await _module.InvokeVoidAsync("bind", _root);
             }
             if (!_retired && _revealOptions && _module is not null)
                 _revealOptions = !await _module.InvokeAsync<bool>("revealOptions", _root);
         }
         catch (JSDisconnectedException) { }
-    }
-
-    private static void Cancel(IDialogReference dialog)
-    {
-        var result = DialogResult.Cancel();
-        dialog.Close(result);
-        dialog.Dismiss(result);
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
@@ -244,7 +240,7 @@ public partial class RepositoryWorkbench : IAsyncDisposable
             await ObserveAsync(_lifetime.CancelAsync());
             if (_confirmation is { } dialog)
             {
-                try { Cancel(dialog); }
+                try { dialog.Cancel(); }
                 catch (Exception exception) { failures.Add(exception); }
             }
             await ObserveAsync(_operation);

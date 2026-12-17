@@ -7,25 +7,21 @@
 @inject ConfigurationParameterPackageService PackageService
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
+<MoDialog Width="72rem">
     <TitleContent><MoDialogHeading Text="@L["ImportExport:Import:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <p class="configuration-import-intro">@L["Workbench:ImportHelp"]</p>
-        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true" Class="mb-3">@L["Validation:FragmentNotice"]</MudAlert>
+        <div class="mo-alert mb-3" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Validation:FragmentNotice"]</div></div>
         <div class="configuration-import-dialog-content">
-            <MudStack Spacing="3">
+            <div class="mo-stack mo-gap-3">
 
 
-            <MudFileUpload T="IBrowserFile"
-                           Accept=".json,application/json"
-                           FilesChanged="OnFileSelected"
-                           MaximumFileCount="1">
-                <CustomContent Context="upload">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="configuration-import-upload" Disabled="_loading" OnClick="upload.OpenFilePickerAsync" StartIcon="@MoIcons.FileUpload">
-                        <span>@L["ImportExport:Import:Upload"]<small>.json · 10 MB</small></span>
-                    </MudButton>
-                </CustomContent>
-            </MudFileUpload>
+            <label class="mo-button configuration-import-upload" data-tone="primary" data-variant="outlined">
+                <MoIcon Icon="@MoIcons.FileUpload" />
+                <span>@L["ImportExport:Import:Upload"]<small>.json · 10 MB</small></span>
+                <InputFile OnChange="OnFileSelected" accept=".json,application/json"
+                           aria-label="@L["ImportExport:Import:Upload"]" disabled="@_loading" />
+            </label>
 
             @if (_loading)
             {
@@ -34,66 +30,65 @@
 
             @if (!string.IsNullOrWhiteSpace(_error))
             {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
+                <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
             }
 
             @if (_report is not null && _review is not null)
             {
-                <MudGrid Spacing="2">
-                    <MudItem xs="6" md="3">
-                        <MudChip T="int" Color="Color.Primary" Variant="Variant.Outlined">@L["ImportExport:Report:Changes", _review.Changes.Count]</MudChip>
-                    </MudItem>
-                    <MudItem xs="6" md="3">
-                        <MudChip T="int" Color="Color.Error" Variant="Variant.Outlined">@L["ImportExport:Report:Issues", _review.ValidationIssues.Count]</MudChip>
-                    </MudItem>
-                    <MudItem xs="6" md="3">
-                        <MudChip T="int" Color="Color.Warning" Variant="Variant.Outlined">@L["ImportExport:Report:Diagnostics", _report.AllDiagnostics.Count]</MudChip>
-                    </MudItem>
-                    <MudItem xs="6" md="3">
-                        <MudChip T="int" Variant="Variant.Outlined">@L["ImportExport:Report:Definitions", _review.Definitions.Count]</MudChip>
-                    </MudItem>
-                </MudGrid>
+                <div class="mo-grid mo-gap-2">
+                    <div class="mo-grid-item mo-xs-6 mo-md-3">
+                        <span class="mo-chip" data-tone="primary" data-variant="outlined">@L["ImportExport:Report:Changes", _review.Changes.Count]</span>
+                    </div>
+                    <div class="mo-grid-item mo-xs-6 mo-md-3">
+                        <span class="mo-chip" data-tone="error" data-variant="outlined">@L["ImportExport:Report:Issues", _review.ValidationIssues.Count]</span>
+                    </div>
+                    <div class="mo-grid-item mo-xs-6 mo-md-3">
+                        <span class="mo-chip" data-tone="warning" data-variant="outlined">@L["ImportExport:Report:Diagnostics", _report.AllDiagnostics.Count]</span>
+                    </div>
+                    <div class="mo-grid-item mo-xs-6 mo-md-3">
+                        <span class="mo-chip" data-variant="outlined">@L["ImportExport:Report:Definitions", _review.Definitions.Count]</span>
+                    </div>
+                </div>
 
                 @if (_report.Document is not null)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    <span class="mo-text mo-caption" data-tone="secondary">
                         @L["ImportExport:Import:PackageMeta", TimeDisplay.Format(_report.Document.ExportedAt), _report.Document.ExportedBy ?? L["Common:States:Empty"], _report.Document.SystemVersion ?? L["Common:States:Empty"]]
-                    </MudText>
+                    </span>
                 }
 
                 @if (_report.AllDiagnostics.Count > 0)
                 {
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudStack Spacing="1">
-                            <MudText Typo="Typo.subtitle2">@L["ImportExport:Diagnostics:Title"]</MudText>
+                    <div class="mo-card pa-3">
+                        <div class="mo-stack mo-gap-1">
+                            <p class="mo-text mo-subtitle2">@L["ImportExport:Diagnostics:Title"]</p>
                             @foreach (var diagnostic in _report.AllDiagnostics)
                             {
-                                <MudAlert Icon="@((DiagnosticSeverity(diagnostic)) switch { Severity.Success => MoIcons.Success, Severity.Warning => MoIcons.Warning, Severity.Error => MoIcons.Error, _ => MoIcons.Info })" Severity="@DiagnosticSeverity(diagnostic)" Dense="true">
+                                var tone = DiagnosticTone(diagnostic);
+                                <div class="mo-alert" data-tone="@tone" role="@(tone == "error" ? "alert" : "status")">
+                                    <MoIcon Icon="@(tone switch { "warning" => MoIcons.Warning, "error" => MoIcons.Error, _ => MoIcons.Info })" />
+                                    <div>
                                     @diagnostic.Message
-                                </MudAlert>
+                                </div></div>
                             }
-                        </MudStack>
-                    </MudPaper>
+                        </div>
+                    </div>
                 }
 
                 <ConfigurationPendingReviewTabs Review="_review"
 
                                                 UndoRequested="UndoReview" />
             }
-            </MudStack>
+            </div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.ListChecks"
-                   Disabled="@(_disposed || _loading || _review?.HasItems is not true)"
-                   OnClick="Apply">
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_disposed || _loading || _review?.HasItems is not true)" @onclick="Apply"><MoIcon Icon="@MoIcons.ListChecks" />
             @L["Workbench:ImportStage"]
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+        </button>
+    </FooterContent>
+</MoDialog>
 
 @code {
     private const long MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -105,7 +100,7 @@
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     private ConfigurationImportReport? _report;
     private ConfigurationPendingReviewState? _review;
@@ -119,20 +114,26 @@
     private readonly ConfigurationOperationLifetime _operations = new();
     private Task _pendingProgressRender = Task.CompletedTask;
     private string? _error;
+    private int _selection;
 
-    private async Task OnFileSelected(IBrowserFile? file)
+    protected override void OnInitialized()
     {
-        if (_disposed || _loading || file is null) return;
-        try { await _operations.RunAsync(token => AnalyzeFileAsync(file, token)); }
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) _disposed = true;
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs args)
+    {
+        if (_disposed || args.FileCount == 0) return;
+        // A second selection can arrive before the browser sees the disabled attribute.
+        var selection = ++_selection;
+        try { await _operations.RunAsync(token => AnalyzeFileAsync(args.File, selection, token)); }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private async Task AnalyzeFileAsync(IBrowserFile file, CancellationToken cancellationToken)
+    private async Task AnalyzeFileAsync(IBrowserFile file, int selection, CancellationToken cancellationToken)
     {
-        if (_disposed)
-        {
-            return;
-        }
+        bool Current() => !_disposed && selection == _selection;
+        if (!Current()) return;
 
         _loading = true;
         _error = null;
@@ -147,27 +148,27 @@
         {
             await using var stream = file.OpenReadStream(MAX_IMPORT_BYTES, cancellationToken);
             var document = await JsonSerializer.DeserializeAsync<ConfigurationExportDocument>(stream, PackageJsonOptions, cancellationToken);
-            if (_disposed) return;
+            if (!Current()) return;
             if (document is null)
             {
                 _error = L["ImportExport:Import:InvalidPackage"];
                 return;
             }
 
-            var progress = new ImportProgress(ReportProgress);
+            var progress = new ImportProgress(value => { if (Current()) ReportProgress(value); });
             var report = await PackageService.AnalyzeImportAsync(document, file.Name, progress);
-            if (_disposed) return;
+            if (!Current()) return;
             _report = report;
             _review = new ConfigurationPendingReviewState(_report.Changes, _report.ValidationIssues);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex) when (!_disposed)
         {
-            _error = ex.Message;
+            if (Current()) _error = ex.Message;
         }
         finally
         {
-            if (!_disposed) _loading = false;
+            if (Current()) _loading = false;
         }
     }
 
@@ -190,7 +191,9 @@
     }
 
     /// <summary>Drains the actual import producer and its admitted progress render before releasing this dialog.</summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         _disposed = true;
         return _operations.RetireAsync(async () => await _pendingProgressRender);
@@ -203,7 +206,7 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(_review.Filter(_report)));
+        Dialog.Accept(_review.Filter(_report));
     }
 
     private void UndoReview(ConfigurationPendingReviewUndoRequest request)
@@ -213,16 +216,16 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
-    private static Severity DiagnosticSeverity(ConfigurationImportDiagnostic diagnostic)
+    private static string DiagnosticTone(ConfigurationImportDiagnostic diagnostic)
     {
         return diagnostic.Severity switch
         {
-            ConfigurationImportDiagnosticSeverity.Error => Severity.Error,
-            ConfigurationImportDiagnosticSeverity.Warning => Severity.Warning,
-            _ => Severity.Info
+            ConfigurationImportDiagnosticSeverity.Error => "error",
+            ConfigurationImportDiagnosticSeverity.Warning => "warning",
+            _ => "info"
         };
     }
 }

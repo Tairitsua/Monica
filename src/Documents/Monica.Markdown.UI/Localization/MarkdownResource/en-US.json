@@ -40,6 +40,7 @@
     },
     "Toolbar": {
       "SearchPlaceholder": "Search documents",
+      "ClearSearch": "Clear search",
       "SwitchLanguage": "Switch language",
       "DocumentTree": "Document tree",
       "ShowOutline": "Show outline",

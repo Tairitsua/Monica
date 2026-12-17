@@ -1,0 +1,71 @@
+@using Monica.UI.Shared.Components.Dialogs
+@using Microsoft.Extensions.Logging
+@using Monica.UI.Shared.Support
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<MoCopyButton> Logger
+@inject IStringLocalizer<SharedResource> L
+@inject MoNotifications Notifications
+
+@if (AsCommand)
+{
+    <button type="button" class="mo-button mo-vl-button" data-variant="@CommandVariant" data-tone="@CommandTone" data-size="small"
+            aria-label="@Label" title="@Label" aria-busy="@(_session.State.IsCopying ? "true" : null)"
+            disabled="@string.IsNullOrEmpty(Value)" @onclick="CopyAsync">
+        <MoIcon Icon="@MoIcons.Copy" />
+        @if (ChildContent is null) { @Label } else { @ChildContent }
+    </button>
+}
+else
+{
+    <button type="button" class="mo-copy-button @(ChildContent is null ? "is-icon" : "is-labelled")"
+            aria-label="@Label" title="@Label" disabled="@string.IsNullOrEmpty(Value)"
+            aria-busy="@(_session.State.IsCopying ? "true" : null)" @onclick="CopyAsync">
+        @ChildContent
+        <MoIcon Icon="@MoIcons.Copy" Size="14px" />
+    </button>
+}
+
+@code {
+    /// <summary>Exact clipboard payload. An empty or missing value disables the action.</summary>
+    [Parameter, EditorRequired] public string? Value { get; set; }
+
+    /// <summary>Localized accessible name identifying what is copied.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Displays a compact workbench command with a leading icon and the label or child content. Defaults to false.</summary>
+    [Parameter] public bool AsCommand { get; set; }
+
+    /// <summary>Command style: outlined (default), filled, or text.</summary>
+    [Parameter] public string CommandVariant { get; set; } = "outlined";
+
+    /// <summary>Optional Console tone, such as primary. Omit for the neutral command.</summary>
+    [Parameter] public string? CommandTone { get; set; }
+
+    /// <summary>Optional visible content. With the default appearance, supplied content precedes the icon; omitting it gives an icon button.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private TextCopySession _session = null!;
+
+    protected override void OnInitialized() => _session = new(JS, Logger);
+    protected override void OnParametersSet() => _session.SetSource(Value);
+
+    private async Task CopyAsync()
+    {
+        if (!_session.State.CanCopy) return;
+
+        await _session.CopyAsync();
+        switch (_session.State.Feedback)
+        {
+            case TextCopyFeedback.Copied:
+                Notifications.Publish(L["Clipboard:Copied"], MoNoticeKind.Success);
+                break;
+            case TextCopyFeedback.Failed:
+                Notifications.Publish(L["Clipboard:Failed"], MoNoticeKind.Warning);
+                break;
+        }
+    }
+
+    /// <summary>Retires feedback and drains the admitted clipboard write.</summary>
+    public ValueTask DisposeAsync() => _session.DisposeAsync();
+}
