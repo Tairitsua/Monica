@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
@@ -218,14 +219,16 @@ internal sealed class PageRegistry(ILocalizationCatalog localization, IPermissio
         }
     }
 
-    private PageDefinition CreatePage(Type component, PageRegistration registration)
-    {
-        var templates = component.GetCustomAttributes<RouteAttribute>(inherit: false)
+    internal static ImmutableArray<string> GetDeclaredRoutes(Type component) =>
+        [.. component.GetCustomAttributes<RouteAttribute>(inherit: false)
             .Select(static attribute => NormalizeRoute(attribute.Template))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (templates.Count == 0)
+            .Order(StringComparer.OrdinalIgnoreCase)];
+
+    private PageDefinition CreatePage(Type component, PageRegistration registration)
+    {
+        var templates = GetDeclaredRoutes(component);
+        if (templates.IsEmpty)
             throw new InvalidOperationException($"Console page '{component.FullName}' must declare at least one [Route].");
 
         var concrete = templates.Where(IsConcrete).ToArray();
@@ -246,7 +249,7 @@ internal sealed class PageRegistry(ILocalizationCatalog localization, IPermissio
                     $"Permission '{permission}' requires a resource that page '{component.FullName}' cannot supply during preflight.");
         }
 
-        return new PageDefinition(component, registration, templates.AsReadOnly(), primary, required.AsReadOnly());
+        return new PageDefinition(component, registration, templates, primary, required.AsReadOnly());
     }
 
     private void AddNavigation(PageDefinition page, IReadOnlyList<PageNavigationRegistration> entries, List<NavigationItem> navigation)

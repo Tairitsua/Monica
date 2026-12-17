@@ -64,6 +64,13 @@ public sealed class ModuleDiagnosticsFacade
             "Failed to build the module diagnostics snapshot.");
     }
 
+    /// <summary>Explains an active or disabled module for callers granted <see cref="ModuleSystemPermissions.View"/>.</summary>
+    /// <remarks>Use a key from this host. The result contains portable IDs and no option values.</remarks>
+    public Task<Result<ModuleExplanation>> ExplainModuleAsync(
+        ModuleKey moduleKey, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => _diagnostics.ExplainModule(moduleKey),
+            "Failed to explain the module.", ModuleSystemPermissions.View, cancellationToken);
+
     /// <summary>Gets the lazily cached assembly-resolution and type-scan inventory.</summary>
     public Task<Result<TypeDiscoveryAssemblyInventory>> GetAssemblyInventoryAsync()
     {

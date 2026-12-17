@@ -4,8 +4,6 @@ using Monica.Core.Modularity.Models;
 
 namespace Monica.Core.Modularity.Models.Internal;
 
-internal enum ModuleIntroductionKind { HostRoot, Require, Include }
-
 internal readonly record struct ModuleIntroduction(ModuleIntroductionKind Kind, Type? SourceModuleType);
 
 /// <summary>
@@ -38,6 +36,9 @@ internal sealed class ModuleRegistrationState
     internal MonicaApplication Application { get; }
 
     internal ModuleIntroduction FirstIntroduction { get; }
+
+    internal IReadOnlySet<string> RequiredFeatures => _requiredFeatures;
+    internal IReadOnlySet<string> SatisfiedFeatures => _satisfiedFeatures;
 
     /// <summary>
     /// Gets the concrete module type.
@@ -256,6 +257,22 @@ internal sealed class ModuleRegistrationState
         }
     }
 
+    private IOrderedEnumerable<OwnedOptionContribution> OrderedDefaultContributions() =>
+        _optionContributions.OrderBy(static contribution => contribution.ConfiguredBy is null)
+            .ThenBy(static contribution => contribution.Ordinal);
+
+    internal IEnumerable<(Type? ConfiguredBy, Type? RegistrationOwner, string? ProfileName)> GetOptionContributions()
+    {
+        foreach (var contribution in OrderedDefaultContributions())
+            yield return (contribution.ConfiguredBy, contribution.RegistrationOwner, null);
+
+        foreach (var (name, contributions) in _profileContributions)
+        {
+            foreach (var contribution in contributions)
+                yield return (contribution.ConfiguredBy, contribution.RegistrationOwner, name);
+        }
+    }
+
     internal void FinalizeOptions()
     {
         if (IsFinalized || _finalizingOptions)
@@ -265,9 +282,7 @@ internal sealed class ModuleRegistrationState
 
         _finalizingOptions = true;
         var option = CreateBoundOption();
-        foreach (var contribution in _optionContributions
-                     .OrderBy(static contribution => contribution.ConfiguredBy is null)
-                     .ThenBy(static contribution => contribution.Ordinal))
+        foreach (var contribution in OrderedDefaultContributions())
         {
             ApplyContribution(option, contribution);
         }

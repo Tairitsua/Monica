@@ -137,18 +137,28 @@ internal sealed class ModuleDiagnosticsService
             Kind = resource.Kind, Mode = resource.Mode, Reason = resource.Reason, ReasonCode = resource.ReasonCode
         }).ToArray());
 
-    /// <summary>Gets the public option-property catalog with bounded values for one active module and profile.</summary>
-    internal ModuleOptionDiagnostics GetModuleOptions(
-        ModuleKey moduleKey,
-        ModuleOptionProfileSelector? selector = null)
+    internal ModuleExplanation ExplainModule(ModuleKey moduleKey) =>
+        ModuleExplanationProjector.Project(GetRegistration(moduleKey));
+
+    private ModuleRegistrationState GetRegistration(ModuleKey moduleKey)
     {
-        selector ??= ModuleOptionProfileSelector.Default;
         if (!_application.Dependencies.ModuleTypesByKey.TryGetValue(moduleKey, out var moduleType)
             || !_application.Modules.Registrations.TryGetValue(moduleType, out var registration))
         {
             throw new KeyNotFoundException($"Module '{moduleKey}' is not part of this composition.");
         }
 
+        return registration;
+    }
+
+    /// <summary>Gets the public option-property catalog with bounded values for one active module and profile.</summary>
+    internal ModuleOptionDiagnostics GetModuleOptions(
+        ModuleKey moduleKey,
+        ModuleOptionProfileSelector? selector = null)
+    {
+        selector ??= ModuleOptionProfileSelector.Default;
+        var registration = GetRegistration(moduleKey);
+        var moduleType = registration.ModuleType;
         var exposureMode = _application.ModuleSystem.OptionDiagnosticsExposureMode;
         switch (exposureMode)
         {

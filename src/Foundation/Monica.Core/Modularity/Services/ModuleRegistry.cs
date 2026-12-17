@@ -12,6 +12,7 @@ using Monica.Core;
 using Monica.Core.Extensions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Models;
+using Monica.Core.Modularity.Diagnostics.Services.Support;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Models.Internal;
@@ -674,46 +675,36 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
     }
 
+    internal ModuleRegistrationFailure DescribeFailure(Type moduleType, string reason,
+        ImmutableArray<string> missingFeatures = default)
+    {
+        var path = ModuleExplanationProjector.GetInclusionPath(application, moduleType);
+        return new(path[^1].ModuleId, reason, missingFeatures.IsDefault ? [] : missingFeatures, path);
+    }
+
     private void ValidateFeatures()
     {
-        var problems = Registrations.Values
-            .Where(static registration => registration.DisabledReason is null)
-            .OrderBy(static registration => registration.Order)
-            .Select(registration => new
+        List<ModuleRegistrationFailure> failures = [];
+        foreach (var type in CompiledGraph.ActiveModules)
+        {
+            var registration = GetRegistration(type);
+            var missing = registration.GetMissingRequiredFeatures();
+            if (missing.Count != 0)
             {
-                registration.ModuleType,
-                Missing = registration.GetMissingRequiredFeatures(),
-                Unexpected = registration.GetUnexpectedSatisfiedFeatures()
-            })
-            .Where(static result => result.Missing.Count != 0 || result.Unexpected.Count != 0)
-            .ToArray();
-        if (problems.Length == 0)
-        {
-            return;
-        }
-
-        var lines = new List<string>
-        {
-            "Module feature validation failed before option finalization:"
-        };
-        foreach (var problem in problems)
-        {
-            if (problem.Missing.Count != 0)
-            {
-                lines.Add(
-                    $"- {problem.ModuleType.Name} is missing required features: " +
-                    string.Join(", ", problem.Missing));
+                failures.Add(DescribeFailure(type,
+                    $"{type.Name} is missing required features: {string.Join(", ", missing)}", [.. missing]));
             }
 
-            if (problem.Unexpected.Count != 0)
+            var unexpected = registration.GetUnexpectedSatisfiedFeatures();
+            if (unexpected.Count != 0)
             {
-                lines.Add(
-                    $"- {problem.ModuleType.Name} satisfied undeclared features: " +
-                    string.Join(", ", problem.Unexpected));
+                failures.Add(DescribeFailure(type,
+                    $"{type.Name} satisfied undeclared features: {string.Join(", ", unexpected)}"));
             }
         }
 
-        throw new ModuleRegistrationException(string.Join(Environment.NewLine, lines));
+        if (failures.Count != 0)
+            throw new ModuleRegistrationException("Module feature validation failed before option finalization:", [.. failures]);
     }
 
     private IReadOnlyList<ModuleRegistrationState> MaterializeModules()
@@ -739,7 +730,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 {
                     var moduleName = info.ModuleType.GetCleanFullName();
                     Logger.LogError(exception, "Module {ModuleType} failed during option finalization.", moduleName);
-                    throw new ModuleRegistrationException($"Module {moduleName} failed during option finalization.", exception)
+                    throw new ModuleRegistrationException("Module option finalization failed:",
+                        [DescribeFailure(info.ModuleType, $"Module {moduleName} failed during option finalization.")], exception)
                     {
                         ModuleType = info.ModuleType
                     };
@@ -781,7 +773,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
     }
 
-    private static void ValidateServiceRequirements(
+    private void ValidateServiceRequirements(
         IServiceCollection services,
         IReadOnlyList<ModuleRegistrationState> registrations)
     {
@@ -802,19 +794,18 @@ public sealed class ModuleRegistry(MonicaApplication application)
             return;
         }
 
-        var lines = new List<string>
-        {
-            "Module service-contract validation failed after service registration:"
-        };
+        var failures = ImmutableArray.CreateBuilder<ModuleRegistrationFailure>(missing.Length);
         foreach (var item in missing)
         {
             var identity = item.Requirement.IsKeyed
                 ? $"keyed {item.Requirement.ServiceType.Name} with key '{item.Requirement.ServiceKey}'"
                 : $"unkeyed {item.Requirement.ServiceType.Name}";
-            lines.Add($"- {item.Consumer.Name} requires {identity}, but no matching registration exists.");
+            failures.Add(DescribeFailure(item.Consumer,
+                $"{item.Consumer.Name} requires {identity}, but no matching registration exists."));
         }
 
-        throw new ModuleRegistrationException(string.Join(Environment.NewLine, lines));
+        throw new ModuleRegistrationException("Module service-contract validation failed after service registration:",
+            failures.MoveToImmutable());
     }
 
     private void RegisterCoreServices(IServiceCollection services)
@@ -924,6 +915,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
     {
         var plans = new List<CompiledTypeDiscoveryPlan>(registrations.Count);
         TypeDiscoveryCompilation? compilation = null;
+        Type? declaringModule = null;
         try
         {
             application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryPlanDeclaration);
@@ -936,7 +928,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
                         ModuleCallbackKind.Lifecycle);
                     try
                     {
+                        declaringModule = registration.ModuleType;
                         var plan = registration.ModuleSingleton.DeclareTypeDiscoveryPlan();
+                        declaringModule = null;
                         if (plan.Registrations.Count == 0)
                         {
                             plan.Release();
@@ -1035,6 +1029,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
             compilation?.Release();
             const string message = "Type-discovery plan compilation failed before host mutation.";
             Logger.LogError(exception, message);
+            if (declaringModule is not null)
+                throw new ModuleRegistrationException(message,
+                    [DescribeFailure(declaringModule, $"{declaringModule.Name} failed to declare its discovery plan.")], exception);
             throw new ModuleRegistrationException(message, exception);
         }
     }
@@ -1073,17 +1070,19 @@ public sealed class ModuleRegistry(MonicaApplication application)
                         EndCompositionCallback(registration);
                     }
                 }
+                catch (Exception exception)
+                {
+                    const string message = "Type-discovery commit failed during Monica module registration.";
+                    Logger.LogError(exception, message);
+                    throw new ModuleRegistrationException(message,
+                        [DescribeFailure(registration.ModuleType, $"{registration.ModuleType.Name} failed to commit discovery results.")],
+                        exception);
+                }
                 finally
                 {
                     registration.EndModulePhase(ModulePhase.DeclareTypeDiscovery);
                 }
             }
-        }
-        catch (Exception exception)
-        {
-            const string message = "Type-discovery commit failed during Monica module registration.";
-            Logger.LogError(exception, message);
-            throw new ModuleRegistrationException(message, exception);
         }
         finally
         {
@@ -1754,10 +1753,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
             .Where(static registration => registration.DisabledReason is null
                                           && registration.RequiresWebHost)
             .OrderBy(static registration => registration.Order)
-            .Select(static registration =>
+            .Select(registration => DescribeFailure(registration.ModuleType,
                 $"{registration.ModuleType.FullName ?? registration.ModuleType.Name}: " +
-                registration.WebHostRequirementReason)
-            .ToArray();
+                registration.WebHostRequirementReason))
+            .ToImmutableArray();
         if (requiredModules.Length == 0)
         {
             return;
@@ -1765,6 +1764,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
         throw new ModuleRegistrationException(
             $"The generic host adapter {builder.GetType().FullName} cannot compose modules that require an " +
-            $"ASP.NET Core WebApplicationBuilder: {string.Join(", ", requiredModules)}.");
+            "ASP.NET Core WebApplicationBuilder:", requiredModules);
     }
 }

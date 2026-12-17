@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using Monica.Core.Extensions;
 using Monica.Core.Modularity.Exceptions;
@@ -66,14 +67,13 @@ internal sealed class ModuleErrorRegistry(MonicaApplication application)
             return;
         }
 
-        throw new ModuleRegistrationException(BuildErrorMessage(application.Modules.RegistrationErrors));
-    }
-
-    private static string BuildErrorMessage(IReadOnlyList<ModuleRegistrationError> errors)
-    {
+        var failures = ImmutableArray.CreateBuilder<ModuleRegistrationFailure>();
         var message = new StringBuilder("Module registration errors:");
-        foreach (var group in errors.GroupBy(static error => error.ModuleType))
+        foreach (var group in application.Modules.RegistrationErrors.GroupBy(static error => error.ModuleType))
         {
+            // Keep worker exception details in the existing host message only.
+            var kinds = group.Select(static error => error.ErrorType).Distinct();
+            failures.Add(application.Modules.DescribeFailure(group.Key, $"{group.Key.Name}: {string.Join(", ", kinds)}"));
             message.AppendLine();
             message.AppendLine($"Module {group.Key.Name}:");
             foreach (var error in group)
@@ -82,6 +82,6 @@ internal sealed class ModuleErrorRegistry(MonicaApplication application)
             }
         }
 
-        return message.ToString();
+        throw new ModuleRegistrationException(message.ToString(), failures.ToImmutable());
     }
 }

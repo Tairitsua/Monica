@@ -51,6 +51,8 @@ Show page-owned focus controls only when `[CascadingParameter] ShellState? Shell
 
 ## Operational page access and error boundaries
 
+After `app.MapMonica()`, resolve `PageDiagnostics` from `Monica.UI.Shell.Support` and call `ExplainPage(typeof(ReportsPage))` to inspect admission, declared templates, navigation, compiled permissions and inherited authorization attributes. `ModuleUIHost` provides this read without the Shell. For a registered Console page, get its `ComponentType` from `IPageCatalog.TryGetRegisteredPage(routeTemplate, out var page)` or `GetRegisteredPages()`. Only module-owned registrations carry an `OwnerModuleId`. An unregistered component can still declare routes. Use `PageAccessEvaluator` for the current caller's decision.
+
 Set `RequiredPermissions` to declared grants that the host can check without a resource. Every grant must pass for every alias, including pages marked `[AllowAnonymous]`. Give independently protected destinations separate components. Check permissions for server operations and shared viewers independently of page admission. See `$monica-infra-web` → `references/access-control.md` for host authentication and policies.
 
 `PageRouteView` checks admission before instantiating a page or publishing route data. Disabled components yield NotFound. The following rules apply with or without a Shell.

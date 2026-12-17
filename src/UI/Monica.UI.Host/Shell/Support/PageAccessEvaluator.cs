@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Authorization;
@@ -22,8 +21,6 @@ public sealed class PageAccessEvaluator(
     IAuthorizationService authorization,
     ICallerPrincipalResolver caller)
 {
-    private static readonly ConcurrentDictionary<Type, PagePolicy> Metadata = new();
-
     /// <summary>Checks component policy and all catalog permissions without a route resource.</summary>
     public Task<PageAccessResult> EvaluatePageAsync(Type pageComponentType, CancellationToken cancellationToken = default)
         => EvaluateAsync(pageComponentType, null, cancellationToken);
@@ -78,8 +75,8 @@ public sealed class PageAccessEvaluator(
     {
         try
         {
-            var data = Metadata.GetOrAdd(page, static type => new PagePolicy(type.GetCustomAttributes(inherit: true)));
-            if (data.Anonymous) return PageAccessStatus.Allowed;
+            var data = PageAuthorizationMetadata.For(page);
+            if (data.AllowsAnonymous) return PageAccessStatus.Allowed;
 
             var policy = data.Authorize.Length == 0
                 ? await policies.GetFallbackPolicyAsync()
@@ -109,13 +106,6 @@ public sealed class PageAccessEvaluator(
             // A missing policy or failed handler must not instantiate a protected page.
             return PageAccessStatus.Forbidden;
         }
-    }
-
-    private sealed class PagePolicy(object[] attributes)
-    {
-        public bool Anonymous { get; } = attributes.OfType<IAllowAnonymous>().Any();
-        public IAuthorizeData[] Authorize { get; } = attributes.OfType<IAuthorizeData>().ToArray();
-        public IAuthorizationRequirementData[] Requirements { get; } = attributes.OfType<IAuthorizationRequirementData>().ToArray();
     }
 
     private async Task<PageAccessResult> EvaluateAsync(string permission, CancellationToken ct)
