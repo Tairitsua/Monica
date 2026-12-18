@@ -24,6 +24,7 @@
 
 .kf-rail {
     display: flex;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 16px;
@@ -40,8 +41,12 @@
     margin-inline-start: auto;
     --mo-compact-select-height: 32px;
 }
-.kf-cluster-picker ::deep .mo-select-compact { width: 221px; min-width: 0; }
-.kf-cluster-picker ::deep .mo-input { overflow: hidden; text-overflow: ellipsis; }
+.kf-cluster-picker > select {
+    width: 221px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 .kafka-workbench ::deep .kf-signature { overflow: clip; --mo-vl-display-size: clamp(48px, 6vw, 72px); }
 .kafka-workbench ::deep .kf-decision {
@@ -466,7 +471,7 @@
 
 @container page (max-width: 680px) {
     .kf-cluster-picker { width: 100%; margin-inline-start: 0; }
-    .kf-cluster-picker ::deep .mo-select-compact { width: auto; flex: 1 1 0; }
+    .kf-cluster-picker > select { width: auto; flex: 1 1 0; }
     .kafka-workbench ::deep .kf-decision { padding: 18px 16px 16px; }
     .kafka-workbench ::deep .kf-cluster-head {
         grid-template-columns: minmax(0, 1fr);
