@@ -34,24 +34,6 @@
     font-weight: 600;
 }
 
-.panel-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.panel-actions .mo-button {
-    min-height: 30px;
-    border-radius: 999px;
-    border: 1px solid var(--mo-color-border);
-    background-color: var(--mo-color-surface);
-    padding: 0 12px;
-}
-
-.panel-actions .mo-button {
-    font-size: 0.75rem;
-}
-
 .panel-loading-state {
     display: flex;
     flex: 1;

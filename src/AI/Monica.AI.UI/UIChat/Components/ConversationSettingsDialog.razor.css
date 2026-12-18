@@ -129,11 +129,6 @@
     line-height: 1.5;
 }
 
-.conversation-settings ::deep .conversation-prompt textarea {
-    min-height: 108px;
-    resize: vertical;
-}
-
 .conversation-context-fields {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

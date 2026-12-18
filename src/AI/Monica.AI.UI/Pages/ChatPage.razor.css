@@ -64,7 +64,7 @@ dialog.ai-session-drawer::backdrop { background: var(--mo-color-overlay); }
 .topbar-left { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0; }
 .conversation-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
 .conversation-options { display: flex; align-items: center; flex: none; gap: 8px; }
-.ai-topbar ::deep .mo-icon-button { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
+.ai-topbar .mo-icon-button { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
 .ai-topbar ::deep .mo-icon-button .mo-icon { width: 16px; height: 16px; font-size: 16px; }
 .conversation-views {
     display: inline-flex;

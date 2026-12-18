@@ -5,11 +5,11 @@
     min-width: 0;
 }
 
-.kb-item-title-row ::deep .kb-item-title {
+.kb-item-title-row > .kb-item-title {
     min-width: 0;
 }
 
-.kb-item-title-row ::deep .kb-rag-chip {
+.kb-item-title-row > .kb-rag-chip {
     flex: 0 0 auto;
 }
 

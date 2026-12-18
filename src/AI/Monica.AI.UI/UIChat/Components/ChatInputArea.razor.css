@@ -19,14 +19,14 @@
     padding: 6px;
     margin: -6px;
 }
-.composer-column ::deep .input-container {
+.composer-column > .input-container {
     position: relative;
     min-width: 0;
     border-radius: 10px;
     background: var(--mo-color-surface);
     box-shadow: inset 0 0 0 1px var(--mo-color-input-border), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent));
 }
-.composer-column ::deep .input-container:focus-within {
+.composer-column > .input-container:focus-within {
     box-shadow: inset 0 0 0 1.5px var(--mo-color-accent), var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent));
 }
 .input-top { position: relative; min-width: 0; }
@@ -57,10 +57,8 @@
 }
 .input-actions-left, .input-actions-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .input-actions-right { margin-inline-start: auto; justify-content: flex-end; }
-.input-actions-left ::deep .attachment-button,
-.input-send ::deep .composer-stop { width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
-.input-actions-left ::deep .attachment-button .mo-icon,
-.input-send ::deep .composer-stop .mo-icon { width: 16px; height: 16px; font-size: 16px; }
+.input-actions-left > .attachment-button,
+.input-send > .composer-stop { --mo-icon-size: 16px; width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
 /* Keep the native file input in the Tab order and show its focus on the visual picker. */
 .input-actions-left { position: relative; }
 .input-actions-left ::deep .file-input {
@@ -72,12 +70,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
-.input-actions-left:has(.file-input:focus-visible) ::deep .attachment-button {
+.input-actions-left:has(.file-input:focus-visible) > .attachment-button {
     outline: 2px solid var(--mo-color-accent);
     outline-offset: 1px;
 }
 .input-model { min-width: 0; }
-.input-send ::deep .composer-send-label {
+.input-send > .composer-send-label {
+    --mo-icon-size: 15px;
     min-width: 0;
     height: 28px;
     padding: 0 10px;
@@ -88,12 +87,11 @@
     white-space: nowrap;
     text-transform: none;
 }
-.input-send ::deep .composer-send-label:disabled {
-    background: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-surface)) !important;
-    color: var(--mo-color-on-accent) !important;
+.input-send > .composer-send-label:disabled {
+    background: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-surface));
+    color: var(--mo-color-on-accent);
 }
 
-.input-send ::deep .mo-button > .mo-icon { width: 15px; height: 15px; font-size: 15px; }
 .composer-hint { color: var(--mo-color-text-muted); font-size: 11.5px; }
 .input-area[data-short=true] { padding-block: 8px; }
 .input-area[data-short=true] .composer-editor { max-height: 88px; }

@@ -8,7 +8,8 @@
 }
 .session-header { display: grid; flex: none; gap: 10px; min-width: 0; }
 .session-heading { display: flex; align-items: center; gap: 6px; }
-.session-heading ::deep .new-chat-button {
+.session-heading > .new-chat-button {
+    --mo-icon-size: 15px;
     flex: 1;
     min-width: 0;
     height: 34px;
@@ -20,19 +21,23 @@
     text-transform: none;
 }
 
-.session-heading ::deep .mo-button > .mo-icon,
-.session-footer ::deep .mo-button > .mo-icon { width: 15px; height: 15px; font-size: 15px; }
-.session-heading ::deep .session-close { padding: 5px; }
-.session-heading ::deep .session-close .mo-icon { width: 16px; height: 16px; font-size: 16px; }
-.session-header ::deep .session-search { min-width: 0; margin: 0; }
-.session-header .session-search { min-height: 32px; padding: 4px 10px; font-size: 12.5px; border-radius: 7px; }
+.session-heading > .session-close { --mo-icon-size: 16px; padding: 5px; }
+.session-header > .session-search {
+    min-width: 0;
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 12.5px;
+    border-radius: 7px;
+}
 
 .session-list-content { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .session-list-content.is-empty ::deep .mo-content-state { flex: 1; }
 .session-group { display: flex; flex-direction: column; gap: 3px; }
 .session-group-heading { padding: 2px 8px; color: var(--mo-color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .session-footer { flex: none; padding-top: 8px; border-top: 1px solid var(--mo-color-divider); }
-.session-footer ::deep .archive-manager-button {
+.session-footer > .archive-manager-button {
+    --mo-icon-size: 15px;
     justify-content: flex-start;
     width: 100%;
     min-height: 28px;
