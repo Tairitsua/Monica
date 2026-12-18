@@ -76,10 +76,12 @@ public sealed class SourceAnalyzerBuildTests
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = directory.FullName,
-            // Reused MSBuild nodes can keep the redirected output pipes open after the build exits.
-            ArgumentList = { "build", "--no-dependencies", "--disable-build-servers", "-c", configuration.Configuration, "--nologo" },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            // A child process can keep stdout open after dotnet exits. Read diagnostics from MSBuild's own log.
+            ArgumentList =
+            {
+                "build", "--no-dependencies", "--disable-build-servers", "-c", configuration.Configuration,
+                "--nologo", "-noConsoleLogger", "-fileLogger", "-fileLoggerParameters:LogFile=build.log;Verbosity=minimal"
+            },
             UseShellExecute = false,
             CreateNoWindow = true
         };
@@ -87,8 +89,6 @@ public sealed class SourceAnalyzerBuildTests
         using var process = Process.Start(start)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
-        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
-        var error = process.StandardError.ReadToEndAsync(timeout.Token);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -99,7 +99,7 @@ public sealed class SourceAnalyzerBuildTests
             process.WaitForExit();
             throw;
         }
-        return (process.ExitCode, await output + await error);
+        return (process.ExitCode, File.ReadAllText(Path.Combine(directory.FullName, "build.log")));
     }
 
     private static string FindRepositoryRoot()
