@@ -27,12 +27,13 @@ public sealed class BulkWriterTests
     [Fact]
     public async Task Execute_WhenAuditOptedIn_ShouldUseScopedConventionsWithoutChangingOtherOperationsOrGeneratingEvents()
     {
-        var clock = new FixedClock();
+        var clock = new AdvancingAuditClock();
         await using var app = await Factory().CreateAsync(seams => seams
             .With<TimeProvider>(clock)
             .With<ICurrentUser>(new TestCurrentUser("importer", "Import User")), Token);
         var plain = new SoftDeleteAuditRow { Id = new Guid("019a8c82-1d00-7000-8000-000000000065"), Title = "plain" };
         var audited = new SoftDeleteAuditRow { Id = new Guid("019a8c82-1d00-7000-8000-000000000066"), Title = "audited" };
+        var second = new SoftDeleteAuditRow { Title = "second" };
         var supplied = new SoftDeleteAuditRow
         {
             Id = new Guid("019a8c82-1d00-7000-8000-000000000067"), Title = "supplied", CreatorId = "original", CreationTime = new DateTime(2020, 1, 2)
@@ -44,21 +45,22 @@ public sealed class BulkWriterTests
             var operation = writer.Insert(db, new[] { plain });
             _ = operation.WithAuditProperties();
             await operation.ExecuteAsync(Token);
-            await writer.Insert(db, new[] { audited, supplied }).WithAuditProperties().ExecuteAsync(Token);
+            await writer.Insert(db, new[] { audited, second, supplied }).WithAuditProperties().ExecuteAsync(Token);
             Assert.Empty(db.ChangeTracker.Entries());
         }, cancellationToken: Token);
 
         Assert.Equal(default, plain.CreationTime);
         Assert.Null(plain.CreatorId);
-        Assert.Equal(clock.GetUtcNow().UtcDateTime, audited.CreationTime);
+        Assert.NotEqual(default, audited.CreationTime);
+        Assert.Equal(audited.CreationTime, second.CreationTime);
         Assert.Equal("importer", audited.CreatorId);
         Assert.Equal(new DateTime(2020, 1, 2), supplied.CreationTime);
         Assert.Equal("original", supplied.CreatorId);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
         {
-            Assert.Equal(3, await db.SoftDeleteRows.CountAsync(ct));
+            Assert.Equal(4, await db.SoftDeleteRows.CountAsync(ct));
             Assert.Empty(await db.Set<OutboxMessage>().ToArrayAsync(ct));
-            Assert.Equal(0, (await db.SoftDeleteRows.SingleAsync(row => row.Id == new Guid("019a8c82-1d00-7000-8000-000000000066"), ct)).EntityVersion);
+            Assert.Equal("importer", (await db.SoftDeleteRows.SingleAsync(row => row.Id == audited.Id, ct)).CreatorId);
         }, Token);
     }
 
@@ -224,11 +226,11 @@ public sealed class BulkWriterTests
     [Fact]
     public async Task Execute_WhenAuditFailureIsCaught_ShouldNotRequestRollbackOrPerformNativeIO()
     {
-        await using var app = await Factory().CreateAsync(seams => seams.With<IAuditPropertySetter>(new FailingAudit()), Token);
+        await using var app = await Factory().CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(async scope =>
         {
             await Assert.ThrowsAsync<ApplicationException>(() => scope.Resolve<IBulkWriter>()
-                .Insert(scope.Resolve<TestRepositoryDbContext>(), new[] { new HardDeleteRow { Id = new Guid("019a8c82-1d00-7000-8000-0000000000c8") } })
+                .Insert(scope.Resolve<TestRepositoryDbContext>(), new[] { new HardDeleteRow { OnAudit = _ => throw new ApplicationException("audit input failed") } })
                 .WithAuditProperties().ExecuteAsync(Token));
             Assert.Null(scope.Resolve<IUnitOfWorkManager>().Current!.FirstFailure);
         }, cancellationToken: Token);
@@ -269,17 +271,4 @@ public sealed class BulkWriterTests
             Assert.Empty(await db.GeneratedRows.ToArrayAsync(ct));
             if (outbox) Assert.Empty(await db.Set<OutboxMessage>().ToArrayAsync(ct));
         }, Token);
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(2026, 10, 30, 12, 0, 0, TimeSpan.Zero);
-    }
-
-    private sealed class FailingAudit : IAuditPropertySetter
-    {
-        public void SetCreationProperties(object targetObject) => throw new ApplicationException("audit input failed");
-        public void SetModificationProperties(object targetObject) => throw new NotSupportedException();
-        public void SetDeletionProperties(object targetObject) => throw new NotSupportedException();
-        public void IncrementEntityVersionProperty(object targetObject) => throw new NotSupportedException();
-    }
 }

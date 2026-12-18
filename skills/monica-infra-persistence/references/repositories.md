@@ -37,7 +37,28 @@ Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery transla
 
 Implement `IHasSoftDelete` on the hierarchy root. `db.Orders.IncludeSoftDeleted()` from `Monica.Repository.Persistence.Extensions` disables only `Monica.SoftDelete`. Name tenant and access filters separately. Calling `IgnoreQueryFilters()` without names disables all filters.
 
-The default audit setter requires a scoped `ICurrentUser`. `AddApplication()` and `AddAuthentication()` supply it. Other hosts must register their own identity or an `IAuditPropertySetter`. Audit properties need public getters and may have private setters. Saves fill missing creation and deletion times, preserve supplied identities and refresh modification metadata from the scoped user. The clock defaults to UTC. `IHasConcurrencyStamp` supplies the optimistic concurrency token.
+`FullAuditedEntity<TKey>` fills missing creation and deletion fields and updates modification fields on edits and soft deletes. When overriding `ApplyAudit`, check `CreatorId` before `base.ApplyAudit` to preserve imported ID and name pairs.
+
+For partial auditing, implement the rule directly on the entity.
+
+```csharp
+using Monica.Repository.Entity.Abstractions;
+using Monica.Repository.Persistence.Models;
+
+public sealed class Receipt : Entity<Guid>, IAuditedEntity
+{
+    public DateTime? EditedAt { get; private set; }
+
+    public void ApplyAudit(PersistenceChangeKind kind, in AuditStamp stamp)
+    {
+        if (kind == PersistenceChangeKind.Updated) EditedAt = stamp.Time;
+    }
+}
+```
+
+Each save shares one stamp with deployment time (UTC by default) and nullable `UserId` and `UserName` from scoped `ICurrentUser`. `Deleted` means soft deletion. Physical deletes skip auditing. Restores use `Updated` and require explicit cleanup of deletion fields.
+
+Change only local scalar fields. `IPersistencePolicy` runs after auditing and concurrency. `IHasCreationTime` controls default ordering and `IHasConcurrencyStamp` enables optimistic concurrency.
 
 Implement `IHasExtraProperties` with `public ExtraPropertyDictionary ExtraProperties { get; set; } = [];`. Use `order.SetProperty("source", "import")` and `order.GetProperty<string>("source")`. Missing and null fields return the fallback. Check `ExtraProperties.ContainsKey` to distinguish them. Reloaded JSON uses Int64 for integers, Double for fractions, DateTime for ISO timestamps and JsonElement for objects and arrays.
 
@@ -80,7 +101,7 @@ await bulkWriter.Insert(context, rows)
     .ExecuteAsync(cancellationToken);
 ```
 
-Omit `WithAuditProperties()` when rows already contain their final fields. It returns a new immutable operation configuration and applies the context scope's existing `IAuditPropertySetter.SetCreationProperties` conventions before provider validation and I/O: missing creation time and creator identity are filled, supplied values follow the setter's preservation rules, and the Clock deployment timezone is honored. It does not enable entity events, audit logs, synchronization fields, optimistic concurrency, or soft deletion. The writer never attaches input rows or traverses navigation graphs. `Execute` is the synchronous counterpart.
+Omit `WithAuditProperties()` when rows already contain their final fields. It returns a new immutable operation and calls `IAuditedEntity.ApplyAudit` with `Created` before provider validation and I/O. All opted-in entities in that execution share the same stamp. The writer does not attach rows, traverse navigations, run persistence extensions, generate audit logs, publish events or apply optimistic concurrency or soft deletion. `Execute` is the synchronous counterpart.
 
 Every nonempty insert requires an active writable managed transaction, validated before row validation or change detection. The writer borrows the supplied context and transaction, reports its row type to snapshot version tracking after row validation, and never saves or commits for the caller. Provider selection uses the context's owning scope and registered generic context type, including physical adapters. A logical sharding coordinator is rejected: select a physical route whose connection and transaction match its owner, then execute sequentially. Additional effects from triggers require the named operation's complete snapshot dependency declaration; the writer cannot infer them.
 

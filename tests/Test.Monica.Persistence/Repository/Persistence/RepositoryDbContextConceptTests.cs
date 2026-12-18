@@ -1,10 +1,12 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Monica.Authority.Identity.Abstractions;
+using Monica.Core.Clock;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
-using Monica.Repository.Entity.Services;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Extensions;
 using Monica.Testing.Doubles;
@@ -142,14 +144,39 @@ public sealed class RepositoryDbContextConceptTests
         softDeleted.DeleterId.Should().Be(TESTER_ID);
     }
 
+    [Fact]
+    public async Task SaveChanges_WithoutIdentityService_UsesDeploymentTimeAndLeavesActorEmpty()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var fixture = await DbContextFixture<TestRepositoryDbContext>.UseSqliteInMemory(services =>
+        {
+            services.RemoveAll<ICurrentUser>();
+            services.AddSingleton<TimeProvider>(new MidnightUtc());
+            services.AddSingleton(Options.Create(new ModuleClockOption { LocalTimeZone = CommonTimeZone.China }));
+        }).EnsureCreatedAsync(token);
+        Assert.Null(fixture.Services.GetService<ICurrentUser>());
+        var row = new SoftDeleteAuditRow { Title = "offline" };
+        fixture.Context.Add(row);
+        await fixture.Context.SaveChangesAsync(token);
+        fixture.Context.ChangeTracker.Clear();
+
+        var persisted = await fixture.Context.SoftDeleteRows.SingleAsync(token);
+        Assert.Equal(new DateTime(2030, 1, 2, 8, 0, 0), persisted.CreationTime);
+        // RepositoryDbContext defaults non-key string columns to an empty string on insert.
+        Assert.Equal(string.Empty, persisted.CreatorId);
+    }
+
+    private sealed class MidnightUtc : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2030, 1, 2, 0, 0, 0, TimeSpan.Zero);
+    }
+
     private static async Task<DbContextFixture<TestRepositoryDbContext>> CreateFixtureAsync()
     {
         // Replace the identity input while retaining the production audit implementation.
         var fixture = DbContextFixture<TestRepositoryDbContext>.UseSqliteInMemory(services =>
         {
-            services.AddSingleton<IAuditPropertySetter>(new AuditPropertySetter(
-                new TestCurrentUser(TESTER_ID, "concept-tester"), TimeProvider.System,
-                Options.Create(new ModuleClockOption())));
+            services.AddSingleton<ICurrentUser>(new TestCurrentUser(TESTER_ID, "concept-tester"));
         });
         return await fixture.EnsureCreatedAsync(TestContext.Current.CancellationToken);
     }

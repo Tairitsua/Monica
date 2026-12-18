@@ -25,7 +25,6 @@ using Monica.Repository;
 using Monica.Repository.Bulk.Abstractions;
 using Monica.Repository.Bulk.Services;
 using Monica.Repository.Entity.Abstractions;
-using Monica.Repository.Entity.Services;
 using Monica.Repository.Facades;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Metrics;
@@ -152,7 +151,6 @@ public static class ModuleRepositoryRegistrationExtensions
         {
             context.Services.AddScoped<IDbContextProvider<TDbContext>, DefaultDbContextProvider<TDbContext>>();
             
-            context.Services.TryAddTransient<IAuditPropertySetter, AuditPropertySetter>();
             context.Services.TryAddSingleton(TimeProvider.System);
             context.Services.AddSingleton(new RepositoryDbContextRegistration(
                 typeof(TDbContext),

@@ -48,8 +48,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     public ICachedServiceProvider CachedServiceProvider { get; } = serviceProvider;
 
-    protected IAuditPropertySetter AuditPropertySetter => CachedServiceProvider.GetRequiredService<IAuditPropertySetter>();
-
     protected ILogger<RepositoryDbContext<TDbContext>> Logger => CachedServiceProvider.GetService<ILogger<RepositoryDbContext<TDbContext>>>() ?? NullLogger<RepositoryDbContext<TDbContext>>.Instance;
 
     protected ModuleRepositoryOption Options => CachedServiceProvider.GetRequiredService<IOptions<ModuleRepositoryOption>>().Value;
@@ -430,7 +428,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             // Sharding coordinators delegate their EF save to physical RepositoryDbContexts. Policies
             // belong to those actual saves, never to both the aggregate tracker and its physical trackers.
             IReadOnlyList<PersistenceChange> changes = this is IRepositoryContextAdapter { CoordinatesSave: true }
-                ? [] : PersistencePolicies.Apply(this, AuditPropertySetter, CachedServiceProvider.GetServices<IPersistencePolicy>());
+                ? [] : PersistencePolicies.Apply(this, CachedServiceProvider.UnderlyingProvider, CachedServiceProvider.GetServices<IPersistencePolicy>());
             CaptureSnapshotChanges(changes.Select(change => change.Entry.Metadata.ClrType));
             ChangeTracker.AutoDetectChangesEnabled = false;
             var outbox = CachedServiceProvider.GetService<OutboxRegistration<TDbContext>>();

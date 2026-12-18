@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Bootstrap;
@@ -15,7 +14,6 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
-using Monica.Repository.Entity.Abstractions;
 using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
@@ -285,7 +283,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             monica.AddConfiguration(inputPlan);
         });
         builder.Services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
-        builder.Services.Replace(ServiceDescriptor.Singleton<IAuditPropertySetter, NoOpAuditPropertySetter>());
         return builder.Services.BuildServiceProvider();
     }
 
@@ -386,26 +383,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             {
                 await provider.DisposeAsync();
             }
-        }
-    }
-
-
-    private sealed class NoOpAuditPropertySetter : IAuditPropertySetter
-    {
-        public void SetCreationProperties(object targetObject)
-        {
-        }
-
-        public void SetModificationProperties(object targetObject)
-        {
-        }
-
-        public void SetDeletionProperties(object targetObject)
-        {
-        }
-
-        public void IncrementEntityVersionProperty(object targetObject)
-        {
         }
     }
 }

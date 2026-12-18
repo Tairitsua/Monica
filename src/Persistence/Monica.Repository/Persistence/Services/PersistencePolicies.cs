@@ -1,5 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Monica.Authority.Identity.Abstractions;
+using Monica.Core.Clock;
+using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Models;
@@ -10,7 +15,7 @@ namespace Monica.Repository.Persistence.Services;
 internal static class PersistencePolicies
 {
     public static IReadOnlyList<PersistenceChange> Apply(
-        DbContext context, IAuditPropertySetter audit, IEnumerable<IPersistencePolicy> extensions)
+        DbContext context, IServiceProvider services, IEnumerable<IPersistencePolicy> extensions)
     {
         if (context.ChangeTracker.AutoDetectChangesEnabled) context.ChangeTracker.DetectChanges();
         ResolveDeferredCascades(context.ChangeTracker);
@@ -26,6 +31,7 @@ internal static class PersistencePolicies
                 _ => PersistenceChangeKind.Updated
             })).ToArray();
 
+        AuditStamp? stamp = null;
         foreach (var change in changes)
         {
             var entry = change.Entry;
@@ -40,32 +46,40 @@ internal static class PersistencePolicies
                 Set(entry, nameof(IHasSoftDelete.IsDeleted), true);
             }
 
-            var before = entry.CurrentValues.Clone();
-            if (change.Kind == PersistenceChangeKind.Created)
-                audit.SetCreationProperties(entry.Entity);
-            else if (entry.State != EntityState.Deleted)
+            if (entry.State == EntityState.Deleted) continue;
+
+            if (entry.Entity is IAuditedEntity audited)
             {
-                audit.IncrementEntityVersionProperty(entry.Entity);
-                audit.SetModificationProperties(entry.Entity);
-                if (change.Kind == PersistenceChangeKind.Deleted) audit.SetDeletionProperties(entry.Entity);
+                // A callback can change private scalar properties even with automatic detection disabled.
+                var before = SnapshotForUpdate(entry);
+                audited.ApplyAudit(change.Kind, stamp ??= CaptureAudit(services));
+                MarkPolicyChanges(entry, before);
             }
 
-            if (entry.Entity is IHasConcurrencyStamp stamp && entry.State != EntityState.Deleted)
+            if (entry.Entity is IHasConcurrencyStamp concurrency)
             {
-                if (change.Kind != PersistenceChangeKind.Created || string.IsNullOrEmpty(stamp.ConcurrencyStamp))
+                if (change.Kind != PersistenceChangeKind.Created || string.IsNullOrEmpty(concurrency.ConcurrencyStamp))
                     Set(entry, nameof(IHasConcurrencyStamp.ConcurrencyStamp), Guid.NewGuid().ToString("N"));
                 // OriginalValue remains EF's load-time token, including across repeated successful flushes.
             }
-            MarkPolicyChanges(entry, before);
         }
 
         foreach (var extension in extensions)
         {
-            var before = changes.Select(x => x.Entry.CurrentValues.Clone()).ToArray();
+            var before = changes.Select(x => SnapshotForUpdate(x.Entry)).ToArray();
             extension.Apply(context, changes);
             for (var i = 0; i < changes.Length; i++) MarkPolicyChanges(changes[i].Entry, before[i]);
         }
         return changes;
+    }
+
+    internal static AuditStamp CaptureAudit(IServiceProvider services)
+    {
+        var utc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var zone = services.GetRequiredService<IOptions<ModuleClockOption>>().Value.LocalTimeZone;
+        var user = services.GetService<ICurrentUser>();
+        return new AuditStamp(zone is { } local ? TimeZoneInfo.ConvertTimeFromUtc(utc, local.GetTimeZoneInfo()) : utc,
+            user?.Id, user?.Username);
     }
 
     private static void ResolveDeferredCascades(ChangeTracker tracker)
@@ -83,9 +97,12 @@ internal static class PersistencePolicies
         tracker.CascadeChanges();
     }
 
-    private static void MarkPolicyChanges(EntityEntry entry, PropertyValues before)
+    private static PropertyValues? SnapshotForUpdate(EntityEntry entry)
+        => entry.State is EntityState.Added or EntityState.Deleted ? null : entry.CurrentValues.Clone();
+
+    private static void MarkPolicyChanges(EntityEntry entry, PropertyValues? before)
     {
-        if (entry.State is EntityState.Added or EntityState.Deleted) return;
+        if (before is null) return;
         foreach (var property in entry.Properties)
             if (!Equals(before[property.Metadata.Name], property.CurrentValue))
                 property.IsModified = true;

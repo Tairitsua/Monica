@@ -59,6 +59,10 @@ public sealed class Order : Entity<Guid>
 
 Create a new object with `new Order(Guid.CreateVersion7(), number)` and assign identities before wiring relationships. `Approve()` rejects a repeated transition; the caller cannot toggle the flag directly.
 
+## Audit fields
+
+Use `FullAuditedEntity<TKey>` for standard creation, modification and soft deletion. For a partial rule, implement `IAuditedEntity.ApplyAudit` on the entity. Read the supplied stamp. Choose whether to preserve imported values. Use `IHasCreationTime` only when exposing a creation time for query ordering.
+
 ## Common mistakes
 
 - Preserve the existing identity on update, restore, import, synchronization and retry of the same accepted object. A genuinely new copy gets a new identity; a business number or revision is not a substitute.
@@ -69,5 +73,6 @@ Create a new object with `new Order(Guid.CreateVersion7(), number)` and assign i
 
 | Need | Read |
 | --- | --- |
+| Audit fields and soft deletion | `$monica-infra-persistence` → `references/repositories.md#apply-entity-conventions` |
 | Application-owned entity keys | `$monica-infra-persistence` → `references/repositories.md#assign-application-uuid-keys` |
 | Write boundaries | `$monica-infra-persistence` → `references/transactions.md` |

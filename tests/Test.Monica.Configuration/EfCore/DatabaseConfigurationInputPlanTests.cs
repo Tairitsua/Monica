@@ -2,7 +2,6 @@ using Microsoft.Extensions.Configuration;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Models;
@@ -13,7 +12,6 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
-using Monica.Repository.Entity.Abstractions;
 using Monica.Testing.Hosting;
 using Xunit;
 
@@ -45,7 +43,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             monica.AddConfiguration(inputPlan);
         });
         builder.Services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
-        builder.Services.Replace(ServiceDescriptor.Singleton<IAuditPropertySetter, NoOpAuditPropertySetter>());
         using var runtimeHost = builder.Build();
         builder.Configuration["DeploymentInputPlan:Endpoint"] = "https://candidate.test";
         startup!.Endpoint.Should().Be("https://initial.test");
