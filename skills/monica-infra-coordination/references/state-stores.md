@@ -24,11 +24,24 @@ builder.AddMonica(monica =>
 ```
 
 - `SetCommonDistributedStateStoreProvider<TProvider>()` plugs in a custom `IDistributedStateStore`. Requesting distributed storage without registering a provider fails composition rather than falling back to memory.
-- Custom providers can derive from `StateStoreBase` or `DistributedStateStoreBase`. Both have parameterless constructors. Only providers that log need to inject `ILogger<TProvider>`.
+- Implement `IStateStore` or `IDistributedStateStore` (adds raw reads). Read value and version together. Return the atomic write’s own version without rereading.
 - **Keyed stores:** both Redis calls return the StateStore registration. Each key has its own Redis profile and leaves the default unchanged. Alternatives include `AddKeyedCommonStateStore(key, useDistributed: true)` and `AddKeyedStateStore<TProvider>(key)`. Resolve via `GetRequiredKeyedService<IStateStore>(key)`.
 - **Shared Redis connections:** other Redis infrastructure can reuse `IRedisConnectionFactory.CreateConnection(RedisConnectionConfiguration, ERedisConnectionType)` directly (register multiplexers as host-owned singletons; Cluster mode requires database `0`; Sentinel control credentials are separate via `SentinelUser`/`SentinelPassword` unless using the single-password `UseSentinelConnection` helper).
 
 To diagnose a slow first connection, group factory logs by process and `ConnectionAttempt`. `StageElapsedMs` measures the driver call to open the Sentinel control connection (`Sentinel`) or discover and connect to the managed primary (`Sentinel-Primary`). `TotalElapsedMs` is cumulative from the start of that attempt. Compare these fields on success or failure. A warning that a connection will reconnect in the background means the driver returned before connectivity was established.
+
+## Create or replace
+
+```csharp
+var (_, etag) = await store.GetStateAndETagAsync<string>(key, ct);
+if (etag.Length == 0)
+    return await store.TrySaveStateIfNotExistsAsync(key, text, ct);
+
+var (saved, _) = await store.TrySaveStateWithETagAsync(key, text, etag, ct);
+return saved;
+```
+
+Only absence yields an empty ETag. Keep `NewETag` for dependent writes. Missing keys and mismatches yield `(false, null)` or `false` for `TryDeleteStateWithETagAsync`. Reload before retrying. Storage failures throw.
 
 ## Provider semantics and TTL traps
 
@@ -36,8 +49,8 @@ To diagnose a slow first connection, group factory logs by process and `Connecti
 | --- | --- | --- |
 | `TimeSpan.Zero` TTL | **Expires immediately** (omit or pass `null` for permanent) | **Makes entry permanent** (`DefaultTTL` is `null`; negative durations rejected) |
 | Key prefixing | In-process only | Stores `<KeyPrefix>:<key>` (no AppId added); hash uses `data` and `version` fields |
-| `ExistAsync` on `null` value | Returns `false` for null payload | Returns `true` when `data` field exists (including JSON `null`) |
-| Concurrency | In-memory ETag | Conditional writes and deletes require the exact ETag. Empty values and `"0"` are not wildcards. Use `TrySaveStateIfNotExistsAsync` for atomic creation. |
+| `ExistAsync` on `null` value | Returns `true` while the entry exists | Returns `true` when `data` field exists (including JSON `null`) |
+| Conditional replacement | Original declared type and exact ETag | Exact ETag, atomic version and TTL update |
 
 Use `GetStateAsync<T>` for a known key or a bulk read for a set of keys. For pattern discovery, check `EStateStoreCapabilities.KeyScanning` before calling `ScanKeysAsync`. Redis scans across primary nodes are non-atomic. Store searchable fields in a separate index when lookups depend on payload content.
 

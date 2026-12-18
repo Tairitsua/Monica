@@ -13,6 +13,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- `IStateStore.TrySaveStateWithETagAsync` returns the outcome and the version from one conditional write. Discard the version when only the outcome matters. Removed `TrySaveStateWithETagWithoutReadBackAsync`, the two store base classes and the unused ETag exception types. Implement provider interfaces directly. Memory entries are internal, stored nulls count as present and conditional deletes return false for absent keys.
 - Logging UI exports use the current reader. Removed `LoggingService`, the host buffer and `/logging-ui/current/export`. Create and dispose custom readers through `LogReadingSessionFactory`. Use `GetSnapshot()` for reader state and `LogFileQueryService` for files. See [logging](skills/monica-infra-observability/references/logging.md).
 - Removed `IDistributedStateStore.QueryStateAsync`, `Monica.StateStore.Queries` and `EStateStoreCapabilities.QueryState`. Use key or bulk reads, or scan keys on providers that support it. See [state stores](skills/monica-infra-coordination/references/state-stores.md).
 - `RequestValidationException` now takes the validation results only. Read `ValidationErrors` for field details. The other constructors and mutable log level have been removed.

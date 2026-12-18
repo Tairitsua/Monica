@@ -8,17 +8,22 @@ using Monica.StateStore.Models;
 namespace Monica.StateStore.Providers.Memory;
 
 /// <summary>
-/// Memory cache based state store implementation
+/// Stores typed entries in the host memory cache. A conditional write must use the original declared value type.
 /// </summary>
 public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCacheProvider> logger)
-    : StateStoreBase, IMemoryStateStore, IStateStoreKeyTtlReader
+    : IMemoryStateStore, IStateStoreKeyTtlReader
 {
     // The provider serializes writes and removals. Reads observe a single published entry without locking.
     private readonly Lock _writeLock = new();
     private readonly ConcurrentDictionary<string, IStateEntry> _keyRegistry = new();
 
-    public override Task<Dictionary<string, T?>> GetBulkStateAsync<T>(IReadOnlyList<string> keys,
-        bool removeEmptyValue = true, CancellationToken cancellationToken = default) where T : default
+    /// <inheritdoc />
+    public virtual Task<bool> ExistAsync(string key, CancellationToken cancellationToken = default)
+        => Task.FromResult(memoryCache.TryGetValue(key, out var entry) && entry is IStateEntry);
+
+    /// <inheritdoc />
+    public virtual Task<Dictionary<string, T?>> GetBulkStateAsync<T>(IReadOnlyList<string> keys,
+        bool removeEmptyValue = true, CancellationToken cancellationToken = default)
     {
         var result = new Dictionary<string, T?>();
 
@@ -37,7 +42,8 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.FromResult(result);
     }
 
-    public override Task<T?> GetStateAsync<T>(string key, CancellationToken cancellationToken = default) where T : default
+    /// <inheritdoc />
+    public virtual Task<T?> GetStateAsync<T>(string key, CancellationToken cancellationToken = default)
     {
         if (memoryCache.TryGetValue(key, out var entry) && entry is IStateEntry {Value: T value})
         {
@@ -47,21 +53,24 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.FromResult<T?>(default);
     }
 
-    public override Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
+    /// <inheritdoc />
+    public virtual Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         Save(key, value, ResolveExpiration(ttl));
         logger.LogDebug("Saved state with key: {Key}", key);
         return Task.CompletedTask;
     }
 
-    public override Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
     {
         lock (_writeLock) Remove(key);
         logger.LogDebug("Deleted state with key: {Key}", key);
         return Task.CompletedTask;
     }
 
-    public override Task DeleteBulkStateAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual Task DeleteBulkStateAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken = default)
     {
         foreach (var key in keys)
         {
@@ -72,18 +81,22 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.CompletedTask;
     }
 
-    public override Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key,
-        CancellationToken cancellationToken = default) where T : default
+    /// <inheritdoc />
+    public virtual Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key,
+        CancellationToken cancellationToken = default)
     {
-        if (memoryCache.TryGetValue(key, out var entry) && entry is IStateEntry {Value: T value} stateEntry)
+        memoryCache.TryGetValue(key, out var entry);
+        return Task.FromResult<(T?, string)>(entry switch
         {
-            return Task.FromResult<(T?, string)>((value, stateEntry.ETag));
-        }
-
-        return Task.FromResult<(T?, string)>((default(T), ""));
+            StateEntry<T> typed => (typed.Value, typed.ETag),
+            IStateEntry { Value: T value } compatible => (value, compatible.ETag),
+            IStateEntry { Value: null } empty when default(T) is null => (default, empty.ETag),
+            _ => (default, string.Empty)
+        });
     }
 
-    public override Task<(bool Success, string? NewETag)> TrySaveStateWithETagAsync<T>(string key, T value, string expectedETag,
+    /// <inheritdoc />
+    public virtual Task<(bool Success, string? NewETag)> TrySaveStateWithETagAsync<T>(string key, T value, string expectedETag,
         CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         var expiresAt = ResolveExpiration(ttl);
@@ -109,7 +122,8 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         }
     }
 
-    public override Task<bool> TrySaveStateIfNotExistsAsync<T>(string key, T value,
+    /// <inheritdoc />
+    public virtual Task<bool> TrySaveStateIfNotExistsAsync<T>(string key, T value,
         CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         var expiresAt = ResolveExpiration(ttl);
@@ -128,7 +142,8 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         }
     }
 
-    public override Task<List<string>> ScanKeysAsync(string pattern, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual Task<List<string>> ScanKeysAsync(string pattern, CancellationToken cancellationToken = default)
     {
         var regex = GlobToRegex(pattern);
         var keys = _keyRegistry
@@ -141,7 +156,8 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.FromResult(keys);
     }
 
-    public override Task SaveBulkStateAsync<T>(
+    /// <inheritdoc />
+    public virtual Task SaveBulkStateAsync<T>(
         IReadOnlyList<(string Key, T Value)> items,
         CancellationToken cancellationToken = default,
         TimeSpan? ttl = null)
@@ -157,6 +173,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task<StateStoreKeyTtlSnapshot> GetKeyTtlAsync(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -169,7 +186,8 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.FromResult(CreateTtlSnapshot(stateEntry.ExpiresAt));
     }
 
-    public override Task<bool> TryDeleteStateWithETagAsync(
+    /// <inheritdoc />
+    public virtual Task<bool> TryDeleteStateWithETagAsync(
         string key,
         string expectedETag,
         CancellationToken cancellationToken = default)
@@ -178,7 +196,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         {
             if (!memoryCache.TryGetValue(key, out var entry) || entry is not IStateEntry current)
             {
-                return Task.FromResult(expectedETag == "0" || string.IsNullOrEmpty(expectedETag));
+                return Task.FromResult(false);
             }
 
             if (current.ETag != expectedETag)
