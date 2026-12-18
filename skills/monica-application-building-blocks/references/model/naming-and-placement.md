@@ -32,7 +32,7 @@ For a missing repository, verify the assembly scope and the closed `IRepository<
 
 Name the file after its primary type. Put `IOrderingCommandApi` in `IOrderingCommandApi.cs` and each action in its own file, such as `CommandHandlerApproveOrder.cs`. Keep a DTO beside the method or type that owns it while it serves one operation. Move a shared shape to the common published language `Models/` folder when callers share the concept.
 
-Give separately callable methods individual operation identities even when their input shapes match. Preserve public operation IDs when required by pinning the ID on the intent attribute. See [application contracts](../templates/application-contract.md) and [support types](adapters-and-support-types.md#facade-and-other-support-types).
+Give separately callable methods individual operation identities even when their input shapes match. When renaming a published method, follow the [operation ID rules](../../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). See [application contracts](../templates/application-contract.md) and [support types](adapters-and-support-types.md#facade-and-other-support-types).
 
 ## Placement and large-role topics
 

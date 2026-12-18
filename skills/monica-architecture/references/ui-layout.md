@@ -4,10 +4,15 @@ Put reusable infrastructure in `Monica.{Name}` and its Blazor presentation in `M
 
 Product pages use `Monica.UI.Host`, with optional `Monica.UI.Primitives`. Workbenches reference `Monica.UI.Console` and contribute pages without requiring a navigation Shell. Select `Monica.UI.Content` explicitly for Markdown. A workbench consumed solely as a host UI feature can ship as one UI package with its supporting services.
 
-Keep route pages under `Pages/` and supporting components, dialogs, view models, state, and formatters in root folders for one small UI feature. In a composite UI project, group each feature under `UI{Name}/Components`, `Dialogs`, `Models`, `State`, and `Support`; keep route pages and localization at project level. Pages reach runtime behavior through public Facades.
+## Split by responsibility
 
-`State/` owns evidence, selection, loading status, browser preferences, and serialized transitions. Keep a component's live cancellation source, polling task, interop references, and pending dialogs with that component or a session it explicitly creates and owns. Injected circuit-scoped state remains borrowed. `Support/` owns UI-only resolvers, formatters, and coordinators. Reuse public infrastructure models where possible. A UI module should not add a data-access service wrapper around a Facade.
+Keep routes in `Pages/` and resources in `Localization/` at project level. For a small workbench use project-level folders for the parts it needs. In a composite UI package, group those parts by feature under `UI{Name}/`. The conventional module and page names are `Module{Name}UI` and `UI{Name}[Action]Page`.
 
-Keep a page as a composition shell. Extract a section into a component when it has its own visual responsibility; move selection, evidence, and coordinated transitions into state; move display transformation into support. Separate operational tasks into real routes when each needs its own selection, evidence, or next action, preserving the exact portable selection in navigation. A page accumulating many private fields, guards, or duplicated loading markup is a useful signal to decompose. Cancellation primitives identify a lifetime owner rather than a requirement to move them into a shared service. Approximate line counts can prompt review but are not correctness limits.
+| Responsibility | Placement |
+| --- | --- |
+| Read route parameters and compose a user task | A page. Give independent tasks their own routes and preserve the exact selection ID across them. |
+| Present a section, handle interaction or show a dialog | `Components/` or `Dialogs/`. Pass data and callbacks through parameters and `EventCallback`. Reuse content states from `$monica-ui-components` → `references/content-states.md` for repeated loading and empty views. |
+| Share evidence, selection, computed guards or ordered transitions | `State/` with an explicit [lifetime owner](page-state-pattern.md). Keep simple local state in the component. |
+| Format values or coordinate UI-only behavior | `Support/`. Reuse public infrastructure models and inject runtime Facades directly. Introduce a UI model only for presentation-specific data. |
 
-The conventional names are `Module{Name}UI`, `UI{Name}/`, and `UI{Name}[Action]Page`. For async Facade-calling state and cleanup, see [page-state-pattern.md](page-state-pattern.md); for an actual large-page refactor, see [refactoring-examples.md](refactoring-examples.md).
+Base extraction on independent responsibilities and lifetimes. A page's size, field count or use of cancellation can prompt a review. See [Repository and Scheduler examples](refactoring-examples.md).

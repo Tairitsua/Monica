@@ -3,7 +3,7 @@
 ## Project changes
 
 - Project skills live under `.agents/skills` by default. Selecting Claude also projects to `.claude/skills`. Global projections change the user's skill directories and require an explicit request.
-- Review all affected directories, especially existing skills with local changes. Guide stages whole skill trees. It does not merge individual files into a managed skill. Keep repository-specific skills outside managed trees.
+- Review all affected directories, especially existing skills with local changes. Review the [plan digest](cli.md#preview-and-apply) before applying. Guide stages complete skill trees under the workspace lock and restores the previous files if application fails. It does not merge individual files into a managed skill. Keep repository-specific skills outside managed trees.
 - Check the exact marked spans in `AGENTS.md` and the Guide-owned `@AGENTS.md` import in `CLAUDE.md`. Preserve surrounding text. Repair duplicate or malformed markers before applying. Keep nested instruction files under their original owners.
 - If instructions change, start a new agent run or session to load them. If skill discovery alone fails, inspect the target paths and restart the host only if necessary.
 - A stale digest must be previewed again. After a failure inspect the project diff and run `doctor` before retrying. Do not replace a missing release with a branch, a partial archive or an unrelated channel.
@@ -20,4 +20,4 @@ Warm the signed catalog, Guide engine, web assets and required versions while co
 
 ## Contribution policy
 
-Read `monica guide issue status --json` before preparing an issue. `prepare` permits local drafts. `ask` requires asking first. `never` excludes preparation. Follow `$monica-contribution` for classification and the private route for suspected vulnerabilities. A stored mode never authorizes a remote action.
+Read `monica guide issue status --json` before preparing an issue. `prepare` permits local drafts. `ask` requires asking first. `never` excludes preparation. Follow `$monica-contribution` for classification and the private route for suspected vulnerabilities. Remote actions require current-session approval. Change the shared mode only through a reviewed setup plan when requested.

@@ -19,7 +19,7 @@ builder.AddMonica(monica =>
 
 ## Runtime capability gates and storage
 
-- `AgentCapabilityFacade.GetManagementInfoAsync()` queries registered skills/MCP entries. Catalog (`SetCatalogEnabledAsync`) and entry (`SetEntryEnabledAsync`) commands return `Task<Result>` and persist only toggles in `<ModuleAIOption.StorageRootPath>/capabilities.json` (default `monica_data/ai/capabilities.json`; set an absolute storage root in production). See [MCP commands and reload](mcp.md#commands-queries-and-explicit-reload) for the separate readback contract.
+- Grant `AI.View` to inspect skills with `AgentCapabilityFacade.GetManagementInfoAsync()`. Skill switches require `AI.Manage`. `SetCatalogEnabledAsync` and `SetEntryEnabledAsync` persist the gates in `<ModuleAIOption.StorageRootPath>/capabilities.json`. See [MCP commands and reload](mcp.md#commands-queries-and-explicit-reload) for MCP-specific permissions and readback.
 - **Effective availability:** `AgentCapabilityEntryInfo.IsEnabled` combines `IsBuiltInEnabled`, `IsCatalogEnabled`, `IsEntryEnabled`, and `DisabledReason`. Runtime switches cannot add undiscovered types, mount filesystem roots, or enable script runners.
-- **Skill-backed MCP exposure:** all skills declaring an MCP server definition (including knowledge-base lookup and RAG knowledge) are disabled for external MCP exposure by default; `EnabledByDefault` has been removed. `SetSkillMcpServerEnabledAsync(...)` explicitly opts in or out separately from in-process chat-agent availability and takes effect only at the next host startup, for skills whose required modules are loaded. Configure explicit HTTP authorization when exposing HTTP skills (see [MCP](mcp.md)).
+- For external MCP exposure, select the skill separately from in-process availability. [MCP](mcp.md) covers opt-in, restart and HTTP access.
 - The companion UI lives at `/ai/capabilities` (see [AI workbench](ai-workbench.md)).

@@ -4,7 +4,7 @@ Use a module when a technical capability needs its own dependencies, provider ch
 
 ## Compose a shared capability
 
-Suppose several roles use an existing scoped `ReportExporter` that takes `ITaskProgressService`. Keep the exporter and its provider dependencies in `Platform.Infrastructure`. Put the following file in its `Modules/` folder, referencing `Monica.Core` and `Monica.StateStore`. Import the application's exporter namespace as needed. Keep DTOs and annotations in Protocol free of provider dependencies.
+Suppose several roles use an existing scoped `ReportExporter` that takes `ITaskProgressService`. For reporting and cancellation use `$monica-infra-coordination` → `references/task-progress.md`. Keep the exporter and its provider dependencies in `Platform.Infrastructure`. Put the following file in its `Modules/` folder, referencing `Monica.Core` and `Monica.StateStore`. Import the application's exporter namespace as needed. Keep DTOs and annotations in Protocol free of provider dependencies.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;

@@ -1,6 +1,8 @@
 # Application contract
 
-Declare a typed method only for a caller in application code, including a same-role caller. In `Shared/Platform.Protocol/Domains/{Domain}/` keep at most one `I{Domain}CommandApi` and one `I{Domain}QueryApi`. Each method has one implementation in a role of that domain. Methods on one API may belong to different roles.
+Declare a typed method only for a caller in application code, including a same-role caller. In `src/Shared/Platform.Protocol/Domains/{Domain}/` keep at most one `I{Domain}CommandApi` and one `I{Domain}QueryApi`. Each method has one implementation in a role of that domain. Methods on one API may belong to different roles.
+
+Put each interface in its own file. The examples share a namespace and use the product's existing `AppDomains.Ordering` identifier. See the matching [command](operation.md#approve-an-order) and [query](operation.md#read-an-order-summary).
 
 ```csharp
 using Monica.ApplicationModel.Annotations;
@@ -9,6 +11,13 @@ using Monica.Core.Results;
 using Platform.Protocol.Application;
 
 namespace Platform.Protocol.Domains.Ordering;
+
+[ApplicationContract(AppDomains.Ordering, OperationIntent.Command)]
+public interface IOrderingCommandApi
+{
+    /// <summary>Approves one draft order.</summary>
+    Task<Result> ApproveOrderAsync(long id, CancellationToken cancellationToken = default);
+}
 
 [ApplicationContract(AppDomains.Ordering, OperationIntent.Query)]
 public interface IOrderingQueryApi
@@ -29,6 +38,6 @@ Use `Task<Result>` or `Task<Result<T>>` and a trailing optional cancellation tok
 | In-process only | `[LocalOnly]` on the method | Generic handler with no HTTP route |
 | HTTP only | None | Non-generic handler or resource method with `[PublicHttp]` |
 
-For a live role resource use `[Operation(Placement = OperationPlacement.ActiveOwner)]`. Default IDs use domain, intent and action without the Async suffix. Retain an already published ID with `[Operation(Id = "...")]` on the API method when renaming. Keep permissions, transactions and public routes on the implementation.
+For a live role resource use `[Operation(Placement = OperationPlacement.ActiveOwner)]`. When renaming, [preserve published IDs](../../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). Keep permissions, transactions and public routes on the implementation.
 
-Configure the [application model](../../../monica-infra-hosting/references/application-model.md) and register [invocation](../../../monica-infra-execution/references/invocation.md). Inject the scoped proxy. Use `WithTransaction(ApiTransaction.Independent)` only for a deliberate independent commit. See the [HTTP binding rules](../../../monica-infra-web/references/endpoints-and-execution.md#request-binding) for public clients.
+Configure the [application model](../../../monica-infra-hosting/references/application-model.md) and register [invocation](../../../monica-infra-execution/references/invocation.md). Inject the scoped API and check [transaction participation](../../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) for nested calls. See [HTTP binding](../../../monica-infra-web/references/endpoints-and-execution.md#request-binding) for public clients.

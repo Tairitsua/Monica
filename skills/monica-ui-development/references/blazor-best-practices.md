@@ -19,13 +19,27 @@ An `ElementReference` passed to a child is a value copy. If the parent's `@ref` 
 
 ### 2.2 Bound Async Work to the Component Lifetime
 
-Any incomplete await allows re-entry or disposal. Before starting work, capture the current token, target and request identity. Recheck them before applying data, errors, busy state or focus.
+For a Monica component or session that owns asynchronous work, use `Monica.UI.Hosting.OperationLifetime`. Pass the producer to `RunAsync` so the lifetime tracks the actual work before it starts. Include any asynchronous publication that uses the owner's resources. This example borrows the scoped state registered by `AddRepositoryUI()`. The state serializes its own transitions.
 
-1. On retirement stop new work, unsubscribe and cancel pending dialogs before waiting for their decisions. Request cancellation of outstanding work.
-2. Retain and await every admitted task, including reads, dispatch, focus and clipboard operations. Providers can ignore cancellation. Ensure a fault in one task cannot skip the others.
-3. Release owned sessions and token sources only after their users finish. Leave injected circuit services with DI. For visit-owned state see `$monica-architecture` → `references/page-state-pattern.md` and `$monica-infra-ai` → `references/knowledge-and-rag.md#page-owned-management-state`.
+```razor
+@using Monica.UI.Hosting
+@using Monica.Repository.UI.UIRepository.State
+@inject RepositoryDashboardState State
+@implements IAsyncDisposable
 
-When synchronization needs a lock, reserve the operation or shared teardown task and snapshot outstanding work inside it. Start async work and callbacks outside. Even `_disposeTask ??= DisposeCoreAsync()` runs its synchronous prefix immediately. Use `RunContinuationsAsynchronously` for completion sources.
+@code {
+    private readonly OperationLifetime _visit = new();
+
+    protected override Task OnInitializedAsync() =>
+        _visit.RunAsync(State.InitializeAsync);
+
+    public ValueTask DisposeAsync() => _visit.DisposeAsync();
+}
+```
+
+- **Re-entry.** An incomplete await allows another request or disposal. Track the target and request version separately from lifetime. Check both before applying data, errors, busy state or focus. Use `TryApply` for a short synchronous local update that must exclude retirement. Keep callbacks and asynchronous work outside it. Serialize operations separately when order matters.
+- **Retirement.** Unsubscribe and cancel pending dialogs before awaiting work that needs their decisions. `RetireAsync(cleanup)` closes admission, signals cancellation, waits for all admitted operations and runs the first caller's cleanup once. `DisposeAsync()` retires without extra cleanup. Never await retirement from an operation on the same lifetime. Use `TryRunAsync` to skip late callbacks and observe the returned task when admitted.
+- **Ownership.** Providers may ignore cancellation. Wait for the real task, including dispatch, focus and clipboard work, before releasing resources. Observe unexpected faults even if another task fails. Leave injected circuit services with DI. See `$monica-architecture` → `references/page-state-pattern.md`.
 
 Capture a command's target before opening a dialog. Recheck identity and authorization before applying a decision. [Registered editor cleanup](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) must finish independently of renderer disposal and its own waiters.
 

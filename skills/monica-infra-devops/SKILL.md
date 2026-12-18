@@ -21,7 +21,7 @@ Register only the independent operational workbenches required by this host. Che
 | Task | Read |
 | --- | --- |
 | Run host connectivity probes (ICMP/TCP/HTTP) or JSON/text transforms | [Utilities](references/utilities.md) |
-| Compare text in the workbench or expose comparison endpoints | [Diff workbench](references/diff-workbench.md) |
+| Compare text in the workbench | [Diff workbench](references/diff-workbench.md) |
 | Browse OpenAPI contracts, configure workbench access or add toolbar links | [Swagger workbench](references/swagger-ui.md) |
 
-For UI shell hosting and authorization policies, use `$monica-infra-ui`. For shared Blazor UI components, use `$monica-ui-components`.
+For embedded viewers, use `$monica-ui-components` → `references/diff.md`.

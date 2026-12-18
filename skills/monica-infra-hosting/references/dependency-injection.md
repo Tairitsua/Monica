@@ -2,7 +2,7 @@
 
 ## Constructor injection and lifetime
 
-Register ordinary services on the owning domain, role or host `IServiceCollection`. Specify contracts, lifetimes and keys explicitly, e.g. `services.AddSingleton<IRepositoryOrder, RepositoryOrder>()`. Each descriptor owns disposal. Share a scoped dependency instead of returning one disposable from several factories.
+Register ordinary services on the owning domain, role or host `IServiceCollection`. Specify contracts, lifetimes and keys explicitly, e.g. `services.AddScoped<IReportReader, ReportReader>()`. Each descriptor owns disposal. Share a scoped dependency instead of returning one disposable from several factories.
 
 Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module that registers each building block.
 
@@ -10,9 +10,9 @@ Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module
 | --- | --- |
 | `AddRepository()` | Scoped, non-generic custom repositories and their domain repository interfaces. [DbContext stores](../../monica-infra-persistence/references/repositories.md) have separate registrations. |
 | `AddApplication()` | Transient concrete `DomainService` classes and the service contracts declared on them. |
-| `AddApplicationModel()` | Private keyed activation for generated execution bindings. |
+| `AddApplicationModel()` | Scoped contract clients and private keyed activation for generated execution bindings. |
 | `AddEventBus()` | Transient concrete event handlers and their local, distributed or batch contracts. One class can implement multiple delivery interfaces. The shared `IEventHandler` marker alone registers no service. |
-| `AddApplicationInvocation()` | Contract clients and authority-aware local or remote invocation. |
+| `AddApplicationInvocation()` | The invoker for generated clients, including authority-aware local or remote routing. |
 
 Explicit registrations made before discovery take precedence for single-service defaults. For an override, register the exact contract that the caller requests. A service and its separately registered implementation can yield distinct instances even in one scope. Never register operation implementations or their contract interfaces as ordinary services.
 
@@ -30,4 +30,4 @@ In a Web host, register `monica.AddDependencyInjectionUI()` from `Monica.Core.UI
 
 ## Interface decoration
 
-There is no production `AddDynamicProxy()` module. `IServiceCollection.DecorateInterfaceProxy<TInterface, TDecorator>()` (and `TryDecorateInterfaceProxy`) lives in `Monica.Experimental` as an explicit opt-in for registered interfaces. For cross-cutting execution policies, prefer the typed execution pipeline in `$monica-infra-execution` (`references/execution-pipeline.md`). For host lifecycle, see [host composition](host-composition.md).
+`IServiceCollection.DecorateInterfaceProxy<TInterface, TDecorator>()` (and `TryDecorateInterfaceProxy`) lives in `Monica.Experimental` as an explicit opt-in for registered interfaces. For cross-cutting execution policies, prefer the typed execution pipeline in `$monica-infra-execution` (`references/execution-pipeline.md`). For host lifecycle, see [host composition](host-composition.md).

@@ -1,12 +1,10 @@
 # Terminal workspace
 
-The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
-
-Use Terminal to execute a command in the Monica host's local process environment and inspect its retained output. This is a fresh shell for each command, not a PTY, remote connection, interactive shell, or stdin terminal.
+Grant `Terminal.Execute` only to trusted host administrators. It permits local command execution as the host process identity. FileOps path restrictions do not apply. Browser owner keys partition in-memory sessions without providing authorization.
 
 ## Compose the host
 
-Register the underlying capability and UI through the host's existing Monica composition:
+Reference `Monica.DevOps` for the runtime and `Monica.DevOps.UI` for the Console workbench. The example shows the default limits.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -22,62 +20,27 @@ builder.AddMonica(monica =>
 });
 ```
 
-These are framework option defaults, not evidence that a running host uses them. `AddTerminalUI` requires Terminal, Localization and Console. Add `AddUIShell()` for the optional shell. In a complete web host retain the ordinary `app.UseMonica()` and `app.MapMonica()` lifecycle. See `$monica-infra-ui` (`references/shell-and-access.md`) for shell composition and page policy configuration.
-
-The Infrastructure route `/ui/terminal` and every operation on the scoped `TerminalFacade` require `Terminal.Execute`. This permission grants interactive command execution with the host process identity. Restrict it to trusted host administrators. Browser owner keys partition in-memory sessions. FileOps path rules do not constrain Terminal.
-
-The environment detector, command runner and session service are host singletons. The facade is scoped and borrowed by a page. The session singleton owns actual commands and async shutdown; a routed visit owns only its reads, short admission calls, draft, polling and presentation work.
-
-A new-session dialog focuses the name field. Closing a session focuses Cancel first. Dismissing either dialog leaves the session unchanged. Leaving the workbench retires the pending decision without canceling an already admitted command.
+Complete the web host with `app.UseMonica()` and `app.MapMonica()`. `AddUIShell()` is optional. Both `/ui/terminal` and every scoped `TerminalFacade` call require `Terminal.Execute`. Use `GetEnvironmentAsync()` to confirm the running host, shell, default directory and effective limits.
 
 ## Work in one command context
 
-The target band identifies the selected session and its exact directory. Its finding uses a fixed number of lines. Open command evidence for the full command and directory when the summary is shortened. During execution the captured starting directory belongs to the current command; the session directory and a previous result's directory are separate evidence. Session and host details distinguish the host default directory from the application base directory, shell executable and arguments, OS description, architecture and runtime identifier. A runtime identifier is not a loaded .NET patch version.
+Each command runs in a fresh local shell without interactive stdin. Shell variables disappear between commands. Windows prefers Windows PowerShell and falls back to `cmd`. Other platforms use the detected shell. The session handles a standalone `cd` itself. Use relative, quoted or supported home paths. An invalid directory produces a nonzero exit code.
 
-History, Session & host, and command evidence stay on the Terminal route. On wide screens History opens beside the transcript. At compact widths it uses the same `MoSideSheet` (see `$monica-ui-components`, `references/visual-components.md#modal-evidence-side-sheets`) as the other evidence views.
-
-History filters all retained commands in reverse order and preserves duplicates. Loading a history entry or example fills the draft. Up and Down recall commands or restore the draft that preceded recall. Run explicitly submits the draft with the selected timeout. The picker includes the effective host default and maximum and offers standard presets within that range.
-
-The route accepts `session`, `stream`, `q`, `historyQ` and `sheet`. The session ID resolves only within the current browser owner partition. The stream filter accepts `input`, `stdout`, `stderr` and `system`. The drawer accepts `host`, `history`, `current`, `result` and `failure`. Filter edits replace the current history entry. Session changes and drawer openings create entries that can be revisited with browser history.
-
-The transcript scrolls inside the workbench. The ribbon also scrolls horizontally as command turns accumulate. For a command still running after 180 ms, the progress bar overlays the first transcript row and offers cancellation and command details.
-
-Output follows new lines until the reader scrolls upward or jumps to a command turn from the ribbon. The Jump to latest action appears inside the transcript when following is paused. Use it or scroll back to the end to resume following. Transcript search and stream counts describe the retained window. Appends and layout changes preserve the reader’s follow choice. Browser input can arrive after the scroll position has already moved to the top, so upward intent still pauses a scrollable transcript.
-
-Create a session with an optional custom name and starting directory. The creation form starts from the selected directory when available. A blank or unavailable directory resolves to the host default. Operators can switch or create sessions while a command runs elsewhere in the partition. Run, clear and draft reuse require the selected session to be idle. Closing a running session requests cancellation for its admitted command. Closing the final visible session through the page creates a replacement.
-
-The draft is shared across selection within one visit. Native typing and selection stay in the browser while edits synchronize with the visit. History recall, draft reuse and acceptance can replace the input when a newer browser edit has not changed it. Start freezes the owner, session and trimmed command before awaiting presentation. A rejected start retains the draft. Acceptance clears only the submitted draft generation, so a queued newer edit survives. Commands trim surrounding whitespace and preserve interior text; the module does not promise an unchanged copy of surrounding whitespace.
-
-## Execution and retained evidence
-
-On Windows the detector prefers `powershell.exe` with `-NoLogo -NoProfile -ExecutionPolicy Bypass -Command`, falling back to `cmd /C`. Other platforms select the detected shell. Each submitted shell command starts a new process; shell variables and ordinary shell-local state do not persist to the next command. Output is captured as plaintext line frames with input, stdout, stderr and system stream identity. It is not an ANSI terminal emulator, and there is no interactive input stream.
-
-The session service handles its dedicated `cd` command without starting a shell. Relative, quoted and supported home paths update the session directory for later commands. An invalid directory is an ordinary nonzero command result. Do not treat compound shell expressions beginning with `cd` as a supported shell parser or imply Windows `cd /d` semantics.
-
-Timeout overrides are clamped to at least one second and the configured maximum. When cleanup succeeds, cancellation and command timeout both return `Canceled=true` and exit code `-1`. A command timeout also sets `TimedOut=true`. Neither rolls back effects already performed by a command. Inspect the result inside a successful facade envelope for a nonzero process exit, cancellation or timeout.
-
-Retained session output includes submitted input, while a command result contains captured command output. Session and per-result retention use the configured line limit and explicit truncation frames. The session reports the cumulative number of earlier lines removed since clear, excluding the notice itself. A zero cap retains no transcript lines and commands can still execute. This is a line-retention policy, not a bound on line length, bytes, transient capture or the async observer queue. Streams retain the order observed by the runner, not a guaranteed OS-level merged stdout/stderr chronology. Blank and whitespace-only lines remain evidence. Stderr presence alone does not prove command failure.
-
-Clear takes an idle session and removes retained output, its cumulative truncation count, latest result and failed-attempt evidence while preserving history and the session directory. A later active or failed command does not erase the previous completed result. Producer/start/observer failure is separate from a completed result and includes the failed command identity; the UI does not invent an exit code for it.
+`CreateSessionAsync` accepts a name and starting directory. A blank or unavailable directory selects the host default. Only one command runs per session. Use `GetSessionsAsync(ownerKey)` to read detached snapshots. Loading history fills a draft and requires explicit submission. Commands trim surrounding whitespace.
 
 ## Admission, cancellation and lifetime
 
-`TerminalFacade.StartCommandAsync(owner, sessionId, request)` returns `Result<TerminalCommandAcceptance>`. Its command ID and detached session capture prove admission only. A fast command may already have completed in that capture; a later process-start failure is visible in `LastExecutionFailure`. The page awaits completion of its own admitted commands to publish a fresh result as soon as the host records it. It continues polling for streamed output and for changes from other tabs, including while idle.
+1. `StartCommandAsync(ownerKey, sessionId, request)` returns a `TerminalCommandAcceptance` on success. Keep its `CommandId`. A fast command may already have finished. Process start can also fail after acceptance.
+2. Use `WaitForCommandCompletionAsync(ownerKey, sessionId, commandId, ct)` or inspect session snapshots. Canceling the wait or leaving the route lets the command continue. A successful wait with null data means the session disappeared.
+3. Capture `ActiveCommand.CommandId` before confirming cancellation. Pass it to `CancelCommandAsync(ownerKey, sessionId, expectedCommandId)`. Stale IDs fail. `CancellationRequested` confirms the request. `IsRunning` stays true through output and callback cleanup.
+4. `CloseSessionAsync` removes the session and requests cancellation. A close receipt does not establish process termination. Host shutdown requests cancellation and waits for outstanding commands, including those from closed sessions.
 
-Leaving the route retires the visit without canceling the host-owned command or waiting for its duration. Returning reads actual running state and can request cancellation. A visit requests command-field focus only for a command it admitted, with the matching session and eligible draft generation; reentry or another visit's completion does not take focus.
+For direct execution, `ExecuteCommandAsync` waits through completion and its token cancels the command itself. Output observers run serially. A stalled callback can delay shutdown indefinitely. Never await the command's completion inside its own observer.
 
-`CancelCommandAsync(owner, sessionId, expectedCommandId)` targets the captured command. A stale identity fails. The call awaits cancellation callbacks and returns current evidence. `ActiveCommand.CancellationRequested` confirms the request. `IsRunning` stays true through cleanup and output callbacks.
+## Execution and retained evidence
 
-After cancellation or a command timeout, the runner requests process-tree termination and waits up to 30 more seconds for the associated process to exit and both output streams to end. A descendant may survive and keep a stream open. If cleanup times out, capture stops and the command fails. Check `LastExecutionFailure` for the failed attempt. `LastResult` keeps the previous completion. Direct calls throw `TimeoutException` for a cleanup timeout alone and `AggregateException` for multiple failures.
+Check `ExitCode`, `Canceled` and `TimedOut` even on facade success. Timeout overrides are clamped between one second and the host maximum. After successful cleanup, cancellation and timeout both set `Canceled` with exit code `-1`. Timeout also sets `TimedOut`. Earlier effects remain.
 
-The deadline applies only to that process and stream wait. The runner still awaits callbacks for captured output before releasing the session, even after a cleanup failure. A stalled callback can delay shutdown indefinitely. Command duration includes output and callback processing.
+Cancellation requests process-tree termination and allows 30 more seconds for process exit and stream completion. A surviving descendant can keep a stream open. Cleanup timeout or observer failure can fail the attempt. Match `LastExecutionFailure` and `LastResult` by command ID because an earlier result can remain visible.
 
-The singleton service retains active producers after a direct caller closes a running session. `CloseSessionAsync` removes that session and requests cancellation; its receipt is not a drained-process receipt. Missing close is idempotent. Host-owned async disposal stops new admission, requests cancellation and joins actual producers, including those removed from the visible catalog. Host shutdown and route departure are separate lifetimes.
-
-## Direct consumers
-
-Read, list, and create operations return detached `TerminalSessionSnapshot` values. Environment reads return `TerminalEnvironmentSnapshot` with the host identity and the effective timeout, output and history limits. `TerminalActiveCommandSnapshot.StartedAt` is the host admission instant. `EffectiveTimeoutSeconds` is the process timeout captured at admission. Collections and output-line records are immutable; retaining or copying a snapshot cannot mutate server identity, working directory, transcript or results. Use service operations for changes.
-
-The cancel API requires `expectedCommandId` and returns `Result<TerminalSessionSnapshot>` at the facade. Capture `session.ActiveCommand.CommandId` before awaiting any confirmation or rendering work. Await `CloseSessionAsync` for the session removal and cancellation-request receipt.
-
-`ExecuteCommandAsync` retains its direct await-to-completion API over the same producer as Start. Its caller token explicitly cancels execution; do not pass a route-lifetime token when continued execution is intended. Its optional output observer is invoked serially and awaited. Synchronous and late observer faults remain observable after process/output cleanup; callbacks must not await their own command completion. The service stores immutable results separately from the returned mutable direct-completion DTO, so subsequent caller mutation cannot change retained evidence.
+Sessions retain input and output. Command results contain captured output. Stream order reflects observation, and stderr alone cannot establish failure. The line cap applies separately to each transcript and result. Zero retains no lines. Long lines and pending callbacks can still consume memory. `ClearOutputAsync` on an idle session clears retained output, truncation counts, result and failure evidence while preserving history and working directory.

@@ -1,126 +1,127 @@
-# Sociable Application Test Templates
+# Application test scenarios
 
-These examples belong to `Test.Roles.User`: they protect `Roles.User` behavior while loading its `Domains.User` core and selected production Host composition. The execution host does not change the test owner; see [project ownership and naming](project-naming.md).
+Use the closest production caller. The examples are excerpts from runnable tests under `tests/` in Monica. Replace their factories, entities and APIs with your product's. The reference Ordering host uses an in-memory repository. Use a [relational scenario](#repository-writes) for rollback.
 
-## Project Factory
+## Reference host
 
-UserHostComposition is an application-owned composition method extracted from the production Host, not a Monica module per feature. It registers the real UserDbContext, domain participation and any application model required by the scenario. Include the actual role, core, Protocol, lightweight catalog where used, and actual local Host manifest assemblies in TypeDiscoveryAssemblies when composition spans them; the anchor alone supplies only its own assembly.
+Start a fresh `ReferenceApiTestApplicationFactory` for each of the next two scenarios in `Test.Monica.Reference.Api/Composition/ReferenceApplicationTests.cs`.
 
 ```csharp
-using Monica.Testing.Hosting;
-using Monica.Testing.Persistence;
+using var factory = new ReferenceApiTestApplicationFactory();
+var token = TestContext.Current.CancellationToken;
+await using var app = await factory.CreateAsync(cancellationToken: token);
+```
 
-public sealed class UserRoleTestApplicationFactory
-    : MonicaTestApplicationFactory<CommandHandlerGrantPermission>
+## Typed operations
+
+With the [reference host](#reference-host), resolve the scoped [domain API](../../monica-application-building-blocks/references/templates/application-contract.md). This product takes request DTOs. The [simpler approval template](../../monica-application-building-blocks/references/templates/operation.md#approve-an-order) takes an ID. Follow your generated signatures.
+
+```csharp
+await using var scope = app.CreateScope(token);
+var commands = scope.Resolve<IOrderingCommandApi>();
+var queries = scope.Resolve<IOrderingQueryApi>();
+var created = await commands.CreateOrderAsync(new InputCreateOrder("MANUAL-1003", "Manual customer", 125m), token);
+Assert.Equal(ResultStatus.Ok, created.Status);
+Assert.NotNull(created.Data);
+var approved = await commands.ApproveOrderAsync(new InputApproveOrder(created.Data.Id), token);
+Assert.Equal(ResultStatus.Ok, approved.Status);
+Assert.Equal(OrderStatus.Approved, approved.Data!.Status);
+var listed = await queries.GetOrdersAsync(token);
+Assert.Equal(ResultStatus.Ok, listed.Status);
+Assert.Contains(listed.Data!, order => order.Id == created.Data.Id && order.Status == OrderStatus.Approved);
+```
+
+## HTTP operations
+
+Start the [reference host](#reference-host) with its two seeded orders. Use `Microsoft.AspNetCore.TestHost` for the receiving server.
+
+```csharp
+using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+var recent = await client.GetStringAsync("/api/v1/Ordering/reports/recent-orders", token);
+using var report = JsonDocument.Parse(recent);
+Assert.Equal(2, report.RootElement.GetProperty("data").GetArrayLength());
+```
+
+Use `SendAsync` to assert a rejection and its safe body. Check [binding and role admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission) on the receiver.
+
+## Shared local calls
+
+In `Test.Monica.Web/Application/TransactionBoundaryTests.cs`, two contexts [share one connection](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls). The parent deliberately accepts a failed child result after flush. Both rows commit. An exception escaping the parent rolls both back. Check stored rows from a fresh scope.
+
+```csharp
+[Theory]
+[InlineData(false, false, 2)]
+[InlineData(true, false, 0)]
+[InlineData(false, true, 2)]
+public async Task Shared_WhenNestedContextsUseOneConnection_ShouldCommitOrRollbackTogether(bool failParent, bool failChild, int rows)
 {
-    protected override void ConfigureMonica(IMonicaBuilder monica)
+    var token = TestContext.Current.CancellationToken;
+    await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+    await using var caller = app.CreateScope(token);
+    var result = await caller.Resolve<IOrderingCommandApi>().CoordinateAsync(new(FailParent: failParent, FailChild: failChild), token);
+    Assert.Equal(rows == 0 ? ResultStatus.InternalError : ResultStatus.Ok, result.Status);
+    if (rows > 0 && !failChild)
     {
-        UserHostComposition.Configure(monica); // Reuses the product-owned native host registrations.
+        Assert.Equal(result.Data!.ScopeId, result.Data.ChildScopeId);
+        Assert.Equal(result.Data.ScopeId, result.Data.GrandchildScopeId);
     }
-
-    protected override void ConfigureServices(IServiceCollection services)
-    {
-        base.ConfigureServices(services);
-        services.UseTestDatabase<UserDbContext>();
-    }
+    await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Equal(rows, await db.Entries.CountAsync(ct)), token);
 }
 ```
 
-The factory is a stateless recipe. CreateAsync builds a new complete host; CreateScope creates only a normal child scope. Replace a boundary for one scenario through CreateAsync(seams => seams.With<IExternalDirectory>(directory)).
+## Remote typed calls
 
-## Command and Repository Scenario
+For [remote delivery](../../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority), exercise both hosts. In `Test.Monica.Reference.Api/Composition/InternalOperationTests.cs`, `source` runs Ordering and `ordering` records calls to the [admitted Reporting receiver](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport). `ROUTE` is its internal backlog route. Check rejection before any send, then the successful request outside the transaction.
 
 ```csharp
-public sealed class CommandHandlerGrantPermissionTests(UserRoleTestApplicationFactory factory)
-    : IClassFixture<UserRoleTestApplicationFactory>
+var api = scope.Resolve<IOrderingQueryApi>();
+var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
 {
-    private readonly UserRoleTestApplicationFactory _factory = factory;
+    await api.GetOrderBacklogAsync(token);
+}, new UnitOfWorkScopeOptions([typeof(ReferenceApiTestApplicationFactory.BacklogContext)]), token));
+Assert.Contains("Independent", failure.Message);
+Assert.Empty(ordering.Calls);
+await using var background = source.CreateScope(token);
+var result = await background.Resolve<IOrderingQueryApi>().GetOrderBacklogAsync(token);
+Assert.True(result.IsSuccess(), result.Message);
+Assert.Equal(2, result.Data!.DraftOrders);
+var call = Assert.Single(ordering.Calls);
+Assert.Equal(HttpMethod.Post, call.Method);
+Assert.Equal(ROUTE, call.Path);
+```
 
-    [Fact]
-    public async Task Handle_WhenUnitExists_ShouldPersistPermission()
+## Repository writes
+
+Use a [scenario factory](standards.md#factory-rules) with [database isolation](database-isolation.md). Import `Monica.Testing.Persistence`. `ExecuteAsync` starts the write pipeline in a fresh scope and requires `IUnitOfWorkManager`. Wrapping a generated command in it would change the transaction under test.
+
+`Test.Monica.Persistence/Repository/UnitOfWork/UnitOfWorkRepositoryCommitTests.cs` stages an entity with an Outbox projection. Run both with and without a flush. `Token` is the test cancellation token.
+
+```csharp
+[Theory]
+[InlineData(false)]
+[InlineData(true)]
+public async Task ExecuteAsync_WhenHandlerFails_ShouldRollBackStagedAndFlushedWrites(bool flush)
+{
+    await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
+    var expected = new InvalidOperationException("handler failed");
+    var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(async scope =>
     {
-        var token = TestContext.Current.CancellationToken;
-        await using var application = await _factory.CreateAsync(cancellationToken: token);
-
-        var unitId = await application.SeedAsync<UserDbContext, long>(async (db, ct) =>
-        {
-            var unit = TestOrganUnits.Create();
-            db.AddRange(unit, new Permission { Id = 201, Name = "user:view" });
-            await db.SaveChangesAsync(ct);
-            return unit.Id;
-        }, token);
-
-        var result = await application.ExecuteAsync(scope =>
-            scope.Resolve<CommandHandlerGrantPermission>().Handle(
-                new CommandGrantPermission(unitId, 201), scope.CancellationToken),
-            cancellationToken: token);
-        result.ShouldSucceed();
-
-        await application.VerifyAsync<UserDbContext>(async (db, ct) =>
-        {
-            var stored = await db.OrganUnits.AsNoTracking()
-                .Include(unit => unit.Permissions).SingleAsync(unit => unit.Id == unitId, ct);
-            stored.Permissions.Should().Contain(permission => permission.Id == 201);
-        }, token);
-    }
+        scope.Resolve<IRepository<SoftDeleteAuditRow>>().Add(new() { Title = "must roll back" });
+        if (flush) await scope.Resolve<TestRepositoryDbContext>().SaveChangesAsync(Token);
+        throw expected;
+    }, cancellationToken: Token));
+    Assert.Same(expected, thrown);
+    await app.ExecuteAsync(_ => Task.CompletedTask, cancellationToken: Token);
+    await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+    {
+        Assert.Equal(0, await db.SoftDeleteRows.CountAsync(ct));
+        Assert.Equal(0, await db.Set<OutboxMessage>().CountAsync(ct));
+    }, Token);
 }
 ```
 
-No handler or tracked entity escapes the act scope. No test-only save loop or tracker clearing is involved.
+Also verify the [normal return path](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) with a failed result. Use `SeedAsync<TContext, TResult>` and save explicitly when setup needs committed rows. `VerifyAsync` reads them from a new scope.
 
-For a repository-focused write, use the same boundary:
+## Durable notification scenario
 
-```csharp
-await application.ExecuteAsync(async scope =>
-{
-    var repository = scope.Resolve<IRepositoryPermission>();
-    var permission = await repository.GetAsync(201, scope.CancellationToken);
-    repository.Remove(permission);
-}, cancellationToken: token);
-
-await application.VerifyAsync<UserDbContext>(async (db, ct) =>
-{
-    var stored = await db.Permissions.IncludeSoftDeleted().AsNoTracking()
-        .SingleAsync(permission => permission.Id == 201, ct);
-    stored.IsDeleted.Should().BeTrue();
-    stored.DeletionTime.Should().NotBeNull();
-}, token);
-```
-
-IncludeSoftDeleted disables only Monica's soft-delete filter. Do not bypass tenant filters to inspect deleted data.
-
-## Read-Only Query Scenarios
-
-Arrange in a seed scope first. Then a direct read can resolve IOrganUnitQueries in a fresh application.CreateScope(token). To exercise application dispatch, resolve the generated domain query API in that scope and call its query method. Its marker avoids a new transaction by default while preserving participation in an existing Shared transaction.
-
-## Durable Notification Scenario
-
-Configure AddOutbox in the production composition; keep its entity projections in tests. Replace `IEventTransport` with a recording transport while retaining the scoped bus gateway.
-
-```csharp
-await application.ExecuteAsync(async scope =>
-{
-    await scope.Resolve<IDistributedEventBus>().PublishAsync(
-        new UserChangedV1(userId), cancellationToken: token);
-}, cancellationToken: token);
-
-await application.VerifyAsync<UserDbContext>(async (db, ct) =>
-{
-    var message = await db.Set<OutboxMessage>().SingleAsync(ct);
-    message.DeliveredAtUtc.Should().BeNull();
-}, token);
-
-await application.DrainOutboxAsync<UserDbContext>(cancellationToken: token);
-application.Services.GetRequiredService<RecordingEventBus>()
-    .Messages.Should().ContainSingle();
-```
-
-The event type must carry `[Outbox]` and stable `[EventName]` metadata. When testing a local subscription, subscribe to the ordinary event type and exact topic. Test stable MessageId and consumer deduplication under retry.
-
-## Module Composition
-
-Assert application.ModuleSnapshots for module registration. Resolve scoped repositories inside application.CreateScope; do not resolve them from the root Services provider.
-
-## Raw Building Block Fast Path
-
-Use BuildingBlockFixture<TBuildingBlock>.Builder().WithSubstitute<TCollaborator>(out var collaborator).Build() only for explicit collaboration. It does not validate transactions or production composition. Entity invariants can use ordinary constructors without a host.
+Use the real EventBus gateway and a recording `IEventTransport`. Disable competing dispatchers. Trigger the production operation, verify the committed `[Outbox]` payload and a null `DeliveredAtUtc` in a fresh scope, then call `app.DrainOutboxAsync<TContext>(cancellationToken: token)` and check delivery. Simulate a failure before acknowledgment to check stable identity, idempotency and any `[Inbox]` deduplication. Verify [before-commit effects](../../monica-infra-persistence/references/transactional-events.md) separately.

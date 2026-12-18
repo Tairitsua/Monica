@@ -11,7 +11,8 @@ Load `$monica-application` and the repository-designated application specificati
 | --- | --- |
 | Choose presentation projects, dependency direction, feature ownership, or deployment profile | [Presentation specification](references/presentation-specification.md) |
 | Choose local invocation, remote publication, caller identity, or operation lifetime | [Application invocation](references/application-invocation.md) |
-| Define a missing backend operation for a business page | `$monica-application-building-blocks` → `references/templates/operation.md` |
+| Define a missing typed operation for a business page | `$monica-application-building-blocks` → `references/templates/application-contract.md` and `references/templates/operation.md` |
+| Protect a Product page and its command | [Page and command example](references/feature-development.md#protect-a-product-page-and-command) and [host and handler permissions](../monica-infra-web/references/access-control.md#declare-and-enforce-a-permission) |
 | Build a Product form, handle failures or submit a command | [Feature development](references/feature-development.md) |
 | Copy a working page, draft guard and optional review drawer | [Ordering example](references/feature-development.md#copy-the-ordering-example) |
 | Own the markup for a dialog or picker | [Headless interactions](../monica-ui-components/references/primitives.md) |

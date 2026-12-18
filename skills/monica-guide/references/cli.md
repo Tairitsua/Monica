@@ -57,7 +57,7 @@ monica guide doctor --workspace . --json
 | `configure --environment windows --target shared` | Preview a global Framework projection only when explicitly requested. |
 | `unconfigure --environment windows --target shared` | Preview removal from that global target. |
 
-Add `--json` for machine output. Mutations use the same `--apply --plan-digest <digest>` approval pair. Project commands return 0 on success including warnings, 2 on usage or operational failure and 3 on blockers. Source and global reports may also return 1 for a warning. Read the diagnostics even on success.
+Add `--json` for machine output. Workspace, source binding and global skill changes use the same `--apply --plan-digest <digest>` approval pair. Project commands return 0 on success including warnings, 2 on usage or operational failure and 3 on blockers. Source and global reports may also return 1 for a warning. Read the diagnostics even on success.
 
 ## Portable and local data
 

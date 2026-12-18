@@ -24,8 +24,6 @@ Tags contain no scope, resource, holder, term, exception text or other instance-
 
 Instrument-publication and measurement-listener exceptions are isolated from lease operations. Standard .NET metric callbacks still run synchronously: listeners must be fast and nonblocking. The module creates no background telemetry work, polls no store and retains no duplicate counter state.
 
-Behavior evidence: `tests/Test.Monica.Hosting/Locker/Leases/LeaseCoordinatorMetricsTests.cs` covers shared and isolated host factories, contention, renewal loss/deadlines, late replies, one-time retirement and throwing observers.
-
 ## OpenTelemetry metrics
 
 Registration, exporters, local retained windows, exact series selection, histogram statistics and diagnostic copy formats are owned by [OpenTelemetry metrics](opentelemetry-metrics.md). For authoring module instruments rather than consuming them, use OpenTelemetry development in `$monica-opentelemetry`.

@@ -8,7 +8,7 @@ Register the production context with `AddRepositoryDbContext` first, then call `
 
 A host-owned keeper connection preserves a uniquely named in-memory SQLite database. Each operation resolves a fresh context and connection. A scoped `ITestApplicationInitializer` creates the schema before startup. Register dependent initializers after the database setup. Disposing the scenario releases the database; another scenario never shares it.
 
-Use SeedAsync<TContext,TResult> for explicit setup/save and returned keys, ExecuteAsync for production-pipeline writes, and VerifyAsync<TContext> for fresh-scope assertions. There is no rollback-on-dispose test wrapper around every scope. The real operation boundary must establish rollback.
+Arrange with `SeedAsync<TContext,TResult>`, save explicitly and pass keys across scopes. Exercise the [actual entry point](templates.md), then inspect committed state in `VerifyAsync<TContext>`. Use a fresh scope for each retry. Only the transaction owner can establish rollback.
 
 Supply required EF options/interceptors using UseTestDatabase's configureOptions callback. Do not replace IDbContextProvider with a semantically different test implementation.
 
@@ -20,6 +20,6 @@ Use unique database/schema names, keep credentials outside source control, and d
 
 ## Multiple Contexts
 
-Seed and verify by explicit context type. Select the business operation's participant with UnitOfWorkScopeOptions when multiple contexts are registered for writes. Several contexts can share one local transaction only through the same DbConnection instance and provider. The ordinary SQLite scenario helper gives contexts separate connections and does not imply multi-context atomicity.
+Seed and verify by explicit context type. Test the production operation's [context selection](../../monica-infra-persistence/references/transactions.md#domain-defaults-and-shared-connections). For a repository callback with multiple write contexts, pass explicit `UnitOfWorkScopeOptions` to `ExecuteAsync`. Several contexts can share one local transaction only through the same DbConnection instance and provider. The ordinary SQLite scenario helper gives contexts separate connections and does not imply multi-context atomicity.
 
 Independent stores and shards require a separately designed consistency workflow, not sequential commits.

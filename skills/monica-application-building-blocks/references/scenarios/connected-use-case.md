@@ -106,7 +106,7 @@ public sealed class Order : Entity<long>
 
 ## Repository and Projection
 
-Place `IRepositoryOrder.cs` and `RepositoryOrder.cs` together in `Repositories/`. Keep the domain-private read DTO in `Models/OrderSummary.cs`. The pair's exact names satisfy runtime and source repository discovery. Only the implementation sees EF query operators.
+Place `IRepositoryOrder.cs` and `RepositoryOrder.cs` together in `Repositories/`. Keep the domain-private read DTO in `Models/OrderSummary.cs`. The closed `IRepository<Order>` contract inherited through `IRepository<Order, long>` drives discovery. Only the implementation sees EF query operators.
 
 ```csharp
 using System.Linq;
@@ -175,6 +175,6 @@ public sealed class OrderingDbContext(
 
 ## Composition and Verification
 
-Use the established host modules to register the context with `AddRepositoryDbContext<OrderingDbContext>` and the provider, discover the domain assembly, and expose `IRepositoryOrder` and its implementation against the same scoped context. Register `AddApplicationInvocation()` and expose the active role's HTTP operations with `AddApplicationEndpoints()`. Register UnitOfWork for the command's default transaction policy. The execution pipeline owns commit and rollback.
+Register the domain context and provider through [`AddRepositoryDbContext<OrderingDbContext>`](../../../monica-infra-persistence/references/repositories.md). Include the domain assembly in discovery. The repository and its interface are scoped. For this HTTP-only example, configure [role placement](../../../monica-infra-hosting/references/application-model.md) and `AddApplicationEndpoints()` in the receiving host. [Transaction handling](../../../monica-infra-persistence/references/transactions.md) owns the command's save and commit. Add [invocation](../../../monica-infra-execution/references/invocation.md) for typed callers.
 
-Use `$monica-application-unit-testing` to verify scoped identity, persisted approval, rejection and rollback, and the materialized read through the real host. No production repository save loop or detached update is involved.
+Exercise both routes through a test host using `$monica-application-unit-testing` → `references/templates.md#http-operations`. Verify persisted approval, repeated rejection, rollback and the materialized read in independent scopes.

@@ -12,8 +12,10 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 // Domains.Ordering
 [assembly: ApplicationDomain(ProductDomain.Ordering)]
 
-// Roles.Ordering and Roles.Ordering.Reporting
+// Roles.Ordering
 [assembly: ApplicationRole("ordering", ProductDomain.Ordering)]
+
+// Roles.Ordering.Reporting
 [assembly: ApplicationRole("ordering.reporting", ProductDomain.Ordering)]
 
 // Executable host
@@ -52,13 +54,10 @@ Supply one complete `Deployment:Applications` map in startup configuration (or c
 ```
 
 ```csharp
-builder.AddMonica(monica =>
-{
-    monica.AddApplicationModel();
-    monica.AddApplication();
-    monica.AddApplicationInvocation();
-});
+builder.AddMonica(monica => monica.AddApplicationModel());
 ```
+
+Use [`AddApplicationInvocation()`](../../monica-infra-execution/references/invocation.md) for typed callers or [`AddApplicationEndpoints()`](../../monica-infra-web/references/endpoints-and-execution.md) for receivers. Both include the model.
 
 - `Deployment:Applications` is read atomically from the highest-priority provider supplying it (no merging with lower providers). Every known product role must be assigned to exactly one `AppId`, and every role assigned to the current `AppId` must have a local implementation in this artifact (empty `Roles: []` is valid).
 - The current `Application:AppId` selects an entry. Its `AppName` defaults to the AppId. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment. Configuration changes require restart.

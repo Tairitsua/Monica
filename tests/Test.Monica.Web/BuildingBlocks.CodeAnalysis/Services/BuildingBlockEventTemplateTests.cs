@@ -26,9 +26,9 @@ public sealed class BuildingBlockEventTemplateTests
     {
         var sources = new[]
         {
-            ReadExample("BuildingBlockTemplates.Events.md", "Domain Event"),
-            ReadExample("BuildingBlockTemplates.Handlers.md", "Distributed Handler Example"),
-            ReadExample("BuildingBlockTemplates.Handlers.md", "Local Handler Example"),
+            ReadExample("Events", "Domain Event"),
+            ReadExample("Handlers", "Distributed Handler Example"),
+            ReadExample("Handlers", "Local Handler Example"),
             COLLABORATOR_SOURCE
         };
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -95,16 +95,7 @@ public sealed class BuildingBlockEventTemplateTests
 
     private static string ReadExample(string resourceName, string sectionName)
     {
-        using var resource = typeof(BuildingBlockEventTemplateTests).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException($"Template resource '{resourceName}' is missing.");
-        using var reader = new StreamReader(resource);
-        var section = Regex.Match(
-            reader.ReadToEnd(),
-            $@"(?ms)^## {Regex.Escape(sectionName)}\r?\n(?<body>.*?)(?=^## |\z)");
-        section.Success.Should().BeTrue($"the template must contain its {sectionName} example");
-        var block = Regex.Match(section.Groups["body"].Value, @"(?ms)^```csharp\r?\n(?<code>.*?)^```");
-        block.Success.Should().BeTrue($"{sectionName} must provide executable C# guidance");
-        var source = block.Groups["code"].Value;
+        var source = SkillExamples.Read(resourceName, sectionName).Single();
         var placeholders = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["$ContractNamespace$"] = "Platform.Protocol.Domains.Ordering",

@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -125,13 +124,9 @@ public sealed class BuildingBlockUseCaseTemplateTests
 
     private static IEnumerable<string> ReadExamples()
     {
-        using var resource = typeof(BuildingBlockUseCaseTemplateTests).Assembly.GetManifestResourceStream(
-            "BuildingBlockTemplates.ConnectedUseCase.md")
-            ?? throw new InvalidOperationException("Connected use-case template resource is missing.");
-        using var reader = new StreamReader(resource);
-        var blocks = Regex.Matches(reader.ReadToEnd(), @"(?ms)^```csharp\r?\n(?<code>.*?)^```");
+        var blocks = SkillExamples.Read("ConnectedUseCase");
         blocks.Should().HaveCount(5);
-        return blocks.Select(block => block.Groups["code"].Value.Replace(
+        return blocks.Select(block => block.Replace(
             "$RequirementId$", REQUIREMENT_ID, StringComparison.Ordinal)).ToArray();
     }
 
@@ -172,7 +167,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
 
     private const string REQUIREMENT_ID = "template-test.order-approval";
 
-    private const string REPOSITORY_PROBE_SOURCE = """
+    internal const string REPOSITORY_PROBE_SOURCE = """
         using System;
         using System.Collections.Generic;
         using System.Threading;

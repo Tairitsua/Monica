@@ -255,6 +255,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             "monica-infra-ui": [
                 "src/UI/Monica.UI.Host/Hosting/CircuitPrincipalAccessor.cs",
                 "src/UI/Monica.UI.Host/Authorization/MoAuthorize.razor",
+                "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css",
             ],
             "monica-infra-web": [
                 "src/Foundation/Monica.Core/Authorization/",

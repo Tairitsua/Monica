@@ -44,7 +44,7 @@ Create only useful folders. Host names are illustrative; an existing executable 
 
 The explicit new edges are `AppHost -> Presentation` and `Presentation -> Platform.Protocol`. Use the published interfaces and their DTOs from presentation. The backend owns operation implementations, entities, persistence, and domain rules. Protocol carries the shared contracts. Put host-wide UI choices in Composition.
 
-A separate server UI calls application contract methods through generated clients. It can invoke an internal RPC method when the receiver admits its service credentials and authorizes its caller. Keep those credentials on the server. Browser clients use `[PublicHttp]` endpoints with their own authorization and require browser-compatible DTOs and transport. Choose another deployment boundary when the product has a consumer that needs it.
+A [separate server UI](application-invocation.md#remote-presentation) uses the same generated clients. Browser clients use `[PublicHttp]` endpoints with their own authorization and require browser-compatible DTOs and transport.
 
 ## Ownership
 
