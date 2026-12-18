@@ -55,6 +55,11 @@ class PushLimitsTests(unittest.TestCase):
         with self.assertRaisesRegex(guard.Rejected, "media, binary"):
             self.check(tip)
 
+    def test_reports_uncompressed_size_in_decimal_megabytes(self):
+        tip = self.commit("large.txt", b"x" * 1_500_000)
+        with self.assertRaisesRegex(guard.Rejected, r"Checked 1\.50 MB before compression"):
+            self.check(tip)
+
     def test_size_exception_binds_exact_update(self):
         tip = self.commit("large.txt", b"0" * (guard.FILE_LIMIT + 1))
         with self.assertRaisesRegex(guard.Rejected, "individual file exceeds"):
@@ -82,5 +87,5 @@ class PushLimitsTests(unittest.TestCase):
         self.base = self.commit("old.png", b"previously approved")
         self.git("mv", "old.png", "new.png")
         self.git("commit", "-qm", "rename")
-        with self.assertRaises(guard.Rejected):
+        with self.assertRaisesRegex(guard.Rejected, r"Checked <0\.01 MB before compression"):
             self.check(self.git("rev-parse", "HEAD"))

@@ -160,13 +160,15 @@ def check(updates, remote):
     if total > PUSH_LIMIT:
         issues.add("combined Git payload exceeds 10 MiB")
     if issues:
-        why = ", ".join(sorted(issues))
+        size_mb = total / 1_000_000
+        size = f"{size_mb:.2f}" if size_mb >= 0.01 else "<0.01"
+        why = ", ".join(sorted(issues)) + f". Checked {size} MB before compression"
         if len(normalized) != 1:
             raise Rejected(why + ". Submit restricted refs individually for human review.")
         ref, before, tip = normalized[0]
         token, granted = approval(ref, before, tip, remote)
         if not granted:
-            raise Rejected(f"{why}. Human approval required for {ref}, {total} bytes. Approval ID {token}")
+            raise Rejected(f"{why}. Human approval required for {ref}. Approval ID {token}")
 
 
 def main():
