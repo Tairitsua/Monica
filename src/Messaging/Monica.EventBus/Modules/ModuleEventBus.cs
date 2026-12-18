@@ -82,8 +82,9 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleEventBusOption> discovery)
     {
         var handlers = TypeQuery.ClosedClass.And(TypeQuery.AnyOf(
-            TypeQuery.All.AssignableTo<EventHandlerBase>(),
-            TypeQuery.All.AssignableTo<IEventHandler>()));
+            TypeQuery.All.ImplementsOpenGeneric(typeof(ILocalEventHandler<>)),
+            TypeQuery.All.ImplementsOpenGeneric(typeof(IDistributedEventHandler<>)),
+            TypeQuery.All.ImplementsOpenGeneric(typeof(IDistributedBatchEventHandler<>))));
         discovery.Match(
             handlers,
             (context, matches) =>
@@ -94,14 +95,8 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
                         continue;
 
                     context.Registrations.TryAdd(ServiceDescriptor.Transient(match.Type, match.Type));
-                    foreach (var contract in match.Shape.Interfaces)
-                    {
-                        if (!contract.IsGenericType) continue;
-                        var definition = contract.GetGenericTypeDefinition();
-                        if (definition == typeof(ILocalEventHandler<>) || definition == typeof(IDistributedEventHandler<>) ||
-                            definition == typeof(IDistributedBatchEventHandler<>) || definition == typeof(IEventHandler<>))
-                            context.Registrations.Add(ServiceDescriptor.Transient(contract, match.Type));
-                    }
+                    foreach (var contract in match.OpenGenericInterfaces)
+                        context.Registrations.Add(ServiceDescriptor.Transient(contract.ClosedInterface, match.Type));
 
                     if (Option.DisableAutoDiscovery) continue;
                     try

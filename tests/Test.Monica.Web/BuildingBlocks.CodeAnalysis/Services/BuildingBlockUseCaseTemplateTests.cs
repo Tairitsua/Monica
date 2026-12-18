@@ -52,8 +52,8 @@ public sealed class BuildingBlockUseCaseTemplateTests
         var entityUnit = catalog.GetAll<EntityBuildingBlock>().Should().ContainSingle().Which;
         var repositoryUnit = catalog.GetAll<RepositoryBuildingBlock>().Should().ContainSingle().Which;
         repositoryUnit.ClrType.Name.Should().Be("RepositoryOrder");
-        repositoryUnit.RepoInterface.Name.Should().Be("IRepositoryOrder");
-        repositoryUnit.RepoInterface.GetInterfaces().Should().Contain(@interface =>
+        var repositoryContract = repositoryUnit.ClrType.GetInterfaces().Single(type => type.Name == "IRepositoryOrder");
+        repositoryContract.GetInterfaces().Should().Contain(@interface =>
             @interface.IsGenericType && @interface.GetGenericTypeDefinition() == typeof(IRepository<,>));
         repositoryUnit.EntityType.Should().Be(entityUnit.ClrType);
         repositoryUnit.Dependencies.Should().Contain(entityUnit);
@@ -85,8 +85,8 @@ public sealed class BuildingBlockUseCaseTemplateTests
         entityUnit.ClrType.GetProperty("Number")!.GetValue(order).Should().Be("ORD-41");
         var probeType = assembly.GetType("TemplateVerification.RepositoryProbe", throwOnError: true)!;
         var repository = Activator.CreateInstance(probeType, order)!;
-        command.ConstructorParameterTypes.Should().Equal(repositoryUnit.RepoInterface);
-        query.ConstructorParameterTypes.Should().Equal(repositoryUnit.RepoInterface);
+        command.ConstructorParameterTypes.Should().Equal(repositoryContract);
+        query.ConstructorParameterTypes.Should().Equal(repositoryContract);
         var approveOrder = Activator.CreateInstance(command.ClrType, repository)!;
         var getOrder = Activator.CreateInstance(query.ClrType, repository)!;
 

@@ -2,7 +2,7 @@
 
 ## When to use
 
-Choose a handler when the reaction is part of processing one [event delivery](domain-event.md). Use `DistributedEventHandler<TEvent>` for a distributed subscription, its batch alternative for grouped work, or `LocalEventHandler<TEvent>` for an in-process reaction. For same-transaction rules, use the [commit decision](../scenarios/composition-by-semantics.md#what-must-commit-together) instead.
+Choose a handler when the reaction is part of processing one [event delivery](domain-event.md). Implement `IDistributedEventHandler<TEvent>` for single distributed deliveries, `IDistributedBatchEventHandler<TEvent>` for groups, or `ILocalEventHandler<TEvent>` for an in-process reaction. For same-transaction rules, use the [commit decision](../scenarios/composition-by-semantics.md#what-must-commit-together) instead.
 
 ## Placement and naming
 
@@ -28,9 +28,9 @@ namespace $ApplicationNamespace$.EventHandlers;
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
 public sealed class DistributedEventHandlerOrderApproved(DomainNotifyWarehouse domainService)
-    : DistributedEventHandler<EventOrderApproved>
+    : IDistributedEventHandler<EventOrderApproved>
 {
-    public override async Task HandleEventAsync(
+    public async Task HandleEventAsync(
         EventOrderApproved eventData,
         CancellationToken cancellationToken)
     {
@@ -52,10 +52,10 @@ using Monica.EventBus.Abstractions.Handlers;
 [BuildingBlockMetadata("Record Order Notices", Description = "Stores new notices and their Inbox receipts in one transaction.")]
 [Inbox("orders.record-notices.v1")]
 public sealed class DistributedEventHandlerRecordNotices(IRepositoryNotice repository)
-    : DistributedBatchEventHandler<EventOrderNotice>
+    : IDistributedBatchEventHandler<EventOrderNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = new[] { typeof(OrdersDbContext) })]
-    public override Task HandleBatchAsync(IReadOnlyList<EventOrderNotice> events, CancellationToken cancellationToken)
+    public Task HandleBatchAsync(IReadOnlyList<EventOrderNotice> events, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         repository.AddRange(events.Select(item => new Notice(item.OrderId, item.Text)));
@@ -80,9 +80,9 @@ namespace $ApplicationNamespace$.EventHandlers;
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
 public sealed class LocalEventHandlerOrderApproved(DomainRefreshReadModel domainService)
-    : LocalEventHandler<EventOrderApproved>
+    : ILocalEventHandler<EventOrderApproved>
 {
-    public override async Task HandleEventAsync(
+    public async Task HandleEventAsync(
         EventOrderApproved eventData,
         CancellationToken cancellationToken)
     {

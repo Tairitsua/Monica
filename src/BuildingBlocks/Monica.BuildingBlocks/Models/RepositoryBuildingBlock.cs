@@ -8,7 +8,7 @@ using Monica.Repository.Entity.Abstractions;
 namespace Monica.BuildingBlocks.Models;
 
 /// <summary>
-/// Warehousing layer
+/// Describes a repository implementation and its managed entity.
 /// </summary>
 public class RepositoryBuildingBlock : BuildingBlock
 {
@@ -29,10 +29,6 @@ public class RepositoryBuildingBlock : BuildingBlock
     /// </summary>
     public Type EntityType { get; set; } = null!;
 
-    /// <summary>
-    /// Gets or sets the conventionally named repository interface implemented by the repository.
-    /// </summary>
-    public Type RepoInterface { get; set; } = null!;
     protected override BuildingBlockNamingRule? DefaultConventionOption()
     {
         return new BuildingBlockNamingRule
@@ -44,13 +40,11 @@ public class RepositoryBuildingBlock : BuildingBlock
     internal static BuildingBlock Create(
         BusinessTypeShape shape,
         BuildingBlockCatalog catalog,
-        Type entityType,
-        Type repositoryInterface)
+        Type entityType)
     {
         var unit = new RepositoryBuildingBlock(shape, catalog);
         unit.CheckMode();
         unit.EntityType = entityType;
-        unit.RepoInterface = repositoryInterface;
         unit.IsHistoryRepo = shape.Type.Name.EndsWith("History", StringComparison.Ordinal);
 
         return unit;

@@ -4,7 +4,7 @@
 
 ## Local and distributed setup
 
-Implement `ILocalEventHandler<TEvent>` directly or derive from `LocalEventHandler<TEvent>`. Publish through `ILocalEventBus`.
+Implement `ILocalEventHandler<TEvent>` for an in-process consumer. Publish through `ILocalEventBus`.
 
 ```csharp
 public sealed record OrderApproved(Guid OrderId);
@@ -99,7 +99,7 @@ builder.AddMonica(monica =>
 
 ## Explicit batch consumers
 
-Implement `IDistributedBatchEventHandler<TEvent>` (or `DistributedBatchEventHandler<TEvent>`) with `HandleBatchAsync(IReadOnlyList<TEvent>, CancellationToken)` when a consumer can combine database work. Never implement both single and batch contracts for the same event; a batch subscription exclusively owns its `(topic, serviceKey, workloadOwner)`.
+Implement `IDistributedBatchEventHandler<TEvent>` with `HandleBatchAsync(IReadOnlyList<TEvent>, CancellationToken)` when a consumer can combine database work. Never implement both single and batch contracts for the same event; a batch subscription exclusively owns its `(topic, serviceKey, workloadOwner)`.
 
 - **Collection window:** `ModuleEventBusKafkaOption.ReceiveBatch` defaults to `new KafkaEventBatchOptions(maxMessages: 100, maxBytes: 1024 * 1024, maxWait: TimeSpan.FromMilliseconds(50))`. Windows are grouped by partition preserving offset order, and each group runs in one fresh scope and automatic execution transaction (`IEventBatchDeliveryContext.Current` aligns with payloads; `IEventDeliveryContext.Current` is `null`).
 - **Bisecting on failure:** on handler failure, the provider bisects the failed batch until it can report a completed ordered prefix, then resumes with the outstanding suffix; isolated singletons use `ModuleEventBusOption.MessageRetryCount`. Default batch failure action is `Block` (blocks the affected partition at its first exhausted singleton and leaves its suffix uncommitted). Pair with `[Inbox]` for durable batch deduplication (see [Inbox and timestamp behavior](../../monica-infra-persistence/references/transactional-events.md#inbox-and-timestamp-behavior)).

@@ -11,7 +11,7 @@ Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module
 | `AddRepository()` | Scoped, non-generic custom repositories and their domain repository interfaces. [DbContext stores](../../monica-infra-persistence/references/repositories.md) have separate registrations. |
 | `AddApplication()` | Transient concrete `DomainService` classes and the service contracts declared on them. |
 | `AddApplicationModel()` | Private keyed activation for generated execution bindings. |
-| `AddEventBus()` | Transient concrete event handlers and their local, distributed or batch contracts. Multiple handlers may consume a payload. |
+| `AddEventBus()` | Transient concrete event handlers and their local, distributed or batch contracts. One class can implement multiple delivery interfaces. The shared `IEventHandler` marker alone registers no service. |
 | `AddApplicationInvocation()` | Contract clients and authority-aware local or remote invocation. |
 
 Explicit registrations made before discovery take precedence for single-service defaults. For an override, register the exact contract that the caller requests. A service and its separately registered implementation can yield distinct instances even in one scope. Never register operation implementations or their contract interfaces as ordinary services.

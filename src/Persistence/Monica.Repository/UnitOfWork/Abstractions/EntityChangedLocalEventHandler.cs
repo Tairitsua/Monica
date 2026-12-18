@@ -14,7 +14,6 @@ namespace Monica.Repository.UnitOfWork.Abstractions;
 /// because parent event types are not catch-all listeners for derived event types.
 /// </remarks>
 public abstract class EntityChangedLocalEventHandler<TEntity> :
-    EventHandlerBase,
     ILocalEventHandler<EntityCreatedEventData<TEntity>>,
     ILocalEventHandler<EntityUpdatedEventData<TEntity>>,
     ILocalEventHandler<EntityDeletedEventData<TEntity>>

@@ -14,8 +14,8 @@ Runtime and source catalogs assign one primary kind to each eligible type. These
 | `ResourceService` | Derives from `ResourceService` | Publish simple HTTP methods for one resource |
 | `Entity` | `IEntity`, normally through `Entity<TKey>` | Protect identity, state and transitions |
 | `DomainService` | `DomainService` | Coordinate a domain rule across objects |
-| `Repository` | Repository contract plus the exact `I{ImplementationClassName}` interface | Load tracked state, stage changes and project reads |
-| `DomainEvent` | EventBus `IDomainEvent`, normally an application subclass of `DomainEvent` | Describe a published fact |
+| `Repository` | `IRepository<TEntity>`, directly or through a domain contract or EF base | Load tracked state, stage changes and project reads |
+| `DomainEvent` | Class or record implementing EventBus `IDomainEvent` | Describe a published fact |
 | `LocalEventHandler` | `ILocalEventHandler<TEvent>` | React in process |
 | `DistributedEventHandler` | `IDistributedEventHandler<TEvent>` or `IDistributedBatchEventHandler<TEvent>` | Process distributed deliveries individually or in groups |
 | `Configuration` | Direct `[Configuration]` declaration | Describe Startup or Managed settings |
