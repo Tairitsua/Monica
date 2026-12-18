@@ -179,13 +179,14 @@ public sealed class CompositionAnalyzerTests
         VerifyAsync(MODULE + """
             public static class Extensions
             {
-                public static void Classic(this IMonicaBuilder builder, Action a) { }
-                public static void Classic(this ModuleRegistration<Sample, Options> r, Action a) { }
+                public static void Classic(this IMonicaBuilder builder, Action onReady, Action<Options> configure) { }
+                public static void Classic(this ModuleRegistration<Sample, Options> r, Action<string> onMessage) { }
                 public static void Other(this object receiver, Action a) { }
                 public static void Ordinary(IMonicaBuilder builder, Action a) { }
                 extension(IMonicaBuilder builder)
                 {
-                    public void Modern(Action a) { }
+                    public void Modern(Action<ModuleRegistration<Sample, Options>> configure) { }
+                    public void OnReady(Action handler) { }
                     public void Later(Func<int, Task> a) { }
                 }
                 extension<TModule, TOptions>(ModuleRegistration<TModule, TOptions> registration)
@@ -198,9 +199,11 @@ public sealed class CompositionAnalyzerTests
                 extension(string text) { public void Modern(Action a) { } }
                 public static void Call(IMonicaBuilder b, ModuleRegistration<Sample, Options> r)
                 {
-                    b.Classic(async () => await Task.Yield()); // MO2002
-                    r.Classic(async () => await Task.Yield()); // MO2002
-                    b.Modern(async () => await Task.Yield()); // MO2002
+                    b.Classic(async () => await Task.Yield(),
+                        async options => await Task.Yield()); // MO2002
+                    r.Classic(async message => await Task.Yield());
+                    b.Modern(async registration => await Task.Yield()); // MO2002
+                    b.OnReady(async () => await Task.Yield());
                     r.Provider(async o => await Task.Yield()); // MO2002
                     b.Later(async i => await Task.Yield());
                     r.Later(async o => await Task.Yield());

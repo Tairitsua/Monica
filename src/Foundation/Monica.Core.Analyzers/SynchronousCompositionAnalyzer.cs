@@ -31,6 +31,7 @@ public sealed class SynchronousCompositionAnalyzer : DiagnosticAnalyzer
             var application = compilation.GetAbstraction("IApplicationCompositionModule");
             var builder = compilation.GetAbstraction("IMonicaBuilder");
             var registration = compilation.GetAbstraction("ModuleRegistration`2");
+            var options = compilation.GetAbstraction("IModuleOptions");
             var descriptor = compilation.GetAbstraction("ModuleDescriptor");
             var discovery = compilation.GetAbstraction("TypeDiscoveryPlan`1");
             var host = compilation.GetTypeByMetadataName("Monica.Core.Modularity.Extensions.MonicaHostBuilderExtensions");
@@ -73,18 +74,18 @@ public sealed class SynchronousCompositionAnalyzer : DiagnosticAnalyzer
                 var call = (IInvocationOperation)c.Operation;
                 foreach (var argument in call.Arguments)
                 {
-                    if (argument.Parameter?.Type is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod.ReturnsVoid: true }
+                    if (argument.Parameter?.Type is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { ReturnsVoid: true } callback }
                         || AsyncTarget(argument.Value) is not { } target)
                         continue;
 
-                    if (!IsCompositionApi(call.TargetMethod))
-                        return;
+                    if (!IsCompositionCallback(call.TargetMethod, callback))
+                        continue;
 
                     c.ReportDiagnostic(Diagnostic.Create(_rule, target.Syntax.GetLocation(), call.TargetMethod.Name));
                 }
             }, OperationKind.Invocation);
 
-            bool IsCompositionApi(IMethodSymbol method)
+            bool IsCompositionCallback(IMethodSymbol method, IMethodSymbol callback)
             {
                 var definition = method.OriginalDefinition;
                 var type = definition.ContainingType;
@@ -99,8 +100,14 @@ public sealed class SynchronousCompositionAnalyzer : DiagnosticAnalyzer
                 // Roslyn represents extension blocks on a grouping type and classic receivers as parameter zero.
                 var receiver = type.IsExtension ? type.ExtensionParameter?.Type
                     : definition.IsExtensionMethod ? definition.Parameters[0].Type : null;
-                return receiver is not null && (symbols.Equals(receiver.OriginalDefinition, builder)
-                    || symbols.Equals(receiver.OriginalDefinition, registration));
+                if (receiver is null || callback.Parameters.Length != 1 ||
+                    !(symbols.Equals(receiver.OriginalDefinition, builder) || symbols.Equals(receiver.OriginalDefinition, registration)))
+                    return false;
+
+                // Extensions can also accept deferred event handlers. Only recognize module configuration delegates.
+                var input = callback.Parameters[0].Type;
+                return symbols.Equals(input.OriginalDefinition, registration) || symbols.Equals(input, builder)
+                    || (options is not null && (symbols.Equals(input, options) || input.AllInterfaces.Contains(options, symbols)));
             }
         });
     }
