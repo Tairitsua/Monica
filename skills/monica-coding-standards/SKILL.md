@@ -17,6 +17,12 @@ Require a concrete use case, caller, or existing contract before adding a branch
 
 Keep reusable infrastructure mechanisms in Monica. Application-specific sequencing, data preparation, recovery policy, and business exceptions belong to the application. Let callers compose existing capabilities or supply explicitly prepared data; do not make the framework infer business intent or silently switch semantics to accommodate a special workflow.
 
+### Reduce what callers must learn
+
+Make the common path discoverable from names, types, and a working example. Keep trade-offs and experience in skills. Remove ambiguous rules first, then use types or existing lifecycle checks. Reserve analyzers for consequential mistakes with a reliable static signal.
+
+Start diagnostics from a real troubleshooting question. Improve errors at their source and reuse execution data before adding another query or model.
+
 ### Prefer subtraction and explicit data flow
 
 First remove obsolete paths, redundant checks, aliases, pass-through wrappers, duplicated state, and unnecessary indirection. Simplify ownership and control flow before adding another conditional. An abstraction should name a real operation, enforce an invariant, or reduce actual coupling; an extra interface or factory is not a quality improvement by itself.
