@@ -1,0 +1,5 @@
+.rp-page .rp-mig-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+.rp-page .rp-mig-panel { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--mo-color-divider); border-radius: 8px; min-width: 0; }
+@container repository-workbench (max-width: 740px) {
+    .rp-page .rp-mig-split { grid-template-columns: minmax(0, 1fr); }
+}

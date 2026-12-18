@@ -14,25 +14,16 @@
     display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 5px; font-size: 11px;
     background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mo-color-text));
 }
-.rp-evidence-root ::deep .rp-evidence-display { display: block; margin: 12px 0; font-size: 32px; font-weight: 550; line-height: 1; }
 .rp-evidence-root ::deep .rp-evidence-pre {
     max-width: 100%; max-height: 440px; margin: 9px 0 0; padding: 10px 12px; border: 1px solid var(--mo-color-divider);
     border-radius: 6px; overflow: auto; background: var(--mo-color-surface); color: var(--mo-color-text); font-size: 12px;
 }
 .rp-evidence-root ::deep .rp-evidence-pre.is-wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rp-evidence-root ::deep .rp-evidence-code { display: block; margin-block: 4px; padding: 5px 7px; border-radius: 4px; background: var(--mo-color-surface); overflow-wrap: anywhere; font-size: 12px; }
-.rp-evidence-root ::deep .rp-evidence-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.rp-evidence-root ::deep .rp-evidence-facts > div { min-width: 0; display: grid; gap: 2px; padding: 8px; border: 1px solid var(--mo-color-divider); border-radius: 5px; background: var(--mo-color-surface); }
-.rp-evidence-root ::deep .rp-evidence-facts small { color: var(--mo-color-text-muted); font-size: 11.5px; }
-.rp-evidence-root ::deep .rp-evidence-facts b { color: color-mix(in srgb, var(--mo-vl-role, var(--mo-color-text)) 75%, var(--mo-color-text)); font-size: 20px; }
 .rp-evidence-root ::deep :is(.rp-key-values, .rp-evidence-list) { display: grid; gap: 4px; }
 .rp-evidence-root ::deep :is(.rp-key-values, .rp-evidence-list) > div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 5px 10px; font-size: 12.5px; }
 .rp-evidence-root ::deep :is(.rp-key-values, .rp-evidence-list) dt { color: var(--mo-color-text-muted); }
 .rp-evidence-root ::deep :is(.rp-key-values, .rp-evidence-list) dd { margin: 0; overflow-wrap: anywhere; }
-.rp-evidence-root ::deep .rp-key-value { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.rp-evidence-root ::deep .rp-key-value code { min-width: 0; }
-.rp-evidence-root ::deep .rp-evidence-list > div { padding: 6px 0; border-bottom: 1px solid var(--mo-color-divider); }
-.rp-evidence-root ::deep .rp-evidence-list small { display: block; color: var(--mo-color-text-muted); }
 .rp-evidence-root ::deep .rp-evidence-table { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid var(--mo-color-divider); border-radius: 6px; overflow: hidden; font-size: 12px; }
 .rp-evidence-root ::deep .rp-evidence-table :is(th, td) { padding: 6px 8px; text-align: start; overflow-wrap: anywhere; }
 .rp-evidence-root ::deep .rp-evidence-table th:first-child { width: 40%; border-inline-end: 1px solid var(--mo-color-divider); }
@@ -63,8 +54,4 @@
     border-bottom: 1px dashed var(--mo-color-divider);
 }
 .rp-evidence-root--context ::deep :is(.rp-key-values, .rp-evidence-list) dd { min-width: 0; font-size: 13px; }
-.rp-evidence-root--context ::deep .rp-key-value { justify-content: flex-start; flex-wrap: wrap; gap: 6px 8px; }
-.rp-evidence-root--context ::deep .rp-key-value .mo-copy-button { margin-block: -4px; }
-.rp-evidence-root--context ::deep .rp-evidence-list small { margin-block-start: 2px; font: 11px/1.5 var(--mo-font-family-mono); }
-.rp-evidence-root--context ::deep .rp-evidence-facts { gap: 8px; margin: 0; }
 .rp-evidence-root--context ::deep .rp-evidence-facts > div { gap: 3px; padding: 10px 12px; border-radius: 6px; overflow-wrap: anywhere; }

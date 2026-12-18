@@ -1,0 +1,15 @@
+.rp-page .rp-decision {
+    display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: end; gap: 14px 40px; padding: 20px 26px 16px;
+}
+.rp-page .rp-display-label { margin-bottom: 8px; color: var(--mo-color-text-muted); font-size: 12.5px; font-weight: 500; }
+.rp-page .rp-display-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.rp-page .rp-finding {
+    align-self: end; justify-self: end; max-width: 64ch; margin-bottom: 4px; color: var(--mo-color-text-muted); font-size: 13.5px;
+    line-height: 1.65; overflow-wrap: anywhere;
+}
+.rp-page .rp-reasons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; color: var(--mo-color-text-muted); font-size: 12.5px; }
+.rp-page .rp-reasons > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+@container repository-workbench (max-width: 740px) {
+    .rp-page .rp-decision { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .rp-page .rp-finding { justify-self: start; }
+}

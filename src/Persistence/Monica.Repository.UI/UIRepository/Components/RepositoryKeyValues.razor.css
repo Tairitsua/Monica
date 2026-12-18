@@ -1,0 +1,4 @@
+.rp-evidence-root .rp-key-value { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rp-evidence-root .rp-key-value code { min-width: 0; }
+.rp-evidence-root--context .rp-key-value { justify-content: flex-start; flex-wrap: wrap; gap: 6px 8px; }
+.rp-evidence-root--context .rp-key-value ::deep .mo-copy-button { margin-block: -4px; }

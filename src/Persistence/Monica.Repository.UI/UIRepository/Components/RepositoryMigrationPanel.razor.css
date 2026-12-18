@@ -1,0 +1,3 @@
+.rp-page .rp-mig-sig { --rp-signature-ink: var(--mo-color-warning); }
+.rp-page .rp-attempted summary { cursor: pointer; color: var(--mo-color-accent); }
+.rp-page .rp-attempted ul { padding-inline-start: 15px; }

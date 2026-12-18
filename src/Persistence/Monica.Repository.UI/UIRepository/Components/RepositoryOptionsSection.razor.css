@@ -1,0 +1,13 @@
+.rp-page .rp-select { width: auto; min-width: 130px; max-width: 100%; min-height: 32px; font-size: 13px; }
+.rp-page .rp-host-flags { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rp-page .rp-host-flag {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 10px 12px;
+    border: 1px solid var(--mo-color-divider); border-radius: 8px; font-size: 12.5px; overflow-wrap: anywhere;
+}
+.rp-page .rp-host-flag .rp-pill { margin-top: auto; }
+@container repository-workbench (max-width: 740px) {
+    .rp-page .rp-host-flags { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container repository-workbench (max-width: 520px) {
+    .rp-page .rp-host-flags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

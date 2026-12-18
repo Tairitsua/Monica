@@ -1,0 +1,22 @@
+.rp-page .rp-mtrack-list { display: grid; gap: 6px; }
+.rp-page .rp-mtrack-row {
+    display: grid; grid-template-columns: minmax(168px, 34%) minmax(0, 1fr) 248px; align-items: center; gap: 12px 18px;
+    min-width: 0; padding: 10px 13px; border-radius: 8px; background: var(--mo-color-background);
+    color: var(--mo-color-text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.rp-page .rp-mtrack-id { display: grid; gap: 2px; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.rp-page .rp-mtrack-id small { color: var(--mo-color-text-muted); font-size: 11.5px; }
+.rp-page .rp-mtrack-beads { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; min-height: 10px; }
+.rp-page .rp-mtrack-beads.is-unreadable { border-radius: 4px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mo-vl-role, var(--mo-color-text-muted)) 48%, transparent) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-error) 35%, transparent); }
+.rp-page .rp-mtrack-bead { display: block; width: 12px; height: 10px; border-radius: 3px; background: var(--mo-vl-role); }
+.rp-page .rp-mtrack-bead.mo-vl-role--warning { width: 16px; box-shadow: 0 0 0 1px var(--mo-color-surface), 0 0 0 2px color-mix(in srgb, var(--mo-color-warning) 58%, transparent); }
+.rp-page .rp-mtrack-stats { display: grid; grid-template-columns: 44px 86px 104px; align-items: center; gap: 7px; font-size: 12px; }
+.rp-page .rp-mtrack-stats b { text-align: end; }
+@container repository-workbench (max-width: 740px) {
+    .rp-page .rp-mtrack-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .rp-page .rp-mtrack-beads { grid-row: 2; grid-column: 1 / -1; }
+}
+@container repository-workbench (max-width: 520px) {
+    .rp-page .rp-mtrack-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    .rp-page .rp-mtrack-stats { display: flex; flex-wrap: wrap; }
+}
