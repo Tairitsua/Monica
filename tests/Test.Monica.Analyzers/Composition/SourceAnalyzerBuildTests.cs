@@ -48,7 +48,7 @@ public sealed class SourceAnalyzerBuildTests
                     public override async void ConfigureServices(ModuleContext<Options> context) => await Task.Yield();
                 }
                 """);
-            var invalid = await BuildAsync(directory);
+            var invalid = await BuildAsync(directory, restore: true);
             Assert.NotEqual(0, invalid.ExitCode);
             Assert.Contains("error MO2001", invalid.Output);
             Assert.Contains("error MO2002", invalid.Output);
@@ -61,8 +61,8 @@ public sealed class SourceAnalyzerBuildTests
                     public override void ConfigureServices(ModuleContext<Options> context) => _ = Option;
                 }
                 """);
-            var valid = await BuildAsync(directory);
-            Assert.True(valid.ExitCode == 0, valid.Output);
+            var valid = await BuildAsync(directory, restore: false);
+            Assert.True(valid.ExitCode == 0, $"Consumer build exited with {valid.ExitCode}.{Environment.NewLine}{valid.Output}");
         }
         finally
         {
@@ -70,7 +70,7 @@ public sealed class SourceAnalyzerBuildTests
         }
     }
 
-    private static async Task<(int ExitCode, string Output)> BuildAsync(DirectoryInfo directory)
+    private static async Task<(int ExitCode, string Output)> BuildAsync(DirectoryInfo directory, bool restore)
     {
         var configuration = typeof(SourceAnalyzerBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!;
         var start = new ProcessStartInfo("dotnet")
@@ -79,12 +79,13 @@ public sealed class SourceAnalyzerBuildTests
             // A child process can keep stdout open after dotnet exits. Read diagnostics from MSBuild's own log.
             ArgumentList =
             {
-                "build", "--no-dependencies", "--disable-build-servers", "-c", configuration.Configuration,
+                "build", "--no-dependencies", "--disable-build-servers", "-m:1", "-c", configuration.Configuration,
                 "--nologo", "-noConsoleLogger", "-fileLogger", "-fileLoggerParameters:LogFile=build.log;Verbosity=minimal"
             },
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        if (!restore) start.ArgumentList.Add("--no-restore");
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en-US";
         using var process = Process.Start(start)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
