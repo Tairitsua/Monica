@@ -27,7 +27,7 @@
 }
 
 /* Square corner-bracket silhouettes carry more optical area than circular icons at the same box size. */
-.navbar-actions ::deep .action-button--focus .mo-icon {
+.navbar-actions > .action-button--focus ::deep > .mo-icon {
     width: 15px;
     height: 15px;
     font-size: 15px;
@@ -144,7 +144,7 @@
         gap: 2px;
     }
 
-    .navbar-actions ::deep .action-button--secondary {
+    .navbar-actions > .action-button--secondary {
         display: none;
     }
 }

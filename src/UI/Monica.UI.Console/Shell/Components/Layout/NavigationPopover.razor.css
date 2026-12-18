@@ -113,7 +113,7 @@
     line-height: 1.5;
 }
 
-.mo-navigation-popover__surface--overview ::deep .mo-navigation-popover__pages { padding: 14px 18px 16px; }
+.mo-navigation-popover__surface--overview > .mo-navigation-popover__pages { padding: 14px 18px 16px; }
 
 .mo-navigation-popover__surface ::deep .mo-navigation-item {
     min-height: 38px;
