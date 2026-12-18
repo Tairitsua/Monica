@@ -1,0 +1,30 @@
+.k8-page .k8-rname {
+    display: inline;
+    overflow-wrap: anywhere;
+}
+
+.k8-page .k8-rname-pre {
+    color: var(--mo-color-text-muted);
+    font-weight: 400;
+}
+
+.k8-page .k8-rname-stem {
+    color: inherit;
+    font-weight: 550;
+}
+
+.k8-page .k8-wl-tile-top .k8-rname {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.k8-page .k8-pod-cap .k8-rname {
+    max-width: 152px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

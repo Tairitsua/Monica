@@ -1,0 +1,43 @@
+.fo-page .fo-tape-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--mo-color-text-muted); font-size: 12px; }
+.fo-page .fo-tape-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.fo-page .fo-tape-hatch { width: 10px; height: 9px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--mo-color-input-border) 0 1px, transparent 1px 4px); }
+.fo-page .fo-tape-readout { min-height: 20px; margin: 8px 0 0; color: var(--mo-color-text-muted); font-size: 12px; }
+
+/* ---------- Capability Composition Tape ---------- */
+.fo-page .fo-tape {
+    padding: 14px 24px 16px;
+    box-shadow: inset 0 1px 0 var(--mo-color-divider);
+}
+.fo-page .fo-tape-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-bottom: 10px;
+}
+.fo-page .fo-tape-bar {
+    display: flex;
+    gap: 3px;
+    height: 20px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+}
+.fo-page .fo-tape-seg {
+    flex: var(--fo-share) 1 0;
+    min-width: 14px;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--mo-vl-role);
+    transition: opacity var(--mo-duration-fast) var(--mo-ease), transform var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
+}
+.fo-page .fo-tape-seg:hover { opacity: .92; }
+.fo-page .fo-tape-seg.is-dimmed { opacity: .28; }
+.fo-page .fo-tape-seg.is-selected { box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 3.5px var(--mo-vl-role); z-index: 1; }
+.fo-page .fo-tape-seg.is-hatch {
+    cursor: default;
+    background: repeating-linear-gradient(135deg, var(--mo-color-input-border) 0 1px, transparent 1px 4px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-text-muted) 42%, transparent);
+}

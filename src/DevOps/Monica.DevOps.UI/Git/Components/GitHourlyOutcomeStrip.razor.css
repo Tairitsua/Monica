@@ -30,3 +30,5 @@
     .git-hour-labels { flex-direction: row; flex-wrap: wrap; gap: 10px 22px; padding-bottom: 3px; }
     .git-hour-labels > div, .git-hour-labels > div:first-child { min-height: 0; }
 }
+
+.git-workspace .git-hourly .git-readout { margin-top: 28px; }

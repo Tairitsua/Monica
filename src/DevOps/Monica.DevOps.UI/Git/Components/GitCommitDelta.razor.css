@@ -1,0 +1,2 @@
+.git-workspace .git-commit-delta { display: flex; flex-direction: column; gap: 2px; }
+.git-workspace .git-commit-delta b { font-weight: 600; }

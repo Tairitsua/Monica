@@ -1,0 +1,15 @@
+.k8-page .k8-row-sub { color: var(--mo-color-text-muted); font-size: 11.5px; }
+.k8-page .k8-issue-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mo-color-text)); font-size: 12px; }
+.k8-page .k8-node-select { width: 182px; }
+.k8-page .k8-kind-select { width: 136px; }
+
+.k8-page .k8-pods-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.k8-page .k8-pods-title h2 {
+    font-size: 15.5px;
+    font-weight: 600;
+}

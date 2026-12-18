@@ -1,0 +1,173 @@
+.k8-page .k8-companion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    box-shadow: inset 0 1px 0 var(--mo-color-divider);
+}
+
+.k8-page .k8-comp-col {
+    min-width: 0;
+    padding: 18px 26px 20px;
+}
+
+.k8-page .k8-comp-col + .k8-comp-col {
+    box-shadow: inset 1px 0 0 var(--mo-color-divider);
+}
+
+.k8-page .k8-comp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 12px;
+}
+
+.k8-page .k8-comp-head span {
+    color: var(--mo-color-text-muted);
+    font-size: 12px;
+}
+
+.k8-page .k8-exp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.k8-page .k8-exp-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+    text-align: start;
+    transition: background-color var(--mo-duration-fast, 140ms) var(--mo-ease, ease), box-shadow var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
+}
+
+.k8-page .k8-exp-btn:hover {
+    background: color-mix(in srgb, var(--mo-color-text) 2.5%, var(--mo-color-surface));
+}
+
+.k8-page .k8-exp-btn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mo-vl-role) 10%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 42%, transparent);
+}
+
+.k8-page .k8-exp-btn.is-zero .k8-swatch {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--mo-vl-role);
+}
+
+.k8-page .k8-exp-btn-top {
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+}
+
+.k8-page .k8-exp-name {
+    color: var(--mo-color-text);
+    font-weight: 500;
+}
+
+.k8-page .k8-waves {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.k8-page .k8-wave-row {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) minmax(60px, 110px) 28px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 8px;
+    text-align: start;
+    transition: background-color var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
+}
+
+.k8-page .k8-wave-row:hover {
+    background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface));
+}
+
+.k8-page .k8-wave-row[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mo-color-warning) 10%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-warning) 36%, transparent);
+}
+
+.k8-page .k8-wave-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--mo-color-warning);
+    background: var(--mo-color-surface);
+}
+
+.k8-page .k8-wave-row.is-attn .k8-wave-dot {
+    background: var(--mo-color-warning);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mo-color-warning) 18%, transparent);
+}
+
+.k8-page .k8-wave-copy {
+    min-width: 0;
+}
+
+.k8-page .k8-wave-copy strong {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mo-color-text);
+}
+
+.k8-page .k8-wave-bar-wrap {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--mo-color-surface-muted);
+    overflow: hidden;
+}
+
+.k8-page .k8-wave-bar {
+    display: flex;
+    gap: 1px;
+    height: 100%;
+}
+
+.k8-page .k8-wave-bar i {
+    display: block;
+    height: 100%;
+    background: var(--mo-vl-role);
+}
+
+.k8-page .k8-waves-more {
+    margin: 8px 0 0 28px;
+    font-size: 12px;
+}
+
+@container k8-page (max-width: 980px) {
+
+    .k8-page .k8-companion {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .k8-page .k8-comp-col + .k8-comp-col {
+        box-shadow: inset 0 1px 0 var(--mo-color-divider);
+    }
+}
+
+@container k8-page (max-width: 720px) {
+
+    .k8-page .k8-exp-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .k8-page .k8-wave-row {
+        grid-template-columns: 12px minmax(0, 1fr) 56px 24px;
+        gap: 8px;
+    }
+}

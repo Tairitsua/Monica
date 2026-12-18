@@ -1,0 +1,5 @@
+.git-evidence .git-stage-progress { display: grid; gap: 5px; margin-block: 3px 6px; }
+.git-evidence .git-stage-progress ::deep .mo-progress { height: 5px; }
+
+.git-workspace .git-stage-progress { display: grid; width: 100%; gap: 4px; color: var(--mo-color-text-muted); font-size: 12px; }
+.git-workspace .git-stage-progress ::deep .mo-progress { height: 4px; }
