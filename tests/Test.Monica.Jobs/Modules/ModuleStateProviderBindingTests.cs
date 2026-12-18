@@ -7,7 +7,7 @@ using Monica.Modules;
 using Monica.Locker.Leases;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Abstractions;
-using Monica.StateStore.Cancellation.Services;
+using Monica.StateStore.TaskProgress;
 using NSubstitute;
 using Xunit;
 
@@ -73,7 +73,7 @@ public sealed class ModuleStateProviderBindingTests
     }
 
     [Fact]
-    public async Task AddTaskProgress_ShouldBindItsMemoryProvidersWithoutAmbientFallbacks()
+    public async Task AddTaskProgress_ShouldUseLocalSnapshotsWithoutRequiringCancellation()
     {
         var builder = WebApplication.CreateBuilder();
         builder.AddMonica(monica =>
@@ -85,11 +85,15 @@ public sealed class ModuleStateProviderBindingTests
         await using var host = builder.Build();
         var memoryStore = host.Services.GetRequiredService<IMemoryStateStore>();
         var taskProgressStore = host.Services.GetRequiredKeyedService<IStateStore>(nameof(ModuleTaskProgress));
-        var cancellationManager = host.Services.GetRequiredKeyedService<ICancellationManager>(nameof(ModuleTaskProgress));
+        var progress = host.Services.GetRequiredService<ITaskProgressService>();
         var options = host.Services.GetRequiredService<IOptions<ModuleTaskProgressOption>>().Value;
 
         taskProgressStore.Should().BeSameAs(memoryStore);
-        cancellationManager.Should().BeOfType<InMemoryCancellationManager>();
+        host.Services.GetService<ICancellationManager>().Should().BeNull();
+        host.Services.GetKeyedService<ICancellationManager>(nameof(ModuleTaskProgress)).Should().BeNull();
+        await using var run = await progress.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        (await progress.GetAsync(run.RunId, TestContext.Current.CancellationToken)).Should().Be(run.Current);
+        options.Retention.Should().Be(TimeSpan.FromMinutes(30));
         options.StorageMode.Should().Be(TaskProgressStorageMode.Memory);
     }
 
@@ -109,11 +113,14 @@ public sealed class ModuleStateProviderBindingTests
 
         await using var host = builder.Build();
         var taskProgressStore = host.Services.GetRequiredKeyedService<IStateStore>(nameof(ModuleTaskProgress));
-        var cancellationManager = host.Services.GetRequiredKeyedService<ICancellationManager>(nameof(ModuleTaskProgress));
+        var progress = host.Services.GetRequiredService<ITaskProgressService>();
         var options = host.Services.GetRequiredService<IOptions<ModuleTaskProgressOption>>().Value;
 
         taskProgressStore.Should().BeSameAs(distributedStore);
-        cancellationManager.Should().BeOfType<DistributedCancellationManager>();
+        host.Services.GetKeyedService<ICancellationManager>(nameof(ModuleTaskProgress)).Should().BeNull();
+        var id = Guid.NewGuid();
+        await progress.GetAsync(id, TestContext.Current.CancellationToken);
+        await distributedStore.Received().GetStateAsync<ProgressSnapshot>(Arg.Any<string>(), Arg.Any<CancellationToken>());
         options.StorageMode.Should().Be(TaskProgressStorageMode.Distributed);
     }
 }

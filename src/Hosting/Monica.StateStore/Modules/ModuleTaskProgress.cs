@@ -4,20 +4,19 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.StateStore.Abstractions;
-using Monica.StateStore.Cancellation.Abstractions;
-using Monica.StateStore.Cancellation.Services;
-using Monica.StateStore.TaskProgress.Abstractions;
-using Monica.StateStore.TaskProgress.Services;
+using Monica.StateStore.TaskProgress;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
+/// <summary>Registers execution progress tracking.</summary>
 public static class ModuleTaskProgressBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configures the task progress module.
+        /// Tracks executions in memory by default. Select distributed storage to share snapshots.
+        /// The execution owner supplies cancellation separately.
         /// </summary>
         public ModuleRegistration<ModuleTaskProgress, ModuleTaskProgressOption> AddTaskProgress(Action<ModuleTaskProgressOption>? action = null)
         {
@@ -26,11 +25,15 @@ public static class ModuleTaskProgressBuilderExtensions
     }
 }
 
+/// <summary>Registers the snapshot store and progress service.</summary>
 public class ModuleTaskProgress : MonicaModule<ModuleTaskProgressOption>
 {
     /// <inheritdoc />
     public override void ValidateOptions(ModuleTaskProgressOption options, string? profileName)
     {
+        if (options.Retention < TimeSpan.FromMilliseconds(1))
+            throw new InvalidOperationException("Task progress retention must be at least one millisecond.");
+
         if (!Enum.IsDefined(options.StorageMode))
         {
             throw new InvalidOperationException(
@@ -46,16 +49,10 @@ public class ModuleTaskProgress : MonicaModule<ModuleTaskProgressOption>
             case TaskProgressStorageMode.Memory:
                 services.AddKeyedSingleton<IStateStore>(nameof(ModuleTaskProgress), static (provider, _) =>
                     provider.GetRequiredService<IMemoryStateStore>());
-                services.AddKeyedSingleton<ICancellationManager, InMemoryCancellationManager>(nameof(ModuleTaskProgress));
                 break;
             case TaskProgressStorageMode.Distributed:
                 services.AddKeyedSingleton<IStateStore>(nameof(ModuleTaskProgress), static (provider, _) =>
                     provider.GetRequiredService<IDistributedStateStore>());
-                services.AddKeyedSingleton<ICancellationManager>(nameof(ModuleTaskProgress), static (provider, _) =>
-                {
-                    var stateStore = provider.GetRequiredKeyedService<IStateStore>(nameof(ModuleTaskProgress));
-                    return ActivatorUtilities.CreateInstance<DistributedCancellationManager>(provider, stateStore);
-                });
                 break;
             default:
                 throw new InvalidOperationException("Task progress storage validation did not run.");
@@ -66,7 +63,6 @@ public class ModuleTaskProgress : MonicaModule<ModuleTaskProgressOption>
 
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleCancellationManager>();
         module.Require<ModuleStateStore>();
     }
 
@@ -89,7 +85,7 @@ public class ModuleTaskProgress : MonicaModule<ModuleTaskProgressOption>
 public static class ModuleTaskProgressRegistrationExtensions
 {
     /// <summary>
-    /// Stores progress and cancellation state inside the current process. This is the default mode.
+    /// Stores snapshots inside the current process. This is the default mode.
     /// </summary>
     /// <param name="module">The TaskProgress registration being configured.</param>
     /// <returns>The same host-bound registration.</returns>
@@ -100,7 +96,7 @@ public static class ModuleTaskProgressRegistrationExtensions
     }
 
     /// <summary>
-    /// Stores progress and cancellation state in the distributed StateStore provider selected for this host.
+    /// Stores snapshots through the host's distributed StateStore provider, which must be configured.
     /// </summary>
     /// <param name="module">The TaskProgress registration being configured.</param>
     /// <returns>The same host-bound registration.</returns>
@@ -114,32 +110,27 @@ public static class ModuleTaskProgressRegistrationExtensions
     }
 }
 
-
 /// <summary>
-/// Configures the persistence boundary for task progress and cancellation signals.
+/// Configures snapshot storage for all progress runs in this host.
 /// </summary>
 public class ModuleTaskProgressOption : ModuleOptions<ModuleTaskProgress>
 {
-    /// <summary>
-    /// Gets the storage boundary for task progress and its cancellation signals. The default is
-    /// <see cref="TaskProgressStorageMode.Memory"/>. Select distributed storage when progress must be shared across
-    /// instances or recovered by another process.
-    /// </summary>
+    /// <summary>Defaults to memory. Use distributed storage for cross-host readers.</summary>
     public TaskProgressStorageMode StorageMode { get; internal set; } = TaskProgressStorageMode.Memory;
+
+    /// <summary>
+    /// Retention after each successful write. Defaults to 30 minutes, with a minimum of one millisecond.
+    /// A silent run may expire until it publishes again. Choose a duration longer than expected quiet periods.
+    /// </summary>
+    public TimeSpan Retention { get; set; } = TimeSpan.FromMinutes(30);
 }
 
-/// <summary>
-/// Defines where task progress and its cancellation signals are persisted.
-/// </summary>
+/// <summary>Defines where progress snapshots are stored.</summary>
 public enum TaskProgressStorageMode
 {
-    /// <summary>
-    /// Keeps task progress and cancellation state inside the current process.
-    /// </summary>
+    /// <summary>Keeps snapshots inside the current process.</summary>
     Memory,
 
-    /// <summary>
-    /// Persists task progress and cancellation state through the distributed StateStore provider.
-    /// </summary>
+    /// <summary>Persists snapshots through the distributed StateStore provider.</summary>
     Distributed
 }
