@@ -530,7 +530,7 @@ function mountGraph(container, callbacks) {
 
     function applyHighlightState() {
         if (!latestState) return;
-        const { nodes, links, focusId, impactMode, upstreamSet, downstreamSet, searchText, capFilter } = latestState;
+        const { nodes, links, focusId, impactMode, upstreamSet, downstreamSet, searchText, capFilter, originFilter } = latestState;
         const activeId = hoveredId ?? focusId;
         const needle = (searchText ?? "").trim().toLowerCase();
         const searchHits = needle
@@ -580,9 +580,9 @@ function mountGraph(container, callbacks) {
             const isHovered = d.id === hoveredId;
             const isHub = (d.directDependentCount ?? 0) >= 5;
             const hitSearch = searchHits ? searchHits.has(d.id) : false;
-            const inCap = capMatches(d);
+            const matchesFilters = capMatches(d) && (originFilter == null || d.origin === originFilter);
             const inRelation = relatedNodes ? relatedNodes.has(d.id) : true;
-            const dimmed = !inCap || (searchHits && !hitSearch) || (relatedNodes && !inRelation);
+            const dimmed = !matchesFilters || (searchHits && !hitSearch) || (relatedNodes && !inRelation);
             const elevated = isFocused || isHovered || hitSearch || (relatedNodes && inRelation);
 
             const g = d3.select(this);

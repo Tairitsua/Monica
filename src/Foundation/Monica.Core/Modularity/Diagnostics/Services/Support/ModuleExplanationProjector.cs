@@ -13,6 +13,7 @@ internal static class ModuleExplanationProjector
         var modules = application.Modules;
         var keys = application.Dependencies.ModuleKeysByType;
         var type = registration.ModuleType;
+        var assemblyName = type.Assembly.GetName().Name ?? string.Empty;
         var root = modules.HostRoots.FirstOrDefault(entry => entry.ModuleType == type);
         var introduction = registration.FirstIntroduction;
         return new ModuleExplanation
@@ -20,7 +21,8 @@ internal static class ModuleExplanationProjector
             ModuleId = keys[type].Id,
             TypeName = type.Name,
             FullTypeName = type.GetCleanFullName(),
-            AssemblyName = type.Assembly.GetName().Name ?? string.Empty,
+            AssemblyName = assemblyName,
+            Origin = ModuleOriginClassifier.Classify(assemblyName, type.Namespace),
             IsActive = modules.CompiledGraph.IsActive(type),
             Phase = registration.ModulePhase,
             DeclaredAsRoot = root.ModuleType is not null,

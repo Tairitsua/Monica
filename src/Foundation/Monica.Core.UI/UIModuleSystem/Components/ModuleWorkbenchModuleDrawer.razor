@@ -85,6 +85,7 @@
                                 <div><dt>@L["ModuleDrawer:Fields:Phase"]</dt><dd>@ModuleDiagnosticsDisplay.Phase(module.Phase, L)</dd></div>
                                 <div><dt>@L["ModuleDrawer:Fields:Order"]</dt><dd class="mo-vl-mono">@(module.RegistrationOrder is { } order ? $"#{order}" : "—")</dd></div>
                                 <div><dt>@L["Workbench:Depth:Label"]</dt><dd class="mo-vl-mono">@(module.IsActive ? $"D{module.DependencyDepth}" : "—")</dd></div>
+                                <div><dt>@L["Workbench:Origins:Label"]</dt><dd>@L[$"Workbench:Origins:{module.Origin}"]</dd></div>
                                 <div><dt>@L["ModuleDrawer:Fields:Assembly"]</dt><dd><code class="mo-vl-mono">@module.AssemblyName</code></dd></div>
                                 <div><dt>@L["ModuleDrawer:Fields:FullType"]</dt><dd><code class="mo-vl-mono">@module.FullTypeName</code></dd></div>
                                 @if (module.WebHostRequirementReason is not null)

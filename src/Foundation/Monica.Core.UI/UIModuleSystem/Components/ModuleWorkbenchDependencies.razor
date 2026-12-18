@@ -18,6 +18,7 @@
     var hops = Route.Number("hops", 1, 1, 3);
     var mode = Route.Choice("impact", "direct", TraceModes);
     var capability = Route.Choice("cap", "all", Capabilities);
+    var origin = Route.SelectedOrigin(evidence.ActiveOrigins);
     var search = Route.Get("q") ?? string.Empty;
     var expanded = Route.Get("expanded") == "1";
     var showTable = Route.Get("edges") == "1";
@@ -106,6 +107,7 @@
                                   Label="@L[cap == "all" ? "Common:All" : $"Workbench:Capabilities:{cap}"]" Selected="@(capability == cap)"
                                   SelectedChanged='@(enabled => Route.Replace(("cap", enabled && cap != "all" ? cap : null)))' />
                 }
+                <ModuleWorkbenchOriginFilter Route="Route" Origins="evidence.ActiveOrigins" Selected="origin" />
             </div>
             @if (focus is not null)
             {
@@ -124,7 +126,7 @@
         else
         {
             <ModuleDependencyGraphCanvas Revision="@(Session?.Snapshot?.Revision ?? Catalog!.Revision)" Nodes="visible" Edges="links" FocusId="@focus?.ModuleKey.Id"
-                                         Layout="@(layout)" SearchText="@search" Capability="@capability" Impact="@mode"
+                                         Layout="@(layout)" SearchText="@search" Capability="@capability" Origin="origin" ShowOrigins="@(evidence.ActiveOrigins.Length > 1)" Impact="@mode"
                                          Upstream="upstream" Downstream="downstream" FocusRequested="Focus" InspectRequested="Inspect" />
         }
     </section>
@@ -160,6 +162,7 @@
             {
                 <div class="ms-dock-identity">
                     <div class="ms-dock-badges"><span class="ms-layer-tag mo-vl-mono">D@(focus.DependencyDepth)</span><ModuleWorkbenchCapabilityPills Module="focus" />
+                        @if (evidence.ActiveOrigins.Length > 1) { <span class="ms-dim">@L[$"Workbench:Origins:{focus.Origin}"]</span> }
                         <span class="ms-dim mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(Cost(focus))</span></div>
                     @if (Session is not null)
                     {

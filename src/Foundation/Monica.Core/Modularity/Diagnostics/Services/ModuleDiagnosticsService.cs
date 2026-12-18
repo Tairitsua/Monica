@@ -263,6 +263,7 @@ internal sealed class ModuleDiagnosticsService
                 ModuleId = module.ModuleKey.Id,
                 TypeName = module.TypeName,
                 AssemblyName = module.AssemblyName,
+                Origin = module.Origin,
                 RegistrationOrder = module.RegistrationOrder,
                 IsActive = module.IsActive,
                 DependencyDepth = module.DependencyDepth,
@@ -642,6 +643,7 @@ internal sealed class ModuleDiagnosticsService
             {
                 runtimeByType.TryGetValue(registration.ModuleType, out var runtime);
                 var key = ModuleKey.FromModuleType(registration.ModuleType);
+                var assemblyName = registration.ModuleType.Assembly.GetName().Name ?? string.Empty;
                 performanceByKey.TryGetValue(key, out var executions);
                 workByKey.TryGetValue(key, out var workItems);
                 return new ModuleDiagnosticsModule
@@ -649,7 +651,8 @@ internal sealed class ModuleDiagnosticsService
                     ModuleKey = key,
                     TypeName = registration.ModuleType.Name,
                     FullTypeName = registration.ModuleType.GetCleanFullName(),
-                    AssemblyName = registration.ModuleType.Assembly.GetName().Name ?? string.Empty,
+                    AssemblyName = assemblyName,
+                    Origin = ModuleOriginClassifier.Classify(assemblyName, registration.ModuleType.Namespace),
                     RegistrationOrder = runtime?.Order,
                     Phase = registration.ModulePhase,
                     IsActive = runtime is not null,

@@ -32,6 +32,7 @@
                 {
                     <div class="ms-d3-hud-main">
                         <div class="ms-d3-hud-top"><i class="ms-swatch @Role(module)"></i><b>@module.TypeName</b><span class="ms-layer-tag mo-vl-mono">D@(module.DependencyDepth)</span>
+                            @if (ShowOrigins) { <small>@L[$"Workbench:Origins:{module.Origin}"]</small> }
                             @if (module.RegistrationOrder is { } order) { <small class="mo-vl-mono">#@order</small> }
                         </div>
                         <span class="ms-d3-hud-meta mo-vl-mono">@module.AssemblyName · @L["Workbench:Topology:Degree", module.DirectDependencyCount, module.DirectDependentCount] · @ModuleDiagnosticsDisplay.Duration(Cost(module))</span>
@@ -75,6 +76,8 @@
     [Parameter] public string Layout { get; set; } = "constellation";
     [Parameter] public string SearchText { get; set; } = string.Empty;
     [Parameter] public string Capability { get; set; } = "all";
+    [Parameter] public ModuleOrigin? Origin { get; set; }
+    [Parameter] public bool ShowOrigins { get; set; }
     [Parameter] public string Impact { get; set; } = "direct";
     [Parameter] public string[] Upstream { get; set; } = [];
     [Parameter] public string[] Downstream { get; set; } = [];
@@ -98,7 +101,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_disposed) return;
-        var identity = $"{Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
+        var identity = $"{Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Origin}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
         if (_submitted == identity) return;
         _submitted = identity;
         _interop ??= new(JS, $"./{Assets[MODULE_ASSET]}", Browser);
@@ -144,6 +147,7 @@
         focusId = FocusId,
         searchText = SearchText,
         capFilter = Capability,
+        originFilter = Origin,
         impactMode = Impact,
         upstreamSet = Upstream,
         downstreamSet = Downstream,
@@ -155,6 +159,7 @@
             id = module.ModuleKey.Id,
             module.TypeName,
             module.AssemblyName,
+            module.Origin,
             module.DependencyDepth,
             module.DirectDependencyCount,
             module.DirectDependentCount,

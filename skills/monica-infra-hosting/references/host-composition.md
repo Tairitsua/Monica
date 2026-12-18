@@ -86,6 +86,10 @@ Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Web host. This 
 | `ModuleSystem.ViewCatalog` | `/module-system-dashboard/dependencies` and `/module-system-dashboard/permissions`. `ModuleDiagnosticsFacade.GetCatalogAsync()` returns module identities, capabilities, direct edges, counts, timings and compiled permission metadata. Catalog readers see reason codes without policy sources, raw diagnostic messages, option values or exports. |
 | `ModuleSystem.View` | `/module-system-dashboard` opens Overview. Its explicit section routes end in `/overview`, `/performance`, `/modules` and `/discovery`. Allows raw snapshots, cross-workbench option inspection, assembly inventory, activation records and exports. With both grants the graph opens the module drawer and the permission table shows rule sources. |
 
+With mixed origins, select an Overview count to filter declared modules. Combine origin with Core, Web or UI. Dependencies highlights matching active nodes and retains their edges. Details always show the origin.
+
+The snapshot, catalog, explanation and export derive `ModuleOrigin` from naming conventions. Framework uses a `Monica.*` assembly and the exact `Monica.Modules` namespace. Ecosystem uses a publisher-prefixed assembly like `Acme.Monica.Reports` and its matching `Acme.Monica.Reports.Modules` namespace. Custom covers everything else. Origin grants no trust or privileges.
+
 The permission table shows scope, effect, traits, winning rule kind and effective resource mode. `GetPermissionsAsync()` requires the sensitive grant and returns the compiled `IPermissionCatalog.Policies` snapshot. To check a particular caller, use the [permission authorizer](../../monica-infra-web/references/access-control.md).
 
 Full diagnostics support these operations.

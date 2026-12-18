@@ -73,6 +73,18 @@
             <dd>@L["Workbench:Overview:TypeMeta", discovery.AssemblyCount, discovery.ServiceRegistrations.AddedCount]</dd></div>
     </dl>
 
+    @if (Session.Evidence.Origins.Length > 1)
+    {
+        <nav class="ms-origins" aria-label="@L["Workbench:Origins:Label"]">
+            <span>@L["Workbench:Origins:Label"]</span>
+            @foreach (var (origin, count) in Session.Evidence.Origins)
+            {
+                <a href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("origin", origin.ToString().ToLowerInvariant()))">
+                    @L[$"Workbench:Origins:{origin}"] <b class="mo-vl-mono">@count</b>
+                </a>
+            }
+        </nav>
+    }
     <ModuleWorkbenchStartupTimeline Session="Session" Route="Route" />
 </section>
 

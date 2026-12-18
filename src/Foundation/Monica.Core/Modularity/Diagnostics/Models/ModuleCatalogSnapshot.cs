@@ -32,6 +32,7 @@ public sealed record ModuleCatalogSnapshot(
         TypeName = module.TypeName,
         FullTypeName = module.FullTypeName,
         AssemblyName = module.AssemblyName,
+        Origin = module.Origin,
         RegistrationOrder = module.RegistrationOrder,
         Phase = module.Phase,
         IsActive = module.IsActive,

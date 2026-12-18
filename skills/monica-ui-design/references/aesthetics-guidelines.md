@@ -4,7 +4,9 @@ Use the [route question and action contract](design-method.md) to choose the sma
 
 ## Workspace
 
-Extend the repository's `.ui-design/` workspace when present. Follow its README and agent guide, register the route and reuse its fixtures, page family and shared controls. Otherwise use `.ui-design/{feature}/`. A single HTML file can be enough for a narrow question.
+Use the designated prototype workspace, including a separate design repository when the project uses one. Follow its README and agent guide, register the route and reuse its fixtures, page family and shared controls. For an unassigned sketch, use `.ui-design/{feature}/`. A single HTML file can be enough for a narrow question.
+
+Before redesigning an existing page, capture the current route, persona, controls and state transitions. Include changes since the accepted draft, matching evidence and outstanding differences in the brief. Preserve historical drafts.
 
 Keep page-specific code and fixtures together. Share one session across sibling routes so a simulated write appears wherever the same record is read. Each route still owns its refresh and failure state. Separate data derivation, rendering and actions when they need independent review. Identify the real application operation or facade represented by each simulated action. Propose changes to shared workspace behavior explicitly.
 

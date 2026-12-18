@@ -1,0 +1,22 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@if (Origins.Length > 1)
+{
+    <select class="mo-input mo-select-compact ms-origin-select" aria-label="@L["Workbench:Origins:Label"]"
+            value="@Selected?.ToString().ToLowerInvariant()" @onchange="Select">
+        <option value="">@L["Workbench:Origins:All"]</option>
+        @foreach (var (origin, count) in Origins)
+        {
+            <option value="@origin.ToString().ToLowerInvariant()">@L[$"Workbench:Origins:{origin}"] (@count)</option>
+        }
+    </select>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter, EditorRequired] public KeyValuePair<ModuleOrigin, int>[] Origins { get; set; } = [];
+    [Parameter] public ModuleOrigin? Selected { get; set; }
+
+    private void Select(ChangeEventArgs args) =>
+        Route.Replace(("origin", args.Value is "" ? null : args.Value), ("page", null));
+}

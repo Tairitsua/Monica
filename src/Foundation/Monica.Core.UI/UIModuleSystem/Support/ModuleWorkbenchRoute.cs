@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
+using Monica.Core.Modularity.Diagnostics.Models;
 
 namespace Monica.Core.UI.UIModuleSystem.Support;
 
@@ -36,6 +37,18 @@ public sealed class ModuleWorkbenchRoute
     internal int Number(string key, int fallback, int minimum = 1, int maximum = int.MaxValue) =>
         int.TryParse(Get(key), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
         && value >= minimum && value <= maximum ? value : fallback;
+
+    internal ModuleOrigin? SelectedOrigin(KeyValuePair<ModuleOrigin, int>[] origins)
+    {
+        if (origins.Length > 1 && Get("origin") is { } value)
+        {
+            foreach (var (origin, _) in origins)
+                if (string.Equals(origin.ToString(), value, StringComparison.OrdinalIgnoreCase))
+                    return origin;
+        }
+
+        return null;
+    }
 
     internal string With(params (string Key, object? Value)[] updates) =>
         _navigation.GetUriWithQueryParameters(_location.AbsoluteUri, Values(updates));

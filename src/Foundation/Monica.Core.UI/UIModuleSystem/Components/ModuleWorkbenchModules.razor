@@ -12,11 +12,14 @@
     var search = Route.Get("q") ?? string.Empty;
     var state = Route.Choice("state", "all", States);
     var capability = Route.Choice("cap", "all", Capabilities);
+    var origins = Session.Evidence.Origins;
+    var origin = Route.SelectedOrigin(origins);
     var depth = Route.Number("layer", -1, 0);
     var assembly = Route.Get("asm") ?? string.Empty;
     var sort = Route.Choice("sort", "cost", SortOptions);
-    var hasFilters = state != "all" || capability != "all" || depth >= 0 || search.Length > 0 || assembly.Length > 0;
-    var results = Sort(all.Where(module => MatchesState(module, state, attention)
+    var hasFilters = origin.HasValue || state != "all" || capability != "all" || depth >= 0 || search.Length > 0 || assembly.Length > 0;
+    var byOrigin = all.Where(module => origin is null || module.Origin == origin);
+    var results = Sort(byOrigin.Where(module => MatchesState(module, state, attention)
         && MatchesCapability(module, capability)
         && (depth < 0 || module.IsActive && module.DependencyDepth == depth)
         && (assembly.Length == 0 || module.AssemblyName == assembly)
@@ -137,6 +140,7 @@
                         <option value="@choice">@StateLabel(choice)</option>
                     }
                 </select>
+                <ModuleWorkbenchOriginFilter Route="Route" Origins="origins" Selected="origin" />
                 <select class="mo-input mo-select-compact ms-select" aria-label="@L["Workbench:Modules:Assemblies"]"
                         value="@assembly" @onchange='e => SetFilter("asm", e.Value)'>
                     <option value="">@L["Workbench:Modules:Assemblies"]</option>
@@ -164,7 +168,7 @@
             <div class="ms-filter-group" aria-label="@L["Workbench:Modules:Capability"]" role="group">
                 @foreach (var cap in Capabilities)
                 {
-                    <MoFilterChip Pill="true" ShowDot="@(cap != "all")" Role="@CapabilityRole(cap)" Count="@all.Count(module => MatchesCapability(module, cap))"
+                    <MoFilterChip Pill="true" ShowDot="@(cap != "all")" Role="@CapabilityRole(cap)" Count="@byOrigin.Count(module => MatchesCapability(module, cap))"
                                   Label="@L[cap == "all" ? "Common:All" : $"Workbench:Capabilities:{cap}"]" Selected="@(capability == cap)"
                                   SelectedChanged='@(enabled => SetFilter("cap", enabled && cap != "all" ? cap : null))' />
                 }
@@ -197,7 +201,10 @@
                                             @if (!module.IsActive) { <span class="ms-cap-pill @MoVisualRole.Neutral.ToCssClass()">@L["Enums:ModuleState:Disabled"]</span> }
                                             @if (failed) { <span class="ms-cap-pill @(module.ErrorCount > 0 ? MoVisualRole.Error.ToCssClass() : MoVisualRole.Warning.ToCssClass())">@L["Workbench:Attention"]</span> }
                                         </div>
-                                        <span class="ms-mod-sub mo-vl-mono">@module.AssemblyName</span>
+                                        <span class="ms-mod-sub">
+                                            @if (origins.Length > 1) { <span>@L[$"Workbench:Origins:{module.Origin}"] · </span> }
+                                            <span class="mo-vl-mono">@module.AssemblyName</span>
+                                        </span>
                                     </div>
                                 </td>
                                 <td data-label="@L["Workbench:Depth:Label"]"><span class="ms-layer-cell">
@@ -274,6 +281,6 @@
     }
 
     private void SetFilter(string key, object? value) => Route.Replace((key, value is "" ? null : value), ("page", null));
-    private void ClearFilters() => Route.Replace(("q", null), ("state", null), ("cap", null), ("layer", null), ("asm", null), ("page", null));
+    private void ClearFilters() => Route.Replace(("q", null), ("state", null), ("cap", null), ("origin", null), ("layer", null), ("asm", null), ("page", null));
     private static string Fmt(double duration) => ModuleDiagnosticsDisplay.Duration(duration);
 }

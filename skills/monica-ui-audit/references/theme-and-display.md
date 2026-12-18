@@ -4,6 +4,8 @@
 
 ### Document appearance and visual evidence
 
+- **A prototype omits a live capability or depicts a retired one.** Check the current route, permission level and selection against the accepted draft and latest review. Trace changes on both sides, including shared controls and resources. Distinguish example fixtures from a capture of the same authorized data. Report a missing comparison as unverified. A changed fingerprint or pixel count alone cannot establish a regression. Follow the [workbench change scope](../../monica-ui-development/references/prototype-replication.md#keep-an-existing-workbench-current).
+
 Use the application's design and layout for Product pages. For Console, inspect the selected theme, its public roles and the document that loads them. Evaluate the actual task and appearance in both modes when the surface supports them. A simple page can use a quiet, neutral composition.
 
 - **Text, state or focus loses contrast.** Measure the painted foreground against its actual surface in default, hover, held and keyboard focus states. Include pseudo-elements, translucency and ancestor opacity. Check inset focus against the control fill and outer focus against the surrounding surface. Sample dense evidence, including validation, expanded details and diff line numbers. Use the [interaction contrast checks](../../monica-ui-development/references/theme-authoring-pitfalls.md#text-and-interaction-contrast) for the applicable theme and control.

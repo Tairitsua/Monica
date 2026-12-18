@@ -196,6 +196,9 @@ public sealed record ModuleDiagnosticsModule
     /// <summary>Gets the defining assembly's simple name.</summary>
     public required string AssemblyName { get; init; }
 
+    /// <summary>Gets the naming convention of the defining module type, independent of its capabilities.</summary>
+    public ModuleOrigin Origin { get; init; }
+
     /// <summary>Gets the dependency-first registration order, or <see langword="null"/> when disabled.</summary>
     public int? RegistrationOrder { get; init; }
 

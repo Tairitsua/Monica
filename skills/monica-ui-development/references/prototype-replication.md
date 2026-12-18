@@ -2,6 +2,22 @@
 
 Start with the target document, route and state owner. Match the approved hierarchy, density, spacing, actions and surface roles. Verify what live data and permissions support. Record gaps that affect the task.
 
+## Keep an existing workbench current
+
+The running application owns current behavior. An accepted prototype records design intent at a point in time. Check permissions and later changes on both sides, including local edits to shared controls, scripts and translations.
+
+| Change | Evidence and ownership |
+| --- | --- |
+| Performance or defect with unchanged presentation | Exercise the real route. Leave design assets alone. |
+| Small visible correction | Check the affected width and refresh stale evidence. |
+| New field, filter, action, permission or state | Update the maintained prototype, fixtures and authorized snapshot projection as applicable. |
+| New or reorganized workflow | Prototype first with `$monica-ui-design`. Include recent implementation changes in the brief. |
+| Removed capability | Clean up current entry points, fixtures and instructions. Retain history. |
+
+For module origin, verify overview links, filters, inspector labels and graph emphasis with mixed and single-origin catalogs. Highlighting must preserve every edge.
+
+Use source fingerprints and image differences to focus review. Record the route, versions, scene and gaps in the design workspace. Advance only reviewed baselines. Name any unavailable side and continue local checks.
+
 ## Map the accepted design to owners
 
 | Prototype element | Implementation |

@@ -215,7 +215,7 @@
 .module-workbench-page ::deep .ms-wf-axis { height: 24px; padding: 0 8px 4px; color: var(--mo-color-text-muted); font-size: 11.5px; border-bottom: 1px solid var(--mo-color-divider); }
 .module-workbench-page ::deep .ms-wf-axis-track { position: relative; height: 18px; }
 .module-workbench-page ::deep .ms-wf-axis-dur { text-align: right; }
-.module-workbench-page ::deep .ms-wf-body { max-height: 410px; overflow-y: auto; display: flex; flex-direction: column; }
+.module-workbench-page ::deep .ms-wf-body { max-height: 410px; overflow-y: auto; }
 .module-workbench-page ::deep .ms-wf-row {
     width: 100%;
     min-height: 40px;
@@ -701,6 +701,10 @@
 .module-workbench-page ::deep .ms-surface-title h2 { overflow-wrap: anywhere; }
 .module-workbench-page ::deep .ms-dim { color: var(--mo-color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
 .module-workbench-page ::deep .ms-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 1px 0; background: var(--mo-color-divider); }
+.module-workbench-page ::deep .ms-origin-select { width: auto; max-inline-size: 100%; }
+.module-workbench-page ::deep .ms-origins { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 9px 22px; font-size: 12px; color: var(--mo-color-text-muted); border-bottom: 1px solid var(--mo-color-divider); }
+.module-workbench-page ::deep .ms-origins a { display: inline-flex; align-items: baseline; gap: 6px; color: var(--mo-color-text); text-underline-offset: 3px; }
+.module-workbench-page ::deep .ms-origins a:hover { text-decoration: underline; }
 .module-workbench-page ::deep .ms-facts > div { min-width: 0; padding: 13px 22px; background: var(--mo-color-surface); }
 .module-workbench-page ::deep .ms-facts dt { display: flex; gap: 7px; align-items: center; color: var(--mo-color-text-muted); font-size: 12px; }
 .module-workbench-page ::deep .ms-facts dd:first-of-type { margin: 3px 0 0; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }

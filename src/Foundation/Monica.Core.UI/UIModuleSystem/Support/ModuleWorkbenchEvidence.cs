@@ -13,6 +13,14 @@ internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsMo
 
     internal ModuleDiagnosticsModule[] Active { get; } = modules.Where(module => module.IsActive).ToArray();
 
+    internal KeyValuePair<ModuleOrigin, int>[] Origins { get; } = CountOrigins(modules);
+
+    internal KeyValuePair<ModuleOrigin, int>[] ActiveOrigins { get; } =
+        CountOrigins(modules.Where(module => module.IsActive));
+
+    private static KeyValuePair<ModuleOrigin, int>[] CountOrigins(IEnumerable<ModuleDiagnosticsModule> source) =>
+        source.CountBy(module => module.Origin).OrderBy(pair => pair.Key).ToArray();
+
     internal IReadOnlyDictionary<ModuleKey, ModuleDiagnosticsModule> Modules { get; } =
         modules.ToDictionary(module => module.ModuleKey);
 

@@ -49,6 +49,9 @@ public sealed record ModuleExplanation
     public required string FullTypeName { get; init; }
     /// <summary>The defining assembly's simple name.</summary>
     public required string AssemblyName { get; init; }
+
+    /// <summary>Gets the module's naming convention independently of how the host introduced it.</summary>
+    public ModuleOrigin Origin { get; init; }
     /// <summary>Whether the module participates in the executable graph.</summary>
     public bool IsActive { get; init; }
     /// <summary>The last lifecycle phase observed for this module.</summary>

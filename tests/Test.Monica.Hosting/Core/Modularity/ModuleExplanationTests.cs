@@ -20,6 +20,28 @@ public sealed class ModuleExplanationTests
     private static string Id<T>() => ModuleKey.FromModuleType(typeof(T)).Id;
 
     [Fact]
+    public async Task Origin_WhenHostMixesModuleSources_ShouldAgreeAcrossDiagnostics()
+    {
+        await using var app = await new Factory(monica =>
+            monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>()).CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var facade = scope.Resolve<ModuleDiagnosticsFacade>();
+        var snapshot = (await facade.GetSnapshotAsync()).Data!;
+        var export = (await facade.CreateExportAsync()).Data!;
+        foreach (var (id, expected) in new[]
+                 {
+                     (Id<ModuleSystem>(), ModuleOrigin.Framework),
+                     (Id<IndependentGraphModule>(), ModuleOrigin.Custom)
+                 })
+        {
+            var module = Assert.Single(snapshot.Modules, item => item.ModuleKey.Id == id);
+            Assert.Equal(expected, module.Origin);
+            Assert.Equal(expected, (await facade.ExplainModuleAsync(module.ModuleKey, Token)).Data!.Origin);
+            Assert.Equal(expected, Assert.Single(export.Modules, item => item.ModuleId == id).Origin);
+        }
+    }
+
+    [Fact]
     public async Task ExplainModuleAsync_WhenRootsShareADiamond_ShouldSeparateFirstDeclarationFromOneDeterministicPath()
     {
         await using var app = await new Factory(monica =>
@@ -182,6 +204,8 @@ public sealed class ModuleExplanationTests
         var catalog = await facade.GetCatalogAsync(Token);
         Assert.Equal(ResultStatus.Ok, catalog.Status);
         var module = Assert.Single(catalog.Data!.Modules, item => item.ModuleKey.Id == Id<IndependentGraphModule>());
+        Assert.Equal(ModuleOrigin.Custom, module.Origin);
+        Assert.Equal(ModuleOrigin.Framework, Assert.Single(catalog.Data.Modules, item => item.ModuleKey.Id == Id<ModuleSystem>()).Origin);
         var json = JsonSerializer.Serialize(catalog.Data);
         foreach (var hidden in new[] { "FirstIntroduction", "DeclaredAsRoot", "RootRegistrationOwnerTypeName", "InclusionPath",
                      "RequiredBy", "IncludedBy", "DisabledChain", "OptionContributions", "private-feature", "private-profile", "private-reason" })

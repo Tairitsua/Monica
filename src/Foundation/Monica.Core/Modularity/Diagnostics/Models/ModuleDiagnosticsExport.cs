@@ -89,6 +89,9 @@ public sealed record ModuleDiagnosticsExportModule
     /// <summary>Gets the defining assembly's simple name.</summary>
     public required string AssemblyName { get; init; }
 
+    /// <summary>Gets the convention-based origin captured by the exporting host.</summary>
+    public ModuleOrigin Origin { get; init; }
+
     /// <summary>Gets the registration order when active.</summary>
     public int? RegistrationOrder { get; init; }
 

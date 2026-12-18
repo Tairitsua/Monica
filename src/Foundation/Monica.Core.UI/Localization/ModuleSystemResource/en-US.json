@@ -287,6 +287,13 @@
     "LoadingBody": "Reading the host’s registrations, topology, and startup timings.",
     "EmptyTitle": "This host has no declared modules",
     "EmptyBody": "This revision contains zero module registrations. Refresh after composition to check for new evidence.",
+    "Origins": {
+      "Label": "Module origin",
+      "All": "All origins",
+      "Framework": "Framework",
+      "Ecosystem": "Ecosystem",
+      "Custom": "Custom"
+    },
     "Capabilities": {
       "core": "Core",
       "web": "Web",
