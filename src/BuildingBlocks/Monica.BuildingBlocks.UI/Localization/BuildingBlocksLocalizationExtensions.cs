@@ -35,7 +35,9 @@ public static class BuildingBlocksLocalizationExtensions
     {
         return kind switch
         {
-            BuildingBlockKind.Operation => localizer["Shared:BuildingBlockKinds:Operation"].Value,
+            BuildingBlockKind.CommandHandler => localizer["Shared:BuildingBlockKinds:CommandHandler"].Value,
+            BuildingBlockKind.QueryHandler => localizer["Shared:BuildingBlockKinds:QueryHandler"].Value,
+            BuildingBlockKind.ResourceService => localizer["Shared:BuildingBlockKinds:ResourceService"].Value,
             BuildingBlockKind.ApplicationContract => localizer["Shared:BuildingBlockKinds:ApplicationContract"].Value,
             BuildingBlockKind.DomainService => localizer["Shared:BuildingBlockKinds:DomainService"].Value,
             BuildingBlockKind.Repository => localizer["Shared:BuildingBlockKinds:Repository"].Value,

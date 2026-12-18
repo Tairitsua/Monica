@@ -30,7 +30,7 @@ public sealed class ServiceDiscoveryQueryServiceTests
             ["flight.api"] = new("flight.api", "Flight", "Roles.Flight"),
             ["user.api"] = new("user.api", "User", "Roles.User")
         });
-        const string operationId = "User.IContractUser.FindAsync";
+        const string operationId = "User.Query.Find";
         model.Dependencies.Returns(new[]
         {
             new ApplicationDependencyDefinition("Roles.Flight", "Flight.FindOwner", operationId),
@@ -39,7 +39,7 @@ public sealed class ServiceDiscoveryQueryServiceTests
         });
         model.GetOperation(operationId).Returns(new ApplicationOperationDefinition(operationId,
             "User", "user.api", "FindAsync", OperationIntent.Query, OperationPlacement.ActiveOwner,
-            ApplicationOperationExposure.Internal, null, null, Substitute.For<IOperationExecutionBinding>()));
+            null, null, null, Substitute.For<IOperationExecutionBinding>()));
         var deployment = ApplicationDeployment.Create("combined", new Dictionary<string, ApplicationPlacement>
         {
             ["combined"] = new() { Roles = ["flight.api", "user.api"] }

@@ -18,6 +18,10 @@ using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.Execution.Abstractions;
+using Monica.Core.Execution;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Extensions;
+using Monica.ChainTracing.Models;
 using Monica.Application.Invocation.Abstractions;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
@@ -30,6 +34,66 @@ public sealed class RemoteCallClientTests
 {
     private static readonly RemoteCallContext Call = new(
         new ApiServiceDescriptor("Orders", "private-app"), "CreateOrder", "orders/{id}");
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(400)]
+    [InlineData(0)]
+    public async Task Invoke_WhenCallerDiscardsResult_ShouldKeepOneAttemptAndOnlyReceivedDiagnostics(int status)
+    {
+        await using var host = await new RpcFactory(exposeDiagnostics: true, tracing: true)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var tracing = host.Services.GetRequiredService<IChainTracing>();
+        using var scope = tracing.BeginScope("Translate", "Caller");
+        var parent = tracing.GetCurrentNode();
+        using var client = Client((_, _) => status == 0
+            ? Task.FromException<HttpResponseMessage>(new HttpRequestException("unreachable"))
+            : Task.FromResult(Response(status, $$$"""
+                {"code":{{{status}}},"message":"handled","metadata":{"traceId":"remote-id","chain":{"operation":"server"} } }
+                """)));
+        _ = await Invoke<Result>(host, client);
+
+        Assert.Same(parent, tracing.GetCurrentNode());
+        var node = Assert.Single(tracing.GetCurrentChain()!.NodeMap.Values, n => n.Type == EChainTracingType.RemoteService);
+        Assert.Equal("CreateOrder", node.Operation);
+        Assert.Equal("Orders", node.RemoteService);
+        Assert.Equal(status == 200 ? (bool?)null : true, node.IsFailed);
+        if (status == 0)
+        {
+            Assert.Null(node.RemoteTraceId);
+            Assert.Null(node.Remote);
+        }
+        else
+        {
+            Assert.Equal("remote-id", node.RemoteTraceId);
+            Assert.NotNull(node.Remote);
+        }
+        scope.EndWithSuccess();
+    }
+
+    [Fact]
+    public async Task Invoke_WhenInstrumented_ShouldParentTheClientSpanAndPreserveTheTrace()
+    {
+        await using var host = await new RpcFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        using var parent = new Activity("test").SetIdFormat(ActivityIdFormat.W3C).Start();
+        Activity? captured = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == ApplicationExecutionPoints.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = span => { if (span.ParentSpanId == parent.SpanId) captured = span; }
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var client = Client((_, _) => Task.FromResult(Response(200, """{"code":200,"message":""}""")));
+        _ = await Invoke<Result>(host, client);
+
+        Assert.Same(parent, Activity.Current);
+        Assert.NotNull(captured);
+        Assert.Equal(ActivityKind.Client, captured.Kind);
+        Assert.Equal(parent.TraceId, captured.TraceId);
+        Assert.Equal("CreateOrder", captured.GetTagItem("monica.operation.id"));
+        Assert.Equal(ActivityStatusCode.Ok, captured.Status);
+    }
 
     [Theory]
     [InlineData(true)]
@@ -429,7 +493,7 @@ public sealed class RemoteCallClientTests
     }
 
     private sealed class RpcFactory(long maxBytes = 16384, TimeProvider? clock = null, RecordingLogs? logs = null,
-        bool registerClient = false, bool classifier = false, bool exposeDiagnostics = false,
+        bool registerClient = false, bool classifier = false, bool exposeDiagnostics = false, bool tracing = false,
         JsonIgnoreCondition ignoreCondition = JsonIgnoreCondition.Never, bool authentication = true, List<string?>? sent = null)
         : MonicaTestApplicationFactory<RemoteCallClientTests>
     {
@@ -438,6 +502,7 @@ public sealed class RemoteCallClientTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            if (tracing) builder.AddChainTracing().UseExecutionTracing();
             if (authentication) builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddJsonSerialization(options => options.DefaultIgnoreCondition = ignoreCondition);
             builder.ConfigureApplication(options => options.DebugMode = exposeDiagnostics);

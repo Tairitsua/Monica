@@ -40,19 +40,18 @@ Open [Orders](http://localhost:5275/orders) and approve `MON-1002`. In a fresh i
 
 ## What happens when reporting moves to another process?
 
-The [reporting contract](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs) declares an internal draft-count query that requires an active reporting role.
+The [ordering query API](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/Domains/Ordering/IOrderingQueryApi.cs) requires an active owner to count draft orders.
 
 ```csharp
-[ApplicationContract(ReferenceDomains.Ordering, ReferenceRoles.OrderingReporting)]
-public interface IContractOrderReports
+[ApplicationContract(ReferenceDomains.Ordering, OperationIntent.Query)]
+public interface IOrderingQueryApi
 {
-    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
-    [RequirePermission("Ordering.ReadBacklog")]
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
     Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(CancellationToken cancellationToken = default);
 }
 ```
 
-The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) injects `IContractOrderReports` in both deployments. Execution requires `Ordering.ReadBacklog` permission. The internal query stays out of the public API description.
+The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) injects `IOrderingQueryApi` in both deployments. The [reporting handler](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs) requires `Ordering.ReadBacklog`. It omits `[PublicHttp]`, so local and authenticated internal calls can reach it while it stays out of public API descriptions.
 
 With the host’s roles, receivers, transport and caller trust configured, the [behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) exercise three paths.
 

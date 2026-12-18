@@ -2,7 +2,7 @@
 
 ## Resource operations
 
-Use a role-owned [operation group](../templates/operation.md) for resource reads and writes. Compose `IResourceQueryExecutor<TEntity>` with the repository when paging, streaming or selecting fields. Keep DTO projection near the resource and state transitions on the tracked entity. See [resource operations](../../../monica-infra-web/references/resource-operations.md).
+Use a role-owned [resource service](../templates/operation.md) for resource reads and writes. Compose `IResourceQueryExecutor<TEntity>` with the repository when paging, streaming or selecting fields. Keep DTO projection near the resource and state transitions on the tracked entity. See [resource operations](../../../monica-infra-web/references/resource-operations.md).
 
 Place shared conversions at `Domains.{Domain}/Mappers/Mapper{Subject}.cs`. Expose a named static method for each operation a caller uses.
 For example, `ToDetail` maps a materialized entity and `ProjectRows` projects an `IQueryable` for database execution. Add `Create` or `ApplyUpdate` when a write path uses that conversion.

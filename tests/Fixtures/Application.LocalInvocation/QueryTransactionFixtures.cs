@@ -1,3 +1,4 @@
+using Monica.ApplicationModel.Annotations;
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
@@ -14,15 +15,16 @@ using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Doubles;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 using Xunit;
 
 namespace Test.Monica.Application;
 
-public sealed class OperationReadTransaction(TransactionPrimaryContext db) : IContractReadTransaction
+public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db) : QueryHandler<IOrderingQueryApi>
 {
-    public async Task<Result<QueryTransactionReceipt>> ReadTransaction(QueryReadTransaction request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Read")]
+    public async Task<Result<QueryTransactionReceipt>> ReadTransactionAsync(QueryReadTransaction request, CancellationToken cancellationToken)
     {
         if (request.Fault == QueryFault.Exception) throw new InvalidOperationException("Query execution failed.");
         if (request.Fault == QueryFault.Cancellation) throw new OperationCanceledException("Query execution was cancelled.");
@@ -59,12 +61,13 @@ internal sealed class ConsistencyQueryFactory : TransactionFactory
     }
 }
 
-public sealed class OperationConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
-    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, IContractTransactionChild commands) : IContractConsistentRead
+public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
+    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, IOrderingCommandApi commands) : QueryHandler<IOrderingQueryApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)],
         IsolationLevel = IsolationLevel.Serializable)]
-    public async Task<Result<QueryTransactionReceipt>> ConsistentRead(QueryConsistentRead request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/ConsistentRead")]
+    public async Task<Result<QueryTransactionReceipt>> ConsistentReadAsync(QueryConsistentRead request, CancellationToken cancellationToken)
     {
         Assert.True(manager.Current!.IsReadOnly);
         switch (request.Action)
@@ -100,10 +103,10 @@ public sealed class OperationConsistentRead(TransactionPrimaryContext db, IUnitO
                 await bulk.Insert(db, new[] { new OperationEntry { Name = "rejected" } }).ExecuteAsync(cancellationToken);
                 break;
             case ConsistencyAction.SharedCommand:
-                await commands.TransactionChild(new(), cancellationToken);
+                await commands.TransactionChildAsync(new(), cancellationToken);
                 break;
             case ConsistencyAction.IndependentCommand:
-                var child = await commands.WithTransaction(ApiTransaction.Independent).TransactionChild(new(), cancellationToken);
+                var child = await commands.WithTransaction(ApiTransaction.Independent).TransactionChildAsync(new(), cancellationToken);
                 Assert.Equal(ResultStatus.Ok, child.Status);
                 Assert.True(manager.Current!.IsReadOnly);
                 break;

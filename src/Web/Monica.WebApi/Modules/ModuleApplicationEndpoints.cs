@@ -46,9 +46,13 @@ public sealed class ModuleApplicationEndpoints : MonicaModule<ModuleApplicationE
         var json = app.Services.GetRequiredService<IJsonSerializerOptionsProvider>();
         foreach (var operation in model.Operations.Values)
         {
-            if (operation.Binding is not { } executor || operation.HttpBinding is not { } binding)
-                continue;
+            if (operation.Binding is not { } executor) continue;
+            foreach (var binding in operation.HttpBindings)
+                Map(operation, binding, executor);
+        }
 
+        void Map(ApplicationOperationDefinition operation, OperationHttpBinding binding, IOperationExecutionBinding executor)
+        {
             var plan = new ApplicationEndpointPlan(operation, binding, executor, json.SerializerOptions);
             Func<HttpContext, Task> handler = plan.InvokeAsync;
             var endpoint = app.MapMethods(binding.Route, [binding.Method], handler)
@@ -60,11 +64,11 @@ public sealed class ModuleApplicationEndpoints : MonicaModule<ModuleApplicationE
                 .WithMetadata(plan.DeclarationMetadata.Where(attribute => attribute is not IAuthorizeData).ToArray())
                 .Produces<Result>(StatusCodes.Status400BadRequest);
 
-            if (operation.Exposure == ApplicationOperationExposure.Internal || !model.IsRoleActive(operation.RoleId))
+            if (binding == operation.InternalRpcBinding || !model.IsRoleActive(operation.RoleId))
                 endpoint.ExcludeFromDescription();
 
-            if (plan.Tags.Length > 0)
-                endpoint.WithTags(plan.Tags);
+            if (!plan.DeclarationMetadata.OfType<Microsoft.AspNetCore.Http.Metadata.ITagsMetadata>().Any())
+                endpoint.WithTags(operation.RoleId);
         }
     }
 }

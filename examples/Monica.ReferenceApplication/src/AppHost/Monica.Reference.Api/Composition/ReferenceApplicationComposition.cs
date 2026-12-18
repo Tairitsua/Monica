@@ -1,5 +1,4 @@
-using Domains.Ordering.Interfaces;
-using Domains.Ordering.Repository;
+using Domains.Ordering.Repositories;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Bootstrap;

@@ -102,7 +102,7 @@ internal sealed class BuildingBlockProjectionService(
         }
 
         var units = catalog.GetAll();
-        var summaries = Capture(units).Summaries;
+        var (summaries, _, runtime) = Capture(units);
 
         return new BuildingBlockDetail
         {
@@ -125,6 +125,7 @@ internal sealed class BuildingBlockProjectionService(
                 {
                     Name = method.MethodName,
                     Signature = method.MethodSignature,
+                    Operation = runtime.Operation(method.MethodInfo),
                     RequirementIds = method.RequirementIds,
                     Description = Normalize(method.Description),
                     IsStatic = method.MethodInfo.IsStatic,
@@ -266,7 +267,8 @@ internal sealed class BuildingBlockProjectionService(
         };
     }
 
-    private (Dictionary<string, BuildingBlockSummary> Summaries, RoleHealthSnapshot? Health) Capture(
+    private (Dictionary<string, BuildingBlockSummary> Summaries, RoleHealthSnapshot? Health,
+        BuildingBlockRuntimeProjection Runtime) Capture(
         IReadOnlyList<BuildingBlock> units)
     {
         var health = applicationModel is null ? null : roleHealth?.GetSnapshot(includeCandidateValidation: false);
@@ -277,14 +279,6 @@ internal sealed class BuildingBlockProjectionService(
             target => target.Key, _ => new List<BuildingBlockInvocation>(), StringComparer.Ordinal), StringComparer.Ordinal);
         if (applicationModel is not null)
         {
-            foreach (var operation in applicationModel.Operations.Values)
-            {
-                if (operation.ContractMethod?.DeclaringType?.FullName is { } contract
-                    && operation.Binding?.ImplementationType.FullName is { } implementation
-                    && edges.TryGetValue(contract, out var outgoing) && records.ContainsKey(implementation))
-                    outgoing.TryAdd(implementation, []);
-            }
-
             foreach (var dependency in applicationModel.Dependencies)
             {
                 if (!structures.TryGetValue(dependency.SourceTypeName, out var source)
@@ -310,7 +304,7 @@ internal sealed class BuildingBlockProjectionService(
             edges[unit.Key].Select(edge => CreateReference(records[edge.Key], edge.Value))
                 .OrderBy(reference => reference.Title, StringComparer.OrdinalIgnoreCase).ToArray(),
             incoming.GetValueOrDefault(unit.Key)), StringComparer.Ordinal);
-        return (summaries, health);
+        return (summaries, health, runtime);
     }
 
     private static BuildingBlockCoverageMetric CreateCoverageMetric(

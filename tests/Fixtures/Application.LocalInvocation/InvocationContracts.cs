@@ -1,4 +1,4 @@
-namespace Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+namespace Test.Monica.Application.Domains.Testing.Requests;
 
 /// <summary>Coordinates a child call with an explicit transaction relationship.</summary>
 public sealed record CommandCoordinate(bool Independent = false, bool FailParent = false, bool FailChild = false,

@@ -22,7 +22,9 @@ internal static class ApplicationEndpointAdmission
 
         var operation = endpoint.Operation;
         var roleId = operation.RoleId;
+        var internalRpc = endpoint.Binding == operation.InternalRpcBinding;
         Activity.Current?.SetTag("monica.operation.id", operation.OperationId);
+        Activity.Current?.SetTag("monica.transport", internalRpc ? "internal_rpc" : "public_http");
         Activity.Current?.SetTag("monica.transport.binding.id", endpoint.Binding.TransportBindingId);
         Activity.Current?.SetTag("monica.role.id", roleId);
 
@@ -34,7 +36,7 @@ internal static class ApplicationEndpointAdmission
 
         var policy = context.RequestServices.GetService<IApplicationOperationAdmissionPolicy>();
         var rejection = policy is null
-            ? operation.Exposure == ApplicationOperationExposure.Internal ? StatusCodes.Status403Forbidden : (int?)null
+            ? internalRpc ? StatusCodes.Status403Forbidden : (int?)null
             : await policy.GetRejectionStatusAsync(context, operation, endpoint.Binding, context.RequestAborted);
         if (rejection is { } status)
         {

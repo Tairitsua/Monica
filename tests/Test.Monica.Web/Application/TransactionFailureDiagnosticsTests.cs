@@ -9,8 +9,8 @@ using Monica.ApplicationModel.Models;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 using Xunit;
 
 namespace Test.Monica.Application;
@@ -31,8 +31,8 @@ public sealed class TransactionFailureDiagnosticsTests
             var db = scope.Resolve<TransactionPrimaryContext>();
             db.Entries.Add(new OperationEntry { Name = "must roll back" });
             await manager.Current!.FlushAsync(token);
-            var original = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IContractReadTransaction>()
-                .ReadTransaction(new(Fault: QueryFault.Exception), token));
+            var original = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IOrderingQueryApi>()
+                .ReadTransactionAsync(new(Fault: QueryFault.Exception), token));
             Assert.Null(manager.Current.FirstFailure);
 
             var aborted = Assert.Throws<TransactionRollbackOnlyException>(() => manager.Current.Abort(
@@ -68,7 +68,7 @@ public sealed class TransactionFailureDiagnosticsTests
             ExceptionDiagnosticProjection.Capture(diagnostics, flush);
             Assert.True(diagnostics.Contains(original));
             var cause = Assert.Single(diagnostics.Exceptions, entry => entry.Type == original.GetType().FullName);
-            Assert.Contains(cause.StackTrace, frame => frame.Contains(nameof(OperationReadTransaction), StringComparison.Ordinal));
+            Assert.Contains(cause.StackTrace, frame => frame.Contains(nameof(QueryHandlerReadTransaction), StringComparison.Ordinal));
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token));
         Assert.Same(first, committed.FirstFailure);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
@@ -121,10 +121,10 @@ public sealed class TransactionFailureDiagnosticsTests
         var manager = scope.Resolve<IUnitOfWorkManager>();
         await manager.RunAsync(async () =>
         {
-            var api = scope.Resolve<IContractReadTransaction>();
-            Assert.Equal(ResultStatus.NotFound, (await api.ReadTransaction(new(ResultStatus.NotFound), token)).Status);
+            var api = scope.Resolve<IOrderingQueryApi>();
+            Assert.Equal(ResultStatus.NotFound, (await api.ReadTransactionAsync(new(ResultStatus.NotFound), token)).Status);
             var independent = await api.WithTransaction(ApiTransaction.Independent)
-                .ReadTransaction(new(Fault: QueryFault.Exception), token);
+                .ReadTransactionAsync(new(Fault: QueryFault.Exception), token);
             Assert.Equal(ResultStatus.InternalError, independent.Status);
             Assert.Null(manager.Current!.FirstFailure);
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "healthy" });

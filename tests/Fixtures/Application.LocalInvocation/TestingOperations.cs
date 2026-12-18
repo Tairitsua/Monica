@@ -1,111 +1,60 @@
+using Monica.Application.Abstractions;
 using ApplicationModel.Domain;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Execution;
 using Monica.Core.Results;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Requests;
 
 [assembly: ApplicationRole("testing", DomainId.Ordering)]
 
-namespace Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
+namespace Test.Monica.Application.Domains.Testing.Contracts;
 
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractCoordinate
+[ApplicationContract(DomainId.Ordering, OperationIntent.Command)]
+public interface IOrderingCommandApi
 {
-    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Coordinate")]
-    Task<Result<TransactionReceipt>> Coordinate(CommandCoordinate request, CancellationToken cancellationToken = default);
+    Task<Result<TransactionReceipt>> CoordinateAsync(CommandCoordinate request, CancellationToken cancellationToken = default);
+    Task<Result<TransactionReceipt>> TransactionChildAsync(CommandTransactionChild request, CancellationToken cancellationToken = default);
+    Task<Result<string>> CommandGetAsync(CommandGet request, CancellationToken cancellationToken = default);
+    Task<Result<OperationReceipt>> StoreAsync(CommandStore request, CancellationToken cancellationToken = default);
 }
 
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractTransactionChild
+[ApplicationContract(DomainId.Ordering, OperationIntent.Query)]
+public interface IOrderingQueryApi
 {
-    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Child")]
-    Task<Result<TransactionReceipt>> TransactionChild(CommandTransactionChild request, CancellationToken cancellationToken = default);
+    Task<Result<Guid>> TransactionScopeAsync(QueryTransactionScope request, CancellationToken cancellationToken = default);
+    Task<Result<QueryTransactionReceipt>> ReadTransactionAsync(QueryReadTransaction request, CancellationToken cancellationToken = default);
+    Task<Result<string>> QueryGetAsync(QueryGet request, CancellationToken cancellationToken = default);
+    Task<Result<string>> PostAsync(QueryPost request, CancellationToken cancellationToken = default);
+    Task<Result<string>> OverrideAsync(QueryOverride request, CancellationToken cancellationToken = default);
+    Task<Result<QueryTransactionReceipt>> ConsistentReadAsync(QueryConsistentRead request, CancellationToken cancellationToken = default);
+    Task<Result<OperationReceipt>> IdentityAsync(QueryIdentity request, CancellationToken cancellationToken = default);
 }
 
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractTransactionScope
+internal sealed class QueryHandlerQueryGet : QueryHandler<IOrderingQueryApi>
 {
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Scope")]
-    Task<Result<Guid>> TransactionScope(QueryTransactionScope request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractReadTransaction
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Read")]
-    Task<Result<QueryTransactionReceipt>> ReadTransaction(QueryReadTransaction request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractQueryGet
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "test/Testing/probe-get")]
-    Task<Result<string>> QueryGet(QueryGet request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractPost
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/probe")]
-    Task<Result<string>> Post(QueryPost request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractCommandGet
-{
-    [CommandOperation, PublicHttp(ApiHttpMethod.Get, "test/Testing/probe")]
-    Task<Result<string>> CommandGet(CommandGet request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractOverride
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/probe-override")]
-    Task<Result<string>> Override(QueryOverride request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractConsistentRead
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/ConsistentRead")]
-    Task<Result<QueryTransactionReceipt>> ConsistentRead(QueryConsistentRead request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractStore
-{
-    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/commands/Store")]
-    Task<Result<OperationReceipt>> Store(CommandStore request, CancellationToken cancellationToken = default);
-}
-
-[ApplicationContract(DomainId.Ordering, "testing")]
-public interface IContractIdentity
-{
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "test/Testing/queries/Identity")]
-    Task<Result<OperationReceipt>> Identity(QueryIdentity request, CancellationToken cancellationToken = default);
-}
-
-internal sealed class OperationQueryGet : IContractQueryGet
-{
-    public Task<Result<string>> QueryGet(QueryGet request, CancellationToken cancellationToken) =>
+    [PublicHttp(ApiHttpMethod.Get, "test/Testing/probe-get")]
+    public Task<Result<string>> QueryGetAsync(QueryGet request, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success("handled"));
 }
 
-internal sealed class OperationPost : IContractPost
+internal sealed class QueryHandlerPost : QueryHandler<IOrderingQueryApi>
 {
-    public Task<Result<string>> Post(QueryPost request, CancellationToken cancellationToken) =>
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/probe")]
+    public Task<Result<string>> PostAsync(QueryPost request, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success("handled"));
 }
 
-internal sealed class OperationCommandGet : IContractCommandGet
+internal sealed class CommandHandlerCommandGet : CommandHandler<IOrderingCommandApi>
 {
-    public Task<Result<string>> CommandGet(CommandGet request, CancellationToken cancellationToken) =>
+    [PublicHttp(ApiHttpMethod.Get, "test/Testing/probe")]
+    public Task<Result<string>> CommandGetAsync(CommandGet request, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success("handled"));
 }
 
-internal sealed class OperationOverride : IContractOverride
+internal sealed class QueryHandlerOverride : QueryHandler<IOrderingQueryApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic)]
-    public Task<Result<string>> Override(QueryOverride request, CancellationToken cancellationToken) =>
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/probe-override")]
+    public Task<Result<string>> OverrideAsync(QueryOverride request, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success("handled"));
 }

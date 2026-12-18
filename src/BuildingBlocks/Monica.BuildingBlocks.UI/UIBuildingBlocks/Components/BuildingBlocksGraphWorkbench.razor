@@ -165,11 +165,11 @@
                     {
                         var broken = Graph.Hops.Select(hop => hop.Block).Where(block => block.Alerts
                             .Any(alert => alert.Source?.EndsWith("TypeAssociation", StringComparison.Ordinal) == true)).ToArray();
-                        @if (traceSubject.Kind == BuildingBlockKind.Operation || broken.Length > 0)
+                        @if (traceSubject.Kind == BuildingBlockKind.ApplicationContract || broken.Length > 0)
                         {
                             <div class="bb-trace-notes">
-                                @if (traceSubject.Kind == BuildingBlockKind.Operation)
-                                { <p><MoIcon Icon="@MoIcons.Info" Size="13px" />@T("operationNote")</p> }
+                                @if (traceSubject.Kind == BuildingBlockKind.ApplicationContract)
+                                { <p><MoIcon Icon="@MoIcons.Info" Size="13px" />@T("contractNote")</p> }
                                 @if (broken.Length > 0)
                                 { <p class="is-warn"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@T(broken.Length == 1 ? "brokenAssocSingle" : "brokenAssocNote", string.Join(", ", broken.Select(block => block.Title)))</p> }
                             </div>

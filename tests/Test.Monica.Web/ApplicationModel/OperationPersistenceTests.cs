@@ -47,9 +47,9 @@ public sealed class OperationPersistenceTests
         await using var app = await new PersistenceFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using (var scope = app.CreateScope(TestContext.Current.CancellationToken))
         {
-                if (history) Assert.Equal(1, (await scope.Resolve<IContractStore>().HistoryAsync(new(), TestContext.Current.CancellationToken)).Data);
-            else if (fail) Assert.Equal(ResultStatus.InternalError, (await scope.Resolve<IContractStore>().StoreAsync(new(true), TestContext.Current.CancellationToken)).Status);
-            else Assert.Equal(1, (await scope.Resolve<IContractStore>().StoreAsync(new(false), TestContext.Current.CancellationToken)).Data);
+                if (history) Assert.Equal(1, (await scope.Resolve<IOrderingCommandApi>().HistoryAsync(new(), TestContext.Current.CancellationToken)).Data);
+            else if (fail) Assert.Equal(ResultStatus.InternalError, (await scope.Resolve<IOrderingCommandApi>().StoreAsync(new(true), TestContext.Current.CancellationToken)).Status);
+            else Assert.Equal(1, (await scope.Resolve<IOrderingCommandApi>().StoreAsync(new(false), TestContext.Current.CancellationToken)).Data);
         }
         await app.VerifyAsync<OrderingContext>(async (db, ct) => Assert.Equal(currentRows, await db.Orders.CountAsync(ct)), TestContext.Current.CancellationToken);
         await app.VerifyAsync<OrderingHistoryContext>(async (db, ct) => Assert.Equal(historyRows, await db.Orders.CountAsync(ct)), TestContext.Current.CancellationToken);

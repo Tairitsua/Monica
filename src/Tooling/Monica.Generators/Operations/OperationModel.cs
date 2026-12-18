@@ -62,18 +62,37 @@ internal static class Symbols
                type.ToDisplayString().TrimEnd('?') is not ("System.Uri" or "System.TimeSpan");
     }
 
-    internal static bool IsOperation(this IMethodSymbol method) =>
-        method.Attr("CommandOperation") is not null || method.Attr("QueryOperation") is not null;
+    internal static INamedTypeSymbol? ApplicationServiceBase(this INamedTypeSymbol type)
+    {
+        for (var current = type.BaseType; current != null; current = current.BaseType)
+            if (current.Name is "CommandHandler" or "QueryHandler" or "ResourceService" or "ApplicationService" &&
+                current.ContainingNamespace.ToDisplayString() == "Monica.Application.Abstractions")
+                return current;
+        return null;
+    }
 
-    internal static string Id(IMethodSymbol method, string domain) =>
-        ((method.Attr("CommandOperation") ?? method.Attr("QueryOperation")).Named("Id") as string)
-        ?? $"{domain}.{method.ContainingType.Name}.{method.Name}";
+    internal static AttributeData? Operation(this IMethodSymbol method) =>
+        method.Attr("Operation") ?? method.Attr("CommandOperation") ?? method.Attr("QueryOperation");
+
+    internal static bool HasAnnotations(this IMethodSymbol method) =>
+        method.Operation() != null || method.Attr("PublicHttp") != null || method.Attr("LocalOnly") != null;
+
+    internal static string Id(IMethodSymbol method, string domain, string intent, bool resource = false)
+    {
+        if (method.Operation().Named("Id") is string id) return id;
+        var action = method.Name;
+        if (action.EndsWith("Async", StringComparison.Ordinal)) action = action.Substring(0, action.Length - 5);
+        if (!resource) return $"{domain}.{intent}.{action}";
+        var subject = method.ContainingType.Name;
+        if (subject.StartsWith("Resource", StringComparison.Ordinal)) subject = subject.Substring("Resource".Length);
+        return $"{domain}.{intent}.{subject}.{action}";
+    }
 
     internal static IEnumerable<IMethodSymbol> Methods(INamedTypeSymbol t) =>
         t.GetMembers().OfType<IMethodSymbol>().Where(m => m.MethodKind == MethodKind.Ordinary && !m.IsImplicitlyDeclared);
 }
 
-/// <summary>One method declaration, optionally paired with a local implementation in this compilation.</summary>
+/// <summary>One declared method and its optional role-local execution target.</summary>
 internal sealed class OperationModel
 {
     internal string Id { get; }
@@ -83,34 +102,58 @@ internal sealed class OperationModel
     internal IMethodSymbol? Implementation { get; }
     internal ITypeSymbol Result { get; }
     internal string Intent { get; }
-    internal string Exposure { get; }
     internal bool Active { get; }
     internal bool Stream { get; }
     internal bool Contract => Method.ContainingType.TypeKind == TypeKind.Interface;
-    internal OperationTransport? Transport { get; }
+    internal bool InternalRpc => Contract && Method.Attr("LocalOnly") == null;
+    internal OperationTransport? PublicHttp { get; }
     internal ImmutableArray<IParameterSymbol> Inputs { get; }
 
-    internal OperationModel(IMethodSymbol method, IMethodSymbol? implementation, string domain, string role)
+    internal OperationModel(IMethodSymbol method, IMethodSymbol? implementation, string domain, string role,
+        string intent, bool resource = false)
     {
         Method = method;
         Implementation = implementation;
         Domain = domain;
         Role = role;
-        var command = method.Attr("CommandOperation");
-        var query = method.Attr("QueryOperation");
-        if ((command is null) == (query is null)) throw Invalid("Declare exactly one CommandOperation or QueryOperation.");
-        Intent = command is null ? "Query" : "Command";
-        Id = Symbols.Id(method, domain);
-        if (!Regex.IsMatch(Id, @"^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*$"))
+        Intent = intent;
+        Id = Symbols.Id(method, domain, intent, resource);
+        if (!Regex.IsMatch(Id, @"\A[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\z"))
             throw Invalid("The operation ID must contain non-empty path-safe segments.");
+
         var owner = method.ContainingType;
-        Active = !Contract || owner.Attr("ApplicationContract").Named("Placement") is 1 ||
-                 (command ?? query).Named("Placement") is 1;
-        if (method.DeclaredAccessibility != Accessibility.Public || method.IsStatic || method.IsGenericMethod ||
-            method.ReturnsByRef || method.ReturnsByRefReadonly || method.Parameters.Any(p => p.IsParams || p.RefKind != RefKind.None) ||
-            method.Parameters.Take(Math.Max(0, method.Parameters.Length - 1)).Any(p => p.IsCancellation()) ||
-            Symbols.Methods(owner).Count(m => m.Name == method.Name) != 1)
-            throw Invalid("Use one public instance method without overloads, generics, ref, out, params or non-final cancellation.");
+        var api = owner.Attr("ApplicationContract");
+        if (api.Named("Placement") is int placement && placement is not (0 or 1) ||
+            method.Operation().Named("Placement") is int methodPlacement && methodPlacement is not (0 or 1))
+            throw Invalid("Unknown operation placement.");
+        Active = !Contract || api.Named("Placement") is 1 || method.Operation().Named("Placement") is 1;
+        if (!resource && (!method.Name.EndsWith("Async", StringComparison.Ordinal) || method.Name.Length == 5))
+            throw Invalid("Use an action name ending in Async for a handler or API method.");
+        ValidateMethod(method);
+        if (Contract)
+        {
+            if (!method.IsAbstract || method.Attr("CommandOperation") != null || method.Attr("QueryOperation") != null ||
+                method.Attr("PublicHttp") != null)
+                throw Invalid("Declare an abstract API method. Its interface supplies intent and its handler owns PublicHttp.");
+            if (implementation != null)
+            {
+                ValidateMethod(implementation);
+                if (implementation.Operation() != null)
+                    throw Invalid("Declare Id and Placement on the API method only.");
+            }
+        }
+        if (implementation != null)
+        {
+            if (implementation.Attr("LocalOnly") != null)
+                throw Invalid("Declare LocalOnly on the API method only.");
+            var http = implementation.GetAttributes().Where(a =>
+                a.AttributeClass?.ToDisplayString() == Symbols.Annotations + "PublicHttpAttribute").ToArray();
+            if (http.Length > 1 || !Contract && http.Length == 0)
+                throw Invalid("HTTP-only handlers and resource methods require exactly one PublicHttp.");
+            if (http.Length != 0 && Contract && !InternalRpc)
+                throw Invalid("LocalOnly API methods cannot be exposed over HTTP.");
+        }
+
         Inputs = method.Parameters.Where(p => !p.IsCancellation()).ToImmutableArray();
         if (Inputs.Any(p => p.Type.IsRefLikeType || p.Type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer
                 || p.Type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr))
@@ -129,17 +172,20 @@ internal sealed class OperationModel
             throw Invalid("Contract methods require transport-independent input and Task<Result> or Task<Result<T>>.");
         if (!Contract && !Stream && !envelope && !IsHttpResponse(Result) && !Result.AllInterfaces.Any(IsHttpResponse))
             throw Invalid("HTTP operations require a result envelope, an HTTP result or an asynchronous stream.");
-        if (Stream && UsesAutomaticTransaction(method, command is not null))
+        if (Stream && UsesAutomaticTransaction(method, intent == "Command"))
             throw Invalid("Streaming operations cannot use an automatic transaction. Enumeration outlives the pipeline.");
 
-        var http = method.GetAttributes().Where(a => a.AttributeClass?.ToDisplayString() == Symbols.Annotations + "PublicHttpAttribute").ToArray();
-        var local = method.Attr("LocalOnly") is not null;
-        var reserved = method.Attr("InternalOperation") is not null;
-        if (http.Length + (local ? 1 : 0) + (reserved ? 1 : 0) != 1 || !Contract && http.Length == 0)
-            throw Invalid("Declare exactly one exposure. Group methods require one PublicHttp.");
-        Exposure = local ? "LocalOnly" : reserved ? "Internal" : "PublicHttp";
-        if (!local)
-            Transport = new OperationTransport(this, http.SingleOrDefault());
+        if (implementation?.Attr("PublicHttp") is { } binding)
+            PublicHttp = new OperationTransport(this, binding);
+    }
+
+    private void ValidateMethod(IMethodSymbol method)
+    {
+        if (method.DeclaredAccessibility != Accessibility.Public || method.IsStatic || method.IsGenericMethod ||
+            method.ReturnsByRef || method.ReturnsByRefReadonly || method.Parameters.Any(p => p.IsParams || p.RefKind != RefKind.None) ||
+            method.Parameters.Take(Math.Max(0, method.Parameters.Length - 1)).Any(p => p.IsCancellation()) ||
+            Symbols.Methods(method.ContainingType).Count(m => m.Name == method.Name) != 1)
+            throw Invalid("Use one public instance method without overloads, generics, ref, out, params or non-final cancellation.");
     }
 
     private static bool UsesAutomaticTransaction(IMethodSymbol method, bool defaultAutomatic)

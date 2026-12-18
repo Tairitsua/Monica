@@ -32,7 +32,7 @@ public sealed class BuildingBlockGraphCanvasTests
             module.Invocations["setData"].Should().ContainSingle();
             module.Invocations["setView"].Should().ContainSingle();
             var data = JsonSerializer.SerializeToElement(module.Invocations["setData"][0].Arguments[1], JsonSerializerOptions.Web);
-            data.GetProperty("icons").TryGetProperty("Operation", out _).Should().BeTrue();
+            data.GetProperty("icons").TryGetProperty("CommandHandler", out _).Should().BeTrue();
             foreach (var node in data.GetProperty("nodes").EnumerateArray())
                 node.TryGetProperty("icon", out _).Should().BeFalse();
         }, ObservationTimeout);

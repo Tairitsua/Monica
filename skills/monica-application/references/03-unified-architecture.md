@@ -1,6 +1,6 @@
 # Unified application architecture
 
-Use one development model for combined and split deployments. Business ownership belongs to domains, application responsibilities belong to domain-owned roles, and project references determine which implementations a host artifact contains. Deployment configuration places roles under logical AppIds. A normal host may compose most roles while a separate host carries OCR, GPU, native, licensed, or otherwise incompatible runtime dependencies. Create another host for a real dependency or runtime composition need, not for every role or AppId.
+Use one development model for combined and split deployments. Create separate host artifacts for real dependency or runtime constraints, such as a licensed native library or GPU runtime.
 
 ## Six separate architectural dimensions
 
@@ -27,21 +27,26 @@ src/
   Shared/
     Platform.Protocol/
       Application/                         # Stable role IDs and existing domain identifiers
-      PublishedLanguages/DomainOrdering/{Contracts,Requests,Models,Events}/
+      Domains/Ordering/
+        IOrderingCommandApi.cs
+        IOrderingQueryApi.cs
+        {Models,Events}/
     Platform.Infrastructure/               # Product technical code reused by multiple domain/role owners
     Platform.Foundation/                   # Optional product-independent, Monica-independent library
     Platform.Testing/                      # Optional shared test support; no test cases
   Domains/
     Ordering/
       Domains.Ordering/
-        {Entities,ValueObjects,DomainServices,Interfaces,Repository,Configurations}/
+        {Entities,ValueObjects,DomainServices,DomainEvents,Repositories,Persistence,Configurations}/
         Mappers/MapperOrder.cs
       Roles.Ordering/
-        {Operations,HandlersEvent,Registration}/
-        CrudServices/CrudServiceOrder.cs
-        Controllers/                       # Explicit HTTP controllers when needed
+        Commands/CommandHandlerApproveOrder.cs
+        Queries/QueryHandlerGetOrders.cs
+        Resources/ResourceOrderStatus.cs
+        {EventHandlers,Jobs,HostedServices,Seeders,Configurations,Registration}/
       Roles.Ordering.Reporting/
-        {Operations,BackgroundWorkers,Registration}/
+        Queries/QueryHandlerGetOrderSummary.cs
+        {Jobs,Registration}/
     File/
       Domains.File/
       Roles.File/
@@ -82,22 +87,22 @@ Keep dependencies directed from roles to the domain core and from the domain cor
 
 Inject the shared contract for all typed business calls, including same-role composition and shared transactions. Publish a method for each independently callable operation. Private steps stay on their owner, entity, repository or domain service. The framework owns activation and dispatch.
 
-The four Platform names describe allowed responsibilities, not four mandatory projects. Keep code with its only consumer until it has actual shared owners. Monica-based code useful to unrelated products belongs in Monica rather than in Foundation. Infrastructure does not select the entire host's modules or become a dependency barrel that makes Protocol transitively import runtime providers and UI. Reusable technical code does not justify moving one domain's repository into Platform.
+Create Platform projects only as needed. Keep code with its sole consumer. Reusable cross-product Monica capabilities belong in Monica. Keep runtime providers and UI out of Protocol’s transitive dependencies.
 
 Production dependency direction is Host → Roles → own Domain → Infrastructure → Protocol → Foundation; references may skip levels downward. No production library references a host or testing library, and domain cores never reference one another. Enforce those boundaries with focused project-reference checks, including a Protocol dependency allow-list and absence of copied environment files. Shared test support and executable tests follow [the production behavior owner](../../monica-application-unit-testing/references/project-naming.md).
 
 ## Scaling a large solution
 
-**Large roles** can group `Operations/` by a single business topic. Keep event handlers in `HandlersEvent/`. A topic folder has no effect on contract ownership.
+Keep entries flat within the fixed kind folders. A use case can span domains, roles and teams. Trace it through requirement links, workflow views, generated dependencies and tests. Give each action one physical owner. Split a role only for an independent responsibility or activation boundary.
 
 **Allowed — very large multi-domain products.** Small and medium products keep one `Platform.Protocol`. When a single contract project becomes impractical, a domain may publish through `{Domain}.Contracts` at the Protocol layer. Each domain has exactly one authoritative assembly for its published contracts. Consumers and catalog projects reference that assembly directly; `Platform.Protocol` need not forward them.
 
-- Declare the domain and role on `[ApplicationContract]`. Keep interfaces under `PublishedLanguages/Domain{Domain}/Contracts`, with related data types under `Models` or `Requests`.
+- Declare the domain and intent on `[ApplicationContract]`. Keep interfaces in `Domains/{Domain}/` with shared projections in `Models/`.
 - Never reference Domain implementations, Roles, Repository or Host projects from a contract assembly. Keep contract dependencies acyclic and shared identifiers in a single lower-level owner. Do not redeclare `[assembly: ApplicationDomain(...)]`; the domain core alone owns it.
 
 ## Ownership, artifact composition and compiled metadata
 
-A domain is a business and data owner. A role is one domain-owned application responsibility. An artifact is a compiled dependency composition. An AppId is a logical deployment application shared by replicas, while an InstanceId identifies a process. These concepts are independent: one artifact can run under several AppIds, and a product can deploy different artifacts. Existing node identity, authority and primary/secondary policy remain independent of role selection.
+One artifact can run under several AppIds. Replicas share an AppId and use distinct InstanceIds. Node identity, authority and primary/secondary policy remain independent of role selection.
 
 Reuse the product's existing domain identifiers; do not add a second independently maintained domain registry. Declare stable role constants in Protocol. Dotted role names are exact identifiers: `ordering` does not enable `ordering.reporting`. Project, artifact or class renames do not rename these identifiers.
 
@@ -118,7 +123,9 @@ Declare ownership once in each implementation assembly:
 
 One role implementation assembly has one owner. Separate independently activated responsibilities into distinct role projects. UI and roles compile against shared interfaces. The generator supplies the clients.
 
-Use `[InternalOperation]` for authenticated service calls, `[LocalOnly]` for in-process calls, and `[PublicHttp]` for public HTTP. HTTP-only operations belong in a role-owned `[OperationGroup]`. Browser clients use only public paths.
+Use one [typed API per domain and intent](../../monica-application-building-blocks/references/templates/application-contract.md) as needed. Protocol generates clients without referencing roles. An implementation assembly binds each action to its role. A complete host or product catalog checks unique implementation ownership and route identity. Opposite-direction calls between roles only require the shared APIs.
+
+A [command or query handler](../../monica-application-building-blocks/references/templates/operation.md) has one public action. A resource service publishes simple maintenance methods for one resource. Declare every public route in full on its implementation method. A typed method gets an independent authenticated RPC binding by default. Mark it `[LocalOnly]` for strictly in-process execution. HTTP-only actions need no Protocol declaration.
 
 A host containing every implementation needs no separate catalog. For different implementation sets, put a generated `{Product}.ApplicationCatalog` under `src/AppHost/`. It describes omitted owners without shipping their dependencies. Each selective host references the catalog and only its local implementations. Never hand-edit snapshots, load missing implementations dynamically or copy omitted native assets. Use [catalog build inputs](../../monica-infra-hosting/references/application-model.md#declare-ownership-and-shared-catalog) and [host composition](../../monica-infra-hosting/references/host-composition.md) for setup.
 
@@ -172,20 +179,20 @@ For an isolatable role, scope Startup options to its real consumers and check wh
 
 ## Calls and required execution location
 
-Use stable contracts across combined and split hosts. Each contract belongs to one role. A domain may publish several contracts. Splitting a role or artifact does not create another published domain. A client routes each operation using its own compiled owner, never a guessed domain-wide destination. See [invocation](../../monica-infra-execution/references/invocation.md) for generation, routing and registration.
+Use stable contracts across combined and split hosts. Each API method belongs to one role. Different roles can serve different methods on the same interface. Splitting a role or artifact does not create another published domain. A client routes each operation using its own compiled owner, never a guessed domain-wide destination. See [invocation](../../monica-infra-execution/references/invocation.md) for generation, routing and registration.
 
 Required execution placement remains exceptional:
 
 ```csharp
-[ApplicationContract(ProductDomains.Message, ProductRoles.MessageConnection)]
-public interface IContractMessage
+[ApplicationContract(ProductDomains.Message, OperationIntent.Command)]
+public interface IMessageCommandApi
 {
-    [CommandOperation(Placement = OperationPlacement.ActiveOwner), PublicHttp(ApiHttpMethod.Post, "messages/send")]
-    Task<Result> SendMessageAsync(CommandSendMessage request, CancellationToken cancellationToken = default);
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
+    Task<Result> SendMessageAsync(InputSendMessage request, CancellationToken cancellationToken = default);
 }
 ```
 
-Use this only when execution needs the role's live resources or ownership, not to force remote calls merely because another artifact omits an implementation. Persisting a message can remain ordinary local work while sending over an owned socket requires that role. Declare the owner once on the contract. Review [authority routing](../../monica-infra-execution/references/caller-context-and-authority.md) when a different deployment scope owns an operation. Keep private multipart, file export and integration endpoints in their owning role; they do not become published APIs automatically. Check [receiver admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission) separately from Local availability.
+Use this only when execution needs the role's live resources or ownership, not to force remote calls merely because another artifact omits an implementation. Persisting a message can remain ordinary local work while sending over an owned socket requires that role. The implementation assembly declares the owner. Review [authority routing](../../monica-infra-execution/references/caller-context-and-authority.md) when a different deployment scope owns an operation. Keep private multipart, file export and integration endpoints in their owning role; they do not become published APIs automatically. Check [receiver admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission) separately from Local availability.
 
 ## Persistence and migration ownership
 

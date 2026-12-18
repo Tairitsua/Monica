@@ -6,7 +6,7 @@ using Monica.Core.JsonSerialization.Models;
 
 namespace Monica.ApplicationModel.Models;
 
-/// <summary>Per-request URL and body writer used by generated contract clients after remote routing.</summary>
+/// <summary>Builds a public HTTP request URI from explicit path, query and form conventions.</summary>
 public sealed class OperationRequestWriter(DateTimeWireFormat dateTimeFormat, JsonSerializerOptions json)
 {
     private readonly StringBuilder _uri = new();

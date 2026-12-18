@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text.Json;
 using Domains.Ordering.Configurations;
 using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -21,11 +23,11 @@ using Monica.JobScheduler.Providers;
 using Monica.Reference.Api.Configurations;
 using Monica.WebApi.Swagger.Abstractions;
 using Platform.Protocol.Application;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Events;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Models;
-using Roles.Ordering.HandlersEvent;
-using Roles.Ordering.Reporting.BackgroundWorkers;
+using Platform.Protocol.Domains.Ordering;
+using Platform.Protocol.Domains.Ordering.Events;
+using Platform.Protocol.Domains.Ordering.Models;
+using Roles.Ordering.EventHandlers;
+using Roles.Ordering.Reporting.Jobs;
 using Xunit;
 
 namespace Test.Monica.Reference.Api.Composition;
@@ -47,12 +49,45 @@ public sealed class ReferenceApplicationTests
             var json = await client.GetStringAsync($"/swagger/{name}/swagger.json", token);
             Assert.DoesNotContain("_monica/internal", json);
             Assert.DoesNotContain(nameof(OrderBacklogDto), json);
-            Assert.DoesNotContain(nameof(IContractOrderReports.GetOrderBacklogAsync), json);
+            Assert.DoesNotContain(nameof(IOrderingQueryApi.GetOrderBacklogAsync), json);
             using var document = JsonDocument.Parse(json);
             var paths = document.RootElement.GetProperty("paths");
             Assert.Equal(name == "role.ordering", paths.TryGetProperty("/api/v1/Ordering/commands/CreateOrder", out _));
             Assert.Equal(name == "role.ordering.reporting", paths.TryGetProperty("/api/v1/Ordering/queries/GetOrderSummary", out _));
         }
+    }
+
+    [Fact]
+    public async Task Publishing_ShouldSeparateLocalAndHttpOnlyOperationsFromInternalReceivers()
+    {
+        using var factory = new ReferenceApiTestApplicationFactory();
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await factory.CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var limit = await scope.Resolve<IOrderingQueryApi>().GetOrderLimitAsync(token);
+        Assert.Equal(ResultStatus.Ok, limit.Status);
+        Assert.Equal(scope.Resolve<IOptions<OptionsOrdering>>().Value.MaximumOrdersReturned, limit.Data);
+        using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+        var recent = await client.GetStringAsync("/api/v1/Ordering/reports/recent-orders", token);
+        using var report = JsonDocument.Parse(recent);
+        Assert.Equal(2, report.RootElement.GetProperty("data").GetArrayLength());
+        var statuses = await client.GetStringAsync("/api/v1/Ordering/statuses", token);
+        using var dictionary = JsonDocument.Parse(statuses);
+        Assert.Equal(Enum.GetNames<OrderStatus>(), dictionary.RootElement.GetProperty("data").Deserialize<string[]>());
+        var operations = scope.Resolve<IApplicationModel>().Operations.Values;
+        var routes = scope.Resolve<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+        foreach (var method in new[] { "GetRecentOrdersAsync", "GetOrderLimitAsync", "ListAsync" })
+        {
+            var operation = Assert.Single(operations, item => item.MethodName == method);
+            Assert.Null(operation.InternalRpcBinding);
+            var path = "_monica/internal/v1/" + operation.OperationId;
+            Assert.DoesNotContain(routes, route => route.RoutePattern.RawText?.TrimStart('/') == path);
+            using var rejected = await client.PostAsync("/" + path, null, token);
+            // The product UI also maps a catch-all GET route, so a missing POST may produce 405.
+            Assert.True(rejected.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        }
+        using var unauthorized = await client.PostAsync("/_monica/internal/v1/Ordering.Query.GetOrders", null, token);
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorized.StatusCode);
     }
 
     [Fact]
@@ -66,19 +101,19 @@ public sealed class ReferenceApplicationTests
         Assert.Equal("Monica Ordering Reference", app.Application.Application.ResolveAppName());
         Assert.True(model.IsRoleActive(ReferenceRoles.Ordering));
         Assert.True(model.IsRoleActive(ReferenceRoles.OrderingReporting));
-        Assert.Equal(5, model.Operations.Count);
+        Assert.Equal(8, model.Operations.Count);
         Assert.False(app.Application.Application.AutonomousWork);
 
         await using var scope = app.CreateScope(token);
-        var commands = scope.Resolve<IContractOrder>();
-        var queries = scope.Resolve<IContractOrderReports>();
+        var commands = scope.Resolve<IOrderingCommandApi>();
+        var queries = scope.Resolve<IOrderingQueryApi>();
         var created = await commands.CreateOrderAsync(new InputCreateOrder("MANUAL-1003", "Manual customer", 125m), token);
         Assert.Equal(ResultStatus.Ok, created.Status);
         Assert.NotNull(created.Data);
         var approved = await commands.ApproveOrderAsync(new InputApproveOrder(created.Data.Id), token);
         Assert.Equal(ResultStatus.Ok, approved.Status);
         Assert.Equal(OrderStatus.Approved, approved.Data!.Status);
-        var listed = await commands.GetOrdersAsync(token);
+        var listed = await queries.GetOrdersAsync(token);
         Assert.Equal(ResultStatus.Ok, listed.Status);
         Assert.Contains(listed.Data!, order => order.Id == created.Data.Id && order.Status == OrderStatus.Approved);
         var summary = await queries.GetOrderSummaryAsync(token);

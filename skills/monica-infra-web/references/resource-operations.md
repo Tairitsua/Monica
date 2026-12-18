@@ -1,6 +1,6 @@
 # Publish resource operations
 
-Declare read and write methods in a role-owned `[OperationGroup]`. Each method declares its intent and HTTP binding. The operation owns access policy, includes, projection, and business rules.
+Declare read and write methods in a role-owned `ResourceService`. Each method declares its intent and HTTP binding. The operation owns access policy, includes, projection, and business rules.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -15,13 +15,12 @@ builder.AddMonica(monica =>
 The host supplies the [role catalog and deployment](endpoints-and-execution.md). The example uses an application-owned repository and projection.
 
 ```csharp
-[OperationGroup("api/v1/stock-items")]
-internal sealed class OperationStockItem(
+internal sealed class ResourceStockItem(
     RepositoryStockItem repository,
-    IResourceQueryExecutor<StockItem> pages)
+    IResourceQueryExecutor<StockItem> pages) : ResourceService
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "")]
+    [PublicHttp(ApiHttpMethod.Get, "api/v1/stock-items")]
     public async Task<Result<Page<StockItemRow>>> ListAsync(
         CrudPageRequestDto input, CancellationToken cancellationToken)
     {
@@ -32,7 +31,7 @@ internal sealed class OperationStockItem(
     }
 
     [CommandOperation]
-    [PublicHttp(ApiHttpMethod.Put, "{id}")]
+    [PublicHttp(ApiHttpMethod.Put, "api/v1/stock-items/{id}")]
     public async Task<Result> UpdateAsync(int id, RenameStockItem input, CancellationToken cancellationToken)
     {
         var item = await repository.GetAsync(id, cancellationToken);

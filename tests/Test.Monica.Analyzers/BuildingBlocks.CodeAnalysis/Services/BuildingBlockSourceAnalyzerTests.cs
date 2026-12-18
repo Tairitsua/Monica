@@ -51,7 +51,7 @@ public sealed class BuildingBlockSourceAnalyzerTests
             && unit.Source.RelativePath == "ManagedUnit.cs"
             && unit.Source.Line > 0);
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(result, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
-        json.RootElement.GetProperty("contractVersion").GetString().Should().Be("monica-building-blocks-source/v1");
+        json.RootElement.GetProperty("contractVersion").GetString().Should().Be("monica-building-blocks-source/v2");
         var serializedBlock = json.RootElement.GetProperty("buildingBlocks")[0];
         serializedBlock.GetProperty("kind").GetInt32().Should().Be((int)SourceBuildingBlockKind.DomainService);
         serializedBlock.TryGetProperty("unitType", out _).Should().BeFalse();
@@ -64,6 +64,66 @@ public sealed class BuildingBlockSourceAnalyzerTests
         progress.Items.Should().Contain(item => item.Stage == BuildingBlockSourceAnalysisStage.AnalyzingProjects);
         progress.Items.Last().Should().Match<BuildingBlockSourceAnalysisProgress>(item =>
             item.Stage == BuildingBlockSourceAnalysisStage.Completed && item.Percentage == 100m);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenTwoHandlersServeOneApi_ShouldLinkCallersThroughTheApi()
+    {
+        using var fixture = new TemporaryProjectFixture();
+        var token = TestContext.Current.CancellationToken;
+        await File.AppendAllTextAsync(Path.Combine(fixture.Root, "ManagedUnit.cs"), """
+
+            namespace Monica.Application.Abstractions
+            {
+                public abstract class QueryHandler;
+                public abstract class QueryHandler<TApi> : QueryHandler;
+            }
+            namespace Monica.ApplicationModel.Annotations
+            {
+                public sealed class ApplicationContractAttribute : System.Attribute;
+            }
+            namespace Sample
+            {
+                using Monica.ApplicationModel.Annotations;
+                using Monica.Application.Abstractions;
+                [ApplicationContract]
+                public interface ISampleQueryApi
+                {
+                    System.Threading.Tasks.Task FindAsync();
+                    System.Threading.Tasks.Task ListAsync();
+                }
+                public sealed class QueryHandlerFind : QueryHandler<ISampleQueryApi>
+                {
+                    public System.Threading.Tasks.Task FindAsync() => throw new System.NotImplementedException();
+                }
+                public sealed class QueryHandlerList : QueryHandler<ISampleQueryApi>
+                {
+                    public System.Threading.Tasks.Task ListAsync() => throw new System.NotImplementedException();
+                }
+                public sealed class DomainCaller(ISampleQueryApi api) : DomainService
+                {
+                    public System.Threading.Tasks.Task ReadAsync() => api.FindAsync();
+                }
+            }
+            """, token);
+        await fixture.RestoreAsync(token);
+
+        var catalog = await new BuildingBlockSourceAnalyzer().AnalyzeAsync(
+            new(fixture.Root, [fixture.ProjectPath]), null, token);
+        var api = Assert.Single(catalog.BuildingBlocks, unit => unit.Kind == SourceBuildingBlockKind.ApplicationContract);
+        var handlers = catalog.BuildingBlocks.Where(unit => unit.Kind == SourceBuildingBlockKind.QueryHandler).ToArray();
+        Assert.Equal(2, handlers.Length);
+        Assert.Equal(["FindAsync", "ListAsync"], api.Operations.Select(operation => operation.Name));
+        api.Dependencies.Should().BeEquivalentTo(handlers.Select(handler => handler.CatalogKey));
+        Assert.All(handlers, handler =>
+        {
+            Assert.Equal(api.RuntimeKey, handler.ApplicationContract!.RuntimeKey);
+            Assert.Equal(api.CatalogKey, Assert.Single(handler.DependedBy));
+            Assert.Empty(handler.Dependencies);
+        });
+        var caller = Assert.Single(catalog.BuildingBlocks, unit => unit.Name == "DomainCaller");
+        Assert.Equal(caller.CatalogKey, Assert.Single(api.DependedBy));
+        Assert.Equal(api.CatalogKey, Assert.Single(caller.Dependencies));
     }
 
     [Fact]

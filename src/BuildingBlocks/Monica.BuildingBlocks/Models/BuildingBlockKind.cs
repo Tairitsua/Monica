@@ -5,7 +5,7 @@ namespace Monica.BuildingBlocks.Models;
 /// </summary>
 /// <remarks>
 /// Numeric values are part of the serialized contract. Assign new kinds only by appending a new value.
-/// Values 12 through 15 are reserved and are not currently discoverable.
+/// Values 12 through 15 are reserved. Value 20 is retired.
 /// </remarks>
 public enum BuildingBlockKind
 {
@@ -73,8 +73,12 @@ public enum BuildingBlockKind
     /// Host-managed long-running or lifecycle service.
     /// </summary>
     HostedService = 19,
-    /// <summary>Executable application methods.</summary>
-    Operation = 20,
-    /// <summary>Published typed application contract.</summary>
-    ApplicationContract = 21
+    /// <summary>A domain's typed command or query API.</summary>
+    ApplicationContract = 21,
+    /// <summary>One write operation, with or without a typed API.</summary>
+    CommandHandler = 22,
+    /// <summary>One read operation, with or without a typed API.</summary>
+    QueryHandler = 23,
+    /// <summary>HTTP operations for one resource.</summary>
+    ResourceService = 24
 }

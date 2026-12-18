@@ -37,7 +37,7 @@ public sealed class ApplicationModelTests
         Assert.Throws<InvalidOperationException>(() => policy.GetWorkloadOwner(typeof(Worker), typeof(ApiQuery)));
         Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service => service is Worker);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
+        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
         Assert.Contains(app.Services.GetRequiredService<MonicaApplication>().ActivationResources,
             resource => resource.ImplementationType == typeof(Worker) && resource.Mode == ActivationMode.Manual);
     }
@@ -84,13 +84,13 @@ public sealed class ApplicationModelTests
         await using var app = await new ModelFactory("api").CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
         var model = app.Services.GetRequiredService<IApplicationModel>();
-        Assert.Equal("ordinary", (await scope.Resolve<IContractWorker>().OrdinaryAsync(new(), TestContext.Current.CancellationToken)).Data);
-        Assert.Equal("api", (await scope.Resolve<IContractApi>().ReadAsync(new(), TestContext.Current.CancellationToken)).Data);
+        Assert.Equal("ordinary", (await scope.Resolve<IWorkerQueryApi>().ReadWorkerAsync(new(), TestContext.Current.CancellationToken)).Data);
+        Assert.Equal("api", (await scope.Resolve<IOrderingQueryApi>().ReadAsync(new(), TestContext.Current.CancellationToken)).Data);
         Assert.False(model.IsRoleActive("ordering.worker"));
         Assert.Equal("worker", model.ResolveRoleAppId("ordering.worker"));
-        var constrained = await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken);
+        var constrained = await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), TestContext.Current.CancellationToken);
         Assert.False(constrained.IsSuccess());
-        var target = model.GetOperation("Ordering.IContractWorker.RequiredAsync").Binding!.ImplementationType;
+        var target = model.GetOperation("Ordering.Query.Required").Binding!.ImplementationType;
         Assert.Null(scope.Resolve<IServiceProvider>().GetService(target));
         Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service => service is Worker);
     }
@@ -100,7 +100,7 @@ public sealed class ApplicationModelTests
     {
         await using var app = await new ModelFactory("worker").CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
+        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
         var activation = app.Services.GetRequiredService<ITypeActivationPolicy>();
         Assert.Equal("ordering.worker", activation.GetWorkloadOwner(typeof(Worker)));
         Assert.Equal(ActivationMode.Automatic, activation.GetActivation(typeof(Worker), TypeActivationKind.Job));

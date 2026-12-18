@@ -8,6 +8,9 @@ namespace Monica.BuildingBlocks.Models;
 /// </summary>
 internal sealed class BuildingBlockDocumentationResolver(IXmlDocumentationService? xmlDocumentationService)
 {
+    internal List<BuildingBlockMethod> GetApplicationMethods(Type type) =>
+        GetMethods(type, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, null);
+
     internal List<BuildingBlockMethod> GetPublicMethods(Type type, Type? baseType = null)
     {
         return GetMethods(type, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static, baseType);

@@ -56,7 +56,7 @@ Hosts that call `monica.AddModuleSystem()` receive an immutable, revisioned diag
 
 ## Application operations
 
-This release changes the application programming model. Put typed methods on `[ApplicationContract]` interfaces and HTTP-only methods in `[OperationGroup]` classes. Each method declares its intent and exposure. Inject the shared interface for business calls. Hosts enable `AddApplicationInvocation()` and map HTTP operations with `AddApplicationEndpoints()`. Rebuild the contract, role and host projects together.
+This release changes generated clients, operation IDs and the internal protocol. Rebuild and deploy contracts, roles and hosts together. Expose typed calls through a domain’s command or query API. Each handler implements one action. Group simple HTTP maintenance methods in a `ResourceService`. Declare public routes on implementation methods with `[PublicHttp]`. Typed methods receive a separate authenticated RPC binding unless marked `[LocalOnly]`. Configure `AddApplicationInvocation()` for callers and `AddApplicationEndpoints()` for receivers.
 
 For resource queries, reference `Monica.ModelQuery` and use `AddRepository().AddResourceQueries()` for the EF Core executor. See the [reference application](https://github.com/Tairitsua/Monica/tree/dev/examples/Monica.ReferenceApplication) and [third-party notices](https://github.com/Tairitsua/Monica/blob/dev/THIRD-PARTY-NOTICES.md).
 

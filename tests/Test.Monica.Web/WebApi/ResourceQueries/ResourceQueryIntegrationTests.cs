@@ -554,7 +554,7 @@ public sealed class ResourceQueryIntegrationTests
         var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
         var routes = endpoints.Select(endpoint => endpoint.Metadata.GetMetadata<ApplicationOperationEndpointMetadata>())
             .OfType<ApplicationOperationEndpointMetadata>()
-            .Where(metadata => metadata.Operation.Binding?.ImplementationType == typeof(OperationCatalogFixture))
+            .Where(metadata => metadata.Operation.Binding?.ImplementationType == typeof(ResourceCatalogFixture))
             .Select(metadata => (metadata.Operation.MethodName, metadata.Binding.Method, metadata.Binding.Route.TrimStart('/')))
             .OrderBy(route => route.MethodName)
             .ToArray();

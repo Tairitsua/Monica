@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../ApplicationModel.Domain/ApplicationModel.Domain.csproj" />
     <ProjectReference Include="../../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
     <ProjectReference Include="../../../src/Tooling/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

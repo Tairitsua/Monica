@@ -40,19 +40,18 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 
 ## 明天把报表拆出去，调用方要改吗？
 
-订单应用需要统计草稿数量。[报表契约](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs)把查询限定为内部调用，并要求由已激活的报表角色执行。
+订单应用需要统计草稿数量。[订单查询接口](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/Domains/Ordering/IOrderingQueryApi.cs)要求在已激活的报表角色上执行这项查询。
 
 ```csharp
-[ApplicationContract(ReferenceDomains.Ordering, ReferenceRoles.OrderingReporting)]
-public interface IContractOrderReports
+[ApplicationContract(ReferenceDomains.Ordering, OperationIntent.Query)]
+public interface IOrderingQueryApi
 {
-    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
-    [RequirePermission("Ordering.ReadBacklog")]
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
     Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(CancellationToken cancellationToken = default);
 }
 ```
 
-合并或拆分部署时，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都注入 `IContractOrderReports` 并调用同一个方法。执行前检查 `Ordering.ReadBacklog` 权限。内部查询不出现在公开 API 描述中。
+合并或拆分部署时，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都注入 `IOrderingQueryApi`。[报表查询处理器](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs)声明 `Ordering.ReadBacklog` 权限。这个方法没有 `[PublicHttp]`，因此只支持本地和经认证的内部调用，公开 API 文档中看不到它。
 
 宿主配置好角色、接收端、传输和调用方信任后，可以用[行为测试](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs)核对三条路径。
 

@@ -21,22 +21,21 @@ public sealed class SourceAnalyzerBuildTests
                   </PropertyGroup>
                   <ItemGroup>
                     <ProjectReference Include="{{root}}/src/Foundation/Monica.Core/Monica.Core.csproj" />
-                    <ProjectReference Include="{{root}}/src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+                    <ProjectReference Include="{{root}}/src/Application/Monica.Application/Monica.Application.csproj" />
                   </ItemGroup>
                   <Import Project="{{root}}/Directory.Build.targets" />
                 </Project>
                 """);
             // Direct activation would trigger MO1003 if the application analyzer leaked into this consumer.
             File.WriteAllText(Path.Combine(directory.FullName, "Consumer.cs"), """
-                using Monica.ApplicationModel.Annotations;
+                using Monica.Application.Abstractions;
                 using Monica.Core.Modularity.Abstractions;
 
-                [OperationGroup]
-                public sealed class Operation { }
+                public sealed class QueryHandlerRead : QueryHandler { }
                 public sealed class Options : ModuleOptions<Sample> { }
                 public partial class Sample : MonicaModule<Options>
                 {
-                    public Operation Create() => new Operation();
+                    public QueryHandlerRead Create() => new QueryHandlerRead();
                 }
                 """);
             var module = Path.Combine(directory.FullName, "Module.cs");

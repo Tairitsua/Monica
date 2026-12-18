@@ -42,8 +42,9 @@ public static class OperationManifest
                 var sources = new MemberInfo?[] { declaration.DeclaringType, declaration, implementation?.DeclaringType, implementation }
                     .OfType<MemberInfo>().Distinct().ToArray();
                 var attributes = sources.SelectMany(member => member.GetCustomAttributes(inherit: true)).ToArray();
-                var transaction = implementation?.GetCustomAttribute<ExecutionTransactionAttribute>()
-                    ?? declaration.GetCustomAttribute<ExecutionTransactionAttribute>();
+                var policies = implementation is null ? [] : implementation.GetCustomAttributes(inherit: true)
+                    .Concat(implementation.DeclaringType!.GetCustomAttributes(inherit: true)).ToArray();
+                var transaction = implementation?.GetCustomAttribute<ExecutionTransactionAttribute>();
                 return new
                 {
                     operation.OperationId,
@@ -54,28 +55,25 @@ public static class OperationManifest
                     Parameters = declaration.GetParameters().Select(p => new
                     {
                         p.Name,
-                        Type = TypeName(p.ParameterType),
-                        Source = p.ParameterType == typeof(CancellationToken) ? "CancellationToken"
-                            : operation.HttpBinding?.ParameterSources[p.Position].ToString() ?? "Local"
+                        Type = TypeName(p.ParameterType)
                     }),
                     Result = TypeName(declaration.ReturnType),
                     operation.Intent,
                     operation.Placement,
                     operation.Exposure,
-                    HttpBinding = operation.HttpBinding is { } http
-                        ? new { http.Method, http.Route, http.TransportBindingId, http.Binding }
-                        : null,
+                    PublicHttpBinding = operation.PublicHttpBinding,
+                    InternalRpcBinding = operation.InternalRpcBinding,
                     Transaction = new
                     {
                         Mode = transaction?.Mode ?? (operation.Intent == OperationIntent.Command
                             ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.None),
                         Isolation = transaction?.IsolationLevel ?? System.Data.IsolationLevel.Unspecified,
-                        Contexts = (transaction?.DbContextTypes ?? []).Select(TypeName).Order(StringComparer.Ordinal)
+                        Contexts = (transaction?.DbContextTypes ?? []).Select(TypeName)
                     },
                     Authorization = new
                     {
-                        AllowAnonymous = attributes.OfType<IAllowAnonymous>().Any(),
-                        Policies = attributes.OfType<IAuthorizeData>().Select(data => new
+                        AllowAnonymous = policies.OfType<IAllowAnonymous>().Any(),
+                        Policies = policies.OfType<IAuthorizeData>().Select(data => new
                         {
                             Permission = (data as RequirePermissionAttribute)?.Permission,
                             data.Policy, data.Roles, data.AuthenticationSchemes
@@ -91,7 +89,7 @@ public static class OperationManifest
                         .Select(d => new { d.SourceAssemblyName, d.SourceTypeName })
                 };
             });
-        return JsonSerializer.Serialize(new { SchemaVersion = 2, DependencyCoverage = "StaticContractCalls", Operations = operations }, Format)
+        return JsonSerializer.Serialize(new { SchemaVersion = 3, DependencyCoverage = "StaticContractCalls", Operations = operations }, Format)
             .Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
     }
 

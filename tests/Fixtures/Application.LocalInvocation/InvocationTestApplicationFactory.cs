@@ -1,3 +1,4 @@
+using Monica.ApplicationModel.Annotations;
 using Monica.Core.Execution;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
@@ -22,18 +23,18 @@ using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
 using Monica.Testing.Persistence;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 
 namespace Test.Monica.Application;
 
-internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<OperationStore>
+internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<CommandHandlerStore>
 {
     internal bool AllowAnonymousIdentity { get; init; }
     internal bool RequireIdentityResource { get; init; }
 
     protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies =>
-        [typeof(OperationStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
+        [typeof(CommandHandlerStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
@@ -100,18 +101,19 @@ public sealed class OperationDbContext(DbContextOptions<OperationDbContext> opti
 }
 
 [Authorize(Policy = "use")]
-public sealed class OperationStore(OperationDbContext db, OperationLease lease, IContractIdentity queries, IContractStore commands,
-    ICallerPrincipalResolver principal) : IContractStore
+public sealed class CommandHandlerStore(OperationDbContext db, OperationLease lease, IOrderingQueryApi queries, IOrderingCommandApi commands,
+    ICallerPrincipalResolver principal) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OperationDbContext)])]
-    public async Task<Result<OperationReceipt>> Store(CommandStore request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/commands/Store")]
+    public async Task<Result<OperationReceipt>> StoreAsync(CommandStore request, CancellationToken cancellationToken)
     {
-        var nested = await queries.Identity(new QueryIdentity(), cancellationToken);
+        var nested = await queries.IdentityAsync(new QueryIdentity(), cancellationToken);
         db.Entries.Add(new OperationEntry { Name = request.Name });
         await db.SaveChangesAsync(cancellationToken);
         if (request.CallNested)
         {
-            var inner = await commands.Store(new CommandStore(request.Name + "-nested", request.Fail), cancellationToken);
+            var inner = await commands.StoreAsync(new CommandStore(request.Name + "-nested", request.Fail), cancellationToken);
             return Result.Success(new OperationReceipt(lease.Id, principal.Principal.Identity?.Name, inner.Data!.ScopeId));
         }
         if (request.Fail) throw new InvalidOperationException("private database failure");
@@ -120,9 +122,10 @@ public sealed class OperationStore(OperationDbContext db, OperationLease lease, 
 }
 
 [RequirePermission("Testing.Identity")]
-public sealed class OperationIdentity(OperationLease lease, ICallerPrincipalResolver principal, ScopeLedger ledger) : IContractIdentity
+public sealed class QueryHandlerIdentity(OperationLease lease, ICallerPrincipalResolver principal, ScopeLedger ledger) : QueryHandler<IOrderingQueryApi>
 {
-    public async Task<Result<OperationReceipt>> Identity(QueryIdentity request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/queries/Identity")]
+    public async Task<Result<OperationReceipt>> IdentityAsync(QueryIdentity request, CancellationToken cancellationToken)
     {
         if (request.WaitForPeer) await ledger.WaitAsync(cancellationToken);
         return Result.Success(new OperationReceipt(lease.Id, principal.Principal.Identity?.Name));

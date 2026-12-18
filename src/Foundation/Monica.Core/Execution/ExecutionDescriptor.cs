@@ -80,8 +80,7 @@ public sealed class ExecutionDescriptor
         IsReadOnly = intent == OperationIntent.Query;
         ResultType = resultType;
         IsBusinessOperation = isBusinessOperation;
-        var transaction = entryMethod?.GetCustomAttribute<ExecutionTransactionAttribute>(inherit: true)
-            ?? declaration?.GetCustomAttribute<ExecutionTransactionAttribute>();
+        var transaction = entryMethod?.GetCustomAttribute<ExecutionTransactionAttribute>(inherit: true);
         TransactionMode = transaction?.Mode ?? transactionMode;
         if (!Enum.IsDefined(TransactionMode))
         {

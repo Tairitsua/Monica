@@ -1,3 +1,5 @@
+using Monica.Application.Abstractions;
+using Monica.Core.Execution;
 using ApplicationModel.Domain;
 using ApplicationModel.Role;
 using Monica.ApplicationModel.Abstractions;
@@ -9,14 +11,14 @@ namespace Test.Monica.ApplicationModel;
 
 public sealed record ApiQuery;
 
-[ApplicationContract("Ordering", "ordering.api")]
-public interface IContractApi
+[ApplicationContract("Ordering", OperationIntent.Query)]
+public interface IOrderingQueryApi
 {
-    [QueryOperation, LocalOnly]
+    [LocalOnly]
     Task<Result<string>> ReadAsync(ApiQuery request, CancellationToken cancellationToken = default);
 }
 
-internal sealed class OperationApi : IContractApi
+internal sealed class QueryHandlerRead : QueryHandler<IOrderingQueryApi>
 {
     public Task<Result<string>> ReadAsync(ApiQuery request, CancellationToken cancellationToken) => Task.FromResult(Result.Success("api"));
 }
@@ -31,6 +33,6 @@ public class ScenarioManifest : IApplicationManifest
         new("ordering.worker", "Ordering", typeof(Worker).Assembly.GetName().Name!)
     ];
     public IReadOnlyList<ApplicationOperationDefinition> Operations => Catalog.Operations.Where(op => op.DomainId == "Ordering").ToArray();
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => Catalog.ApiClients.Where(c => c.InterfaceType != typeof(IContractExternal)).ToArray();
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => Catalog.ApiClients.Where(c => c.InterfaceType != typeof(IVisionQueryApi)).ToArray();
     public IReadOnlyList<ApplicationDependencyDefinition> Dependencies => Catalog.Dependencies;
 }

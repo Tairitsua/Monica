@@ -36,9 +36,16 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
         if (!shape.IsConcreteClass || shape.Type.Namespace == "Monica.Generated")
             return null;
 
-        if (shape.HasAttribute(typeof(OperationGroupAttribute), inherit: false)
-            || shape.Interfaces.Any(type => type.IsDefined(typeof(ApplicationContractAttribute), false)))
-            return OperationBuildingBlock.Create(shape, catalog);
+        if (shape.IsSubclassOf(typeof(CommandHandler)))
+            return new CommandHandlerBuildingBlock(shape, catalog,
+                FindGenericBase(shape, typeof(CommandHandler<>))?.GenericTypeArguments[0]);
+
+        if (shape.IsSubclassOf(typeof(QueryHandler)))
+            return new QueryHandlerBuildingBlock(shape, catalog,
+                FindGenericBase(shape, typeof(QueryHandler<>))?.GenericTypeArguments[0]);
+
+        if (shape.IsSubclassOf(typeof(ResourceService)))
+            return new ResourceServiceBuildingBlock(shape, catalog);
 
         if (shape.HasAttribute(typeof(ConfigurationAttribute), inherit: false)
             && shape.GetAttribute<ConfigurationAttribute>() is { } configuration)

@@ -19,7 +19,7 @@ using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
 using Monica.WebApi.ApplicationEndpoints;
 using Platform.Protocol.Application;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
+using Platform.Protocol.Domains.Ordering;
 using Roles.Ordering.DomainServices;
 using Xunit;
 
@@ -27,7 +27,7 @@ namespace Test.Monica.Reference.Api.Composition;
 
 public sealed class InternalOperationTests
 {
-    private const string OPERATION = "Ordering.IContractOrderReports.GetOrderBacklogAsync";
+    private const string OPERATION = "Ordering.Query.GetOrderBacklog";
     private const string ROUTE = "/_monica/internal/v1/" + OPERATION;
     private static TestServer Server(MonicaTestApplication app) => (TestServer)app.Services.GetRequiredService<IServer>();
 
@@ -74,7 +74,7 @@ public sealed class InternalOperationTests
         using var client = Server(source).CreateClient();
         using var inactive = await client.PostAsync(ROUTE, null, token);
         Assert.Equal(HttpStatusCode.NotFound, inactive.StatusCode);
-        var api = scope.Resolve<IContractOrderReports>();
+        var api = scope.Resolve<IOrderingQueryApi>();
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
         {
             await api.GetOrderBacklogAsync(token);
@@ -82,7 +82,7 @@ public sealed class InternalOperationTests
         Assert.Contains("Independent", failure.Message);
         Assert.Empty(ordering.Calls);
         await using var background = source.CreateScope(token);
-        var result = await background.Resolve<IContractOrderReports>().GetOrderBacklogAsync(token);
+        var result = await background.Resolve<IOrderingQueryApi>().GetOrderBacklogAsync(token);
         Assert.True(result.IsSuccess(), result.Message);
         Assert.Equal(2, result.Data!.DraftOrders);
         var call = Assert.Single(ordering.Calls);

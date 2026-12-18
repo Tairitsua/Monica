@@ -7,11 +7,10 @@ Monica's automatic UnitOfWork owns saving and commit for an operation. Register 
 An ordinary command needs no transaction attribute. Stage writes via `IRepository<TEntity>.Add` or `Remove`. UnitOfWork begins a relational transaction, drains same-scope domain events, flushes participants and commits on normal return.
 
 ```csharp
-[OperationGroup("orders")]
-public sealed class OperationOrder(IRepository<Order> orders)
+internal sealed class CommandHandlerCreateOrder(IRepository<Order> orders) : CommandHandler
 {
-    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "create")]
-    public Task<Result> CreateAsync(CreateOrder request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "orders/create")]
+    public Task<Result> CreateOrderAsync(CreateOrder request, CancellationToken cancellationToken)
     {
         orders.Add(new Order(request.Id));
         return Task.FromResult(Result.Success());
@@ -21,8 +20,8 @@ public sealed class OperationOrder(IRepository<Order> orders)
 
 | Entry point | Default transaction mode |
 | --- | --- |
-| `[QueryOperation]` | `None` |
-| `[CommandOperation]` | `Automatic` |
+| Query handler or `[QueryOperation]` resource method | `None` |
+| Command handler or `[CommandOperation]` resource method | `Automatic` |
 | EventBus handler / Seeder / Hosted-service work item | `Automatic` |
 | JobScheduler job / Hosted-service start-stop lifecycle | `None` |
 
@@ -100,7 +99,7 @@ var result = await inventoryApi
 
 ## Query contracts and failure propagation
 
-Declare intent on each method with `[QueryOperation]` or `[CommandOperation]`. Use the contract for shared methods and the implementation for HTTP-only methods. The HTTP verb and the DTO name do not select a transaction.
+Handler classes select intent. Each resource method declares `[QueryOperation]` or `[CommandOperation]`. Put transaction overrides on the implementation method. The HTTP verb and the DTO name do not select a transaction.
 
 Ordinary queries default to `None` (no root transaction); Shared queries join an active caller to read flushed, uncommitted data. A Query with an explicit consistency transaction or a manual root with `UnitOfWorkScopeOptions(IsReadOnly: true)` establishes an immutable **read-only root**; a Command cannot declare this feature. `IUnitOfWork.IsReadOnly` reports the root capability. Nested read-only participants inherit it, including writability inside a writable root. Nested writable `RunAsync` (including null options) and Shared commands cannot join a read-only root.
 

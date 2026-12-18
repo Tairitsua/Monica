@@ -26,9 +26,9 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 ## Compiled API dependency evidence
 
-The v3 application catalog records ownership for selective hosts. Rebuild producers, catalog and hosts together. An omitted role contributes remote contract calls. A receiver for `[InternalOperation]` requires [transport admission](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport).
+The v4 application catalog records the owning role of each method for selective hosts. Rebuild producers, catalog and hosts together. An omitted role can still be reached through remote-capable methods on its domain APIs. An internal receiver requires [transport admission](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport).
 
-Inspect `IApplicationModel.Operations` by operation ID. `Binding` identifies an implementation packaged in this host. `HttpBinding` identifies the single transport and is null for `LocalOnly`. A remote contract can have an HTTP binding without a local implementation. Its `ParameterSources` follow declaration order and exclude cancellation. Rebuild contract and role assemblies together when changing a method signature or route.
+Inspect `IApplicationModel.Operations` by operation ID. `Binding` identifies an implementation packaged in this host. Inspect `PublicHttpBinding` and `InternalRpcBinding` independently, or enumerate `HttpBindings`. A remote-only declaration may have an RPC plan without a local implementation. Local-only methods have no HTTP plan. Parameter sources follow declaration order and exclude cancellation. Rebuild contract and role assemblies together when changing a method signature or route.
 
 Statically resolved calls on `[ApplicationContract]` interfaces appear in `IApplicationManifest.Dependencies` and `IApplicationModel.Dependencies`. Unused injected clients, reflection, dynamic dispatch, events and external callers are excluded. These edges describe dependencies independently of delivery and traffic.
 

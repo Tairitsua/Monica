@@ -1,33 +1,34 @@
 # Application contract
 
-Declare the methods that another role or domain can call in `PublishedLanguages/Domain{Domain}/Contracts/IContract{Subject}.cs`. Mark the interface with `[ApplicationContract(domainId, roleId)]`. The role owns the implementation. The contract owns the input, result, operation identity, intent and exposure.
+Declare a typed method only for a caller in application code, including a same-role caller. In `Shared/Platform.Protocol/Domains/{Domain}/` keep at most one `I{Domain}CommandApi` and one `I{Domain}QueryApi`. Each method has one implementation in a role of that domain. Methods on one API may belong to different roles.
 
 ```csharp
 using Monica.ApplicationModel.Annotations;
+using Monica.Core.Execution;
 using Monica.Core.Results;
 using Platform.Protocol.Application;
 
-[ApplicationContract(AppDomains.Ordering, AppRoles.Ordering)]
-[BuildingBlockMetadata("Order summaries")]
-public interface IContractOrderSummaries
+namespace Platform.Protocol.Domains.Ordering;
+
+[ApplicationContract(AppDomains.Ordering, OperationIntent.Query)]
+public interface IOrderingQueryApi
 {
-    /// <summary>Returns the summary of one order.</summary>
-    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "api/v1/ordering/orders/{id}")]
-    Task<Result<OrderSummary>> GetAsync(long id, CancellationToken cancellationToken = default);
+    /// <summary>Reads the summary of one order.</summary>
+    Task<Result<OrderSummary>> GetOrderSummaryAsync(long id, CancellationToken cancellationToken = default);
 }
 
 public sealed record OrderSummary(long Id, string Number);
 ```
 
-| Callers | Choose |
-| --- | --- |
-| Typed application callers, including a remote host | `[InternalOperation]` adds a service-authenticated receiver |
-| Typed callers and public HTTP clients | One `[PublicHttp]` binding |
-| Typed callers in this process | `[LocalOnly]` requires a local implementation |
-| Public HTTP clients for a role-local feature | A method on an [operation group](operation.md) |
+Use `Task<Result>` or `Task<Result<T>>` and a trailing optional cancellation token. Avoid overloads and transport-specific parameters. Declare an operation-specific input or response alongside its API. Put shared projections in `Models/`.
 
-Use `[CommandOperation]` for writes and `[QueryOperation]` for reads. One exposure per method is required. Declare a separate simple parameter for each route key and put optional cancellation last. Choose one expanded DTO or individual simple parameters for query values. JSON operations accept at most one body input. Omit empty requests. Follow the [HTTP binding rules](../../../monica-infra-web/references/endpoints-and-execution.md#request-binding). Return `Task<Result>` or `Task<Result<T>>`. Keep input records and response DTOs focused on data. Do not expose HTTP files, streams or infrastructure services through a shared interface.
+| Callers | Contract | [Implementation](operation.md) |
+| --- | --- | --- |
+| Typed, eligible for remote calls | Ordinary API method | Generic handler |
+| Typed and public HTTP | Ordinary API method | Generic handler with `[PublicHttp]` |
+| In-process only | `[LocalOnly]` on the method | Generic handler with no HTTP route |
+| HTTP only | None | Non-generic handler or resource method with `[PublicHttp]` |
 
-The default operation ID uses the domain, interface and method names. Set `Id` on the intent attribute when you need to preserve an existing identity through a rename. Select `OperationPlacement.ActiveOwner` for a method requiring the role's active resources. Set business authorization on the declaration or implementation method. The operation pipeline uses the attributes from both.
+For a live role resource use `[Operation(Placement = OperationPlacement.ActiveOwner)]`. Default IDs use domain, intent and action without the Async suffix. Retain an already published ID with `[Operation(Id = "...")]` on the API method when renaming. Keep permissions, transactions and public routes on the implementation.
 
-Configure the [application model](../../../monica-infra-hosting/references/application-model.md) and register [invocation](../../../monica-infra-execution/references/invocation.md) in the host. Resolve the interface to call the generated scoped proxy. Use `WithTransaction(ApiTransaction.Independent)` on that client for an explicit independent invocation.
+Configure the [application model](../../../monica-infra-hosting/references/application-model.md) and register [invocation](../../../monica-infra-execution/references/invocation.md). Inject the scoped proxy. Use `WithTransaction(ApiTransaction.Independent)` only for a deliberate independent commit. See the [HTTP binding rules](../../../monica-infra-web/references/endpoints-and-execution.md#request-binding) for public clients.

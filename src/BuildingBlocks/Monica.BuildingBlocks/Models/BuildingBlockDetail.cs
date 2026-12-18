@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using Monica.ApplicationModel.Models;
 using Monica.Configuration.Models;
+using Monica.Core.Execution;
 
 namespace Monica.BuildingBlocks.Models;
 
@@ -8,6 +10,9 @@ namespace Monica.BuildingBlocks.Models;
 /// </summary>
 public sealed class BuildingBlockMethodSummary
 {
+    /// <summary>The operation published by the application model, when available.</summary>
+    public BuildingBlockOperationSummary? Operation { get; init; }
+
     /// <summary>Requirement links declared on this method.</summary>
     public IReadOnlyList<string> RequirementIds { get; init; } = [];
 
@@ -46,6 +51,16 @@ public sealed class BuildingBlockMethodSummary
     /// </summary>
     public bool IsAsync { get; init; }
 }
+
+/// <summary>The logical operation and its owning role, independent of other methods on the same API or resource.</summary>
+/// <param name="OperationId">Stable application operation identity.</param>
+/// <param name="RoleId">Role owning the implementation.</param>
+/// <param name="Intent">Business intent, independent of the HTTP verb.</param>
+/// <param name="Exposure">All published transports, or LocalOnly when no transport is allowed.</param>
+public sealed record BuildingBlockOperationSummary(
+    string OperationId, string RoleId,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] OperationIntent Intent,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] ApplicationOperationExposure Exposure);
 
 /// <summary>
 /// Describes how one building block consumes a configuration building block.

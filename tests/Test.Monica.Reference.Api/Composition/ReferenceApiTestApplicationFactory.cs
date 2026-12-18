@@ -123,7 +123,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
     {
         public ValueTask<int?> GetRejectionStatusAsync(HttpContext context, ApplicationOperationDefinition operation,
             OperationHttpBinding binding, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<int?>(operation.Exposure != ApplicationOperationExposure.Internal ||
+            ValueTask.FromResult<int?>(binding != operation.InternalRpcBinding ||
                 context.Request.Headers["X-Test-Peer"] == "orders" ? null : StatusCodes.Status403Forbidden);
     }
 

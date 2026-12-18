@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -17,6 +19,7 @@ using Microsoft.OpenApi;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
@@ -151,15 +154,73 @@ public sealed class ApplicationEndpointsTests
         Assert.Equal("team/2026/fall schedule", captured.GetProperty("data").GetString());
     }
 
-    [Fact]
-    public async Task Invoke_WhenActiveOwnerIsRemote_ShouldRoundTripGeneratedGetRouteAndQueryFields()
+    [Theory]
+    [InlineData("""{"region":"north"}""")]
+    [InlineData("""{"region":"north","input":null}""")]
+    [InlineData("""{"input":{},"region":null}""")]
+    [InlineData("""{"input":{},"Region":"north"}""")]
+    [InlineData("""["north",{}]""")]
+    public async Task InternalRpc_WhenNamedArgumentsAreMissingOrInvalid_ShouldRejectBeforeExecution(string body)
     {
-        await using var receiver = await new EndpointFactory().CreateAsync(cancellationToken: Token);
+        await using var host = await new EndpointFactory(admitPeer: true).CreateAsync(cancellationToken: Token);
+        using var client = Client(host);
+        using var response = await client.PostAsync("/_monica/internal/v1/Ordering.Query.QueryRemote?region=north",
+            new StringContent(body, Encoding.UTF8, "application/json"), Token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, host.Services.GetRequiredService<EndpointProbeState>().Operations);
+    }
+
+    [Fact]
+    public async Task Execution_WhenOneOperationUsesThreeTransports_ShouldKeepOneIdentityAndDistinctSpans()
+    {
+        const string operationId = "Ordering.Query.QueryRemote";
+        await using var host = await new EndpointFactory(admitPeer: true).CreateAsync(cancellationToken: Token);
+        await using var caller = await new EndpointFactory(active: false, peer: (TestServer)host.Services.GetRequiredService<IServer>())
+            .CreateAsync(cancellationToken: Token);
+        var spans = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == ApplicationExecutionPoints.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = span => { if (span.OperationName == operationId) spans.Enqueue(span); }
+        };
+        ActivitySource.AddActivityListener(listener);
+        await using var local = host.CreateScope(Token);
+        await using var remote = caller.CreateScope(Token);
+        using var client = Client(host);
+        Assert.True((await local.Resolve<IInvocationQueryApi>().QueryRemoteAsync("local", new(), Token)).IsSuccess());
+        using var response = await client.GetAsync("/endpoint-probe/remote/region", Token);
+        response.EnsureSuccessStatusCode();
+        Assert.True((await remote.Resolve<IInvocationQueryApi>().QueryRemoteAsync("rpc", new(), Token)).IsSuccess());
+
+        Assert.All(spans, span =>
+        {
+            Assert.Equal(operationId, span.GetTagItem("monica.operation.id"));
+            Assert.Equal(EndpointTransportProbeManifest.RoleId, span.GetTagItem("monica.role.id"));
+            Assert.Equal(ActivityStatusCode.Ok, span.Status);
+        });
+        var outbound = Assert.Single(spans, span => span.Kind == ActivityKind.Client);
+        Assert.Equal("local", outbound.GetTagItem("monica.target.app.id"));
+        var executions = spans.Where(span => span.Kind == ActivityKind.Internal)
+            .ToDictionary(span => Assert.IsType<string>(span.GetTagItem("monica.transport")));
+        Assert.Equal(3, executions.Count);
+        Assert.All(executions.Values, span => Assert.Equal("local", span.GetTagItem("monica.app.id")));
+        Assert.Equal(3, executions.Values.Select(span => Guid.Parse(Assert.IsType<string>(span.GetTagItem("monica.invocation.id"))))
+            .Distinct().Count());
+        Assert.Null(executions["local"].GetTagItem("monica.transport.binding.id"));
+        Assert.Equal(operationId + ".PublicHttp", executions["public_http"].GetTagItem("monica.transport.binding.id"));
+        Assert.Equal(operationId + ".InternalRpc", executions["internal_rpc"].GetTagItem("monica.transport.binding.id"));
+    }
+
+    [Fact]
+    public async Task Invoke_WhenActiveOwnerIsRemote_ShouldRoundTripNamedArgumentsIndependentlyOfPublicGet()
+    {
+        await using var receiver = await new EndpointFactory(admitPeer: true).CreateAsync(cancellationToken: Token);
         var receiverServer = (TestServer)receiver.Services.GetRequiredService<IServer>();
         await using var caller = await new EndpointFactory(active: false, peer: receiverServer)
             .CreateAsync(cancellationToken: Token);
         await using var scope = caller.CreateScope(Token);
-        var queries = scope.Resolve<IContractEndpointProbeQueries>();
+        var queries = scope.Resolve<IInvocationQueryApi>();
         var query = new EndpointRemoteQuery
         {
             Region = "query region",
@@ -344,7 +405,7 @@ public sealed class ApplicationEndpointsTests
         Assert.Contains(query.Parameters!, parameter => parameter.Name == "observedAt" && parameter.In == ParameterLocation.Query);
         Assert.Contains(query.Parameters!, parameter => parameter.Name == "tags" && parameter.In == ParameterLocation.Query);
         var model = host.Services.GetRequiredService<IApplicationModel>();
-        var queryBinding = model.Operations.Values.Single(operation => operation.MethodName == "QueryAsync").HttpBinding!;
+        var queryBinding = model.Operations.Values.Single(operation => operation.MethodName == "QueryAsync").PublicHttpBinding!;
         Assert.Equal(queryBinding.TransportBindingId, query.OperationId);
         Assert.Equal([OperationParameterSource.Route, OperationParameterSource.QueryObject], queryBinding.ParameterSources);
 
@@ -409,7 +470,7 @@ public sealed class ApplicationEndpointsTests
     }
 
     private sealed class EndpointFactory(bool active = true, bool interruptForm = false, bool observeForm = false,
-        bool resolveInheritDoc = true, TestServer? peer = null)
+        bool resolveInheritDoc = true, TestServer? peer = null, bool admitPeer = false)
         : MonicaTestApplicationFactory<ApplicationEndpointsTests>
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
@@ -464,7 +525,7 @@ public sealed class ApplicationEndpointsTests
                     policy.RequireAssertion(authorization => authorization.Resource is not HttpContext and not null &&
                         state.AuthorizeOnce())));
             services.AddScoped<EndpointProbeScope>();
-            if (interruptForm)
+            if (interruptForm || admitPeer)
                 services.AddScoped<IApplicationOperationAdmissionPolicy, RejectFormPolicy>();
         }
     }

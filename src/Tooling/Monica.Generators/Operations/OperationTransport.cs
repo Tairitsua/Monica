@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
@@ -9,7 +8,6 @@ namespace Monica.Generators.Operations;
 /// <summary>Validates the public route subset once and assigns a source to each non-cancellation argument.</summary>
 internal sealed class OperationTransport
 {
-    // Whole segments only. Inline constraints belong to ASP.NET Core, never to the outgoing path.
     private static readonly Regex Slot = new(
         @"^\{(?<stars>\*{0,2})(?<name>[\p{L}_][\w]*)(?::[\w-]+(?:\([^{}?/:=]*\))?)*(?:(?<optional>\?)|=(?<default>[^{}?/#]+))?\}$",
         RegexOptions.CultureInvariant);
@@ -18,18 +16,14 @@ internal sealed class OperationTransport
     internal string Path { get; }
     internal string Binding { get; }
     internal string[] Sources { get; }
-    internal List<(string Text, int? Index, bool Optional, string? Default, bool KeepSlashes)> Segments { get; } = [];
-
-    internal OperationTransport(OperationModel operation, AttributeData? http)
+    internal OperationTransport(OperationModel operation, AttributeData http)
     {
-        Verb = http is null ? "POST" : http.Argument(0)?.ToUpperInvariant()
-            ?? throw operation.Invalid("Unknown HTTP verb.");
-        var prefix = operation.Contract ? "" : operation.Method.ContainingType.Attr("OperationGroup").Argument(0) ?? "";
-        Path = http is null ? "_monica/internal/v1/" + operation.Id
-            : (prefix.Trim('/') + "/" + (http.Argument(1) ?? "").Trim('/')).Trim('/');
-        if (http is not null && (Path.StartsWith("_monica/", StringComparison.OrdinalIgnoreCase)
-            || Path.Contains("..") || Path.Contains("://") || Path.Contains("//") || Path.Contains("\\")))
-            throw operation.Invalid("Use a relative application route outside the reserved prefix.");
+        Verb = http.Argument(0)?.ToUpperInvariant() ?? throw operation.Invalid("Unknown HTTP verb.");
+        Path = http.Argument(1) ?? "";
+        if (string.IsNullOrWhiteSpace(Path) || Path != Path.Trim() || Path.StartsWith("/", StringComparison.Ordinal) ||
+            Path.StartsWith("_monica/", StringComparison.OrdinalIgnoreCase) || Path.Contains("..") ||
+            Path.Contains("://") || Path.Contains("//") || Path.Contains("\\"))
+            throw operation.Invalid("Use one complete relative application route outside the reserved prefix.");
         Binding = http.Named("Binding") switch
         {
             null or 0 => Verb is "GET" or "DELETE" ? "Query" : "Body",
@@ -63,18 +57,18 @@ internal sealed class OperationTransport
         Sources[input.Ordinal] = Binding == "Query" ? "QueryObject" : Binding;
     }
 
+    // Route parameter names and catch-all escaping do not distinguish incoming templates.
+    internal static string RouteKey(string verb, string path) =>
+        verb + " " + Regex.Replace(path.TrimEnd('/'), @"\{(\*{0,2})[\p{L}_]\w*", m => m.Groups[1].Length == 0 ? "{" : "{*");
+
     private void ParseRoute(OperationModel operation)
     {
-        if (Path.Length == 0) return;
         var parts = Path.Split('/');
         for (var i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
             if (part.IndexOfAny(['{', '}', '?', '#']) < 0)
-            {
-                Segments.Add((part, null, false, null, false));
                 continue;
-            }
             var match = Slot.Match(part);
             if (!match.Success)
                 throw operation.Invalid($"Unsupported route segment '{part}'. Use a literal or one complete placeholder.");
@@ -90,7 +84,6 @@ internal sealed class OperationTransport
                 stars > 0 && (optional || fallback is not null || parameter.Type.SpecialType != SpecialType.System_String))
                 throw operation.Invalid($"Use a final optional segment or a final string catch-all for '{name}'.");
             Sources[parameter.Ordinal] = "Route";
-            Segments.Add((part, parameter.Ordinal, optional || stars > 0, fallback, stars == 2));
         }
     }
 }

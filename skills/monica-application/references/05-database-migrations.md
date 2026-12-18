@@ -11,7 +11,7 @@ An illustrative new-project layout is:
 ```text
 src/
   Domains/
-    Ordering/Domains.Ordering/Repository/
+    Ordering/Domains.Ordering/Persistence/
       OrdersDbContext.cs
       OrdersHistoryDbContext.cs
   Migrations/

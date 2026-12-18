@@ -1,13 +1,13 @@
 # Publish and diagnose HTTP endpoints
 
-Register `monica.AddApplicationEndpoints()` to publish operations from the application model. `AddWebApi()` includes this module. Declare transport on a method using `[PublicHttp]`, `[InternalOperation]`, or `[LocalOnly]`. Cross-role callers share an `[ApplicationContract]` interface. A role's `[OperationGroup]` also supports HTTP methods owned by that role. See [invocation](../../monica-infra-execution/references/invocation.md) for caller registration and placement.
+Register `monica.AddApplicationEndpoints()` to publish operations from the application model. `AddWebApi()` includes this module. Declare `[PublicHttp]` with the complete public route on the implementation method. Commands and queries use one public action per handler. A resource groups simple HTTP actions for one subject. See [invocation](../../monica-infra-execution/references/invocation.md) for caller registration and placement.
 
 ```csharp
-[OperationGroup("orders", Tags = ["Orders"])]
-internal sealed class OperationOrders(IRepositoryOrder repository)
+[Tags("Orders")]
+internal sealed class ResourceOrder(IRepositoryOrder repository) : ResourceService
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "{id}")]
+    [PublicHttp(ApiHttpMethod.Get, "orders/{id}")]
     public async Task<Result<OrderSummary>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var order = await repository.FindAsync(id, cancellationToken);
@@ -20,7 +20,7 @@ internal sealed class OperationOrders(IRepositoryOrder repository)
 
 ## Request binding
 
-Contract and group methods have one exposure and at most one HTTP route. Only group-owned methods inherit the prefix. The generator determines argument sources for clients, endpoints, OpenAPI and manifests.
+The generator derives a public binding from implementation parameters. A typed handler may also have an independent internal RPC binding. RPC uses the API's named arguments and ignores the public route, verb and query layout.
 
 | Source | Rule |
 | --- | --- |
@@ -39,7 +39,7 @@ Constraint misses return 404. Invalid bound values produce a 400 envelope before
 
 `UseMonica()` runs application transport admission immediately after routing and before normal post-routing middleware, including Antiforgery. An inactive role responds with 404. A locally active role in quarantine responds with a 503 envelope for admitted requests and records a [quarantined HTTP request](../../monica-infra-observability/references/opentelemetry-metrics.md#application-role-isolation). Quarantine affects new admissions and allows active executions to finish.
 
-`[InternalOperation]` maps under `/_monica/internal/v1/{operationId}` and stays out of public OpenAPI. Register one scoped `Monica.WebApi.ApplicationEndpoints.IApplicationOperationAdmissionPolicy` for transport authentication or host policy. Its `GetRejectionStatusAsync` receives the HTTP context, logical operation, selected binding and cancellation token. Return null to admit or a 4xx/5xx status to refuse. Inspect headers and connection metadata at this boundary. Missing policy returns 403 for internal calls. Service admission and caller authorization are independent. When a host policy transfers a verified transport decision into execution, implement `EnterExecutionScope(invocationId)` to bind that decision to the admitted invocation's lifetime.
+A typed API method generates a POST receiver under `/_monica/internal/v1/{operationId}` and stays out of public OpenAPI unless the method is local-only, in which case no receiver is mapped. Register one scoped `Monica.WebApi.ApplicationEndpoints.IApplicationOperationAdmissionPolicy` for transport authentication or host policy. Its `GetRejectionStatusAsync` receives the HTTP context, logical operation, selected binding and cancellation token. Return null to admit or a 4xx/5xx status to refuse. Inspect headers and connection metadata at this boundary. Compare `binding == operation.InternalRpcBinding` to check the selected route on dual bindings. Reject internal calls without verified service identity and operation audience. Missing policy returns 403 for internal calls. Service admission and caller authorization are independent. When a host policy transfers a verified transport decision into execution, implement `EnterExecutionScope(invocationId)` to bind that decision to the admitted invocation's lifetime.
 
 Application endpoints carry `ApplicationOperationEndpointMetadata`. Optional framework endpoints use `WithMonicaEndpoint()` and follow the framework port policy. See [API visibility](api-documentation-and-visibility.md).
 

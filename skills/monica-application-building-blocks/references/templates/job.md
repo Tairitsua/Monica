@@ -6,7 +6,7 @@ Give work a job when it needs its own scheduled or triggered execution, history 
 
 ## Placement and naming
 
-Put `Worker{Purpose}` or `Job{Purpose}` in the owning role's `BackgroundWorkers/` or adopted `Jobs/` folder. `$ApplicationNamespace$` is the role namespace. Keep argument types small and serializable, with no scoped services or tracked entities. Resolve [metadata placeholders](../model/metadata-and-requirements.md) on the concrete jobs.
+Put `Worker{Purpose}` or `Job{Purpose}` in the owning role's `Jobs/` folder. `$ApplicationNamespace$` is the role namespace. Keep argument types small and serializable, with no scoped services or tracked entities. Resolve [metadata placeholders](../model/metadata-and-requirements.md) on the concrete jobs.
 
 ## Minimal implementation
 
@@ -19,7 +19,7 @@ using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Annotations;
 using Monica.ApplicationModel.Annotations;
 
-namespace $ApplicationNamespace$.BackgroundWorkers;
+namespace $ApplicationNamespace$.Jobs;
 
 [JobConfig(CronSchedule = "0 */5 * * * *", RetryCount = 3)]
 [BuildingBlockMetadata(
@@ -43,7 +43,7 @@ public sealed class WorkerRefreshOrderSnapshot(DomainRefreshOrderSnapshot domain
 using Monica.JobScheduler.Abstractions;
 using Monica.ApplicationModel.Annotations;
 
-namespace $ApplicationNamespace$.BackgroundWorkers;
+namespace $ApplicationNamespace$.Jobs;
 
 public sealed class RefreshOrderSnapshotArgs
 {

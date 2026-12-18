@@ -14,6 +14,7 @@
     <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
     <ProjectReference Include="../Fixtures/ResourceQuery.Role/ResourceQuery.Role.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../src/Observability/Monica.ChainTracing/Monica.ChainTracing.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <Using Include="Monica.Testing.Persistence" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />

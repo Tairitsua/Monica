@@ -11,13 +11,12 @@ namespace Test.Monica.ApplicationModel;
 public sealed record ExternalQuery;
 public sealed record ExternalRequiredQuery;
 
-[ApplicationContract("Vision", "vision.ocr")]
-public interface IContractExternal
+[ApplicationContract("Vision", OperationIntent.Query)]
+public interface IVisionQueryApi
 {
-    [QueryOperation, InternalOperation]
     Task<Result<string>> ReadAsync(ExternalQuery request, CancellationToken cancellationToken = default);
 
-    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
     Task<Result<string>> RequiredAsync(ExternalRequiredQuery request, CancellationToken cancellationToken = default);
 }
 
@@ -29,7 +28,9 @@ public class SelectiveManifest : IApplicationManifest
         [.. _local.Domains, new("Vision", "ApplicationModel.UnavailableDomain")];
     public IReadOnlyList<ApplicationRoleDefinition> Roles =>
         [.. _local.Roles, new("vision.ocr", "Vision", "ApplicationModel.UnavailableRole")];
-    public IReadOnlyList<ApplicationOperationDefinition> Operations => OperationCatalog.FromAssemblies([typeof(Worker).Assembly, typeof(ApiQuery).Assembly]).Operations;
+    public IReadOnlyList<ApplicationOperationDefinition> Operations => OperationCatalog.FromAssemblies(
+        [typeof(Worker).Assembly, typeof(ApiQuery).Assembly],
+        new Dictionary<string, string> { ["Vision.Query.Read"] = "vision.ocr", ["Vision.Query.Required"] = "vision.ocr" }).Operations;
     public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => OperationCatalog.FromAssemblies([typeof(ApiQuery).Assembly, typeof(Worker).Assembly]).ApiClients;
 }
 

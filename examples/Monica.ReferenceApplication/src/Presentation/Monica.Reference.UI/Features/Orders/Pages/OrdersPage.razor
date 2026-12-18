@@ -3,10 +3,10 @@
 @using Monica.Core.Results
 @using Monica.Reference.UI.Features.Orders.Components
 @using Monica.Reference.UI.Features.Orders.Models
-@using Platform.Protocol.PublishedLanguages.DomainOrdering.Models
-@using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts
-@inject IContractOrder Commands
-@inject IContractOrderReports Reports
+@using Platform.Protocol.Domains.Ordering.Models
+@using Platform.Protocol.Domains.Ordering
+@inject IOrderingCommandApi Commands
+@inject IOrderingQueryApi Queries
 @inject IStringLocalizer<OrderingUIResource> L
 @implements IAsyncDisposable
 
@@ -109,8 +109,8 @@ else
 
     private async Task LoadAsync()
     {
-        var orders = await Commands.GetOrdersAsync(_lifetime.Token);
-        var summary = await Reports.GetOrderSummaryAsync(_lifetime.Token);
+        var orders = await Queries.GetOrdersAsync(_lifetime.Token);
+        var summary = await Queries.GetOrderSummaryAsync(_lifetime.Token);
         if (_retired) return;
         _orders = orders.IsSuccess() ? orders.Data ?? [] : [];
         if (!orders.IsSuccess()) Present(orders.WithoutData());

@@ -6,7 +6,7 @@ Define a `DomainEvent` when another building block needs a stable business fact 
 
 ## Placement and naming
 
-Derive application events from `Monica.EventBus.Events.DomainEvent` and use `Event{Fact}`. Put the contract in `PublishedLanguages/Domain{Domain}/Events/`; `$ContractNamespace$` is the published language, for example `Platform.Protocol.PublishedLanguages.DomainOrdering`. Put generic synchronization envelopes in the shared system language and business facts in their owning domain.
+Derive application events from `Monica.EventBus.Events.DomainEvent` and use `Event{Fact}`. Put the contract in `Domains/{Domain}/Events/`; `$ContractNamespace$` is the published language, for example `Platform.Protocol.Domains.Ordering`. Put generic synchronization envelopes in the shared system language and business facts in their owning domain.
 
 Use an unversioned CLR name initially. Add a suffix for an incompatible contract revision, not for relocation or a different delivery policy. Include both contract and [consumer](event-handler.md) assemblies in discovery. An open generic definition is not itself discovered; closed payloads used by discovered handlers can appear separately when the definition is in scope.
 

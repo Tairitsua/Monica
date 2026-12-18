@@ -4,6 +4,12 @@ namespace Monica.BuildingBlocks.CodeAnalysis.Services;
 
 internal static class BuildingBlockSymbolFacts
 {
+    internal static IEnumerable<string?> ReadRequirementIds(this ISymbol symbol) =>
+        symbol.GetAttributes()
+            .Where(attribute => attribute.AttributeClass?.GetMetadataName() ==
+                "Monica.ApplicationModel.Annotations.BuildingBlockRequirementAttribute")
+            .Select(attribute => attribute.ReadString(0));
+
     internal static string GetMetadataName(this INamedTypeSymbol symbol)
     {
         var typeName = symbol.MetadataName;

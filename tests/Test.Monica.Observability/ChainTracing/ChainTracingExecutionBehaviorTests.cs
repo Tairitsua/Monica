@@ -118,7 +118,7 @@ public sealed class ChainTracingExecutionBehaviorTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenResultHasRemoteMetadata_ShouldMergeRemoteTraceBeforeCompletion()
+    public async Task ExecuteAsync_WhenForwardingARemoteResult_ShouldNotMergeTheCallTwice()
     {
         var tracing = new TrackingChainTracing();
         var behavior = new ChainTracingExecutionBehavior<string, Result<string>>(tracing);
@@ -130,8 +130,8 @@ public sealed class ChainTracingExecutionBehaviorTests
             () => Task.FromResult(expected));
 
         result.Should().BeSameAs(expected);
-        tracing.MergedResponse.Should().BeSameAs(expected);
-        tracing.CallOrder.Should().Equal("begin", "merge", "end");
+        tracing.MergedResponse.Should().BeNull();
+        tracing.CallOrder.Should().Equal("begin", "end");
     }
 
     private static ExecutionContext<string> CreateContext<TComponent, TResult>()

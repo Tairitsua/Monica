@@ -34,8 +34,8 @@ src/Tests/
     Repositories/
   Test.Roles.User/
     Test.Roles.User.csproj
-    HandlersCommand/
-    HandlersQuery/
+    Commands/
+    Queries/
     Factories/
     TestDoubles/
   Test.Roles.User.Realtime/

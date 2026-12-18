@@ -1,3 +1,4 @@
+using Monica.ApplicationModel.Annotations;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
 using Monica.BuildingBlocks.Services.Support;
@@ -10,14 +11,17 @@ public sealed class ApplicationContractBuildingBlock : BuildingBlock
     private ApplicationContractBuildingBlock(BusinessTypeShape shape, BuildingBlockCatalog catalog)
         : base(shape, BuildingBlockKind.ApplicationContract, catalog) { }
 
-    protected override bool ShouldAnalyzeConstructorDependencies => false;
-    protected override BuildingBlockNamingRule DefaultConventionOption() => new() { Prefix = "IContract" };
+    protected override BuildingBlockNamingRule DefaultConventionOption() => new()
+    {
+        Prefix = "I",
+        Suffix = $"{Shape.GetAttribute<ApplicationContractAttribute>()!.Intent}Api"
+    };
 
     internal static BuildingBlock Create(BusinessTypeShape shape, BuildingBlockCatalog catalog)
     {
         var unit = new ApplicationContractBuildingBlock(shape, catalog);
         unit.CheckMode();
-        unit.InitializeMethods();
+        unit.Methods = catalog.Documentation.GetApplicationMethods(shape.Type);
         return unit;
     }
 }

@@ -8,8 +8,10 @@ Runtime and source catalogs assign one primary kind to each eligible type. These
 
 | Kind | Recognized contract | Responsibility |
 | --- | --- | --- |
-| `ApplicationContract` | Interface marked with `[ApplicationContract]` | Declare callable operations and their owner |
-| `Operation` | A role class implementing an application contract or marked with `[OperationGroup]` | Implement one or more operation methods |
+| `ApplicationContract` | Interface marked with `[ApplicationContract]` | Declare typed methods of one domain and intent |
+| `CommandHandler` | Derives from `CommandHandler` or `CommandHandler<TApi>` | Implement one action with business effects |
+| `QueryHandler` | Derives from `QueryHandler` or `QueryHandler<TApi>` | Implement one read |
+| `ResourceService` | Derives from `ResourceService` | Publish simple HTTP methods for one resource |
 | `Entity` | `IEntity`, normally through `Entity<TKey>` | Protect identity, state and transitions |
 | `DomainService` | `DomainService` | Coordinate a domain rule across objects |
 | `Repository` | Repository contract plus the exact `I{ImplementationClassName}` interface | Load tracked state, stage changes and project reads |

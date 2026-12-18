@@ -7,7 +7,7 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 | Question | Where to look |
 | --- | --- |
 | Which units lack context or need attention? | `/building-blocks` shows catalog coverage. An empty catalog has no coverage percentage. |
-| Which contract or operation group was discovered? | `/building-blocks/catalog` opens the type by full CLR identity and shows its methods. |
+| Which domain API, handler or resource was discovered? | `/building-blocks/catalog` opens the type by full CLR identity and shows its methods. |
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
 | What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
 
@@ -19,7 +19,7 @@ Apply `DescriptionAttribute` for invariant text, or `EnumMemberDescriptionAttrib
 
 ## Interpret discovery and naming
 
-Runtime and source catalogs identify `ApplicationContract` interfaces and `Operation` implementations. Shared input and output records describe data. The compiled application model records operation identity, role, exposure, and transport bindings by method. Enable `ModuleBuildingBlocksOption.Naming.Enabled` to collect naming diagnostics in the configured discovery scope.
+Runtime and source catalogs identify `ApplicationContract` interfaces, `CommandHandler`, `QueryHandler` and `ResourceService` implementations. Shared input and output records describe data. The compiled application model records operation identity, role, exposure, and transport bindings by method. Enable `ModuleBuildingBlocksOption.Naming.Enabled` to collect naming diagnostics in the configured discovery scope.
 
 Check assembly inventory when a contract or implementation is missing. Add method-level requirement attributes for requirements specific to a single operation. Use type metadata to describe the contract or implementation group. See `$monica-application-building-blocks` → `references/model/metadata-and-requirements.md`.
 
@@ -31,7 +31,7 @@ Batch event handlers appear as distributed event handlers associated with the ev
 
 Refresh reads the startup catalog and current instance's role health. It does not rescan assemblies. Failed refreshes retain the last successful snapshot with its capture time. With a compiled application model, the graph can show declared domains, roles and local placement. On an instance where a role is inactive, the peer's health is unknown. Without the model, the catalog can still show host and shared assemblies and static relationships.
 
-For a modeled contract or implementation, `BuildingBlockSummary.Exposure` is populated when its methods share one exposure. The application model keeps `LocalOnly`, `Internal` and `PublicHttp` per operation method. Inspect `HttpBinding` for the operation's resolved route and parameter sources. Local-only operations have no HTTP binding.
+For a modeled contract or implementation, `BuildingBlockSummary.Exposure` is populated when its methods share one exposure. Inspect each method for role, intent, operation ID and exposure. `Internal` and `PublicHttp` flags can coexist. Check the selected `InternalRpcBinding` or `PublicHttpBinding` for the route and parameter sources. Local-only methods have no HTTP binding.
 
 Routing badges reflect compiled contract dependencies, role placement and local implementation availability. Use HTTP and execution telemetry to inspect an observed call, including product authority overrides. Include the contract assembly to retain evidence for operations implemented by a peer.
 

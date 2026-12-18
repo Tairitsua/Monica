@@ -53,7 +53,7 @@
                         (name == "ApplicationDomainAttribute" || name == "ApplicationRoleAttribute")) owned = true;
                     if (space != "System.Reflection" || name != "AssemblyMetadataAttribute") continue;
                     var value = reader.GetBlobReader(attribute.Value);
-                    if (value.ReadUInt16() != 1 || value.ReadSerializedString() != "Monica.ApplicationModel.Export.v3") continue;
+                    if (value.ReadUInt16() != 1 || value.ReadSerializedString() != "Monica.ApplicationModel.Export.v4") continue;
                     if (export != null)
                     {
                         Log.LogError("Assembly '{0}' contains multiple Monica application metadata exports.", path);

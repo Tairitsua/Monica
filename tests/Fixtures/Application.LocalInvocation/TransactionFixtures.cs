@@ -1,3 +1,4 @@
+using Monica.ApplicationModel.Annotations;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Identity;
 using System.Security.Claims;
@@ -24,15 +25,15 @@ using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
 using Monica.Testing.Persistence;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 
 namespace Test.Monica.Application;
 
-internal class TransactionFactory(bool sharedConnection = true, bool application = true) : MonicaTestApplicationFactory<OperationCoordinate>
+internal class TransactionFactory(bool sharedConnection = true, bool application = true) : MonicaTestApplicationFactory<CommandHandlerCoordinate>
 {
     protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies =>
-        [typeof(OperationStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
+        [typeof(CommandHandlerStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
@@ -97,20 +98,21 @@ public sealed class TransactionLedger
     public CancellationTokenSource? ChildCancellation { get; set; }
 }
 
-public sealed class OperationCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
-    IContractTransactionChild commands, IContractTransactionScope queries) : IContractCoordinate
+public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
+    IOrderingCommandApi commands, IOrderingQueryApi queries) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
-    public async Task<Result<TransactionReceipt>> Coordinate(CommandCoordinate request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Coordinate")]
+    public async Task<Result<TransactionReceipt>> CoordinateAsync(CommandCoordinate request, CancellationToken cancellationToken)
     {
         ledger.ParentScope = scope.Id;
         db.Entries.Add(new OperationEntry { Name = "parent" });
         var view = commands.WithTransaction(request.Independent ? ApiTransaction.Independent : ApiTransaction.Shared);
-        var child = await view.TransactionChild(new(request.FailChild), cancellationToken);
-        ledger.ParentRestored = (await queries.TransactionScope(new(), cancellationToken)).Data == scope.Id;
+        var child = await view.TransactionChildAsync(new(request.FailChild), cancellationToken);
+        ledger.ParentRestored = (await queries.TransactionScopeAsync(new(), cancellationToken)).Data == scope.Id;
         if (request.CallOriginalAfterView)
         {
-            try { await commands.TransactionChild(new(), cancellationToken); }
+            try { await commands.TransactionChildAsync(new(), cancellationToken); }
             catch (NotSupportedException) { ledger.OriginalRejected = true; }
         }
         if (request.FailParent) throw new InvalidOperationException("Parent failed after its child.");
@@ -120,17 +122,18 @@ public sealed class OperationCoordinate(TransactionPrimaryContext db, Transactio
     }
 }
 
-public sealed class OperationTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
-    TransactionLedger ledger, IContractTransactionScope queries, ICallerPrincipalResolver principal) : IContractTransactionChild
+public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
+    TransactionLedger ledger, IOrderingQueryApi queries, ICallerPrincipalResolver principal) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionSecondaryContext)])]
-    public async Task<Result<TransactionReceipt>> TransactionChild(CommandTransactionChild request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Child")]
+    public async Task<Result<TransactionReceipt>> TransactionChildAsync(CommandTransactionChild request, CancellationToken cancellationToken)
     {
         ledger.ChildCalls++;
         ledger.ChildExecutions.Add((scope, cancellationToken));
         ledger.ChildScope = scope.Id;
         ledger.ChildUser = principal.Principal.Identity?.Name;
-        ledger.GrandchildScope = (await queries.TransactionScope(new(), cancellationToken)).Data;
+        ledger.GrandchildScope = (await queries.TransactionScopeAsync(new(), cancellationToken)).Data;
         db.Entries.Add(new OperationEntry { Name = "child" });
         await db.SaveChangesAsync(cancellationToken);
         if (request.Fail) return Result.Failure<TransactionReceipt>("Child failed after flushing.");
@@ -138,9 +141,10 @@ public sealed class OperationTransactionChild(TransactionSecondaryContext db, Tr
     }
 }
 
-public sealed class OperationTransactionScope(TransactionScope scope, TransactionLedger ledger) : IContractTransactionScope
+public sealed class QueryHandlerTransactionScope(TransactionScope scope, TransactionLedger ledger) : QueryHandler<IOrderingQueryApi>
 {
-    public async Task<Result<Guid>> TransactionScope(QueryTransactionScope request, CancellationToken cancellationToken)
+    [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Scope")]
+    public async Task<Result<Guid>> TransactionScopeAsync(QueryTransactionScope request, CancellationToken cancellationToken)
     {
         if (request.Cancel)
         {
@@ -158,14 +162,14 @@ public sealed record ForeignTransactionNotice;
 public sealed record TransactionCompleted;
 
 [Inbox("transaction.receiver")]
-public sealed class TransactionNoticeHandler(IContractTransactionChild commands, IDistributedEventBus bus, TransactionScope scope, TransactionLedger ledger)
+public sealed class TransactionNoticeHandler(IOrderingCommandApi commands, IDistributedEventBus bus, TransactionScope scope, TransactionLedger ledger)
     : IDistributedEventHandler<ForeignTransactionNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
     public async Task HandleEventAsync(ForeignTransactionNotice eventData, CancellationToken cancellationToken)
     {
         ledger.EventScope = scope.Id;
-        var child = await commands.TransactionChild(new(), cancellationToken);
+        var child = await commands.TransactionChildAsync(new(), cancellationToken);
         if (child.Status != ResultStatus.Ok) throw new InvalidOperationException("Child failed.");
         await bus.PublishAsync(new TransactionCompleted(), cancellationToken: cancellationToken);
         if (ledger.FailEvent) throw new InvalidOperationException("Receive failed after staging effects.");

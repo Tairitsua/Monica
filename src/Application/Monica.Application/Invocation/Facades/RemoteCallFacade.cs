@@ -4,6 +4,8 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core;
+using Monica.Core.Execution;
+using Monica.Core.Execution.Http;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
@@ -24,7 +26,8 @@ internal sealed class RemoteCallFacade(
     IMonicaApplicationOptions applicationOptions,
     TimeProvider timeProvider,
     InvocationMetrics metrics,
-    ILogger<RemoteCallFacade> logger) : IRemoteCallClient
+    ILogger<RemoteCallFacade> logger,
+    IRemoteCallTracing? tracing = null) : IRemoteCallClient
 {
     public async Task<TResponse> InvokeAsync<TResponse>(HttpClient client,
         Func<CancellationToken, ValueTask<HttpRequestMessage>> createRequest,
@@ -36,17 +39,22 @@ internal sealed class RemoteCallFacade(
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // ActivitySource.StartActivity can return null without listeners. This activity always owns a trace.
-        using var activity = new Activity("Monica.RemoteCall").SetIdFormat(ActivityIdFormat.W3C).Start();
-        activity.SetTag("rpc.system", context.Transport);
-        activity.SetTag("rpc.service", context.Service.Name);
-        activity.SetTag("rpc.method", context.Operation);
+        // An uninstrumented root still needs a W3C ID for the outgoing request and local errors.
+        using var activity = ApplicationExecutionPoints.StartActivity(context.Operation, ActivityKind.Client)
+            ?? (Activity.Current is null ? new Activity("Monica.RemoteCall").SetIdFormat(ActivityIdFormat.W3C).Start() : null);
+        activity?.SetTag("rpc.system", context.Transport);
+        activity?.SetTag("rpc.service", context.Service.Name);
+        activity?.SetTag("rpc.method", context.Operation);
+        activity?.SetTag("monica.role.id", context.RoleId);
+        activity?.SetTag("monica.target.app.id", context.Service.AppId);
+        activity?.SetTag("monica.transport", context.RoleId is null ? context.Transport : "internal_rpc");
         var traceId = ResultTraceId.Capture();
         var started = timeProvider.GetTimestamp();
         using var deadline = new CancellationTokenSource(options.Value.CallTimeout, timeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         var stage = "request";
         var outcome = "exception";
+        var trace = tracing?.Begin(context.Operation, context.Service.Name);
         try
         {
             using var request = await createRequest(linked.Token);
@@ -63,13 +71,16 @@ internal sealed class RemoteCallFacade(
             // flowing; every other host still strips them at this boundary.
             result.PrepareForPresentation(serializer.SerializerOptions, messages, traceId, context.Service.Name,
                 context.Operation, exposeReservedDiagnostics: applicationOptions.DebugMode);
-            activity.SetStatus(result.IsSuccess() ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
+            activity?.SetStatus(result.IsSuccess() ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
             outcome = result.IsSuccess() ? "success" : "business_failure";
+            trace?.Complete(result);
             return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             outcome = "canceled";
+            activity?.SetStatus(ActivityStatusCode.Error);
+            trace?.Fail(outcome);
             throw;
         }
         catch (OperationCanceledException exception) when (deadline.IsCancellationRequested ||
@@ -87,6 +98,13 @@ internal sealed class RemoteCallFacade(
             return Failure<TResponse>(new RemoteCallFailure(ResultStatus.ServiceUnavailable,
                 ResultErrorCodes.DependencyUnavailable, stage, exception.StatusCode), exception);
         }
+        catch (Exception exception)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error);
+            activity?.SetTag("error.type", exception.GetType().FullName);
+            trace?.Fail(outcome, exception);
+            throw;
+        }
         finally
         {
             metrics.Record(timeProvider.GetElapsedTime(started).TotalSeconds, context.Transport, outcome);
@@ -95,10 +113,17 @@ internal sealed class RemoteCallFacade(
         TEnvelope Failure<TEnvelope>(RemoteCallFailure failure, Exception? exception)
             where TEnvelope : class, IRemoteResultEnvelope<TEnvelope>
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                outcome = "canceled";
+                activity?.SetStatus(ActivityStatusCode.Error);
+                trace?.Fail(outcome);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            trace?.Fail(failure.Code);
             outcome = failure.Code == ResultErrorCodes.DependencyTimeout ? "timeout" : "boundary_failure";
-            activity.SetStatus(ActivityStatusCode.Error);
-            activity.SetTag("error.type", failure.Code);
+            activity?.SetStatus(ActivityStatusCode.Error);
+            activity?.SetTag("error.type", failure.Code);
             var error = new ResultError(failure.Code, traceId, context.Service.Name, context.Operation);
             logger.LogWarning(
                 "Remote call failed: {ErrorCode}; service {Service}; operation {Operation}; route {RouteTemplate}; stage {Stage}; transport {Transport}; HTTP {UpstreamStatus}; RetryAfter {RetryAfter}; duration {DurationMs} ms; exception {ExceptionType}; trace {TraceId}",
