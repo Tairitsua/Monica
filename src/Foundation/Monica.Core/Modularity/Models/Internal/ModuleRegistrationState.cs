@@ -126,7 +126,7 @@ internal sealed class ModuleRegistrationState
         ArgumentNullException.ThrowIfNull(configure);
         EnsureNotFinalized();
         _optionContributions.Add(new OwnedOptionContribution(
-            configuredBy, registrationOwner, _optionContributions.Count, option => configure((TOptions)option)));
+            configuredBy, registrationOwner, option => configure((TOptions)option)));
     }
 
     internal void AddProfileContribution<TOptions>(string name, Type? configuredBy, Action<TOptions> configure, Type? registrationOwner)
@@ -140,7 +140,7 @@ internal sealed class ModuleRegistrationState
         }
 
         contributions.Add(new OwnedOptionContribution(
-            configuredBy, registrationOwner, contributions.Count, option => configure((TOptions)option)));
+            configuredBy, registrationOwner, option => configure((TOptions)option)));
     }
 
     internal TOptions GetProfile<TOptions>(string name)
@@ -156,25 +156,6 @@ internal sealed class ModuleRegistrationState
             ? (TOptions)profile
             : throw new KeyNotFoundException(
                 $"Named option profile '{name}' was not declared for {ModuleType.Name}.");
-    }
-
-    internal object GetOptionOrDefault(string? profileName)
-    {
-        if (!IsFinalized)
-        {
-            throw new InvalidOperationException(
-                $"Module {ModuleType.Name} options have not been finalized.");
-        }
-
-        if (profileName is null)
-        {
-            return ModuleOption;
-        }
-
-        return _profiles.TryGetValue(profileName, out var profile)
-            ? profile
-            : throw new KeyNotFoundException(
-                $"Named option profile '{profileName}' was not declared for {ModuleType.Name}.");
     }
 
     internal bool TryGetProfile(string profileName, out object profile)
@@ -257,9 +238,17 @@ internal sealed class ModuleRegistrationState
         }
     }
 
-    private IOrderedEnumerable<OwnedOptionContribution> OrderedDefaultContributions() =>
-        _optionContributions.OrderBy(static contribution => contribution.ConfiguredBy is null)
-            .ThenBy(static contribution => contribution.Ordinal);
+    private IEnumerable<OwnedOptionContribution> OrderedDefaultContributions()
+    {
+        // Dependency defaults precede host overrides. Each pass keeps declaration order.
+        foreach (var contribution in _optionContributions)
+            if (contribution.ConfiguredBy is not null)
+                yield return contribution;
+
+        foreach (var contribution in _optionContributions)
+            if (contribution.ConfiguredBy is null)
+                yield return contribution;
+    }
 
     internal IEnumerable<(Type? ConfiguredBy, Type? RegistrationOwner, string? ProfileName)> GetOptionContributions()
     {
@@ -477,6 +466,5 @@ internal sealed class ModuleRegistrationState
     private sealed record OwnedOptionContribution(
         Type? ConfiguredBy,
         Type? RegistrationOwner,
-        int Ordinal,
         Action<object> Apply);
 }

@@ -53,26 +53,26 @@ public sealed class ModuleStartupWorkTests
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
         var composition = application.Profiling.GetCompositionPerformance();
-        var module = application.Profiling.GetModulePerformances(
-                application.Modules.RuntimeSnapshots.Select(static snapshot => snapshot.ModuleKey).ToHashSet())
-            .Single(item =>
-            item.ModuleTypeName == nameof(StartupWorkProbeModuleOne));
-        var work = module.StartupWorkItems.Should().ContainSingle().Subject;
+        var key = ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne));
+        var module = host.Services.GetRequiredService<ModuleDiagnosticsService>()
+            .GetSnapshot().Modules.Single(item => item.ModuleKey == key);
+        var executions = composition.ModulePhaseExecutions.Where(item => item.ModuleKey == key).ToArray();
+        var work = composition.StartupWorkItems.Should().ContainSingle().Subject;
 
-        composition.StartupWorkItems.Should().ContainSingle();
         composition.StartupWorkBarriers.Select(static checkpoint => checkpoint.Barrier).Should().Equal(
             ModuleStartupWorkBarrier.BeforeTypeDiscovery,
             ModuleStartupWorkBarrier.BeforePostConfigureServices,
             ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
-        module.SerialDurationMs.Should().Be(module.PhaseExecutions.Sum(static execution => execution.DurationMs));
-        module.PhaseExecutions.Should().Contain(static execution =>
+        module.SerialCallbackDurationMs.Should().Be(executions.Sum(static execution => execution.DurationMs));
+        module.StartupWorkDurationMs.Should().Be(work.ExecutionDurationMs);
+        executions.Should().Contain(static execution =>
             execution.Phase == ModulePhase.DeclareTypeDiscovery);
         composition.AggregateSerialModuleDurationMs.Should()
             .Be(composition.ModulePhaseExecutions.Sum(static execution => execution.DurationMs));
         work.Name.Should().Be("diagnostic-work");
         work.ModuleKey.Should().Be(module.ModuleKey);
-        work.ModuleTypeName.Should().Be(module.ModuleTypeName);
-        work.ModuleRegistrationOrder.Should().Be(module.RegistrationOrder);
+        work.ModuleTypeName.Should().Be(module.TypeName);
+        module.RegistrationOrder.Should().Be(work.ModuleRegistrationOrder);
         work.OriginPhase.Should().Be(ModulePhase.ConfigureServices);
         work.Barrier.Should().Be(ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
         work.Status.Should().Be(ModuleStartupWorkStatus.Succeeded);
@@ -311,15 +311,11 @@ public sealed class ModuleStartupWorkTests
         profiler.StopModuleSystem();
 
         var composition = profiler.GetCompositionPerformance();
-        var module = profiler.GetModulePerformances(new HashSet<ModuleKey>()).Should().ContainSingle().Subject;
 
         composition.ModulePhaseExecutions.Should().ContainSingle(execution =>
             execution.ModuleKey == moduleKey
             && execution.ModuleRegistrationOrder == 42
             && execution.Phase == ModulePhase.Describe);
-        module.ModuleKey.Should().Be(moduleKey);
-        module.IsRuntimeAvailable.Should().BeFalse();
-        module.PhaseExecutions.Should().ContainSingle();
     }
 
     [Theory]
@@ -1266,12 +1262,9 @@ public sealed class ModuleStartupWorkTests
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
         var compositionPerformance = application.Profiling.GetCompositionPerformance();
-        var module = application.Profiling.GetModulePerformances(
-                application.Modules.RuntimeSnapshots.Select(static snapshot => snapshot.ModuleKey).ToHashSet())
-            .Single(item =>
-            item.ModuleTypeName == nameof(StartupWorkProbeModuleOne));
-        var discoveryExecutions = module.PhaseExecutions
-            .Where(static execution => execution.Phase == ModulePhase.DeclareTypeDiscovery)
+        var key = ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne));
+        var discoveryExecutions = compositionPerformance.ModulePhaseExecutions
+            .Where(execution => execution.ModuleKey == key && execution.Phase == ModulePhase.DeclareTypeDiscovery)
             .OrderBy(static execution => execution.StartedOffsetMs)
             .ToArray();
         var checkpoint = compositionPerformance.StartupWorkBarriers.Single(item =>
