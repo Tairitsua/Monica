@@ -1,0 +1,3 @@
+.module-workbench-page .ms-surface-head { flex-wrap: wrap; column-gap: 10px; }
+.module-workbench-page .ms-surface-title { flex: 1 1 160px; min-width: 0; }
+.module-workbench-page .ms-surface-title h2 { overflow-wrap: anywhere; }

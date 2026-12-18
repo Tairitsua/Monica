@@ -1,0 +1,6 @@
+.di-page .di-sig > .facts { box-shadow: inset 0 1px 0 var(--mo-color-divider), inset 0 -1px 0 var(--mo-color-divider); }
+.di-page .di-multiple-link { display: inline-block; margin-top: 6px; color: var(--mo-color-accent); font-size: 13px; text-decoration: underline; }
+.di-page .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+@container page (max-width: 560px) {
+    .di-page .facts { grid-template-columns: minmax(0, 1fr); }
+}

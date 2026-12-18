@@ -1,3 +1,5 @@
+.module-workbench-page .ms-asm-tools > .ms-search-field { max-width: 285px; }
+
 .ms-search-field { position: relative; display: flex; align-items: center; min-width: 0; width: 100%; }
 .ms-search-field ::deep .mo-icon { flex: none; }
 .ms-search-field > ::deep .mo-icon:first-child { position: absolute; inset-inline-start: 10px; color: var(--mo-color-text-muted); pointer-events: none; }

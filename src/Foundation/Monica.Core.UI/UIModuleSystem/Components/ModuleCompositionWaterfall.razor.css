@@ -1,0 +1,46 @@
+.module-workbench-page .ms-wf { --ms-wf-label: 248px; --ms-wf-dur: 76px; padding: 18px 26px 20px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+.module-workbench-page .ms-wf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 12px; }
+.module-workbench-page .ms-wf-zoom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.module-workbench-page .ms-zoom-readout { min-width: 34px; text-align: center; font-size: 12px; color: var(--mo-color-text-muted); }
+.module-workbench-page .ms-wf-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.module-workbench-page .ms-wf-ghost-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mo-color-text-muted); }
+.module-workbench-page .ms-ghost-swatch { display: inline-block; width: 14px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--mo-color-text-muted) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-text-muted) 55%, transparent); }
+.module-workbench-page .ms-wf-axis,
+.module-workbench-page .ms-wf-row { display: grid; grid-template-columns: var(--ms-wf-label) minmax(0, 1fr) var(--ms-wf-dur); column-gap: 14px; align-items: center; min-width: 0; }
+.module-workbench-page .ms-wf-axis { height: 24px; padding: 0 8px 4px; color: var(--mo-color-text-muted); font-size: 11.5px; border-bottom: 1px solid var(--mo-color-divider); }
+.module-workbench-page .ms-wf-axis-track { position: relative; height: 18px; }
+.module-workbench-page .ms-wf-axis-dur { text-align: right; }
+.module-workbench-page .ms-wf-body { max-height: 410px; overflow-y: auto; }
+.module-workbench-page .ms-wf-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.module-workbench-page .ms-wf-txt { display: flex; flex-direction: column; min-width: 0; }
+.module-workbench-page .ms-wf-track { position: relative; height: 22px; min-width: 0; }
+.module-workbench-page .ms-wf-bar-ghost { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: color-mix(in srgb, var(--mo-color-text-muted) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-text-muted) 44%, transparent); pointer-events: none; }
+.module-workbench-page .ms-wf-bar { position: absolute; top: 5px; bottom: 5px; border-radius: 3px; background: var(--mo-vl-role); min-width: 3px; }
+.module-workbench-page .ms-wf-bar.is-live { background: repeating-linear-gradient(135deg, var(--mo-vl-role) 0 5px, color-mix(in srgb, var(--mo-vl-role) 55%, var(--mo-color-surface)) 5px 10px); }
+.module-workbench-page .ms-wf-dur { text-align: right; font-size: 12px; font-weight: 500; }
+.module-workbench-page .ms-wf-selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: var(--mo-radius-tile, 9px);
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.module-workbench-page .ms-wf-sel-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.module-workbench-page .ms-wf-sel-metrics { font-size: 12.5px; color: var(--mo-color-text-muted); }
+.module-workbench-page .ms-wf-sel-metrics b { color: var(--mo-color-text); }
+.module-workbench-page .ms-wf-table-foot { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+@container module-system (max-width: 840px) {
+    .module-workbench-page .ms-wf { --ms-wf-label: 184px; --ms-wf-dur: 64px; padding: 16px 20px; }
+}
+@container module-system (max-width: 600px) {
+    .module-workbench-page .ms-wf { padding: 14px 16px; }
+    .module-workbench-page .ms-wf-axis { display: none; }
+    .module-workbench-page .ms-wf-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 6px; padding: 8px 6px; }
+    .module-workbench-page .ms-wf-track { grid-column: 1 / -1; grid-row: 2; }
+    .module-workbench-page .ms-wf-dur { grid-column: 2; grid-row: 1; }
+}

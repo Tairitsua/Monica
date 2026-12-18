@@ -1,0 +1,46 @@
+/* ---------- Resolution: matrix ---------- */
+.di-page .di-mx { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 20px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+.di-page .di-mx-head h2 { font-size: 14px; font-weight: 600; }
+.di-page .di-mx-head p { color: var(--mo-color-text-muted); font-size: 12.5px; }
+.di-page .di-mx-grid { display: flex; flex-direction: column; border-radius: 8px; border: 1px solid var(--mo-color-divider); overflow: hidden; }
+.di-page .di-mx-row { display: grid; grid-template-columns: minmax(110px, 160px) repeat(3, minmax(0, 1fr)) minmax(64px, 96px); }
+.di-page .di-mx-command { display: flex; min-width: 0; }
+.di-page .di-mx-command > button { flex: 1; }
+.di-page .di-mx-row + .di-mx-row { box-shadow: 0 -1px 0 var(--mo-color-divider); }
+.di-page .di-mx-row.is-head { background: var(--mo-color-surface-muted); }
+.di-page .di-mx-colhead, .di-page .di-mx-rowhead { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 14px; color: var(--mo-color-text-muted); font-size: 12.5px; font-weight: 500; text-align: left; }
+.di-page .di-mx-colhead.is-total { justify-content: flex-end; }
+.di-page button.di-mx-colhead:hover, .di-page .di-mx-rowhead:hover { color: var(--mo-color-text); background: var(--mo-color-hover); }
+.di-page .di-mx-colhead[aria-pressed="true"], .di-page .di-mx-rowhead[aria-pressed="true"] { color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface)); }
+.di-page .di-mx-rowhead { justify-content: flex-start; font-weight: 550; color: var(--mo-color-text); }
+.di-page .di-mx-cell { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; min-width: 0; padding: 10px 14px; box-shadow: inset 1px 0 0 var(--mo-color-divider); text-align: left; }
+.di-page button.di-mx-cell:hover { background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)); }
+.di-page .di-mx-cell[aria-pressed="true"] { background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface)); box-shadow: inset 1px 0 0 var(--mo-color-divider), inset 0 0 0 1.5px var(--mo-color-accent); }
+.di-page .di-mx-cell:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
+.di-page .di-mx-cell.is-na { align-items: center; color: var(--mo-color-text-muted); background: var(--di-hatch); }
+.di-page .di-mx-cell.is-zero .di-mx-n { color: var(--mo-color-text-muted); }
+.di-page .di-mx-cell.is-total { align-items: flex-end; background: color-mix(in srgb, var(--mo-color-text-muted) 3%, var(--mo-color-surface)); color: var(--mo-color-text); }
+.di-page .di-mx-cell.is-total .di-mx-n { color: var(--mo-color-text); }
+.di-page .di-mx-n { color: var(--mo-color-text); font-size: 20px; font-weight: 350; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.di-page .di-mx-bar { display: flex; height: 5px; overflow: hidden; border-radius: 3px; background: var(--mo-color-surface-muted); }
+.di-page .di-mx-bar > span { min-width: 0; background: var(--di-role); }
+@container page (max-width: 640px) {
+    .di-page .di-mx { padding: 16px; }
+    .di-page .di-mx-row { grid-template-columns: 82px repeat(3, minmax(0, 1fr)) 48px; }
+    .di-page .di-mx-colhead, .di-page .di-mx-rowhead { padding: 8px; font-size: 12px; }
+    .di-page .di-mx-cell { padding: 8px; }
+    .di-page .di-mx-n { font-size: 16px; }
+}
+@container page (max-width: 560px) {
+    .di-page .di-mx-grid {
+        display: grid;
+        grid-template-columns: max-content repeat(3, minmax(max-content, 1fr)) max-content;
+        overflow-x: auto;
+    }
+    .di-page .di-mx-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+    .di-page .di-mx-row :is(.di-mx-colhead, .di-mx-rowhead, .di-mx-cell) { padding-inline: 5px; white-space: nowrap; }
+}
+@container page (max-width: 360px) {
+    .di-page .di-mx-row :is(.di-mx-colhead, .di-mx-rowhead, .di-mx-cell) { padding-inline: 4px; }
+    .di-page .di-mx-rowhead .swatch { display: none; }
+}

@@ -1,0 +1,12 @@
+.module-workbench-page .ms-baseline-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--mo-vl-role) 8%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 24%, transparent);
+}
+.module-workbench-page .ms-baseline-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.module-workbench-page .ms-baseline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }

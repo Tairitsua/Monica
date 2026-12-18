@@ -1,0 +1,5 @@
+@container module-system (width > 680px) {
+    .module-workbench-page .ms-permissions-table th,
+    .module-workbench-page .ms-permissions-table td:not(:last-child) { white-space: nowrap; }
+    .module-workbench-page .ms-permissions-table td:last-child { min-width: 12rem; }
+}

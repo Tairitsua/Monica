@@ -42,3 +42,5 @@
 
     to { stroke-dashoffset: 0; }
 }
+
+.bb-frame .bb-table .bb-kind-badge { max-width: 164px; }

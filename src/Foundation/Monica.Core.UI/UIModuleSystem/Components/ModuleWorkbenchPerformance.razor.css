@@ -1,0 +1,23 @@
+.module-workbench-page .ms-delta-pill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mo-color-text));
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.module-workbench-page .ms-budget-row { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px dashed var(--mo-color-divider); }
+.module-workbench-page .ms-budget-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.module-workbench-page .ms-budget-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.module-workbench-page .ms-budget-track { height: 7px; border-radius: 4px; background: var(--mo-color-surface-muted); overflow: hidden; }
+.module-workbench-page .ms-budget-fill { display: block; height: 100%; border-radius: 4px; background: var(--mo-vl-role); }
+.module-workbench-page .ms-budget-meta { font-size: 12px; color: var(--mo-color-text-muted); }
+.module-workbench-page .ms-budget-track { position: relative; }
+.module-workbench-page .ms-budget-limit { position: absolute; top: 0; width: 1px; height: 100%; background: var(--mo-color-text); transform: translateX(-1px); }
+.module-workbench-page .ms-budget-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; }
+.module-workbench-page .ms-block-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 10px; border-radius: var(--mo-radius-control, 7px); background: var(--mo-color-background); font-size: 12px; }
+.module-workbench-page .ms-block-row i { margin-top: 5px; }
+.module-workbench-page .ms-subtitle { color: var(--mo-color-text-muted); font-size: 12.5px; font-weight: 650; }
+.module-workbench-page .ms-baseline-stats dd[class] { color: color-mix(in srgb, var(--mo-vl-role) 77%, var(--mo-color-text)); }
+.module-workbench-page .ms-delta-grid { margin-top: 14px; }
+.module-workbench-page .ms-diff-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--mo-color-divider); }

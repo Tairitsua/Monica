@@ -1,0 +1,6 @@
+.ms-sheet-stack .ms-opt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ms-sheet-stack .ms-opt-type { font-size: 12px; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
+.ms-sheet-stack .ms-opt-chips { display: inline-flex; align-items: center; gap: 6px; }
+.ms-sheet-stack .ms-opt-tree { display: flex; flex-direction: column; border-top: 1px solid var(--mo-color-divider); }
+.ms-sheet-stack .ms-options-json > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.ms-sheet-stack .ms-options-json[open] > summary { margin-bottom: 12px; }

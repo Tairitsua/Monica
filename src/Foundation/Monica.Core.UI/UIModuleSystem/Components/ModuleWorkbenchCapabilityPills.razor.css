@@ -1,0 +1,5 @@
+.module-workbench-page .ms-cap-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.ms-sheet-stack .ms-cap-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.ms-sheet-head-top .ms-cap-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }

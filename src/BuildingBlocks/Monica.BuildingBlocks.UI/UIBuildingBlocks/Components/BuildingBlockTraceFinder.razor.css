@@ -1,0 +1,90 @@
+.bb-frame .bb-search-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 220px;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--mo-radius-control, 7px);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
+    color: var(--mo-color-text-muted);
+}
+
+.bb-frame .bb-search-box:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
+
+.bb-frame .bb-search-box input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mo-color-text);
+    font-size: 13px;
+    outline: none;
+}
+
+.bb-frame .bb-finder {
+    position: relative;
+    flex: 1 1 230px;
+    max-width: 310px;
+    min-width: 0;
+}
+
+.bb-frame .bb-finder.is-compact { flex: 1 1 auto; max-width: none; }
+
+.bb-frame .bb-finder-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-radius: var(--mo-radius-tile, 8px);
+    background: var(--mo-color-surface);
+    box-shadow: 0 0 0 1px var(--mo-color-border), var(--mo-shadow-overlay, 0 8px 28px color-mix(in srgb, var(--mo-color-text) 14%, transparent));
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.bb-frame .bb-finder-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 14px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: var(--mo-radius-control, 7px);
+    text-align: left;
+    color: var(--mo-color-text);
+}
+
+.bb-frame .bb-finder-row ::deep .mo-vl-tile {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+}
+
+.bb-frame .bb-finder-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.bb-frame .bb-finder-copy strong { font-size: 12.5px; font-weight: 600; }
+
+.bb-frame .bb-finder-row:hover,
+.bb-frame .bb-finder-row[aria-selected="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }
+
+.bb-frame .bb-finder-empty { padding: 12px 10px; font-size: 12.5px; color: var(--mo-color-text-muted); text-align: center; }
+
+@container page (max-width: 860px) {
+
+    .bb-frame .bb-graph-bar > .bb-finder { max-width: none; flex: 1 1 100%; }
+}
+
+.bb-frame .bb-graph-bar .bb-search-box,
+.bb-frame .bb-fs-dock .bb-search-box { width: 100%; }

@@ -1,0 +1,6 @@
+.module-workbench-page .ms-leg-collar { display: inline-block; width: 12px; height: 12px; border-radius: 999px; border: 1.5px dashed var(--mo-color-warning); }
+.module-workbench-page .ms-leg-orbs { display: inline-flex; align-items: center; gap: 3px; }
+.module-workbench-page .ms-leg-orbs::before,
+.module-workbench-page .ms-leg-orbs::after { content: ""; display: inline-block; border-radius: 999px; background: var(--mo-color-accent); }
+.module-workbench-page .ms-leg-orbs::before { width: 6px; height: 6px; opacity: .7; }
+.module-workbench-page .ms-leg-orbs::after { width: 11px; height: 11px; }

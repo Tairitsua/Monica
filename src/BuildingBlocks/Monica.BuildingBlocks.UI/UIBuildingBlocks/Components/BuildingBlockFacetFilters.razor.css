@@ -1,0 +1,8 @@
+.bb-frame .bb-facet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
