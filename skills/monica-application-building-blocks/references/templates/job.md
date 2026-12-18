@@ -27,7 +27,7 @@ namespace $ApplicationNamespace$.Jobs;
     Description = "Refreshes order snapshots on a fixed schedule.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class WorkerRefreshOrderSnapshot(DomainRefreshOrderSnapshot domainService)
+public sealed class WorkerRefreshOrderSnapshot(DomainServiceRefreshOrderSnapshot domainService)
     : RecurringJob
 {
     public override async Task ExecuteAsync(CancellationToken cancellationToken)
@@ -55,7 +55,7 @@ public sealed class RefreshOrderSnapshotArgs
     Description = "Refreshes one order snapshot asynchronously.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class JobRefreshOrderSnapshot(DomainRefreshOrderSnapshot domainService)
+public sealed class JobRefreshOrderSnapshot(DomainServiceRefreshOrderSnapshot domainService)
     : TriggeredJob<RefreshOrderSnapshotArgs>
 {
     public override async Task ExecuteAsync(

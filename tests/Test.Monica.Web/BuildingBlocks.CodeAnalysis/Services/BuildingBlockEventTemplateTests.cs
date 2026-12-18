@@ -163,13 +163,13 @@ public sealed class BuildingBlockEventTemplateTests
 
         namespace Domains.Ordering.DomainServices;
 
-        public sealed class DomainNotifyWarehouse
+        public sealed class DomainServiceNotifyWarehouse
         {
             public Task ExecuteAsync(long orderId, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }
 
-        public sealed class DomainRefreshReadModel
+        public sealed class DomainServiceRefreshReadModel
         {
             public Task ExecuteAsync(long orderId, CancellationToken cancellationToken)
                 => Task.CompletedTask;

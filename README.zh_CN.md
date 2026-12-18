@@ -51,7 +51,7 @@ public interface IOrderingQueryApi
 }
 ```
 
-合并或拆分部署时，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都注入 `IOrderingQueryApi`。[报表查询处理器](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs)声明 `Ordering.ReadBacklog` 权限。这个方法没有 `[PublicHttp]`，因此只支持本地和经认证的内部调用，公开 API 文档中看不到它。
+合并或拆分部署时，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainServiceOrderBacklog.cs)都注入 `IOrderingQueryApi`。[报表查询处理器](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs)声明 `Ordering.ReadBacklog` 权限。这个方法没有 `[PublicHttp]`，因此只支持本地和经认证的内部调用，公开 API 文档中看不到它。
 
 宿主配置好角色、接收端、传输和调用方信任后，可以用[行为测试](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs)核对三条路径。
 

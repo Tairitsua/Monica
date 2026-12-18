@@ -51,7 +51,7 @@ public interface IOrderingQueryApi
 }
 ```
 
-The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) injects `IOrderingQueryApi` in both deployments. The [reporting handler](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs) requires `Ordering.ReadBacklog`. It omits `[PublicHttp]`, so local and authenticated internal calls can reach it while it stays out of public API descriptions.
+The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainServiceOrderBacklog.cs) injects `IOrderingQueryApi` in both deployments. The [reporting handler](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs) requires `Ordering.ReadBacklog`. It omits `[PublicHttp]`, so local and authenticated internal calls can reach it while it stays out of public API descriptions.
 
 With the host’s roles, receivers, transport and caller trust configured, the [behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) exercise three paths.
 

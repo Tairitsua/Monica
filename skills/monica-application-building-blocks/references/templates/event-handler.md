@@ -27,7 +27,7 @@ namespace $ApplicationNamespace$.EventHandlers;
     Description = "Coordinates the warehouse reaction to an approved order.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class DistributedEventHandlerOrderApproved(DomainNotifyWarehouse domainService)
+public sealed class DistributedEventHandlerOrderApproved(DomainServiceNotifyWarehouse domainService)
     : IDistributedEventHandler<EventOrderApproved>
 {
     public async Task HandleEventAsync(
@@ -79,7 +79,7 @@ namespace $ApplicationNamespace$.EventHandlers;
     Description = "Refreshes the local read model after order approval.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class LocalEventHandlerOrderApproved(DomainRefreshReadModel domainService)
+public sealed class LocalEventHandlerOrderApproved(DomainServiceRefreshReadModel domainService)
     : ILocalEventHandler<EventOrderApproved>
 {
     public async Task HandleEventAsync(

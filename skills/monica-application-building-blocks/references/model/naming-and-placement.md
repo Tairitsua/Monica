@@ -13,7 +13,7 @@ Distinguish a missing catalog entry from a naming diagnostic. Discovery checks t
 | `QueryHandler` | `QueryHandler{Action}` | One public `{Action}Async` method. |
 | `ResourceService` | `Resource{Subject}` | Mark every public action with intent and route. |
 | `Entity` | Business noun such as `Order` | The namespace contains `Entities`; a folder alone does not change a namespace. |
-| `DomainService` | `Domain{Purpose}` | Name the coordinated operation, not a generic service container. |
+| `DomainService` | `DomainService{Purpose}` | Name the coordinated operation, not a generic service container. |
 | `Repository` | `Repository{Aggregate}` | Use `IRepository{Aggregate}` for a domain interface when needed. |
 | `DomainEvent` | `Event{Fact}` | Name the fact, not the consumer or delivery mechanism. |
 | `LocalEventHandler` | `LocalEventHandler{Purpose}` | The prefix describes local consumption. |

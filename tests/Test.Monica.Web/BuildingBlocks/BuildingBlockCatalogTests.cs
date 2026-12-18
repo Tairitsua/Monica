@@ -49,7 +49,8 @@ public sealed class BuildingBlockCatalogTests
 
     [Theory]
     [InlineData(typeof(LegacyNamingOptions), "Prefix: Options")]
-    [InlineData(typeof(DependencyDomainService), "Prefix: Domain")]
+    [InlineData(typeof(DependencyDomainService), "Prefix: DomainService")]
+    [InlineData(typeof(DomainPricing), "Prefix: DomainService")]
     [InlineData(typeof(PrioritySeederHostedService), "Prefix: Seeder")]
     [InlineData(typeof(HostedServicePoll), "Prefix: BackgroundService")]
     [InlineData(typeof(BackgroundServiceConnection), "Prefix: HostedService")]
@@ -65,6 +66,7 @@ public sealed class BuildingBlockCatalogTests
     }
 
     [Theory]
+    [InlineData(typeof(DomainServiceApprovalCaller))]
     [InlineData(typeof(SeederDefaults))]
     [InlineData(typeof(BackgroundServicePoll))]
     [InlineData(typeof(HostedServiceConnection))]
@@ -76,6 +78,15 @@ public sealed class BuildingBlockCatalogTests
     {
         var unit = CreateNamingCatalog(type, BuildingBlockNamingMode.Strict).GetAll().Single();
         Assert.DoesNotContain(unit.Alerts, alert => alert.Source == "NamingConvention");
+    }
+
+    [Fact]
+    public void DomainServiceNaming_WhenOnlyDomainIsPrefixed_ShouldRetainServiceIdentityInWarningMode()
+    {
+        var catalog = CreateNamingCatalog(typeof(DomainPricing), BuildingBlockNamingMode.Warning);
+        var service = Assert.Single(catalog.GetAll<DomainServiceBuildingBlock>());
+        Assert.Equal(typeof(DomainPricing), service.ClrType);
+        Assert.Contains(service.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
     }
 
     [Fact]
@@ -180,7 +191,7 @@ public sealed class BuildingBlockCatalogTests
     {
         var catalog = CreateCatalog(typeof(IOrderingCommandApi), typeof(CommandHandlerApprove),
             typeof(CommandHandlerReject), typeof(QueryHandlerGetApproval), typeof(ResourceApproval),
-            typeof(DependencyDomainService), typeof(DomainApprovalCaller));
+            typeof(DependencyDomainService), typeof(DomainServiceApprovalCaller));
         var contract = Assert.Single(catalog.GetAll<ApplicationContractBuildingBlock>());
         var commands = catalog.GetAll<CommandHandlerBuildingBlock>();
         var query = Assert.Single(catalog.GetAll<QueryHandlerBuildingBlock>());
@@ -194,7 +205,7 @@ public sealed class BuildingBlockCatalogTests
         Assert.Null(query.ContractType);
         Assert.Null(resource.ContractType);
         contract.Dependencies.Select(unit => unit.Key).Should().BeEquivalentTo(commands.Select(command => command.Key));
-        Assert.Contains(catalog.FindByFullName(typeof(DomainApprovalCaller).FullName)!.Dependencies,
+        Assert.Contains(catalog.FindByFullName(typeof(DomainServiceApprovalCaller).FullName)!.Dependencies,
             unit => unit == contract);
 
         var approval = Assert.Single(contract.Methods, method => method.MethodName == nameof(IOrderingCommandApi.ApproveAsync));
@@ -729,6 +740,8 @@ public sealed class BuildingBlockCatalogTests
         public DependencyDomainService Dependency { get; } = dependency;
     }
 
+    public sealed class DomainPricing : DomainService;
+
     public sealed class DependencyDomainService : DomainService
     {
     }
@@ -802,7 +815,7 @@ public sealed class BuildingBlockCatalogTests
             => throw new NotSupportedException();
     }
 
-    public sealed class DomainApprovalCaller(IOrderingCommandApi approval) : DomainService
+    public sealed class DomainServiceApprovalCaller(IOrderingCommandApi approval) : DomainService
     {
         public Task<Result> ApproveAsync(ApprovalInput input, CancellationToken cancellationToken)
             => approval.ApproveAsync(input, cancellationToken);

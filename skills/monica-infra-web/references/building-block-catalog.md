@@ -21,6 +21,8 @@ Apply `DescriptionAttribute` for invariant text, or `EnumMemberDescriptionAttrib
 
 Runtime and source catalogs identify `ApplicationContract` interfaces, `CommandHandler`, `QueryHandler` and `ResourceService` implementations. Shared input and output records describe data. The compiled application model records operation identity, role, exposure, and transport bindings by method. Enable `ModuleBuildingBlocksOption.Naming.Enabled` to collect naming diagnostics in the configured discovery scope.
 
+The catalog recognizes domain services by inheritance from `DomainService`. The default naming rule expects `DomainService{Purpose}`, for example `DomainServiceOrderPricing`. Warning mode keeps the service in the catalog and reports a naming alert. Strict mode rejects violations during composition.
+
 Check assembly inventory when a contract or implementation is missing. Add method-level requirement attributes for requirements specific to a single operation. Use type metadata to describe the contract or implementation group. See `$monica-application-building-blocks` → `references/model/metadata-and-requirements.md`.
 
 Both catalogs recognize repositories through `IRepository<TEntity>`, including inherited implementations. A domain interface can have a different name or be omitted. The catalog links the implementation to its entity. Naming rules apply to the implementation after classification.

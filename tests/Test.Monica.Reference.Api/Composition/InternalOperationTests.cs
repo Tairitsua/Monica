@@ -42,7 +42,7 @@ public sealed class InternalOperationTests
         var caller = await scope.Resolve<ICallerPrincipalResolver>().GetPrincipalAsync(token);
         Assert.False(caller.Identity!.IsAuthenticated);
         using var identity = scope.Resolve<CallerPrincipalScope>().Use(scope.Resolve<ISystemUserManager>().GetCurSystemUserPrinciple());
-        var result = await scope.Resolve<DomainOrderBacklog>().NeedsAttentionAsync(token);
+        var result = await scope.Resolve<DomainServiceOrderBacklog>().NeedsAttentionAsync(token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.False(result.Data);
         Assert.Empty(factory.Calls);
@@ -52,7 +52,7 @@ public sealed class InternalOperationTests
             endpoint => endpoint.RoutePattern.RawText?.TrimStart('/') == ROUTE.TrimStart('/'));
         Assert.Equal(OPERATION, receiver.Metadata.GetMetadata<ApplicationOperationEndpointMetadata>()?.Operation.OperationId);
         var model = scope.Resolve<IApplicationModel>();
-        Assert.Contains(model.Dependencies, edge => edge.SourceTypeName == typeof(DomainOrderBacklog).FullName &&
+        Assert.Contains(model.Dependencies, edge => edge.SourceTypeName == typeof(DomainServiceOrderBacklog).FullName &&
             edge.OperationId == OPERATION);
         Assert.Equal(ApplicationOperationExposure.Internal, model.GetOperation(OPERATION).Exposure);
         using var client = Server(host).CreateClient();

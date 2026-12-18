@@ -8,7 +8,7 @@ The entry point and execution pipeline own dispatch, scope, transaction particip
 
 ## Placement and naming
 
-Place `Domain{Purpose}.cs` under the owning core's `DomainServices/`, for example `Domains.Ordering/DomainServices/DomainApproveOrder.cs`. Derive from `Monica.Application.Abstractions.DomainService` for transient registration by `AddApplication()`. Use the core for `$DomainNamespace$` and the business operation for `$FeatureName$`.
+Place `DomainService{Purpose}.cs` under the owning core's `DomainServices/`, for example `Domains.Ordering/DomainServices/DomainServiceApproveOrder.cs`. Derive from `Monica.Application.Abstractions.DomainService` for transient registration by `AddApplication()`. Use the core for `$DomainNamespace$` and the business operation for `$FeatureName$`.
 
 ## Minimal implementation
 
@@ -25,7 +25,7 @@ namespace $DomainNamespace$.DomainServices;
     Description = "Coordinates stock reservation and order approval.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class Domain$FeatureName$(
+public sealed class DomainService$FeatureName$(
     IRepositoryOrder orders,
     IRepositoryWarehouse warehouses) : DomainService
 {

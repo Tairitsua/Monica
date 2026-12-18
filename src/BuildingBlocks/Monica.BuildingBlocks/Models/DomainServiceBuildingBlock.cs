@@ -16,13 +16,9 @@ public class DomainServiceBuildingBlock : BuildingBlock
     }
 
     protected override bool ShouldAnalyzeConstructorDependencies => true;
-    protected override BuildingBlockNamingRule? DefaultConventionOption()
-    {
-        return new BuildingBlockNamingRule
-        {
-            Prefix = "Domain"
-        };
-    }
+
+    protected override BuildingBlockNamingRule DefaultConventionOption() =>
+        BuildingBlockNamingRule.ForPurpose(nameof(DomainService));
 
     internal static BuildingBlock Create(BusinessTypeShape shape, BuildingBlockCatalog catalog)
     {

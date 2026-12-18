@@ -100,7 +100,7 @@ public sealed class BuildingBlockSourceAnalyzerTests
                 {
                     public System.Threading.Tasks.Task ListAsync() => throw new System.NotImplementedException();
                 }
-                public sealed class DomainCaller(ISampleQueryApi api) : DomainService
+                public sealed class DomainServiceCaller(ISampleQueryApi api) : DomainService
                 {
                     public System.Threading.Tasks.Task ReadAsync() => api.FindAsync();
                 }
@@ -121,7 +121,7 @@ public sealed class BuildingBlockSourceAnalyzerTests
             Assert.Equal(api.CatalogKey, Assert.Single(handler.DependedBy));
             Assert.Empty(handler.Dependencies);
         });
-        var caller = Assert.Single(catalog.BuildingBlocks, unit => unit.Name == "DomainCaller");
+        var caller = Assert.Single(catalog.BuildingBlocks, unit => unit.Name == "DomainServiceCaller");
         Assert.Equal(caller.CatalogKey, Assert.Single(api.DependedBy));
         Assert.Equal(api.CatalogKey, Assert.Single(caller.Dependencies));
     }
