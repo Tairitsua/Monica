@@ -43,8 +43,8 @@
 .diff-presets ::deep .mo-vl-chip { min-height: 29px; padding-inline: 11px; font-size: 12.5px; }
 .diff-workbench-controls .mo-vl-segment { padding: 3px; }
 .diff-workbench-controls .mo-vl-segment button { min-height: 26px; padding-inline: 10px; font-size: 12.5px; white-space: nowrap; }
-.diff-workbench-controls ::deep .diff-rules-toggle.is-open { color: var(--mo-color-info-strong); background: color-mix(in srgb, var(--mo-color-info) 10%, var(--mo-color-surface)); }
-.diff-highlight-page ::deep .diff-edit-drafts.is-open { color: var(--mo-color-accent); background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); }
+.diff-workbench-controls > .diff-rules-toggle.is-open { color: var(--mo-color-info-strong); background: color-mix(in srgb, var(--mo-color-info) 10%, var(--mo-color-surface)); }
+.diff-highlight-page .diff-edit-drafts.is-open { color: var(--mo-color-accent); background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); }
 .diff-rules-count { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--mo-color-info); color: var(--mo-color-on-info); }
 
 .diff-rules {
@@ -105,8 +105,8 @@
 .diff-uncomputed p { margin: 0; }
 
 @container diff-page (max-width: 1056px) {
-    .diff-highlight-page ::deep .diff-swap-drafts { min-width: 34px; width: 34px; padding-inline: 0; }
-    .diff-highlight-page ::deep .diff-swap-drafts > span { display: none; }
+    .diff-highlight-page .diff-swap-drafts { min-width: 34px; width: 34px; padding-inline: 0; }
+    .diff-highlight-page .diff-swap-drafts > span { display: none; }
 }
 @container diff-page (max-width: 760px) {
     .diff-draft-pair { grid-template-columns: minmax(0, 1fr); }

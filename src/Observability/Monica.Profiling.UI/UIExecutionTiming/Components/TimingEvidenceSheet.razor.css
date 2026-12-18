@@ -10,7 +10,7 @@
 .timing-pin-status { display: grid; line-height: 1.4; }
 .timing-pin time { color: var(--mo-color-text); font-variant-numeric: tabular-nums; }
 .timing-pin .mo-button { min-height: 30px; padding-block: 0; white-space: nowrap; }
-.timing-pin ::deep [aria-disabled="true"] { color: var(--mo-color-text-muted); border-color: var(--mo-color-border); cursor: default; }
+.timing-pin > [aria-disabled="true"] { color: var(--mo-color-text-muted); border-color: var(--mo-color-border); cursor: default; }
 .timing-hero { padding: 16px 18px; border-radius: 12px; }
 .timing-hero--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
 .timing-hero-metric { display: grid; gap: 4px; min-width: 0; }

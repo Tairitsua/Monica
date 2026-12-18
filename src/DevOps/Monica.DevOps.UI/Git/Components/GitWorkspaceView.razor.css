@@ -17,8 +17,7 @@
 }
 .git-workspace ::deep .git-observation time,
 .git-workspace ::deep .git-observation b { color: var(--mo-color-text); font-size: 13px; font-weight: 600; }
-.git-workspace ::deep :is(.git-header-action, .git-history-link) { min-height: 34px; text-transform: none; }
-.git-workspace ::deep :is(.git-header-action, .git-history-link) { gap: 7px; }
+.git-workspace ::deep :is(.git-header-action, .git-history-link) { min-height: 34px; gap: 7px; text-transform: none; }
 .git-workspace ::deep :is(.git-header-action, .git-history-link)[data-variant="outlined"]:not([data-tone], :disabled) {
     border-color: var(--mo-color-input-border);
     color: var(--mo-color-text);

@@ -183,7 +183,7 @@
 }
 
 
-.oi-page ::deep .oi-refresh { min-height: 34px; padding-inline: 15px; }
+.oi-page .oi-refresh { min-height: 34px; padding-inline: 15px; }
 .oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mo-button[data-variant="outlined"] { border-color: var(--mo-color-input-border); }
 .oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mo-button[data-variant="outlined"]:hover { border-color: var(--mo-color-accent); }
 

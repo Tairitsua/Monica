@@ -465,6 +465,6 @@
     cursor: not-allowed;
 }
 
-.sw-auth-footer ::deep .sw-auth-footer__apply {
+.sw-auth-footer > .sw-auth-footer__apply {
     font-weight: 500;
 }

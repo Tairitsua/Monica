@@ -234,7 +234,7 @@ button.oi-mark:hover { transform: scale(1.2); }
 .oi-reasons .is-zero .mo-vl-swatch { background: transparent; }
 .oi-gpill-marks { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
 .oi-mx-scroll { overscroll-behavior-inline: contain; }
-.oi-inv-head-actions ::deep .oi-mx-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); color: var(--mo-color-accent); }
+.oi-inv-head-actions > .oi-mx-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); color: var(--mo-color-accent); }
 .oi-table th { background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; text-align: start; overflow-wrap: normal; }
 .oi-table :is(th, td) { border-bottom: 1px solid var(--mo-color-divider); vertical-align: middle; }
 .oi-table tbody tr:last-child td { border-bottom: 0; }
