@@ -5,7 +5,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Annotations;
 
@@ -231,7 +230,6 @@ internal static class GeneratorTestHarness
         }
 
         AddAssemblyClosure(typeof(Result).Assembly, assemblyPaths);
-        AddAssemblyClosure(typeof(ICachedServiceProvider).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(DomainService).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(PublicHttpAttribute).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(ApplicationHostAttribute).Assembly, assemblyPaths);

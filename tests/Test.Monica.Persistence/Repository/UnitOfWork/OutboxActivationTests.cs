@@ -6,7 +6,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Xunit;
@@ -55,9 +54,9 @@ public sealed class OutboxActivationTests
     private sealed class FirstOwner;
     private sealed class SecondOwner;
 
-    public sealed class FirstContext(DbContextOptions<FirstContext> options, ICachedServiceProvider services)
+    public sealed class FirstContext(DbContextOptions<FirstContext> options, IServiceProvider services)
         : RepositoryDbContext<FirstContext>(options, services);
-    public sealed class SecondContext(DbContextOptions<SecondContext> options, ICachedServiceProvider services)
+    public sealed class SecondContext(DbContextOptions<SecondContext> options, IServiceProvider services)
         : RepositoryDbContext<SecondContext>(options, services);
 
     private sealed class ResourcePolicy : ITypeActivationPolicy

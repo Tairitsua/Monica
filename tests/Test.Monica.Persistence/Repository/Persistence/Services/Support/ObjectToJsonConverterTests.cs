@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Repository.Persistence.Services.Support;
@@ -73,7 +72,7 @@ public sealed class ObjectToJsonConverterTests
 
 public sealed class JsonConversionDbContext(
     DbContextOptions<JsonConversionDbContext> options,
-    ICachedServiceProvider serviceProvider)
+    IServiceProvider serviceProvider)
     : RepositoryDbContext<JsonConversionDbContext>(options, serviceProvider)
 {
     public DbSet<JsonEntry> Entries => Set<JsonEntry>();

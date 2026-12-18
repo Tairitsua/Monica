@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Services;
@@ -96,16 +95,16 @@ public sealed class ContextAdapterOwnershipTests
     {
         var options = new DbContextOptionsBuilder<PhysicalContext>().UseSqlite(connection);
         if (observer is not null) options.AddInterceptors(observer);
-        return new(options.Options, services.GetRequiredService<ICachedServiceProvider>(), owner);
+        return new(options.Options, services, owner);
     }
 
-    public sealed class OwnerContext(DbContextOptions<OwnerContext> options, ICachedServiceProvider services)
+    public sealed class OwnerContext(DbContextOptions<OwnerContext> options, IServiceProvider services)
         : RepositoryDbContext<OwnerContext>(options, services)
     {
         public DbSet<GeneratedKeyRow> Rows => Set<GeneratedKeyRow>();
     }
 
-    public sealed class PhysicalContext(DbContextOptions<PhysicalContext> options, ICachedServiceProvider services, DbContext owner)
+    public sealed class PhysicalContext(DbContextOptions<PhysicalContext> options, IServiceProvider services, DbContext owner)
         : RepositoryDbContext<PhysicalContext>(options, services), IRepositoryContextAdapter
     {
         public DbSet<GeneratedKeyRow> Rows => Set<GeneratedKeyRow>();

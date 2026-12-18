@@ -3,7 +3,7 @@
 | Need | Host registration in `builder.AddMonica(...)` |
 | --- | --- |
 | Receive application operations over HTTP | `monica.AddApplicationEndpoints()` from `Monica.WebApi`, with an application manifest and deployment |
-| Standard application HTTP and OpenAPI bundle | `monica.AddWebApi()` adds application execution and endpoints, dependency injection diagnostics, and Swagger |
+| Standard application HTTP and OpenAPI bundle | `monica.AddWebApi()` adds application execution, endpoints and Swagger. Select [DI diagnostics](../../monica-infra-hosting/references/dependency-injection.md#diagnostics-and-workbench) separately. |
 | Model metadata HTTP endpoint | `monica.AddModelQuery().UseStatusEndpoint()` with the relevant ModelQuery providers |
 | Repository-backed resource operations | Use [resource operations](resource-operations.md) and register the EF Core query executor and store |
 | Architecture catalog and optional workbench | Register `Monica.BuildingBlocks` and its optional UI separately |

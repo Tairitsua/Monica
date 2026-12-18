@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Annotations;
@@ -140,8 +139,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
             typeof(CommandHandler).Assembly.Location,
             typeof(DbContext).Assembly.Location,
             typeof(Result).Assembly.Location,
-            typeof(BuildingBlockMetadataAttribute).Assembly.Location,
-            typeof(ICachedServiceProvider).Assembly.Location
+            typeof(BuildingBlockMetadataAttribute).Assembly.Location
         };
         var references = trustedAssemblies.Concat(projectAssemblies)
             .Distinct(StringComparer.OrdinalIgnoreCase)

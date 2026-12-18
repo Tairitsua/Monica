@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Configuration.EfCore.Entities;
 using Monica.Configuration.Models;
 using Monica.Repository.Persistence.Services;
@@ -9,7 +8,7 @@ namespace Monica.Configuration.EfCore.DbContext;
 
 /// <summary>EF Core context containing the eight configuration persistence tables.</summary>
 /// <remarks>The consuming host owns schema creation and migrations.</remarks>
-public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbContext> options, ICachedServiceProvider serviceProvider)
+public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbContext> options, IServiceProvider serviceProvider)
     : RepositoryDbContext<ConfigurationDbContext>(options, serviceProvider)
 {
     public DbSet<ConfigurationDefinitionEntity> ConfigurationDefinitions => Set<ConfigurationDefinitionEntity>();

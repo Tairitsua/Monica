@@ -8,7 +8,6 @@ using Monica.Authority.Identity.Services;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;

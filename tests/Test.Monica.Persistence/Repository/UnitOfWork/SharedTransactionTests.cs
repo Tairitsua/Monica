@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Monica.Repository.Outbox.Models;
@@ -27,6 +26,35 @@ namespace Test.Monica.Repository.UnitOfWork;
 
 public sealed class SharedTransactionTests
 {
+    [Fact]
+    public async Task AbortCurrentUnitOfWork_WhenProviderFails_ShouldRejectCommitEvenWhenCaught()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(token);
+        using var host = CreateHost(connection, connection);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestRepositoryDbContext>();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var failure = new InvalidOperationException("Failed native write");
+        db.AbortCurrentUnitOfWork("BulkOperation", failure);
+        await db.Database.EnsureCreatedAsync(token);
+
+        var rejected = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() =>
+            manager.RunAsync(async () =>
+            {
+                db.Add(new HardDeleteRow { Title = "rolled back" });
+                await manager.Current!.FlushAsync(token);
+                Assert.Throws<TransactionRollbackOnlyException>(() => db.AbortCurrentUnitOfWork("BulkOperation", failure));
+            }, new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext)]), token));
+
+        Assert.Same(failure, rejected.InnerException);
+        Assert.Equal("BulkOperation", rejected.FirstFailure.Source);
+        Assert.Equal(typeof(TestRepositoryDbContext).FullName, rejected.FirstFailure.DbContextType);
+        await using var verify = host.Services.CreateAsyncScope();
+        Assert.Empty(await verify.ServiceProvider.GetRequiredService<TestRepositoryDbContext>().HardDeleteRows.ToListAsync(token));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -378,7 +406,7 @@ public sealed class SharedTransactionTests
         return builder.Build();
     }
 
-    public sealed class SecondDbContext(DbContextOptions<SecondDbContext> options, ICachedServiceProvider services)
+    public sealed class SecondDbContext(DbContextOptions<SecondDbContext> options, IServiceProvider services)
         : RepositoryDbContext<SecondDbContext>(options, services)
     {
         public DbSet<HardDeleteRow> HardDeleteRows => Set<HardDeleteRow>();

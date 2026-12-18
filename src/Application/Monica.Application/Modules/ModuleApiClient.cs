@@ -74,7 +74,6 @@ public class ModuleApiClient : MonicaModule<ModuleApiClientOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleDependencyInjection>();
         module.Require<ModuleResultEnvelope>();
     }
 

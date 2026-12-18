@@ -148,11 +148,11 @@ namespace Domains.Ordering.Repositories
 
 ## Context
 
-Place the context in `Persistence/OrderingDbContext.cs`. Pass `ICachedServiceProvider` directly to the context base for scoped infrastructure. Both handlers receive the repository through constructor injection. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders. The command above mutates an existing order.
+Place the context in `Persistence/OrderingDbContext.cs`. Pass `IServiceProvider` directly to the context base for scoped infrastructure. Both handlers receive the repository through constructor injection. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders. The command above mutates an existing order.
 
 ```csharp
+using System;
 using Microsoft.EntityFrameworkCore;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Domains.Ordering.Entities;
 
@@ -160,7 +160,7 @@ namespace Domains.Ordering.Persistence;
 
 public sealed class OrderingDbContext(
     DbContextOptions<OrderingDbContext> options,
-    ICachedServiceProvider serviceProvider)
+    IServiceProvider serviceProvider)
     : RepositoryDbContext<OrderingDbContext>(options, serviceProvider)
 {
     public DbSet<Order> Orders => Set<Order>();

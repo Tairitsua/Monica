@@ -6,8 +6,6 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.JsonSerialization.Converters;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.ApplicationModel.Models;
 using System.Net.Http.Json;
 using Xunit;

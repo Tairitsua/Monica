@@ -16,7 +16,6 @@ using Monica.Application.Abstractions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Application.Invocation.Models;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
@@ -94,7 +93,7 @@ public sealed class OperationEntry : Entity<int>
     public string Name { get; set; } = "";
 }
 
-public sealed class OperationDbContext(DbContextOptions<OperationDbContext> options, ICachedServiceProvider provider)
+public sealed class OperationDbContext(DbContextOptions<OperationDbContext> options, IServiceProvider provider)
     : RepositoryDbContext<OperationDbContext>(options, provider)
 {
     public DbSet<OperationEntry> Entries => Set<OperationEntry>();

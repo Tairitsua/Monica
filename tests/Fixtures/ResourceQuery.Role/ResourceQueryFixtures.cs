@@ -8,7 +8,6 @@ using Monica.ApplicationModel.ModelQuery.Abstractions;
 using Monica.ApplicationModel.ModelQuery.Annotations;
 using Monica.ApplicationModel.ModelQuery.Models;
 using Monica.ApplicationModel.Models;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.Results;
 using Monica.ModelQuery.Abstractions;
 using Monica.Repository.Entity.Abstractions;
@@ -39,7 +38,7 @@ public sealed class ResourceQueryDto : EntityDto<int>, IHasDtoSequenceNumber
 
 public sealed record ResourceQueryDetail(string Number, string Region, string Carrier);
 
-public sealed class ResourceQueryContext(DbContextOptions<ResourceQueryContext> options, ICachedServiceProvider services)
+public sealed class ResourceQueryContext(DbContextOptions<ResourceQueryContext> options, IServiceProvider services)
     : RepositoryDbContext<ResourceQueryContext>(options, services)
 {
     public DbSet<ResourceQueryRow> Rows => Set<ResourceQueryRow>();

@@ -14,7 +14,7 @@ Use `Monica.EventBus.Kafka` and `AddKafkaManagement()` for the management backen
 - Set `ModuleKafkaManagementOption.ResolveConfiguredClusters` to supply additional dynamic console clusters.
 - **Startup cluster precedence:** the cluster bound by `UseKafkaProvider(...)` takes precedence over console-managed definitions and rejects console upsert/delete (update it in startup configuration and restart).
 - **Credentials & redaction:** cluster summaries omit SASL usernames/passwords; probes and admin commands resolve credentials server-side. Editing a console cluster with blank credentials keeps stored credentials intact.
-- **EF Core persistence:** when using `UseEfCoreStore(...)`, the host owns `KafkaConsoleDbContext` migrations and can apply [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) in both runtime and design-time callbacks.
+- **EF Core persistence:** when using `UseEfCoreStore(...)`, the host owns `KafkaConsoleDbContext` migrations. For direct design-time construction pass EF options and the owning scope’s `IServiceProvider`. Apply [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) in both runtime and design-time callbacks.
 
 ## Routes and workbench evidence
 

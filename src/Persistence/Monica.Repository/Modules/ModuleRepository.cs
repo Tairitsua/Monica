@@ -152,7 +152,7 @@ public static class ModuleRepositoryRegistrationExtensions
         {
             context.Services.AddScoped<IDbContextProvider<TDbContext>, DefaultDbContextProvider<TDbContext>>();
             
-            context.Services.TryAddTransient<IAuditPropertySetter, AuditPropertySetter>();
+            context.Services.TryAddScoped<IAuditPropertySetter, AuditPropertySetter>();
             context.Services.TryAddSingleton(TimeProvider.System);
             context.Services.AddSingleton(new RepositoryDbContextRegistration(
                 typeof(TDbContext),

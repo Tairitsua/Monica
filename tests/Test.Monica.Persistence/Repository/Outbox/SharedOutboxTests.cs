@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
@@ -203,9 +202,9 @@ public sealed class SharedOutboxTests
         }
     }
 
-    public sealed class FirstContext(DbContextOptions<FirstContext> options, ICachedServiceProvider services)
+    public sealed class FirstContext(DbContextOptions<FirstContext> options, IServiceProvider services)
         : RepositoryDbContext<FirstContext>(options, services);
-    public sealed class SecondContext(DbContextOptions<SecondContext> options, ICachedServiceProvider services)
+    public sealed class SecondContext(DbContextOptions<SecondContext> options, IServiceProvider services)
         : RepositoryDbContext<SecondContext>(options, services);
 
     [Outbox, EventName("tests.shared-notice.v1")]

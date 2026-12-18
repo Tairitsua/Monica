@@ -4,8 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
@@ -40,7 +38,7 @@ public sealed class DbContextFixture<TDbContext> : IDisposable, IAsyncDisposable
         Context = ActivatorUtilities.CreateInstance<TDbContext>(
             scope.ServiceProvider,
             options,
-            scope.ServiceProvider.GetRequiredService<ICachedServiceProvider>());
+            scope.ServiceProvider);
         Provider = new DefaultDbContextProvider<TDbContext>(Context);
         Services = scope.ServiceProvider;
     }
@@ -203,8 +201,7 @@ public sealed class DbContextFixture<TDbContext> : IDisposable, IAsyncDisposable
         services.AddSingleton<IOptions<ModuleClockOption>>(Options.Create(new ModuleClockOption()));
         services.AddSingleton<ICurrentUser, TestCurrentUser>();
         services.AddSingleton(TimeProvider.System);
-        services.AddTransient<IAuditPropertySetter, Monica.Repository.Entity.Services.AuditPropertySetter>();
-        services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
+        services.AddScoped<IAuditPropertySetter, Monica.Repository.Entity.Services.AuditPropertySetter>();
         configureServices?.Invoke(services);
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions

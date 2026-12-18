@@ -44,7 +44,6 @@ public class ModuleUnitOfWork : MonicaModule<ModuleUnitOfWorkOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.AfterIfPresent<ModuleApplicationModel>();
-        module.Require<ModuleDependencyInjection>();
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(pipeline =>
             pipeline.AddBehavior(typeof(UnitOfWorkExecutionBehavior<,>), ExecutionBehaviorOrder.UnitOfWork,
                 static descriptor => descriptor.IsBusinessOperation || descriptor.TransactionMode == ExecutionTransactionMode.Automatic));

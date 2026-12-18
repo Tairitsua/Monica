@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 using Monica.Modules;
@@ -378,7 +377,7 @@ public sealed partial class ExternalOutboxLeaseTests
         return deleted;
     }
 
-    public sealed class ExternalOutboxContext(DbContextOptions<ExternalOutboxContext> options, ICachedServiceProvider services)
+    public sealed class ExternalOutboxContext(DbContextOptions<ExternalOutboxContext> options, IServiceProvider services)
         : RepositoryDbContext<ExternalOutboxContext>(options, services);
 
     private sealed class OutboxCommands : DbCommandInterceptor

@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using Monica.ApplicationModel.Models;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Persistence;
 using Monica.WebApi.ApplicationEndpoints;
@@ -116,7 +115,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
         }
     }
 
-    internal sealed class BacklogContext(DbContextOptions<BacklogContext> options, ICachedServiceProvider services)
+    internal sealed class BacklogContext(DbContextOptions<BacklogContext> options, IServiceProvider services)
         : RepositoryDbContext<BacklogContext>(options, services);
 
     private sealed class PeerAdmission : IApplicationOperationAdmissionPolicy

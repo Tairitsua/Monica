@@ -2,8 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
@@ -22,9 +20,6 @@ public static class DefaultSeams
     /// </summary>
     public static IServiceCollection AddMonicaTestSeams(this IServiceCollection services)
     {
-        services.RemoveAll<ICachedServiceProvider>();
-        services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
-
         services.RemoveAll<IHttpClientFactory>();
         services.AddSingleton<IHttpClientFactory, TestHttpClientFactory>();
 

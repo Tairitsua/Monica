@@ -10,7 +10,6 @@ using Monica.ApplicationModel.Models;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
@@ -59,7 +58,7 @@ public sealed class OutboxContextOwnershipTests
             var parent = typeof(RepositoryDbContext<>).MakeGenericType(context);
             context.SetParent(parent);
             var constructor = context.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard,
-                [typeof(DbContextOptions<>).MakeGenericType(context), typeof(ICachedServiceProvider)]);
+                [typeof(DbContextOptions<>).MakeGenericType(context), typeof(IServiceProvider)]);
             var code = constructor.GetILGenerator();
             code.Emit(OpCodes.Ldarg_0);
             code.Emit(OpCodes.Ldarg_1);
@@ -67,7 +66,7 @@ public sealed class OutboxContextOwnershipTests
             var parentDefinition = typeof(RepositoryDbContext<>);
             var parentConstructor = parentDefinition.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic,
                 binder: null,
-                [typeof(DbContextOptions<>).MakeGenericType(parentDefinition.GetGenericArguments()[0]), typeof(ICachedServiceProvider)],
+                [typeof(DbContextOptions<>).MakeGenericType(parentDefinition.GetGenericArguments()[0]), typeof(IServiceProvider)],
                 modifiers: null)!;
             code.Emit(OpCodes.Call, TypeBuilder.GetConstructor(parent, parentConstructor));
             code.Emit(OpCodes.Ret);

@@ -10,7 +10,6 @@ using Monica.Authority.Identity.Services;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
@@ -64,13 +63,13 @@ internal class TransactionFactory(bool sharedConnection = true, bool application
     }
 }
 
-public sealed class TransactionPrimaryContext(DbContextOptions<TransactionPrimaryContext> options, ICachedServiceProvider services)
+public sealed class TransactionPrimaryContext(DbContextOptions<TransactionPrimaryContext> options, IServiceProvider services)
     : RepositoryDbContext<TransactionPrimaryContext>(options, services)
 {
     public DbSet<OperationEntry> Entries => Set<OperationEntry>();
 }
 
-public sealed class TransactionSecondaryContext(DbContextOptions<TransactionSecondaryContext> options, ICachedServiceProvider services)
+public sealed class TransactionSecondaryContext(DbContextOptions<TransactionSecondaryContext> options, IServiceProvider services)
     : RepositoryDbContext<TransactionSecondaryContext>(options, services)
 {
     public DbSet<OperationEntry> Entries => Set<OperationEntry>();

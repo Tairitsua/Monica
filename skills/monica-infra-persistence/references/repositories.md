@@ -4,6 +4,8 @@
 
 Project the fields you need with LINQ `Select` before materialization. For example, `orders.Select(order => new { order.Id, order.Number })` leaves large payload columns out of the query. Use `Page<T>` for application pages with an optional `int` total. If the contract needs a 64-bit count, keep it in the application result type.
 
+Pass the owning scope's native `IServiceProvider` to `RepositoryDbContext<TContext>`. The protected `Services` property is for optional infrastructure in derived contexts. Inject dependencies such as snapshot readers into repositories directly. The default audit setter is scoped. A context created by the repository factory owns its own scope and must be disposed by its caller.
+
 ## Register the application context
 
 For the context and narrow repository class shapes, use the application repository template in `$monica-application-building-blocks` (`references/templates/repository.md`). In this example, `OrdersDbContext` is that application-owned context and `connectionString` selects its database. Register it inside the host's `AddMonica` callback:

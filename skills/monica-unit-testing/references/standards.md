@@ -28,7 +28,7 @@ Seed with `SeedAsync<TContext,TResult>` and an explicit save. Seeding suppresses
 
 ## Raw building blocks
 
-`BuildingBlockFixture<TBuildingBlock>` constructs a target in a small DI scope with logging and `ICachedServiceProvider`. `WithBuildingBlock<TService, TImplementation>()` shares one scoped implementation across both service types. Use `WithInstance` for explicit doubles. This fixture cannot establish discovery, host ownership, pipeline behavior or lifetime guarantees.
+`BuildingBlockFixture<TBuildingBlock>` constructs a target in a small DI scope with logging. `WithBuildingBlock<TService, TImplementation>()` shares one scoped implementation across both service types. Use `WithInstance` for explicit doubles. This fixture cannot establish discovery, host ownership, pipeline behavior or lifetime guarantees.
 
 ## Source-generator isolation
 

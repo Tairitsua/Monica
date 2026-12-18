@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.EfCore.DbContext;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EntityFrameworkCore.Extensions;
 using Monica.EntityFrameworkCore.Models;
 using Monica.Kafka.EfCore.Providers.EfCore;
@@ -102,7 +101,7 @@ public sealed class InfrastructureContextLayoutTests
         }
     }
 
-    public sealed class LayoutRepositoryContext(DbContextOptions<LayoutRepositoryContext> options, ICachedServiceProvider services)
+    public sealed class LayoutRepositoryContext(DbContextOptions<LayoutRepositoryContext> options, IServiceProvider services)
         : RepositoryDbContext<LayoutRepositoryContext>(options, services)
     {
         public string Shard { get; set; } = "A";
