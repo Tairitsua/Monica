@@ -4,7 +4,7 @@ namespace Monica.EventBus.Abstractions.Handlers;
 /// Handles an event delivered through a Monica distributed event-bus provider.
 /// </summary>
 /// <typeparam name="TEvent">The handled event payload type.</typeparam>
-public interface IDistributedEventHandler<in TEvent> : IEventHandler<TEvent>
+public interface IDistributedEventHandler<in TEvent> : IEventHandler
 {
     /// <summary>
     /// Handles a distributed event.

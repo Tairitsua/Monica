@@ -23,7 +23,9 @@ Runtime and source catalogs identify `ApplicationContract` interfaces, `CommandH
 
 Check assembly inventory when a contract or implementation is missing. Add method-level requirement attributes for requirements specific to a single operation. Use type metadata to describe the contract or implementation group. See `$monica-application-building-blocks` → `references/model/metadata-and-requirements.md`.
 
-Batch event handlers appear as distributed event handlers associated with the event. Keep closed generic event definitions in scope when a handler uses them.
+Both catalogs recognize repositories through `IRepository<TEntity>`, including inherited implementations. A domain interface can have a different name or be omitted. The catalog links the implementation to its entity. Naming rules apply to the implementation after classification.
+
+`IDomainEvent` identifies a domain fact. The local, distributed and distributed batch interfaces identify its consumers. Batch consumers appear under distributed handlers. Keep the generic event definition in scope when handlers use closed payload types.
 
 `BuildingBlocksFacade.GetDomainEventsAsync()` and `GET /framework/building-blocks/domain-event` return full CLR identities and sample payloads. A short name can be ambiguous (`IBuildingBlockCatalog.FindByName` returns null). Constructor-bound payloads can lack a sample and recursive references appear as null. Catalog discovery alone does not verify delivery. Use the EventBus subscription test (`$monica-infra-messaging` → `references/event-bus.md#manual-delivery-and-held-subscriptions`) for that.
 

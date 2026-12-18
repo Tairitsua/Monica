@@ -4,7 +4,7 @@ First identify the [discovered kind](building-blocks.md) and the domain or role 
 
 ## Naming and discovery diagnostics
 
-Distinguish a missing catalog entry from a naming diagnostic. An incorrectly named service can still be discovered. A repository implementing the wrong interface can compile and be absent altogether. The application convention applies even when the host has not enabled diagnostics.
+Distinguish a missing catalog entry from a naming diagnostic. Discovery checks the contract first. Naming rules run on the discovered implementation. The application convention applies even when the host has not enabled diagnostics.
 
 | Kind | Name to use | What to check |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Distinguish a missing catalog entry from a naming diagnostic. An incorrectly nam
 | `ResourceService` | `Resource{Subject}` | Mark every public action with intent and route. |
 | `Entity` | Business noun such as `Order` | The namespace contains `Entities`; a folder alone does not change a namespace. |
 | `DomainService` | `Domain{Purpose}` | Name the coordinated operation, not a generic service container. |
-| `Repository` | `Repository{Aggregate}` | Implement the exact `IRepository{Aggregate}` interface as well as the native contract. |
+| `Repository` | `Repository{Aggregate}` | Use `IRepository{Aggregate}` for a domain interface when needed. |
 | `DomainEvent` | `Event{Fact}` | Name the fact, not the consumer or delivery mechanism. |
 | `LocalEventHandler` | `LocalEventHandler{Purpose}` | The prefix describes local consumption. |
 | `DistributedEventHandler` | `DistributedEventHandler{Purpose}` | Use the same prefix for a batch consumer. |
@@ -24,9 +24,9 @@ Distinguish a missing catalog entry from a naming diagnostic. An incorrectly nam
 | `Seeder` | `Seeder{Purpose}` | Name the preparation it finishes. |
 | `HostedService` | `BackgroundService{Purpose}` or `HostedService{Purpose}` | The former applies to `BackgroundService` subclasses including `MoBackgroundService`; the latter to other `IHostedService` implementations. |
 
-A DTO describes data. Use names such as `InputApproveOrder` or `OrderSummary`. Handlers derive intent from their base class. Use `[CommandOperation]` or `[QueryOperation]` for each resource method.
+A DTO describes data. Use names such as `InputApproveOrder` or `OrderSummary`. Command and query handlers derive intent from their base class. Event handlers declare delivery through their interfaces. Use `[CommandOperation]` or `[QueryOperation]` for each resource method.
 
-For a missing repository, compare simple names literally: `RepositoryOrder` needs `IRepositoryOrder`, not `IOrderRepository`. For a reported violation, inspect `Naming.Enabled`, the global `Mode` and any rule in `Naming.Rules` replacing the default for that kind. Strict rejects a violation; Warning reports it. See `$monica-infra-web` → `references/building-block-catalog.md` for host diagnostics. Do not rename a framework option type to satisfy the application convention.
+For a missing repository, verify the assembly scope and the closed `IRepository<TEntity>` contract. For a reported violation, inspect `Naming.Enabled`, the global `Mode` and any rule in `Naming.Rules` replacing the default for that kind. Strict rejects a violation; Warning reports it. See `$monica-infra-web` → `references/building-block-catalog.md` for host diagnostics. Do not rename a framework option type to satisfy the application convention.
 
 ## Source files and co-location
 

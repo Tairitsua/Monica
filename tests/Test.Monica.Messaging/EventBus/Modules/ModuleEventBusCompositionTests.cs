@@ -40,9 +40,8 @@ public sealed class ModuleEventBusCompositionTests
         AssertTransient<LocalAndDistributedHandler>(scope);
         AssertTransient<OtherLocalHandler>(scope);
         AssertTransient<BatchHandler>(scope);
-        AssertTransient<BaseOnlyHandler>(scope);
+        Assert.Null(scope.ServiceProvider.GetService<MarkerOnlyHandler>());
         AssertTransient<IDistributedEventHandler<DistributedNotice>>(scope);
-        AssertTransient<IEventHandler<DistributedNotice>>(scope);
         AssertTransient<IDistributedBatchEventHandler<BatchNotice>>(scope);
 
         var handlers = scope.ServiceProvider.GetServices<ILocalEventHandler<LocalNotice>>().ToArray();
@@ -77,7 +76,7 @@ public sealed class ModuleEventBusCompositionTests
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             static type => type == typeof(LocalAndDistributedHandler) || type == typeof(OtherLocalHandler) ||
-                type == typeof(BatchHandler) || type == typeof(BaseOnlyHandler);
+                type == typeof(BatchHandler) || type == typeof(MarkerOnlyHandler);
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
@@ -103,11 +102,11 @@ public sealed class ModuleEventBusCompositionTests
         public Task HandleEventAsync(LocalNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class BatchHandler : DistributedBatchEventHandler<BatchNotice>
+    private sealed class BatchHandler : IDistributedBatchEventHandler<BatchNotice>
     {
-        public override Task HandleBatchAsync(IReadOnlyList<BatchNotice> events, CancellationToken cancellationToken)
+        public Task HandleBatchAsync(IReadOnlyList<BatchNotice> events, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 
-    private sealed class BaseOnlyHandler : EventHandlerBase;
+    private sealed class MarkerOnlyHandler : IEventHandler;
 }

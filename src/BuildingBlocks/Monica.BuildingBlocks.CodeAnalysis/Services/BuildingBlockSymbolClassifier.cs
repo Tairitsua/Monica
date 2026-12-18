@@ -15,7 +15,6 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string DISTRIBUTED_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedEventHandler`1";
     private const string DISTRIBUTED_BATCH_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedBatchEventHandler`1";
     private const string DOMAIN_EVENT = "Monica.EventBus.Events.IDomainEvent";
-    private const string DOMAIN_EVENT_BASE = "Monica.EventBus.Events.DomainEvent";
     private const string DOMAIN_SERVICE = "Monica.Application.Abstractions.DomainService";
     private const string ENTITY = "Monica.Repository.Entity.Abstractions.IEntity";
     private const string EXCLUDE_FROM_BUSINESS_TYPE_DISCOVERY_ATTRIBUTE =
@@ -186,14 +185,12 @@ internal sealed class BuildingBlockSymbolClassifier
                 AnalyzeConstructorDependencies: true);
         }
 
-        if (!string.Equals(symbol.GetMetadataName(), DOMAIN_EVENT_BASE, StringComparison.Ordinal)
-            && symbol.FindInterface(DOMAIN_EVENT) is not null)
+        if (symbol.FindInterface(DOMAIN_EVENT) is not null)
         {
             return new(SourceBuildingBlockKind.DomainEvent, [], AnalyzeConstructorDependencies: false);
         }
 
-        if (symbol.FindInterface(REPOSITORY) is not null
-            && symbol.AllInterfaces.Any(candidate => candidate.Name == $"I{symbol.Name}"))
+        if (symbol.FindInterface(REPOSITORY) is not null)
         {
             return new(SourceBuildingBlockKind.Repository, [], AnalyzeConstructorDependencies: true);
         }

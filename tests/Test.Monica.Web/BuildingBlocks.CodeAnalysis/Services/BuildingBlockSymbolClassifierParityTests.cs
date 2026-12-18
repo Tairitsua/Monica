@@ -53,6 +53,8 @@ public sealed class BuildingBlockSymbolClassifierParityTests
                 static candidate => new Classification(candidate.Kind, candidate.ExecutionPoints),
                 StringComparer.Ordinal);
         var options = new ModuleBuildingBlocksOption();
+        options.Naming.Enabled = true;
+        options.Naming.Mode = BuildingBlockNamingMode.Warning;
         var runtimeCatalog = new BuildingBlockCatalog(
             options,
             options.Naming,
@@ -70,6 +72,10 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             StringComparer.Ordinal);
 
         sourceUnits.Should().BeEquivalentTo(runtimeUnits);
+        var nativeStore = runtimeCatalog.GetAll<RepositoryBuildingBlock>()
+            .Single(unit => unit.ClrType.Name == "NativeStore");
+        nativeStore.EntityType.Name.Should().Be("SampleEntity");
+        nativeStore.Alerts.Should().Contain(alert => alert.Source == "NamingConvention");
         sourceUnits["Samples.IOrderingCommandApi"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.ApplicationContract, []));
         sourceUnits["Samples.QueryHandlerDownload"].Should().BeEquivalentTo(new Classification(
@@ -91,6 +97,9 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             SourceBuildingBlockKind.Seeder,
             [SeederExecutionPoints.Run.Value]));
         sourceUnits["Samples.SamplePlainHostedService"].ExecutionPoints.Should().BeEmpty();
+        sourceUnits["Samples.SampleEvent"].Kind.Should().Be(SourceBuildingBlockKind.DomainEvent);
+        sourceUnits["Samples.RepositorySampleEntity"].Kind.Should().Be(SourceBuildingBlockKind.Repository);
+        sourceUnits["Samples.NativeStore"].Kind.Should().Be(SourceBuildingBlockKind.Repository);
         sourceUnits["Samples.SampleBatchHandler"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.DistributedEventHandler, [EventBusExecutionPoints.DistributedBatchHandler.Value]));
         sourceUnits["Samples.SampleMonicaHostedService"].Should().BeEquivalentTo(new Classification(
@@ -362,7 +371,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         [Configuration(DisplayName = "Options")] public sealed class SampleOptions { }
         [Configuration(DisplayName = "Base options")] public class SampleConfigurationBase { }
         public sealed class SampleInheritedConfiguration : SampleConfigurationBase { }
-        public sealed class SampleEvent : DomainEvent { }
+        public sealed record SampleEvent : IDomainEvent;
         public sealed class SampleDistributedHandler : IDistributedEventHandler<SampleEvent>
         {
             public Task HandleEventAsync(SampleEvent eventData, CancellationToken cancellationToken)
@@ -373,9 +382,9 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             public Task HandleEventAsync(SampleEvent eventData, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }
-        public sealed class SampleBatchHandler : DistributedBatchEventHandler<SampleEvent>
+        public sealed class SampleBatchHandler : IDistributedBatchEventHandler<SampleEvent>
         {
-            public override Task HandleBatchAsync(System.Collections.Generic.IReadOnlyList<SampleEvent> events,
+            public Task HandleBatchAsync(System.Collections.Generic.IReadOnlyList<SampleEvent> events,
                 CancellationToken cancellationToken) => Task.CompletedTask;
         }
         public sealed class SampleEntity : Entity<int> { }
@@ -383,9 +392,11 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             DbContextOptions<SampleDbContext> options,
             ICachedServiceProvider services)
             : RepositoryDbContext<SampleDbContext>(options, services) { }
-        public interface IRepositorySampleEntity : IRepository<SampleEntity> { }
+        public interface ISampleStore : IRepository<SampleEntity> { }
         public sealed class RepositorySampleEntity(SampleDbContext context)
-            : EfRepository<SampleDbContext, SampleEntity>(context), IRepositorySampleEntity { }
+            : EfRepository<SampleDbContext, SampleEntity>(context), ISampleStore { }
+        public sealed class NativeStore(SampleDbContext context)
+            : EfRepository<SampleDbContext, SampleEntity>(context) { }
         public sealed class SampleDomainService : DomainService { }
         [ExcludeFromBusinessTypeDiscovery]
         public sealed class SampleExcludedDomainService : DomainService { }

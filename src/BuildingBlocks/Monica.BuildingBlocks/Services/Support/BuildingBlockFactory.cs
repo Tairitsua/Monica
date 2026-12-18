@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Monica.Configuration.Annotations;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus.Abstractions.Handlers;
@@ -68,27 +67,14 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
             return LocalEventHandlerBuildingBlock.Create(shape, catalog, localHandler.GenericArguments[0]);
         }
 
-        if (shape.Type != typeof(DomainEvent) && shape.IsAssignableTo(typeof(IDomainEvent)))
+        if (shape.IsAssignableTo(typeof(IDomainEvent)))
         {
             return DomainEventBuildingBlock.Create(shape, catalog);
         }
 
         if (FindInterface(shape, typeof(IRepository<>)) is { } repository)
         {
-            var repositoryInterface = FindRepositoryInterface(shape);
-            if (repositoryInterface is not null)
-            {
-                return RepositoryBuildingBlock.Create(
-                    shape,
-                    catalog,
-                    repository.GenericArguments[0],
-                    repositoryInterface);
-            }
-
-            catalog.Logger.LogError(
-                "Repository {RepositoryType} was discovered, but its expected interface I{RepositoryType} was not found.",
-                shape.Type.Name,
-                shape.Type.Name);
+            return RepositoryBuildingBlock.Create(shape, catalog, repository.GenericArguments[0]);
         }
 
         if (shape.IsAssignableTo(typeof(IEntity)))
@@ -135,11 +121,5 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
     {
         return shape.BaseTypes.FirstOrDefault(type =>
             type.IsGenericType && type.GetGenericTypeDefinition() == openGenericBase);
-    }
-
-    private static Type? FindRepositoryInterface(BusinessTypeShape shape)
-    {
-        var expectedName = $"I{shape.Type.Name}";
-        return shape.Interfaces.SingleOrDefault(type => type.Name == expectedName);
     }
 }

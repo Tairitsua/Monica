@@ -315,7 +315,7 @@ public abstract class BuildingBlock
                     Message = alertMessage,
                     Source = "NamingConvention"
                 });
-                Logger.LogError("{NamingConventionAlert}", alertMessage);
+                Logger.LogWarning("{NamingConventionAlert}", alertMessage);
                 break;
             case BuildingBlockNamingMode.Disable:
                 break;

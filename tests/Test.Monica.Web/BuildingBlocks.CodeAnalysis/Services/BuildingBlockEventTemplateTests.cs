@@ -52,12 +52,12 @@ public sealed class BuildingBlockEventTemplateTests
         var eventUnit = catalog.GetAll<DomainEventBuildingBlock>().Should().ContainSingle().Which;
         var distributedUnit = catalog.GetAll<DistributedEventHandlerBuildingBlock>().Should().ContainSingle().Which;
         var localUnit = catalog.GetAll<LocalEventHandlerBuildingBlock>().Should().ContainSingle().Which;
-        eventUnit.ClrType.IsSubclassOf(typeof(DomainEvent)).Should().BeTrue();
+        typeof(IDomainEvent).IsAssignableFrom(eventUnit.ClrType).Should().BeTrue();
         eventUnit.ClrType.Name.Should().Be("EventOrderApproved");
-        eventUnit.ClrType.Namespace.Should().Be("Platform.Protocol.PublishedLanguages.DomainOrdering.Events");
+        eventUnit.ClrType.Namespace.Should().Be("Platform.Protocol.Domains.Ordering.Events");
         EventNameAttribute.GetNameOrDefault(eventUnit.ClrType).Should().Be("ordering.order-approved");
-        distributedUnit.ClrType.BaseType!.GetGenericTypeDefinition().Should().Be(typeof(DistributedEventHandler<>));
-        localUnit.ClrType.BaseType!.GetGenericTypeDefinition().Should().Be(typeof(LocalEventHandler<>));
+        distributedUnit.ClrType.GetInterfaces().Should().Contain(typeof(IDistributedEventHandler<>).MakeGenericType(eventUnit.ClrType));
+        localUnit.ClrType.GetInterfaces().Should().Contain(typeof(ILocalEventHandler<>).MakeGenericType(eventUnit.ClrType));
         distributedUnit.EventType.Should().Be(eventUnit.ClrType);
         localUnit.EventType.Should().Be(eventUnit.ClrType);
         distributedUnit.Dependencies.Should().Contain(eventUnit);
@@ -107,9 +107,9 @@ public sealed class BuildingBlockEventTemplateTests
         var source = block.Groups["code"].Value;
         var placeholders = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["$ContractNamespace$"] = "Platform.Protocol.PublishedLanguages.DomainOrdering",
-            ["$ApplicationNamespace$"] = "OrderingService.API",
-            ["$DomainNamespace$"] = "OrderingService.Domain",
+            ["$ContractNamespace$"] = "Platform.Protocol.Domains.Ordering",
+            ["$ApplicationNamespace$"] = "Roles.Ordering",
+            ["$DomainNamespace$"] = "Domains.Ordering",
             ["$SubdomainTag$"] = "ordering",
             ["$FeatureTag$"] = "approval",
             ["$RequirementId$"] = "ORD-REQ-001"
@@ -131,7 +131,7 @@ public sealed class BuildingBlockEventTemplateTests
         var projectAssemblies = new[]
         {
             typeof(BusinessTypeShape).Assembly.Location,
-            typeof(DomainEvent).Assembly.Location,
+            typeof(IDomainEvent).Assembly.Location,
             typeof(BuildingBlockMetadataAttribute).Assembly.Location,
             typeof(ICachedServiceProvider).Assembly.Location
         };
@@ -161,7 +161,7 @@ public sealed class BuildingBlockEventTemplateTests
         global using System.Threading;
         global using System.Threading.Tasks;
 
-        namespace OrderingService.Domain.DomainServices;
+        namespace Domains.Ordering.DomainServices;
 
         public sealed class DomainNotifyWarehouse
         {

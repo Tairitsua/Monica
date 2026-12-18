@@ -5,7 +5,7 @@ namespace Platform.Protocol.Domains.Ordering.Events;
 /// <summary>
 /// Describes the committed approval of an order.
 /// </summary>
-public sealed class EventOrderApproved : DomainEvent
+public sealed class EventOrderApproved : IDomainEvent
 {
     /// <summary>
     /// Gets the approved order identifier.

@@ -7,8 +7,8 @@ Register the primary repository context and its UnitOfWork [transaction boundary
 | Need | Pattern | Transaction / Scope |
 | --- | --- | --- |
 | Domain effects that must finish **before** commit | `IDomainEventQueue` + `IDomainEventHandler<TEvent>` | Runs in the publisher's scope and transaction; exceptions abort commit. Keep free of external side effects. |
-| Immediate in-process reactions | `ILocalEventBus` + `LocalEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
-| Reliable local delivery after commit | `[Outbox]` + `ILocalEventBus` + `LocalEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
+| Immediate in-process reactions | `ILocalEventBus` + `ILocalEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
+| Reliable local delivery after commit | `[Outbox]` + `ILocalEventBus` + `ILocalEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
 | Durable cross-process notifications after commit | `[Outbox]` EventBus event + distributed handler (+ `[Inbox]` for receive deduplication) | Staged in the primary context transaction; delivered at-least-once after commit. |
 
 Before-commit effects, Outbox staging and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation). For entity CRUD projections, `EntityChangedLocalEventHandler<TEntity>` is a local consumer.
@@ -85,7 +85,7 @@ Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING
 Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handler class or method `[Inbox("stable.consumer.name")]`. Receipts, business writes, and outgoing Outbox rows share the primary context's transaction.
 
 - Keep consumer names stable across deployments. For `[ReceiveOnEachInstance]`, Inbox appends `.instance.<host-run-guid>` (reserve 42 characters inside the 200-char column).
-- **Batch Inbox:** `[Inbox]` also supports `IDistributedBatchEventHandler<TEvent>` / `DistributedBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in chunks of up to 100 pairs and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
+- **Batch Inbox:** `[Inbox]` also supports `IDistributedBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in chunks of up to 100 pairs and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
 - **Application-owned retry in a fresh scope:** forward `new EventDeliveryExecutionFeature(originalMetadata)` in `ExecutionFeatureCollection` so Inbox keeps the original `(Source, MessageId)` atomically across a fresh scope after a known rollback (never retry ambiguous commits).
 - **UTC timestamp storage:** Outbox and Inbox map UTC instants into `timestamp` columns as `DateTimeKind.Unspecified` parameters and restore `DateTimeKind.Utc` on read. Do not convert them to local time or enable a global legacy PostgreSQL timestamp switch.
 - For transport delivery beyond the database transaction, see EventBus (`$monica-infra-messaging` → `references/event-bus.md`); for JobScheduler durability, see scheduler (`$monica-infra-jobs` → `references/scheduler.md`).

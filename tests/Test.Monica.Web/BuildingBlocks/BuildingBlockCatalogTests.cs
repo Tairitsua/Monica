@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Application.Abstractions;
@@ -80,9 +81,12 @@ public sealed class BuildingBlockCatalogTests
     [Fact]
     public void ResourceNaming_WhenPrefixIsMissing_ShouldRetainResourceIdentityInWarningMode()
     {
-        var catalog = CreateNamingCatalog(typeof(ApprovalResource), BuildingBlockNamingMode.Warning);
+        var logger = Substitute.For<ILogger>();
+        var catalog = CreateNamingCatalog(typeof(ApprovalResource), BuildingBlockNamingMode.Warning, logger: logger);
         var resource = Assert.Single(catalog.GetAll<ResourceServiceBuildingBlock>());
         Assert.Contains(resource.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
+        Assert.Contains(logger.ReceivedCalls(), call => call.GetArguments() is [LogLevel.Warning, ..]);
+        Assert.DoesNotContain(logger.ReceivedCalls(), call => call.GetArguments() is [LogLevel.Error, ..]);
     }
 
     [Fact]
@@ -626,7 +630,8 @@ public sealed class BuildingBlockCatalogTests
     }
 
     private static BuildingBlockCatalog CreateNamingCatalog(Type type, BuildingBlockNamingMode mode,
-        BuildingBlockNamingRule? rule = null, bool enabled = true, BuildingBlockKind ruleKind = BuildingBlockKind.Configuration)
+        BuildingBlockNamingRule? rule = null, bool enabled = true, BuildingBlockKind ruleKind = BuildingBlockKind.Configuration,
+        ILogger? logger = null)
     {
         var options = new ModuleBuildingBlocksOption();
         options.Naming.Enabled = enabled;
@@ -634,7 +639,7 @@ public sealed class BuildingBlockCatalogTests
         if (rule is not null)
             options.Naming.Rules[ruleKind] = rule;
         return BuildingBlockCatalog.CreateAnalyzed(options, options.Naming,
-            NullLogger<BuildingBlockCatalog>.Instance, [CreateShape(type)], configurationDefinitionRegistry: null);
+            logger ?? NullLogger<BuildingBlockCatalog>.Instance, [CreateShape(type)], configurationDefinitionRegistry: null);
     }
 
     private static BusinessTypeShape CreateShape(Type type)
@@ -741,7 +746,7 @@ public sealed class BuildingBlockCatalogTests
     public sealed class CommonApplicationInfrastructure;
 
     [BuildingBlockMetadata("Changed payload")]
-    public sealed class EventChanged<T> : DomainEvent
+    public sealed class EventChanged<T> : IDomainEvent
     {
         public T? Value { get; set; }
     }
@@ -771,15 +776,15 @@ public sealed class BuildingBlockCatalogTests
         public Task HandleEventAsync(EventChanged<int> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerSingleChanged : DistributedEventHandler<EventChanged<string>>
+    public sealed class DistributedEventHandlerSingleChanged : IDistributedEventHandler<EventChanged<string>>
     {
-        public override Task HandleEventAsync(EventChanged<string> eventData, CancellationToken cancellationToken)
+        public Task HandleEventAsync(EventChanged<string> eventData, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerBatchChanged : DistributedBatchEventHandler<EventChanged<string>>
+    public sealed class DistributedEventHandlerBatchChanged : IDistributedBatchEventHandler<EventChanged<string>>
     {
-        public override Task HandleBatchAsync(IReadOnlyList<EventChanged<string>> events, CancellationToken cancellationToken)
+        public Task HandleBatchAsync(IReadOnlyList<EventChanged<string>> events, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 

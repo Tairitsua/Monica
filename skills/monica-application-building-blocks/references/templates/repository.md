@@ -6,7 +6,7 @@ Give business callers a narrow contract for tracked aggregate loading, staging a
 
 ## Placement and naming
 
-In the domain core place `IRepository{Aggregate}` and `Repository{Aggregate}` together in `Repositories/`. Keep the context and EF mapping in `Persistence/`. The implementation must implement the interface named exactly `I` plus its class name for discovery. A [product EF specialization](../model/naming-and-placement.md#product-specialization-boundaries) does not move the concrete pair to shared infrastructure.
+In the domain core place `IRepository{Aggregate}` and `Repository{Aggregate}` together in `Repositories/`. Keep the context and EF mapping in `Persistence/`. The catalog recognizes `IRepository<TEntity>` through direct or inherited contracts. Use the paired names for readability. Add a domain interface when callers need it. A [product EF specialization](../model/naming-and-placement.md#product-specialization-boundaries) does not move the concrete pair to shared infrastructure.
 
 ## Minimal implementation
 
