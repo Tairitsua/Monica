@@ -1,6 +1,6 @@
 # Observable instance evidence
 
-Grant `ObservableInstance.View` for the monitor and instance, history, exception and statistics reads. Clearing recorded history requires `ObservableInstance.ClearHistory`. The scoped facade and optional monitor endpoints enforce each permission. Publishing observations through the runtime service needs no operator grant. Inventory queries return detached `ObservableInstanceSummary` rows and history queries return `ObservableStateEntrySnapshot` records. Keep live trackers inside the runtime registry.
+Grant `ObservableInstance.View` for monitor pages and instance, history, exception and statistics reads. Clearing history requires `ObservableInstance.ClearHistory`. The scoped `ObservableInstanceFacade` checks each operation in process. Publishing observations through the runtime service needs no operator grant. Inventory and history return detached `ObservableInstanceSummary` and `ObservableStateEntrySnapshot` records. Keep live trackers in the registry.
 
 Register `monica.AddObservableInstance()` inside `builder.AddMonica(...)` when an application object needs a host-owned state tracker and bounded diagnostic history (`DefaultMaxHistorySize` defaults to `100`).
 
@@ -28,9 +28,7 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 `monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) on Console. `AddUIShell()` is optional. The page checks the configured permissions with either layout (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 - `/observable-instance-monitor/instances` and `/observable-instance-monitor/groups` open the registry (`section=registry`, plus `grouping=group` for groups) under the application base path.
-- A refresh that adds the first tracker enables keyboard and pointer input without a reload. Selecting a chart point opens `inspect` with the available `tab` and `seq` in a new history entry. Brushing the exception chart replaces `from` and `to` (Unix milliseconds) together and preserves the other filters.
-- Viewers can reset filters even on empty results. Clearing history requires separate permission and confirmation against the frozen registration identity.
-- Registration filters use deployment time. Changing the date preserves time of day.
+- Exception ranges use Unix milliseconds in `from` and `to`. Registration filters use deployment time.
 - `ObservableInstanceViewModel.IsUnhealthy` derives from `CurrentLogLevel` (state mapping or default). `Warning`/`Error`/`Critical` mean unhealthy. Missing or `None` levels mean unknown. An explicit entry level affects only that record. Recovered trackers can retain exceptions.
 - For diagnostics only. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).
 

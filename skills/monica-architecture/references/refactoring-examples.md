@@ -1,93 +1,20 @@
-# Refactoring Examples & Prohibited Practices
+# Split workbench responsibilities
 
-## Infrastructure Refactoring: God Service → Layered Structure
+## Repository diagnostics
 
-When a single service file grows to 800+ lines handling facade logic, business rules, provider coordination, and state recovery, decompose it:
+When a component mixes database access, permission decisions, shared selection and rendering, follow the path of a single operation. For example, a user selects a context, approves a migration and then refreshes its status. Each step below has a different owner under `src/Persistence/`.
 
-```
-Monica.{Name}/{Feature}/
-├── Abstractions/
-│   ├── I{Extension}.cs                # Public extension points
-│   └── Internal/
-│       ├── I{Store}.cs                # Internal store contracts
-│       └── I{SourceStore}.cs
-├── Models/
-│   ├── {Entity}.cs                    # Public
-│   └── Internal/
-│       ├── {VectorRecord}.cs
-│       └── {QueueItem}.cs
-├── Facades/
-│   └── {Feature}Facade.cs            # ~150 lines, Result<T>
-├── Services/
-│   ├── {Capability}Service.cs         # One clear capability each
-│   └── Support/
-│       ├── {Feature}Registry.cs
-│       └── {Feature}Coordinator.cs
-├── Providers/
-│   ├── Stores/
-│   │   └── File{Store}.cs
-│   └── {Strategy}/
-│       └── {Strategy}Provider.cs
-```
+| Responsibility | Example |
+| --- | --- |
+| Capture the exact context ID, confirm with the user and cancel a pending dialog on exit | `Monica.Repository.UI/UIRepository/Components/RepositoryWorkbench.razor.cs` |
+| Serialize transitions across routes and preserve the migration outcome if refreshing fails | `Monica.Repository.UI/UIRepository/State/RepositoryDashboardState.cs` |
+| Check `RepositoryPermissions.Migrate` for the command and expose a result to the UI | `Monica.Repository/Facades/RepositoryDiagnosticsFacade.cs` |
+| Open a fresh scope, resolve the selected DbContext and perform the provider work | `Monica.Repository/Persistence/Services/RepositoryDbContextDiagnosticsService.cs` |
 
-Key decisions:
-- Single 800-line service → multiple focused services + support services
-- Internal abstractions for store contracts (not needed by external modules)
-- Public abstractions for extension points
-- Providers grouped by capability
-- Facade stays thin (~150 lines), delegates to services
+The [runtime module](module-layout.md) owns authorization and data access. Keep infrastructure services independent of Facades. Extract replaceable provider behavior behind an abstraction when implementations vary. The [UI state](page-state-pattern.md#borrow-circuit-state) borrows the Facade and shares detached outcomes. For host registration and permissions see `$monica-infra-persistence` → `references/repository-diagnostics.md`.
 
-## Prohibited Practices
+## Scheduler readiness
 
-- A single service acting as facade + business logic + provider coordination + state recovery
-- Internal services depending on Facades
-- UI components depending on Providers directly
-- Inventing custom folder names outside the standard layer names
-- Flat root-level `Components/Services/Models` in UI modules
-- Duplicating infrastructure Models in UI modules
-- Complex business logic in Minimal API handlers or Razor pages
-- Using `Helpers/`, `Tools/`, `Common/`, `Misc/` as folder names
-- UI module having its own service layer wrapping Facades (inject Facades directly)
-- Page files exceeding 350 lines (extract to State/ + Components/)
-- `CancellationTokenSource`, `Interlocked`, or polling loops in Razor page `@code` blocks
+A refresh can finish after the user leaves or after another snapshot arrives. In `src/Jobs/Monica.JobScheduler.UI/Components/SchedulerWorkspace.razor`, `OperationLifetime` tracks active requests through component retirement. A separate readiness version rejects superseded results while the component is still alive.
 
-## UI Anti-Pattern: God Page
-
-See `examples/anti-pattern-god-page.razor` for a self-contained fictional example demonstrating all common violations. The example shows:
-
-1. God Page (1,500+ lines doing everything)
-2. 20+ private fields — state machine hiding in a page
-3. Concurrency primitives (`Interlocked`, `CancellationTokenSource`) in `@code`
-4. 6+ `Can*()` guard methods in page code
-5. Flat root-level `Services/` in UI module with unnecessary Facade wrappers
-
-### Correct Structure After Decomposition
-
-```
-Monica.{Name}.UI/
-├── Pages/
-│   └── UI{Name}ManagePage.razor       # ≤ 200 lines — thin composition shell
-├── UI{Name}/
-│   ├── Components/
-│   │   ├── {Name}ListPanel.razor
-│   │   ├── {Name}DetailPanel.razor
-│   │   └── {Feature}Section.razor
-│   ├── Dialogs/
-│   │   └── Create{Name}Dialog.razor
-│   ├── State/
-│   │   ├── {Name}ManagePageState.cs   # All fields, selection, loading
-│   │   └── {Name}PollingState.cs      # CTS, polling loop, Interlocked
-│   └── Support/
-│       ├── {Feature}Coordinator.cs
-│       └── {Feature}Resolver.cs
-├── Localization/
-└── wwwroot/
-```
-
-Key changes:
-- Page shrinks to ~200 lines (composition only)
-- `*UIService` wrappers eliminated — components inject Facades directly
-- 20+ page fields → dedicated State classes
-- Polling/concurrency → dedicated PollingState (owns CTS and Interlocked)
-- `Can*()` guards → computed properties on state classes
-- Flat `Services/` → `UI{Name}/State/` + `UI{Name}/Support/`
+For a page that creates its own state and inspectors, see `src/Jobs/Monica.JobScheduler.UI/Pages/SchedulerStatisticsPage.razor`. The page releases its subscriptions and coordinates retirement of each owner. A dialog decision can unblock a pending operation, so initiate dialog cancellation before waiting on that operation.

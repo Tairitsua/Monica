@@ -4,6 +4,6 @@ Reference `Monica.Utilities.UI` in a Web host. Register `monica.AddDiffHighlight
 
 Grant `DiffHighlight.View` for the workbench and calls to the scoped `DiffHighlightFacade`. Comparison runs in process.
 
-The workbench starts in Character mode. It keeps the last accepted comparison separate from the current drafts. Editing a draft marks that result stale. Compare again to update it. The character detail limit is clamped to 100 through 1000. Clearing it or entering an incomplete number retains the previous limit. Comparing two empty drafts deliberately produces an empty result, distinct from a comparison that has not run. A manual comparison with the drafts open focuses the accepted result on compact layouts, including hosts without the default Shell.
+Character mode is the default. Its detail limit is clamped to 100 through 1,000. Editing a draft marks the accepted result stale until the next comparison.
 
 For an embedded viewer, use `$monica-ui-components` → `references/diff.md`.

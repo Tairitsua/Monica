@@ -46,7 +46,7 @@ modelBuilder.Entity<AuditQueueRow>()
 
 Mark infrastructure explicitly; do not infer it from namespaces, class names, audit bases, or table prefixes. Unmarked business entities keep their mappings. Owned dependents sharing the same table follow its placement; separately mapped owned tables use the owned-navigation overload. EF entity splitting of a marked entity is currently rejected with a diagnostic: map separate infrastructure entities/tables explicitly. Views and unrelated sequences require their own provider-specific mapping and migration plan.
 
-Do not combine the common policy with a conflicting explicit per-table schema. `LeaseTableOptions.Schema` has been removed: configure `UseMonicaTableLayout` on every participant and retain `LeaseTableOptions.ExcludeFromMigrations`. Without an explicit layout, the table declaration has normal `ToTable` behavior.
+Do not combine the common policy with a conflicting explicit per-table schema. For shared leases, configure `UseMonicaTableLayout` on all participants and set `LeaseTableOptions.ExcludeFromMigrations` on non-owners. Without an explicit layout, the table declaration has normal `ToTable` behavior.
 
 ## Model identity and ownership
 
@@ -62,4 +62,4 @@ Shared cross-context atomic work additionally requires one scoped `DbConnection`
 
 ## Verification
 
-Test metadata and generated SQL for each supported provider, then execute a real-provider bootstrap/upgrade and persistence smoke test. Include plain and framework contexts, two layouts for the same type, model/shard variants, migration exclusions, cached-service reuse, and supplied-model rejection. SQLite rollback proves its flat layout only; it is not evidence for GaussDB schema creation, quoting, lease claims, or migration-history locking.
+Inspect generated SQL and test bootstrap and upgrade on each target provider. A SQLite rollback exercises the flat layout only. Verify schema creation, quoting, lease claims and migration-history locking on the database that will run them.

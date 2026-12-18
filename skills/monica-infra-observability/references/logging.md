@@ -31,7 +31,7 @@ monica.AddLogging().AddHttpLogging(options =>
 
 - Console and file sinks default on. Their asynchronous queues may drop events when full. `EnableConsoleSink` removes only Microsoft's console provider. Debug, EventSource and custom providers remain.
 - `ConfigureLogger` extends the default setup. `CustomLoggerFactory` replaces it and bypasses that callback. The host owns logger disposal.
-- The template includes `SourceContext` and native `[{TraceId}/{SpanId}]`. Read `LogEvent.TraceId` and `LogEvent.SpanId`. Building Block enrichment adds `BuildingBlockName` without replacing the category.
+- The template includes `SourceContext` and native `[{TraceId}/{SpanId}]`. Read `LogEvent.TraceId` and `LogEvent.SpanId`.
 - `UniqueOverSpan` in `Monica.Logging.Extensions` filters Serilog sinks only. Matching rendered messages share a fixed window from first emission. At 16,384 active keys, new keys pass through untracked.
 - Operator logs retain full exceptions independently of [response diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
 
@@ -40,8 +40,6 @@ monica.AddLogging().AddHttpLogging(options =>
 `LogFileLocation.Resolve(options)` uses `LogFilePath` or `<LogDirectory>/Logs/<LogFileName>`, defaulting to `AppContext.BaseDirectory` and `<EntryAssembly>.log` (`Monica.log` without an entry assembly). Defaults are `RollOnFileSizeLimit = true`, `FileSizeLimitBytes` of 1 GiB, `RollingInterval.Infinite`, `RetainedFileCountLimit = 31` and `RetainedFileTimeLimit = null`. Retention runs on open or roll. Disabling size rolling stops writes at the cap until another roll occurs.
 
 Register `monica.AddLoggingUI()` from `Monica.Logging.UI` to enable the Console reader with or without `AddUIShell()` (`$monica-infra-ui`, `references/shell-and-access.md`). The local reader at `/logging-monitor` follows the latest matching period and numeric sequence, such as `app20261216_001.log`. Rotation resets the window and generation. Selecting a file under `/logging-monitor/files` pins it across polls. Opening line evidence preserves the reader’s file selection. To resume automatic selection, choose **Use latest file**, reopen the reader without `?file=` or call `LogReadingSession.SwitchToFileAsync(null, initialLines)`. Switching the file starts the new reader paused. Use **Follow** to start polling.
-
-The viewer owns its scroll and selection module. Route changes retire that module and drain accepted callbacks. Reconnectable transport loss keeps the circuit alive. Permanent circuit closure ends pending interop without waiting for a vanished browser, while live calls still honor the configured JavaScript timeout.
 
 Both monitor pages and the in-process file catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. Both download routes belong to the UI. Treat both permissions as sensitive because log records can contain application data.
 

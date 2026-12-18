@@ -1,75 +1,53 @@
-# Monica Testing Standards
+# Monica testing standards
 
 ## Layout
 
-- Keep runnable test suites (`13` projects) under `tests/` and non-runnable shared fixtures (`7` projects) under `tests/Fixtures/`.
-- Put host-independent and host test helpers in `src/Testing/Monica.Testing/`, EF and repository fixtures in `src/Testing/Monica.Testing.Persistence/`, and UI helpers in `src/Testing/Monica.Testing.UI/`. See [scenario selection](../SKILL.md#persistence-scenarios).
-- Name runnable framework suites `Test.Monica.{Suite}` by vertical pillar and mirror the production packages and source layout in subfolders inside them.
+Use `tests/Test.Monica.{Suite}/` for runnable suites grouped by pillar and `tests/Fixtures/` for shared non-runnable fixtures. Mirror source folders. Name classes `{TypeName}Tests` and methods `Method_WhenCondition_ShouldExpectation`. Prefer public contracts. Keep any indispensable `InternalsVisibleTo` limited to the owning test assembly.
 
-## Boundary Selection
+Use xUnit v3, AwesomeAssertions, NSubstitute with its analyzer and the repository coverage configuration. Keep scenario-specific doubles and data in the suite. In `src/Testing/`, put reusable host helpers, assertions and seams in `Monica.Testing`, EF helpers in `Monica.Testing.Persistence` and UI helpers in `Monica.Testing.UI`. Runtime suites stay independent of presentation packages. Reference Web packages explicitly when testing endpoints.
 
-| Behavior under test | Test boundary |
-|---|---|
-| Value objects, parsers, validators, deterministic support code | Direct construction |
-| One Building Block with every collaborator supplied explicitly | Raw `BuildingBlockFixture<TBuildingBlock>` |
-| Module graph, options, DI registration, proxies, hosted lifecycle, or cross-scope behavior | `MonicaTestApplicationFactory<TDiscoveryAnchor>` scenario |
-| Blazor behavior contract, when UI testing is explicitly requested | bUnit in the UI test project |
-| Incremental source-generator input, diagnostic, or generated source | In-memory Roslyn `GeneratorDriver` |
+## Scenario ownership
 
-`BuildingBlockFixture<TBuildingBlock>` does not validate Monica composition. Do not add a separate `ApplicationServiceFixture`; application services use either the raw Building Block fast path or a real scenario host according to the behavior being tested.
+Use `MonicaTestApplicationFactory<TDiscoveryAnchor>` for real composition. Reuse the factory, create one application per scenario and dispose child scopes before the application. Test registration through resulting dependencies, options, DI resolution or module snapshots.
 
-## Source-Generator Isolation
+- Configure host inputs in `ConfigureHost` and modules in `ConfigureMonica`. Override `TypeDiscoveryAssemblies` when the anchor assembly is insufficient.
+- Put stable replacements in `ConfigureServices`, calling the base implementation to keep default seams. Pass scenario-specific replacements to `CreateAsync`. Both apply before the host is built.
+- After build, `ITestApplicationInitializer` instances run in order in one scope disposed before middleware, mapping and startup. `CreateScope` borrows the fixed graph. Never copy it into a second root provider.
+- Exercise typed operations through scoped domain APIs and HTTP bindings through the test server. The generated binding activates the implementation privately.
 
-- Build source-generator scenarios from in-memory `CSharpCompilation` instances and explicit `MetadataReference` values.
-- Instantiate the public incremental generator and adapt it with `AsSourceGenerator()` for `CSharpGeneratorDriver`.
-- Assert both `GeneratorDriverRunResult` and the updated compilation. Generated text alone cannot prove that same-compilation references bind.
-- Compare a repeated run using identical inputs to prove deterministic hint names, source text, and diagnostics.
-- Keep semantic generator tests free from solution builds, analyzer package imports, generated-source output folders, and repository file writes.
-- Use MSBuild integration tests only for behavior actually owned by `.props`, `.targets`, packaging, or post-compilation tasks.
+## Persistence scenarios
 
-## Scenario Ownership
+Import `Monica.Testing.Persistence`. Dispose `DbContextFixture<TDbContext>` after isolated repository tests. Use a real scenario host for transactions, activation or delivery.
 
-- Treat one `MonicaTestApplicationFactory.CreateAsync(...)` call as one test scenario.
-- Give every scenario its own complete host and `MonicaApplication`.
-- Apply module and service registrations before host build.
-- Apply stable project seams in factory `ConfigureServices(...)`.
-- Apply test-specific seams in the `CreateAsync(...)` callback.
-- Create child scopes with `MonicaTestApplication.CreateScope(...)`; never use scopes to replace registrations.
-- Dispose scopes before disposing their application.
-- Never copy a built host's service descriptors into a second root provider.
+Keep production context registration. `UseTestDatabase<TContext>` supplies a SQLite schema initializer and a separate database per scenario and context type with fresh scoped connections. With `UseRealTestDatabase` the caller owns schema setup and cleanup.
 
-## Isolation and Parallelism
+Seed with `SeedAsync<TContext,TResult>` and an explicit save. Seeding suppresses entity projections. Act through the actual operation or use `ExecuteAsync` for a repository callback requiring `IUnitOfWorkManager`. Inspect committed data with `VerifyAsync<TContext>`. Keep audit policy and control its time, identity and ID inputs.
 
-- Run independent scenarios in parallel by default; host-owned Monica state does not require global serialization.
-- Keep stateful doubles owned by the scenario host or a scenario scope.
-- Use unique database names, ports, directories, topics, and queue names when a test touches external state.
-- Serialize only a named shared external resource that cannot be isolated. Document the reason on that collection or fixture.
-- Add contract coverage for two simultaneous hosts when changing module composition, logging ownership, type discovery, or singleton lifetimes.
+- Test returned failures and handled exceptions separately from escaping exceptions and explicit aborts, including after an early flush. Retry in a fresh scope. See `$monica-infra-persistence` → `references/transactions.md#business-outcomes-and-explicit-abort`.
+- For multiple participants, verify selection and final flush of the primary context that owns Inbox and Outbox rows. Inspect generated keys and immutable payloads after commit. Use the real scoped bus, replace `IEventTransport` for recording, and call `DrainOutboxAsync<TContext>` to test delivery, retry identity and Inbox uniqueness.
 
-## Core Assertions
+## Raw building blocks
 
-Use `Monica.Testing.Time.ControllableTimeProvider` for deadline/renewal behavior shared across workers. `WaitForTimerAsync` waits for a scheduled absolute elapsed-time deadline before advancing; `Advance` delivers due timers in order, `AdvanceAfterPause` models delayed timer delivery, and `AdjustWallClock` changes wall time without changing monotonic elapsed time. Await explicit worker/store barriers as well as timers: advancing the clock does not drain asynchronous continuations. See `tests/Test.Monica.Hosting/Locker/Leases/LeaseCoordinatorTests.cs` for independent renewal, late responses, clock movement, and shutdown cases. Keep provider concurrency claims in native integration tests rather than inferring them from this clock or SQLite.
+`BuildingBlockFixture<TBuildingBlock>` constructs a target in a small DI scope with logging and `ICachedServiceProvider`. `WithBuildingBlock<TService, TImplementation>()` shares one scoped implementation across both service types. Use `WithInstance` for explicit doubles. This fixture cannot establish discovery, host ownership, pipeline behavior or lifetime guarantees.
 
-- Prefer public-surface assertions.
-- Assert `Result` and `Result<T>` status, message, and data explicitly.
-- Assert successful `Result<string>.Data` to catch the string-overload trap.
-- Test module composition through dependencies, options, registrations, or runtime snapshots.
-- Assert side effects through repositories, DbContexts, recording event buses, state stores, or other public boundaries.
+## Source-generator isolation
 
-## Stack
+Use `Microsoft.CodeAnalysis.CSharp` in `tests/Test.Monica.Analyzers`. Keep tests that need real EF types in `tests/Test.Monica.Web`.
 
-- xUnit v3
-- AwesomeAssertions
-- NSubstitute and `NSubstitute.Analyzers.CSharp`
-- coverlet.collector
-- bUnit only in UI test projects
-- Microsoft.CodeAnalysis.CSharp only in generator test projects
+1. Reference the generator as a test dependency. Construct in-memory `CSharpCompilation` inputs with explicit metadata references and language version. Run the incremental generator through `CSharpGeneratorDriver`.
+2. Assert diagnostics and the updated compilation. For operations, exercise domain API ownership across roles, handler signature matching, stable IDs, independent internal RPC and public HTTP bindings, parameter sources, cancellation, result projections and invalid declarations. Include `[LocalOnly]` and attempts to bypass generated dispatch.
+3. Repeat with identical inputs and compare hint names, source and diagnostics. Keep generation free of file writes. Use MSBuild integration only for build, packaging or export behavior.
 
-## Execution
+## Isolation and parallelism
 
-- Use the repository runner or the relevant test project, with paths understood by the selected SDK.
-- Keep processes that share build outputs sequential; use MSBuild's internal parallelism inside a build.
+Run independent scenarios in parallel. Keep mutable doubles scenario-local and allocate unique ports, database names, directories, topics and queues. Serialize only a documented shared resource that cannot be isolated. Exercise two simultaneous hosts when changing composition, logging ownership, discovery or singleton lifetimes.
 
-## UI Verification
+## Core assertions
 
-Run or add UI rendering tests only on explicit user request. Use browser smoke checks for ordinary UI development. When requested, cover authorization, disposal and late-result safety, no mutation on failure, or security properties such as credentials staying out of markup. Do not add assertions for layout, CSS classes, localized-key presence, or visual composition.
+- Assert `Result` status, message and data independently, especially string data, allowed nulls, Created responses and forwarded failure metadata. See `$monica-infra-execution` → `references/results.md`.
+- Use `Monica.Testing.Time.ControllableTimeProvider` for worker deadlines. Await `WaitForTimerAsync` before advancing. `Advance` delivers due timers in order, `AdvanceAfterPause` models delayed delivery and `AdjustWallClock` changes only wall time. Await explicit worker or store barriers to observe asynchronous continuations. See `tests/Test.Monica.Hosting/Locker/Leases/LeaseCoordinatorTests.cs`.
+- For log assertions, inject `FakeLogger<T>` from `Microsoft.Extensions.Diagnostics.Testing`. Use `NullLogger<T>.Instance` for direct construction when logging is irrelevant. Keep assertions independent of diagnostic xUnit output.
+
+## UI verification
+
+Use browser smoke checks for UI changes. Add bUnit tests only on explicit request. Test observable behavior such as authorization, retirement of pending work, preserving state after failure or keeping credentials out of markup. Leave layout, CSS classes, resource keys and visual composition to browser checks.

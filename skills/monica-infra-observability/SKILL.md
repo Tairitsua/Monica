@@ -13,7 +13,7 @@ Health, logging, execution timing, tracing, and metrics have independent registr
 | Decide whether the host and its dependencies are ready or live | [Health checks](references/health-checks.md) |
 | Configure Serilog sinks, request logging, or local log-file inspection | [Logging](references/logging.md) |
 | Measure slow or running business operations | [Execution timing](references/execution-timing.md) |
-| Follow a controller, execution, database, or remote call chain | [Tracing](references/tracing.md) |
+| Trace an application HTTP operation, execution, database query or remote call | [Tracing](references/tracing.md) |
 | Inspect standard process, GC, and coordination metrics | [Runtime and lease metrics](references/metrics.md) |
 | Export OpenTelemetry signals or inspect exact local series | [OpenTelemetry](references/opentelemetry-metrics.md) |
 | Read a current-process memory snapshot and the latest completed GC | [Memory analysis](references/memory-analysis.md) |

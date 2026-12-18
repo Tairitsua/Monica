@@ -40,10 +40,6 @@ Management routes are opt-in for each module. Inside `builder.AddMonica(...)`, s
 
 Model metadata, Prometheus scraping, Git webhooks and Markdown image serving follow their feature registrations. Health probes use their own endpoint switches. `MonicaEndpointPort` checks the local connection port for marked routes, including management groups, Swagger documents, UI resources and health probes. Other listeners return 404 for these routes. Application operations retain their own admission rules and may still match on that port. Disable `AutoAddMonicaHttpListener` when the deployment owns listener binding.
 
-Sources: `src/Web/Monica.WebApi/Modules/ModuleSwagger.cs`, `src/Web/Monica.WebApi/Swagger/Services/Support/SwaggerDocumentCatalog.cs`, `SwaggerOpenApiConfigurator.cs`, `src/Foundation/Monica.Core/MonicaModuleSystemOptions.cs`, `src/Foundation/Monica.Core/Modularity/Extensions/ManagementApiRegistrationExtensions.cs`, and `src/Foundation/Monica.Core/Modularity/Extensions/MonicaApplicationBuilderExtensions.cs`.
-
-The native-provider scenarios in `tests/Test.Monica.Web/ApplicationInvocation/SwaggerRoleDocumentTests.cs` cover operation role ownership, explicit document overrides, custom predicate exclusions, remote placement, empty role documents, name collisions, and standalone defaults.
-
 ## Collection responses
 
 Use `[CollectionResponse(typeof(StockItemRow))]` from `Monica.ApplicationModel.Annotations` on a projected HTTP method to describe its full-row DTO. A page keeps the configured result and paging fields. A stream documents a bare JSON array. When a page or stream input implements `IFieldSelectionRequest`, the item schema accepts both the full DTO and a selected-field object.

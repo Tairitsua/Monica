@@ -6,10 +6,6 @@ The runtime registration ships in `Monica.DevOps`. A host that installs this wor
 
 Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService. `AddGitUI()` brings Localization and Console. Add `AddUIShell()` for the optional shell. The host controls access to each route (`$monica-infra-ui`, `references/shell-and-access.md`).
 
-Use `MoQuerySearch` for the Git search draft and `q` for the applied text. Opening repository evidence retains the current filters. For example, a host mounted at `/lab/` can open `/lab/git-repositories?sort=size&repo=alpha`. Closing the evidence sheet should retain `sort=size`. On the history page, `repo` filters the list and `inspectRepo` selects evidence independently.
-
-The repository and history documents load the activity module for keyboard navigation on the timeline and hourly strip. Opening Credentials alone does not load those charts.
-
 ## Register repositories and sync triggers
 
 ```csharp
@@ -38,8 +34,6 @@ builder.AddMonica(monica =>
 - **Ready vs clean:** `Ready` is a runtime status, not proof of a clean worktree, remote connectivity, or valid credentials. Missing last-sync timestamps mean no successful sync in the current host process.
 - **In-memory history:** `GitFacade.GetSyncHistoryAsync()` retains active operations plus up to 200 completed operations host-wide (25 per repository) in process memory until restart.
 
-The Console workbench reserves one command while a confirmation is open. Cancel is focused initially. Escape or Cancel releases the reservation without starting a command. Accepting a captured operation starts it once, even if another click arrives before the response.
-
 ## Credentials and redaction
 
 - `/git-credentials` and `GitFacade.GetRepositoryReferencesAsync()` expose registered credential metadata (ID, auth kind, username, token/password presence) and resolver precedence (descending `Order`, then case-insensitive resolver ID; first non-null resolver wins).
@@ -58,4 +52,4 @@ Registering any GitHub/GitLab base-family provider requires its non-blank creden
 
 Unknown routes return `404` without reading the body. GitHub checks the single signature header, reads bounded raw bytes and verifies HMAC, then inspects the event and JSON. GitLab checks the single token header, then the event, then reads bounded bytes and parses JSON. Authentication failures return generic `401`; oversized bodies return generic `413` (`MaxWebhookPayloadBytes`, default 1 MiB); invalid authenticated event headers, UTF-8, or JSON return `400`. Ignored events or disabled `Webhook` synchronization return `202` without lookup. Authenticated sync requests return `404` for unmatched repositories, `202` for successful sync, or `500` for failed sync.
 
-Breaking changes: `IGitWebhookProvider.RouteSegment` is removed; unkeyed DI registrations are rejected during composition (ignored if added later). Override the authenticated handlers, not the sealed processing methods; their `JsonElement` replaces `JsonDocument` and expires when the handler task completes. Construct `GitWebhookProcessResult` via `Accepted`, `Rejected`, or `SyncRequested`.
+Register providers by route. Composition rejects unkeyed registrations. For GitHub and GitLab subclasses, override the authenticated handler. Its `JsonElement` expires when the handler task completes. Return `GitWebhookProcessResult` through `Accepted`, `Rejected` or `SyncRequested`.

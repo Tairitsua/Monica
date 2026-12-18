@@ -7,16 +7,23 @@ description: Apply Monica's Domain, Role and Host boundaries and the repository'
 
 ## L1 — Everyday boundaries
 
-Start here and load the `<project>-application-spec` designated by the repository. For an ordinary Handler, Entity, Query or Repository change, go directly to the matching template in `$monica-application-building-blocks`. The full architecture and specification references are not prerequisites. If a project spec is absent, inspect the existing owners and apply the shared defaults; do not invent project rules.
+Load the repository's `<project>-application-spec` with this entry. If absent, inspect existing owners and use shared defaults. Go straight to the matching [building block](../monica-application-building-blocks/SKILL.md) for ordinary changes.
 
-- **Domain:** `src/Domains/{X}/Domains.{X}` owns entities, invariants, value objects, domain services, repository interfaces and implementations, contexts and mappings. Keep business transitions on the owning entity. Never reach into another domain's database or implementation.
-- **Role:** `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns application entry points, handlers and autonomous integrations. Start with flat `Commands/` and `Queries/`. A new use case does not require another project, module or application layer.
-- **Host:** `src/AppHost/{Product}.Host/Composition/` selects modules, providers, middleware and endpoints. Project references determine the available implementations; deployment assigns roles to logical AppIds. Configuration cannot activate code absent from the artifact. Do not put business rules in the executable.
-- **Direction:** Host → Roles → own Domain → Infrastructure → Protocol → Foundation. Skip levels downward, never reference peer implementations or depend on a Host or test project from production libraries. `Platform.Infrastructure` holds genuinely shared technical code. Keep `Platform.Foundation` independent of Monica and other Platform projects.
-- Put typed interfaces in `Platform.Protocol` with their DTOs, events and identifiers. Declare a domain and intent on each typed [contract](../monica-application-building-blocks/references/templates/application-contract.md). Put routes, authorization and transactions on role-owned [handlers and resource methods](../monica-application-building-blocks/references/templates/operation.md). Keep persistence, providers and host options out of Protocol.
-- Domain and Role identify ownership. Host and AppId describe packaging and placement. Inject the contract for every typed business call, including calls within a role or transaction. Check authority and `ActiveOwner` placement before assuming local delivery. Private steps stay with the owning method, entity, domain service or repository.
-- **Composition and commit:** Start from the simplest composition that satisfies the business promise. Generated calls default to `ApiTransaction.Shared`: prefer local generated APIs and one shared transaction for writes that must succeed together when local execution, a common writable UnitOfWork owner, compatible shared connection and isolation requirements are available. Reusable operations express business outcomes and preserve caller transaction ownership rather than opening hidden independent scopes. Select `.WithTransaction(ApiTransaction.Independent)`, queues, events, jobs, locks or extra states only for a demonstrated business or runtime constraint. An active physical transaction cannot cross HTTP. Inspect child results: returning a failure does not request rollback; explicitly abort when required. See `$monica-application-building-blocks` → `references/scenarios/composition-by-semantics.md`.
-- Match each filename to the primary type, including `CommandHandler`, `QueryHandler` and `Resource` prefixes. Give discovered building blocks explicit `[BuildingBlockMetadata]`. Link real requirements with `[BuildingBlockRequirement]` on the applicable type or method.
+| Question | Decision |
+| --- | --- |
+| **Domain** — Who can change the state? | `src/Domains/{X}/Domains.{X}` owns invariants, entities, domain services, repositories and mappings. Never access another domain's tables or implementation. |
+| **Role** — Who implements the behavior? | `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns handlers, resource methods and autonomous integrations. Start with flat `Commands/` and `Queries/`. |
+| **Host** — What code ships? | `src/AppHost/{Product}.Host/Composition/` selects implementations, modules, providers, middleware and endpoints. Configuration cannot add missing code. |
+| **AppId** — Which roles are active here? | Placement selects role-owned receivers and autonomous work. Replicas share an AppId. |
+| **Operation** — What can callers invoke? | Put [typed APIs](../monica-application-building-blocks/references/templates/application-contract.md), DTOs, events and IDs in `Platform.Protocol`. [Implementations](../monica-application-building-blocks/references/templates/operation.md) own public routes, authorization and transaction policy. |
+| **Invocation** — Where does a call run? | Inject the domain API even within one role. Ordinary calls prefer a packaged implementation, including a passive one. Check authority and `ActiveOwner` before assuming local execution. |
+| **UnitOfWork** — What commits together? | Prefer one writable transaction for joint success. Local generated calls default to `Shared` participation. Verify a common connection and compatible isolation. A failed result alone permits commit. |
+
+Keep dependencies flowing **Host → Roles → own Domain → Infrastructure → Protocol → Foundation**. Skip levels downward as needed. Keep peers independent, shared technical code in `Platform.Infrastructure` and `Platform.Foundation` free of Monica and other Platform dependencies. Production libraries never depend on hosts or tests.
+
+Start with the smallest local design. A different domain, role or AppId alone requires neither HTTP nor a separate commit. Keep private steps on the owning method, entity, domain service or repository. Check [composition decisions](../monica-application-building-blocks/references/scenarios/composition-by-semantics.md) before introducing independent writes, asynchronous handoffs or coordination.
+
+Match filenames to primary types. Give discovered building blocks explicit `[BuildingBlockMetadata]` and link real requirements with `[BuildingBlockRequirement]` on the relevant type or method.
 
 ## L2 — Select the task
 

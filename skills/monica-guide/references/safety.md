@@ -19,8 +19,8 @@ Global bindings are lookup locators, not authorization. Observe checkout dirtine
 
 One user-level installation holds one active release per product, recorded in the unified ledger; every workspace installs from that same release, so projects never pin divergent skill versions. When a repository's expectation and the installed release differ, diagnose the conflict and require an explicit reconfigure from one complete bundle; never mix files across releases. Retired skill aliases still present in a target root are diagnosed by `doctor` (`stale-alias` checks) with the canonical replacement; directories no release owns are reported as unmanaged.
 
-Apply safety is structural: every mutation is previewed with a digest, applied under the engine mutation lock through staging directories, and verified against the catalog afterwards. A failed apply leaves installed skills untouched — staged trees are swapped in only after they are complete — and stale staging directories never block the next run.
+For skill installation, review the [plan digest](cli.md#mutating-commands) before applying. Under its mutation lock the engine stages complete directories, swaps them into place and verifies the catalog. A failed apply preserves installed skills. Stale staging directories do not block a retry. The `issue set` preference takes effect immediately.
 
 ## Contribution safety
 
-Route contribution preparation to `$monica-contribution`. Local classification and drafting need no further approval; every remote mutation (Issue/Discussion/PR creation, branch creation, pushing, draft PR publication) requires fresh current-session approval. Suspected vulnerabilities always use the private security route.
+Route contribution preparation to `$monica-contribution`. Check `issue status` before preparing an issue. `prepare` permits local drafting, `ask` requires approval first and `never` excludes issue preparation. Every remote mutation requires current-session approval. Suspected vulnerabilities always use the private security route.

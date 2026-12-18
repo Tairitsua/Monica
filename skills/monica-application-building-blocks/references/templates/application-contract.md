@@ -29,6 +29,6 @@ Use `Task<Result>` or `Task<Result<T>>` and a trailing optional cancellation tok
 | In-process only | `[LocalOnly]` on the method | Generic handler with no HTTP route |
 | HTTP only | None | Non-generic handler or resource method with `[PublicHttp]` |
 
-For a live role resource use `[Operation(Placement = OperationPlacement.ActiveOwner)]`. Default IDs use domain, intent and action without the Async suffix. Retain an already published ID with `[Operation(Id = "...")]` on the API method when renaming. Keep permissions, transactions and public routes on the implementation.
+For a live role resource use `[Operation(Placement = OperationPlacement.ActiveOwner)]`. When renaming, [preserve published IDs](../../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). Keep permissions, transactions and public routes on the implementation.
 
 Configure the [application model](../../../monica-infra-hosting/references/application-model.md) and register [invocation](../../../monica-infra-execution/references/invocation.md). Inject the scoped proxy. Use `WithTransaction(ApiTransaction.Independent)` only for a deliberate independent commit. See the [HTTP binding rules](../../../monica-infra-web/references/endpoints-and-execution.md#request-binding) for public clients.

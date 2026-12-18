@@ -1,89 +1,40 @@
-# Sociable Application Testing Standards
+# Application testing standards
 
-## Test Shape
+Start with the [production owner](project-naming.md). Use `{TypeUnderTest}Tests` and `Method_WhenCondition_ShouldExpectation`. Name a factory `{Boundary}TestApplicationFactory` and its field `_factory`. Keep assertions in tests and fixtures stateless.
 
-A sociable scenario creates a complete Monica host, replaces only boundaries before host build, and resolves production handlers, domain services, repositories, mappers, options, and module services from DI.
+## Factory rules
 
-Use focused direct or raw Building Block tests only when host composition adds no relevant behavior.
+Reuse a repository factory or derive from `MonicaTestApplicationFactory<TDiscoveryAnchor>` in `Monica.Testing.Hosting`. Reference production Web packages explicitly for endpoint tests. Add `Monica.Testing.Persistence` for [database scenarios](database-isolation.md).
 
-## Project Layout
+1. Supply host inputs through `ConfigureHost`. The discovery anchor contributes only its own assembly. Override `TypeDiscoveryAssemblies` for all needed production assemblies, including the actual host manifest, local domains and roles, Protocol and any catalog.
+2. Reuse production composition in `ConfigureMonica`, including placement and providers appropriate to the scenario. Keep discovery in the factory.
+3. Override `ConfigureServices` for stable replacements. Call the base method to retain the default seams. Supply per-test changes through `CreateAsync(seams => ...)` before build.
+4. Create one application per scenario. `ITestApplicationInitializer` instances run in registration order in a shared scope disposed before middleware, endpoint mapping and startup. Failed initialization fails creation.
 
-Use [test project ownership and naming](project-naming.md) to select the production owner, project identity, cross-domain scenario placement, and shared support boundary. Keep role behavior in its role's test project and domain-core behavior in its core's test project even when both use a complete scenario host.
+## Scenario rules
 
-## Factory Rules
+`app.CreateScope(token)` creates an ordinary child scope over the fixed service graph. Dispose each scope before its application. Use `app.ModuleSnapshots` to inspect composition. For operations, [exercise the published entry](templates.md) and verify persisted outcomes separately. Never share a built provider or application between scenarios.
 
-- Derive one stateless project recipe from `MonicaTestApplicationFactory<TDiscoveryAnchor>`.
-- Choose an anchor whose assembly contains the business types that Monica must discover.
-- Override `TypeDiscoveryAssemblies` when the scenario spans multiple production assemblies; do not duplicate Monica type-discovery setup inside `ConfigureMonica`.
-- Implement `ConfigureMonica(IMonicaBuilder)` with the relevant production module graph.
-- Use `ConfigureHost(WebApplicationBuilder)` for configuration sources, environment, or other host-builder inputs.
-- Use `ConfigureServices(IServiceCollection)` for stable test databases and boundary adapters shared by all scenarios; call `base.ConfigureServices(services)` first unless all standard seams are intentionally replaced.
-- Keep project-specific double behavior in `TestDoubles/`.
-- Never store a created `MonicaTestApplication`, service provider, scope, or mutable scenario state on the factory.
+Run isolated scenarios in parallel. Give external resources unique names. Serialize only tests requiring the same resource when isolation is impossible.
 
-## Scenario Rules
+## Replacement rules
 
-- Call `factory.CreateAsync(...)` once per independently isolated scenario.
-- Put test-specific seam registrations in its `ISeamReplacementBuilder` callback.
-- Create normal child scopes with `application.CreateScope(...)`.
-- Resolve units under test from `MonicaTestScope`.
-- Run writes through application.ExecuteAsync, which creates a fresh scope and invokes the production execution pipeline. Resolve the handler inside the callback.
-- Seed with application.SeedAsync<TContext,TResult>, save explicitly inside the callback and return keys. Verify persisted state through application.VerifyAsync<TContext> in another scope. Do not clear trackers to repair application tests.
-- Dispose every scope before its owning application.
-- Use independent arrange/act/assert scopes over the scenario database.
-- Use `application.Services`, `application.Application`, or `application.ModuleSnapshots` for host-level assertions.
+Keep domain logic, repositories, audit policy, authorization and the pipeline real when they determine the outcome. Supply deterministic clocks, user and tenant identities, random or ID inputs as appropriate. Replace external stores, HTTP peers, event transports and provider options at their boundaries. Keep mutable doubles local to a scenario.
 
-The service collection is immutable after build. A scope may select scoped state, but it cannot replace registrations.
+## Fast path
 
-## Replacement Rules
+Use `BuildingBlockFixture<TBuildingBlock>.Builder().WithSubstitute<TCollaborator>(out var collaborator).Build()` for explicit collaboration. A raw fixture proves only the target's behavior with those collaborators. Use a scenario host for discovery, generated dispatch, options, transactions and lifecycle.
 
-Replace leaves and adapters:
+## Trait rules
 
-- state stores and caches
-- event transports
-- database connection/provider options, retaining production context/session resolution
-- HTTP/API clients
-- current user or tenant context
-- local configuration adapters
-- clocks, random sources, or ID generators when nondeterminism matters; retain the real audit policy
-
-Do not replace application services, domain services, repositories, or mappers unless that type is itself the external boundary under test.
-
-## Fast Path
-
-Use `BuildingBlockFixture<TBuildingBlock>` only as a raw activation harness with explicit collaborators. Its assertions must not claim to cover Monica module wiring, type discovery, module-owned registration, dynamic proxies, interceptors, options binding, hosted lifecycle, or host isolation.
-
-Use deterministic inputs, isolated external resources, and assertions on observable outcomes.
-
-## Trait Rules
-
-Two trait keys are reserved for linking test classes into the Building Block chain: `[BuildingBlockRequirement]` ties units to requirement IDs, and test classes declare the same IDs plus the unit under test.
-
-- `REQ` — the governing requirement ID of the spec under test. Class-level declares the default for every test in the class; a method-level `[Trait("REQ", "...")]` adds a requirement only one test exercises.
-- `Unit` — the project-qualified catalog reference `<workspace-relative-project.csproj>::<runtime-key>`. Required when the class name does not follow `{TypeUnderTest}Tests`, or when the stem names more than one unit. Runtime keys alone do not disambiguate projects.
+Use constant, nonempty values. Replace the example ID with the actual allocated requirement ID.
 
 ```csharp
-[Trait("REQ", "FIPS-REQ-FLIGHT-20260920-531942")]
-[Trait("BuildingBlock", "src/Domains/Flight/Roles.Flight/Roles.Flight.csproj::Roles.Flight.Commands.CommandHandlerUpdateFlight")]
-public sealed class FlightPlanAppServiceTests
-{
-    [Fact]
-    public void Dispatch_WhenRunwayChanges_ShouldReplan() { }
-
-    [Fact]
-    [Trait("REQ", "FIPS-REQ-FLIGHT-20260922-000042")]
-    public void Dispatch_WhenFuelIsMarginal_ShouldRequestTanker() { }
-}
+[Trait("REQ", "<requirement-id>")]
+[Trait("BuildingBlock", "src/Domains/Ordering/Roles.Ordering/Roles.Ordering.csproj::Roles.Ordering.Commands.CommandHandlerApproveOrder")]
+public sealed class ApprovalScenarioTests { /* Tests for this requirement. */ }
 ```
 
-A class without Unit traits is resolved through the `{TypeUnderTest}Tests` naming convention when the stem names exactly one unit; a class with Unit traits resolves only through them. Trait arguments must be constant, non-empty strings. Keep other trait keys for repository-local tooling.
-
-`dotnet test --filter "REQ=<requirement-id>"` runs exactly the covering slice, trait values flow into JUnit XML for CI cross-checks, and Test Explorer groups tests by requirement.
-
-## Parallelism
-
-Run independent scenarios in parallel because each scenario host owns its composition state.
-
-Serialize only tests that share a named external resource that cannot be isolated. Prefer unique database names, ports, directories, topics, queue names, and containers before introducing a collection-level lock.
-
-Class and method declarations remain separate in source analysis. Class traits apply to each method; method-level requirement and unit traits stay paired with their declaring method. Different methods never form a cross-product of requirement and unit associations. A naming-based unit association supplies navigation only and does not add undeclared requirement coverage.
+- Declare the governing `REQ` on the class. Add method traits for additional requirements exercised by that method. Check the selected count and outcome with `dotnet test --filter "REQ=<requirement-id>"` before claiming coverage.
+- Use `BuildingBlock` with `<workspace-relative-project.csproj>::<runtime-key>` when the test class name cannot identify exactly one building block. Explicit links take precedence over name inference.
+- Class traits apply to every test. Method-level links stay paired with their method. A building block association alone supplies navigation and implies no requirement coverage.

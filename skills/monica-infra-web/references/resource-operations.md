@@ -57,4 +57,4 @@ Distinct selected pages sort and count unique tuples before applying the offset.
 
 Declare writes with `[CommandOperation]` and stage changes through the scoped repository. Check a body identity against the independently bound route key when both are supplied. The [execution transaction](../../monica-infra-persistence/references/transactions.md) owns commit and rollback. A flush makes generated keys available within that transaction.
 
-For a download return `Task<Result<FileDownload>>`. The successful HTTP response owns the stream. Keep file preparation with the operation or its export collaborator. Relational checks live in `tests/Test.Monica.Web/WebApi/ResourceQueries/ResourceQueryIntegrationTests.cs`.
+For a download return `Task<Result<FileDownload>>`. The successful HTTP response owns the stream. Keep file preparation with the operation or its export collaborator.
