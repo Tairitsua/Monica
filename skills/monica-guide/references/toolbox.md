@@ -1,24 +1,20 @@
 # Toolbox intents
 
-Guide is useful before the user has chosen a repository, profile, source checkout, or development path. Do not turn installation into initialization.
-
-| User intent | First action |
+| Goal | Start here |
 | --- | --- |
-| Learn what Monica Guide can do | Run `overview`. Explain capabilities and ask what matters next. |
-| Inspect global health | Run `status` or `doctor` without `--workspace`. |
-| Locate Monica implementation source | Run `source resolve --repository monica --json`. |
-| Add or replace a source lookup | Preview `source bind`; apply only the approved digest. |
-| Start work in a repository | Run `status --workspace <path>` (or `workspaces`), explain the advisory detection, and ask the user to confirm a profile before previewing `init`; then `configure --workspace` installs its skills. |
-| Install or update skills for a project | Preview `configure --workspace <path>` (the workspace's confirmed profile picks the closure), then apply the approved digest. Updating means configuring a newer release bundle — never mixing files across releases. |
-| Install skills machine-wide | Only on explicit request: preview `configure --environment <env> --target shared\|claude`, then apply. |
-| Prepare an upstream report | Route to `$monica-contribution`; remote actions still need current-session approval. |
+| Learn what is available | Run `monica guide workspaces --json` without selecting a workspace. |
+| Preview a new project | Open the [Guide page](https://monica.dpdns.org/guide), choose a profile and connect the local launcher. |
+| Register a checked-out project | Inspect it by absolute path, review the returned selection and run a [setup preview](cli.md) with those pins. Ordinary command execution needs no editor registration. |
+| Update one product | Compare `monica products --refresh` with `inspect`. Change the selected version only, then review the complete project plan. |
+| Prepare for offline use | Run `monica ensure framework --workspace .` for the pinned Framework payload. Open Guide once to cache its web assets. See [versioning](versioning.md). |
+| Diagnose a project | Run `monica guide doctor --workspace . --json`. For failures inside a running application, use `$monica-troubleshooting`. |
+| Locate Framework code | Run `monica guide source resolve --repository monica --json` before considering a new binding. |
+| Draft an upstream report | Read `monica guide issue status --json` and use `$monica-contribution`. |
 
-## Source lookup behavior
+## Source lookup
 
-The global Monica binding answers "where can this agent inspect the exact framework source?" It does not change project dependencies or authorize edits. Locate a Monica.Docs checkout through the active task or ordinary filesystem discovery.
+A binding records one local checkout of the canonical repository. Read the stored and observed commits, exact ref, provenance and path health. Return the path with any dirty or moved warning when it is still usable. If exact parity is required, verify the observed commit first. A missing or invalid binding calls for a user-supplied canonical checkout. Do not automatically clone, fetch or select a default branch.
 
-Return a healthy path even when the checkout is dirty or its observed commit moved; the binding check carries the stored and observed commits, ref, provenance, and health warnings. Refuse only when identity or an exact commit cannot be established or the path is gone. Bindings come only from a local canonical checkout supplied with `--source-path` — never clone, fetch, or select a default branch automatically.
+## Repository selection
 
-## Repository setup behavior
-
-Profile detection is a suggestion, not confirmation. Mixed or non-Monica repositories are valid toolbox contexts and require a user decision only when repository setup is requested. `init` and `configure` are separate: initializing a workspace writes repository facts only, while `configure --profile <name>` installs that profile's skill closure into agent targets.
+An informational request can start in any directory. Confirm a target only when the user wants a project change. Detection is advisory. Keep each project in its own directory, including separate Git worktrees. Selecting a path for one operation leaves all other projects on their own versions.

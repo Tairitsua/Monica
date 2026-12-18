@@ -449,8 +449,8 @@ def validate_bootstrap_prompts(
     )
 
     expected_fallback = {
-        "installCommand": "$monica-guide configure --workspace <workspace>",
-        "verifyCommand": "$monica-guide status --workspace <workspace>",
+        "installCommand": "monica guide",
+        "verifyCommand": "monica guide doctor --workspace <workspace> --json",
     }
     validation.check(
         bootstrap.get("fallback") == expected_fallback,
@@ -466,9 +466,11 @@ def validate_bootstrap_prompts(
     for locale, prompt in entries:
         label = f"bootstrap {locale}"
         validation.check(
-            "$monica-guide init --workspace" in prompt
-            and "$monica-guide configure --workspace" in prompt,
-            f"{label}: must bootstrap the project directory through the unified guide executable",
+            "monica guide inspect --workspace . --json" in prompt
+            and "monica guide setup --input - --json" in prompt
+            and "monica guide doctor --workspace . --json" in prompt
+            and 'versions["Tairitsua.Monica"]' in prompt,
+            f"{label}: must bootstrap the project directory with the launcher, an exact version and a verified plan",
         )
         validation.check(
             "{rid}" in prompt
@@ -481,8 +483,10 @@ def validate_bootstrap_prompts(
             f"{label}: must not default to a machine-wide global install",
         )
         validation.check(
-            "SHA256SUMS" in prompt and "npx" not in prompt,
-            f"{label}: must verify the release digest and avoid ad-hoc CLI installers",
+            "SHA-256" in prompt and not any(
+                obsolete in prompt for obsolete in ("npx", "--bundle", "$monica-guide init", "$monica-guide configure")
+            ),
+            f"{label}: must verify the signed release and use the current CLI",
         )
         required_fragments = [
             "$monica-guide",

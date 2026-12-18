@@ -1304,7 +1304,7 @@
           },
           {
             "id": "resolve-pinned-source",
-            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run $monica-guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
+            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run monica guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
@@ -1319,7 +1319,7 @@
           },
           {
             "id": "issue-reporting-policy",
-            "text": "Before preparing an upstream issue, read $monica-guide issue status and follow the issue reporting policy below.",
+            "text": "Before preparing an upstream issue, read monica guide issue status and follow the issue reporting policy below.",
             "context": "issue-policy",
             "labels": {
               "en-US": {
@@ -1414,7 +1414,7 @@
           },
           {
             "id": "resolve-pinned-source",
-            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run $monica-guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
+            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run monica guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
@@ -1429,7 +1429,7 @@
           },
           {
             "id": "issue-reporting-policy",
-            "text": "Before preparing an upstream issue, read $monica-guide issue status and follow the issue reporting policy below.",
+            "text": "Before preparing an upstream issue, read monica guide issue status and follow the issue reporting policy below.",
             "context": "issue-policy",
             "labels": {
               "en-US": {
@@ -1510,7 +1510,7 @@
           },
           {
             "id": "resolve-pinned-source",
-            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run $monica-guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
+            "text": "Before guessing, cloning, or using a moving branch when Monica source is needed, run monica guide source resolve for that repository; a returned binding is a lookup path, not write permission.",
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
@@ -1525,7 +1525,7 @@
           },
           {
             "id": "issue-reporting-policy",
-            "text": "Before preparing an upstream issue, read $monica-guide issue status and follow the issue reporting policy below.",
+            "text": "Before preparing an upstream issue, read monica guide issue status and follow the issue reporting policy below.",
             "context": "issue-policy",
             "labels": {
               "en-US": {

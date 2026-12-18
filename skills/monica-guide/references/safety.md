@@ -1,26 +1,23 @@
-# Safety, discovery, and offline behavior
+# Safety, discovery and offline behavior
 
-## Discovery and instruction reloads
+## Project changes
 
-- Skill projections are ordinary directories. The default is project-local (the workspace's `skillTargets`, typically `.agents/skills`, which Codex and Agent Skills hosts scan up the repository tree); global catalogs at `~/.agents/skills` and `~/.claude/skills` are explicit opt-ins selected per environment. The engine installs with whole-directory staging swaps and never merges into existing skill directories.
-- Codex scans repository `.agents/skills` directories up to the repository root and user `~/.agents/skills`; it detects installed or changed skills live. `AGENTS.md` discovery occurs once per run, so start a new run after guide-managed instruction changes.
-- Claude Code live-watches `~/.claude/skills`; restart only when the top-level skills directory did not exist at session start. `CLAUDE.md` and its relative `@AGENTS.md` import load at session start, so start a new session after instruction changes.
-- The engine rewrites only its exact marked span in `AGENTS.md` and its exact owned `@AGENTS.md` line in `CLAUDE.md`; every surrounding byte, including line endings and blank lines, is preserved. Malformed or duplicate markers or imports fail closed.
-- Nested `AGENTS.md`/`CLAUDE.md` files are diagnosed and reported but never rewritten by the engine.
-- The reload warning appears only when the approved plan would actually change an instruction file; an idempotent plan requests no reload.
+- Project skills live under `.agents/skills` by default. Selecting Claude also projects to `.claude/skills`. Global projections change the user's skill directories and require an explicit request.
+- Review all affected directories, especially existing skills with local changes. Guide stages whole skill trees. It does not merge individual files into a managed skill. Keep repository-specific skills outside managed trees.
+- Check the exact marked spans in `AGENTS.md` and the Guide-owned `@AGENTS.md` import in `CLAUDE.md`. Preserve surrounding text. Repair duplicate or malformed markers before applying. Keep nested instruction files under their original owners.
+- If instructions change, start a new agent run or session to load them. If skill discovery alone fails, inspect the target paths and restart the host only if necessary.
+- A stale digest must be previewed again. After a failure inspect the project diff and run `doctor` before retrying. Do not replace a missing release with a branch, a partial archive or an unrelated channel.
 
-## Offline and release integrity
+## Local privacy
 
-Offline operation uses the installed bundle, the local ledger, and local bindings only. The engine performs no network traffic except the explicit update check on the wizard's Update page (GitHub over HTTPS, digest-verified against the release `SHA256SUMS`). Never replace an unavailable immutable release with a branch or another version.
+The site can suggest a profile. Project access happens in a separate local editor. Keep the editor on loopback and treat the session URL like a secret. Never paste it into chat, diagnostics or commits. Inspect generated instructions for machine-specific source paths before sharing them. Do not commit cache entries, registry files, local request JSON or diagnostic logs.
 
-Global bindings are lookup locators, not authorization. Observe checkout dirtiness, path health, and identity on every `source resolve`. Return a usable dirty or moved binding with warnings; operations that need exact parity decide for themselves whether to reject it.
+Bindings are lookup locators. Read current identity, commit, path and dirty state each time. A binding cannot authorize a checkout mutation or a remote action.
 
-## Global release constraint
+## Offline operation
 
-One user-level installation holds one active release per product, recorded in the unified ledger; every workspace installs from that same release, so projects never pin divergent skill versions. When a repository's expectation and the installed release differ, diagnose the conflict and require an explicit reconfigure from one complete bundle; never mix files across releases. Retired skill aliases still present in a target root are diagnosed by `doctor` (`stale-alias` checks) with the canonical replacement; directories no release owns are reported as unmanaged.
+Warm the signed catalog, Guide engine, web assets and required versions while connected. Then set `MONICA_OFFLINE=1` to restrict release resolution to the local cache. Missing versions require a connection to the correct channel. Do not change project pins to work around a cache miss.
 
-Apply safety is structural: every mutation is previewed with a digest, applied under the engine mutation lock through staging directories, and verified against the catalog afterwards. A failed apply leaves installed skills untouched — staged trees are swapped in only after they are complete — and stale staging directories never block the next run.
+## Contribution policy
 
-## Contribution safety
-
-Route contribution preparation to `$monica-contribution`. Local classification and drafting need no further approval; every remote mutation (Issue/Discussion/PR creation, branch creation, pushing, draft PR publication) requires fresh current-session approval. Suspected vulnerabilities always use the private security route.
+Read `monica guide issue status --json` before preparing an issue. `prepare` permits local drafts. `ask` requires asking first. `never` excludes preparation. Follow `$monica-contribution` for classification and the private route for suspected vulnerabilities. A stored mode never authorizes a remote action.

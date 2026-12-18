@@ -343,6 +343,22 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             validation.errors,
         )
 
+    def test_bootstrap_prompt_requires_the_project_pin_and_no_bundle_override(self) -> None:
+        directory = REPOSITORY_ROOT / "skills" / "monica-guide" / "assets"
+        for obsolete in ("--bundle", "$monica-guide configure", "$monica-guide init", "missing_pin"):
+            with self.subTest(obsolete=obsolete):
+                manifest = json.loads((directory / "bootstrap-prompts.json").read_text(encoding="utf-8"))
+                entry = manifest["locales"]["en-US"]
+                if obsolete == "missing_pin":
+                    entry["prompt"] = entry["prompt"].replace('versions["Tairitsua.Monica"]', "version")
+                else:
+                    entry["prompt"] += f" {obsolete}"
+                validation = validator.Validation()
+                validator.validate_bootstrap_prompts(
+                    validation, self.catalog, manifest, directory / "bootstrap-prompts.schema.json"
+                )
+                self.assertTrue(validation.errors)
+
     def test_bootstrap_prompt_manifest_requires_user_skill_directory_disclosure(self) -> None:
         bootstrap = json.loads(
             (
@@ -385,7 +401,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
         )
         bootstrap["locales"]["en-US"]["prompt"] = bootstrap["locales"]["en-US"]["prompt"].replace(
-            "After that installation, these restrictions apply until I choose an operation and approve its preview: ",
+            "After that installation, these restrictions apply until I choose an operation and approve its preview. ",
             "",
         )
         bootstrap["locales"]["zh-CN"]["prompt"] = bootstrap["locales"]["zh-CN"]["prompt"].replace(
@@ -450,7 +466,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             self.assertTrue(all(rule_ids), profile_name)
             self.assertEqual(len(rule_ids), len(set(rule_ids)), profile_name)
             joined = "\n".join(rules)
-            self.assertIn("$monica-guide source resolve", joined, profile_name)
+            self.assertIn("monica guide source resolve", joined, profile_name)
             self.assertIn("not write permission", joined, profile_name)
             contexts = {rule["context"]: rule["id"] for rule in template["rules"] if "context" in rule}
             self.assertEqual({"source-bindings": "resolve-pinned-source", "issue-policy": "issue-reporting-policy"}, contexts)
