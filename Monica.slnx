@@ -124,8 +124,6 @@
   <Folder Name="/src/Documents/">
     <Project Path="src/Documents/Monica.Markdown/Monica.Markdown.csproj" />
     <Project Path="src/Documents/Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
-    <Project Path="src/Documents/Monica.Office/Monica.Office.csproj" />
-    <Project Path="src/Documents/Monica.Office.Contracts/Monica.Office.Contracts.csproj" />
   </Folder>
   <Folder Name="/src/AI/">
     <Project Path="src/AI/Monica.AI/Monica.AI.csproj" />

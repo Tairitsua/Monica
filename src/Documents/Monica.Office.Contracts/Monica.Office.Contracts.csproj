@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <PackageId>Monica.Office.Contracts</PackageId>
-    <RootNamespace>Monica.Office.Contracts</RootNamespace>
-    <PackageDescription>Dependency-free Excel annotations, column requests and file format contracts for Monica.Office.</PackageDescription>
-  </PropertyGroup>
-</Project>

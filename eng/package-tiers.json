@@ -96,8 +96,6 @@
         "Monica.DataChannel.UI",
         "Monica.DevOps",
         "Monica.DevOps.UI",
-        "Monica.Office",
-        "Monica.Office.Contracts",
         "Monica.Profiling",
         "Monica.Profiling.UI"
       ]
