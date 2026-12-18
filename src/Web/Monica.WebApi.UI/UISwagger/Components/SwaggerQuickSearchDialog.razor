@@ -6,7 +6,6 @@
 @using Monica.WebApi.UI.UISwagger.Models
 @using Monica.WebApi.UI.UISwagger.Services
 @inject SwaggerCrossDocumentIndex Index
-@inject IPageCatalog PageCatalog
 @inject PageAccessEvaluator PageAccess
 @inject ILocalizationCatalog LocalizationCatalog
 @inject IStringLocalizer<SwaggerUiResource> L
@@ -180,11 +179,8 @@
             if (_disposed) return;
 
             var entries = SwaggerQuickSearchMatcher.BuildDocumentEntries(Index.Snapshots);
-            foreach (var item in PageCatalog.GetNavItems())
+            foreach (var item in await PageAccess.GetAuthorizedNavigationAsync(token))
             {
-                token.ThrowIfCancellationRequested();
-                if (!await PageAccess.IsAuthorizedAsync(item, token))
-                    continue;
                 entries.Add(new SwaggerQuickSearchEntry(
                     SwaggerQuickSearchKind.Page,
                     item.ResolveText(LocalizationCatalog),

@@ -14,7 +14,7 @@
     <div class="sidebar-breadcrumb">
         <MoIcon Icon="@(ActiveCategory?.Icon ?? MoIcons.Shapes)" Size="16px" />
         <span class="breadcrumb-category">@ActiveCategory?.DisplayName</span>
-        @foreach (var ancestor in ActiveAncestors)
+        @foreach (var ancestor in _activeAncestors)
         {
             <span class="breadcrumb-divider" aria-hidden="true">/</span>
             <span class="breadcrumb-category">@ancestor.DisplayName</span>

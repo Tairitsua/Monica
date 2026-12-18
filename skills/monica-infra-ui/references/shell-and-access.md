@@ -62,7 +62,7 @@ Set `RequiredPermissions` to declared grants that the host can check without a r
 
 A denied interactive visit shows a sign-in prompt for an unauthenticated caller or an access error for a forbidden operation. Development can also show missing configuration for catalog permissions. Debug mode never grants access.
 
-Use `PageAccessEvaluator.IsAuthorizedAsync<TPage>` for known components and `IsRegisteredRouteAuthorizedAsync` for optional cross-module links by exact template. Unregistered templates return `false`. Navigation callers can pass a `PageDefinition` or `NavigationItem` to `IsAuthorizedAsync`. Use `EvaluatePageAsync(Type, …)` for preflight status and `EvaluateRouteAsync(RouteData, …)` for matched-route admission.
+Use `PageAccessEvaluator.IsAuthorizedAsync<TPage>` for known components and `IsRegisteredRouteAuthorizedAsync` for optional cross-module links by exact template. Unregistered templates return `false`. For a menu or search index, call `GetAuthorizedNavigationAsync(ct)` on the evaluator to preserve catalog order and check each component once per read. Recheck the selected `NavigationItem` or `PageDefinition` with `IsAuthorizedAsync` before navigating. Use `EvaluatePageAsync(Type, …)` for preflight status and `EvaluateRouteAsync(RouteData, …)` for matched-route admission.
 
 Import `Monica.UI.Authorization` for conditional content in an interactive component.
 

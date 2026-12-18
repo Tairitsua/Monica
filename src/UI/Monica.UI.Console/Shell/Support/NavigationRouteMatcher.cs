@@ -23,17 +23,6 @@ internal static class NavigationRouteMatcher
     }
 
     /// <summary>
-    /// Gets the CSS class used to identify an active navigation destination.
-    /// </summary>
-    /// <param name="currentRoute">The current base-relative route.</param>
-    /// <param name="destination">The registered navigation destination.</param>
-    /// <returns><c>active</c> when the destination owns the current route; otherwise, <c>null</c>.</returns>
-    internal static string? GetActiveClass(string currentRoute, string destination)
-    {
-        return IsActive(currentRoute, destination) ? "active" : null;
-    }
-
-    /// <summary>
     /// Determines whether the current route is the destination or one of its child routes.
     /// </summary>
     /// <param name="currentRoute">The current base-relative route, optionally including a query or fragment.</param>

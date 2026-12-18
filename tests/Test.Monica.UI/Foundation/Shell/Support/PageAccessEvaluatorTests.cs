@@ -46,6 +46,44 @@ public sealed class PageAccessEvaluatorTests
     }
 
     [Fact]
+    public async Task GetAuthorizedNavigationAsync_WhenAliasesShareAPage_ShouldCheckOncePerReadAndKeepCatalogOrder()
+    {
+        var registry = TestPagePermissions.Registry(["Test.View"]);
+        ConsoleCategories.Register(registry);
+        var category = BuiltInNavigationCategoryIds.Module;
+        registry.AddPage<MultiEntryPage>(new()
+        {
+            Title = UIRegistryText.Literal("Reports"),
+            RequiredPermissions = ["Test.View"],
+            Navigation = [new(category, null, 3) { Route = "history" }, new(category, null, 1) { Route = "reports" }]
+        });
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Settings"),
+            RequiredPermissions = ["Test.View"],
+            Navigation = [new(category, null, 2)]
+        });
+        registry.Seal();
+        var allowed = false;
+        var checks = 0;
+        var evaluator = TestPagePermissions.Evaluator(registry, TestPagePermissions.Create((_, _) =>
+        {
+            checks++;
+            return Task.FromResult(allowed);
+        }));
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Empty(await evaluator.GetAuthorizedNavigationAsync(ct));
+        Assert.Equal(2, checks);
+        allowed = true;
+        var entries = await evaluator.GetAuthorizedNavigationAsync(ct);
+        Assert.Equal(["reports", "protected", "history"], entries.Select(item => item.Route));
+        Assert.Equal(4, checks);
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            evaluator.GetAuthorizedNavigationAsync(new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task EvaluateRouteAsync_WhenMultipleAliasesExist_ShouldCheckEveryDistinctPermission()
     {
         var registry = TestPagePermissions.Registry(["Allowed", "Denied"]);
@@ -204,6 +242,10 @@ public sealed class PageAccessEvaluatorTests
 
     [Route("/protected")]
     private sealed class TestPage : ComponentBase;
+
+    [Route("/reports")]
+    [Route("/history")]
+    private sealed class MultiEntryPage : ComponentBase;
 
     [Route("/open")]
     [Route("/open/{id}")]

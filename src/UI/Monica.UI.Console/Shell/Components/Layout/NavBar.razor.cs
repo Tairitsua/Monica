@@ -33,7 +33,7 @@ public partial class NavBar : IAsyncDisposable
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
     [Inject] private ShellState Shell { get; set; } = default!;
 
-    private readonly List<NavigationGroup> _navigationGroups = [];
+    private IReadOnlyList<NavigationGroup> _navigationGroups = [];
     private readonly List<Task> _pendingCallbacks = [];
     private readonly CancellationTokenSource _lifetimeCancellation = new();
 
@@ -63,25 +63,25 @@ public partial class NavBar : IAsyncDisposable
 
     private int MaxVisibleCategories => Math.Max(0, Options.Value.MaxVisibleCategories);
 
-    private NavigationItem? ActiveItem => NavigationRouteMatcher.FindActiveItem(
-        CurrentRoute, NavigationTreeBuilder.Flatten(_navigationGroups));
+    private NavigationItem? ActiveItem { get; set; }
+    private NavigationGroup? ActiveCategory { get; set; }
+    private readonly List<NavigationGroup> _activeAncestors = [];
 
-    private NavigationGroup? ActiveCategory => _navigationGroups.FirstOrDefault(
-        group => ActiveItem is { } active && NavigationTreeBuilder.Flatten([group]).Contains(active));
-
-    private IEnumerable<NavigationGroup> ActiveAncestors
+    private void UpdateActiveNavigation()
     {
-        get
+        _activeAncestors.Clear();
+        ActiveItem = NavigationRouteMatcher.FindActiveItem(CurrentRoute, NavigationTreeBuilder.Flatten(_navigationGroups));
+        ActiveCategory = null;
+        if (ActiveItem is not { } active) return;
+
+        bool ContainsActive(NavigationGroup group) => NavigationTreeBuilder.Flatten([group]).Contains(active);
+        ActiveCategory = _navigationGroups.FirstOrDefault(ContainsActive);
+        var parent = ActiveCategory;
+        while (parent?.Children.FirstOrDefault(ContainsActive) is { } child)
         {
-            var parent = ActiveCategory;
-            while (parent is not null && ActiveItem is { } active)
-            {
-                parent = parent.Children.FirstOrDefault(child => NavigationTreeBuilder.Flatten([child]).Contains(active));
-                if (parent is not null && (parent.Children.Count > 0 || parent.Items.Count > 1))
-                {
-                    yield return parent;
-                }
-            }
+            if (child.Children.Count > 0 || child.Items.Count > 1)
+                _activeAncestors.Add(child);
+            parent = child;
         }
     }
 
@@ -136,15 +136,7 @@ public partial class NavBar : IAsyncDisposable
         }
 
         var refreshVersion = Interlocked.Increment(ref _navigationRefreshVersion);
-        var navigationItems = new List<NavigationItem>();
-        foreach (var navigationItem in PageCatalog.GetNavItems())
-        {
-            if (await PageAccess.IsAuthorizedAsync(navigationItem, cancellationToken))
-            {
-                navigationItems.Add(navigationItem);
-            }
-        }
-
+        var navigationItems = await PageAccess.GetAuthorizedNavigationAsync(cancellationToken);
         var home = await HomeResolver.ResolveHomeHrefAsync(cancellationToken);
         if (_disposed || refreshVersion != Volatile.Read(ref _navigationRefreshVersion))
         {
@@ -152,9 +144,9 @@ public partial class NavBar : IAsyncDisposable
         }
 
         _homeHref = home is null ? null : NavigationManager.ToAbsoluteUri(home.TrimStart('/')).AbsoluteUri;
-        _navigationGroups.Clear();
-        _navigationGroups.AddRange(NavigationTreeBuilder.Build(
-            PageCatalog.GetNavigationCategories(), navigationItems, LocalizationCatalog));
+        _navigationGroups = NavigationTreeBuilder.Build(
+            PageCatalog.GetNavigationCategories(), navigationItems, LocalizationCatalog);
+        UpdateActiveNavigation();
 
         if (_contextNavigationOpen && ContextCategory is null)
         {
@@ -188,6 +180,7 @@ public partial class NavBar : IAsyncDisposable
     {
         QueueCallback(() =>
         {
+            UpdateActiveNavigation();
             _selectedCategoryId = ActiveCategory?.Id;
             _mobileNavigationOpen = false;
             _restoreMobileFocus = false;

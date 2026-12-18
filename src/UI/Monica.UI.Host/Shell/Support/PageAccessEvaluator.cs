@@ -49,6 +49,31 @@ public sealed class PageAccessEvaluator(
         return result;
     }
 
+    /// <summary>Returns the current caller's authorized navigation entries in catalog order.</summary>
+    /// <remarks>
+    /// Each component is checked once per call, including when several entries share its permission contract.
+    /// Decisions are local to this read. Recheck access on selection and use matched route data before rendering.
+    /// </remarks>
+    public async Task<IReadOnlyList<NavigationItem>> GetAuthorizedNavigationAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var decisions = new Dictionary<Type, bool>();
+        var visible = new List<NavigationItem>();
+        foreach (var item in pageCatalog.GetNavItems())
+        {
+            var component = item.Page.ComponentType;
+            if (!decisions.TryGetValue(component, out var allowed))
+            {
+                allowed = await IsAuthorizedAsync(item.Page, cancellationToken);
+                decisions.Add(component, allowed);
+            }
+
+            if (allowed) visible.Add(item);
+        }
+
+        return visible;
+    }
+
     /// <summary>Checks a known component without a route resource, using the current caller.</summary>
     public async Task<bool> IsAuthorizedAsync<TPage>(CancellationToken cancellationToken = default) where TPage : IComponent
         => (await EvaluatePageAsync(typeof(TPage), cancellationToken)).Status == PageAccessStatus.Allowed;

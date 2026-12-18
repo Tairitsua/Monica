@@ -16,16 +16,7 @@ internal sealed class NavigationSearchCatalog(
     /// <summary>Evaluates access before resolving labels or descriptions; route templates are not searchable destinations.</summary>
     internal async Task<IReadOnlyList<NavigationSearchEntry>> CreateEntriesAsync(CancellationToken cancellationToken)
     {
-        var authorizedItems = new List<NavigationItem>();
-        foreach (var item in pageCatalog.GetNavItems())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await pageAccess.IsAuthorizedAsync(item, cancellationToken))
-            {
-                authorizedItems.Add(item);
-            }
-        }
-
+        var authorizedItems = await pageAccess.GetAuthorizedNavigationAsync(cancellationToken);
         var roots = NavigationTreeBuilder.Build(
             pageCatalog.GetNavigationCategories(), authorizedItems, localizationCatalog);
         var entries = new List<NavigationSearchEntry>();
