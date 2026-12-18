@@ -1,0 +1,80 @@
+.sv-frame .sv-atlas-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.sv-frame .sv-atlas-bar-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sv-frame .sv-atlas-hl { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text)); font-size: 12px; font-weight: 500; }
+.sv-frame .sv-atlas-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sv-frame .sv-atlas-group-head h4 { font-size: 13.5px; font-weight: 600; }
+.sv-frame .sv-atlas-dom-link { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text)); font-size: 12px; font-weight: 500; }
+.sv-frame .sv-atlas-dom-link:hover { text-decoration: underline; }
+
+.sv-frame .sv-deploy-fchips { align-items: center; }
+.sv-frame .sv-deploy-board { min-width: 0; }
+.sv-frame .sv-deploy-cards, .sv-frame .sv-deploy-dom-groups { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.sv-frame .sv-deploy-card, .sv-frame .sv-deploy-dom-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--mo-color-surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role, var(--mo-color-border)) 26%, var(--mo-color-border)), var(--sv-rest-shadow); transition: opacity var(--sv-fast) var(--sv-ease), box-shadow var(--sv-fast) var(--sv-ease), background-color var(--sv-fast) var(--sv-ease); }
+.sv-frame .sv-deploy-card.is-selected-app { background: color-mix(in srgb, var(--mo-color-accent) 4.5%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1.5px var(--mo-color-accent), var(--sv-rest-shadow); }
+.sv-frame .sv-deploy-card.is-dim { opacity: .52; }
+.sv-frame .sv-deploy-card.is-offline { background: color-mix(in srgb, var(--mo-color-error) 2.5%, var(--mo-color-surface)); }
+
+.sv-frame .sv-deploy-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.sv-frame .sv-deploy-card-id { min-width: 0; flex: 1; }
+.sv-frame .sv-deploy-card-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sv-frame .sv-deploy-card-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.sv-frame .sv-atlas-name { display: inline-flex; align-items: center; gap: 5px; font-size: 14.5px; font-weight: 600; color: var(--mo-color-text); }
+.sv-frame .sv-atlas-name:hover { color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text)); text-decoration: underline; text-underline-offset: 2px; }
+.sv-frame .sv-atlas-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; color: var(--mo-color-text-muted); font-size: 11.5px; }
+.sv-frame .sv-artifact-tag { padding: 1px 6px; border-radius: var(--sv-badge-radius); background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 11px; }
+.sv-frame .sv-artifact-tag.is-selective { background: color-mix(in srgb, var(--mo-color-role-third) 14%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-role-third) 60%, var(--mo-color-text)); font-weight: 600; }
+
+.sv-frame .sv-deploy-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 0; border-top: 1px dashed var(--mo-color-divider); border-bottom: 1px dashed var(--mo-color-divider); }
+.sv-frame .sv-atlas-pips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sv-frame .sv-atlas-pip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--mo-vl-role) 10%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text)); font-size: 11.5px; font-weight: 500; }
+.sv-frame .sv-atlas-zero { padding: 2px 8px; border-radius: var(--sv-badge-radius); font-size: 11.5px; color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); }
+.sv-frame .sv-atlas-ev-chip { padding: 2px 6px; border-radius: var(--sv-badge-radius); background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text)); font-size: 11px; font-weight: 600; }
+.sv-frame .sv-deploy-health-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sv-frame .sv-deploy-hsrc { color: var(--mo-color-text-muted); font-size: 11px; }
+
+.sv-frame .sv-deploy-roles-wrap { min-width: 0; }
+.sv-frame .sv-role-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-frame .sv-role-pill-id { overflow-wrap: anywhere; font-weight: 500; }
+.sv-frame .sv-role-crit { padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 600; color: var(--mo-color-text-muted); background: var(--mo-color-surface-muted); }
+.sv-frame .sv-role-crit.is-req { color: color-mix(in srgb, var(--mo-color-accent) 64%, var(--mo-color-text)); background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }
+.sv-frame .sv-role-flag { padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--mo-vl-role) 16%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text)); font-size: 10px; font-weight: 700; }
+.sv-frame .sv-role-remote-cue { color: color-mix(in srgb, var(--mo-color-accent) 70%, var(--mo-color-text)); font-size: 11px; font-weight: 700; }
+
+.sv-frame .sv-atlas-unassigned { color: var(--mo-color-text-muted); font-size: 12px; font-style: italic; }
+.sv-frame .sv-atlas-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; color: var(--mo-color-text-muted); font-size: 11.5px; }
+.sv-frame .sv-deploy-dock-head { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border-bottom: 1px solid var(--mo-color-divider); }
+.sv-frame .sv-deploy-dock-eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sv-frame .sv-deploy-dock-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sv-frame .sv-deploy-dock-title h3 { font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.sv-frame .sv-deploy-dock-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--mo-color-text-muted); }
+.sv-frame .sv-deploy-dock-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px; }
+
+.sv-frame .sv-role-health-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 10px; background: color-mix(in srgb, var(--mo-vl-role, var(--mo-color-accent)) 5%, var(--mo-color-background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role, var(--mo-color-divider)) 36%, var(--mo-color-divider)); }
+.sv-frame .sv-role-health-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.sv-frame .sv-role-health-src { font-size: 11px; color: var(--mo-color-text-muted); }
+.sv-frame .sv-role-health-note { font-size: 12px; line-height: 1.55; color: var(--mo-color-text-muted); }
+.sv-frame .sv-role-health-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.sv-frame .sv-deploy-calls-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sv-frame .sv-deploy-calls-head { display: flex; flex-direction: column; gap: 8px; }
+.sv-frame .sv-deploy-calls-head h4 { font-size: 13px; font-weight: 600; }
+.sv-frame .sv-deploy-call-seg button { font-size: 11.5px; height: 28px; padding: 0 8px; }
+.sv-frame .sv-deploy-call-hint { padding: 7px 10px; border-radius: 7px; background: var(--mo-color-background); color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.5; }
+.sv-frame .sv-deploy-empty-note { padding: 12px 10px; border-radius: 7px; background: var(--mo-color-background); }
+
+.sv-frame .sv-rcall-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+
+@container page (max-width: 720px) {
+    .sv-frame .sv-atlas-bar-ctrl .seg { width: 100%; }
+    .sv-frame .sv-atlas-bar-ctrl .seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 12px; }
+}
+
+.sv-frame .sv-deploy-app-health { display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 10px; background: color-mix(in srgb, var(--mo-vl-role) 5%, var(--mo-color-background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 36%, var(--mo-color-divider)); }
+.sv-frame .sv-deploy-hcounts { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--mo-color-text-muted); }
+.sv-frame .sv-deploy-hcounts > span { display: inline-flex; align-items: center; gap: 5px; }
+.sv-frame .sv-deploy-unhealthy-list { display: flex; flex-direction: column; gap: 6px; }
+.sv-frame .sv-deploy-unhealthy-list:empty { display: none; }
+.sv-frame .sv-deploy-uh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; width: 100%; padding: 7px 9px; border-radius: 7px; background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 35%, transparent); text-align: start; font-size: 11.5px; color: var(--mo-color-text); }
+.sv-frame .sv-deploy-uh-row:hover { box-shadow: inset 0 0 0 1.4px var(--mo-vl-role); }
+.sv-frame .sv-deploy-uh-note { color: var(--mo-color-text-muted); overflow-wrap: anywhere; }

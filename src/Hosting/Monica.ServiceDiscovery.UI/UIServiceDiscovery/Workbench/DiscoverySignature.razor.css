@@ -1,0 +1,18 @@
+.sv-frame .display-label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--mo-color-text-muted); font-size: 12.5px; font-weight: 500; }
+.sv-frame .lede { margin: 0; max-width: 60ch; color: var(--mo-color-text-muted); font-size: 13px; line-height: 1.55; }
+.sv-frame .fact-sub { margin: 0; overflow: hidden; color: var(--mo-color-text-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Signature surface & Decision band ---------- */
+.sv-frame .sv-sig { min-width: 0; border-radius: var(--sv-panel-radius); background: var(--mo-color-surface); box-shadow: 0 0 0 1px var(--mo-color-border), var(--sv-rest-shadow); overflow: hidden; }
+.sv-frame .sv-decision { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr); align-items: center; gap: 14px 32px; padding: 20px 26px 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-accent) 3.5%, var(--mo-color-surface)) 0%, var(--mo-color-surface) 100%); }
+.sv-frame .sv-sig-compact .sv-decision { padding: 16px 24px 14px; }
+.sv-frame .sv-decision-main { min-width: 0; }
+.sv-frame .sv-decision .lede { justify-self: end; max-width: 60ch; margin-bottom: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.sv-frame .sv-reasons { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 10px; color: var(--mo-color-text-muted); font-size: 12px; }
+.sv-frame .sv-facts-wrap .fact-sub { font-family: var(--mo-font-family-body); font-size: 12px; }
+.sv-page[data-view="Host"] .fact-sub { white-space: normal; overflow-wrap: anywhere; }
+
+@container page (max-width: 980px) {
+    .sv-frame .sv-decision { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .sv-frame .sv-decision .lede { justify-self: start; }
+}

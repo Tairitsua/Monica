@@ -1,0 +1,3 @@
+.sv-frame .sv-dash-swatch { display: inline-block; width: 14px; height: 0; border-top: 2px dashed var(--mo-color-text-muted); opacity: .72; }
+
+.sv-frame .sv-mx-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--mo-color-text-muted); font-size: 12px; }
