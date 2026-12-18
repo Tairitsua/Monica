@@ -1,31 +1,19 @@
 # Shared application specification
 
-Use this reference to distinguish mandatory rules, supported choices and examples. For everyday development start with the [application boundaries and task routes](../SKILL.md), then read the project specification and the selected template.
+Read [Application](../SKILL.md), the repository-designated `<project>-application-spec` and the template for the work. Apply the same rules during design, implementation and review.
 
-## Rule Strength
+## Rule strength
 
-| Kind | Meaning |
+| Kind | How to use it |
 | --- | --- |
-| **Mandatory** | A requirement expressed by `must`, `must not`, a rule, or a required convention applies within the adopted profile. A local deviation needs an explicit human decision with an exact scope. |
-| **Allowed** | An option introduced by `may`, `optional`, or a stated selection condition is available within its documented boundary. Select and combine allowed capabilities as the authorized feature needs them, preserving each capability's prerequisites and contracts. A permitted combination needs no separate architectural approval. |
-| **Example** | Code blocks, business names, placeholder values, and illustrative trees demonstrate a rule. Create only the types and folders the feature needs. An example does not require an extra service, event, job, or abstraction. |
+| **Mandatory** | Follow a stated requirement, prohibition or required convention within the adopted profile. A deviation requires an explicit human decision on its scope. |
+| **Allowed** | Select and combine documented options within their prerequisites. The feature authorization covers ordinary composition. |
+| **Example** | Names, code, placeholders and trees illustrate decisions. Create only the types and projects needed for the feature. |
 
-Recommendations and defaults guide selection among allowed choices. When a project adopts a particular convention as a rule, its project specification records that choice. Runtime discoverability and successful compilation establish technical eligibility; they do not establish compliance, approval, or fitness for a feature.
+Defaults guide selection. A project may adopt a specific choice as a local convention. Compilation and discovery establish technical eligibility only.
 
-## Shared and Project Ownership
+## Shared and project ownership
 
-Shared skills own the unified domain/role architecture, role vocabulary, dependency direction, lifecycle boundaries, native extension mechanisms, and test patterns. The repository-owned `<project>-application-spec` records only adopted local choices or exceptions that change how future code is written. Locate it through `AGENTS.md` or equivalent. See the [project spec contract](02-project-specification-skill.md) for what qualifies.
+Shared skills own architecture, development conventions and runtime contracts. The [project specification](02-project-specification-skill.md) records only adopted choices and exceptions affecting future work. A product specialization preserves its native building block kind and execution semantics.
 
-[Application test project naming](../../monica-application-unit-testing/references/project-naming.md) follows the production behavior owner across domain cores, roles, shared libraries, and executable hosts. Find the test root and shared support library in the repository.
-
-The project specification links to shared rules instead of copying their catalog. A local specialization preserves its native building block kind and preserves the role's ownership and execution contracts. Apply the adopted convention when reviewing existing code and designing new features.
-
-## Apply Rules to a Change
-
-1. Select only the references relevant to the change.
-2. Identify the owning state and business boundary. Entities protect their invariants. Handlers own application entry and execution policy. A DomainService may carry out a complete business operation within its domain, even for a single caller. Repositories stage and materialize persistence operations.
-3. Map the work to existing Building Block responsibilities and compose native capabilities already allowed by the profile. New concrete building blocks, business state transitions, delivery steps, and documented transaction-boundary choices are ordinary implementation when they preserve those contracts. The specification supplies composable building blocks; it need not contain an exact recipe for every business flow.
-4. If no compliant composition meets the requirement, identify the specific conflicting or missing architectural contract and use [specification evolution](01-specification-evolution.md) before changing it. An unfamiliar combination or an absent end-to-end example alone is not a specification gap. Keep independent work inside the current contract moving.
-5. Validate the changed behavior. Update the project spec only if the change affects a recorded convention or introduces an approved difference.
-
-Source and executable tests establish current framework behavior. A mismatch with the specification requires correction or an explicit proposal; neither automatically overrides the approved architectural intent.
+Use current source and executable tests to establish actual behavior. If it conflicts with an approved rule, correct the implementation or follow [specification evolution](01-specification-evolution.md). A missing example alone leaves existing choices available.

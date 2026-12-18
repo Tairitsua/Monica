@@ -76,7 +76,7 @@ The debugger displays a bounded snapshot. Use `Monica.Core.Diagnostics.Diagnosti
 
 `metadata.error` is reserved for one `ResultError` contract with a stable code, nonempty origin trace, optional logical service/operation, and bounded request field errors. Capture the trace once at the owning boundary. Keep exception text, stack traces, request/response dumps, and call chains in operator diagnostics; public failures get safe application messages. Unexpected defects should reach the host handler. A Facade that deliberately catches an exception logs it under host policy and returns a safe failure. Caller cancellation propagates; it is not a failed business result.
 
-Use `GetResponse()` (or `GetResponse(controller)`) at HTTP boundaries. `Application:DebugMode` controls whether reserved diagnostic metadata may be exposed; ordinary hosts strip it. Configure top-level field names through `monica.AddResultEnvelope().UseResultFieldNames(...)` only when the host needs a different wire convention.
+Return the envelope directly from [application operations](../../monica-infra-web/references/endpoints-and-execution.md). The endpoint projects the HTTP response. For a custom Minimal API, call `result.GetResponse()` to obtain an `IResult`. `Application:DebugMode` controls whether reserved diagnostic metadata may be exposed; ordinary hosts strip it. Configure top-level field names through `monica.AddResultEnvelope().UseResultFieldNames(...)` only when the host needs a different wire convention.
 
 For [remote calls](invocation.md), only a matching HTTP status and envelope preserve the application failure. A timeout does not tell you whether a command committed. Inspect [exception evidence](exception-diagnostics.md) before deciding whether another attempt is safe.
 

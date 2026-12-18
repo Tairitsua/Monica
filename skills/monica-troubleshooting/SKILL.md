@@ -11,7 +11,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 
 | Symptom | Read |
 | --- | --- |
-| Guide installation, skill drift, or source binding fails | `$monica-guide` status/doctor guidance |
+| Guide installation, skill drift, or source binding fails | `$monica-guide` → `references/cli.md#read-only-commands` |
 | Host composition, module graph, or startup order fails | `$monica-infra-hosting` → `references/host-composition.md` |
 | Missing DI service, lifetime mismatch, or decoration issue | `$monica-infra-hosting` → `references/dependency-injection.md` |
 | Building block missing from the catalog or lacking metadata | `$monica-application-building-blocks` → `references/model/building-blocks.md#discovery-is-not-coverage` and `$monica-infra-web` → `references/building-block-catalog.md` |
@@ -27,6 +27,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Execution behavior did not run or plan is missing | `$monica-infra-execution` → `references/execution-pipeline.md#diagnose-a-missing-behavior` |
 | HTTP request returns 401/403 or CORS fails | `$monica-infra-web` → `references/access-control.md` |
 | Blazor script 404, empty CSS, or visible but inactive controls | `$monica-infra-ui` → `references/troubleshooting/static-assets.md` |
+| A Console page or alias denies entry, or a visible action is forbidden | `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries` |
 | UI navigation works, but direct access or refresh returns 404 | `$monica-infra-ui` → `references/troubleshooting/routing-and-refresh.md` |
 | Markdown local images, Mermaid diagrams, or shared UI widgets misbehave | `$monica-ui-components` reference for that component |
 | Git, FileOps, Terminal, K8S, Utilities, or Swagger workbench fails | `$monica-infra-devops` reference for that workbench |
@@ -40,11 +41,11 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Lock acquisition, lease renewal or shared state fails | `$monica-infra-coordination` → `references/lockers.md`, `references/leases.md` or `references/state-stores.md` |
 | Worker registration or endpoint selection fails | `$monica-infra-coordination` → `references/service-discovery.md` |
 | Save, transaction rollback, outbox/inbox, or migration behaves unexpectedly | `$monica-infra-persistence` → `references/troubleshooting.md` |
-| EventBus delivery, Kafka batch, DataChannel, or SignalR fails | `$monica-infra-messaging` reference for that transport |
+| EventBus delivery, Kafka batch, DataChannel, or SignalR fails | `$monica-infra-messaging` → `references/event-bus.md`, `references/kafka-console.md`, `references/data-channels.md` or `references/signalr.md#read-diagnostic-evidence` |
 | Startup/Managed configuration is missing, a target conflicts, validation rejects a change, or runtime reload fails | `$monica-infra-configuration` → `references/bootstrap-and-stores.md`, `references/options-and-validation.md` or `references/runtime-changes.md` |
 | Job never runs, stays queued, or fails GaussDB/Vastbase analytics casting | `$monica-infra-jobs` → `references/scheduler.md#troubleshooting` or `references/scheduler-operations.md#troubleshooting` |
 | Startup seeder hangs or readiness stays unhealthy | `$monica-infra-jobs` → `references/startup-seeding.md#readiness-and-operator-workbench` |
-| Logs, traces, metrics, or health evidence are missing | `$monica-infra-observability` reference for that signal |
-| AI provider, knowledge retrieval, runtime skill, or MCP fails | `$monica-infra-ai` reference for that capability |
+| Logs, traces, metrics, or health evidence are missing | `$monica-infra-observability` → `references/logging.md`, `references/tracing.md`, `references/metrics.md` or `references/health-checks.md` |
+| AI provider, knowledge retrieval, runtime skill, or MCP fails | `$monica-infra-ai` → `references/chat-and-providers.md`, `references/knowledge-and-rag.md`, `references/runtime-skills.md` or `references/mcp.md` |
 
 Confirm the root cause through the selected checks and verify the original operation after fixing it. When canonical skill edits are in scope, use `$monica-docs-authoring` to update the owning case and route.

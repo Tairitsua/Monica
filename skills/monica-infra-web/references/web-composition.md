@@ -19,7 +19,6 @@ builder.AddMonica(monica =>
 {
     monica.ConfigureTypeDiscovery(options =>
         options.Add("Domains.Ordering", "Roles.Ordering", "Platform.Protocol"));
-    monica.AddApplicationModel();
     monica.AddApplicationInvocation();
     monica.AddWebApi();
 });

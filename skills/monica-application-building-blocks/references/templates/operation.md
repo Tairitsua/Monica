@@ -29,27 +29,12 @@ internal sealed class QueryHandlerGetOrderSummary(IRepositoryOrder repository) :
 }
 ```
 
-For an HTTP-only action, use a non-generic base and one public method. Private helpers stay private. A separate `Commands/CommandHandlerApproveOrder.cs` could contain this action.
-
-```csharp
-internal sealed class CommandHandlerApproveOrder(IRepositoryOrder repository) : CommandHandler
-{
-    /// <summary>Approves a draft order.</summary>
-    [PublicHttp(ApiHttpMethod.Post, "api/v1/ordering/orders/{id}/approve")]
-    public async Task<Result> ApproveOrderAsync(long id, CancellationToken cancellationToken)
-    {
-        var order = await repository.FindAsync(id, cancellationToken);
-        if (order is null) return Result.Failure("Order was not found.", ResultStatus.NotFound);
-        order.Approve();
-        return Result.Success();
-    }
-}
-```
+For a standalone HTTP-only action, use a non-generic handler with one public method and a complete `[PublicHttp]` route. See the [approval command](../scenarios/connected-use-case.md#approve-an-order). Keep helpers private.
 
 Use `Resources/ResourceOrder.cs` deriving from `ResourceService` for simple HTTP maintenance of one resource. Mark each public method with exactly one intent attribute (`[QueryOperation]` or `[CommandOperation]`) and its complete `[PublicHttp]` route. Promote a method to its own handler when a typed caller needs it. Preserve the operation ID explicitly on the API if the published identity must stay fixed.
 
 Load the tracked entity to invoke a state transition. Project read results through the repository. Commands default to automatic transactions when the host registers UnitOfWork. Queries default to transaction mode `None`. Preserve meaningful failures and explicitly abort if staged writes must be rolled back. [Transaction boundaries](../../../monica-infra-persistence/references/transactions.md)
 
-Generated bindings activate handlers. Invoke other operations through typed clients. Extract reusable rules into entities or domain services.
+Invoke other operations through typed clients. Extract reusable rules into entities or domain services.
 
 See [results](../../../monica-infra-execution/references/results.md), [uploads, downloads and streams](../../../monica-infra-web/references/endpoints-and-execution.md), and [resource queries](../../../monica-infra-web/references/resource-operations.md).

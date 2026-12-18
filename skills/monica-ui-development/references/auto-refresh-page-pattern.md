@@ -4,7 +4,7 @@ Load the initial snapshot in `OnInitializedAsync` or `OnParametersSetAsync`. Sta
 
 ## Run one read at a time
 
-This fragment assumes a fixed target, a single polling owner and no competing writer. The page supplies `HasSnapshot`, `ReadSnapshotAsync` and `ApplySnapshot`. The timer resumes on the renderer's synchronization context. The loop explicitly requests a render after each update.
+This standalone Blazor fragment assumes a fixed target, a single polling owner and no competing writer. In a Monica component that already tracks work with [OperationLifetime](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime), start the loop once via `_visit.RunAsync(PollAsync)` and retire it with the visit. The page supplies `HasSnapshot`, `ReadSnapshotAsync` and `ApplySnapshot`. The timer resumes on the renderer's synchronization context. The loop explicitly requests a render after each update.
 
 ```razor
 @implements IAsyncDisposable

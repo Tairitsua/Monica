@@ -160,4 +160,4 @@ All of these `ModuleModelQueryOption` switches default to `false`:
 
 Expression logging follows the frozen [application debug policy](../../monica-infra-hosting/references/debug-mode.md) and the host's logger filters. Debug logs can contain original expressions and values; ModelQuery has no separate debug switch.
 
-`src/Application/Monica.ModelQuery/` owns query execution. Model annotations and query request contracts live in `src/Application/Monica.ApplicationModel/ModelQuery/`. Behavioral checks live in `tests/Test.Monica.Web/ModelQuery/`.
+`src/Application/Monica.ModelQuery/` owns query execution. Model annotations and query request contracts live in `src/Application/Monica.ApplicationModel/ModelQuery/`.

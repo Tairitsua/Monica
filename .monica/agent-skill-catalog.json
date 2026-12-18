@@ -522,28 +522,7 @@
           "src/Foundation/Monica.Core.Analyzers",
           "src/Hosting/Monica.Resilience",
           "src/Application/Monica.ApplicationModel",
-          "src/Foundation/Monica.Core.UI",
-          "src/Foundation/Monica.Core.UI/UIModuleSystem",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/ModuleSystemPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/ModuleSystemPage.razor.css",
-          "src/Foundation/Monica.Core.UI/Localization/ModuleSystemResource.cs",
-          "src/Foundation/Monica.Core.UI/Localization/ModuleSystemResource",
-          "src/Foundation/Monica.Core.UI/wwwroot/js/module-dependency-graph.js",
-          "src/Foundation/Monica.Core.UI/wwwroot/js/module-workbench-file.js",
-          "src/Foundation/Monica.Core.UI/UIDependencyInjection",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleDependencyInjectionUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionServicesPage.razor",
-          "src/Foundation/Monica.Core.UI/Localization/DependencyInjectionResource.cs",
-          "src/Foundation/Monica.Core.UI/Localization/DependencyInjectionResource",
-          "src/Foundation/Monica.Core.UI/UISystemInfo",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemInfoUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor.css",
-          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource.cs",
-          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource",
-          "src/Foundation/Monica.Core.UI/wwwroot/js/system-info-lifeline.js"
+          "src/Foundation/Monica.Core.UI"
         ]
       }
     },
@@ -881,15 +860,7 @@
           "src/DevOps/Monica.DevOps",
           "src/DevOps/Monica.DevOps.UI",
           "src/UI/Monica.Utilities.UI",
-          "src/Web/Monica.WebApi.UI",
-          "src/UI/Monica.Utilities.UI/UIDiffHighlight",
-          "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
-          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor",
-          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor.cs",
-          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor.css",
-          "src/UI/Monica.Utilities.UI/Localization/DiffHighlightResource.cs",
-          "src/UI/Monica.Utilities.UI/Localization/DiffHighlightResource",
-          "src/UI/Monica.Utilities.UI/wwwroot/UIDiffHighlight"
+          "src/Web/Monica.WebApi.UI"
         ]
       }
     },

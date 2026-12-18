@@ -33,7 +33,7 @@ $monica-guide <command> [options]
 | `source unbind --repository <repo>` | Remove that repository's global binding. |
 | `issue set --mode <prepare\|ask\|never>` | Set the machine-global issue-reporting mode. An immediate preference save like the wizard's toggle: it is not governed state, takes no plan digest, and never authorizes a remote action. |
 
-Every mutating command is a preview until both `--apply` and `--plan-digest <sha256>` are present. Apply rebuilds the plan from current state under the engine mutation lock and rejects any drift through the digest gate. Exit codes: `0` ready, `1` warnings, `3` errors or blockers, `2` usage or operational failure.
+Workspace, installation and source-binding changes are previews until both `--apply` and `--plan-digest <sha256>` are present. Apply rebuilds the plan from current state under the engine mutation lock and rejects any drift through the digest gate. Exit codes: `0` ready, `1` warnings, `3` errors or blockers, `2` usage or operational failure.
 
 ## State model
 

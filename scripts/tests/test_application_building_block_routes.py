@@ -70,7 +70,20 @@ class ApplicationBuildingBlockRouteTests(unittest.TestCase):
             "templates/operation.md",
             "monica-infra-execution/references/results.md",
             "monica-infra-persistence/references/transactions.md",
+            "monica-infra-web/references/endpoints-and-execution.md",
         )
+
+    def test_verify_typed_and_http_operations(self) -> None:
+        testing = SKILLS / "monica-application-unit-testing"
+        scenarios = "monica-application-unit-testing/references/templates.md"
+        entry = direct_targets(testing / "SKILL.md")
+        self.assertIn(f"{scenarios}#typed-operations", entry)
+        self.assertIn(f"{scenarios}#http-operations", entry)
+        self.assert_task_routes("scenarios/connected-use-case.md", f"{scenarios}#http-operations")
+
+        owners = direct_targets(testing / "references/templates.md")
+        self.assertIn("monica-infra-execution/references/invocation.md", owners)
+        self.assertIn("monica-infra-web/references/endpoints-and-execution.md", owners)
 
     def test_persist_an_aggregate(self) -> None:
         self.assert_task_routes("templates/repository.md", "monica-infra-persistence/references/repositories.md")

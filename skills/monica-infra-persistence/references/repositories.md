@@ -29,7 +29,7 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 
 `EfRepository` staging and tracked mutations do not check writability; callers must keep read-only work free of these changes. See the [root capability contract](transactions.md#query-contracts-and-failure-propagation).
 
-Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Persistence/Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
+Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope.
 
 Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery translation and scoped `IResourceQueryExecutor<TEntity>` services. Operations supply the filtered source and typed projection. See [resource operations](../../monica-infra-web/references/resource-operations.md) for paging, selected fields, and streaming.
 
@@ -39,15 +39,13 @@ Implement `IHasSoftDelete` on the hierarchy root. `db.Orders.IncludeSoftDeleted(
 
 The default audit setter requires a scoped `ICurrentUser`. `AddApplication()` and `AddAuthentication()` supply it. Other hosts must register their own identity or an `IAuditPropertySetter`. Audit properties need public getters and may have private setters. Saves fill missing creation and deletion times, preserve supplied identities and refresh modification metadata from the scoped user. The clock defaults to UTC. `IHasConcurrencyStamp` supplies the optimistic concurrency token.
 
-Implement `IHasExtraProperties` with `public ExtraPropertyDictionary ExtraProperties { get; set; } = [];`. Use `order.SetProperty("source", "import")` and `order.GetProperty<string>("source")`. Missing and null fields return the fallback. Check `ExtraProperties.ContainsKey` to distinguish them. Reloaded JSON uses Int64 for integers, Double for fractions, DateTime for ISO timestamps and JsonElement for objects and arrays. See `RepositoryConventionTests.cs` and `PersistencePolicyTests.cs` in `tests/Test.Monica.Persistence/Repository/Persistence/`.
+Implement `IHasExtraProperties` with `public ExtraPropertyDictionary ExtraProperties { get; set; } = [];`. Use `order.SetProperty("source", "import")` and `order.GetProperty<string>("source")`. Missing and null fields return the fallback. Check `ExtraProperties.ContainsKey` to distinguish them. Reloaded JSON uses Int64 for integers, Double for fractions, DateTime for ISO timestamps and JsonElement for objects and arrays.
 
 ## Assign application UUID keys
 
 An application creates technical entity identities directly with `Guid.CreateVersion7()` before it adds or relates the objects. Standard `IEntity<Guid>.Id` primary keys are configured as `ValueGeneratedNever`. Configure any additional application-owned UUID key explicitly the same way. The tracked save pipeline and `IBulkWriter` reject `Guid.Empty` for these keys without changing the input. Loading, restoration, synchronization, and retry retain the supplied identity, including valid UUIDs from older versions.
 
-Repository does not provide a Snowflake module, a GUID generator service, a save-time key generator, or `AutoSetNewId`. Applications migrating from those APIs must update their creation boundaries, model, stored identities, references, and serialized contracts together. Removing a generator registration alone is insufficient. Database-generated business counters and ordered store sequences are separate contracts.
-
-`tests/Test.Monica.Persistence/Repository/Persistence/ApplicationUuidKeyTests.cs` verifies the model convention, empty-key rejection without assignment, and preservation of supplied UUIDs through tracked and native inserts.
+Keep identity assignment consistent across creation, mapping, references and serialized contracts. Database-generated business counters and ordered store sequences have separate contracts.
 
 ## Configure a default detail graph
 
@@ -61,8 +59,6 @@ public override IQueryable<Order> ApplyDetails(IQueryable<Order> query)
 Use `repository.Details` when the operation needs the default graph. To add it to an existing query, call `IRepositoryDetailsConfigurator<TEntity>.ApplyDetails`. Use `Details.AsTracking()` or apply the configurator to an explicitly tracked query for mutation loading. Enumerate queries within the owning operation scope.
 
 `IsShardingTable` defaults to `false`; a provider-specific concrete repository can override it for selected-field projections that require different sorting behavior. The native repository does not detect a sharding provider or change transaction ownership.
-
-`tests/Test.Monica.Persistence/Repository/Persistence/Services/EfRepositoryTests.cs` covers default details, overridden graphs, resource query integration, and tracked operation commits.
 
 ## Insert prepared rows through a native provider
 
@@ -92,7 +88,7 @@ Empty input is a no-op after cancellation validation. Duplicate client-assigned 
 
 Generated values are not hydrated into caller-owned rows. Allocate client keys before routing and follow the provider's rules for generated/default columns and value converters. Input collections and rows remain caller-owned and must not be mutated concurrently. The provider extension point must be safe across independent contexts, validate without I/O, and use the supplied connection and transaction without replacing, committing, saving, or attaching them.
 
-`tests/Test.Monica.Persistence/Repository/Bulk/` verifies operation isolation, audit inputs, tracked/native/Outbox rollback, cancellation, and transactional snapshot revisions through a raw SQLite boundary double. It does not prove a production database's native bulk behavior; each consuming adapter must supply its own real-provider acceptance tests. `Persistence/RepositoryRangeTests.cs` covers ordinary aggregate range semantics.
+Test the adapter against its actual provider. Verify that tracked changes, native inserts, snapshot revisions and Outbox writes roll back together when the operation aborts.
 
 ## Validate other native provider access
 
@@ -111,5 +107,3 @@ or `IBulkWriter` in an active writable root, including when no dataset is regist
 ## Inspect repository registrations
 
 To inspect these registrations through `AddRepositoryUI()`, use [Repository diagnostics](repository-diagnostics.md) for the four task routes, exact context identity, provider activity scope, and migration command outcomes.
-
-Repository model and save policy: `src/Persistence/Monica.Repository/Persistence/Services/RepositoryDbContext.cs`. Registration: `src/Persistence/Monica.Repository/Modules/ModuleRepository.cs` and `ModuleUnitOfWork.cs`. `tests/Test.Monica.Persistence/Repository/UnitOfWork/UnitOfWorkRepositoryCommitTests.cs` exercises repository commit behavior.

@@ -2,10 +2,11 @@
 
 | Registration | Responsibility |
 | --- | --- |
-| `AddUIHost()` | Neutral Interactive Server hosting, documents, static assets and page discovery from `Monica.UI.Host` |
+| `AddUIHost()` | Interactive Server documents, static assets, page discovery and access to the current circuit principal from `Monica.UI.Host` |
 | `AddUIConsole()` | Enables the Console document on the shared host, with page contributions, time display, browser preferences and theme services |
 | `AddUIShell()` | Requires Console and adds navigation, search, home resolution and Shell state |
-| `AddApplicationUI()` from Monica.Application.UI | Requires UI host and application execution; adds trusted circuit identity for generated Local API invocation |
+| `AddApplicationUI()` from `Monica.Application.UI` | Composes `ModuleUIHost` and `ModuleApplication` for server-side application execution |
+| `AddApplicationInvocation()` | Registers the invoker used by generated application clients for local and remote calls |
 
 A module such as `AddSwaggerUI()` composes Console automatically. Authorization and page admission apply equally with or without Shell. Call `AddUIConsole(...)` to configure workbench defaults. Register `AddUIShell()` explicitly for shared navigation.
 
@@ -23,12 +24,11 @@ Use a Web SDK host and a Razor presentation library. For a .NET 10 executable wh
 </Project>
 ```
 
-`Product.UI` contains the product pages. Apply the same property to a diagnostics-only Web host. Ordinary Product pages can register their library directly.
+Apply the same property to a diagnostics-only Web host with no Razor files. For a Product host that only serves pages, register its presentation assembly and layout directly.
 
 ```csharp
 builder.AddMonica(monica =>
 {
-    monica.AddApplicationUI();
     monica.AddUIHost(options =>
     {
         options.DefaultLayout = typeof(ProductLayout);
@@ -38,13 +38,15 @@ builder.AddMonica(monica =>
 });
 ```
 
-Import `Monica.Modules`, the modularity extensions and the product types. Keep the existing `UseMonica()` / `MapMonica()` lifecycle. Configure the actual authentication, policies, persistence and application type discovery in that host. `AddApplicationUI` targets Interactive Server.
+Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Complete the host with `app.UseMonica()` and `app.MapMonica()`. Configure authentication and policies in the host.
+
+For pages that inject generated application contracts, add `monica.AddApplicationUI()` and `monica.AddApplicationInvocation()` inside the callback. Configure the application model and any HTTP destinations as described in `$monica-application-ui` → `references/application-invocation.md`.
 
 Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 
 ## Product and workbench documents
 
-Use `Monica.UI.Host` on its own for page hosting, or `Monica.Application.UI` for generated Local API calls. `AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries and [register each component through its workbench module](shell-and-access.md#contribute-module-navigation-and-routes), including hidden pages. Apply page policies to restrict interactive entry. Authorize handlers and data operations independently.
+`AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries and [register each component through its workbench module](shell-and-access.md#contribute-module-navigation-and-routes), including hidden pages. Apply page policies to restrict interactive entry. Authorize handlers and data operations independently.
 
 `DefaultLayout` defaults to a body-only layout. A page's `@layout` takes precedence. Enabling the Shell does not change the product layout. Product documents own their own styles, themes and overlays. Crossing between Product and Console loads a new document and starts a new circuit. Switching focus mode inside a workbench preserves the page instance.
 
@@ -52,7 +54,7 @@ For application navigation, use a base-relative `href` or `NavigationManager.Nav
 
 The Console document loads URL filters and same-page detail navigation with or without Shell. `MoQuerySearch` reads the owning path from the host’s `NavigationManager`. For control bindings see `$monica-ui-development` → `references/native-controls.md#compose-url-filters`.
 
-Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md), and for operation lifetime and validation see `$monica-application-ui` → `references/application-invocation.md`.
+Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md).
 
 ## Protect unsaved changes
 
