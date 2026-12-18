@@ -305,7 +305,7 @@ public sealed class ModuleGitWebhookEndpointTests
         bool webhookEnabled, bool addLateUnkeyedProvider) : MonicaTestApplicationFactory<ModuleGitWebhookEndpointTests>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder) => configure(builder
-            .AddGit(options => options.EnableMinimalApi = true)
+            .AddGit()
             .UseSyncTriggers(webhookEnabled ? GitSyncTrigger.Webhook : GitSyncTrigger.Manual));
 
         protected override void ConfigureServices(IServiceCollection services)

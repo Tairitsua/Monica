@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Routing;
@@ -23,7 +22,7 @@ public sealed class WorkbenchCompositionTests
     private static readonly string[] DiffRoutes = ["/diff-highlight", "/diff-highlight/statistics", "/diff-highlight/identical"];
 
     [Fact]
-    public async Task ShellOnly_WhenMinimalApisAreEnabled_ShouldRenderWithoutHomeOrDiffEndpoints()
+    public async Task ShellOnly_WhenDiffServiceIsRegistered_ShouldRenderWithoutHomeOrDiffEndpoints()
     {
         var token = TestContext.Current.CancellationToken;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -57,32 +56,20 @@ public sealed class WorkbenchCompositionTests
         Assert.Equal(UISystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AddDiffHighlightUI_ShouldServeThePageAndHonorEndpointPolicy(bool enableApi)
+    [Fact]
+    public async Task AddDiffHighlightUI_WhenEnabled_ShouldServeOnlyThePage()
     {
         var token = TestContext.Current.CancellationToken;
         await using var host = await new Factory(builder =>
         {
             builder.AddAuthorization(auth => auth.For(DiffHighlightPermissions.View).AllowAnonymous());
-            builder.AddDiffHighlightUI(options => options.EnableMinimalApi = enableApi);
+            builder.AddDiffHighlightUI();
         })
             .CreateAsync(cancellationToken: token);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
         using var page = await client.GetAsync(DiffHighlightPage.DIFF_HIGHLIGHT_URL, token);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        if (!enableApi)
-        {
-            AssertNoDiffEndpoints(host.Services);
-            return;
-        }
-
-        foreach (var route in DiffRoutes)
-        {
-            using var response = await client.PostAsJsonAsync(route, new { oldText = "old", newText = "new" }, token);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
+        AssertNoDiffEndpoints(host.Services);
     }
 
     private static void AssertNoDiffEndpoints(IServiceProvider services) =>

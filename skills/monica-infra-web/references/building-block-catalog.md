@@ -1,8 +1,8 @@
 # Inspect the Building Blocks catalog
 
-Grant `BuildingBlocks.View` for the catalog pages, enum references, scoped `BuildingBlocksFacade` and enabled catalog endpoints. This read permission allows inspecting discovery results. Invoking a published operation still requires its own application authorization.
+Grant `BuildingBlocks.View` for the catalog pages, enum references, scoped `BuildingBlocksFacade` and the optional HTTP enum query. This read permission allows inspecting discovery results. Invoking a published operation still requires its own application authorization.
 
-Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and Console pages. With `AddUIShell()`, Overview, Catalog and Graph appear under Monitor. Enum Reference appears under Documentation. Each route has its own registered component and requires the same read grant. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
+Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and Console pages. With `AddUIShell()`, Overview, Catalog and Graph appear under Monitor. Enum Reference appears under Documentation. Each route has its own registered component and requires the same read grant. The UI reads the facade directly. Select `monica.AddBuildingBlocks().UseManagementApi()` to publish `GET /framework/enum`. The optional `name` parameter filters by short enum name. Omitting it returns all discovered enum metadata.
 
 | Question | Where to look |
 | --- | --- |
@@ -25,7 +25,7 @@ Check assembly inventory when a contract or implementation is missing. Add metho
 
 Batch event handlers appear as distributed event handlers associated with the event. Keep closed generic event definitions in scope when a handler uses them.
 
-`BuildingBlocksFacade.GetDomainEventsAsync()` and `GET /framework/building-blocks/domain-event` return full CLR identities and sample payloads. A short name can be ambiguous (`IBuildingBlockCatalog.FindByName` returns null). Constructor-bound payloads can lack a sample and recursive references appear as null. Catalog discovery alone does not verify delivery. Use the EventBus subscription test (`$monica-infra-messaging` → `references/event-bus.md#manual-delivery-and-held-subscriptions`) for that.
+`BuildingBlocksFacade.GetDomainEventsAsync()` returns full CLR identities and sample payloads. A short name can be ambiguous (`IBuildingBlockCatalog.FindByName` returns null). Constructor-bound payloads can lack a sample and recursive references appear as null. Catalog discovery alone does not verify delivery. Use the EventBus subscription test (`$monica-infra-messaging` → `references/event-bus.md#manual-delivery-and-held-subscriptions`) for that.
 
 ## Interpret role and routing evidence
 

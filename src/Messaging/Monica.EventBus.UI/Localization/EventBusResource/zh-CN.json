@@ -174,47 +174,6 @@
       "StopListeningSucceeded": "监听已停止"
     }
   },
-  "Api": {
-    "TopicStatus": {
-      "List": {
-        "Name": "获取主题运行状态",
-        "Summary": "获取主题订阅运行状态",
-        "Description": "获取所有分布式主题订阅的运行时健康状态，包括连接中、恢复中、故障状态以及最近错误信息。"
-      }
-    },
-    "Subscriptions": {
-      "List": {
-        "Name": "获取所有订阅",
-        "Summary": "获取所有订阅",
-        "Description": "获取所有 EventBus 订阅信息，包括本地和分布式订阅。"
-      },
-      "Detail": {
-        "Name": "获取订阅详情",
-        "Summary": "获取订阅详情",
-        "Description": "根据订阅 ID 获取详细信息。"
-      },
-      "Statistics": {
-        "Name": "获取订阅统计",
-        "Summary": "获取订阅统计",
-        "Description": "获取订阅的统计信息，包括总数、状态分布、范围分布等。"
-      },
-      "Activate": {
-        "Name": "激活订阅",
-        "Summary": "激活订阅",
-        "Description": "激活处于 Pending 或 Inactive 状态的订阅。"
-      },
-      "Deactivate": {
-        "Name": "停用订阅",
-        "Summary": "停用订阅",
-        "Description": "停用活跃的订阅（不移除）。"
-      },
-      "Remove": {
-        "Name": "移除订阅",
-        "Summary": "移除订阅",
-        "Description": "永久移除订阅。"
-      }
-    }
-  },
   "Services": {
     "Common": {
       "SubscriptionNotFound": "订阅不存在",

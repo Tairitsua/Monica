@@ -43,7 +43,7 @@ Register `monica.AddLoggingUI()` from `Monica.Logging.UI` to enable the Console 
 
 The viewer owns its scroll and selection module. Route changes retire that module and drain accepted callbacks. Reconnectable transport loss keeps the circuit alive. Permanent circuit closure ends pending interop without waiting for a vanished browser, while live calls still honor the configured JavaScript timeout.
 
-Both monitor pages and the optional `GET /logging-ui/files` catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. The two download routes remain protected even with optional Minimal APIs disabled. Treat both permissions as sensitive because log records can contain application data.
+Both monitor pages and the in-process file catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. Both download routes belong to the UI. Treat both permissions as sensitive because log records can contain application data.
 
 | UI option | Default | Effect |
 | --- | --- | --- |
@@ -55,4 +55,4 @@ Both monitor pages and the optional `GET /logging-ui/files` catalog require `Log
 
 Only LF-terminated UTF-8 lines appear. Stack continuations have Unknown severity. Keyword searches cover the full line, ignoring case. For empty views check the selected path, file sink, incomplete lines, filters and read errors. `ReadContextAsync` checks generation and target text against immutable snapshots.
 
-`GET /logging-ui/files/{*filePath}` streams original bytes subject to host authorization and rejects symlinks and traversal. Listing at `GET /logging-ui/files` follows `EnableMinimalApi`. `ExportBufferAsync()` and `ExportSnapshot(...)` normalize to UTF-8/LF. `GET /logging-ui/current/export` serves the separate host buffer.
+`GET /logging-ui/files/{*filePath}` streams original bytes subject to host authorization and rejects symlinks and traversal. `ExportBufferAsync()` and `ExportSnapshot(...)` normalize to UTF-8/LF. `GET /logging-ui/current/export` serves the separate host buffer.

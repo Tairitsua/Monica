@@ -4,7 +4,7 @@ Grant `EventBus.View` for inspection through the scoped `EventBusFacade`, the ch
 
 The module option inspector calls the scoped `ModuleDiagnosticsFacade.GetModuleOptionsAsync(...)`. Grant `ModuleSystem.View` to readers who need this evidence. Event publishing and consumption use their own runtime contracts.
 
-`monica.AddEventBusUI()` (package `Monica.EventBus.UI`, no Kafka dependency) adds the five-page EventBus workbench on the Console surface with Localization. Add `monica.AddUIShell()` only for shared Shell navigation. Query links and inspector URLs resolve under the host path base. Local diagnostics and targeted local delivery require no distributed provider. Complete a web host with `app.UseMonica()` and `app.MapMonica()`, and protect both UI routes and optional `/eventbus-ui/*` Minimal APIs (`ModuleEventBusUIOption.EnableMinimalApi`) with host authorization.
+`monica.AddEventBusUI()` (package `Monica.EventBus.UI`, no Kafka dependency) adds the five-page EventBus workbench on the Console surface with Localization. Add `monica.AddUIShell()` only for shared Shell navigation. Query links and inspector URLs resolve under the host path base. Local diagnostics and targeted local delivery require no distributed provider. Complete a web host with `app.UseMonica()` and `app.MapMonica()`, and grant the permissions required by the workbench. The pages call `EventBusFacade` in process.
 
 ```csharp
 builder.AddMonica(monica =>

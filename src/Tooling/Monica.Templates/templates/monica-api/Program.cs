@@ -14,7 +14,6 @@ builder.AddMonica(monica =>
     monica.ConfigureModuleSystem(options =>
     {
         options.DefaultApiGroupName = "MonicaStarter";
-        options.EnableMinimalApiByDefault = true;
     });
 
     monica.AddHealthCheck();

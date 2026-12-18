@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.ApplicationModel.Abstractions;
@@ -29,7 +30,7 @@ using Polly.Retry;
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
-public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>, IWebModule
+public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>, IManagementApiModule
 {
     /// <summary>
     /// Resilience pipeline key used by <see cref="ServiceDiscoveryClientHostedService"/> for heartbeat retries.
@@ -228,48 +229,24 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
         services.TryAddSingleton<IServiceDiscoveryCatalogProvider, DefaultServiceDiscoveryCatalogProvider>();
     }
 
-    public override void ConfigureEndpoints(WebModuleContext<ModuleServiceDiscoveryOption> context)
+    /// <inheritdoc />
+    public void MapManagementApi(IEndpointRouteBuilder endpoints)
     {
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet(ServiceDiscoveryConventions.RegistryLeaderStatus,
-                async ([FromServices] ServiceDiscoveryFacade facade) =>
-                    (await facade.GetRegistryLeaderStatusAsync()).GetResponse())
+        endpoints.MapGet(ServiceDiscoveryConventions.RegistryLeaderStatus,
+            async ([FromServices] ServiceDiscoveryFacade facade) =>
+                (await facade.GetRegistryLeaderStatusAsync()).GetResponse())
             .RequirePermission(ServiceDiscoveryPermissions.View)
             .WithName("查询Leader状态")
-            .WithTags(tagName)
             .WithSummary("查询 Leader 状态")
             .WithDescription("查询当前实例在服务集群中的 Leader 状态");
 
-            endpoints.MapGet(ServiceDiscoveryConventions.RegistryServiceStatus,
-                async ([FromServices] ServiceDiscoveryFacade facade) =>
-                    (await facade.GetRegistryServiceStatusAsync()).GetResponse())
+        endpoints.MapGet(ServiceDiscoveryConventions.RegistryServiceStatus,
+            async ([FromServices] ServiceDiscoveryFacade facade) =>
+                (await facade.GetRegistryServiceStatusAsync()).GetResponse())
             .RequirePermission(ServiceDiscoveryPermissions.View)
             .WithName("获取服务状态")
-            .WithTags(tagName)
             .WithSummary("获取服务状态")
             .WithDescription("获取当前实例的注册状态和 Leader 信息");
-
-            endpoints.MapPost("/registry/release-leader",
-                async ([FromServices] ServiceDiscoveryFacade facade) =>
-                    (await facade.ReleaseLeaderAsync()).GetResponse())
-            .RequirePermission(ServiceDiscoveryPermissions.Manage)
-            .WithName("释放Leader状态")
-            .WithTags(tagName)
-            .WithSummary("释放 Leader 状态")
-            .WithDescription("强制当前实例释放 Leader 状态（用于调试/管理）");
-
-            endpoints.MapGet("/registry/election-config",
-                async ([FromServices] ServiceDiscoveryFacade facade) =>
-                    (await facade.GetElectionConfigAsync()).GetResponse())
-            .RequirePermission(ServiceDiscoveryPermissions.View)
-            .WithName("获取选举配置")
-            .WithTags(tagName)
-            .WithSummary("获取选举配置")
-            .WithDescription("获取当前实例的 Leader 选举配置参数");
-        });
     }
 }
 
@@ -385,7 +362,7 @@ public static class ModuleServiceDiscoveryBuilderExtensions
     }
 }
 
-public class ModuleServiceDiscoveryOption : MinimalApiModuleOptions<ModuleServiceDiscovery>
+public class ModuleServiceDiscoveryOption : ModuleOptions<ModuleServiceDiscovery>
 {
     /// <summary>
     /// Explicit keyed authority and namespace for leader election/queries. Required with distributed or external

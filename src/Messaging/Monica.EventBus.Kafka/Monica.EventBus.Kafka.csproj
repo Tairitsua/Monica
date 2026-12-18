@@ -7,7 +7,4 @@
     <ProjectReference Include="../Monica.EventBus/Monica.EventBus.csproj" />
     <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="Localization/KafkaManagementResource/*.json" />
-  </ItemGroup>
 </Project>

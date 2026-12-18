@@ -9,8 +9,7 @@ namespace Test.Monica.OpenTelemetry.Support;
 internal class OpenTelemetryTestApplicationFactory(
     int samplesPerSeries = 4,
     int maxTagSetsPerInstrument = 8,
-    TimeSpan? observableInterval = null,
-    bool enableMinimalApi = false)
+    TimeSpan? observableInterval = null)
     : MonicaTestApplicationFactory<OpenTelemetryTestApplicationFactory>
 {
     public string MeterName { get; } = $"Monica.UiScenarios.UnitTests.{Guid.NewGuid():N}";
@@ -20,16 +19,12 @@ internal class OpenTelemetryTestApplicationFactory(
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         builder.AddAuthorization(auth => auth.ForGroup(OpenTelemetryPermissions.Group).AllowAnonymous());
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.AutoAddMonicaHttpListener = false;
-            options.EnableMinimalApiByDefault = false;
-        });
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         builder.ConfigureTypeDiscovery(discovery => discovery.ExcludeDefault());
+        builder.AddResultEnvelope();
         builder.AddOpenTelemetry(options =>
         {
             options.ResourceServiceName = "OpenTelemetry behavior test host";
-            options.EnableMinimalApi = enableMinimalApi;
             options.MeterPatterns = [MeterName + "*"];
             options.IncludeInstrumentationMetersInProcessCollector = false;
             options.IncludeAspNetCoreInstrumentation = false;

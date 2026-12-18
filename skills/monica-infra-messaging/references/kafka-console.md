@@ -1,6 +1,6 @@
 # Inspect Kafka broker evidence
 
-The scoped `KafkaConsoleFacade`, HTTP routes and console require `Kafka.View` for sensitive cluster, consumer and message reads. Grant `Kafka.Probe` to test a configured broker from the host. `Kafka.Manage` controls cluster edits, topic creation and deletion, partition and retention changes, and clearing topic data. These permissions apply to the console independently of application producers and consumers.
+The scoped `KafkaConsoleFacade` and console require `Kafka.View` for sensitive cluster, consumer and message reads. Grant `Kafka.Probe` to test a configured broker from the host. `Kafka.Manage` controls cluster edits, topic creation and deletion, partition and retention changes, and clearing topic data. These permissions apply to the console independently of application producers and consumers.
 
 Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host to inspect clusters, topics, consumer groups, and offset performance on the Console surface under `/eventbus-kafka`. Shared Shell navigation is optional.
 
@@ -40,4 +40,4 @@ Key evidence rules:
 - **Validity flags:** check `KafkaClusterSummary.HasTopicInventory` / `HasConsumerGroupInventory` and `KafkaPerformanceSnapshot.HasMetadataSnapshot` before treating zero counts as verified empties. Untested is distinct from connection failure.
 - **Offset vs application semantics:** retained-message estimates use broker watermarks (latest minus earliest offset), not application acknowledgments; rates require at least two comparable offset samples.
 - **JMX caveat:** `JmxEndpoint` is configuration metadata only (`IncludesJmxMetrics` is always `false`; no JMX collector is active).
-- The host owns UI and optional Minimal API access. Protect both entry points independently. See $monica-infra-ui (`references/shell-and-access.md`).
+- The console calls the scoped facade in process. See $monica-infra-ui (`references/shell-and-access.md`).

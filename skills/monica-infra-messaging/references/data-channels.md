@@ -36,7 +36,7 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 - Typed Kafka input is `KafkaInboundMessage`; a null value represents a tombstone and an empty value represents a zero-length record. `KafkaOutboundMessage` carries the raw value, optional key and ordered headers. Typed UDP input is a `UdpDatagram` with its sender, TCP emits `TcpChunk` and accepts `TcpWrite`, serial uses `ReadOnlyMemory<byte>`, and OpenWire text channels use `string`. TCP and serial framing factories create a decoder per socket epoch or port opening. UDP frames each datagram independently unless consecutive datagrams from the same sender are explicitly enabled.
 - On shutdown a typed channel closes admission in both directions, keeps targets available for admitted sends and permits source acknowledgement. `DrainTimeout` defaults to 30 seconds and requests cooperative cancellation when it expires. A target can have accepted a send whose source offset later replays.
 - Existing builder setups still use `SetOuterEndpoint`, `SetInnerEndpoint`, `ChannelDataContext` and the same registered transforms in both directions. Existing byte/string and metadata conventions below apply to that API.
-- **Lifecycle & Manual mode:** with `Application:AutonomousWork = false`, setups stay `Held` until explicitly started via `IDataChannelLifecycle` or `/datachannel-manage` (or Minimal APIs `GET /channel-setups` and `POST /channel-setups/{id}/start|stop|restart` when enabled). Components requiring startup-time HTTP middleware/routes cannot materialize manually and require Automatic startup (TCP, UDP, serial, and Kafka support manual start).
+- **Lifecycle & Manual mode:** with `Application:AutonomousWork = false`, setups stay `Held` until explicitly started via `IDataChannelLifecycle` or `/datachannel-manage`. Components requiring startup-time HTTP middleware/routes cannot materialize manually and require Automatic startup (TCP, UDP, serial, and Kafka support manual start).
 - **Role fault & quarantine:** startup faults isolate all channels owned by the failed role; runtime quarantine stops both directions, drains admitted work, and disposes endpoints. Report critical hook faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault`.
 
 ## Native Kafka delivery
@@ -75,6 +75,8 @@ Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints m
 ## Management facade and companion workbench
 
 Grant `DataChannel.View` for status and history, `DataChannel.Operate` for setup lifecycle and reinitialization, and `DataChannel.Manage` for clearing retained exception history. `DataChannel.Debug` permits live middleware access and control of payload capture. Limit it to operators trusted with the full message. The scoped `DataChannelFacade` checks each operation, including debugger lookups after a channel rebuild.
+
+For external monitoring, select `monica.AddDataChannel().UseManagementApi()`. Grant `DataChannel.View` for `GET /channel-setups`, `GET /channels`, `GET /channels/exceptions/summary` and `GET /channel/{id}/exceptions?count=10`. Encode the channel ID as one path segment. Setup commands, reinitialization and clearing history stay in process. The registration is independent of HTTP endpoints contributed by channel setups.
 
 Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions` on the Console surface. Shared Shell navigation is optional. The directory and exception ledger use `q` for search. Inside an exception inspector, `recordQ` searches the retained records independently.
 

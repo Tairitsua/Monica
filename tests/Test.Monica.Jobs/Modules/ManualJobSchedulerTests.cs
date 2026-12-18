@@ -96,7 +96,7 @@ public sealed class ManualJobSchedulerTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureApplication(options => { options.AutonomousWork = false; options.DeploymentScope = SCOPE; });
-            builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = false; });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddModule<Selection, SelectionOptions>();
             builder.AddAuthorization(auth =>
             {

@@ -25,11 +25,7 @@ internal sealed class LockerTestApplicationFactory(
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.AutoAddMonicaHttpListener = false;
-            options.EnableMinimalApiByDefault = false;
-        });
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         compose(builder);
     }
 

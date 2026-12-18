@@ -47,7 +47,7 @@ The Console workbench reserves one command while a confirmation is open. Cancel 
 
 ## Inbound webhooks
 
-Expose `POST /git/webhooks/{provider}` via `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`. Register singleton providers inside `AddMonica`:
+Register a singleton webhook provider inside `AddMonica` to map `POST /git/webhooks/{provider}`. Each provider registration requires an ASP.NET Core host. `AddGit()` alone leaves the route unmapped.
 
 - **Built-in push handlers:** `UseGitHubWebhookProvider(options => options.Secret = ...)`, `UseGitLabWebhookProvider(options => options.Token = ...)`. Routes use the finalized option `RouteSegment` (defaults: `github`, `gitlab`).
 - Register derived handlers with `UseGitHubWebhookProvider<TProvider>(configure)` or `UseGitLabWebhookProvider<TProvider>(configure)`. Pass `IOptions<ModuleGitOption>` and `ILogger<TProvider>` to the corresponding GitHub or GitLab base. It authenticates requests and logs malformed JSON.

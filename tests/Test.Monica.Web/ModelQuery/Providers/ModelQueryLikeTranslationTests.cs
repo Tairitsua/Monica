@@ -41,7 +41,7 @@ public sealed class ModelQueryLikeTranslationTests
     {
         var token = TestContext.Current.CancellationToken;
         await using var host = await new Factory(enableEf).CreateAsync(cancellationToken: token);
-        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleModelQueryHttp)));
+        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleModelQueryStatusEndpoint)));
         Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleApplicationEndpoints)));
         Assert.Equal(enableEf, host.Application.Modules.IsRegistered(typeof(ModuleRepository)));
         var query = host.Services.GetRequiredService<IModelQuery<Row>>();

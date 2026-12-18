@@ -131,7 +131,7 @@ DataChannel 不替外部系统提供 durability、broker 配置、secret 管理�
 
 ## 6. 运维与安全
 
-启用 Minimal API 后，模块可公开 channel 状态、异常历史、清理和 reinitialize endpoint。它们属于运维控制面，生产环境必须配置鉴权、网络边界和审计。
+Web 宿主通过 `monica.AddDataChannel().UseManagementApi()` 显式开启通道配置、实例状态、异常明细和异常汇总四项只读查询。查询需要 `DataChannel.View` 权限。启停通道、重新初始化和清理异常通过工作台或进程内服务执行。
 
 `AddDataChannelUI()` 提供可选运维页面。`PipelineInfoDisplayMiddlewareBase` 的统计快照可在该页面展示，但不应存放 secret、大对象或高基数字段。
 
@@ -141,6 +141,5 @@ DataChannel 不替外部系统提供 durability、broker 配置、secret 管理�
 |---|---:|---|---|
 | `RecentExceptionToKeep` | `10` | 大于 `0` | 单个 pipeline 保留的最近异常数量。 |
 | `InitThreadCount` | `10` | 大于 `0` | 启动时并行初始化 channel 的上限。 |
-| `EnableMinimalApi` | 继承模块系统默认值 | 可选 | 是否映射 DataChannel 运维 API。 |
 
 完整用户文档见 `../Monica.Docs/docs/zh-CN/modules/data-channel/`。

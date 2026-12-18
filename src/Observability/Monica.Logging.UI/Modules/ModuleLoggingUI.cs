@@ -91,25 +91,6 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
 
     public override void ConfigureEndpoints(WebModuleContext<ModuleLoggingUIOption> context)
     {
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/logging-ui/files",
-                async ([FromServices] LoggingService loggingService, HttpContext httpContext) =>
-                {
-                    var result = await loggingService.ListFilesAsync(httpContext.RequestAborted);
-                    return result.GetResponse();
-                })
-                .RequirePermission(LoggingPermissions.View)
-                .WithName("列出日志文件")
-                .WithTags(tagName)
-                .WithSummary("列出日志文件")
-                .WithDescription("获取所有可用的日志文件列表");
-        });
-
-        // Downloads are required by the page even when optional Minimal APIs are disabled.
-        // Keep Monica ownership metadata so the host's endpoint port policy still applies.
         var downloads = context.RequireWebApplication()
             .MapGroup("/logging-ui")
             .WithMonicaEndpoint(MonicaEndpointKind.Ui)
@@ -170,14 +151,10 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
 }
 
 /// <summary>
-/// Configures the logging page and its optional file-list Minimal API.
+/// Configures the logging page. File downloads and buffer exports are UI endpoints
+/// subject to the host's Monica endpoint port policy and download permission.
 /// </summary>
-/// <remarks>
-/// The inherited Minimal API switch controls the file-list API only. File downloads and buffer exports
-/// are required UI endpoints and remain available whenever this module is registered, subject to the
-/// host's Monica endpoint port policy.
-/// </remarks>
-public class ModuleLoggingUIOption : MinimalApiModuleOptions<ModuleLoggingUI>
+public class ModuleLoggingUIOption : ModuleOptions<ModuleLoggingUI>
 {
     /// <summary>
     /// Number of complete physical lines read initially; default 500 and clamped to the effective display limit.

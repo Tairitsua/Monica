@@ -30,7 +30,7 @@ builder.AddMonica(monica =>
     monica.AddMarkdown()
         .AddDocumentGroup("handbook", "Handbook", "docs/handbook")
         .EnableMultilingualDocuments();
-    monica.AddMarkdownUI(options => options.EnableMinimalApi = true);
+    monica.AddMarkdownUI();
 });
 ```
 
@@ -92,7 +92,7 @@ var href = new MarkdownViewerLocation(
 
 ## Local image assets
 
-`EnableLocalImageAssetEndpoint` defaults to `true`, but serving requires Minimal APIs enabled (`ModuleMarkdownUIOption.EnableMinimalApi = true` or host `EnableMinimalApiByDefault = true`).
+`AddMarkdownUI()` serves local images at `/markdown-ui/assets/{groupKey}` by default. Set `EnableLocalImageAssetEndpoint = false` to disable serving or `AssetEndpointBasePath` to change the base path. The endpoint requires `Markdown.View`.
 
 - Mapped at `/markdown-ui/assets/{groupKey}` (configurable via `AssetEndpointBasePath`), allowing `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.ico`, and `.avif` with matching image content types.
 - Relative image URLs resolve against the document's filesystem path and reject any path escaping the registered group root (404). `OpenImageAsync` decodes authored percent-escapes once after HTTP query binding.

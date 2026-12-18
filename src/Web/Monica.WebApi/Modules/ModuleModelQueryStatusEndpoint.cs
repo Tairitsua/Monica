@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Monica.Core;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Modularity;
@@ -9,20 +8,21 @@ using Monica.ModelQuery.Abstractions;
 
 namespace Monica.Modules;
 
-/// <summary>Registers Web API access to host model query metadata.</summary>
-public static class ModuleModelQueryHttpBuilderExtensions
+/// <summary>Selects HTTP access to model metadata on a ModelQuery registration.</summary>
+public static class ModuleModelQueryStatusEndpointRegistrationExtensions
 {
-    extension(IMonicaBuilder builder)
-    {
-        /// <summary>Exposes model query snapshots on the optional operational status endpoint.</summary>
-        public ModuleRegistration<ModuleModelQueryHttp, ModuleModelQueryHttpOption> AddModelQueryHttp(
-            Action<ModuleModelQueryHttpOption>? configure = null)
-            => builder.AddModule<ModuleModelQueryHttp, ModuleModelQueryHttpOption>(configure);
-    }
+    /// <summary>
+    /// Publishes <c>GET /model-query/status</c> on an ASP.NET Core host.
+    /// This endpoint is absent by default and requires <see cref="ModelQueryPermissions.View"/>.
+    /// </summary>
+    /// <returns>The original ModelQuery registration for further configuration.</returns>
+    public static ModuleRegistration<ModuleModelQuery, ModuleModelQueryOption> UseStatusEndpoint(
+        this ModuleRegistration<ModuleModelQuery, ModuleModelQueryOption> module) =>
+        module.Include<ModuleModelQueryStatusEndpoint, ModuleModelQueryStatusEndpointOption>(static _ => { });
 }
 
 /// <summary>Publishes the model query metadata endpoint protected by <see cref="ModelQueryPermissions.View"/>.</summary>
-public sealed class ModuleModelQueryHttp : MonicaModule<ModuleModelQueryHttpOption>, IWebModule
+public sealed class ModuleModelQueryStatusEndpoint : MonicaModule<ModuleModelQueryStatusEndpointOption>, IWebHostRequiredModule
 {
     public override void Describe(ModuleDescriptor module)
     {
@@ -31,14 +31,14 @@ public sealed class ModuleModelQueryHttp : MonicaModule<ModuleModelQueryHttpOpti
             auth.AddPermissions(ModelQueryPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(ModelQueryPermissions.View, PermissionTraits.Sensitive);
-            }, typeof(ModuleModelQueryHttp)));
+            }, typeof(ModuleModelQueryStatusEndpoint)));
     }
 
-    public override void ConfigureEndpoints(WebModuleContext<ModuleModelQueryHttpOption> context)
+    public override void ConfigureEndpoints(WebModuleContext<ModuleModelQueryStatusEndpointOption> context)
     {
         UseEndpoints(context, endpoints =>
         {
-            var tagName = Option.GetStatusApiGroup();
+            var tagName = Application.ModuleSystem.DefaultApiGroupName ?? nameof(ModuleModelQuery);
 
             endpoints.MapGet("/model-query/status", async (
                 HttpResponse response,
@@ -70,11 +70,7 @@ public sealed class ModuleModelQueryHttp : MonicaModule<ModuleModelQueryHttpOpti
             .WithDescription("Returns the model snapshots owned by this Monica host.");
         });
     }
-
 }
 
 /// <summary>Controls the operational ModelQuery endpoint.</summary>
-public sealed class ModuleModelQueryHttpOption : MinimalApiModuleOptions<ModuleModelQueryHttp>
-{
-    internal string GetStatusApiGroup() => ApiGroup ?? ModuleSystem.DefaultApiGroupName ?? nameof(ModuleModelQuery);
-}
+public sealed class ModuleModelQueryStatusEndpointOption : ModuleOptions<ModuleModelQueryStatusEndpoint>;

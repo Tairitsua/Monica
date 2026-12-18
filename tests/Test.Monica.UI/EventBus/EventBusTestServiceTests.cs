@@ -360,11 +360,7 @@ public sealed class EventBusTestServiceTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(EventBusPermissions.Group).AllowAnonymous());
-            builder.ConfigureModuleSystem(options =>
-            {
-                options.EnableMinimalApiByDefault = false;
-                options.AutoAddMonicaHttpListener = false;
-            });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             if (useCustomDateTimeConverters)
             {
                 builder.AddJsonSerialization(options => options.ConfigureSerializer(serializerOptions =>

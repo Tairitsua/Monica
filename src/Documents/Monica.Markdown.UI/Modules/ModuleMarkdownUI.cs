@@ -75,7 +75,6 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
     /// </summary>
     public override void ConfigureEndpoints(WebModuleContext<ModuleMarkdownUIOption> context)
     {
-        var app = context.ApplicationBuilder;
         if (!Option.EnableLocalImageAssetEndpoint)
         {
             return;
@@ -83,7 +82,7 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
 
         UseEndpoints(context, endpoints =>
         {
-            var tagName = Option.GetApiGroupName();
+            var tagName = Application.ModuleSystem.DefaultApiGroupName ?? nameof(ModuleMarkdownUI);
             var routePattern = NormalizeRoutePattern(Option.AssetEndpointBasePath);
 
             endpoints.MapGet(routePattern,
@@ -153,10 +152,10 @@ public static class ModuleMarkdownUIBuilderExtensions
 /// <summary>
 /// Options for the Markdown UI module.
 /// </summary>
-public class ModuleMarkdownUIOption : MinimalApiModuleOptions<ModuleMarkdownUI>
+public class ModuleMarkdownUIOption : ModuleOptions<ModuleMarkdownUI>
 {
     /// <summary>
-    /// Whether the local markdown image asset endpoint is enabled.
+    /// Enables local image serving with the Markdown view permission. Defaults to true.
     /// </summary>
     public bool EnableLocalImageAssetEndpoint { get; set; } = true;
 

@@ -7,11 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddMonica(monica =>
 {
-    monica.AddOpenTelemetry(options =>
-        {
-            options.ResourceServiceName = "MyApp";
-            options.EnableMinimalApi = true;
-        })
+    monica.AddOpenTelemetry(options => options.ResourceServiceName = "MyApp")
         .UseOtlpExporter()
         .UsePrometheusEndpoint();
 });
@@ -21,6 +17,8 @@ app.UseMonica();
 app.MapMonica();
 app.Run();
 ```
+
+Grant `OpenTelemetry.View` to the scraper through host authorization. The scrape route defaults to `/metrics`.
 
 The module subscribes to `Monica.*` meters by default and can also expose a bounded in-process metric snapshot through:
 

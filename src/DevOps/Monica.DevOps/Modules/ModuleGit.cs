@@ -100,9 +100,14 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleGitOption> context)
     {
+        if (context.ApplicationBuilder.ApplicationServices.GetRequiredService<GitWebhookRouteTable>().Routes.Count == 0)
+        {
+            return;
+        }
+
         UseEndpoints(context, endpoints =>
         {
-            var tagName = Option.GetApiGroupName();
+            var tagName = Application.ModuleSystem.DefaultApiGroupName ?? nameof(ModuleGit);
 
             // The registered webhook provider authenticates its signature or secret before any sync.
             endpoints.MapPost("/git/webhooks/{provider}", async (
@@ -215,7 +220,7 @@ public static class ModuleGitRegistrationExtensions
     }
 
     /// <summary>
-    /// Registers the built-in GitHub webhook provider on the finalized GitHub route.
+    /// Enables the webhook endpoint and registers the built-in GitHub webhook provider on the finalized GitHub route.
     /// </summary>
     /// <remarks>
     /// Requires a non-blank <see cref="GitHubWebhookOption.Secret"/>. The default route segment is "github".
@@ -237,11 +242,12 @@ public static class ModuleGitRegistrationExtensions
             module.Configure(options => configure(options.GitHubWebhook));
         }
 
-        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitHubWebhook.RouteSegment));
+        return module.RequireWebHost("Git webhooks require an ASP.NET Core host.")
+            .ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitHubWebhook.RouteSegment));
     }
 
     /// <summary>
-    /// Registers the built-in GitLab webhook provider on the finalized GitLab route.
+    /// Enables the webhook endpoint and registers the built-in GitLab webhook provider on the finalized GitLab route.
     /// </summary>
     /// <remarks>
     /// Requires a valid <see cref="GitLabWebhookOption.Token"/>. The default route segment is "gitlab".
@@ -263,11 +269,12 @@ public static class ModuleGitRegistrationExtensions
             module.Configure(options => configure(options.GitLabWebhook));
         }
 
-        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitLabWebhook.RouteSegment));
+        return module.RequireWebHost("Git webhooks require an ASP.NET Core host.")
+            .ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitLabWebhook.RouteSegment));
     }
 
     /// <summary>
-    /// Registers a webhook provider singleton on an explicit route segment.
+    /// Enables the webhook endpoint and registers a webhook provider singleton on an explicit route segment.
     /// </summary>
     /// <remarks>
     /// The provider owns the authentication of its requests. A provider derived from
@@ -279,7 +286,8 @@ public static class ModuleGitRegistrationExtensions
     public static ModuleRegistration<ModuleGit, ModuleGitOption> AddWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, string routeSegment)
         where TProvider : class, IGitWebhookProvider
     {
-        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, routeSegment));
+        return module.RequireWebHost("Git webhooks require an ASP.NET Core host.")
+            .ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, routeSegment));
     }
 
     private static void RegisterWebhookProvider<TProvider>(ModuleContext<ModuleGitOption> context, string routeSegment)
@@ -294,7 +302,7 @@ public static class ModuleGitRegistrationExtensions
 /// <summary>
 /// Options for the Git synchronization module.
 /// </summary>
-public class ModuleGitOption : MinimalApiModuleOptions<ModuleGit>
+public class ModuleGitOption : ModuleOptions<ModuleGit>
 {
     /// <summary>
     /// Gets the synchronization triggers that are allowed to execute.

@@ -12,11 +12,7 @@ public static class ShellHost
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
-            monica.ConfigureModuleSystem(options =>
-            {
-                options.AutoAddMonicaHttpListener = false;
-                options.EnableMinimalApiByDefault = true;
-            });
+            monica.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             monica.AddUIShell(options => options.AppName = "Shell-only host");
             monica.AddDiffHighlight();
         });

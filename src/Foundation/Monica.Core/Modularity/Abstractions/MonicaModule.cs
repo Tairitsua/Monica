@@ -309,17 +309,12 @@ public abstract class MonicaModule<TOptions> : MonicaModule
     internal sealed override bool RequiresWebHost => this is IWebHostRequiredModule;
 
     /// <summary>
-    /// Maps operational endpoints when the module's Minimal API option is enabled.
+    /// Maps operational endpoints with this module's ownership, port policy and access checks.
     /// Each route must declare RequirePermission, AuthorizeInFacade or AllowAnonymous at startup.
     /// Map probes, application hubs and UI infrastructure separately with their own endpoint kind.
     /// </summary>
-    protected void UseEndpoints(WebModuleContext<TOptions> context, Action<IEndpointRouteBuilder> configure)
+    protected internal void UseEndpoints(WebModuleContext<TOptions> context, Action<RouteGroupBuilder> configure)
     {
-        if (Option is IMinimalApiModuleOptions option && !option.GetIsMinimalApiEnabled())
-        {
-            return;
-        }
-
         context.ApplicationBuilder.UseEndpoints(endpoints =>
         {
             var monicaEndpoints = endpoints.MapGroup(string.Empty).WithMonicaEndpoint()

@@ -49,9 +49,8 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
     }
 
     public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerOption> context) =>
-        context.ApplicationBuilder.UseEndpoints(endpoints =>
+        UseEndpoints(context, endpoints =>
             endpoints.MapOpenApi(SwaggerRoutes.DEFAULT_ROUTE + "/{documentName}/swagger.json")
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(SwaggerPermissions.View));
 }
 

@@ -39,9 +39,7 @@ public sealed class SignalRDebugCallbackTests
         Assert.Null(hub.Metadata.GetMetadata<OperationalAccessContract>());
         foreach (var path in new[] { "/signalr/hubs", "/signalr/connected-users", "/signalr/send-diagnostics" })
         {
-            var route = Assert.Single(routes, e => e.RoutePattern.RawText == path);
-            Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>());
-            Assert.Equal(SignalRPermissions.View, route.Metadata.GetMetadata<PermissionEndpointMetadata>()?.Permission);
+            Assert.DoesNotContain(routes, e => e.RoutePattern.RawText == path);
         }
     }
 
@@ -117,7 +115,6 @@ public sealed class SignalRDebugCallbackTests
             });
             builder.AddSignalR(options =>
             {
-                options.EnableMinimalApi = true;
                 options.EnableSendMetrics = true;
                 options.IncludeSendDiagnosticTargetIdentifiers = includeIdentifiers;
             })

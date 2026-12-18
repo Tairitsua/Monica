@@ -2,8 +2,6 @@ using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,7 +14,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Results;
 using Monica.SignalR.Abstractions;
 using Monica.SignalR.Facades;
 using Monica.SignalR.Metrics;
@@ -47,7 +44,7 @@ public static class ModuleSignalRBuilderExtensions
 }
 
 /// <summary>
-/// Infrastructure module that registers SignalR services, inspection endpoints, and hub metadata tracking.
+/// Infrastructure module that registers SignalR services and hub metadata tracking.
 /// </summary>
 public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequiredModule
 {
@@ -102,45 +99,6 @@ public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequired
             authenticationOption.AllowQueryStringAccessTokens(
                 Option.HubRegistrations.Select(registration => registration.HubRoute));
         }
-
-        var app = context.ApplicationBuilder;
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/signalr/hubs",
-                async ([FromServices] SignalRFacade facade) =>
-                {
-                    return (await facade.GetHubInfosAsync()).GetResponse();
-                })
-                .RequirePermission(SignalRPermissions.View)
-                .WithName("Get SignalR hub metadata")
-                .WithTags(tagName)
-                .WithSummary("Gets metadata for all registered SignalR hubs.")
-                .WithDescription("Returns every registered SignalR hub with its route, callable methods, and parameter metadata.");
-
-            endpoints.MapGet("/signalr/connected-users",
-                async ([FromServices] SignalRFacade facade) =>
-                {
-                    return (await facade.GetConnectedUsersAsync()).GetResponse();
-                })
-                .RequirePermission(SignalRPermissions.View)
-                .WithName("Get connected SignalR users")
-                .WithTags(tagName)
-                .WithSummary("Gets all currently connected SignalR users.")
-                .WithDescription("Returns current SignalR connections including connection identifiers, user identity information, and claims.");
-
-            endpoints.MapGet("/signalr/send-diagnostics",
-                async ([FromServices] SignalRFacade facade) =>
-                {
-                    return (await facade.GetSendDiagnosticsAsync()).GetResponse();
-                })
-                .RequirePermission(SignalRPermissions.View)
-                .WithName("Get SignalR send diagnostics")
-                .WithTags(tagName)
-                .WithSummary("Gets Monica-observed SignalR server-to-client send diagnostics.")
-                .WithDescription("Returns pending send task counters, durations, and failures observed by Monica's SignalR operator wrappers. The counters are not ASP.NET Core SignalR private transport queue depth.");
-        });
     }
 }
 
@@ -225,7 +183,7 @@ public static class ModuleSignalRRegistrationExtensions
     }
 
     /// <summary>
-    /// Maps a SignalR hub and records its metadata for inspection APIs and the debug UI.
+    /// Maps a SignalR hub and records its metadata for the debug UI.
     /// </summary>
     public static ModuleRegistration<ModuleSignalR, ModuleSignalROption> MapSignalRHub<THub>(this ModuleRegistration<ModuleSignalR, ModuleSignalROption> module, [StringSyntax("Route")] string pattern)
         where THub : Hub
@@ -262,10 +220,10 @@ public static class ModuleSignalRRegistrationExtensions
 /// <summary>
 /// Configuration options for the SignalR infrastructure module.
 /// </summary>
-public class ModuleSignalROption : MinimalApiModuleOptions<ModuleSignalR>
+public class ModuleSignalROption : ModuleOptions<ModuleSignalR>
 {
     /// <summary>
-    /// Gets the mapped hub registrations used by inspection endpoints and the debug UI.
+    /// Gets the mapped hub registrations used by the debug UI.
     /// </summary>
     internal List<SignalRHubRegistration> HubRegistrations { get; } = [];
 

@@ -33,7 +33,6 @@ public static class ReferenceApplicationComposition
         monica.ConfigureModuleSystem(options =>
         {
             options.DefaultApiGroupName = "Ordering";
-            options.EnableMinimalApiByDefault = true;
         });
         monica.ConfigureTypeDiscovery(options =>
         {
@@ -103,7 +102,6 @@ public static class ReferenceApplicationComposition
                 approveOrder = "/api/v1/Ordering/commands/ApproveOrder",
                 swagger = diagnostics.Value.EnableDiagnostics ? "/swagger" : null,
                 metrics = "/metrics",
-                buildingBlocks = "/framework/building-blocks",
                 readiness = "/health",
                 liveness = "/alive"
             },

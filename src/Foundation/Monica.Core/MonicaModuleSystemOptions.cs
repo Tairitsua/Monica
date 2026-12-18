@@ -36,11 +36,6 @@ public interface IMonicaModuleSystemOptions
     string? DefaultApiGroupName { get; }
 
     /// <summary>
-    /// Gets whether Minimal API endpoints are enabled for modules by default.
-    /// </summary>
-    bool EnableMinimalApiByDefault { get; }
-
-    /// <summary>
     /// Gets the local port that Monica-owned web endpoints must use.
     /// </summary>
     int? MonicaEndpointPort { get; }
@@ -108,13 +103,6 @@ public sealed class MonicaModuleSystemOptions : IMonicaModuleSystemOptions
     /// When unset, modules use their own fallback group names.
     /// </summary>
     public string? DefaultApiGroupName { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether Minimal API endpoints are enabled for modules by default.
-    /// Individual module options can still override this value.
-    /// Defaults to <see langword="false"/>.
-    /// </summary>
-    public bool EnableMinimalApiByDefault { get; set; }
 
     /// <summary>
     /// Gets or sets the local port that Monica-owned web endpoints must use.

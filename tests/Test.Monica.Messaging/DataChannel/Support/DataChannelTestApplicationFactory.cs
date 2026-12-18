@@ -11,7 +11,7 @@ using Monica.Testing.Hosting;
 namespace Test.Monica.DataChannel.Support;
 
 internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scenario, int historyCapacity = 3,
-    bool enableMinimalApi = false, bool inspectOnly = false) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
+    bool managementApi = false, bool inspectOnly = false) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
 {
     protected override Func<Type, bool> FilterDiscoveredType =>
         TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");
@@ -23,17 +23,13 @@ internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scen
             if (inspectOnly) auth.For(DataChannelPermissions.View).AllowAnonymous();
             else auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous();
         });
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.AutoAddMonicaHttpListener = false;
-            options.EnableMinimalApiByDefault = false;
-        });
-        builder.AddDataChannel(options =>
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+        var channel = builder.AddDataChannel(options =>
         {
             options.RecentExceptionToKeep = historyCapacity;
             options.InitThreadCount = 1;
-            options.EnableMinimalApi = enableMinimalApi;
         }).UseSetup<DataChannelScenarioSetup>();
+        if (managementApi) channel.UseManagementApi();
     }
 
     protected override void ConfigureServices(IServiceCollection services)

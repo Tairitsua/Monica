@@ -1,11 +1,10 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Results;
 using Monica.DevOps.K8S.Abstractions;
+using Monica.DevOps.K8S.Facades;
+using Monica.DevOps.K8S.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -14,7 +13,6 @@ namespace Test.Monica.DevOps.K8S.Modules;
 
 public sealed class ModuleK8STests
 {
-    private const string ROUTE = "/k8s/runtime-config";
     private const string STORED_PASSWORD = "fixture-secret";
 
     [Fact]
@@ -22,11 +20,11 @@ public sealed class ModuleK8STests
     {
         var token = TestContext.Current.CancellationToken;
         await using var application = await new K8SApplicationFactory().CreateAsync(cancellationToken: token);
-        using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
+        await using var scope = application.CreateScope(token);
 
-        using var response = await client.GetAsync(ROUTE, token);
+        var response = await scope.Resolve<K8SFacade>().GetRuntimeConfigAsync(token);
 
-        await AssertSnapshotAsync(response, "node-a", true, token);
+        AssertSnapshot(response, "node-a", true);
     }
 
     [Theory]
@@ -39,12 +37,12 @@ public sealed class ModuleK8STests
     {
         var token = TestContext.Current.CancellationToken;
         await using var application = await new K8SApplicationFactory().CreateAsync(cancellationToken: token);
-        using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
+        await using var scope = application.CreateScope(token);
 
-        using var response = await client.PutAsJsonAsync(ROUTE,
-            new { executionNode = " node-b ", password, clearPassword }, token);
+        var response = await scope.Resolve<K8SFacade>().SaveRuntimeConfigAsync(
+            new K8SRuntimeConfigUpdate { ExecutionNode = " node-b ", Password = password ?? string.Empty, ClearPassword = clearPassword }, token);
 
-        await AssertSnapshotAsync(response, "node-b", expectedPassword.Length > 0, token);
+        AssertSnapshot(response, "node-b", expectedPassword.Length > 0);
         var stored = application.Services.GetRequiredService<IK8SRuntimeConfigStore>().GetCurrent();
         Assert.Equal("node-b", stored.ExecutionNode);
         Assert.Equal(expectedPassword, stored.Password);
@@ -55,29 +53,29 @@ public sealed class ModuleK8STests
     {
         var token = TestContext.Current.CancellationToken;
         await using var application = await new K8SApplicationFactory().CreateAsync(cancellationToken: token);
-        using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
+        await using var scope = application.CreateScope(token);
 
-        using var response = await client.PutAsJsonAsync(ROUTE,
-            new { executionNode = "node-b", password = "replacement-value", clearPassword = true }, token);
+        var response = await scope.Resolve<K8SFacade>().SaveRuntimeConfigAsync(
+            new K8SRuntimeConfigUpdate { ExecutionNode = "node-b", Password = "replacement-value", ClearPassword = true }, token);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ResultStatus.BadRequest, response.Status);
+        Assert.False(string.IsNullOrWhiteSpace(response.Message));
+        Assert.Null(response.Data);
         var stored = application.Services.GetRequiredService<IK8SRuntimeConfigStore>().GetCurrent();
         Assert.Equal("node-a", stored.ExecutionNode);
         Assert.Equal(STORED_PASSWORD, stored.Password);
     }
 
-    private static async Task AssertSnapshotAsync(HttpResponseMessage response, string node, bool hasPassword,
-        CancellationToken token)
+    private static void AssertSnapshot(Result<K8SRuntimeConfigInfo> response, string node, bool hasPassword)
     {
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync(token);
+        Assert.Equal(ResultStatus.Ok, response.Status);
+        Assert.NotNull(response.Data);
+        Assert.Equal(node, response.Data.ResolvedExecutionNode);
+        Assert.Equal(hasPassword, response.Data.HasPassword);
+        var body = JsonSerializer.Serialize(response.Data);
         Assert.DoesNotContain(STORED_PASSWORD, body, StringComparison.Ordinal);
         Assert.DoesNotContain("replacement-value", body, StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(body);
-        var info = document.RootElement.GetProperty("data");
-        Assert.Equal(node, info.GetProperty("resolvedExecutionNode").GetString());
-        Assert.Equal(hasPassword, info.GetProperty("hasPassword").GetBoolean());
-        Assert.DoesNotContain(info.EnumerateObject(), p => p.Name.Equals("password", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("\"password\"", body, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class K8SApplicationFactory : MonicaTestApplicationFactory<ModuleK8STests>
@@ -85,10 +83,8 @@ public sealed class ModuleK8STests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(K8SPermissions.Group).AllowAnonymous());
-            builder.AddResultEnvelope();
             builder.AddK8S(options =>
             {
-                options.EnableMinimalApi = true;
                 options.RuntimeConfig.ExecutionNode = "node-a";
                 options.RuntimeConfig.Password = STORED_PASSWORD;
             });

@@ -127,11 +127,7 @@ public sealed class ModuleJobSchedulerActivationTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.ConfigureModuleSystem(options =>
-            {
-                options.AutoAddMonicaHttpListener = false;
-                options.EnableMinimalApiByDefault = false;
-            });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddModule<ActivationModule, ActivationModuleOptions>(options => options.Policy = new ActivationPolicy());
             builder.AddAuthorization(auth => auth.For(JobSchedulerPermissions.View).AllowAnonymous());
             builder.AddJobScheduler(options =>

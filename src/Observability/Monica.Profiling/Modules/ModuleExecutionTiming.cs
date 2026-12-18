@@ -1,8 +1,5 @@
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
@@ -10,7 +7,6 @@ using Monica.Core.Execution;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Results;
 using Monica.Profiling.ExecutionTiming.Abstractions;
 using Monica.Profiling.ExecutionTiming.Abstractions.Internal;
 using Monica.Profiling.ExecutionTiming.Facades;
@@ -73,7 +69,7 @@ public static class ModuleExecutionTimingBuilderExtensions
 /// <summary>
 /// Execution-timing module.
 /// </summary>
-public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, IWebModule
+public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
@@ -118,42 +114,12 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, 
             sp.GetRequiredService<ExecutionTimingService>(),
             sp.GetRequiredService<ILogger<ExecutionTimingFacade>>()));
     }
-
-    public override void ConfigureEndpoints(WebModuleContext<ModuleExecutionTimingOption> context)
-    {
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet(
-                    "/execution-timing/statistics",
-                    async ([FromServices] ExecutionTimingFacade facade) => (await facade.GetStatisticsAsync()).GetResponse())
-                .RequirePermission(ExecutionTimingPermissions.View)
-                .WithName("GetExecutionTimingStatistics")
-                .WithTags(tagName)
-                .WithSummary("Gets aggregated execution-timing statistics.")
-                .WithDescription("Returns completed execution-timing statistics ordered by average duration.");
-
-            endpoints.MapGet(
-                    "/execution-timing/running",
-                    async ([FromServices] ExecutionTimingFacade facade) => (await facade.GetRunningOperationsAsync()).GetResponse())
-                .RequirePermission(ExecutionTimingPermissions.View)
-                .WithName("GetRunningExecutionTimingOperations")
-                .WithTags(tagName)
-                .WithSummary("Gets currently running execution-timing operations.")
-                .WithDescription("Returns currently running execution-timing operations ordered by elapsed duration.");
-        });
-    }
 }
 
 /// <summary>
 /// Configuration options for the execution-timing module.
 /// </summary>
-/// <remarks>
-/// Use the inherited <see cref="MinimalApiModuleOptions{ModuleExecutionTiming}.EnableMinimalApi" /> switch to control
-/// the diagnostic endpoints. Generic Hosts retain collection and aggregation while skipping Web-only endpoints.
-/// </remarks>
-public class ModuleExecutionTimingOption : MinimalApiModuleOptions<ModuleExecutionTiming>
+public class ModuleExecutionTimingOption : ModuleOptions<ModuleExecutionTiming>
 {
     /// <summary>
     /// Controls whether execution-timing samples are aggregated inline or by a background batching service.

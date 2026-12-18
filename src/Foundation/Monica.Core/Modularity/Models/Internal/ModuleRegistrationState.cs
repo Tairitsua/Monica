@@ -86,6 +86,8 @@ internal sealed class ModuleRegistrationState
     /// </summary>
     public MonicaModule ModuleSingleton { get; }
 
+    internal bool ManagementApiRegistered { get; set; }
+
     internal string? DisabledReason { get; private set; }
 
     /// <summary>The immediate disabled dependency, or null when this module was disabled directly.</summary>

@@ -27,12 +27,8 @@ internal sealed class ExecutionTimingTestApplicationFactory(
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         builder.AddAuthorization(auth => auth.ForGroup(ExecutionTimingPermissions.Group).AllowAnonymous());
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.EnableMinimalApiByDefault = false;
-            options.AutoAddMonicaHttpListener = false;
-        });
-        var timing = builder.AddExecutionTiming(options => options.EnableMinimalApi = false);
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+        var timing = builder.AddExecutionTiming();
         if (aggregationMode == ExecutionTimingAggregationMode.BackgroundBatch)
         {
             timing.UseBackgroundBatchAggregation(TimeSpan.FromHours(1));

@@ -174,47 +174,6 @@
       "StopListeningSucceeded": "Listening stopped."
     }
   },
-  "Api": {
-    "TopicStatus": {
-      "List": {
-        "Name": "Get topic runtime status",
-        "Summary": "Get topic subscription runtime status",
-        "Description": "Gets the runtime health of all distributed topic subscriptions, including subscribing, recovering, and failed states together with the most recent error information."
-      }
-    },
-    "Subscriptions": {
-      "List": {
-        "Name": "Get all subscriptions",
-        "Summary": "Get all subscriptions",
-        "Description": "Gets all EventBus subscription information, including local and distributed subscriptions."
-      },
-      "Detail": {
-        "Name": "Get subscription details",
-        "Summary": "Get subscription details",
-        "Description": "Gets detailed subscription information by subscription ID."
-      },
-      "Statistics": {
-        "Name": "Get subscription statistics",
-        "Summary": "Get subscription statistics",
-        "Description": "Gets subscription statistics, including totals, state distribution, and scope distribution."
-      },
-      "Activate": {
-        "Name": "Activate subscription",
-        "Summary": "Activate subscription",
-        "Description": "Activates a pending or inactive subscription."
-      },
-      "Deactivate": {
-        "Name": "Deactivate subscription",
-        "Summary": "Deactivate subscription",
-        "Description": "Deactivates an active subscription without removing it."
-      },
-      "Remove": {
-        "Name": "Remove subscription",
-        "Summary": "Remove subscription",
-        "Description": "Permanently removes a subscription."
-      }
-    }
-  },
   "Services": {
     "Common": {
       "SubscriptionNotFound": "Subscription does not exist.",

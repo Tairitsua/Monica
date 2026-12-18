@@ -1,6 +1,6 @@
 # OpenTelemetry signals and local metrics
 
-Use SDK exporters for telemetry leaving the process, and Monica's in-process collector (`/opentelemetry-dashboard`) to inspect exact instruments and retained observations on the current host. Neither local collection nor the snapshot endpoint provides durable or cross-instance storage. For process-counter history see [Runtime Metrics](metrics.md); for authoring new instruments use `$monica-opentelemetry`.
+Use SDK exporters for telemetry leaving the process, and Monica's in-process collector (`/opentelemetry-dashboard`) to inspect exact instruments and retained observations on the current host. Local collection does not provide durable or cross-instance storage. For process-counter history see [Runtime Metrics](metrics.md); for authoring new instruments use `$monica-opentelemetry`.
 
 ## Register SDK exporters and signals
 
@@ -18,7 +18,7 @@ builder.AddMonica(monica =>
 ```
 
 - **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (gRPC by default, for enabled signals), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
-- `UsePrometheusEndpoint(path: "/metrics")` registers the **Prometheus metrics exporter**. To map the scrape route with `app.MapMonica()`, set `EnableMinimalApi = true` in `AddOpenTelemetry`. Only an unset module option inherits the host's `EnableMinimalApiByDefault` (default `false`).
+- `UsePrometheusEndpoint(path: "/metrics")` registers the Prometheus exporter and its scrape route. It requires an ASP.NET Core host and `app.MapMonica()`. Grant `OpenTelemetry.View` to the scraper.
 - **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. The host logger factory supplies formatted messages and native scopes by default. Optional [Serilog logging](logging.md) can be registered in either order. Configure shared category levels with `Logging:LogLevel`. Serilog sink filters do not affect OpenTelemetry export.
 - `UseTracing()` includes `Monica.Application.Invocation`. Find a business action by `monica.operation.id` across local execution, public HTTP and internal RPC. Filter by `monica.role.id` and `monica.transport`. A client span names the target AppId, the execution span identifies the receiving app and binding. Keep invocation IDs on traces only. Use the W3C trace context to follow individual requests across hosts.
 - **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. It leaves in-process collection, console output, and Prometheus settings unchanged.
@@ -37,9 +37,9 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 ## In-process collector and dashboard
 
-Grant `OpenTelemetry.View` for the dashboard, scoped facade, snapshot route and Prometheus scrape endpoint. Instrument dimensions and raw tag values can expose host or application details. Configure the scraper identity for this sensitive permission. The exporter alone grants no access.
+Grant `OpenTelemetry.View` for the dashboard, scoped facade and Prometheus scrape endpoint. Instrument dimensions and raw tag values can expose host or application details. Configure the scraper identity for this sensitive permission. The exporter alone grants no access.
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector. `UIOpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. Its optional `GET /opentelemetry/snapshot` route follows the same Minimal API setting as the Prometheus route.
+`monica.AddOpenTelemetryUI()` enables the in-process collector. `UIOpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -81,4 +81,4 @@ Page reads start in Manual mode and can switch to one- or five-second polling. T
 ## Troubleshooting
 
 - **No exported measurements:** verify an exporter was explicitly registered, `AutonomousWork` is not holding OTLP export, and custom meter/source names are subscribed.
-- **Missing local instrument or `/opentelemetry/snapshot` 404:** check `MeterPatterns`, `UseInstrumentationMetersInProcessCollector`, `MaxTagSetsPerInstrument`, and `EnableMinimalApi`.
+- If a local instrument is missing, check `UseInProcessCollector()`, `MeterPatterns`, `UseInstrumentationMetersInProcessCollector` and `MaxTagSetsPerInstrument`.

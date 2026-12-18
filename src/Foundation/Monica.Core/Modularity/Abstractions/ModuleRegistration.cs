@@ -33,7 +33,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         if (configure is not null)
         {
-            _application.Modules.GetMutableRegistration(typeof(TModule))
+            GetMutableRegistration()
                 .AddOptionContribution(_configuredBy, configure, _registrationOwner);
         }
 
@@ -155,8 +155,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         ArgumentNullException.ThrowIfNull(configure);
         EnsureWebCapability();
-        _application.Modules
-            .GetMutableRegistration(typeof(TModule))
+        GetMutableRegistration()
             .AddApplicationBuilderContributionRequest(
                 stage,
                 context => configure(new WebModuleContext<TOptions>(context)), _registrationOwner);
@@ -187,7 +186,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     public ModuleRegistration<TModule, TOptions> RecordKeyedServiceKey(string serviceKey)
     {
         ArgumentNullException.ThrowIfNull(serviceKey);
-        _application.Modules.GetMutableRegistration(typeof(TModule)).AddKeyedServiceKey(serviceKey);
+        GetMutableRegistration().AddKeyedServiceKey(serviceKey);
         return this;
     }
 
@@ -229,7 +228,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         EnsureWebCapability();
-        _application.Modules.GetMutableRegistration(typeof(TModule)).RequireWebHost(reason);
+        GetMutableRegistration().RequireWebHost(reason);
         return this;
     }
 
@@ -253,7 +252,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(configure);
-        _application.Modules.GetMutableRegistration(typeof(TModule))
+        GetMutableRegistration()
             .AddProfileContribution(name, _configuredBy, configure, _registrationOwner);
         return this;
     }
@@ -267,13 +266,15 @@ public sealed class ModuleRegistration<TModule, TOptions>
         return _application.Modules.GetProfile<TModule, TOptions>(name);
     }
 
+    internal ModuleRegistrationState GetMutableRegistration() =>
+        _application.Modules.GetMutableRegistration(typeof(TModule));
+
     private void AddRequest(
         ModulePhase phase,
         int order,
         Action<ModuleConfigurationContext> configure)
     {
-        _application.Modules
-            .GetMutableRegistration(typeof(TModule))
+        GetMutableRegistration()
             .AddContributionRequest(phase, order, configure, _registrationOwner);
     }
 

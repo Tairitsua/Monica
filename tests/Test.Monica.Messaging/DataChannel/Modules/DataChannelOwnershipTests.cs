@@ -51,11 +51,7 @@ public sealed class DataChannelOwnershipTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.ConfigureModuleSystem(options =>
-            {
-                options.AutoAddMonicaHttpListener = false;
-                options.EnableMinimalApiByDefault = false;
-            });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddModule<OwnershipAuthority, OwnershipOptions>(options => options.ConflictingOwner = conflictingOwner);
         }
 

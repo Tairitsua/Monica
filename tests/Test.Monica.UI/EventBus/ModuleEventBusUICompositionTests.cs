@@ -38,12 +38,12 @@ public sealed class ModuleEventBusUICompositionTests
     }
 
     [Fact]
-    public void Module_ShouldRetainExplicitUiAndWebRuntimeKinds()
+    public void Module_WhenComposingPages_ShouldRelyOnTheConsoleForWebHosting()
     {
         var module = new ModuleEventBusUI();
 
         module.Should().BeAssignableTo<IUIModule>();
-        module.Should().BeAssignableTo<IWebHostRequiredModule>();
+        module.Should().NotBeAssignableTo<IWebModule>();
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class ModuleEventBusUICompositionTests
         var dependencies = GetDirectDependencyTypes(application, typeof(ModuleEventBusUI));
 
         dependencies.Should().Contain(typeof(ModuleEventBus));
-        dependencies.Should().Contain(typeof(ModuleResultEnvelope));
+        dependencies.Should().NotContain(typeof(ModuleResultEnvelope));
         dependencies.Should().Contain(typeof(ModuleLocalization));
         dependencies.Should().Contain(typeof(ModuleUIConsole));
         using var scope = app.Services.CreateScope();

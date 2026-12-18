@@ -10,7 +10,7 @@ using Monica.SignalR.Services;
 namespace Monica.SignalR.Facades;
 
 /// <summary>
-/// Public SignalR entry point used by Minimal API handlers and UI components.
+/// Public SignalR entry point for connection inspection and diagnostics.
 /// </summary>
 public sealed class SignalRFacade(
     IPermissionAuthorizer authorizer,

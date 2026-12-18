@@ -13,7 +13,7 @@ monica.AddExecutionTiming().UseBackgroundBatchAggregation();
 ```
 
 - Inline aggregation is the default. `UseBackgroundBatchAggregation()` flushes every `250 ms` and also flushes pending samples before reads.
-- Grant `ExecutionTiming.View` for the workbench, both read endpoints and the scoped `ExecutionTimingFacade` (`GetStatisticsAsync()`, `GetRunningOperationsAsync()`). On Web hosts, `/execution-timing/statistics` and `/execution-timing/running` map only when Minimal APIs are enabled. Statistics are per-host in memory; use OpenTelemetry metrics for multi-instance history.
+- Grant `ExecutionTiming.View` for the workbench and scoped `ExecutionTimingFacade` (`GetStatisticsAsync()`, `GetRunningOperationsAsync()`). Statistics are per-host in memory. Use OpenTelemetry metrics for multi-instance history.
 
 ## Companion UI and measurement scope
 

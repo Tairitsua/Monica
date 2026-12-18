@@ -26,17 +26,10 @@ public sealed class ModuleLoggingUITests
     private static readonly string[] BufferLines = ["[INF] 第一行 — café", "[ERR] literal %20 and # preserved"];
     private static readonly byte[] FileBytes = Encoding.UTF8.GetBytes("\uFEFF日志文件\r\n100% complete\nlast line");
 
-    [Theory]
-    [InlineData(false, null, false)]
-    [InlineData(true, null, true)]
-    [InlineData(false, true, true)]
-    [InlineData(true, false, false)]
-    public async Task Downloads_WhenMinimalApiConfigurationChanges_ShouldRemainAvailableAsUiEndpoints(
-        bool hostDefault,
-        bool? moduleOverride,
-        bool expectListApi)
+    [Fact]
+    public async Task Downloads_WhenUiIsRegistered_ShouldRemainAvailableWithoutAListingApi()
     {
-        using var factory = new LoggingUITestApplicationFactory(hostDefault, moduleOverride);
+        using var factory = new LoggingUITestApplicationFactory();
         await WriteLogFileAsync(factory.LogDirectory);
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         application.Services.GetRequiredService<ScreenLogBuffer>().Reset(BufferLines);
@@ -84,17 +77,8 @@ public sealed class ModuleLoggingUITests
 
         var listEndpoint = endpoints.SingleOrDefault(endpoint => endpoint.RoutePattern.RawText == "/logging-ui/files");
         using var listResponse = await client.GetAsync("/logging-ui/files", TestContext.Current.CancellationToken);
-        if (expectListApi)
-        {
-            listEndpoint.Should().NotBeNull();
-            listEndpoint!.Metadata.GetMetadata<MonicaMinimalApiMetadata>().Should().NotBeNull();
-            listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-        else
-        {
-            listEndpoint.Should().BeNull();
-            listResponse.IsSuccessStatusCode.Should().BeFalse();
-        }
+        listEndpoint.Should().BeNull();
+        listResponse.IsSuccessStatusCode.Should().BeFalse();
     }
 
     [Theory]

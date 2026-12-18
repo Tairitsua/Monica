@@ -43,6 +43,8 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 - `CaptureTopologyAsync()` projects [static contract calls](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence) between domain and role assemblies by operation ID. Local availability means an execution binding is packaged. Placement, health and authority determine actual delivery. Consult the operation manifest for calls originating in a host or shared infrastructure assembly.
 - A registration's `IsLeader` flag is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease. Force-delete removes only the leader key, not registrations or processes.
 
+For an external monitor, chain `UseManagementApi()` on the service discovery registration. `GET /registry/leader-status` and `GET /registry/services` require `ServiceDiscovery.View`. Leader release and election configuration stay in the facade.
+
 ## Outbound endpoint discovery
 
 Register `AddServiceEndpointDiscovery(...)` (`Microsoft.Extensions.ServiceDiscovery`) and attach `.AddMonicaServiceDiscovery()` once on participating `IHttpClientBuilder`s (no state store, registration, or retries added):

@@ -93,8 +93,14 @@ public sealed class OperationalModulePermissionTests
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         }
 
-        foreach (var path in new[] { "/framework/building-blocks", "/registry/election-config", "/eventbus-ui/subscriptions",
-                     "/eventbus-kafka/integration", "/execution-timing/statistics", "/opentelemetry/snapshot", "/metrics" })
+        foreach (var path in new[] { "/framework/building-blocks", "/registry/election-config", "/registry/release-leader",
+                     "/eventbus-ui/subscriptions", "/eventbus-kafka/integration", "/execution-timing/statistics",
+                     "/opentelemetry/snapshot", "/diff-highlight" })
+        {
+            Assert.DoesNotContain(routes, route => route.RoutePattern.RawText == path);
+        }
+
+        foreach (var path in new[] { "/framework/enum", "/registry/leader-status", "/registry/services", "/metrics" })
         {
             var route = Assert.Single(routes, e => e.RoutePattern.RawText == path);
             Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>());
@@ -102,8 +108,6 @@ public sealed class OperationalModulePermissionTests
             using var response = await client.GetAsync(path, Token);
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{path} returned {response.StatusCode}.");
         }
-        using var diff = await client.PostAsync("/diff-highlight", null, Token);
-        Assert.Equal(HttpStatusCode.Unauthorized, diff.StatusCode);
         var asset = Assert.Single(routes, e => e.RoutePattern.RawText?.StartsWith("/markdown-ui/assets/") == true);
         Assert.Equal(MarkdownPermissions.View, asset.Metadata.GetMetadata<PermissionEndpointMetadata>()?.Permission);
     }
@@ -122,24 +126,24 @@ public sealed class OperationalModulePermissionTests
                 if (inspect) auth.ForOperational()
                     .Where(p => p.Effect == PermissionEffect.Read && p.Traits == PermissionTraits.None).AllowAnonymous();
             });
-            builder.AddBuildingBlocks(options => options.EnableMinimalApi = true);
+            builder.AddBuildingBlocks().UseManagementApi();
             builder.AddBuildingBlocksUI();
-            builder.AddMarkdownUI(options => options.EnableMinimalApi = true);
-            builder.AddServiceDiscovery(options => options.EnableMinimalApi = true).AsStandalone().UseMemoryStorage();
+            builder.AddMarkdownUI();
+            builder.AddServiceDiscovery().UseManagementApi().AsStandalone().UseMemoryStorage();
             builder.AddServiceDiscoveryUI();
             builder.AddStateStoreUI();
             builder.AddRepositoryUI();
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
-            builder.AddEventBusUI(options => options.EnableMinimalApi = true);
-            builder.AddKafkaManagement(options => options.EnableMinimalApi = true).UseInMemoryStore();
+            builder.AddEventBusUI();
+            builder.AddKafkaManagement().UseInMemoryStore();
             builder.AddEventBusKafkaUI();
             builder.AddHealthCheckUI();
-            builder.AddOpenTelemetry(options => options.EnableMinimalApi = true).UseInProcessCollector().UsePrometheusEndpoint();
+            builder.AddOpenTelemetry().UseInProcessCollector().UsePrometheusEndpoint();
             builder.AddOpenTelemetryUI();
-            builder.AddExecutionTiming(options => options.EnableMinimalApi = true);
+            builder.AddExecutionTiming();
             builder.AddExecutionTimingUI();
             builder.AddMemoryAnalysisUI();
-            builder.AddDiffHighlightUI(options => options.EnableMinimalApi = true);
+            builder.AddDiffHighlightUI();
             builder.AddUtilitiesUI();
             builder.AddStackTraceUI();
         }

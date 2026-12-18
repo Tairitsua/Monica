@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Routing;
@@ -125,34 +124,17 @@ public sealed class OperationalAccessTests
         await using var app = await new Factory(inspect).CreateAsync(cancellationToken: Token);
         using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
-        var webhook = Assert.Single(routes, route => route.RoutePattern.RawText == "/git/webhooks/{provider}");
-        Assert.NotNull(webhook.Metadata.GetMetadata<OperationalAccessContract>());
-        Assert.NotNull(webhook.Metadata.GetMetadata<IAllowAnonymous>());
-        foreach (var endpoint in routes.Where(route => route.RoutePattern.RawText?.StartsWith("/file-ops/") == true
-                     || route.RoutePattern.RawText?.StartsWith("/k8s/") == true))
+        Assert.DoesNotContain(routes, route => route.RoutePattern.RawText == "/git/webhooks/{provider}");
+        foreach (var prefix in new[] { "/file-ops/", "/k8s/", "/system/", "/observable-instance-ui/", "/xml-docs/" })
         {
-            Assert.NotNull(endpoint.Metadata.GetMetadata<OperationalAccessContract>());
-            Assert.NotNull(endpoint.Metadata.GetMetadata<PermissionEndpointMetadata>());
+            Assert.DoesNotContain(routes, route => route.RoutePattern.RawText?.StartsWith(prefix, StringComparison.Ordinal) == true);
         }
 
-        foreach (var path in new[] { "/file-ops/runtime-config", "/k8s/runtime-config", "/system/info",
-                     "/observable-instance-ui/instances", "/observable-instance-ui/statistics", "/xml-docs/cache", "/model-query/status", "/swagger/v1/swagger.json" })
+        foreach (var path in new[] { "/model-query/status", "/swagger/v1/swagger.json" })
         {
             using var response = await client.GetAsync(path, Token);
             Assert.True(response.StatusCode == (inspect ? HttpStatusCode.OK : HttpStatusCode.Unauthorized),
                 $"{path} returned {response.StatusCode}.");
-        }
-
-        foreach (var path in new[] { "/system/info/sensitive", "/file-ops/download" })
-        {
-            using var response = await client.GetAsync(path, Token);
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        }
-
-        foreach (var path in new[] { "/file-ops/delete", "/file-ops/download/archive", "/xml-docs/cache/clear", "/system/restart" })
-        {
-            using var response = await client.PostAsync(path, null, Token);
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
     }
 
@@ -160,9 +142,9 @@ public sealed class OperationalAccessTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Logging_WhenRulesDiffer_ShouldAuthorizeListingAndBothDownloadsIndependently(bool view, bool download)
+    public async Task Logging_WhenRulesDiffer_ShouldAuthorizeDownloadsIndependentlyOfView(bool view, bool download)
     {
-        using var factory = new LoggingUITestApplicationFactory(enableMinimalApi: true, authorize: auth =>
+        using var factory = new LoggingUITestApplicationFactory(authorize: auth =>
         {
             if (view) auth.For(LoggingPermissions.View).AllowAnonymous();
             if (download) auth.For(LoggingPermissions.Download).AllowAnonymous();
@@ -171,19 +153,27 @@ public sealed class OperationalAccessTests
         using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(route => route.RoutePattern.RawText?.StartsWith("/logging-ui/") == true).ToArray();
-        Assert.Equal(3, routes.Length);
+        Assert.Equal(2, routes.Length);
         Assert.All(routes, route => Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>()));
-        using var list = await client.GetAsync("/logging-ui/files", Token);
-        Assert.Equal(view ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, list.StatusCode);
+        Assert.DoesNotContain(routes, route => route.RoutePattern.RawText == "/logging-ui/files");
         using var export = await client.GetAsync("/logging-ui/current/export", Token);
         Assert.Equal(download ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, export.StatusCode);
         using var file = await client.GetAsync("/logging-ui/files/missing.log", Token);
         Assert.Equal(download ? HttpStatusCode.BadRequest : HttpStatusCode.Unauthorized, file.StatusCode);
     }
 
+    [Fact]
+    public async Task SwaggerDocument_WhenRequestUsesAnotherPort_ShouldReturnNotFound()
+    {
+        await using var app = await new Factory(true, 31447).CreateAsync(cancellationToken: Token);
+        using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await client.GetAsync("/swagger/v1/swagger.json", Token);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private sealed class DiagnosticsService;
 
-    private sealed class Factory(bool inspect) : MonicaTestApplicationFactory<OperationalAccessTests>
+    private sealed class Factory(bool inspect, int? endpointPort = null) : MonicaTestApplicationFactory<OperationalAccessTests>
     {
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
@@ -194,18 +184,22 @@ public sealed class OperationalAccessTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+            builder.ConfigureModuleSystem(options =>
+            {
+                options.AutoAddMonicaHttpListener = false;
+                options.MonicaEndpointPort = endpointPort;
+            });
             builder.ConfigureTypeDiscovery(discovery => discovery.ExcludeDefault());
             builder.AddAuthorization(auth =>
             {
                 if (inspect) auth.For(FileOpsPermissions.View, GitPermissions.View, K8SPermissions.View,
                     SystemInfoPermissions.View, SeederPermissions.View, LockerPermissions.View, ModuleSystemPermissions.View,
                     DependencyInjectionPermissions.View, ExecutionPipelinePermissions.View, ObservableInstancePermissions.View,
-                    XmlDocumentationPermissions.View, SwaggerPermissions.View, ModelQueryPermissions.View).AllowAnonymous();
+                    SwaggerPermissions.View, ModelQueryPermissions.View).AllowAnonymous();
             });
-            builder.AddFileOps(options => options.EnableMinimalApi = true);
-            builder.AddGit(options => options.EnableMinimalApi = true).UseSyncTriggers(GitSyncTrigger.Manual);
-            builder.AddK8S(options => options.EnableMinimalApi = true);
+            builder.AddFileOps();
+            builder.AddGit().UseSyncTriggers(GitSyncTrigger.Manual);
+            builder.AddK8S();
             builder.AddTerminal();
             builder.AddSeeder();
             builder.AddLeaseDiagnostics();
@@ -213,13 +207,12 @@ public sealed class OperationalAccessTests
             builder.AddDependencyInjectionUI();
             builder.AddSystemInfoUI(options =>
             {
-                options.EnableMinimalApi = true;
                 options.EnableSelfRestartAction = true;
             });
-            builder.AddObservableInstanceUI(options => options.EnableMinimalApi = true);
-            builder.AddXmlDocumentation(options => options.EnableMinimalApi = true);
+            builder.AddObservableInstanceUI();
+            builder.AddXmlDocumentation();
             builder.AddSwagger(options => options.DisableXmlDocumentation = true);
-            builder.AddModelQueryHttp(options => options.EnableMinimalApi = true);
+            builder.AddModelQuery().UseStatusEndpoint();
         }
     }
 }

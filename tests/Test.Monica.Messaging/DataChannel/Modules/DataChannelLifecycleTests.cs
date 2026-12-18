@@ -141,7 +141,7 @@ public sealed class DataChannelLifecycleTests
     }
 
     [Fact]
-    public async Task SetupEndpoints_WhenManual_ShouldExposeHeldEntriesAndExecuteRealCommands()
+    public async Task SetupEndpoints_WhenManual_ShouldListHeldEntriesWithoutCommandRoutes()
     {
         await using var app = await new Factory(new Probe()).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var lifecycle = app.Services.GetRequiredService<IDataChannelLifecycle>();
@@ -150,12 +150,11 @@ public sealed class DataChannelLifecycleTests
         using var listed = await client.GetAsync("/channel-setups", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
         Assert.Contains(nameof(FirstSetup), await listed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        using var started = await client.PostAsync($"/channel-setups/{id}/start", null, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
-        Assert.Equal(DataChannelSetupState.Running, Setup<FirstSetup>(lifecycle).State);
-        using var stopped = await client.PostAsync($"/channel-setups/{id}/stop", null, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.OK, stopped.StatusCode);
-        Assert.Equal(DataChannelSetupState.Stopped, Setup<FirstSetup>(lifecycle).State);
+        foreach (var command in new[] { "start", "stop", "restart" })
+        {
+            using var response = await client.PostAsync($"/channel-setups/{id}/{command}", null, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
     }
 
     [Fact]
@@ -271,9 +270,10 @@ public sealed class DataChannelLifecycleTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
-            builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = true; });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             if (disabled) builder.AddModule<DisabledAuthority, DisabledOptions>();
-            builder.AddDataChannel(options => options.InitThreadCount = 1).UseNetworkTransport().UseSetup<FirstSetup>().UseSetup<SecondSetup>();
+            builder.AddDataChannel(options => options.InitThreadCount = 1).UseManagementApi()
+                .UseNetworkTransport().UseSetup<FirstSetup>().UseSetup<SecondSetup>();
         }
         protected override void ConfigureServices(IServiceCollection services)
         {

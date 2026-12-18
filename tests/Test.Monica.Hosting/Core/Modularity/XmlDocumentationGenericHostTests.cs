@@ -47,7 +47,7 @@ public sealed class XmlDocumentationGenericHostTests
         host.Services.GetRequiredService<IXmlDocumentationService>().Should().NotBeNull();
         application.Modules.RuntimeSnapshots.Should().ContainSingle(snapshot =>
             snapshot.ModuleType == typeof(ModuleXmlDocumentation)
-            && snapshot.IsWebModule
+            && !snapshot.IsWebModule
             && !snapshot.RequiresWebHost);
     }
 }

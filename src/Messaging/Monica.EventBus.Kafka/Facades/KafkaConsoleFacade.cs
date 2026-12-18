@@ -9,7 +9,7 @@ using Monica.EventBus.Kafka.Services;
 namespace Monica.EventBus.Kafka.Facades;
 
 /// <summary>
-/// Host-facing Kafka console entry point used by Minimal APIs and Blazor UI.
+/// Host-facing Kafka console entry point for management and inspection.
 /// </summary>
 public sealed class KafkaConsoleFacade(
     IPermissionAuthorizer authorizer,

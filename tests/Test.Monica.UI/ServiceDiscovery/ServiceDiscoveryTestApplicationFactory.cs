@@ -28,11 +28,7 @@ internal sealed class ServiceDiscoveryTestApplicationFactory(ServiceDiscoveryRol
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.AutoAddMonicaHttpListener = false;
-            options.EnableMinimalApiByDefault = false;
-        });
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         builder.AddAuthorization(auth => auth.For(ServiceDiscoveryPermissions.View).AllowAnonymous());
         builder.AddServiceDiscovery(options =>
         {

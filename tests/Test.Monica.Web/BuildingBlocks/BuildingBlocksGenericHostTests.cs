@@ -28,7 +28,7 @@ public sealed class BuildingBlocksGenericHostTests
         var application = host.Services.GetRequiredService<MonicaApplication>();
 
         host.Services.GetRequiredService<IBuildingBlockCatalog>().Should().NotBeNull();
-        application.Modules.IsRegistered(typeof(ModuleModelQueryHttp)).Should().BeFalse();
+        application.Modules.IsRegistered(typeof(ModuleModelQueryStatusEndpoint)).Should().BeFalse();
         application.Modules.IsRegistered(typeof(ModuleRepository)).Should().BeFalse();
         application.Modules.IsRegistered(typeof(ModuleApplicationEndpoints)).Should().BeFalse();
         application.Modules.RuntimeSnapshots.Should().ContainSingle(snapshot =>

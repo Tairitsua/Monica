@@ -3,7 +3,6 @@ using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -11,7 +10,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.OpenTelemetry.InProcessCollector.Facades;
@@ -37,10 +35,6 @@ public static class ModuleOpenTelemetryBuilderExtensions
         /// <summary>
         /// Registers Monica's out-of-the-box OpenTelemetry SDK wiring for metrics exporters and instrumentations.
         /// </summary>
-        /// <remarks>
-        /// Requires Monica's localization and result envelope modules automatically. The latter also requires
-        /// JSON serialization and supplies the host-owned result/JSON contract used by the optional snapshot endpoint.
-        /// </remarks>
         /// <param name="action">Optional module option configuration delegate.</param>
         /// <returns>The host-bound OpenTelemetry module registration.</returns>
         public ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> AddOpenTelemetry(Action<ModuleOpenTelemetryOption>? action = null)
@@ -66,7 +60,6 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
                 permissions.Read(OpenTelemetryPermissions.View, PermissionTraits.Sensitive);
             }, typeof(ModuleOpenTelemetry)));
         module.Require<ModuleLocalization>();
-        module.Require<ModuleResultEnvelope>();
     }
 
     /// <inheritdoc />
@@ -135,30 +128,11 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleOpenTelemetryOption> context)
     {
-        var app = context.ApplicationBuilder;
-        UseEndpoints(context, endpoints =>
+        if (Option.PrometheusEndpointPath is { } path)
         {
-            if (Option.UsePrometheusEndpoint)
-            {
-                endpoints.MapPrometheusScrapingEndpoint(Option.PrometheusEndpointPath)
-                    .RequirePermission(OpenTelemetryPermissions.View);
-            }
-
-            if (!Option.EnableInProcessCollector)
-            {
-                return;
-            }
-
-            endpoints.MapGet(
-                    "/opentelemetry/snapshot",
-                    async ([FromServices] OpenTelemetryFacade facade) =>
-                        (await facade.GetSnapshotAsync()).GetResponse())
-                .RequirePermission(OpenTelemetryPermissions.View)
-                .WithName("Get OpenTelemetry in-process snapshot")
-                .WithTags(Option.GetApiGroupName())
-                .WithSummary("Returns the in-process metric snapshot collected by Monica.OpenTelemetry.")
-                .WithDescription("Returns a per-instance, in-memory snapshot of subscribed meter measurements. Use an exporter for production retention and multi-instance analysis.");
-        });
+            UseEndpoints(context, endpoints => endpoints.MapPrometheusScrapingEndpoint(path)
+                .RequirePermission(OpenTelemetryPermissions.View));
+        }
     }
 
     private static void ConfigureResource(ResourceBuilder resource, ModuleOpenTelemetryOption option)
@@ -201,7 +175,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
             metrics.AddOtlpExporter(exporter => ConfigureOtlp(exporter, option));
         }
 
-        if (option.UsePrometheusEndpoint)
+        if (option.PrometheusEndpointPath is not null)
         {
             metrics.AddPrometheusExporter();
         }
@@ -320,21 +294,16 @@ public static class ModuleOpenTelemetryRegistrationExtensions
     }
 
     /// <summary>
-    /// Registers the Prometheus metrics exporter. <c>MapMonica()</c> maps the scrape route only when
-    /// <see cref="MinimalApiModuleOptions{ModuleOpenTelemetry}.EnableMinimalApi"/> is enabled.
-    /// When unset, it inherits <see cref="IMonicaModuleSystemOptions.EnableMinimalApiByDefault"/> (default <see langword="false"/>).
+    /// Registers the Prometheus exporter and maps its scrape endpoint on an ASP.NET Core host.
+    /// Scraping requires the OpenTelemetry view permission.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
     /// <param name="path">Endpoint path used by Prometheus scrapers. Defaults to <c>/metrics</c>.</param>
     /// <returns>The current registration.</returns>
     public static ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> UsePrometheusEndpoint(this ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> module, string path = "/metrics")
     {
-        module.Configure(options =>
-        {
-            options.UsePrometheusEndpoint = true;
-            options.PrometheusEndpointPath = path;
-        });
-        return module;
+        return module.RequireWebHost("Prometheus scraping requires an ASP.NET Core host.")
+            .Configure(options => options.PrometheusEndpointPath = path);
     }
 
     /// <summary>
@@ -348,7 +317,7 @@ public static class ModuleOpenTelemetryRegistrationExtensions
     }
 
     /// <summary>
-    /// Enables Monica's bounded in-process metrics collector used by the snapshot endpoint and dashboard UI.
+    /// Enables Monica's bounded in-process metrics collector used by the facade and dashboard UI.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
     /// <param name="configure">Optional additional collector configuration.</param>
@@ -401,7 +370,7 @@ public static class ModuleOpenTelemetryRegistrationExtensions
 /// <summary>
 /// Configuration options for Monica's OpenTelemetry SDK wiring.
 /// </summary>
-public class ModuleOpenTelemetryOption : MinimalApiModuleOptions<ModuleOpenTelemetry>
+public class ModuleOpenTelemetryOption : ModuleOptions<ModuleOpenTelemetry>
 {
     private static readonly string[] AspNetCoreInstrumentationMeterPatterns = ["Microsoft.AspNetCore.*"];
     private static readonly string[] HttpClientInstrumentationMeterPatterns = ["System.Net.Http", "System.Net.NameResolution"];
@@ -501,15 +470,9 @@ public class ModuleOpenTelemetryOption : MinimalApiModuleOptions<ModuleOpenTelem
     public OtlpExportProtocol OtlpProtocol { get; set; } = OtlpExportProtocol.Grpc;
 
     /// <summary>
-    /// Gets or sets whether to register the Prometheus metrics exporter. Defaults to <see langword="false"/>.
-    /// Mapping the scrape route also requires the module's Minimal API to be enabled.
+    /// Gets the scrape path selected by <c>UsePrometheusEndpoint()</c>, or null when disabled.
     /// </summary>
-    public bool UsePrometheusEndpoint { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Prometheus scraping endpoint path. Defaults to <c>/metrics</c>.
-    /// </summary>
-    public string PrometheusEndpointPath { get; set; } = "/metrics";
+    public string? PrometheusEndpointPath { get; internal set; }
 
     /// <summary>
     /// Gets or sets whether to enable console export for metrics and any explicitly enabled tracing or logging.
@@ -517,7 +480,7 @@ public class ModuleOpenTelemetryOption : MinimalApiModuleOptions<ModuleOpenTelem
     public bool UseConsoleExporter { get; set; }
 
     /// <summary>
-    /// Gets or sets whether to enable the bounded in-process collector used by snapshot APIs and the dashboard UI.
+    /// Gets or sets whether to enable the bounded in-process collector used by the facade and the dashboard UI.
     /// </summary>
     public bool EnableInProcessCollector { get; set; }
 

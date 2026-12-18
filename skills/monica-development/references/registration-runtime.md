@@ -38,4 +38,18 @@ If a module uses `IStringLocalizer<TResource>`, declare `ModuleLocalization` as 
 
 Declare permissions through `Require<ModuleAuthorization, ModuleAuthorizationOption>` in the runtime module. Set the UI component's declared, resource-independent grants in `PageRegistration.RequiredPermissions`. Every listed grant applies to each route alias and navigation entry. Every unmatched permission is denied, including in Development. See `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries` for page admission and `$monica-infra-web` → `references/access-control.md` for endpoint and facade ownership. Application debug mode controls diagnostic disclosure independently.
 
-Map operational Minimal APIs through `UseEndpoints(context, ...)`. This supplies module ownership and the mandatory operational access marker. Chain `.RequirePermission(...)` to each route or its group, or use `.AuthorizeInFacade(...)` for a resource check enforced inside the scoped facade. Document any deliberately public route with `.AllowAnonymous()`. A separately mapped operational export needs `.WithMetadata(new OperationalAccessContract())` as well as its explicit contract. Map probes, application hubs and shell infrastructure separately with their appropriate endpoint kinds.
+## Expose a module management API
+
+Implement `IManagementApiModule` with ordinary `ModuleOptions<TModule>`. Only `UseManagementApi()` from `Monica.Modules` selects the routes and requires a web host. The first selection owns the group, including role admission. Repeated selections map once.
+
+```csharp
+// Inside a module that declares Warehouse.View through ModuleAuthorization.
+public void MapManagementApi(IEndpointRouteBuilder endpoints) =>
+    endpoints.MapGet("/warehouse/status", async (WarehouseFacade facade) =>
+        (await facade.GetStatusAsync()).GetResponse())
+        .RequirePermission("Warehouse.View");
+```
+
+Inside `builder.AddMonica(...)`, call `monica.AddWarehouse().UseManagementApi()`. Grant access separately. See `ManagementApiRegistrationTests` for a complete host.
+
+Map HTTP features that have their own registration contract through `UseEndpoints(context, ...)` in `ConfigureEndpoints`. Both paths supply module ownership and the operational access marker. Chain `.RequirePermission(...)` to each route or its group, or use `.AuthorizeInFacade(...)` for a resource check enforced inside the scoped facade. Document any deliberately public route with `.AllowAnonymous()`. A separately mapped operational export needs `.WithMetadata(new OperationalAccessContract())` as well as its explicit contract. Map probes, application hubs and shell infrastructure separately with their appropriate endpoint kinds.

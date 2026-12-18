@@ -3,6 +3,7 @@ using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Configuration.Abstractions;
@@ -29,7 +30,7 @@ public static class ModuleBuildingBlocksBuilderExtensions
         /// <summary>
         /// Registers host-scoped project architecture discovery and diagnostics.
         /// </summary>
-        /// <param name="action">An optional callback that configures discovery and endpoint behavior.</param>
+        /// <param name="action">An optional callback that configures discovery.</param>
         /// <returns>The host-bound module registration.</returns>
         public ModuleRegistration<ModuleBuildingBlocks, ModuleBuildingBlocksOption> AddBuildingBlocks(Action<ModuleBuildingBlocksOption>? action = null)
         {
@@ -39,9 +40,9 @@ public static class ModuleBuildingBlocksBuilderExtensions
 }
 
 /// <summary>
-/// Discovers application architecture building blocks for the current host and exposes optional inspection endpoints.
+/// Discovers application architecture building blocks for the current host and supports an optional enum metadata endpoint.
 /// </summary>
-public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IWebModule
+public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IManagementApiModule
 {
     private readonly BuildingBlockDiscoveryPlan _discoveryPlan = new();
     private BuildingBlockCatalog? _catalog;
@@ -117,72 +118,19 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
     }
 
     /// <inheritdoc />
-    public override void ConfigureEndpoints(WebModuleContext<ModuleBuildingBlocksOption> context)
+    public void MapManagementApi(IEndpointRouteBuilder endpoints)
     {
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/framework/building-blocks",
-                async ([FromServices] BuildingBlocksFacade buildingBlocksFacade) =>
-                {
-                    return await buildingBlocksFacade.GetAllAsync();
-                })
-                .RequirePermission(BuildingBlocksPermissions.View)
-                .WithName("BuildingBlocks.List")
-                .WithTags(tagName)
-                .WithSummary("List discovered building blocks")
-                .WithDescription("Returns every building block discovered for the current host.");
-
-            endpoints.MapGet("/framework/building-blocks/dashboard",
-                async ([FromServices] BuildingBlocksFacade buildingBlocksFacade) =>
-                {
-                    return await buildingBlocksFacade.GetDashboardAsync();
-                })
-                .RequirePermission(BuildingBlocksPermissions.View)
-                .WithName("BuildingBlocks.Dashboard")
-                .WithTags(tagName)
-                .WithSummary("Get the building-block status dashboard")
-                .WithDescription("Returns host identity, architecture health, independent context coverage, and actionable gaps.");
-
-            endpoints.MapGet("/framework/building-blocks/domain-event",
-                async ([FromServices] BuildingBlocksFacade buildingBlocksFacade) =>
-                {
-                    return await buildingBlocksFacade.GetDomainEventsAsync();
-                })
-                .RequirePermission(BuildingBlocksPermissions.View)
-                .WithName("BuildingBlocks.ListDomainEvents")
-                .WithTags(tagName)
-                .WithSummary("List discovered domain events")
-                .WithDescription("Returns domain-event building blocks and their serializable structure.");
-
-            endpoints.MapGet("/framework/building-blocks/{key}",
-                async ([FromRoute] string key,
-                      [FromServices] BuildingBlocksFacade buildingBlocksFacade,
-                      CancellationToken cancellationToken) =>
-                {
-                    return await buildingBlocksFacade.GetDetailAsync(key, cancellationToken);
-                })
-                .RequirePermission(BuildingBlocksPermissions.View)
-                .WithName("BuildingBlocks.Detail")
-                .WithTags(tagName)
-                .WithSummary("Get building-block detail")
-                .WithDescription("Returns typed building-block metadata, dependencies, methods, and requirement links.");
-
-            endpoints.MapGet("/framework/enum",
-                async ([FromServices] BuildingBlocksFacade buildingBlocksFacade,
-                      [FromQuery] string? name = null) =>
-                {
-                    return await buildingBlocksFacade.GetEnumInfoAsync(name);
-                })
-                .RequirePermission(BuildingBlocksPermissions.View)
-                .WithName("BuildingBlocks.ListEnums")
-                .WithTags(tagName)
-                .WithSummary("List discovered enum metadata")
-                .WithDescription("Returns discovered enum names and values, optionally filtered by enum name.");
-        });
+        endpoints.MapGet("/framework/enum",
+            async ([FromServices] BuildingBlocksFacade buildingBlocksFacade,
+                  [FromQuery] string? name = null) =>
+            {
+                return await buildingBlocksFacade.GetEnumInfoAsync(name);
+            })
+            .RequirePermission(BuildingBlocksPermissions.View)
+            .WithName("BuildingBlocks.ListEnums")
+            .WithSummary("List discovered enum metadata")
+            .WithDescription("Returns discovered enum names and values, optionally filtered by enum name.");
     }
-
 }
 
 /// <summary>
@@ -222,13 +170,12 @@ public static class ModuleBuildingBlocksRegistrationExtensions
         });
         return module;
     }
-
 }
 
 /// <summary>
-/// Configures host-scoped building-block discovery and diagnostic endpoints.
+/// Configures host-scoped building-block discovery.
 /// </summary>
-public class ModuleBuildingBlocksOption : MinimalApiModuleOptions<ModuleBuildingBlocks>
+public class ModuleBuildingBlocksOption : ModuleOptions<ModuleBuildingBlocks>
 {
     /// <summary>
     /// Optionally selects a block's primary grouping tag from its declared tags.

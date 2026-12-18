@@ -26,11 +26,7 @@ internal sealed class KafkaTestApplicationFactory(KafkaScenario scenario)
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        builder.ConfigureModuleSystem(options =>
-        {
-            options.AutoAddMonicaHttpListener = false;
-            options.EnableMinimalApiByDefault = false;
-        });
+        builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         builder.AddDataChannel(options => options.InitThreadCount = 1).UseSetup<KafkaScenarioSetup>();
     }
 

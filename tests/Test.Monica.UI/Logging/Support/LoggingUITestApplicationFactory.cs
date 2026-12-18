@@ -11,8 +11,6 @@ namespace Test.Monica.UI.Logging.Support;
 /// Dispose the application before disposing this factory so every response stream has released its file.
 /// </summary>
 internal sealed class LoggingUITestApplicationFactory(
-    bool enableMinimalApiByDefault = false,
-    bool? enableMinimalApi = null,
     int? endpointPort = null,
     Action<HttpContext>? configureRequest = null,
     Action<ModuleLoggingOption>? configureLogging = null,
@@ -35,7 +33,6 @@ internal sealed class LoggingUITestApplicationFactory(
     {
         builder.ConfigureModuleSystem(options =>
         {
-            options.EnableMinimalApiByDefault = enableMinimalApiByDefault;
             options.MonicaEndpointPort = endpointPort;
             options.AutoAddMonicaHttpListener = false;
         });
@@ -51,7 +48,6 @@ internal sealed class LoggingUITestApplicationFactory(
         if (enableHttpLogging) logging.AddHttpLogging();
         builder.AddLoggingUI(options =>
         {
-            options.EnableMinimalApi = enableMinimalApi;
             options.LogDirectory = LogDirectory;
             options.PollingInterval = TimeSpan.FromDays(1);
             configureLoggingUi?.Invoke(options);

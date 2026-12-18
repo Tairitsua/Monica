@@ -159,7 +159,18 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
     }
 
     [Fact]
-    public async Task Status_WhenEnabled_ShouldExposeRenamedRouteAndFilteredModelMetadata()
+    public async Task AddModelQuery_WithoutStatusEndpoint_ShouldKeepSnapshotsInProcess()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new StatusFactory(exposeStatus: false).CreateAsync(cancellationToken: token);
+        host.Services.GetRequiredService<IModelQuerySnapshotFactory>().PreloadSnapshot<NamedModel>();
+        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await client.GetAsync("/model-query/status", token);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UseStatusEndpoint_WhenSelected_ShouldFilterModelMetadata()
     {
         var token = TestContext.Current.CancellationToken;
         await using var host = await new StatusFactory().CreateAsync(cancellationToken: token);
@@ -299,12 +310,13 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
             builder.AddModelQuery(options => options.AutoQualifyConflictingNames = true);
     }
 
-    private sealed class StatusFactory : MonicaTestApplicationFactory<ModuleModelQuery>
+    private sealed class StatusFactory(bool exposeStatus = true) : MonicaTestApplicationFactory<ModuleModelQuery>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.For(ModelQueryPermissions.View).AllowAnonymous());
-            builder.AddModelQueryHttp(options => options.EnableMinimalApi = true);
+            var query = builder.AddModelQuery();
+            if (exposeStatus) query.UseStatusEndpoint();
         }
     }
 

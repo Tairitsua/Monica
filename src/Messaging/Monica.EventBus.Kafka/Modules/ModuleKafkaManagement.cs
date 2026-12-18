@@ -1,19 +1,13 @@
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Localization;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Results;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Facades;
-using Monica.EventBus.Kafka.Localization;
 using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.EventBus.Kafka.Services;
@@ -26,7 +20,7 @@ public static class ModuleKafkaManagementBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers Kafka management APIs and console services.
+        /// Registers Kafka management and console services.
         /// </summary>
         /// <param name="action">Optional module option configuration.</param>
         /// <returns>The host-bound Kafka management registration.</returns>
@@ -37,8 +31,8 @@ public static class ModuleKafkaManagementBuilderExtensions
     }
 }
 
-/// <summary>Optional Kafka management APIs and console services.</summary>
-public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOption>, IWebModule
+/// <summary>Optional Kafka management and console services.</summary>
+public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
@@ -49,9 +43,8 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                 permissions.Execute(KafkaPermissions.Probe, PermissionTraits.HostControl);
                 permissions.Write(KafkaPermissions.Manage, PermissionTraits.Destructive);
             }, typeof(ModuleKafkaManagement)));
-        module.Require<ModuleResultEnvelope>();
-        module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<KafkaManagementResource>());
     }
+
     public override void ConfigureServices(ModuleContext<ModuleKafkaManagementOption> context)
     {
         var services = context.Services;
@@ -69,241 +62,6 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
         services.TryAddScoped<KafkaPerformanceService>();
         services.TryAddScoped<KafkaDashboardService>();
         services.TryAddScoped<KafkaConsoleFacade>();
-    }
-
-    /// <inheritdoc />
-    public override void ConfigureEndpoints(WebModuleContext<ModuleKafkaManagementOption> context)
-    {
-        var app = context.ApplicationBuilder;
-        var localizer = app.ApplicationServices.GetRequiredService<IStringLocalizer<KafkaManagementResource>>();
-
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/eventbus-kafka/integration",
-                    async ([FromServices] KafkaConsoleFacade facade, CancellationToken cancellationToken) =>
-                        (await facade.GetIntegrationAsync(cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("GetEventBusKafkaIntegration")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Integration:Get:Summary"].Value)
-                .WithDescription(localizer["Api:Integration:Get:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters",
-                    async ([FromServices] KafkaConsoleFacade facade, CancellationToken cancellationToken) =>
-                        (await facade.ListClustersAsync(cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("ListEventBusKafkaClusters")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Clusters:List:Summary"].Value)
-                .WithDescription(localizer["Api:Clusters:List:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/clusters",
-                    async ([FromBody] KafkaClusterUpsertRequest request,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.UpsertClusterAsync(request, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("UpsertEventBusKafkaCluster")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Clusters:Upsert:Summary"].Value)
-                .WithDescription(localizer["Api:Clusters:Upsert:Description"].Value);
-
-            endpoints.MapDelete("/eventbus-kafka/clusters/{clusterId}",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.DeleteClusterAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("DeleteEventBusKafkaCluster")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Clusters:Delete:Summary"].Value)
-                .WithDescription(localizer["Api:Clusters:Delete:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/clusters/{clusterId}/test",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.TestClusterAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Probe)
-                .WithName("TestEventBusKafkaCluster")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Clusters:Test:Summary"].Value)
-                .WithDescription(localizer["Api:Clusters:Test:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/dashboard",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.GetDashboardAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("GetEventBusKafkaDashboard")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Dashboard:Get:Summary"].Value)
-                .WithDescription(localizer["Api:Dashboard:Get:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/topics",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.ListTopicsAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("ListEventBusKafkaTopics")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:List:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:List:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/topics",
-                    async ([FromBody] KafkaTopicCreateRequest request,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.CreateTopicAsync(request, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("CreateEventBusKafkaTopic")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Create:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Create:Description"].Value);
-
-            endpoints.MapDelete("/eventbus-kafka/clusters/{clusterId}/topics/{topicName}",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string topicName,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.DeleteTopicAsync(clusterId, topicName, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("DeleteEventBusKafkaTopic")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Delete:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Delete:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/clusters/{clusterId}/topics/{topicName}/clear-messages",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string topicName,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.ClearTopicMessagesAsync(clusterId, topicName, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("ClearEventBusKafkaTopicMessages")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:ClearMessages:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:ClearMessages:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/topics/partitions",
-                    async ([FromBody] KafkaTopicPartitionRequest request,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.IncreasePartitionsAsync(request, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("IncreaseEventBusKafkaTopicPartitions")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Partitions:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Partitions:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/topics/retention",
-                    async ([FromBody] KafkaTopicRetentionRequest request,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.UpdateRetentionAsync(request, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.Manage)
-                .WithName("UpdateEventBusKafkaTopicRetention")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Retention:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Retention:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/topics/messages",
-                    async ([FromBody] KafkaTopicMessagesRequest request,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.ReadTopicMessagesAsync(request, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("ReadEventBusKafkaTopicMessages")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Messages:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Messages:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/topics/{topicName}/backlog",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string topicName,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.GetTopicBacklogAsync(clusterId, topicName, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("GetEventBusKafkaTopicBacklog")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Topics:Backlog:Summary"].Value)
-                .WithDescription(localizer["Api:Topics:Backlog:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/consumer-groups",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.ListConsumerGroupsAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("ListEventBusKafkaConsumerGroups")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:ConsumerGroups:List:Summary"].Value)
-                .WithDescription(localizer["Api:ConsumerGroups:List:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/topics/{topicName}/consumer-groups",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string topicName,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.ListTopicConsumerGroupsAsync(clusterId, topicName, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("ListEventBusKafkaTopicConsumerGroups")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:ConsumerGroups:TopicList:Summary"].Value)
-                .WithDescription(localizer["Api:ConsumerGroups:TopicList:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/consumer-groups/{groupId}/members",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string groupId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.GetConsumerGroupMembersAsync(clusterId, groupId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("GetEventBusKafkaConsumerGroupMembers")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:ConsumerGroups:Members:Summary"].Value)
-                .WithDescription(localizer["Api:ConsumerGroups:Members:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/clusters/{clusterId}/consumer-groups/{groupId}/metrics/capture",
-                    async ([FromRoute] string clusterId,
-                        [FromRoute] string groupId,
-                        [FromQuery] string? topicName,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.CaptureConsumerMetricsAsync(clusterId, topicName, groupId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("CaptureEventBusKafkaConsumerGroupMetrics")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:ConsumerGroups:Metrics:Summary"].Value)
-                .WithDescription(localizer["Api:ConsumerGroups:Metrics:Description"].Value);
-
-            endpoints.MapGet("/eventbus-kafka/clusters/{clusterId}/performance",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.GetLatestPerformanceAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("GetEventBusKafkaLatestPerformance")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Performance:Latest:Summary"].Value)
-                .WithDescription(localizer["Api:Performance:Latest:Description"].Value);
-
-            endpoints.MapPost("/eventbus-kafka/clusters/{clusterId}/performance/capture",
-                    async ([FromRoute] string clusterId,
-                        [FromServices] KafkaConsoleFacade facade,
-                        CancellationToken cancellationToken) =>
-                        (await facade.CapturePerformanceAsync(clusterId, cancellationToken)).GetResponse())
-                .RequirePermission(KafkaPermissions.View)
-                .WithName("CaptureEventBusKafkaPerformance")
-                .WithTags(tagName)
-                .WithSummary(localizer["Api:Performance:Capture:Summary"].Value)
-                .WithDescription(localizer["Api:Performance:Capture:Description"].Value);
-        });
     }
 }
 
@@ -346,7 +104,7 @@ public static class ModuleKafkaManagementRegistrationExtensions
 
 }
 
-public sealed class ModuleKafkaManagementOption : MinimalApiModuleOptions<ModuleKafkaManagement>
+public sealed class ModuleKafkaManagementOption : ModuleOptions<ModuleKafkaManagement>
 {
     /// <summary>
     /// Gets the clusters declared through module configuration.

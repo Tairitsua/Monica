@@ -4,9 +4,6 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.UI.Icons;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -14,7 +11,6 @@ using Monica.Core.Localization.Models;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Results;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
 using Monica.UI.Shell.Models;
@@ -102,12 +98,12 @@ public static class ModuleSystemInfoUIBuilderExtensions
         }
 
         /// <summary>
-        /// Enables the self-restart action on the system information page and exposes the matching API endpoint.
+        /// Enables the self-restart action on the system information page.
         /// This action only requests graceful shutdown through <see cref="Microsoft.Extensions.Hosting.IHostApplicationLifetime.StopApplication" />.
         /// The process restarts only when an external supervisor such as Kubernetes, systemd, IIS, or the Windows Service Control Manager restarts it.
         /// </summary>
         /// <param name="shutdownDelay">
-        /// Optional delay before shutdown begins. Use a short positive delay to give the initiating HTTP request or Blazor event
+        /// Optional delay before shutdown begins. Use a short positive delay to give the initiating Blazor event
         /// time to complete and flush feedback to the user before the host starts shutting down.
         /// </param>
         /// <returns>The same host-bound registration.</returns>
@@ -147,7 +143,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
 /// <summary>
 /// System information UI module.
 /// </summary>
-public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHostRequiredModule, IUIModule
+public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IUIModule
 {
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
@@ -197,55 +193,16 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
             sp.GetRequiredService<ILogger<SystemInfoFacade>>()));
         services.TryAddScoped<SystemInfoPageSessionFactory>();
     }
-
-    /// <summary>
-    /// Maps the system information API endpoints.
-    /// </summary>
-    public override void ConfigureEndpoints(WebModuleContext<ModuleSystemInfoUIOption> context)
-    {
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/system/info",
-                async ([FromServices] SystemInfoFacade systemInfoFacade) =>
-                    (await systemInfoFacade.GetSnapshotAsync()).GetResponse())
-                .RequirePermission(SystemInfoPermissions.View)
-                .WithName("获取微服务信息")
-                .WithTags(tagName)
-                .WithSummary("获取微服务信息")
-                .WithDescription("获取微服务信息");
-
-            endpoints.MapGet("/system/info/sensitive",
-                async ([FromServices] SystemInfoFacade facade) =>
-                    (await facade.GetSensitiveSnapshotAsync()).GetResponse())
-                .RequirePermission(SystemInfoPermissions.ViewSensitive)
-                .WithName("GetSensitiveSystemInfo")
-                .WithTags(tagName);
-
-            if (Option.EnableSelfRestartAction)
-            {
-                endpoints.MapPost("/system/restart",
-                    async ([FromServices] SystemInfoFacade systemInfoFacade) =>
-                        (await systemInfoFacade.RequestSelfRestartAsync()).GetResponse())
-                    .RequirePermission(SystemInfoPermissions.Restart)
-                    .WithName("Request service self restart")
-                    .WithTags(tagName)
-                    .WithSummary("Requests a graceful self restart for the current service.")
-                    .WithDescription("Requests graceful shutdown through IHostApplicationLifetime.StopApplication(). The process only starts again when the host environment has an external restart policy.");
-            }
-        });
-    }
 }
 
 /// <summary>
 /// SystemInfoUI module options.
 /// </summary>
-public class ModuleSystemInfoUIOption : MinimalApiModuleOptions<ModuleSystemInfoUI>
+public class ModuleSystemInfoUIOption : ModuleOptions<ModuleSystemInfoUI>
 {
     /// <summary>
-    /// Gets or sets a value indicating whether the module exposes the self-restart control surface.
-    /// When enabled, the system information page shows a restart button and the module maps <c>POST /system/restart</c>.
+    /// Gets or sets a value indicating whether the module exposes the self-restart button.
+    /// When enabled, the system information page shows a restart button.
     /// The action only requests graceful shutdown through <see cref="Microsoft.Extensions.Hosting.IHostApplicationLifetime.StopApplication" />.
     /// The process returns only when an external host supervisor is configured to restart it.
     /// Defaults to <c>false</c>.
@@ -255,7 +212,7 @@ public class ModuleSystemInfoUIOption : MinimalApiModuleOptions<ModuleSystemInfo
     /// <summary>
     /// Gets or sets the delay between accepting a self-restart request and calling
     /// <see cref="Microsoft.Extensions.Hosting.IHostApplicationLifetime.StopApplication" />.
-    /// A short delay allows the triggering HTTP request or Blazor UI event to complete and deliver user feedback before shutdown begins.
+    /// A short delay allows the triggering Blazor UI event to complete and deliver user feedback before shutdown begins.
     /// Defaults to one second.
     /// </summary>
     public TimeSpan SelfRestartDelay { get; set; } = TimeSpan.FromSeconds(1);

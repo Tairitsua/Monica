@@ -47,8 +47,8 @@ public sealed class ModuleDataChannelTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
-            builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = true; });
-            builder.AddDataChannel().UseSetup<ForbiddenSetup>();
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+            builder.AddDataChannel().UseSetup<ForbiddenSetup>().UseManagementApi();
         }
     }
 
@@ -70,6 +70,9 @@ public sealed class ModuleDataChannelTests
         var channel = application.Services.GetRequiredService<IDataChannelManager>().FetchAll().Single();
         await channel.SendDataFromInnerAsync("native", TestContext.Current.CancellationToken);
         Assert.True(channel.Pipe.IsInitialized);
+        using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await client.GetAsync("/channels", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
         using var dependencyManifest = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, $"{typeof(ModuleDataChannelTests).Assembly.GetName().Name}.deps.json"),
@@ -109,10 +112,10 @@ public sealed class ModuleDataChannelTests
     }
 
     [Fact]
-    public async Task AddDataChannel_WhenOnlySetupAndMinimalApiAreSelected_ShouldExecuteProductionResultProjection()
+    public async Task AddDataChannel_WhenSetupAndManagementApiAreSelected_ShouldExecuteProductionResultProjection()
     {
         var scenario = new DataChannelScenario();
-        await using var application = await new DataChannelTestApplicationFactory(scenario, enableMinimalApi: true)
+        await using var application = await new DataChannelTestApplicationFactory(scenario, managementApi: true)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         application.Services.GetRequiredService<IResultErrorMessageProvider>().Should().NotBeNull();
         using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
@@ -120,6 +123,18 @@ public sealed class ModuleDataChannelTests
         using var response = await client.GetAsync("/channels", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var summary = await client.GetAsync("/channels/exceptions/summary", TestContext.Current.CancellationToken);
+        summary.StatusCode.Should().Be(HttpStatusCode.OK);
+        var channelPath = $"/channel/{Uri.EscapeDataString(scenario.Primary.Id)}";
+        using var errors = await client.GetAsync($"{channelPath}/exceptions?count=1", TestContext.Current.CancellationToken);
+        var errorBody = await errors.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        errors.StatusCode.Should().Be(HttpStatusCode.OK, "response body: {0}", errorBody);
+        using var details = JsonDocument.Parse(errorBody);
+        details.RootElement.GetProperty("data").GetProperty("channelId").GetString().Should().Be(scenario.Primary.Id);
+        using var reset = await client.PostAsync($"{channelPath}/reinitialize", null, TestContext.Current.CancellationToken);
+        reset.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var cleared = await client.DeleteAsync($"{channelPath}/exceptions", TestContext.Current.CancellationToken);
+        cleared.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var options = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         var envelope = JsonSerializer.Deserialize<Result<JsonElement>>(body, options)!;
@@ -173,11 +188,7 @@ public sealed class ModuleDataChannelTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
-            builder.ConfigureModuleSystem(options =>
-            {
-                options.AutoAddMonicaHttpListener = false;
-                options.EnableMinimalApiByDefault = false;
-            });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddDataChannel()
                 .UseSetup<FirstChannelSetup>()
                 .UseSetup<SecondChannelSetup>()

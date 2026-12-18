@@ -16,13 +16,13 @@ using Xunit;
 
 namespace Test.Monica.OpenTelemetry.InProcessCollector.Endpoints;
 
-/// <summary>Exercises the production snapshot endpoint and its host-owned JSON/result contract.</summary>
+/// <summary>Verifies in-process access, route absence and lossless host JSON serialization.</summary>
 public sealed class OpenTelemetrySnapshotEndpointTests
 {
     private const string SNAPSHOT_PATH = "/opentelemetry/snapshot";
 
     [Fact]
-    public async Task GetSnapshot_WhenMinimalApiIsDisabled_ShouldLeaveTheProductionRouteAbsent()
+    public async Task GetSnapshot_WhenCollectorIsEnabled_ShouldLeaveTheProductionRouteAbsent()
     {
         var factory = new OpenTelemetryTestApplicationFactory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -42,9 +42,9 @@ public sealed class OpenTelemetrySnapshotEndpointTests
     }
 
     [Fact]
-    public async Task GetSnapshot_WhenGenuineMeasurementsAreNonfinite_ShouldReturnTheExistingSuccessEnvelopeAndLosslessNumericEvidence()
+    public async Task GetSnapshot_WhenMeasurementsAreNonfinite_ShouldRoundTripNumericEvidenceWithHostJson()
     {
-        var factory = new OpenTelemetryTestApplicationFactory(samplesPerSeries: 6, enableMinimalApi: true);
+        var factory = new OpenTelemetryTestApplicationFactory(samplesPerSeries: 6);
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
         var meter = scope.Resolve<IMeterFactory>().Create(factory.MeterName, "2.7");
@@ -70,14 +70,8 @@ public sealed class OpenTelemetrySnapshotEndpointTests
         before.Status.Should().Be(ResultStatus.Ok);
         before.Message.Should().BeNullOrEmpty();
         before.Data.Should().NotBeNull();
-        using var client = CreateClient(application);
-
-        using var response = await client.GetAsync(SNAPSHOT_PATH, TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK, "response body: {0}", body);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
-        GetSnapshotEndpoints(application).Should().ContainSingle();
+        var options = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
+        var body = JsonSerializer.Serialize(before, options);
         using var json = JsonDocument.Parse(body);
         json.RootElement.EnumerateObject().Select(property => property.Name).Should().BeEquivalentTo("status", "message", "data");
         json.RootElement.GetProperty("status").GetInt32().Should().Be((int)ResultStatus.Ok);
@@ -112,8 +106,6 @@ public sealed class OpenTelemetrySnapshotEndpointTests
         invalidJson.GetProperty("currentValue").GetString().Should().Be("-Infinity");
         invalidJson.GetProperty("histogram").ValueKind.Should().Be(JsonValueKind.Null);
 
-        // Deserialization uses the exact host contract, including its existing long-as-string converter.
-        var options = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         options.DictionaryKeyPolicy!.ConvertName("A").Should().Be("a", "the tag converter must preserve keys locally without changing host-wide policy");
         var envelope = JsonSerializer.Deserialize<Result<OpenTelemetrySnapshot>>(body, options)!;
         envelope.Status.Should().Be(ResultStatus.Ok);

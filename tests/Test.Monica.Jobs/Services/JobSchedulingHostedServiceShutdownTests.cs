@@ -63,11 +63,7 @@ public sealed class JobSchedulingHostedServiceShutdownTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.ConfigureModuleSystem(options =>
-            {
-                options.AutoAddMonicaHttpListener = false;
-                options.EnableMinimalApiByDefault = false;
-            });
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddJobScheduler(options =>
             {
                 options.ProjectName = "shutdown-owner";

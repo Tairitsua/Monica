@@ -4,7 +4,7 @@
 | --- | --- |
 | Receive application operations over HTTP | `monica.AddApplicationEndpoints()` from `Monica.WebApi`, with an application manifest and deployment |
 | Standard application HTTP and OpenAPI bundle | `monica.AddWebApi()` adds application execution and endpoints, dependency injection diagnostics, and Swagger |
-| Model metadata HTTP endpoint | `monica.AddModelQueryHttp()` with the relevant ModelQuery providers |
+| Model metadata HTTP endpoint | `monica.AddModelQuery().UseStatusEndpoint()` with the relevant ModelQuery providers |
 | Repository-backed resource operations | Use [resource operations](resource-operations.md) and register the EF Core query executor and store |
 | Architecture catalog and optional workbench | Register `Monica.BuildingBlocks` and its optional UI separately |
 

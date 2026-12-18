@@ -96,7 +96,7 @@ public sealed class OrderEventPublisher(IDataChannelManager channels)
 | `ChannelPipelineBuilder` | Configures inner/outer endpoints and direct or DI-resolved middleware. |
 | `IDataChannelManager` | Fetches one channel, a group, or the current host's full channel snapshot at runtime. |
 | `DataChannel` | Sends data from either side and exposes the materialized pipeline. |
-| `DataChannelFacade` | Provides result-envelope management operations used by Minimal APIs and the optional UI. |
+| `DataChannelFacade` | Provides in-process operations for the workbench and read-only management queries for HTTP clients. |
 
 Registration closes after the setup returns. Duplicate IDs, late registrations, and pipelines without an outer endpoint fail with an explicit exception.
 
@@ -124,7 +124,7 @@ Built-in middleware includes transform helpers, special-character filtering, log
 
 ## Operational endpoints and UI
 
-In a web host, call `app.UseMonica()` and `app.MapMonica()` to map the enabled management APIs. These endpoints expose channel status, exception history, and reinitialization. Protect them with the host authentication and network policy.
+Chain `UseManagementApi()` on `monica.AddDataChannel()` to expose setup status, channel status, exception details and exception summaries. Grant `DataChannel.View` to monitoring clients. Complete the web host with `app.UseMonica()` and `app.MapMonica()`. Lifecycle commands and history updates stay in process.
 
 Install `Monica.DataChannel.UI` and call `monica.AddDataChannelUI()` to register the workbench.
 

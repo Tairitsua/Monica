@@ -3,6 +3,7 @@ using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -25,7 +26,7 @@ namespace Monica.Modules;
 /// <summary>
 /// Registers host-scoped data-channel composition, management, initialization, and endpoints.
 /// </summary>
-public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModule
+public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagementApiModule
 {
     internal const string CHANNEL_SETUP_FEATURE = "channel-setup";
 
@@ -83,105 +84,52 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
     {
         var app = context.ApplicationBuilder;
         app.ApplicationServices.GetRequiredService<DataChannelRuntime>().ConfigureEndpoints(app);
-
-        UseEndpoints(context, endpoints =>
-        {
-            var tagName = Option.GetApiGroupName();
-
-            endpoints.MapGet("/channel-setups", async ([FromServices] DataChannelFacade service) =>
-                    (await service.GetSetupsAsync()).GetResponse())
-                .RequirePermission(DataChannelPermissions.View)
-                .WithName("DataChannel.ListSetups").WithTags(tagName)
-                .WithSummary("List data-channel setup lifecycle evidence");
-
-            endpoints.MapPost("/channel-setups/{id}/start", async (string id,
-                    [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
-                    (await service.StartSetupAsync(id, cancellationToken)).GetResponse())
-                .RequirePermission(DataChannelPermissions.Operate)
-                .WithName("DataChannel.StartSetup").WithTags(tagName)
-                .WithSummary("Start one eligible data-channel setup");
-
-            endpoints.MapPost("/channel-setups/{id}/stop", async (string id,
-                    [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
-                    (await service.StopSetupAsync(id, cancellationToken)).GetResponse())
-                .RequirePermission(DataChannelPermissions.Operate)
-                .WithName("DataChannel.StopSetup").WithTags(tagName)
-                .WithSummary("Stop one data-channel setup and release its endpoints");
-
-            endpoints.MapPost("/channel-setups/{id}/restart", async (string id,
-                    [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
-                    (await service.RestartSetupAsync(id, cancellationToken)).GetResponse())
-                .RequirePermission(DataChannelPermissions.Operate)
-                .WithName("DataChannel.RestartSetup").WithTags(tagName)
-                .WithSummary("Restart one data-channel setup using frozen configuration");
-
-            endpoints.MapPost("/channel/{id}/reinitialize",
-                async ([FromRoute] string id,
-                      [FromServices] DataChannelFacade service,
-                      CancellationToken cancellationToken = default) =>
-                {
-                    var result = await service.ReInitializeChannelAsync(id, cancellationToken);
-                    return result.GetResponse();
-                })
-                .RequirePermission(DataChannelPermissions.Operate)
-                .WithName("DataChannel.Reinitialize")
-                .WithTags(tagName)
-                .WithSummary("Reinitialize a data channel")
-                .WithDescription("Reinitializes the data channel with the specified identifier.");
-
-            endpoints.MapGet("/channels",
-                async ([FromServices] DataChannelFacade service) =>
-                {
-                    var result = await service.GetChannelsStatusAsync();
-                    return result.GetResponse();
-                })
-                .RequirePermission(DataChannelPermissions.View)
-                .WithName("DataChannel.List")
-                .WithTags(tagName)
-                .WithSummary("List data-channel status")
-                .WithDescription("Returns a status snapshot for every data channel owned by the current host.");
-
-            endpoints.MapGet("/channel/{id}/exceptions",
-                async ([FromRoute] string id,
-                      [FromQuery] int count,
-                      [FromServices] DataChannelFacade service) =>
-                {
-                    var result = await service.GetChannelExceptionsAsync(id, count);
-                    return result.GetResponse();
-                })
-                .RequirePermission(DataChannelPermissions.View)
-                .WithName("DataChannel.GetExceptions")
-                .WithTags(tagName)
-                .WithSummary("Get data-channel exceptions")
-                .WithDescription("Returns recent exception records for the specified data channel.");
-
-            endpoints.MapGet("/channels/exceptions/summary",
-                async ([FromServices] DataChannelFacade service) =>
-                {
-                    var result = await service.GetExceptionSummaryAsync();
-                    return result.GetResponse();
-                })
-                .RequirePermission(DataChannelPermissions.View)
-                .WithName("DataChannel.GetExceptionSummary")
-                .WithTags(tagName)
-                .WithSummary("Get the data-channel exception summary")
-                .WithDescription("Returns aggregate exception statistics for data channels owned by the current host.");
-
-            endpoints.MapDelete("/channel/{id}/exceptions",
-                async ([FromRoute] string id,
-                      [FromServices] DataChannelFacade service) =>
-                {
-                    var result = await service.ClearChannelExceptionsAsync(id);
-                    return result.GetResponse();
-                })
-                .RequirePermission(DataChannelPermissions.Manage)
-                .WithName("DataChannel.ClearExceptions")
-                .WithTags(tagName)
-                .WithSummary("Clear retained data-channel history")
-                .WithDescription("Clears all retained observable records, including ordinary records and exceptions, while preserving lifetime counters.");
-        });
     }
 
+    /// <inheritdoc />
+    public void MapManagementApi(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/channel-setups", async ([FromServices] DataChannelFacade service) =>
+                (await service.GetSetupsAsync()).GetResponse())
+            .RequirePermission(DataChannelPermissions.View)
+            .WithName("DataChannel.ListSetups")
+            .WithSummary("List data-channel setup lifecycle evidence");
+
+        endpoints.MapGet("/channels",
+            async ([FromServices] DataChannelFacade service) =>
+            {
+                var result = await service.GetChannelsStatusAsync();
+                return result.GetResponse();
+            })
+            .RequirePermission(DataChannelPermissions.View)
+            .WithName("DataChannel.List")
+            .WithSummary("List data-channel status")
+            .WithDescription("Returns a status snapshot for every data channel owned by the current host.");
+
+        endpoints.MapGet("/channel/{id}/exceptions",
+            async ([FromRoute] string id, [FromServices] DataChannelFacade service,
+                CancellationToken cancellationToken, [FromQuery] int count = 10) =>
+            {
+                // Routing preserves escaped slashes inside a single path segment.
+                var channelId = id.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase);
+                return (await service.GetChannelExceptionsAsync(channelId, count, cancellationToken)).GetResponse();
+            })
+            .RequirePermission(DataChannelPermissions.View)
+            .WithName("DataChannel.GetExceptions")
+            .WithSummary("Get data-channel exceptions")
+            .WithDescription("Returns recent exceptions for the channel. The default count is 10.");
+
+        endpoints.MapGet("/channels/exceptions/summary",
+            async ([FromServices] DataChannelFacade service) =>
+            {
+                var result = await service.GetExceptionSummaryAsync();
+                return result.GetResponse();
+            })
+            .RequirePermission(DataChannelPermissions.View)
+            .WithName("DataChannel.GetExceptionSummary")
+            .WithSummary("Get the data-channel exception summary")
+            .WithDescription("Returns aggregate exception statistics for data channels owned by the current host.");
+    }
 }
 
 public static class ModuleDataChannelBuilderExtensions
@@ -191,7 +139,7 @@ public static class ModuleDataChannelBuilderExtensions
         /// <summary>
         /// Adds the DataChannel module to the current Monica host.
         /// </summary>
-        /// <param name="action">An optional callback that configures retention, initialization, and Minimal API options.</param>
+        /// <param name="action">An optional callback that configures retention and initialization.</param>
         /// <returns>The host-bound DataChannel registration.</returns>
         public ModuleRegistration<ModuleDataChannel, ModuleDataChannelOption> AddDataChannel(
             Action<ModuleDataChannelOption>? action = null)
@@ -260,7 +208,7 @@ public static class ModuleDataChannelBuilderExtensions
 /// Configuration options for the DataChannel module.
 /// Defines host-specific settings and module-level behavior for data channels.
 /// </summary>
-public class ModuleDataChannelOption : MinimalApiModuleOptions<ModuleDataChannel>
+public class ModuleDataChannelOption : ModuleOptions<ModuleDataChannel>
 {
     /// <summary>
     /// Gets or sets each channel's shared observable history capacity, including ordinary records and exceptions.

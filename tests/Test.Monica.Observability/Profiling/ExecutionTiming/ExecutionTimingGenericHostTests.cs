@@ -62,20 +62,17 @@ public sealed class ExecutionTimingGenericHostTests
             statistics.OperationKey == operationId && statistics.ExecutionPoint == executionPoint);
         application.Modules.RuntimeSnapshots.Should().ContainSingle(snapshot =>
             snapshot.ModuleType == typeof(ModuleExecutionTiming)
-            && snapshot.IsWebModule
+            && !snapshot.IsWebModule
             && !snapshot.RequiresWebHost);
 
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task MapMonica_WhenUsingWebHost_ShouldUseTheSharedMinimalApiSwitch(bool enableMinimalApi)
+    [Fact]
+    public async Task MapMonica_WhenUsingWebHost_ShouldKeepTimingQueriesInProcess()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.AddMonica(monica => monica.AddExecutionTiming(options =>
-            options.EnableMinimalApi = enableMinimalApi));
+        builder.AddMonica(monica => monica.AddExecutionTiming());
 
         await using var application = builder.Build();
         application.UseMonica();
@@ -87,15 +84,7 @@ public sealed class ExecutionTimingGenericHostTests
             .Select(static endpoint => endpoint.RoutePattern.RawText)
             .ToArray();
 
-        if (enableMinimalApi)
-        {
-            routes.Should().Contain("/execution-timing/statistics");
-            routes.Should().Contain("/execution-timing/running");
-        }
-        else
-        {
-            routes.Should().NotContain("/execution-timing/statistics");
-            routes.Should().NotContain("/execution-timing/running");
-        }
+        routes.Should().NotContain("/execution-timing/statistics");
+        routes.Should().NotContain("/execution-timing/running");
     }
 }
