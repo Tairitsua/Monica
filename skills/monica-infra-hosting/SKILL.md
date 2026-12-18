@@ -1,6 +1,6 @@
 ---
 name: monica-infra-hosting
-description: Compose a Monica host and use module diagnostics, service registration and container inspection, hosted services, application roles, domain catalogs, debug mode and system information. Use for application setup or runtime integration; use monica-development when authoring a module.
+description: Compose a Monica host and use module diagnostics, service registration and container inspection, hosted services, application roles, domain catalogs, debug mode and system information. Use monica-application for custom application modules and monica-development for framework modules.
 ---
 
 # Monica infrastructure hosting
@@ -10,6 +10,7 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 | Task | Read |
 | --- | --- |
 | Compose a Web or generic host, select discovery assemblies, or inspect module diagnostics | [Host composition](references/host-composition.md) |
+| Write a module inside the application | `$monica-application` → `references/custom-modules.md` |
 | Compose domain/role ownership, placement, startup fault isolation, or autonomous activation | [Unified application model](references/application-model.md) |
 | Configure shared domain identities and display metadata for framework consumers | [Domain catalog](references/domain-catalog.md) |
 | Register services, inspect the container, or decorate an interface | [Service registration and inspection](references/dependency-injection.md) |

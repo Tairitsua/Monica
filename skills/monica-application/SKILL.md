@@ -1,6 +1,6 @@
 ---
 name: monica-application
-description: Apply Monica's Domain, Role and Host boundaries and the repository's project specification when designing, implementing or reviewing an application. Select the relevant building block, runtime capability or architecture task.
+description: Apply Monica's Domain, Role and Host boundaries and the repository's project specification when designing, implementing or reviewing an application. Write custom application modules or select the relevant building block, runtime capability or architecture task.
 ---
 
 # Monica application
@@ -27,6 +27,7 @@ Start here and load the `<project>-application-spec` designated by the repositor
 | Verify a behavior or choose a test fixture | `$monica-application-unit-testing` |
 | Design or implement business pages, forms and state | `$monica-application-ui` |
 | Compose a host or configure settings | `$monica-infra-hosting` or `$monica-infra-configuration` |
+| Write a custom Monica module inside an application | [Application-owned modules](references/custom-modules.md) |
 | Invoke operations, handle results or control persistence | `$monica-infra-execution` or `$monica-infra-persistence` |
 | Publish HTTP endpoints or host UI | `$monica-infra-web`, `$monica-infra-ui` or `$monica-ui-components` |
 | Coordinate instances, deliver messages or schedule work | `$monica-infra-coordination`, `$monica-infra-messaging` or `$monica-infra-jobs` |

@@ -179,6 +179,7 @@
       "managed": true,
       "routes": [
         "monica-guide",
+        "monica-application",
         "monica-application-building-blocks",
         "monica-coding-standards",
         "monica-architecture",
