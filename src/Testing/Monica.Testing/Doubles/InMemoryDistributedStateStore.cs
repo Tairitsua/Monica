@@ -71,11 +71,11 @@ public sealed class InMemoryDistributedStateStore : IDistributedStateStore
     }
 
     /// <inheritdoc />
-    public async Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key, CancellationToken cancellationToken = default)
+    public Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key, CancellationToken cancellationToken = default)
     {
-        var value = await GetStateAsync<T>(key, cancellationToken);
-        var etag = _states.TryGetValue(key, out var state) ? state.ETag : string.Empty;
-        return (value, etag);
+        return Task.FromResult<(T?, string)>(_states.TryGetValue(key, out var state)
+            ? (JsonSerializer.Deserialize<T>(state.RawJson, _jsonOptions), state.ETag)
+            : (default, string.Empty));
     }
 
     /// <inheritdoc />
@@ -92,20 +92,9 @@ public sealed class InMemoryDistributedStateStore : IDistributedStateStore
         }
 
         var replacement = StoredState.Create(value, _jsonOptions);
-        _states[key] = replacement;
-        return Task.FromResult<(bool Success, string? NewETag)>((true, replacement.ETag));
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> TrySaveStateWithETagWithoutReadBackAsync<T>(
-        string key,
-        T value,
-        string expectedETag,
-        CancellationToken cancellationToken = default,
-        TimeSpan? ttl = null)
-    {
-        var (success, _) = await TrySaveStateWithETagAsync(key, value, expectedETag, cancellationToken, ttl);
-        return success;
+        return Task.FromResult<(bool, string?)>(_states.TryUpdate(key, replacement, current)
+            ? (true, replacement.ETag)
+            : (false, null));
     }
 
     /// <inheritdoc />
@@ -151,7 +140,7 @@ public sealed class InMemoryDistributedStateStore : IDistributedStateStore
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(_states.TryRemove(key, out _));
+        return Task.FromResult(_states.TryRemove(new KeyValuePair<string, StoredState>(key, current)));
     }
 
     /// <inheritdoc />

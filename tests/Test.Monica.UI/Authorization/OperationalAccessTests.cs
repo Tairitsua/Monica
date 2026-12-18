@@ -142,6 +142,7 @@ public sealed class OperationalAccessTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
+    [InlineData(true, true)]
     public async Task Logging_WhenRulesDiffer_ShouldAuthorizeDownloadsIndependentlyOfView(bool view, bool download)
     {
         using var factory = new LoggingUITestApplicationFactory(authorize: auth =>
@@ -153,13 +154,13 @@ public sealed class OperationalAccessTests
         using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(route => route.RoutePattern.RawText?.StartsWith("/logging-ui/") == true).ToArray();
-        Assert.Equal(2, routes.Length);
-        Assert.All(routes, route => Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>()));
-        Assert.DoesNotContain(routes, route => route.RoutePattern.RawText == "/logging-ui/files");
-        using var export = await client.GetAsync("/logging-ui/current/export", Token);
-        Assert.Equal(download ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, export.StatusCode);
-        using var file = await client.GetAsync("/logging-ui/files/missing.log", Token);
-        Assert.Equal(download ? HttpStatusCode.BadRequest : HttpStatusCode.Unauthorized, file.StatusCode);
+        var route = Assert.Single(routes);
+        Assert.Equal("/logging-ui/files/{*filePath}", route.RoutePattern.RawText);
+        Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>());
+        await File.WriteAllTextAsync(Path.Combine(factory.LogDirectory, "access.log"), "sensitive\n", Token);
+        using var file = await client.GetAsync("/logging-ui/files/access.log", Token);
+        Assert.Equal(download ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, file.StatusCode);
+        Assert.Equal(download, file.Content.Headers.ContentDisposition is not null);
     }
 
     [Fact]

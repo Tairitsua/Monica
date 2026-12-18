@@ -95,7 +95,7 @@ public sealed record ScreenLogSnapshot
 
     public required DateTimeOffset GeneratedAt { get; init; }
 
-    /// <summary>The file and observed content generation; absent only on standalone legacy buffers.</summary>
+    /// <summary>The reader assigns the file and observed generation when publishing a snapshot.</summary>
     public LogSourceIdentity? Source { get; init; }
 
     /// <summary>Whether the owning reader is following appended complete physical lines.</summary>

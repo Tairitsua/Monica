@@ -7,6 +7,6 @@ public static class LoggingPermissions
     public const string Group = "Logging";
     /// <summary>Inspect live logs and list log files.</summary>
     public const string View = "Logging.View";
-    /// <summary>Download raw log files or export the current buffer.</summary>
+    /// <summary>Download raw log files or export retained and visible lines from a reader.</summary>
     public const string Download = "Logging.Download";
 }

@@ -60,6 +60,7 @@ public partial class UILoggingMonitorPage
     private bool _busy;
     private volatile bool _disposed;
 
+    private int DisplayLimit => Math.Max(1, UIOptions.Value.MaxDisplayLines);
     private bool IsRunning => _snapshot?.IsRunning == true;
     private LogSourceIdentity? Source => _initializing ? null : _snapshot?.Source;
     private string ReaderUrl => NavigationManager.ToAbsoluteUri(PAGE_URL.TrimStart('/') + Query).ToString();
@@ -76,8 +77,7 @@ public partial class UILoggingMonitorPage
                 var filter = _snapshot.Filter;
                 var matching = _snapshot.RetainedLines.Where(line => line.AbsoluteLineNumber >= range.From && line.AbsoluteLineNumber <= range.To
                     && (!filter.Severity.HasValue || filter.Severity == line.Severity) && (!filter.HasKeyword || !filter.OnlyCapture || line.IsMatch));
-                var cap = Math.Max(1, LoggingService.UIOption.MaxDisplayLines);
-                matching = _snapshot.ShowsEarlierWindow ? matching.Take(cap) : matching.TakeLast(cap);
+                matching = _snapshot.ShowsEarlierWindow ? matching.Take(DisplayLimit) : matching.TakeLast(DisplayLimit);
                 _spanLines = matching.Select((line, index) => filter.HasKeyword && filter.OnlyCapture
                     ? line.WithPosition(line.AbsoluteLineNumber, line.BufferIndex, index + 1) : line).ToArray();
                 _projection = (_snapshot, _range);
@@ -94,14 +94,14 @@ public partial class UILoggingMonitorPage
     private LogSourceIdentity? ViewSource => _context?.Source ?? Source;
     private DateTimeOffset? ViewReadAt => _context?.ReadAt ?? _snapshot?.GeneratedAt;
     private long ViewVersion => _context is not null ? _contextVersion : _snapshot?.Version ?? 0;
-    private IEnumerable<int> LineCounts => LoggingService.UIOption.PresetLineCounts.Append(_lineLimit).Where(n => n > 0).Distinct().Order();
+    private IEnumerable<int> LineCounts => UIOptions.Value.PresetLineCounts.Append(_lineLimit).Where(n => n > 0).Distinct().Order();
 
     protected override void OnInitialized()
     {
         _session = Workspace.GetReader();
         _subscription = _session.Subscribe();
-        _lineLimit = Math.Max(1, LoggingService.UIOption.DefaultFetchLines);
-        _onlyMatches = LoggingService.UIOption.DefaultOnlyCapture;
+        _lineLimit = Math.Max(1, UIOptions.Value.DefaultFetchLines);
+        _onlyMatches = UIOptions.Value.DefaultOnlyCapture;
         if (Workspace.ReaderViewState is { } state)
         {
             _keyword = state.Keyword;
@@ -132,7 +132,7 @@ public partial class UILoggingMonitorPage
         var restore = first && Workspace.ReaderViewState is not null && Keyword is null && SeverityQuery is null && Only is null && Span is null && Context is null && Line is null;
         var keyword = restore ? _keyword : Keyword;
         var severity = restore ? _severity : Enum.TryParse<LogSeverity>(SeverityQuery, true, out var level) && Enum.IsDefined(level) ? level : (LogSeverity?)null;
-        var only = restore ? _onlyMatches : Only is null ? LoggingService.UIOption.DefaultOnlyCapture : Only != "0";
+        var only = restore ? _onlyMatches : Only is null ? UIOptions.Value.DefaultOnlyCapture : Only != "0";
         var context = Context;
         var generation = Generation;
         var span = Span?.Split('-', 2);
@@ -173,7 +173,7 @@ public partial class UILoggingMonitorPage
             }
             if (_snapshot is null || _disposed) return;
             if (_snapshot.Filter.Keyword != keyword || _snapshot.Filter.Severity != severity || _snapshot.Filter.OnlyCapture != only)
-                Adopt(await _session!.UpdateFilterAsync(keyword, only, severity));
+                Adopt(await _session!.UpdateFilterAsync(keyword, only, severity, _retirement.Token));
             _keyword = keyword;
             _severity = severity;
             _onlyMatches = only;
@@ -259,7 +259,7 @@ public partial class UILoggingMonitorPage
 
     private Task ToggleFollowingAsync() => RunCommandAsync(async () =>
     {
-        var result = IsRunning ? await _session!.PauseAsync() : await _session!.StartAsync(_retirement.Token);
+        var result = IsRunning ? await _session!.PauseAsync(_retirement.Token) : await _session!.StartAsync(_retirement.Token);
         var error = result;
         if (result.IsFailure()) _error = error.Message;
         if (!_disposed) _snapshot = _session!.GetSnapshot();
@@ -284,7 +284,7 @@ public partial class UILoggingMonitorPage
     private void ApplyFilter() => Navigate(new Dictionary<string, object?>
     {
         ["q"] = string.IsNullOrWhiteSpace(_keyword) ? null : _keyword, ["severity"] = _severity?.ToString(),
-        ["only"] = _onlyMatches == LoggingService.UIOption.DefaultOnlyCapture ? null : _onlyMatches ? "1" : "0",
+        ["only"] = _onlyMatches == UIOptions.Value.DefaultOnlyCapture ? null : _onlyMatches ? "1" : "0",
         ["context"] = null, ["generation"] = null
     }, replace:true);
 
@@ -344,7 +344,7 @@ public partial class UILoggingMonitorPage
         else if (_context is null && _snapshot?.RetainedLines.Any(l => l.AbsoluteLineNumber == number) == true)
         {
             _jumpAfterRender = number;
-            var to = number + Math.Max(1, LoggingService.UIOption.MaxDisplayLines) - 1;
+            var to = number + DisplayLimit - 1;
             Navigate(new Dictionary<string, object?> { ["span"] = $"{number}-{Math.Min(to, _snapshot.TotalFileLineCount)}",
                 ["severity"] = null, ["only"] = "0" });
         }
@@ -424,17 +424,16 @@ public partial class UILoggingMonitorPage
 
     private Task ExportRetainedAsync() => RunCommandAsync(async () =>
     {
-        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download)).IsAllowed) return;
-        var result = await _session!.ExportBufferAsync();
-        var error = result.WithoutData();
-        var export = result.Data;
-        if (result.IsFailure()) _error = error.Message;
-        else await _transfer!.ExportAsync(export);
+        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download, ct: _retirement.Token)).IsAllowed || _disposed) return;
+        var result = await _session!.ExportBufferAsync(_retirement.Token);
+        if (_disposed) return;
+        if (result.IsFailure()) _error = result.Message;
+        else await _transfer!.ExportAsync(result.Data);
     });
 
     private Task ExportVisibleAsync() => RunCommandAsync(async () =>
     {
-        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download)).IsAllowed || _snapshot is null) return;
+        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download, ct: _retirement.Token)).IsAllowed || _disposed || _snapshot is null) return;
         await _transfer!.ExportAsync(LogReadingSession.ExportSnapshot(_snapshot with
             { Lines = ViewLines, Source = ViewSource, GeneratedAt = ViewReadAt ?? _snapshot.GeneratedAt }));
     });

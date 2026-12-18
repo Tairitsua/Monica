@@ -41,7 +41,7 @@ monica.AddLogging().AddHttpLogging(options =>
 
 Register `monica.AddLoggingUI()` from `Monica.Logging.UI` to enable the Console reader with or without `AddUIShell()` (`$monica-infra-ui`, `references/shell-and-access.md`). The local reader at `/logging-monitor` follows the latest matching period and numeric sequence, such as `app20261216_001.log`. Rotation resets the window and generation. Selecting a file under `/logging-monitor/files` pins it across polls. Opening line evidence preserves the reader’s file selection. To resume automatic selection, choose **Use latest file**, reopen the reader without `?file=` or call `LogReadingSession.SwitchToFileAsync(null, initialLines)`. Switching the file starts the new reader paused. Use **Follow** to start polling.
 
-Both monitor pages and the in-process file catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. Both download routes belong to the UI. Treat both permissions as sensitive because log records can contain application data.
+The monitor and file catalog require `Logging.View`. Both pages borrow one reader per Blazor circuit. Moving between them preserves the selection, filters and following state. Leaving the workspace or ending the circuit retires the reader. Grant `Logging.Download` separately for file downloads and reader exports. Both permissions expose potentially sensitive application data.
 
 | UI option | Default | Effect |
 | --- | --- | --- |
@@ -53,4 +53,6 @@ Both monitor pages and the in-process file catalog require `Logging.View`. Grant
 
 Only LF-terminated UTF-8 lines appear. Stack continuations have Unknown severity. Keyword searches cover the full line, ignoring case. For empty views check the selected path, file sink, incomplete lines, filters and read errors. `ReadContextAsync` checks generation and target text against immutable snapshots.
 
-`GET /logging-ui/files/{*filePath}` streams original bytes subject to host authorization and rejects symlinks and traversal. `ExportBufferAsync()` and `ExportSnapshot(...)` normalize to UTF-8/LF. `GET /logging-ui/current/export` serves the separate host buffer.
+The only download route, `GET /logging-ui/files/{*filePath}`, streams original file bytes under the host’s UI port policy and rejects traversal and symbolic links. The monitor sends exports through its circuit. `LogReadingSession.ExportBufferAsync()` includes all retained lines regardless of filters. `LogReadingSession.ExportSnapshot(snapshot)` includes the frozen visible lines. Both use UTF-8 with LF terminators.
+
+For a custom in-process reader, inject `LogReadingSessionFactory` from `Monica.Logging.UI.UILogging.State` and use `await using var reader = factory.Create();`. Call `InitializeAsync(initialLines, cancellationToken)` for the latest file. For listing or raw file access, inject `LogFileQueryService` from `Monica.Logging.UI.UILogging.Support` and dispose streams returned by `OpenFileAsync`. Custom callers must authorize these operations.

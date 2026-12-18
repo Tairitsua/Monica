@@ -34,8 +34,8 @@ public sealed record JobEnqueueRequest
 
     /// <summary>
     /// Gets the earliest UTC time at which the execution may be claimed. When omitted, the store captures its
-    /// authoritative current time once while creating the execution. An explicitly supplied value is part of the
-    /// idempotency assertion for later retries.
+    /// authoritative current time once while creating the execution. On replay, omit this value or supply
+    /// the original instant, even if a retry, release or lease recovery has changed the next claim time.
     /// </summary>
     public DateTimeOffset? AvailableAtUtc { get; init; }
 
@@ -244,6 +244,39 @@ public sealed record JobAttemptCompletion
     /// Gets how long a failed attempt should wait before its next retry.
     /// </summary>
     public TimeSpan RetryDelay { get; init; }
+
+    internal static JobAttemptCompletion Release(JobLeaseKey leaseKey)
+    {
+        ArgumentNullException.ThrowIfNull(leaseKey);
+        return new JobAttemptCompletion
+        {
+            LeaseKey = leaseKey,
+            Outcome = JobAttemptOutcome.Abandoned,
+            Message = "Worker released the execution after user code exited"
+        };
+    }
+
+    internal JobExecutionTransition ResolveOutcome(
+        DateTimeOffset now,
+        int retryAttempt,
+        int retryCount,
+        bool cancellationRequested)
+    {
+        if (cancellationRequested)
+        {
+            return new(JobExecutionState.Cancelled, Message ?? "Execution cancelled by persisted request");
+        }
+
+        return Outcome switch
+        {
+            JobAttemptOutcome.Succeeded => new(JobExecutionState.Succeeded, Message ?? "Execution completed successfully"),
+            JobAttemptOutcome.Cancelled => new(JobExecutionState.Cancelled, Message ?? "Execution observed cancellation"),
+            JobAttemptOutcome.Abandoned => new(JobExecutionState.Queued, Message ?? "Execution released for another worker",
+                AvailableAtUtc: now),
+            JobAttemptOutcome.Failed => JobExecutionTransition.Failure(now, RetryDelay, retryAttempt, retryCount, Message),
+            _ => throw new ArgumentOutOfRangeException(nameof(Outcome), Outcome, "Unsupported outcome.")
+        };
+    }
 
     internal void Validate()
     {

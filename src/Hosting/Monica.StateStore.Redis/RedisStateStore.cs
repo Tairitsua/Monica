@@ -27,7 +27,7 @@ public class RedisStateStore(
     IConnectionMultiplexer connection,
     IOptions<ModuleRedisStateStoreOption> options,
     IJsonSerializerOptionsProvider serializerOptionsProvider,
-    ILogger<RedisStateStore> logger) : DistributedStateStoreBase, IStateStoreKeyTtlReader,
+    ILogger<RedisStateStore> logger) : IDistributedStateStore, IStateStoreKeyTtlReader,
     IStateStoreTargetMetadata, IStateStoreDiagnosticKeyReader
 {
     private readonly IConnectionMultiplexer _connection = connection;
@@ -99,7 +99,8 @@ public class RedisStateStore(
             : redisKey;
     }
 
-    public override async Task<List<string>> ScanKeysAsync(string pattern, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task<List<string>> ScanKeysAsync(string pattern, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -153,7 +154,8 @@ public class RedisStateStore(
             .Replace("]", "\\]", StringComparison.Ordinal);
     }
 
-    public override async Task<Dictionary<string, string>> GetRawBulkStateAsync(
+    /// <inheritdoc />
+    public async Task<Dictionary<string, string>> GetRawBulkStateAsync(
         IReadOnlyList<string> keys,
         bool removeEmptyValue = true,
         CancellationToken cancellationToken = default)
@@ -202,10 +204,11 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<Dictionary<string, T?>> GetBulkStateAsync<T>(
+    /// <inheritdoc />
+    public async Task<Dictionary<string, T?>> GetBulkStateAsync<T>(
         IReadOnlyList<string> keys,
         bool removeEmptyValue = true,
-        CancellationToken cancellationToken = default) where T : default
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -252,7 +255,7 @@ public class RedisStateStore(
     }
 
     /// <inheritdoc />
-    public override async Task<bool> ExistAsync(string key, CancellationToken cancellationToken = default)
+    public async Task<bool> ExistAsync(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -271,7 +274,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<T?> GetStateAsync<T>(string key, CancellationToken cancellationToken = default) where T : default
+    /// <inheritdoc />
+    public async Task<T?> GetStateAsync<T>(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -295,7 +299,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<string?> GetRawStateAsync(string key, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task<string?> GetRawStateAsync(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -319,6 +324,7 @@ public class RedisStateStore(
         }
     }
 
+    /// <inheritdoc />
     public async Task<StateStoreKeyTtlSnapshot> GetKeyTtlAsync(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -351,7 +357,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
+    /// <inheritdoc />
+    public async Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -382,7 +389,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -402,7 +410,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task DeleteBulkStateAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task DeleteBulkStateAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (keys.Count == 0) return;
@@ -426,7 +435,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key, CancellationToken cancellationToken = default) where T : default
+    /// <inheritdoc />
+    public async Task<(T? Value, string ETag)> GetStateAndETagAsync<T>(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -458,7 +468,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<(bool Success, string? NewETag)> TrySaveStateWithETagAsync<T>(
+    /// <inheritdoc />
+    public async Task<(bool Success, string? NewETag)> TrySaveStateWithETagAsync<T>(
         string key,
         T value,
         string expectedETag,
@@ -504,7 +515,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<bool> TrySaveStateIfNotExistsAsync<T>(
+    /// <inheritdoc />
+    public async Task<bool> TrySaveStateIfNotExistsAsync<T>(
         string key,
         T value,
         CancellationToken cancellationToken = default,
@@ -570,7 +582,8 @@ public class RedisStateStore(
         return ticks / TimeSpan.TicksPerMillisecond + (ticks % TimeSpan.TicksPerMillisecond == 0 ? 0 : 1);
     }
 
-    public override async Task SaveBulkStateAsync<T>(
+    /// <inheritdoc />
+    public async Task SaveBulkStateAsync<T>(
         IReadOnlyList<(string Key, T Value)> items,
         CancellationToken cancellationToken = default,
         TimeSpan? ttl = null)
@@ -623,7 +636,8 @@ public class RedisStateStore(
         }
     }
 
-    public override async Task<bool> TryDeleteStateWithETagAsync(
+    /// <inheritdoc />
+    public async Task<bool> TryDeleteStateWithETagAsync(
         string key,
         string expectedETag,
         CancellationToken cancellationToken = default)

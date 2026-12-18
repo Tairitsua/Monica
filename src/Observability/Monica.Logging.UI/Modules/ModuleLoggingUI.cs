@@ -10,7 +10,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
-using Monica.Logging.UI.UILogging.Models;
 using Monica.Logging.UI.Pages;
 using Monica.Core.Results;
 using Monica.Logging.UI.UILogging.State;
@@ -27,7 +26,8 @@ public static class ModuleLoggingUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configure LoggingUI module
+        /// Adds the Console log monitor, file catalog and raw file download endpoint to a web host.
+        /// Grant Logging.View for both pages and Logging.Download for file downloads and reader exports.
         /// </summary>
         public ModuleRegistration<ModuleLoggingUI, ModuleLoggingUIOption> AddLoggingUI(
             Action<ModuleLoggingUIOption>? action = null)
@@ -82,34 +82,22 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
     public override void ConfigureServices(ModuleContext<ModuleLoggingUIOption> context)
     {
         var services = context.Services;
-        services.AddSingleton<ScreenLogBuffer>();
-        services.AddSingleton<LogTailService>();
         services.AddSingleton<LogFileQueryService>();
-        services.AddSingleton<LoggingService>();
+        services.AddSingleton<LogReadingSessionFactory>();
         services.AddScoped<LoggingWorkspaceSession>();
     }
 
     public override void ConfigureEndpoints(WebModuleContext<ModuleLoggingUIOption> context)
     {
-        var downloads = context.RequireWebApplication()
-            .MapGroup("/logging-ui")
-            .WithMonicaEndpoint(MonicaEndpointKind.Ui)
-            .WithMetadata(new OperationalAccessContract())
-            .ExcludeFromDescription();
-
-        downloads.MapGet("/files/{*filePath}",
-            async ([FromRoute] string filePath,
-                  [FromServices] LoggingService loggingService,
-                  HttpContext httpContext) =>
+        context.RequireWebApplication().MapGet("/logging-ui/files/{*filePath}",
+            async ([FromRoute] string filePath, [FromServices] LogFileQueryService files, HttpContext httpContext) =>
             {
-                var result = await loggingService.OpenFileAsync(filePath, httpContext.RequestAborted);
-                var error = result.WithoutData();
-                var stream = result.Data;
+                var result = await files.OpenFileAsync(filePath, httpContext.RequestAborted);
                 if (result.IsFailure())
                 {
-                    return error.GetResponse();
+                    return Result.FromFailure(result).GetResponse();
                 }
-                if (stream is null)
+                if (result.Data is not { } stream)
                 {
                     return Result.Failure("The log file could not be opened.", ResultStatus.InternalError).GetResponse();
                 }
@@ -125,39 +113,24 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     "text/plain",
                     downloadName);
             })
+            .WithMonicaEndpoint(MonicaEndpointKind.Ui)
+            .WithMetadata(new OperationalAccessContract())
+            .ExcludeFromDescription()
             .RequirePermission(LoggingPermissions.Download)
             .WithName("下载日志文件")
             .WithSummary("下载日志文件")
             .WithDescription("下载指定的日志文件");
-
-        downloads.MapGet("/current/export",
-            async ([FromServices] LoggingService loggingService, HttpContext httpContext) =>
-            {
-                var result = await loggingService.ExportBufferAsync(httpContext.RequestAborted);
-                var error = result.WithoutData();
-                var export = result.Data;
-                if (result.IsFailure())
-                {
-                    return error.GetResponse();
-                }
-
-                return Results.File(export.Content, export.ContentType, export.FileName);
-            })
-            .RequirePermission(LoggingPermissions.Download)
-            .WithName("导出当前日志")
-            .WithSummary("导出当前日志")
-            .WithDescription("导出当前缓冲区中的日志");
     }
 }
 
 /// <summary>
-/// Configures the logging page. File downloads and buffer exports are UI endpoints
-/// subject to the host's Monica endpoint port policy and download permission.
+/// Configures the log monitor and catalog. The host's UI endpoint port policy applies to raw file downloads.
+/// Retained and visible exports are produced inside the requesting circuit.
 /// </summary>
 public class ModuleLoggingUIOption : ModuleOptions<ModuleLoggingUI>
 {
     /// <summary>
-    /// Number of complete physical lines read initially; default 500 and clamped to the effective display limit.
+    /// Number of complete physical lines read initially, default 500 and clamped to the effective display limit.
     /// </summary>
     public int DefaultFetchLines { get; set; } = 500;
 

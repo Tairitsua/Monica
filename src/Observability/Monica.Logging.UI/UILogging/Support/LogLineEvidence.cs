@@ -9,7 +9,7 @@ public sealed record LogLineEvidence
     /// <summary>The immutable line captured at invocation, including original text and source/view positions.</summary>
     public required LogLineViewModel Line { get; init; }
 
-    /// <summary>The observed source belonging to the line; absent on standalone legacy buffers.</summary>
+    /// <summary>The observed source of the line, when supplied by the viewer.</summary>
     public LogSourceIdentity? Source { get; init; }
 
     /// <summary>The successful view read time supplied by the reader, rather than a parsed log timestamp.</summary>

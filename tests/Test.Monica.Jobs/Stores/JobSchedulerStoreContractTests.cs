@@ -1,4 +1,8 @@
+using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Monica.JobScheduler.Exceptions;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Operations;
@@ -174,6 +178,124 @@ public sealed class JobSchedulerStoreContractTests
             jobArgs: "{\"v\":2}",
             instanceId: "stable-id");
         await conflicting.Should().ThrowAsync<InvalidOperationException>();
+
+        Func<Task> otherOwner = () => fixture.EnqueueTriggeredAsync(
+            StoreFixture.OWNER_B, "jobs.beta", first.JobArgs, first.InstanceId);
+        Func<Task> otherJob = () => fixture.EnqueueTriggeredAsync(
+            StoreFixture.OWNER_A, "jobs.Beta", first.JobArgs, first.InstanceId);
+        await otherOwner.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+        await otherJob.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+    }
+
+    [Fact]
+    public async Task Enqueue_WhenStoredTemplateLacksInitialTime_ShouldRejectAnExplicitTimeEvenBeforeRescheduling()
+    {
+        await using var fixture = await StoreFixture.CreateAsync(true, NOW, new TemplateOnlySnapshot());
+        await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("jobs.beta"));
+        var original = await EnqueueAsync(NOW);
+
+        (await EnqueueAsync(null)).Should().Be(original);
+        Func<Task> unprovable = () => EnqueueAsync(original.AvailableAtUtc);
+        await unprovable.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+
+        Task<JobExecutionInstance> EnqueueAsync(DateTimeOffset? time) =>
+            fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.beta", instanceId: "stored", availableAtUtc: time);
+    }
+
+    // A template-only snapshot represents a persisted execution with no immutable admission time.
+    private sealed class TemplateOnlySnapshot : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            foreach (var entry in eventData.Context!.ChangeTracker.Entries()
+                         .Where(e => e.State == EntityState.Added && e.Metadata.GetTableName() == "JobExecutions"))
+            {
+                var json = entry.Property("TemplateJson");
+                var template = JsonSerializer.Deserialize<JobExecutionTemplate>((string)json.CurrentValue!, JsonSerializerOptions.Web);
+                json.CurrentValue = JsonSerializer.Serialize(template, JsonSerializerOptions.Web);
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Enqueue_WhenClaimTimeChanges_ShouldMatchOnlyTheOriginalAvailability(
+        bool useEfCore, bool specifyInitialTime)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
+        var declaration = StoreFixture.TriggeredDeclaration("jobs.beta") with { RetryCount = 1 };
+        await fixture.SyncAsync(StoreFixture.OWNER_A, declaration);
+        var definition = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.beta", token);
+        var original = await EnqueueAsync(specifyInitialTime ? NOW.AddTicks(17) : null);
+        original.Template.Should().Be(definition!.CreateExecutionTemplate());
+        JsonSerializer.Serialize(original.Template, JsonSerializerOptions.Web).Should().NotContain("initialAvailableAtUtc");
+
+        // Replaying an accepted ID must never recapture a later policy.
+        await fixture.SyncAsync(StoreFixture.OWNER_A, declaration with { RetryCount = 0 });
+        fixture.Time.Advance(TimeSpan.FromSeconds(1));
+        var lease = await ClaimAsync();
+        var retry = await fixture.Store.CompleteAttemptAsync(new JobAttemptCompletion
+        {
+            LeaseKey = lease.LeaseKey,
+            Outcome = JobAttemptOutcome.Failed,
+            RetryDelay = TimeSpan.FromSeconds(5)
+        }, token);
+        retry.Execution!.AvailableAtUtc.Should().Be(NOW.AddSeconds(6));
+        await AssertReplayAsync(retry.Execution);
+
+        fixture.Time.Advance(TimeSpan.FromSeconds(5));
+        lease = await ClaimAsync();
+        fixture.Time.Advance(TimeSpan.FromSeconds(1));
+        var release = await fixture.Store.ReleaseLeaseAsync(lease.LeaseKey, token);
+        release.Execution!.AvailableAtUtc.Should().Be(NOW.AddSeconds(7));
+        release.Execution.RetryAttempt.Should().Be(1);
+        await AssertReplayAsync(release.Execution);
+
+        lease = await ClaimAsync();
+        fixture.Time.Advance(TimeSpan.FromSeconds(30));
+        var recovery = (await fixture.Store.RecoverExpiredLeasesAsync(
+            new ExpiredLeaseRecoveryRequest { SchedulerScopeKey = fixture.Scope }, token)).Single();
+        recovery.AvailableAtUtc.Should().Be(NOW.AddSeconds(37));
+        recovery.LeaseLossCount.Should().Be(1);
+        recovery.RetryAttempt.Should().Be(1);
+        await AssertReplayAsync(recovery);
+        (await fixture.Store.ReleaseLeaseAsync(lease.LeaseKey, token)).Status.Should().Be(JobAttemptCompletionStatus.Lost);
+
+        lease = await ClaimAsync();
+        var done = await fixture.Store.CompleteAttemptAsync(new JobAttemptCompletion
+        {
+            LeaseKey = lease.LeaseKey,
+            Outcome = JobAttemptOutcome.Succeeded
+        }, token);
+        await fixture.SyncAsync(StoreFixture.OWNER_A);
+        await AssertReplayAsync(done.Execution!);
+        var detail = await fixture.Store.GetExecutionAsync(fixture.Scope, original.InstanceId, token);
+        detail!.History.Should().HaveCount(9); // Admission and four pairs of claim and completion.
+        detail.Template.Should().Be(original.Template);
+
+        Task<JobExecutionInstance> EnqueueAsync(DateTimeOffset? availableAtUtc) =>
+            fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.beta", instanceId: "stable-id",
+                availableAtUtc: availableAtUtc);
+
+        async Task<JobExecutionLease> ClaimAsync() =>
+            (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker", ["jobs.beta"])).Single();
+
+        async Task AssertReplayAsync(JobExecutionInstance current)
+        {
+            current.AvailableAtUtc.Should().NotBe(original.AvailableAtUtc);
+            var sameInstant = original.AvailableAtUtc.ToOffset(TimeSpan.FromHours(8));
+            (await EnqueueAsync(sameInstant)).Should().Be(current);
+            (await EnqueueAsync(null)).Should().Be(current);
+            Func<Task> changed = () => EnqueueAsync(current.AvailableAtUtc);
+            await changed.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+        }
     }
 
     [Theory]
@@ -184,7 +306,6 @@ public sealed class JobSchedulerStoreContractTests
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha"));
         var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-        var nextBefore = cursor.NextOccurrenceUtc;
 
         var paused = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", TestContext.Current.CancellationToken);
         await fixture.UpdatePolicyAsync(
@@ -198,6 +319,14 @@ public sealed class JobSchedulerStoreContractTests
         execution.State.Should().Be(JobExecutionState.Queued);
         execution.Origin.Should().Be(JobExecutionOrigin.RecurringRunNow);
         execution.RecurringOccurrenceUtc.Should().BeNull();
+
+        fixture.Time.Advance(TimeSpan.FromSeconds(5));
+        var replay = await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, "jobs.alpha", execution.InstanceId);
+        replay.Should().Be(execution);
+        var unchanged = await fixture.Store.SynchronizeRecurringScheduleAsync(
+            new RecurringScheduleSynchronization { CursorKey = cursor.Key }, TestContext.Current.CancellationToken);
+        unchanged.Status.Should().Be(RecurringScheduleSynchronizationStatus.Unchanged);
+        unchanged.Cursor!.Template.Should().Be(execution.Template);
 
         var operational = await fixture.Store.GetOperationalSummaryAsync(
             fixture.Scope,
@@ -305,6 +434,12 @@ public sealed class JobSchedulerStoreContractTests
         }, TestContext.Current.CancellationToken);
         exhausted.Execution!.State.Should().Be(JobExecutionState.Failed);
         exhausted.Execution.CompletedAtUtc.Should().NotBeNull();
+        exhausted.Execution.RetryAttempt.Should().Be(2);
+        var detail = await fixture.Store.GetExecutionAsync(fixture.Scope, "retry-exec", TestContext.Current.CancellationToken);
+        var failures = detail!.History.Where(entry => entry.PreviousState == JobExecutionState.Running).ToArray();
+        failures.Select(entry => entry.LogLevel).Should().Equal(LogLevel.Warning, LogLevel.Error);
+        failures.Select(entry => entry.NewState).Should().Equal(JobExecutionState.Queued, JobExecutionState.Failed);
+        failures.Should().OnlyContain(entry => entry.WorkerInstanceId == "worker-a");
 
         // A stale lease completion is fenced.
         var stale = await fixture.Store.CompleteAttemptAsync(new JobAttemptCompletion
@@ -331,8 +466,13 @@ public sealed class JobSchedulerStoreContractTests
             .Should().Be(JobExecutionState.Cancelled);
 
         var lease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker-a", ["jobs.beta"])).Single();
-        var running = await fixture.Store.RequestCancellationAsync(fixture.Scope, "running-exec", cancellationToken: TestContext.Current.CancellationToken);
+        var running = await fixture.Store.RequestCancellationAsync(fixture.Scope, "running-exec", "operator request",
+            TestContext.Current.CancellationToken);
         running.Status.Should().Be(JobCancellationStatus.CancellationRequested);
+        fixture.Time.Advance(TimeSpan.FromSeconds(1));
+        var repeated = await fixture.Store.RequestCancellationAsync(fixture.Scope, "running-exec", "second request",
+            TestContext.Current.CancellationToken);
+        repeated.Execution!.CancellationRequestedAtUtc.Should().Be(NOW);
         var renewal = await fixture.Store.RenewLeaseAsync(lease.LeaseKey, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         renewal.Status.Should().Be(JobLeaseRenewalStatus.CancellationRequested);
 
@@ -343,6 +483,34 @@ public sealed class JobSchedulerStoreContractTests
             Outcome = JobAttemptOutcome.Succeeded
         }, TestContext.Current.CancellationToken);
         completion.Execution!.State.Should().Be(JobExecutionState.Cancelled);
+        var detail = await fixture.Store.GetExecutionAsync(fixture.Scope, "running-exec", TestContext.Current.CancellationToken);
+        detail!.History.Single(entry => entry.Kind == JobExecutionHistoryKind.Cancellation).Message.Should().Be("operator request");
+        detail.History.Last().Message.Should().Be("Execution cancelled by persisted request");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancellation_WhenRequestedAtLeaseExpiry_ShouldCancelImmediatelyAndReleaseCapacity(bool useEfCore)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
+        await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("jobs.beta"));
+        await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.beta", instanceId: "expired");
+        var lease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker-a", ["jobs.beta"])).Single();
+        await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.beta", instanceId: "waiting");
+
+        fixture.Time.Advance(TimeSpan.FromSeconds(30));
+        (await fixture.Store.ReleaseLeaseAsync(lease.LeaseKey, token)).Status.Should().Be(JobAttemptCompletionStatus.Lost);
+        var cancelled = await fixture.Store.RequestCancellationAsync(fixture.Scope, "expired", "stop", token);
+        cancelled.Status.Should().Be(JobCancellationStatus.Cancelled);
+        cancelled.Execution!.CompletedAtUtc.Should().Be(fixture.Time.GetUtcNow());
+        cancelled.Execution.LeaseExpiresAtUtc.Should().BeNull();
+        cancelled.Execution.RunningWorkerInstanceId.Should().BeNull();
+        (await fixture.Store.RequestCancellationAsync(fixture.Scope, "expired", "again", token))
+            .Status.Should().Be(JobCancellationStatus.AlreadyTerminal);
+        var next = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker-b", ["jobs.beta"])).Single();
+        next.Execution.InstanceId.Should().Be("waiting");
     }
 
     [Theory]
@@ -374,6 +542,8 @@ public sealed class JobSchedulerStoreContractTests
 
         var cancelledExecution = (await fixture.Store.GetExecutionAsync(fixture.Scope, "cancel-exec", TestContext.Current.CancellationToken))!;
         cancelledExecution.State.Should().Be(JobExecutionState.Cancelled);
+        cancelledExecution.LeaseLossCount.Should().Be(0);
+        cancelledExecution.RetryAttempt.Should().Be(0);
 
         // The recovered capacity is claimable again, and the expired lease is fenced.
         (await fixture.Store.RenewLeaseAsync(recoverLease.LeaseKey, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status
@@ -601,9 +771,26 @@ public sealed class JobSchedulerStoreContractTests
         var stale = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(materialization, TestContext.Current.CancellationToken);
         stale.Status.Should().Be(RecurringMaterializationStatus.StaleCursor);
 
-        // The materialized occurrence is claimable and idempotent by instance identity.
+        Func<Task> otherOrigin = () => fixture.RunRecurringNowAsync(
+            StoreFixture.OWNER_A, "jobs.alpha", materialization.InstanceId);
+        await otherOrigin.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+
         var lease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker-a", ["jobs.alpha"])).Single();
         lease.Execution.InstanceId.Should().Be("alpha-occurrence-1");
+        await fixture.Store.CompleteAttemptAsync(new JobAttemptCompletion
+        {
+            LeaseKey = lease.LeaseKey,
+            Outcome = JobAttemptOutcome.Succeeded
+        }, TestContext.Current.CancellationToken);
+
+        fixture.Time.Advance(TimeSpan.FromHours(1));
+        Func<Task> otherOccurrence = () => fixture.Store.TryMaterializeRecurringOccurrenceAsync(materialization with
+        {
+            ExpectedVersion = result.Cursor!.Version,
+            ExpectedOccurrenceUtc = occurrence.AddHours(1)
+        }, TestContext.Current.CancellationToken);
+        await otherOccurrence.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
+        (await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha")).Should().Be(result.Cursor);
     }
 
     [Theory]

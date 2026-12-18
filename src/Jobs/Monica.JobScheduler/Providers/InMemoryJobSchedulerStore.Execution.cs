@@ -18,27 +18,12 @@ public sealed partial class InMemoryJobSchedulerStore
         JobEnqueueRequest request,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        request.Validate();
+        var admission = JobExecutionAdmission.Triggered(request);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            var executionKey = new ExecutionKey(request.SchedulerScopeKey, request.InstanceId);
-            if (_executionInstances.TryGetValue(executionKey, out var existing))
-            {
-                return Task.FromResult(ResolveIdempotentEnqueueUnsafe(
-                    request,
-                    existing,
-                    JobExecutionOrigin.Triggered));
-            }
-
-            var template = ResolveTriggeredExecutionTemplateUnsafe(request);
-            return Task.FromResult(EnqueueCapturedUnsafe(
-                request,
-                template,
-                UtcNow,
-                JobExecutionOrigin.Triggered));
+            return Task.FromResult(EnqueueUnsafe(admission));
         }
     }
 
@@ -47,28 +32,12 @@ public sealed partial class InMemoryJobSchedulerStore
         JobRecurringRunNowCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        command.Validate();
+        var admission = JobExecutionAdmission.RunNow(command);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var request = JobExecutionAdmission.CreateRecurringRunNowRequest(command);
         lock (_gate)
         {
-            var executionKey = new ExecutionKey(command.SchedulerScopeKey, command.InstanceId);
-            if (_executionInstances.TryGetValue(executionKey, out var existing))
-            {
-                return Task.FromResult(ResolveIdempotentEnqueueUnsafe(
-                    request,
-                    existing,
-                    JobExecutionOrigin.RecurringRunNow));
-            }
-
-            var template = ResolveRecurringExecutionTemplateUnsafe(command);
-            return Task.FromResult(EnqueueCapturedUnsafe(
-                request,
-                template,
-                UtcNow,
-                JobExecutionOrigin.RecurringRunNow));
+            return Task.FromResult(EnqueueUnsafe(admission));
         }
     }
 
@@ -512,24 +481,8 @@ public sealed partial class InMemoryJobSchedulerStore
     /// <inheritdoc />
     public Task<JobAttemptCompletionResult> ReleaseLeaseAsync(
         JobLeaseKey leaseKey,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(leaseKey);
-        leaseKey.Validate();
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            return Task.FromResult(CompleteAttemptUnsafe(
-                new JobAttemptCompletion
-                {
-                    LeaseKey = leaseKey,
-                    Outcome = JobAttemptOutcome.Abandoned,
-                    Message = "Worker released the execution after user code exited"
-                },
-                UtcNow));
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        CompleteAttemptAsync(JobAttemptCompletion.Release(leaseKey), cancellationToken);
 
     /// <inheritdoc />
     public Task<JobCancellationResult> RequestCancellationAsync(
@@ -560,49 +513,30 @@ public sealed partial class InMemoryJobSchedulerStore
             }
 
             var now = UtcNow;
-            var message = string.IsNullOrWhiteSpace(reason) ? "Cancellation requested" : reason;
-            if (execution.State == JobExecutionState.Queued
-                || execution.LeaseExpiresAtUtc is null
-                || execution.LeaseExpiresAtUtc <= now)
+            var decision = JobExecutionTransition.RequestCancellation(
+                execution.State, execution.LeaseExpiresAtUtc, execution.CancellationRequestedAtUtc.HasValue, now, reason);
+            if (decision.Message is { } message)
             {
-                if (execution.State == JobExecutionState.Running)
+                execution.CancellationRequestedAtUtc = now;
+                if (decision.Status == JobCancellationStatus.Cancelled)
                 {
-                    ReleaseExecutionGateUnsafe(execution);
+                    ApplyTransitionUnsafe(execution, new(JobExecutionState.Cancelled, message), now);
                 }
-
-                var previousState = execution.State;
-                var workerInstanceId = execution.RunningWorkerInstanceId;
-                execution.State = JobExecutionState.Cancelled;
-                execution.CompletedAtUtc = now;
-                execution.CancellationRequestedAtUtc = now;
-                ClearExecutionLeaseUnsafe(execution);
-                AddHistory(execution, Transition(
-                    now,
-                    previousState,
-                    JobExecutionState.Cancelled,
-                    message,
-                    workerInstanceId));
-                return Task.FromResult(new JobCancellationResult
+                else
                 {
-                    Status = JobCancellationStatus.Cancelled,
-                    Execution = ToSummary(execution)
-                });
+                    AddHistory(execution, new JobExecutionHistoryEntry
+                    {
+                        TimestampUtc = now,
+                        Kind = JobExecutionHistoryKind.Cancellation,
+                        Message = message,
+                        WorkerInstanceId = execution.RunningWorkerInstanceId
+                    });
+                }
             }
 
-            if (!execution.CancellationRequestedAtUtc.HasValue)
-            {
-                execution.CancellationRequestedAtUtc = now;
-                AddHistory(execution, new JobExecutionHistoryEntry
-                {
-                    TimestampUtc = now,
-                    Kind = JobExecutionHistoryKind.Cancellation,
-                    Message = message,
-                    WorkerInstanceId = execution.RunningWorkerInstanceId
-                });
-            }
             return Task.FromResult(new JobCancellationResult
             {
-                Status = JobCancellationStatus.CancellationRequested,
+                Status = decision.Status,
                 Execution = ToSummary(execution)
             });
         }
@@ -669,57 +603,10 @@ public sealed partial class InMemoryJobSchedulerStore
             var recovered = new List<JobExecutionInstance>(expired.Length);
             foreach (var execution in expired)
             {
-                var workerInstanceId = execution.RunningWorkerInstanceId;
-                ReleaseExecutionGateUnsafe(execution);
-                if (execution.CancellationRequestedAtUtc.HasValue)
-                {
-                    execution.State = JobExecutionState.Cancelled;
-                    execution.CompletedAtUtc = now;
-                    AddHistory(execution, Transition(
-                        now,
-                        JobExecutionState.Running,
-                        JobExecutionState.Cancelled,
-                        "Expired lease recovered after cancellation was requested",
-                        workerInstanceId));
-                }
-                else
-                {
-                    execution.LeaseLossCount++;
-                    // The recovery shares the timeout and retry policy resolution with the EF Core store so both
-                    // providers fail over-budget attempts identically.
-                    var outcome = request.ResolveOutcome(
-                        now,
-                        execution.StartedAtUtc,
-                        execution.Template.MaxExecutionTimeout,
-                        execution.LeaseLossCount,
-                        execution.RetryAttempt,
-                        execution.Template.RetryCount);
-                    execution.State = outcome.NewState;
-                    if (outcome.ConsumesRetryAttempt)
-                    {
-                        execution.RetryAttempt++;
-                    }
-
-                    if (outcome.AvailableAtUtc is { } availableAtUtc)
-                    {
-                        execution.AvailableAtUtc = availableAtUtc;
-                    }
-
-                    if (outcome.NewState == JobExecutionState.Failed)
-                    {
-                        execution.CompletedAtUtc = now;
-                    }
-
-                    AddHistory(execution, Transition(
-                        now,
-                        JobExecutionState.Running,
-                        outcome.NewState,
-                        outcome.HistoryMessage,
-                        workerInstanceId,
-                        outcome.HistoryLogLevel));
-                }
-
-                ClearExecutionLeaseUnsafe(execution);
+                var transition = request.ResolveOutcome(
+                    now, execution.StartedAtUtc, execution.Template, execution.LeaseLossCount,
+                    execution.RetryAttempt, execution.CancellationRequestedAtUtc.HasValue);
+                ApplyTransitionUnsafe(execution, transition, now);
                 recovered.Add(ToSummary(execution));
             }
 
@@ -727,127 +614,54 @@ public sealed partial class InMemoryJobSchedulerStore
         }
     }
 
-    internal JobExecutionTemplate ResolveTriggeredExecutionTemplateUnsafe(JobEnqueueRequest request)
+    private JobExecutionInstance EnqueueUnsafe(
+        JobExecutionAdmission admission,
+        DateTimeOffset? materializedAtUtc = null)
     {
-        var definition = ResolvePresentDefinitionUnsafe(request.SchedulerScopeKey, request.OwnerKey, request.JobKey);
-        if (definition.IsDisabled)
-        {
-            throw new InvalidOperationException($"Job '{request.OwnerKey}/{request.JobKey}' is disabled.");
-        }
-
-        var template = definition.CreateExecutionTemplate();
-        if (template.JobType != JobType.Triggered)
-        {
-            throw new InvalidOperationException(
-                $"Job '{request.OwnerKey}/{request.JobKey}' is recurring and cannot be admitted through the triggered queue API.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.JobArgs))
-        {
-            throw new ArgumentException("Triggered job arguments cannot be empty.", nameof(request));
-        }
-
-        return template;
-    }
-
-    internal JobExecutionTemplate ResolveRecurringExecutionTemplateUnsafe(JobRecurringRunNowCommand command)
-    {
-        var definition = ResolvePresentDefinitionUnsafe(command.SchedulerScopeKey, command.OwnerKey, command.JobKey);
-        var template = definition.CreateExecutionTemplate();
-        if (template.JobType != JobType.Recurring)
-        {
-            throw new InvalidOperationException(
-                $"Job '{command.OwnerKey}/{command.JobKey}' is triggered and cannot be admitted through the recurring run-now API.");
-        }
-
-        return template;
-    }
-
-    internal JobExecutionInstance EnqueueCapturedUnsafe(
-        JobEnqueueRequest request,
-        JobExecutionTemplate template,
-        DateTimeOffset now,
-        JobExecutionOrigin origin,
-        DateTimeOffset? recurringOccurrenceUtc = null,
-        JobExecutionSkipReason? skipReason = null,
-        string? historyMessage = null)
-    {
-        JobExecutionAdmission.Validate(template, origin, recurringOccurrenceUtc, skipReason);
-        var normalizedAvailableAt = request.AvailableAtUtc is { } requestedAvailability
-            ? NormalizeUtc(requestedAvailability)
-            : now;
-        DateTimeOffset? normalizedOccurrence = recurringOccurrenceUtc is { } occurrence
-            ? NormalizeUtc(occurrence)
-            : null;
-        var key = new ExecutionKey(template.SchedulerScopeKey, request.InstanceId);
+        var request = admission.Request;
+        var key = new ExecutionKey(request.SchedulerScopeKey, request.InstanceId);
         if (_executionInstances.TryGetValue(key, out var existing))
         {
-            if (existing.Template != template
-                || !string.Equals(existing.JobArgs, request.JobArgs, StringComparison.Ordinal)
-                || existing.Origin != origin
-                || existing.RecurringOccurrenceUtc != normalizedOccurrence
-                || existing.SkipReason != skipReason
-                || (request.AvailableAtUtc is not null
-                    && existing.AvailableAtUtc != normalizedAvailableAt))
-            {
-                throw new InvalidOperationException(
-                    $"Execution identifier '{request.InstanceId}' was reused for a different enqueue request.");
-            }
-
-            return ToSummary(existing);
+            return admission.ResolveReplay(ToSummary(existing), existing.InitialAvailableAtUtc);
         }
 
+        var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(
+            ResolvePresentDefinitionUnsafe(request.SchedulerScopeKey, request.OwnerKey, request.JobKey));
+        var now = materializedAtUtc ?? UtcNow;
+        var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var execution = new StoredExecution
         {
             InstanceId = request.InstanceId,
             Template = template,
             JobArgs = request.JobArgs,
-            Origin = origin,
-            RecurringOccurrenceUtc = normalizedOccurrence,
-            SkipReason = skipReason,
-            AvailableAtUtc = normalizedAvailableAt,
-            State = skipReason is null ? JobExecutionState.Queued : JobExecutionState.Skipped,
+            Origin = admission.Origin,
+            RecurringOccurrenceUtc = admission.RecurringOccurrenceUtc,
+            SkipReason = admission.SkipReason,
+            InitialAvailableAtUtc = availableAtUtc,
+            AvailableAtUtc = availableAtUtc,
+            State = admission.InitialState,
             CreatedAtUtc = now,
-            CompletedAtUtc = skipReason is null ? null : now
+            CompletedAtUtc = admission.SkipReason is null ? null : now
         };
         AddHistory(execution, new JobExecutionHistoryEntry
         {
             TimestampUtc = now,
             Kind = JobExecutionHistoryKind.StateTransition,
             NewState = execution.State,
-            LogLevel = skipReason is null ? LogLevel.Information : LogLevel.Warning,
-            Message = historyMessage ?? request.EnqueueReason
+            LogLevel = admission.SkipReason is null ? LogLevel.Information : LogLevel.Warning,
+            Message = request.EnqueueReason
         });
         _executionInstances.Add(key, execution);
         return ToSummary(execution);
     }
 
-    internal int CountOutstandingExecutionsUnsafe(JobExecutionTemplate template) =>
-        _executionInstances.Values.Count(execution =>
+    private int CountOutstandingExecutionsUnsafe(JobExecutionTemplate template, int capacity) =>
+        _executionInstances.Values.Where(execution =>
             string.Equals(execution.Template.SchedulerScopeKey, template.SchedulerScopeKey, StringComparison.Ordinal)
             && string.Equals(execution.Template.OwnerKey, template.OwnerKey, StringComparison.Ordinal)
             && string.Equals(execution.Template.JobKey, template.JobKey, StringComparison.Ordinal)
-            && execution.State is JobExecutionState.Queued or JobExecutionState.Running);
-
-    private static JobExecutionInstance ResolveIdempotentEnqueueUnsafe(
-        JobEnqueueRequest request,
-        StoredExecution existing,
-        JobExecutionOrigin expectedOrigin)
-    {
-        var template = existing.Template;
-        var jobMatches = string.Equals(request.JobKey, template.JobKey, StringComparison.Ordinal)
-                         && string.Equals(request.OwnerKey, template.OwnerKey, StringComparison.Ordinal);
-        var payloadMatches = string.Equals(existing.JobArgs, request.JobArgs, StringComparison.Ordinal);
-        var availabilityMatches = request.AvailableAtUtc is not { } requestedAvailability
-                                  || existing.AvailableAtUtc == NormalizeUtc(requestedAvailability);
-        if (!jobMatches || !payloadMatches || !availabilityMatches || existing.Origin != expectedOrigin)
-        {
-            throw new InvalidOperationException(
-                $"Execution identifier '{request.InstanceId}' was reused for a different enqueue request.");
-        }
-
-        return ToSummary(existing);
-    }
+            && execution.State is JobExecutionState.Queued or JobExecutionState.Running)
+            .Take(capacity).Count();
 
     private JobAttemptCompletionResult CompleteAttemptUnsafe(
         JobAttemptCompletion completion,
@@ -858,88 +672,39 @@ public sealed partial class InMemoryJobSchedulerStore
             return new JobAttemptCompletionResult { Status = JobAttemptCompletionStatus.Lost };
         }
 
-        var workerInstanceId = execution.RunningWorkerInstanceId;
-        ReleaseExecutionGateUnsafe(execution);
-        var cancellationWins = execution.CancellationRequestedAtUtc.HasValue;
-        var outcome = cancellationWins ? JobAttemptOutcome.Cancelled : completion.Outcome;
-        var message = completion.Message;
-
-        switch (outcome)
-        {
-            case JobAttemptOutcome.Succeeded:
-                execution.State = JobExecutionState.Succeeded;
-                execution.CompletedAtUtc = now;
-                AddHistory(execution, Transition(
-                    now,
-                    JobExecutionState.Running,
-                    JobExecutionState.Succeeded,
-                    message ?? "Execution completed successfully",
-                    workerInstanceId));
-                break;
-
-            case JobAttemptOutcome.Cancelled:
-                execution.State = JobExecutionState.Cancelled;
-                execution.CompletedAtUtc = now;
-                AddHistory(execution, Transition(
-                    now,
-                    JobExecutionState.Running,
-                    JobExecutionState.Cancelled,
-                    message ?? (cancellationWins
-                        ? "Execution cancelled by persisted request"
-                        : "Execution observed cancellation"),
-                    workerInstanceId));
-                break;
-
-            case JobAttemptOutcome.Abandoned:
-                execution.State = JobExecutionState.Queued;
-                execution.AvailableAtUtc = now;
-                AddHistory(execution, Transition(
-                    now,
-                    JobExecutionState.Running,
-                    JobExecutionState.Queued,
-                    message ?? "Execution released for another worker",
-                    workerInstanceId));
-                break;
-
-            case JobAttemptOutcome.Failed:
-                execution.RetryAttempt++;
-                if (execution.RetryAttempt <= execution.Template.RetryCount)
-                {
-                    execution.State = JobExecutionState.Queued;
-                    execution.AvailableAtUtc = now.Add(completion.RetryDelay);
-                    AddHistory(execution, Transition(
-                        now,
-                        JobExecutionState.Running,
-                        JobExecutionState.Queued,
-                        message ?? $"Execution failed; retry {execution.RetryAttempt} queued",
-                        workerInstanceId,
-                        LogLevel.Warning));
-                }
-                else
-                {
-                    execution.State = JobExecutionState.Failed;
-                    execution.CompletedAtUtc = now;
-                    AddHistory(execution, Transition(
-                        now,
-                        JobExecutionState.Running,
-                        JobExecutionState.Failed,
-                        message ?? "Execution failed and exhausted its retries",
-                        workerInstanceId,
-                        LogLevel.Error));
-                }
-
-                break;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(completion), completion.Outcome, "Unsupported outcome.");
-        }
-
-        ClearExecutionLeaseUnsafe(execution);
+        var transition = completion.ResolveOutcome(
+            now, execution.RetryAttempt, execution.Template.RetryCount, execution.CancellationRequestedAtUtc.HasValue);
+        ApplyTransitionUnsafe(execution, transition, now);
         return new JobAttemptCompletionResult
         {
             Status = JobAttemptCompletionStatus.Applied,
             Execution = ToSummary(execution)
         };
+    }
+
+    private void ApplyTransitionUnsafe(StoredExecution execution, JobExecutionTransition transition, DateTimeOffset now)
+    {
+        var previous = execution.State;
+        if (previous == JobExecutionState.Running)
+        {
+            ReleaseExecutionGateUnsafe(execution);
+        }
+
+        execution.State = transition.NewState;
+        if (transition.CountsLeaseLoss) execution.LeaseLossCount++;
+        if (transition.ConsumesRetryAttempt) execution.RetryAttempt++;
+        if (transition.AvailableAtUtc is { } availableAtUtc)
+        {
+            execution.AvailableAtUtc = availableAtUtc;
+        }
+        else
+        {
+            execution.CompletedAtUtc = now;
+        }
+
+        AddHistory(execution, Transition(now, previous, execution.State, transition.HistoryMessage,
+            execution.RunningWorkerInstanceId, transition.HistoryLogLevel));
+        ClearExecutionLeaseUnsafe(execution);
     }
 
     private bool TryGetCurrentExecutionLeaseUnsafe(
@@ -978,7 +743,7 @@ public sealed partial class InMemoryJobSchedulerStore
         }
     }
 
-    internal int ResolveCurrentMaxConcurrencyUnsafe(JobExecutionTemplate template)
+    private int ResolveCurrentMaxConcurrencyUnsafe(JobExecutionTemplate template)
     {
         return _executionGates.TryGetValue(GetExecutionGateKey(template), out var gate)
             ? gate.MaxConcurrency
@@ -1141,6 +906,7 @@ public sealed partial class InMemoryJobSchedulerStore
         public JobExecutionOrigin Origin { get; init; }
         public DateTimeOffset? RecurringOccurrenceUtc { get; init; }
         public JobExecutionSkipReason? SkipReason { get; init; }
+        public required DateTimeOffset InitialAvailableAtUtc { get; init; }
         public DateTimeOffset AvailableAtUtc { get; set; }
         public JobExecutionState State { get; set; }
         public DateTimeOffset CreatedAtUtc { get; init; }

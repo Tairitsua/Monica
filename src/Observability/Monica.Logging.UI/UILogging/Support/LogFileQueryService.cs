@@ -7,7 +7,10 @@ using Monica.Modules;
 
 namespace Monica.Logging.UI.UILogging.Support;
 
-/// <summary>Shared stateless catalog, context and download access beneath the configured local log directory.</summary>
+/// <summary>
+/// Provides stateless file listing and download access beneath the configured inspection directory.
+/// The UI enforces permissions at the page and download boundaries. Custom callers must authorize access.
+/// </summary>
 public sealed class LogFileQueryService(
     IOptions<ModuleLoggingOption> loggingOptions,
     IOptions<ModuleLoggingUIOption> uiOptions,
@@ -17,6 +20,7 @@ public sealed class LogFileQueryService(
         ? Path.GetFullPath(uiOptions.Value.LogDirectory)
         : Path.GetDirectoryName(LogFileLocation.Resolve(loggingOptions.Value))!;
 
+    /// <summary>The absolute inspection root, defaulting to the configured file sink directory.</summary>
     public string LogDirectory => _logDirectory;
 
     /// <summary>
@@ -80,11 +84,8 @@ public sealed class LogFileQueryService(
         }
     }
 
-    /// <summary>
-    /// Compatibility context read beneath this service's directory. This overload has no source-generation
-    /// proof; reader pages should use LogReadingSession.ReadContextAsync with their frozen line request.
-    /// </summary>
-    public async Task<Result<ContextLogResult>> ReadContextAsync(string filePath, long targetLineNumber,
+    /// <summary>The owning reader validates its observed source generation before and after this read.</summary>
+    internal async Task<Result<ContextLogResult>> ReadContextAsync(string filePath, long targetLineNumber,
         int contextLines = 50, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,7 +113,7 @@ public sealed class LogFileQueryService(
 
     /// <summary>Resolves a relative ordinary file path beneath the catalog directory.</summary>
     /// <exception cref="InvalidOperationException">The path escapes the directory or traverses a symbolic-link descendant.</exception>
-    public string ResolveFilePath(string relativePath)
+    internal string ResolveFilePath(string relativePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
         if (Path.IsPathRooted(relativePath)) throw new InvalidOperationException("Log file access requires a path relative to the inspection directory.");

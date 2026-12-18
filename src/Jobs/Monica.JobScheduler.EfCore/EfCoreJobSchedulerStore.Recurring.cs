@@ -236,37 +236,12 @@ public sealed partial class EfCoreJobSchedulerStore
                 };
             }
 
-            var request = new JobEnqueueRequest
-            {
-                InstanceId = materialization.InstanceId,
-                SchedulerScopeKey = cursor.SchedulerScopeKey,
-                OwnerKey = cursor.OwnerKey,
-                JobKey = cursor.JobKey,
-                AvailableAtUtc = materialization.ExpectedOccurrenceUtc,
-                EnqueueReason = $"Recurring occurrence {materialization.ExpectedOccurrenceUtc:O} materialized"
-            };
-            // Use the database-authoritative clock so a host with a skewed process clock cannot advance the cursor to
-            // an incorrect occurrence or replay an already elapsed backlog one item at a time.
+            // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
             var nextOccurrence = cursorSchedule.GetNextOccurrence(now);
-            var outstandingCount = await CountOutstandingExecutionsAsync(dbContext, template, token);
-            var currentMaxConcurrency = await ResolveCurrentMaxConcurrencyAsync(dbContext, template, token);
-            JobExecutionSkipReason? skipReason = outstandingCount >= currentMaxConcurrency
-                ? JobExecutionSkipReason.RecurringCapacityUnavailable
-                : null;
-            var execution = await EnqueueCapturedExecutionAsync(
-                dbContext,
-                request,
-                template,
-                now,
-                token,
-                JobExecutionOrigin.RecurringSchedule,
-                materialization.ExpectedOccurrenceUtc,
-                skipReason,
-                skipReason is null
-                    ? request.EnqueueReason
-                    : $"Recurring occurrence {materialization.ExpectedOccurrenceUtc:O} skipped because " +
-                      $"{outstandingCount} outstanding execution(s) reached the configured capacity of " +
-                      $"{currentMaxConcurrency}");
+            var capacity = await ResolveCurrentMaxConcurrencyAsync(dbContext, template, token);
+            var outstandingCount = await CountOutstandingExecutionsAsync(dbContext, template, capacity, token);
+            var admission = JobExecutionAdmission.Scheduled(materialization, template, outstandingCount, capacity);
+            var execution = await EnqueueAsync(dbContext, admission, token, now);
             cursor.NextOccurrenceUtcTicks = ToTicks(nextOccurrence);
             cursor.CursorVersion++;
             cursor.UpdatedAtUtcTicks = ToTicks(now);

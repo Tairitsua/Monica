@@ -95,43 +95,6 @@ public sealed class ScreenLogBufferTests
     }
 
     [Fact]
-    public void ExportCurrent_WhenTheViewIsFiltered_ShouldExportAllRetainedRawPhysicalLinesIncludingWhitespace()
-    {
-        var buffer = CreateBuffer();
-        string[] raw = ["literal %20 # — 日志", "   ", "needle 😀", ""];
-        buffer.Reset(raw);
-        buffer.ApplyFilter(LogFilterState.Create("needle", true));
-
-        var export = buffer.ExportCurrent();
-
-        export.Should().Contain("# Total Stored Lines: 4");
-        export.Should().EndWith(string.Join(Environment.NewLine, raw) + Environment.NewLine);
-        buffer.Snapshot().Lines.Should().ContainSingle().Which.Raw.Should().Be("needle 😀");
-    }
-
-    [Theory]
-    [InlineData(null, "# Filter: Keyword=needle, OnlyCapture=True")]
-    [InlineData(LogSeverity.Error, "# Filter: Keyword=needle, OnlyCapture=True, Severity=Error")]
-    public void ExportCurrent_WhenSeverityIsOnlyOptionallyConfigured_ShouldPreserveLegacyFramingAndAddSeverityOnlyWhenPresent(
-        LogSeverity? severity, string expectedHeader)
-    {
-        var buffer = CreateBuffer();
-        buffer.Reset(["needle"]);
-        buffer.ApplyFilter(LogFilterState.Create("needle", true, severity));
-
-        var export = buffer.ExportCurrent();
-
-        var lines = export.Split(Environment.NewLine, StringSplitOptions.None);
-        lines[0].Should().StartWith("# Exported at ");
-        lines[1].Should().Be(expectedHeader);
-        lines[2].Should().Be("# Total Stored Lines: 1");
-        lines[3].Should().BeEmpty();
-        lines[4].Should().Be("needle");
-        lines[5].Should().BeEmpty();
-        lines.Should().HaveCount(6);
-    }
-
-    [Fact]
     public void WithPositionAndContextTarget_WhenCalledOnARetainedLine_ShouldReturnDetachedCopies()
     {
         var original = LogLineViewModel.FromRaw("needle");
