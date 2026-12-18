@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Monica.JobScheduler.Models.Execution;
 
 /// <summary>
@@ -57,95 +55,31 @@ public sealed record ExpiredLeaseRecoveryRequest
         }
     }
 
-    /// <summary>
-    /// Resolves the durable outcome for one recovered expired lease whose execution carries no persisted
-    /// cancellation request. The recovery records a failed attempt (consuming retry policy, mirroring a
-    /// worker-reported failure) when the expired attempt already exceeded its execution timeout or when the
-    /// execution exhausted its lease-loss budget; otherwise the execution is requeued for another claim.
-    /// </summary>
-    /// <param name="now">The recovery pass time, on the same clock that judged the lease expired.</param>
-    /// <param name="attemptStartedAtUtc">
-    /// When the expired attempt was claimed, or <see langword="null"/> when no attempt start is recorded.
-    /// </param>
-    /// <param name="maxExecutionTimeout">The execution timeout captured in the attempt's template snapshot.</param>
-    /// <param name="leaseLossCountAfterRecovery">
-    /// The execution's lease-loss count including the recovery being resolved.
-    /// </param>
-    /// <param name="retryAttempt">Failed attempts the execution has already consumed.</param>
-    /// <param name="retryCount">The retry budget captured in the attempt's template snapshot.</param>
-    internal ExpiredLeaseRecoveryOutcome ResolveOutcome(
+    internal JobExecutionTransition ResolveOutcome(
         DateTimeOffset now,
         DateTimeOffset? attemptStartedAtUtc,
-        TimeSpan maxExecutionTimeout,
-        int leaseLossCountAfterRecovery,
+        JobExecutionTemplate template,
+        int leaseLossCount,
         int retryAttempt,
-        int retryCount)
+        bool cancellationRequested)
     {
-        var exceededTimeout = attemptStartedAtUtc is { } startedAt && now - startedAt > maxExecutionTimeout;
-        if (!exceededTimeout && leaseLossCountAfterRecovery < MaxLeaseLossesBeforeFailure)
+        if (cancellationRequested)
         {
-            return new ExpiredLeaseRecoveryOutcome
-            {
-                NewState = JobExecutionState.Queued,
-                HistoryMessage = "Expired execution lease recovered",
-                AvailableAtUtc = now
-            };
+            return new(JobExecutionState.Cancelled, "Expired lease recovered after cancellation was requested");
+        }
+
+        var losses = leaseLossCount + 1;
+        var exceededTimeout = attemptStartedAtUtc is { } startedAt && now - startedAt > template.MaxExecutionTimeout;
+        if (!exceededTimeout && losses < MaxLeaseLossesBeforeFailure)
+        {
+            return new(JobExecutionState.Queued, "Expired execution lease recovered", AvailableAtUtc: now,
+                CountsLeaseLoss: true);
         }
 
         var reason = exceededTimeout
             ? "Expired lease recovered after the attempt exceeded MaxExecutionTimeout"
-            : $"Expired lease recovered after {leaseLossCountAfterRecovery} lost leases";
-        if (retryAttempt + 1 <= retryCount)
-        {
-            return new ExpiredLeaseRecoveryOutcome
-            {
-                NewState = JobExecutionState.Queued,
-                HistoryMessage = $"{reason}; retry {retryAttempt + 1} queued",
-                HistoryLogLevel = LogLevel.Warning,
-                ConsumesRetryAttempt = true,
-                AvailableAtUtc = now + RetryDelay
-            };
-        }
-
-        return new ExpiredLeaseRecoveryOutcome
-        {
-            NewState = JobExecutionState.Failed,
-            HistoryMessage = reason,
-            HistoryLogLevel = LogLevel.Error,
-            ConsumesRetryAttempt = true
-        };
+            : $"Expired lease recovered after {losses} lost leases";
+        return JobExecutionTransition.Failure(now, RetryDelay, retryAttempt, template.RetryCount, recoveryReason: reason)
+            with { CountsLeaseLoss = true };
     }
-}
-
-/// <summary>
-/// The durable outcome one expired-lease recovery assigns to an execution.
-/// </summary>
-internal sealed record ExpiredLeaseRecoveryOutcome
-{
-    /// <summary>
-    /// Gets the state the recovered execution transitions to.
-    /// </summary>
-    public required JobExecutionState NewState { get; init; }
-
-    /// <summary>
-    /// Gets the retained history message describing the recovery decision.
-    /// </summary>
-    public required string HistoryMessage { get; init; }
-
-    /// <summary>
-    /// Gets the diagnostic severity recorded with the history entry.
-    /// </summary>
-    public LogLevel HistoryLogLevel { get; init; } = LogLevel.Information;
-
-    /// <summary>
-    /// Gets whether the recovery consumes one unit of the execution's retry policy, mirroring a
-    /// worker-reported failed attempt.
-    /// </summary>
-    public bool ConsumesRetryAttempt { get; init; }
-
-    /// <summary>
-    /// Gets the availability time assigned when the outcome requeues the execution, or <see langword="null"/>
-    /// for terminal outcomes.
-    /// </summary>
-    public DateTimeOffset? AvailableAtUtc { get; init; }
 }

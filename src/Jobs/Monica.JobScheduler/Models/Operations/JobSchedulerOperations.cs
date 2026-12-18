@@ -255,8 +255,8 @@ public sealed record JobTriggerRequest
     public string? JobArgs { get; init; }
 
     /// <summary>
-    /// Gets the earliest claim time. When omitted, the store atomically captures its authoritative current time while
-    /// creating the execution; idempotent retries do not assert a newly computed timestamp.
+    /// Gets the earliest claim time, defaulting to the store clock on admission. When reusing an instance ID,
+    /// omit this value or repeat the original instant, even if the execution has since been requeued.
     /// </summary>
     public DateTimeOffset? AvailableAtUtc { get; init; }
 

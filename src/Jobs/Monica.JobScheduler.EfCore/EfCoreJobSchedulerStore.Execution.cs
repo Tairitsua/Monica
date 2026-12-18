@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Monica.JobScheduler.EfCore.Entities;
@@ -11,37 +12,16 @@ namespace Monica.JobScheduler.EfCore;
 public sealed partial class EfCoreJobSchedulerStore
 {
     private const int CLEANUP_DEFINITION_PAGE_SIZE = 256;
+    private const string INITIAL_AVAILABILITY_PROPERTY = "initialAvailableAtUtc";
 
     /// <inheritdoc />
     public Task<JobExecutionInstance> EnqueueAsync(
         JobEnqueueRequest request,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        request.Validate();
-        return WriteJobAsync(request.SchedulerScopeKey, request.OwnerKey, request.JobKey, async (dbContext, token) =>
-        {
-            var existing = await LoadExecutionAsync(
-                dbContext,
-                request.SchedulerScopeKey,
-                request.InstanceId,
-                true,
-                false,
-                token);
-            if (existing is not null)
-            {
-                return ResolveIdempotentEnqueue(request, existing, JobExecutionOrigin.Triggered);
-            }
-
-            var template = await ResolveTriggeredExecutionTemplateAsync(dbContext, request, token);
-            return await EnqueueCapturedExecutionAsync(
-                dbContext,
-                request,
-                template,
-                await GetUtcNowAsync(dbContext, token),
-                token,
-                JobExecutionOrigin.Triggered);
-        }, cancellationToken);
+        var admission = JobExecutionAdmission.Triggered(request);
+        return WriteJobAsync(request.SchedulerScopeKey, request.OwnerKey, request.JobKey,
+            (context, token) => EnqueueAsync(context, admission, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -49,32 +29,9 @@ public sealed partial class EfCoreJobSchedulerStore
         JobRecurringRunNowCommand command,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        command.Validate();
-        var request = JobExecutionAdmission.CreateRecurringRunNowRequest(command);
-        return WriteJobAsync(command.SchedulerScopeKey, command.OwnerKey, command.JobKey, async (dbContext, token) =>
-        {
-            var existing = await LoadExecutionAsync(
-                dbContext,
-                command.SchedulerScopeKey,
-                command.InstanceId,
-                true,
-                false,
-                token);
-            if (existing is not null)
-            {
-                return ResolveIdempotentEnqueue(request, existing, JobExecutionOrigin.RecurringRunNow);
-            }
-
-            var template = await ResolveRecurringExecutionTemplateAsync(dbContext, command, token);
-            return await EnqueueCapturedExecutionAsync(
-                dbContext,
-                request,
-                template,
-                await GetUtcNowAsync(dbContext, token),
-                token,
-                JobExecutionOrigin.RecurringRunNow);
-        }, cancellationToken);
+        var admission = JobExecutionAdmission.RunNow(command);
+        return WriteJobAsync(command.SchedulerScopeKey, command.OwnerKey, command.JobKey,
+            (context, token) => EnqueueAsync(context, admission, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -88,12 +45,7 @@ public sealed partial class EfCoreJobSchedulerStore
         return ReadAsync(async (dbContext, token) =>
         {
             var entity = await LoadExecutionAsync(
-                dbContext,
-                schedulerScopeKey,
-                instanceId,
-                false,
-                true,
-                token);
+                dbContext, schedulerScopeKey, instanceId, includeHistory: true, token);
             return entity is null ? null : ToExecutionDetail(entity);
         }, cancellationToken);
     }
@@ -525,17 +477,8 @@ public sealed partial class EfCoreJobSchedulerStore
     /// <inheritdoc />
     public Task<JobAttemptCompletionResult> ReleaseLeaseAsync(
         JobLeaseKey leaseKey,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(leaseKey);
-        leaseKey.Validate();
-        return CompleteAttemptAsync(new JobAttemptCompletion
-        {
-            LeaseKey = leaseKey,
-            Outcome = JobAttemptOutcome.Abandoned,
-            Message = "Worker released the execution after user code exited"
-        }, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        CompleteAttemptAsync(JobAttemptCompletion.Release(leaseKey), cancellationToken);
 
     /// <inheritdoc />
     public Task<JobCancellationResult> RequestCancellationAsync(
@@ -562,45 +505,27 @@ public sealed partial class EfCoreJobSchedulerStore
             }
 
             var now = await GetUtcNowAsync(dbContext, token);
-            var message = string.IsNullOrWhiteSpace(reason) ? "Cancellation requested" : reason;
-            if (execution.State == JobExecutionState.Queued
-                || execution.LeaseExpiresAtUtcTicks is null
-                || execution.LeaseExpiresAtUtcTicks <= ToTicks(now))
+            var decision = JobExecutionTransition.RequestCancellation(
+                execution.State, FromTicks(execution.LeaseExpiresAtUtcTicks),
+                execution.CancellationRequestedAtUtcTicks.HasValue, now, reason);
+            if (decision.Message is { } message)
             {
-                var worker = execution.RunningWorkerInstanceId;
-                if (execution.State == JobExecutionState.Running)
-                {
-                    ReleaseExecutionGate(gate, execution);
-                }
-                var previous = execution.State;
-                execution.State = JobExecutionState.Cancelled;
-                execution.CompletedAtUtcTicks = ToTicks(now);
                 execution.CancellationRequestedAtUtcTicks = ToTicks(now);
-                ClearExecutionLease(execution);
-                execution.ConcurrencyToken = NewVersion();
-                AddHistory(execution, now, JobExecutionHistoryKind.StateTransition, message, worker,
-                    previous, JobExecutionState.Cancelled);
-                return new JobCancellationResult
+                if (decision.Status == JobCancellationStatus.Cancelled)
                 {
-                    Status = JobCancellationStatus.Cancelled,
-                    Execution = ToExecution(execution)
-                };
+                    ApplyTransition(execution, gate, new(JobExecutionState.Cancelled, message), now);
+                }
+                else
+                {
+                    execution.ConcurrencyToken = NewVersion();
+                    AddHistory(execution, now, JobExecutionHistoryKind.Cancellation, message,
+                        execution.RunningWorkerInstanceId);
+                }
             }
 
-            if (!execution.CancellationRequestedAtUtcTicks.HasValue)
-            {
-                execution.CancellationRequestedAtUtcTicks = ToTicks(now);
-                execution.ConcurrencyToken = NewVersion();
-                AddHistory(
-                    execution,
-                    now,
-                    JobExecutionHistoryKind.Cancellation,
-                    message,
-                    execution.RunningWorkerInstanceId);
-            }
             return new JobCancellationResult
             {
-                Status = JobCancellationStatus.CancellationRequested,
+                Status = decision.Status,
                 Execution = ToExecution(execution)
             };
         }, cancellationToken);
@@ -669,54 +594,12 @@ public sealed partial class EfCoreJobSchedulerStore
                 {
                     return null;
                 }
-                var worker = execution.RunningWorkerInstanceId;
-                ReleaseExecutionGate(gate, execution);
-                if (execution.CancellationRequestedAtUtcTicks.HasValue)
-                {
-                    execution.State = JobExecutionState.Cancelled;
-                    execution.CompletedAtUtcTicks = nowTicks;
-                    AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                        "Expired lease recovered after cancellation was requested", worker,
-                        JobExecutionState.Running, JobExecutionState.Cancelled);
-                }
-                else
-                {
-                    execution.LeaseLossCount++;
-                    // The template snapshot carries the immutable retry and timeout budget the recovery enforces;
-                    // the worker-side timeout timer alone must never decide an over-budget attempt's fate.
-                    var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
-                    var outcome = request.ResolveOutcome(
-                        now,
-                        FromTicks(execution.StartedAtUtcTicks),
-                        template.MaxExecutionTimeout,
-                        execution.LeaseLossCount,
-                        execution.RetryAttempt,
-                        template.RetryCount);
-                    execution.State = outcome.NewState;
-                    if (outcome.ConsumesRetryAttempt)
-                    {
-                        execution.RetryAttempt++;
-                    }
-
-                    if (outcome.AvailableAtUtc is { } availableAtUtc)
-                    {
-                        execution.AvailableAtUtcTicks = ToTicks(availableAtUtc);
-                    }
-
-                    if (outcome.NewState == JobExecutionState.Failed)
-                    {
-                        execution.CompletedAtUtcTicks = nowTicks;
-                    }
-
-                    AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                        outcome.HistoryMessage, worker,
-                        JobExecutionState.Running, outcome.NewState, outcome.HistoryLogLevel);
-                }
-                ClearExecutionLease(execution);
-                execution.ConcurrencyToken = NewVersion();
-
-
-                return ToExecution(execution);
+                var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
+                var transition = request.ResolveOutcome(
+                    now, FromTicks(execution.StartedAtUtcTicks), template, execution.LeaseLossCount,
+                    execution.RetryAttempt, execution.CancellationRequestedAtUtcTicks.HasValue);
+                ApplyTransition(execution, gate, transition, now);
+                return ToExecution(execution, template);
             }, cancellationToken, request.CoordinatorLease, requestDeadline: deadline.Token);
             if (result is not null)
             {
@@ -726,7 +609,7 @@ public sealed partial class EfCoreJobSchedulerStore
         return recovered;
     }
 
-    internal async Task<JobDefinition> ResolvePresentDefinitionAsync(
+    private static async Task<JobDefinition> ResolvePresentDefinitionAsync(
         JobSchedulerDbContext dbContext,
         string schedulerScopeKey,
         string ownerKey,
@@ -749,132 +632,75 @@ public sealed partial class EfCoreJobSchedulerStore
         return ToDefinition(entity);
     }
 
-    private async Task<JobExecutionTemplate> ResolveTriggeredExecutionTemplateAsync(
+    private async Task<JobExecutionInstance> EnqueueAsync(
         JobSchedulerDbContext dbContext,
-        JobEnqueueRequest request,
-        CancellationToken cancellationToken)
-    {
-        var definition = await ResolvePresentDefinitionAsync(
-            dbContext,
-            request.SchedulerScopeKey,
-            request.OwnerKey,
-            request.JobKey,
-            cancellationToken);
-        if (definition.IsDisabled)
-        {
-            throw new InvalidOperationException($"Job '{request.OwnerKey}/{request.JobKey}' is disabled.");
-        }
-
-        var template = definition.CreateExecutionTemplate();
-        if (template.JobType != JobType.Triggered)
-        {
-            throw new InvalidOperationException(
-                $"Job '{request.OwnerKey}/{request.JobKey}' is recurring and cannot be admitted through the triggered queue API.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.JobArgs))
-        {
-            throw new ArgumentException("Triggered job arguments cannot be empty.", nameof(request));
-        }
-
-        return template;
-    }
-
-    private async Task<JobExecutionTemplate> ResolveRecurringExecutionTemplateAsync(
-        JobSchedulerDbContext dbContext,
-        JobRecurringRunNowCommand command,
-        CancellationToken cancellationToken)
-    {
-        var definition = await ResolvePresentDefinitionAsync(
-            dbContext,
-            command.SchedulerScopeKey,
-            command.OwnerKey,
-            command.JobKey,
-            cancellationToken);
-        var template = definition.CreateExecutionTemplate();
-        if (template.JobType != JobType.Recurring)
-        {
-            throw new InvalidOperationException(
-                $"Job '{command.OwnerKey}/{command.JobKey}' is triggered and cannot be admitted through the recurring run-now API.");
-        }
-
-        return template;
-    }
-
-    internal async Task<JobExecutionInstance> EnqueueCapturedExecutionAsync(
-        JobSchedulerDbContext dbContext,
-        JobEnqueueRequest request,
-        JobExecutionTemplate template,
-        DateTimeOffset now,
+        JobExecutionAdmission admission,
         CancellationToken cancellationToken,
-        JobExecutionOrigin origin,
-        DateTimeOffset? recurringOccurrenceUtc = null,
-        JobExecutionSkipReason? skipReason = null,
-        string? historyMessage = null)
+        DateTimeOffset? materializedAtUtc = null)
     {
-        JobExecutionAdmission.Validate(template, origin, recurringOccurrenceUtc, skipReason);
-        var availableAtUtc = request.AvailableAtUtc ?? now;
-        long? recurringOccurrenceTicks = recurringOccurrenceUtc is { } occurrence
-            ? ToTicks(occurrence)
-            : null;
+        var request = admission.Request;
         var existing = await LoadExecutionAsync(
-            dbContext,
-            template.SchedulerScopeKey,
-            request.InstanceId,
-            true,
-            false,
-            cancellationToken);
+            dbContext, request.SchedulerScopeKey, request.InstanceId, includeHistory: false, cancellationToken);
         if (existing is not null)
         {
-            if (Deserialize<JobExecutionTemplate>(existing.TemplateJson) != template
-                || !string.Equals(existing.JobArgs, request.JobArgs, StringComparison.Ordinal)
-                || existing.Origin != origin
-                || existing.RecurringOccurrenceUtcTicks != recurringOccurrenceTicks
-                || existing.SkipReason != skipReason
-                || (request.AvailableAtUtc is not null
-                    && existing.AvailableAtUtcTicks != ToTicks(availableAtUtc)))
-            {
-                throw new InvalidOperationException(
-                    $"Execution identifier '{request.InstanceId}' was reused for a different enqueue request.");
-            }
-
-            return ToExecution(existing);
+            var initialAvailability = admission.Origin == JobExecutionOrigin.Triggered && request.AvailableAtUtc.HasValue
+                ? ReadInitialAvailability(existing.TemplateJson)
+                : null;
+            return admission.ResolveReplay(ToExecution(existing), initialAvailability);
         }
 
+        var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(await ResolvePresentDefinitionAsync(
+            dbContext, request.SchedulerScopeKey, request.OwnerKey, request.JobKey, cancellationToken));
+        var now = materializedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
+        var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var entity = new JobExecutionEntity
         {
             SchedulerScopeKey = template.SchedulerScopeKey,
             InstanceId = request.InstanceId,
-            TemplateJson = Serialize(template),
+            TemplateJson = admission.Origin == JobExecutionOrigin.Triggered
+                ? SerializeTriggeredTemplate(template, availableAtUtc)
+                : Serialize(template),
             OwnerKey = template.OwnerKey,
             JobKey = template.JobKey,
             JobArgs = request.JobArgs,
-            Origin = origin,
-            RecurringOccurrenceUtcTicks = recurringOccurrenceTicks,
-            SkipReason = skipReason,
+            Origin = admission.Origin,
+            RecurringOccurrenceUtcTicks = ToTicks(admission.RecurringOccurrenceUtc),
+            SkipReason = admission.SkipReason,
             AvailableAtUtcTicks = ToTicks(availableAtUtc),
-            State = skipReason is null ? JobExecutionState.Queued : JobExecutionState.Skipped,
+            State = admission.InitialState,
             CreatedAtUtcTicks = ToTicks(now),
-            CompletedAtUtcTicks = skipReason is null ? null : ToTicks(now),
+            CompletedAtUtcTicks = admission.SkipReason is null ? null : ToTicks(now),
             ConcurrencyToken = NewVersion()
         };
-        AddHistory(
-            entity,
-            now,
-            JobExecutionHistoryKind.StateTransition,
-            historyMessage ?? request.EnqueueReason,
-            newState: entity.State,
-            logLevel: skipReason is null ? LogLevel.Information : LogLevel.Warning);
+        AddHistory(entity, now, JobExecutionHistoryKind.StateTransition, request.EnqueueReason,
+            newState: entity.State, logLevel: admission.SkipReason is null ? LogLevel.Information : LogLevel.Warning);
         dbContext.Executions.Add(entity);
-        return ToExecution(entity);
+        return ToExecution(entity, template);
     }
 
-    internal async Task<int> CountOutstandingExecutionsAsync(
+    // The execution snapshot is immutable. Keep this admission fact out of the public declaration
+    // template and cursor equality, and never derive it from the mutable queue time or prunable history.
+    private static string SerializeTriggeredTemplate(JobExecutionTemplate template, DateTimeOffset initialAvailableAtUtc)
+    {
+        var snapshot = JsonSerializer.SerializeToNode(template, JSON_OPTIONS)!.AsObject();
+        snapshot[INITIAL_AVAILABILITY_PROPERTY] = initialAvailableAtUtc;
+        return snapshot.ToJsonString(JSON_OPTIONS);
+    }
+
+    private static DateTimeOffset? ReadInitialAvailability(string templateJson)
+    {
+        using var snapshot = JsonDocument.Parse(templateJson);
+        return snapshot.RootElement.TryGetProperty(INITIAL_AVAILABILITY_PROPERTY, out var value)
+            ? value.GetDateTimeOffset()
+            : null;
+    }
+
+    private static async Task<int> CountOutstandingExecutionsAsync(
         JobSchedulerDbContext dbContext,
         JobExecutionTemplate template,
+        int capacity,
         CancellationToken cancellationToken)
     {
-        var capacity = await ResolveCurrentMaxConcurrencyAsync(dbContext, template, cancellationToken);
         return await dbContext.Executions.AsNoTracking()
             .Where(item => item.SchedulerScopeKey == template.SchedulerScopeKey && item.OwnerKey == template.OwnerKey
                            && item.JobKey == template.JobKey
@@ -882,7 +708,7 @@ public sealed partial class EfCoreJobSchedulerStore
             .Select(item => item.InstanceId).Take(capacity).CountAsync(cancellationToken);
     }
 
-    internal async Task<int> ResolveCurrentMaxConcurrencyAsync(
+    private static async Task<int> ResolveCurrentMaxConcurrencyAsync(
         JobSchedulerDbContext dbContext,
         JobExecutionTemplate template,
         CancellationToken cancellationToken)
@@ -897,27 +723,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 $"Job '{template.OwnerKey}/{template.JobKey}' has no concurrency-gate projection.");
     }
 
-    private static JobExecutionInstance ResolveIdempotentEnqueue(
-        JobEnqueueRequest request,
-        JobExecutionEntity existing,
-        JobExecutionOrigin expectedOrigin)
-    {
-        var template = Deserialize<JobExecutionTemplate>(existing.TemplateJson);
-        var expectedTemplateMatches = string.Equals(request.JobKey, template.JobKey, StringComparison.Ordinal)
-                                      && string.Equals(request.OwnerKey, template.OwnerKey, StringComparison.Ordinal);
-        if (!expectedTemplateMatches
-            || existing.Origin != expectedOrigin
-            || !string.Equals(existing.JobArgs, request.JobArgs, StringComparison.Ordinal)
-            || (request.AvailableAtUtc is { } requestedAvailability
-                && existing.AvailableAtUtcTicks != ToTicks(requestedAvailability)))
-        {
-            throw new InvalidOperationException(
-                $"Execution identifier '{request.InstanceId}' was reused for a different enqueue request.");
-        }
-
-        return ToExecution(existing);
-    }
-
     private JobAttemptCompletionResult CompleteAttempt(
         JobExecutionEntity? lockedExecution,
         JobExecutionGateEntity? gate,
@@ -930,64 +735,45 @@ public sealed partial class EfCoreJobSchedulerStore
             return new JobAttemptCompletionResult { Status = JobAttemptCompletionStatus.Lost };
         }
 
-        var worker = execution.RunningWorkerInstanceId;
-        ReleaseExecutionGate(gate, execution);
-        var outcome = execution.CancellationRequestedAtUtcTicks.HasValue ? JobAttemptOutcome.Cancelled : completion.Outcome;
-        var nowTicks = ToTicks(now);
-        switch (outcome)
-        {
-            case JobAttemptOutcome.Succeeded:
-                execution.State = JobExecutionState.Succeeded;
-                execution.CompletedAtUtcTicks = nowTicks;
-                AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                    completion.Message ?? "Execution completed successfully", worker,
-                    JobExecutionState.Running, JobExecutionState.Succeeded);
-                break;
-            case JobAttemptOutcome.Cancelled:
-                execution.State = JobExecutionState.Cancelled;
-                execution.CompletedAtUtcTicks = nowTicks;
-                AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                    completion.Message ?? "Execution observed cancellation", worker,
-                    JobExecutionState.Running, JobExecutionState.Cancelled);
-                break;
-            case JobAttemptOutcome.Abandoned:
-                execution.State = JobExecutionState.Queued;
-                execution.AvailableAtUtcTicks = nowTicks;
-                AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                    completion.Message ?? "Execution released for another worker", worker,
-                    JobExecutionState.Running, JobExecutionState.Queued);
-                break;
-            case JobAttemptOutcome.Failed:
-                execution.RetryAttempt++;
-                var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
-                if (execution.RetryAttempt <= template.RetryCount)
-                {
-                    execution.State = JobExecutionState.Queued;
-                    execution.AvailableAtUtcTicks = ToTicks(now.Add(completion.RetryDelay));
-                    AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                        completion.Message ?? $"Execution failed; retry {execution.RetryAttempt} queued", worker,
-                        JobExecutionState.Running, JobExecutionState.Queued, LogLevel.Warning);
-                }
-                else
-                {
-                    execution.State = JobExecutionState.Failed;
-                    execution.CompletedAtUtcTicks = nowTicks;
-                    AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
-                        completion.Message ?? "Execution failed and exhausted its retries", worker,
-                        JobExecutionState.Running, JobExecutionState.Failed, LogLevel.Error);
-                }
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(completion), completion.Outcome, "Unsupported outcome.");
-        }
-
-        ClearExecutionLease(execution);
-        execution.ConcurrencyToken = NewVersion();
+        var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
+        var transition = completion.ResolveOutcome(
+            now, execution.RetryAttempt, template.RetryCount, execution.CancellationRequestedAtUtcTicks.HasValue);
+        ApplyTransition(execution, gate, transition, now);
         return new JobAttemptCompletionResult
         {
             Status = JobAttemptCompletionStatus.Applied,
-            Execution = ToExecution(execution)
+            Execution = ToExecution(execution, template)
         };
+    }
+
+    private void ApplyTransition(
+        JobExecutionEntity execution,
+        JobExecutionGateEntity? gate,
+        JobExecutionTransition transition,
+        DateTimeOffset now)
+    {
+        var previous = execution.State;
+        if (previous == JobExecutionState.Running)
+        {
+            ReleaseExecutionGate(gate, execution);
+        }
+
+        execution.State = transition.NewState;
+        if (transition.CountsLeaseLoss) execution.LeaseLossCount++;
+        if (transition.ConsumesRetryAttempt) execution.RetryAttempt++;
+        if (transition.AvailableAtUtc is { } availableAtUtc)
+        {
+            execution.AvailableAtUtcTicks = ToTicks(availableAtUtc);
+        }
+        else
+        {
+            execution.CompletedAtUtcTicks = ToTicks(now);
+        }
+
+        AddHistory(execution, now, JobExecutionHistoryKind.StateTransition, transition.HistoryMessage,
+            execution.RunningWorkerInstanceId, previous, execution.State, transition.HistoryLogLevel);
+        ClearExecutionLease(execution);
+        execution.ConcurrencyToken = NewVersion();
     }
 
     private static JobExecutionEntity? MatchCurrentExecutionLease(
@@ -1006,15 +792,10 @@ public sealed partial class EfCoreJobSchedulerStore
         JobSchedulerDbContext dbContext,
         string schedulerScopeKey,
         string instanceId,
-        bool tracked,
         bool includeHistory,
         CancellationToken cancellationToken)
     {
-        IQueryable<JobExecutionEntity> query = dbContext.Executions;
-        if (!tracked)
-        {
-            query = query.AsNoTracking();
-        }
+        var query = dbContext.Executions.AsNoTracking();
         if (includeHistory)
         {
             query = query.Include(item => item.History);
@@ -1075,10 +856,13 @@ public sealed partial class EfCoreJobSchedulerStore
         });
     }
 
-    private static JobExecutionInstance ToExecution(JobExecutionEntity entity) => new()
+    private static JobExecutionInstance ToExecution(JobExecutionEntity entity) =>
+        ToExecution(entity, Deserialize<JobExecutionTemplate>(entity.TemplateJson));
+
+    private static JobExecutionInstance ToExecution(JobExecutionEntity entity, JobExecutionTemplate template) => new()
     {
         InstanceId = entity.InstanceId,
-        Template = Deserialize<JobExecutionTemplate>(entity.TemplateJson),
+        Template = template,
         JobArgs = entity.JobArgs,
         Origin = entity.Origin,
         RecurringOccurrenceUtc = FromTicks(entity.RecurringOccurrenceUtcTicks),

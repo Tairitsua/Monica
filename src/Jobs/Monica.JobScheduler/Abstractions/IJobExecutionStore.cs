@@ -24,11 +24,13 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Durably enqueues an execution against a present definition. Repeating an identical request is idempotent. When
-    /// availability is omitted, the store captures its authoritative current time only for the initial insert and
-    /// ignores availability on retries.
+    /// Durably enqueues an execution against a present definition. While the execution is retained, replaying the
+    /// same scoped ID, origin, owner, job and serialized arguments returns its current snapshot without reapplying
+    /// policy. Availability defaults to the store clock on insert. Omit it on replay or supply the original
+    /// instant, even if the next claim time has since changed.
     /// </summary>
-    /// <exception cref="JobDefinitionNotFoundException">The addressed definition is unknown or absent.</exception>
+    /// <exception cref="InvalidOperationException">The ID conflicts with the retained admission or the definition rejects new work.</exception>
+    /// <exception cref="JobDefinitionNotFoundException">A new execution addresses an unknown or absent definition.</exception>
     Task<JobExecutionInstance> EnqueueAsync(
         JobEnqueueRequest request,
         CancellationToken cancellationToken = default);
@@ -122,21 +124,25 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Atomically completes a fenced attempt, applying retry policy and releasing its distributed concurrency gate.
+    /// Atomically completes a fenced attempt and releases its distributed concurrency gate. A persisted cancellation
+    /// request wins over the worker outcome. Otherwise a failure consumes one attempt against the captured retry
+    /// policy, including the final failure that exhausts retries.
     /// </summary>
     Task<JobAttemptCompletionResult> CompleteAttemptAsync(
         JobAttemptCompletion completion,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Requeues a fenced execution after user code has fully exited during graceful host shutdown.
+    /// Requeues a fenced execution after user code has fully exited during graceful host shutdown, unless
+    /// cancellation was requested. Releasing a lease consumes no retry or lease-loss budget.
     /// </summary>
     Task<JobAttemptCompletionResult> ReleaseLeaseAsync(
         JobLeaseKey leaseKey,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Cancels queued work immediately or persists a cooperative cancellation request for running work.
+    /// Cancels queued work and expired attempts immediately. A live attempt retains the first cooperative
+    /// cancellation request until the worker completes or the store recovers the lease.
     /// </summary>
     Task<JobCancellationResult> RequestCancellationAsync(
         string schedulerScopeKey,

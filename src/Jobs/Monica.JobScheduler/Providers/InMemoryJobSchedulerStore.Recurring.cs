@@ -230,34 +230,12 @@ public sealed partial class InMemoryJobSchedulerStore
                 });
             }
 
-            var request = new JobEnqueueRequest
-            {
-                InstanceId = materialization.InstanceId,
-                SchedulerScopeKey = key.SchedulerScopeKey,
-                OwnerKey = key.OwnerKey,
-                JobKey = key.JobKey,
-                AvailableAtUtc = expectedOccurrence,
-                EnqueueReason = $"Recurring occurrence {expectedOccurrence:O} materialized"
-            };
-            // Use the store clock so a host with a skewed process clock cannot advance the cursor to an incorrect
-            // occurrence or replay an already elapsed backlog one item at a time.
+            // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
             var nextOccurrence = cursor.Schedule.GetNextOccurrence(now);
-            var outstandingCount = CountOutstandingExecutionsUnsafe(template);
-            var currentMaxConcurrency = ResolveCurrentMaxConcurrencyUnsafe(template);
-            JobExecutionSkipReason? skipReason = outstandingCount >= currentMaxConcurrency
-                ? JobExecutionSkipReason.RecurringCapacityUnavailable
-                : null;
-            var execution = EnqueueCapturedUnsafe(
-                request,
-                template,
-                now,
-                JobExecutionOrigin.RecurringSchedule,
-                expectedOccurrence,
-                skipReason,
-                skipReason is null
-                    ? request.EnqueueReason
-                    : $"Recurring occurrence {expectedOccurrence:O} skipped because {outstandingCount} outstanding "
-                      + $"execution(s) reached the configured capacity of {currentMaxConcurrency}");
+            var capacity = ResolveCurrentMaxConcurrencyUnsafe(template);
+            var admission = JobExecutionAdmission.Scheduled(
+                materialization, template, CountOutstandingExecutionsUnsafe(template, capacity), capacity);
+            var execution = EnqueueUnsafe(admission, now);
             cursor.NextOccurrenceUtc = nextOccurrence;
             cursor.Version++;
             cursor.UpdatedAtUtc = now;

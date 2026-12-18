@@ -45,8 +45,9 @@ The delay sets the earliest eligible time. Omitting it makes the execution eligi
 For operator commands through `JobSchedulerFacade`:
 - `TriggerAsync(new JobTriggerRequest { OwnerKey, JobKey, JobArgs })` queues a present, enabled triggered definition; `JobArgs` JSON must match its declared argument contract.
 - `RunRecurringNowAsync(new JobRecurringRunNowRequest { OwnerKey, JobKey })` queues an immediate execution for a present recurring definition without advancing its schedule cursor, even while automatic scheduling is paused.
-- Both trigger methods accept an optional caller-supplied `InstanceId` for idempotent retries.
-- `CancelExecutionAsync(instanceId, reason)` cancels queued work or requests cooperative cancellation of a running attempt.
+- For idempotent retries, reuse `InstanceId`, method, owner, job key and exact serialized arguments while the execution is retained.
+- On `TriggerAsync` replay, omit `AvailableAtUtc` or repeat the original instant. A later claim time after retry, release or recovery conflicts. Without a recorded initial instant, only omission works.
+- `CancelExecutionAsync(instanceId, reason)` cancels queued or expired work immediately and requests cooperative cancellation for live attempts. Persisted cancellation wins over completion and recovery without consuming retries.
 
 ## Inspect runtime, history, and analytics
 
