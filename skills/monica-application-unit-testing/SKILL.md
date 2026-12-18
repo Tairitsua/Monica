@@ -13,6 +13,7 @@ Read `$monica-application` L1 and the repository's project specification. Reuse 
 | One type collaborates with explicit doubles | [Raw fixture limits](references/standards.md#fast-path) |
 | A role implements a typed command or query | [Call the domain API](references/templates.md#typed-operations) through a scenario host. |
 | An HTTP client can reach a route with the intended policy and payload | [Use the HTTP receiver](references/templates.md#http-operations), including for HTTP-only actions. |
+| A nested call respects its parent's transaction | [Shared commit](references/templates.md#shared-local-calls) or [HTTP routing and rejection](references/templates.md#remote-typed-calls) |
 | A repository participates in commit, rollback or an Outbox write | [Database isolation](references/database-isolation.md) and [persistence scenarios](references/templates.md#repository-writes) |
 | Real startup, placement, activation or external adapters matter | [Factory and scope rules](references/standards.md#factory-rules) |
 | Choose or reorganize a test project | [Production ownership and naming](references/project-naming.md) |

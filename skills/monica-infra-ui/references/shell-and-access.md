@@ -47,9 +47,9 @@ Show page-owned focus controls only when `[CascadingParameter] ShellState? Shell
 
 ## Operational page access and error boundaries
 
-After `app.MapMonica()`, resolve `PageDiagnostics` from `Monica.UI.Shell.Support` and call `ExplainPage(typeof(ReportsPage))`. This shows the document, enablement, declared templates, navigation, compiled permissions and inherited authorization attributes. Only module-owned registrations carry an `OwnerModuleId`. For the current caller's decision, use the scoped `PageAccessEvaluator`. Both services work without the Shell.
+On a [Product page](application-hosting.md#register-a-product-assembly), use `@attribute [RequirePermission("Orders.View")]` from `Monica.Core.Authorization` or a native policy such as `@attribute [Authorize(Policy = "Editors")]`. Use a permission that needs no resource. Declare it and protect server operations independently in `$monica-infra-web` → `references/access-control.md#declare-and-enforce-a-permission`.
 
-Set `RequiredPermissions` to declared grants that the host can check without a resource. Every grant must pass for every alias, including pages marked `[AllowAnonymous]`. Combining the attributes `[AllowAnonymous]` and `[RequirePermission]` on an HTTP endpoint fails startup. Give independently protected destinations separate components. Check permissions for server operations and shared viewers independently of page admission. See `$monica-infra-web` → `references/access-control.md` for host authentication and policies.
+Console registrations can also set `PageRegistration.RequiredPermissions`. Every listed grant must pass for every alias, including pages marked `[AllowAnonymous]`. Combining the attributes `[AllowAnonymous]` and `[RequirePermission]` on an HTTP endpoint fails startup. Give independently protected destinations separate components.
 
 `PageRouteView` checks admission before instantiating a page or publishing route data. Disabled components yield NotFound. The following rules apply with or without a Shell.
 
@@ -57,6 +57,8 @@ Set `RequiredPermissions` to declared grants that the host can check without a r
 - A matched page provides [Blazor `RouteData`](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/?view=aspnetcore-10.0#resource-authorization) to the policy. A navigation or recovery check has no matched route resource. Design policies to handle these contexts and the HTTP resource explicitly. Keep operation authorization on the server.
 
 Listing an undeclared permission or one that requires a resource in `RequiredPermissions` fails startup. A declared permission without a host rule denies access in every environment. A denied interactive visit shows a sign-in prompt or a forbidden message. Development can also identify an unconfigured permission. Debug mode never grants access.
+
+After `app.MapMonica()`, resolve `PageDiagnostics` from `Monica.UI.Shell.Support` and call `ExplainPage(typeof(ReportsPage))`. This shows the document, enablement, declared templates, navigation, compiled permissions and inherited authorization attributes. Only module-owned registrations carry an `OwnerModuleId`. For the current caller's decision, use the scoped `PageAccessEvaluator`. Both services work without the Shell.
 
 | Access check | `PageAccessEvaluator` method |
 | --- | --- |

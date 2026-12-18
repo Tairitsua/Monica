@@ -30,7 +30,7 @@ The application model registers generated scoped clients and private execution b
 
 ## Transaction participation
 
-Generated clients default to `ApiTransaction.Shared`. Nested local calls reuse the active logical UnitOfWork's provider when present. A remote Shared call during a physical transaction fails before sending. Select `api.WithTransaction(ApiTransaction.Independent)` for a deliberate independent boundary. See [participation and rollback](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) before deciding.
+Check [transaction participation](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) before dispatch. A Shared call under a physical transaction fails before sending HTTP. Distinguish this local rejection from [a failed remote response or timeout](results.md#error-and-transport-boundaries).
 
 ## Manifest, discovery, and telemetry
 

@@ -72,7 +72,7 @@ A reusable case states its symptoms and runtime conditions, checks that distingu
 
 ## Maintain existing owners
 
-Use catalog `publication` ownership to locate the capability, then inspect current public APIs, XML docs, examples, and behavioral tests. Search the whole `skills/` tree, including test templates and `agents/openai.yaml`, for current and former names, diagnostic IDs and consumer terms. Trace examples through an executable caller or test. Check registration, authorization, execution and the observable result. Reconcile affected public XML comments, examples and routes alongside the owning reference.
+Use catalog `publication` ownership to locate the capability, then inspect current public APIs, XML docs, examples, and behavioral tests. Search the whole `skills/` tree, including test templates and `agents/openai.yaml`, for current and former names, diagnostic IDs and consumer terms. Trace examples through an executable caller or test. For copyable code, compile the published Markdown blocks in a test or check that each excerpt matches a runnable example. Check registration, authorization, execution and the observable result. Reconcile affected public XML comments, examples and routes alongside the owning reference.
 
 When a change only adjusts packaged UI presentation, internal component lifecycle, or internal implementation without changing documented consumer contracts or troubleshooting steps, pass `--no-impact "<reason>"` to `check_knowledge_impact.py` rather than appending a commit summary to a reference. Review the net word delta printed by `check_knowledge_impact.py` and the reference health warnings from `validate_agent_skills.py` to keep references focused.
 

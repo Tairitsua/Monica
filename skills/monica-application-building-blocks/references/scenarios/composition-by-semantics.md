@@ -8,9 +8,7 @@ Start with one business outcome. Identify the state owner, which writes must suc
 | --- | --- |
 | Show an order summary | A [query](../templates/operation.md) returning a materialized [repository](../templates/repository.md) projection. |
 | Approve a draft | A command loads the tracked [order](../templates/entity.md) and calls `Approve()`. The order can reject a second approval. |
-| Also reserve stock owned by this domain | A [domain service](../templates/domain-service.md) coordinates objects. Each protects its own invariants. One caller is enough. |
-| Deduct credit in another domain in the same commit | Call the generated `ICreditCommandApi` in the same writable UnitOfWork when the call can run locally and the stores can enlist together. |
-| Credit executes locally but uses another connection | Local delivery remains possible. Shared physical commit does not. Revisit store selection or agree on separate outcomes and recovery. |
+| Deduct credit in another domain in the same commit | [Check placement and stores](#what-must-commit-together) before calling `ICreditCommandApi`. |
 | Credit requires remote execution | An active physical transaction cannot cross HTTP. If joint success is mandatory, change placement or revisit the promise before splitting commits. |
 | Notify Fulfillment reliably after approval | Stage an [approval event](../templates/domain-event.md) with `[Outbox]`. Protect the receiver from duplicates. |
 | Refresh a rebuildable local cache | Publish to a [local handler](../templates/event-handler.md#local-handler-example) after commit if missing a refresh is acceptable. |
@@ -22,13 +20,17 @@ Start with one business outcome. Identify the state owner, which writes must suc
 
 Keep private steps with the method, entity, repository or domain service that owns them. Use a [typed contract](../templates/application-contract.md) when application code needs to call a method, even within one role. Use an [HTTP-only action](../templates/operation.md) for public clients alone.
 
-Check [invocation](../../../monica-infra-execution/references/invocation.md) before introducing a network boundary. Ordinary calls can use packaged passive implementations. `ActiveOwner` requires the owning role to be active and still permits local execution. Authority policy can select a remote destination.
+An API can execute locally on a passive role. Check [placement and authority](../../../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority) before introducing a network boundary.
 
 ## What must commit together?
 
-Prefer a direct generated call when sequence matters. `ApiTransaction.Shared` participates in an enclosing transaction. Sequential top-level calls commit separately. Verify [connection, provider and isolation requirements](../../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls). For a distinct same-domain reaction before commit, enqueue an effect through `IDomainEventQueue`. Keep external effects out of that transaction.
+To approve an order and deduct credit atomically, let the approval command call `ICreditCommandApi` before returning.
 
-Keep retries with the transaction owner. Reject invalid changes before staging writes. When moving a child into the parent's transaction, check whether partial writes previously rolled back independently. A failed result permits commit and there is no nested savepoint. [Abort explicitly](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) when the parent must roll back. Use an independent commit only when its effects may survive failure of the caller.
+1. Check [delivery](../../../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority). If credit must run remotely, change placement or agree on separate outcomes and recovery before splitting commits.
+2. Check [transaction participation](../../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls). Even local execution cannot share a physical commit across separate connections.
+3. Reject invalid changes before writing. If a rejection or a caught call failure must undo earlier writes, [abort the transaction](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort). Retry at the owner. Verify committed rows with `$monica-application-unit-testing` → `references/templates.md#shared-local-calls`.
+
+For a separate same-domain reaction before commit, use `IDomainEventQueue`. Keep external effects outside the transaction.
 
 ## What must survive failure?
 
@@ -40,4 +42,4 @@ Persist states that change the next legal action or identify work that must resu
 
 Retry the failed unit. Outbox retries delivery, a subscriber retries consumption and a job owns an independent run. Use a [hosted service](../templates/hosted-service.md) for a continuous consumer and a [seeder](../model/adapters-and-support-types.md#startup-seeder) for finite startup preparation.
 
-Before adding a queue, lock or compensation step, identify the failure it prevents. Before removing one, check how the design still protects ingress, isolation, deduplication and recovery where applicable.
+For an observable export, let the execution owner publish progress and authorize cancellation. Adding progress alone requires no queue. See `$monica-infra-coordination` → `references/task-progress.md`.

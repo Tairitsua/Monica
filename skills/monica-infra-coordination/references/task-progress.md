@@ -41,8 +41,16 @@ finally
 
 - **Short call.** The caller reports a phase and checks the response.
 - **Long remote phase.** Give the remote worker a fresh child GUID. Only it calls `StartAsync(childId, ct)`. Until the call ends, read `GetAsync(childId, ct)` at display cadence or consume application notifications. The caller alone writes overall progress and sends one view to the UI. With equal weights, halfway through phase two of two gives 75%. Show a phase when weights are unknown.
-- **Queued work.** Return a scheduler or business ID. The worker starts a fresh run per attempt. The scheduler owns queue state, cancellation, checkpoints, retries and results.
+- **Queued work.** Return a scheduler or business ID. The worker starts a fresh run per attempt. The scheduler tracks attempts, retries and execution status. Persist any resumable business checkpoints and output in the application.
 
 Reconnect with `await progress.GetAsync(runId, ct)`. Missing means unknown. Never reuse a run ID or take over a writer. Bind public IDs to the current attempt, reject stale attempts and compare `Revision` only within a run. Gaps are expected.
 
-Authorize reads and cancellation in the application. For independent cross-host cancellation, use `monica.AddCancellationManager().UseDistributedCancellation()`, link a per-run signal to local cancellation and delete it at the end.
+## Cancel an attempt
+
+Authorize reads and cancellation against the current attempt. For a scheduled job, use the supplied execution token and `$monica-infra-jobs` → `references/scheduler-operations.md#enqueue-trigger-and-cancel`.
+
+For independent cross-host work, configure `monica.AddCancellationManager().UseDistributedCancellation()` with a shared store.
+
+1. Before exposing cancellation, obtain `await manager.GetOrCreateTokenAsync(key, ct)` with a unique key for this attempt. Link it to local cancellation and pass the linked token to the work.
+2. After authorization, the control endpoint calls `CancelTokenAsync(key, ct)`. An absent key receives no signal. A cancellation request alone cannot confirm the outcome.
+3. Once work stops, finish the run and call `DeleteTokenAsync` with a live cleanup token. Never reuse the attempt key.

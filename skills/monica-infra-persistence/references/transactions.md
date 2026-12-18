@@ -29,8 +29,8 @@ internal sealed class CommandHandlerCreateOrder(IRepository<Order> orders) : Com
 
 Business failure and transaction rollback are strictly separate decisions across commands, queries, and nested calls:
 - **Returned failures commit:** returning a failed `Result` / `Result<T>`, custom envelope, or HTTP error status is normal completion and **commits** staged/flushed writes.
-- **Caught exceptions do not mark rollback:** catching an exception from a nested Shared call or handler never secretly marks the shared transaction.
 - **Escaping exceptions roll back:** an exception escaping the outermost owning operation triggers automatic rollback and rethrows unchanged.
+- **Caught exceptions** do not automatically mark a Shared transaction for rollback. After a [pre-send HTTP rejection](../../monica-infra-execution/references/invocation.md#transaction-participation), decide whether to abort the parent.
 - **Explicit abort:** call `IUnitOfWorkManager.Current.Abort(...)` or `IExecutionTransaction.Abort(...)` when a business failure must invalidate the operation. `Abort(...)` records the first cause and immediately throws `TransactionRollbackOnlyException` (catching it cannot clear the abort or permit further Shared work/flushing/commit):
 
 ```csharp
@@ -58,7 +58,7 @@ monica.AddUnitOfWork(options =>
 });
 ```
 
-Start with one relational database unless isolation or scale requires separation. Atomic multi-context participation requires one **scoped `DbConnection` instance** and one provider (never a singleton connection; separate connections require `ApiTransaction.Independent`, with no distributed commit):
+For atomic writes across contexts, share one scoped `DbConnection` instance and provider. A shared database name alone is insufficient. Configure each participating context against that instance.
 
 ```csharp
 builder.Services.AddScoped(_ => new Microsoft.Data.Sqlite.SqliteConnection(connectionString));
@@ -76,7 +76,9 @@ Precedence: explicit `UnitOfWorkScopeOptions` > method `[ExecutionTransaction]` 
 
 ## Shared and independent API calls
 
-Generated APIs default to `ApiTransaction.Shared`. `Shared` is a **participation policy**, not automatic grouping: joining one physical transaction requires local execution, an active enclosing writable UnitOfWork owner, a compatible scoped `DbConnection` and provider, registered participating contexts, and compatible isolation requirements (a nested call cannot upgrade an active transaction's `IsolationLevel`). Without an enclosing UnitOfWork, sequential `Shared` calls commit separately. Opt into an independently committed boundary at the call site via `WithTransaction(ApiTransaction.Independent)` (returns a lightweight immutable view borrowing the client's scope):
+Generated calls default to `ApiTransaction.Shared`. For joint writes, invoke the child locally inside the owning writable UnitOfWork. Register the [participating contexts and scoped connection](#domain-defaults-and-shared-connections) and choose compatible isolation up front. A child cannot upgrade the active isolation level.
+
+Choose `WithTransaction(ApiTransaction.Independent)` only if the child's effects may survive the parent's failure. This immutable client view borrows the caller's scope.
 
 ```csharp
 using Monica.ApplicationModel.Models;

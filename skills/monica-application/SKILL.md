@@ -7,7 +7,7 @@ description: Apply Monica's Domain, Role and Host boundaries and the repository'
 
 ## L1 — Everyday boundaries
 
-Load the repository's `<project>-application-spec` with this entry. If absent, inspect existing owners and use shared defaults. Go straight to the matching [building block](../monica-application-building-blocks/SKILL.md) for ordinary changes.
+Use the repository's `<project>-application-spec` when present. Otherwise check existing owners and shared defaults. Pick [one template](../monica-application-building-blocks/SKILL.md) or follow a task link below.
 
 | Question | Decision |
 | --- | --- |
@@ -15,13 +15,13 @@ Load the repository's `<project>-application-spec` with this entry. If absent, i
 | **Role** — Who implements the behavior? | `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns handlers, resource methods and autonomous integrations. Start with flat `Commands/` and `Queries/`. |
 | **Host** — What code ships? | `src/AppHost/{Product}.Host/Composition/` selects implementations, modules, providers, middleware and endpoints. Configuration cannot add missing code. |
 | **AppId** — Which roles are active here? | Placement selects role-owned receivers and autonomous work. Replicas share an AppId. |
-| **Operation** — What can callers invoke? | Put [typed APIs](../monica-application-building-blocks/references/templates/application-contract.md), DTOs, events and IDs in `Platform.Protocol`. [Implementations](../monica-application-building-blocks/references/templates/operation.md) own public routes, authorization and transaction policy. |
-| **Invocation** — Where does a call run? | Inject the domain API even within one role. Ordinary calls prefer a packaged implementation, including a passive one. Check authority and `ActiveOwner` before assuming local execution. |
-| **UnitOfWork** — What commits together? | Prefer one writable transaction for joint success. Local generated calls default to `Shared` participation. Verify a common connection and compatible isolation. A failed result alone permits commit. |
+| **Operation** — What can callers invoke? | `Platform.Protocol` owns [typed APIs](../monica-application-building-blocks/references/templates/application-contract.md), DTOs, events and IDs. [Commands](../monica-application-building-blocks/references/templates/operation.md#approve-an-order) and [queries](../monica-application-building-blocks/references/templates/operation.md#read-an-order-summary) own routes and policy. |
+| **Invocation** — Where does a call run? | Inject the domain API even within one role. Check [placement and authority](../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority) before assuming HTTP or local execution. |
+| **UnitOfWork** — What commits together? | For [joint success](../monica-application-building-blocks/references/scenarios/composition-by-semantics.md#what-must-commit-together) choose one transaction owner. A failed result alone permits commit. |
 
 Keep dependencies flowing **Host → Roles → own Domain → Infrastructure → Protocol → Foundation**. Skip levels downward as needed. Keep peers independent, shared technical code in `Platform.Infrastructure` and `Platform.Foundation` free of Monica and other Platform dependencies. Production libraries never depend on hosts or tests.
 
-Start with the smallest local design. A different domain, role or AppId alone requires neither HTTP nor a separate commit. Keep private steps on the owning method, entity, domain service or repository. Check [composition decisions](../monica-application-building-blocks/references/scenarios/composition-by-semantics.md) before introducing independent writes, asynchronous handoffs or coordination.
+Keep private steps with their owner. A domain, role or AppId boundary alone requires neither HTTP nor a separate commit.
 
 Match filenames to primary types. Give discovered building blocks explicit `[BuildingBlockMetadata]` and link real requirements with `[BuildingBlockRequirement]` on the relevant type or method.
 
@@ -30,9 +30,10 @@ Match filenames to primary types. Give discovered building blocks explicit `[Bui
 | Task | Read |
 | --- | --- |
 | Choose commit, async, concurrency or state boundaries | `$monica-application-building-blocks` → `references/scenarios/composition-by-semantics.md` |
-| Implement a building block, choose its folder or record metadata | `$monica-application-building-blocks` → `SKILL.md` |
-| Verify a behavior or choose a test fixture | `$monica-application-unit-testing` |
-| Design or implement business pages, forms and state | `$monica-application-ui` |
+| Report progress or cancel long-running work | `$monica-infra-coordination` → `references/task-progress.md` |
+| Test a typed call or database write | `$monica-application-unit-testing` → `references/templates.md#typed-operations` or `references/templates.md#repository-writes` |
+| Build pages, forms or state | `$monica-application-ui` |
+| Protect a page and its actions | `$monica-application-ui` → `references/feature-development.md#protect-a-product-page-and-command` |
 | Compose a host or configure settings | `$monica-infra-hosting` or `$monica-infra-configuration` |
 | Write a custom Monica module inside an application | [Application-owned modules](references/custom-modules.md) |
 | Invoke operations, handle results or control persistence | `$monica-infra-execution` or `$monica-infra-persistence` |
@@ -45,7 +46,7 @@ Match filenames to primary types. Give discovered building blocks explicit `[Bui
 
 | Decision | Read |
 | --- | --- |
-| Add a domain or role, split contracts or hosts, or generate an ApplicationCatalog | [Unified architecture](references/03-unified-architecture.md) |
+| Add a domain or role, split contracts or hosts, or generate an ApplicationCatalog | [Project layout](references/03-unified-architecture.md#physical-ownership) and [ownership declarations](references/03-unified-architecture.md#ownership-artifact-composition-and-compiled-metadata) |
 | Change topology, isolation or deployment artifacts | [Placement](references/03-unified-architecture.md#deployment-and-active-resources), [startup fault policy](../monica-infra-hosting/references/application-model.md#startup-fault-policy) or `$monica-application-deployment` |
 | Change startup inputs or use the Manual profile | [Startup and local execution](references/04-startup-and-local-execution.md) |
 | Change schema ownership or migrate data | [Database migrations](references/05-database-migrations.md) |

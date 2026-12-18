@@ -24,7 +24,11 @@ Use a Web SDK host and a Razor presentation library. For a .NET 10 executable wh
 </Project>
 ```
 
-Apply the same property to a diagnostics-only Web host with no Razor files. For a Product host that only serves pages, register its presentation assembly and layout directly.
+Apply the same property to a diagnostics-only Web host with no Razor files.
+
+## Register a Product assembly
+
+For a Product host that only serves pages, register its presentation assembly and layout directly.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -40,7 +44,7 @@ builder.AddMonica(monica =>
 
 Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Complete the host with `app.UseMonica()` and `app.MapMonica()`. Configure authentication and policies in the host.
 
-For pages that inject generated application contracts, add `monica.AddApplicationUI()` and `monica.AddApplicationInvocation()` inside the callback. Configure the application model and any HTTP destinations as described in `$monica-application-ui` → `references/application-invocation.md`.
+For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. `AddApplicationUI()` alone does not register the invoker. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
 
 Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 

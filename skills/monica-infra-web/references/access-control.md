@@ -24,34 +24,51 @@ Import `Monica.Modules`, `Monica.Core.Authorization` and `Monica.Core.Authorizat
 
 ## Declare and enforce a permission
 
-In the owning module's `Describe(ModuleDescriptor module)`, declare stable names and metadata once.
+Declare business permissions and choose rules in each host that checks them. Use the host's single `AddMonica` callback without creating a module. This example assumes authentication with role claims. Any signed-in user can view orders. Only an approver can approve them.
 
 ```csharp
-module.Require<ModuleAuthorization, ModuleAuthorizationOption>(auth =>
-    auth.AddPermissions("Orders", PermissionScope.Application, p =>
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("OrderApprovers", policy => policy.RequireAuthenticatedUser().RequireRole("Approver")));
+
+builder.AddMonica(monica =>
+{
+    monica.AddAuthorization(auth =>
     {
-        p.Read("Orders.View").WithDescription("Permissions:View", typeof(OrderResource));
-        p.Execute("Orders.Submit").SupportsResource<Order>();
-        p.Write("Orders.Delete", PermissionTraits.Destructive).RequiresResource<Order>();
-    }, typeof(ModuleOrders)));
+        auth.AddPermissions("Orders", PermissionScope.Application, p =>
+        {
+            p.Read("Orders.View");
+            p.Execute("Orders.Approve");
+        });
+        auth.For("Orders.View").RequireAuthenticated();
+        auth.For("Orders.Approve").RequirePolicy("OrderApprovers");
+    });
+});
 ```
 
-Names are case-insensitive across the host. Conflicting declarations fail startup. Inspect `IPermissionCatalog.Permissions` and `Policies` for declarations and immutable compiled diagnostics. A host can elevate a supported resource to required with `AddResourceRequirement<Order>(...)`. A missing or incompatible resource fails the native policy as well as the authorizer.
+Import `Monica.Core.Modularity.Extensions`, `Monica.Modules` and `Monica.Core.Authorization.Models` in the host. In the role, import `Monica.Core.Authorization` and apply `[RequirePermission("Orders.Approve")]` to the `ApproveOrderAsync` implementation in `CommandHandler<IOrderingCommandApi>`. Protect the read operation with `[RequirePermission("Orders.View")]`. See `$monica-application-building-blocks` → `references/templates/operation.md#approve-an-order`.
 
-`EvaluateAvailabilityAsync` returns `RequiresResource` only when the caller still needs to supply a resource for the decision. A denied or unconfigured rule already has a final outcome. It returns `Denied` even when a mandatory resource is missing. The compiled resource mode still applies to endpoint validation.
+The execution pipeline checks the handler class and entry method for Local and HTTP calls. The generator rejects authorization and transaction attributes on application contracts and their methods. `[AllowAnonymous]` skips execution authorization. Combining it with `[RequirePermission]` fails startup.
 
-Use `[RequirePermission("Orders.View")]` on an operation method or application contract. Local and HTTP operation calls enforce the combined declaration and implementation policies in the execution pipeline. `[AllowAnonymous]` admits an explicitly public operation. Use `.RequirePermission("Orders.View")` on a host-owned Minimal API endpoint. When the effective policy requires a resource, evaluate it with the loaded object.
+Names are case-insensitive across the host. For a permission already declared by a module, configure only the host rule. Conflicting declarations fail startup. Use `.WithDescription("Permissions:View", typeof(OrderResource))` on a declaration for a localized description. Inspect `IPermissionCatalog.Permissions` and `Policies` for declarations and compiled diagnostics.
 
-For resource checks, map the endpoint with `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. In the facade or handler, load the resource and enforce access before returning protected data or mutating state.
+For page and button checks see `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries`. For caller identity see `$monica-infra-execution` → `references/caller-context-and-authority.md#carry-trusted-context-into-local-execution`.
 
-Monica validates operational endpoint contracts at startup. Routes contributed with `MonicaModule.UseEndpoints` inherit `OperationalAccessContract`. Each must explicitly declare `.RequirePermission(...)`, `.AuthorizeInFacade(...)` or `.AllowAnonymous()`. A generic authentication requirement is insufficient. Separately mapped operational downloads, exports and OpenAPI documents carry the same marker. Health probes, Shell redirects, static assets and ordinary host routes remain outside this check.
+## Authorize a loaded resource
+
+When the decision needs an order, declare `p.Write("Orders.Delete", PermissionTraits.Destructive).RequiresResource<Order>()` and configure its host rule. A host can also elevate `.SupportsResource<Order>()` to required with `AddResourceRequirement<Order>(...)`. Required resources preclude `[RequirePermission]` for that permission. Inject scoped `IPermissionAuthorizer` in the handler or facade and check the loaded order on every call before returning protected data or mutating state.
 
 ```csharp
 var decision = await authorizer.AuthorizeAsync("Orders.Delete", order, ct);
 if (!decision.IsAllowed) return decision.ToFailure();
 ```
 
-Inject scoped `IPermissionAuthorizer` and use `ToFailure<T>()` for typed results. Recheck on every operation. $monica-infra-ui (`references/shell-and-access.md`) covers presentation and $monica-infra-execution (`references/caller-context-and-authority.md`) covers trusted caller scopes.
+Use `ToFailure<T>()` for typed results. A missing or incompatible resource fails the native policy and the authorizer. `EvaluateAvailabilityAsync` returns `RequiresResource` only when supplying a resource could decide access. Denied and unconfigured rules return `Denied` even before selection. The compiled resource mode still applies to endpoint validation.
+
+## Protect a mapped endpoint
+
+On a host-owned Minimal API endpoint use `.RequirePermission("Orders.View")` for a resource-free check. For a loaded resource use `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. The facade must [enforce access](#authorize-a-loaded-resource).
+
+Monica validates operational endpoint contracts at startup. Routes contributed with `MonicaModule.UseEndpoints` inherit `OperationalAccessContract`. Each must explicitly declare `.RequirePermission(...)`, `.AuthorizeInFacade(...)` or `.AllowAnonymous()`. A generic authentication requirement is insufficient. Separately mapped operational downloads, exports and OpenAPI documents carry the same marker. Health probes, Shell redirects, static assets and ordinary host routes remain outside this check.
 
 ## Configure JWT and CORS independently
 

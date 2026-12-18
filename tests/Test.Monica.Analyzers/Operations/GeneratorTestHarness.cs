@@ -50,16 +50,19 @@ internal static class GeneratorTestHarness
         return Run(sources, optionsProvider: null, MetadataReferences, generators);
     }
 
+    // An application manifest must see only the selected product, never sibling fixtures in the test process.
     public static GeneratorTestRun RunWithReferences(
-        string source,
-        IReadOnlyCollection<MetadataReference> additionalReferences,
+        IReadOnlyList<string> sources,
+        IEnumerable<Assembly> packages,
+        IEnumerable<MetadataReference> projectReferences,
         params IIncrementalGenerator[] generators)
     {
-        return Run(
-            [source],
-            optionsProvider: null,
-            MetadataReferences.AddRange(additionalReferences),
-            generators);
+        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var package in packages) AddAssemblyClosure(package, paths);
+        var references = MetadataReferences.Where(r =>
+            r.Display is { } path && (Path.GetDirectoryName(path) == runtime || paths.Contains(path)));
+        return Run(sources, optionsProvider: null, [.. references, .. projectReferences], generators);
     }
 
     public static GeneratorTestRun RunNamedWithReferences(string assemblyName, string source,

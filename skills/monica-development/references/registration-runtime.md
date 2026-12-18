@@ -1,24 +1,41 @@
 # Module registration and runtime contracts
 
-`Describe(ModuleDescriptor)` declares the graph before options are materialized. `Require<TModule>()` includes a hard dependency. `AfterIfPresent<TModule>()` orders the current module after a target that is active in the compiled graph. Use `BeforeIfPresent<TModule>()` in a downstream package to order its middleware before an optional Core module without a reverse package reference. Use `RequireFeature(...)` for a feature owned by the current module. To require a feature on a direct hard dependency, declare the dependency first and then call `RequireDependencyFeature<TModule>(...)`.
+## Declare a module
 
-In `Describe`, `descriptor.Require<TModule, TOptions>(configure)` takes a required **options** callback. Use `Require<TModule>()` for the edge alone. On a fluent registration, `Require<TModule, TOptions>(dependency => dependency.Configure(configure))` takes a synchronous **registration** callback. `Include<TModule, TOptions>(provider => provider.Configure(configure))` selects a companion without adding a dependency or ordering edge. Both return the original registration. A provider can safely require its parent in `Describe`.
+Follow the [package layout](../../monica-architecture/references/module-layout.md) and `src/Hosting/Monica.StateStore/Modules/ModuleTaskProgress.cs`.
 
-Monica finalizes options dependency-first before service callbacks. Defaults from other modules precede direct host contributions, in declaration order within each group. Named profiles keep declaration order across both groups. A module reads its own `Option`, uses `GetOptions<TModule, TOptions>()` for a direct hard dependency, and uses `TryGetOptions<TModule, TOptions>()` for directly declared optional ordering.
+1. Define `Module{Name}Option : ModuleOptions<Module{Name}>` and `Module{Name} : MonicaModule<Module{Name}Option>`. The concrete module type identifies the graph node. `ModuleKey` is diagnostic.
+2. In `Monica.Modules` expose `Add{Name}` on `IMonicaBuilder` returning `ModuleRegistration<Module{Name}, Module{Name}Option>` from `builder.AddModule<...>(configure)`. Keep defaults in `ConfigureServices`. For explicit selections use `SatisfyFeature` and, for web-only features, `RequireWebHost`.
+3. In a [scenario host](../../monica-unit-testing/references/standards.md#scenario-ownership), verify defaults and resolution in a fresh scope after direct and transitive registration. Missing required selections must fail composition.
 
-Keep constructors and `Describe` independent of `Option`, `Application`, `Logger`, `ModuleKey` and host-backed helpers (`MO2001`). The `Monica.Core` analyzer skips nested functions and does not follow calls. Read state only when the callback actually runs after binding. Keep lifecycle overrides, application composition methods and startup work synchronous (`MO2002`).
+### Describe dependencies
+
+| In `Describe(ModuleDescriptor)` | Effect |
+| --- | --- |
+| `Require<TModule>()` | Include a dependency. `Require<TModule, TOptions>(configure)` also supplies option defaults. |
+| `AfterIfPresent<TModule>()`, `BeforeIfPresent<TModule>()` | Order against an active target. A downstream package can place middleware before a Core module without a reverse reference. |
+| `RequireFeature(...)` | Require a selection on this module. For a declared hard dependency use `RequireDependencyFeature<TModule>(...)`. |
+
+On a fluent registration, `Require<TModule, TOptions>(dependency => dependency.Configure(configure))` takes a synchronous **registration** callback. `Include<TModule, TOptions>(provider => provider.Configure(configure))` selects a companion without a graph edge. Both return the original registration. The provider can require its parent in `Describe`.
+
+Options finalize dependency-first before service callbacks. Dependency defaults precede host contributions in declaration order. Named profiles keep declaration order across both groups. Read `Option` locally, `GetOptions<TModule, TOptions>()` for direct dependencies and `TryGetOptions<TModule, TOptions>()` for direct optional ordering.
+
+Keep constructors and `Describe` independent of `Option`, `Application`, `Logger`, `ModuleKey` and host-backed helpers (`MO2001`). The analyzer skips nested functions and does not follow calls. Read state after binding. Lifecycle overrides, application composition and startup work must be synchronous (`MO2002`).
 
 ## Compose application registrations
 
-The single application authority implements `IApplicationCompositionModule`. After the user callback and the initial dependency descriptions, Core finalizes that authority's options once, applying dependency defaults before host contributions. `PrepareApplication` compiles its model and may call `MonicaApplication.ProjectApplicationIdentity` to project the selected deployment's name. Core then freezes identity and discovery, and `RegisterApplication` declares owned services and modules while the builder is still open. Newly added modules receive their dependency descriptions before the final graph seal. The authority's options and lifecycle are not replayed. Adding a second authority, changing the prepared authority, or recursively executing registration fails composition. Preparation does not read other modules' options or resolve services.
+One `IApplicationCompositionModule` owns application composition. After the user callback and initial dependency descriptions, Core finalizes its options once.
 
-ApplicationModel runs each declaration through `Composition.RunRegistration(declarationType, callback)`. Scoped registrations retain the original `Composition.RegistrationOwner` even when another module contributes defaults. During option and profile callbacks, `CurrentContributorModuleType` identifies the immediate contributing module and is null for direct host contributions. Option/profile callbacks, service and Web contributions, startup work and serial commits, and finalization callbacks restore the captured registration owner. `ModuleCompositionContext.RegistrationOwner` exposes that origin. A shared module's own lifecycle is unowned, so its resources must retain their individual declarations. Descriptor ownership is recorded without invoking factories, including hosted services added during finalization. This metadata does not gate passive application services.
+1. `PrepareApplication` compiles the model and may project the deployment name via `MonicaApplication.ProjectApplicationIdentity`. It cannot read other modules' options or resolve services.
+2. Core freezes identity and discovery. `RegisterApplication` declares services and modules before the builder closes. Core describes new dependencies before sealing the graph. A second authority, a change to the prepared authority or recursive registration fails composition.
 
-Module phases run on a serial control plane. `ScheduleStartupWork(...)` is for isolated synchronous work scheduled from `ConfigureBuilder`, `ConfigureServices`, a type-discovery commit, or `PostConfigureServices`; choose its barrier deliberately. Work queued from a discovery commit is already past `BeforeTypeDiscovery`. `BeforeHostLifecycle` and `NoBarrier` cannot have a serial service-registration commit. Use Generic Host lifecycle hooks for asynchronous work.
+`Composition.RunRegistration(declarationType, callback)` captures `Composition.RegistrationOwner`. Option and profile callbacks, service and Web contributions, startup work, serial commits and finalizers restore that owner. During option and profile callbacks `CurrentContributorModuleType` identifies the immediate contributor, or null for host contributions. Read the origin from `ModuleCompositionContext.RegistrationOwner`. Shared modules have unowned lifecycles, so retain ownership per declaration. Core records descriptor ownership without invoking factories, including hosted services added during finalization. Passive services remain available.
+
+Module phases are serial. Schedule isolated synchronous work with `ScheduleStartupWork(...)` from `ConfigureBuilder`, `ConfigureServices`, discovery commits or `PostConfigureServices`. Discovery commits are past `BeforeTypeDiscovery`. Neither `BeforeHostLifecycle` nor `NoBarrier` accepts a serial service-registration commit. Use Generic Host lifecycle hooks for asynchronous work.
 
 ## Coordinate state and service finalization
 
-Keep runtime state owned by the module, exposed through a module-owned singleton or internal registry when several phases need the same instance. A builder-extension closure or mutable options object is not a reliable store: transitive registration must have the same baseline behavior as direct `Add*()` registration. Do not hide mandatory services, middleware, endpoints, or post-configuration in the convenience extension.
+Share runtime state through a module-owned singleton or internal registry. Avoid mutable options and builder closures. Keep mandatory services, middleware, endpoints and post-configuration in the module so transitive registration works.
 
 Framework extensions that must share state before DI use `IMonicaCompositionContext.Composition`, the same `MonicaCompositionState` exposed by the builder, module composition context and `MonicaApplication`. `GetOrAdd<TState>` creates one host-owned state per type; recursive creation fails, and new state cannot be added after finalization. The extension owns any disposable resources it creates. `StartupConfiguration` is an immutable, shape-aware source snapshot captured before the user callback; `LiveConfiguration` retains accepted reloads and later projections. Never construct a temporary service provider or flatten the snapshot through `AsEnumerable()` to implement an early typed reader.
 

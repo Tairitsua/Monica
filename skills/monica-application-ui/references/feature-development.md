@@ -2,16 +2,34 @@
 
 Place a user task under `Presentation/{Product}.UI/Features/{Feature}`. Start with a page and add components, state or form models only when they own meaningful behavior. A page owns view-local state; a circuit-scoped service is appropriate only for deliberately shared state. Do not retain backend operation services in either owner.
 
+## Protect a Product page and command
+
+Start with the [Orders host rules and handler permissions](../../monica-infra-web/references/access-control.md#declare-and-enforce-a-permission). Register the [Product assembly](../../monica-infra-ui/references/application-hosting.md#register-a-product-assembly) and [generated clients](application-invocation.md#same-process-interactive-server). This fragment assumes an order selection, a localizer `L` and an `ApproveAsync` event handler.
+
+```razor
+@page "/orders/approval"
+@using Monica.Core.Authorization
+@using Monica.UI.Authorization
+@using Platform.Protocol.Domains.Ordering
+@attribute [RequirePermission("Orders.View")]
+@inject IOrderingCommandApi orders
+
+<MoAuthorize Permission="Orders.Approve">
+    <button type="button" disabled="@isSubmitting" @onclick="ApproveAsync">@L["Orders:Approve"]</button>
+</MoAuthorize>
+```
+
+`Orders.View` gates direct and interactive entry. `MoAuthorize` controls button visibility. [Submit the command](#submit-an-application-operation) in `ApproveAsync`. Verify [page admission](../../monica-infra-ui/references/shell-and-access.md#operational-page-access-and-error-boundaries) and direct calls. Anonymous visitors cannot enter, viewers can read but cannot approve, and approvers can do both.
+
 ## Submit an application operation
 
-Inject the published interface, such as `IOrderingCommandApi`, and call its named operation with a Protocol input DTO.
+Use the `long` ID and `Task<Result>` from `$monica-application-building-blocks` → `references/templates/operation.md#approve-an-order`.
 
 ```csharp
-var result = await orders.ApproveOrderAsync(
-    new InputApproveOrder(orderId), cancellationToken);
+var result = await orders.ApproveOrderAsync(orderId, cancellationToken);
 if (result.IsSuccess())
 {
-    selectedOrder = result.Data;
+    selectedOrder = null;
 }
 else
 {
@@ -19,15 +37,15 @@ else
 }
 ```
 
-Import `Monica.Core.Results` for result extensions. Show structured field errors from the result contract when present. Never render reserved diagnostics or raw exceptions to users. A failed result must not silently clear the form or show a success notification.
+Import `Monica.Core.Results`. For `Result<T>`, [check the payload](../../monica-infra-execution/references/results.md#reading-and-forwarding) before updating the view. Preserve failed drafts and show field errors. Never expose reserved diagnostics or raw exceptions.
 
-Use UI form models for partial input, selections, draft values and localized validation. Map them to stable requests only at submission. Keep business rules in backend use cases; page-level checks improve feedback without replacing server authorization or validation.
+Keep partial values, selections and localized validation in a form model. Map it to the request on submit. The application validates input DTOs recursively with DataAnnotations and `IValidatableObject`. Enforce business rules in the backend.
 
-Disable duplicate submissions while a write is pending. Never write during initialization, prerendering or reconnect. Account for both prerender and interactive reads, and [track work for the lifetime of the page](../../monica-ui-development/references/blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime). A canceled request may already have committed. Check the stored outcome before retrying.
+Block duplicate submissions. Never write on initialization, prerender or reconnect. Allow for prerender and interactive reads. [Bind work to page lifetime](../../monica-ui-development/references/blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime). After cancellation check whether a write committed before retrying.
 
 ## Compose the Product page
 
-Use native Blazor `@page` routes. Register the presentation assembly through `AddUIHost`. For example, `@attribute [Authorize(Policy = "Editors")]` on a page uses the host's registered policy on direct and interactive entry. See `$monica-infra-ui` → `references/shell-and-access.md` for policy, alias and resource rules. Authorize backend operations at their own boundary.
+Use native Blazor `@page` routes and register the presentation assembly through `AddUIHost`.
 
 Product owns navigation, scroll geometry, typography and controls. Start with native markup, local assets and `.razor.css`. For a partial numeric value use the [numeric draft example](../../monica-ui-development/references/native-controls.md#preserve-an-editable-numeric-draft). Add [headless interaction](../../monica-ui-components/references/primitives.md) only when needed. This document provides no Console theme, dialog outlets or implicit shell dimensions.
 
@@ -37,7 +55,7 @@ Verify refresh of an unlisted route, theme/overlay behavior after switching layo
 
 ## Copy the Ordering example
 
-In a Monica source checkout, start in `examples/Monica.ReferenceApplication/src/Presentation/Monica.Reference.UI`. The application owns the copied files and can change their markup and styles independently of package upgrades.
+`examples/Monica.ReferenceApplication/src/Presentation/Monica.Reference.UI` uses `InputApproveOrder` and `Result<OrderDto>`. Its command declares no approval permission. For restricted approval use the [protected example](#protect-a-product-page-and-command).
 
 | Task | Source and dependencies | Behavior to preserve |
 | --- | --- | --- |
