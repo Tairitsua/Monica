@@ -1,0 +1,6 @@
+.sw-root .sw-enum-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.sw-root .sw-enum-chip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; min-width: 0; padding: 2px 7px; border: 1px solid var(--mo-color-divider-light); border-radius: 4px; background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.sw-root .sw-enum-chip code { color: var(--mo-color-text); font-weight: 500; min-width: 0; }
+.sw-root .sw-enum-chip span, .sw-root .sw-enum-chip small { min-width: 0; }
+.sw-root .sw-param-input-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.sw-root .sw-param-input-value { flex: 1; min-width: 0; }

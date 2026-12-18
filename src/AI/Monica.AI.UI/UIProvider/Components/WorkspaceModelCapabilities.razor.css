@@ -1,3 +1,5 @@
+.aiw-page .aiw-tri-inline { display: flex; flex-wrap: wrap; gap: 4px; }
+
 .aiw-cap-pips { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
 .aiw-pip {
     display: inline-grid;

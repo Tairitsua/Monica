@@ -42,3 +42,5 @@
 .kr-source-controls > select.mo-input { flex: 1 1 235px; max-width: 315px; }
 
 .kr-setup-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+
+.kr-page .kr-record-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 240px; color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.45; }

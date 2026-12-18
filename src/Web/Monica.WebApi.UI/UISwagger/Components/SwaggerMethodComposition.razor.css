@@ -1,0 +1,4 @@
+.sw-root .sw-dist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sw-root .sw-dist__legend { display: flex; flex-wrap: wrap; gap: 9px 14px; }
+.sw-root .sw-dist__legend-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 2px 4px; border-radius: 4px; font-size: 12px; color: var(--mo-color-text-muted); }
+.sw-root .sw-dist__legend-btn:hover { background: var(--mo-color-surface-muted); }
