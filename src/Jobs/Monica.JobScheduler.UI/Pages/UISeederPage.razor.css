@@ -48,7 +48,7 @@
     color: var(--mo-color-text);
     font: 600 .8125rem var(--mo-font-family-mono);
 }
-.seeder-masthead-actions ::deep .mo-button {
+.seeder-masthead-actions > .mo-button {
     min-height: 34px;
     box-shadow: none;
     text-transform: none;

@@ -294,7 +294,7 @@
     display: flex;
     justify-content: flex-end;
 }
-.seeder-detail-footer ::deep .mo-button {
+.seeder-detail-footer > .mo-button {
     box-shadow: none;
     text-transform: none;
 }

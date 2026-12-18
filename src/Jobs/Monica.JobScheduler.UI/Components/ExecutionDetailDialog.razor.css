@@ -16,11 +16,10 @@
 .execution-detail { display: flex; flex-direction: column; gap: 20px; width: 100%; min-width: 0; }
 .execution-detail > * { flex: none; }
 .execution-detail__destinations { display: flex; flex-wrap: wrap; gap: 8px; }
-.execution-detail__destinations ::deep .mo-button { min-width: 0; padding: 6px 10px; border-radius: 5px; color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; line-height: 1.5; text-transform: none; }
-.execution-detail__destinations ::deep .mo-button[data-variant="outlined"] { color: var(--mo-color-text); border-color: var(--mo-color-input-border); }
-.execution-detail__destinations ::deep .mo-button > .mo-icon { width: 14px; height: 14px; font-size: 14px; }
-.execution-detail__destinations ::deep .execution-detail__cancel { color: color-mix(in srgb,var(--mo-color-error) 78%,var(--mo-color-text)); background: color-mix(in srgb,var(--mo-color-error) 9%,var(--mo-color-surface)); }
-.execution-detail__destinations ::deep [aria-disabled="true"] { opacity: .55; cursor: default; }
+.execution-detail__destinations > .mo-button { --mo-icon-size: 14px; min-width: 0; padding: 6px 10px; border-radius: 5px; color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; line-height: 1.5; text-transform: none; }
+.execution-detail__destinations > .mo-button[data-variant="outlined"] { color: var(--mo-color-text); border-color: var(--mo-color-input-border); }
+.execution-detail__destinations > .execution-detail__cancel { color: color-mix(in srgb,var(--mo-color-error) 78%,var(--mo-color-text)); background: color-mix(in srgb,var(--mo-color-error) 9%,var(--mo-color-surface)); }
+.execution-detail__destinations > [aria-disabled="true"] { opacity: .55; cursor: default; }
 .execution-detail__empty { display: grid; place-items: center; align-content: center; gap: 16px; min-height: 180px; min-width: 0; padding: 20px; text-align: center; color: var(--mo-color-text-muted); }
 .execution-detail__empty code { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; font-family: var(--mo-font-family-mono); font-size: .82rem; }
 .execution-detail__empty h3 { margin: 0; font-size: 1.1rem; font-weight: 500; }

@@ -131,7 +131,7 @@
         width: 100%;
     }
 
-    .trigger-dialog__actions ::deep .mo-button {
+    .trigger-dialog__actions > .mo-button {
         min-width: 0;
     }
 }

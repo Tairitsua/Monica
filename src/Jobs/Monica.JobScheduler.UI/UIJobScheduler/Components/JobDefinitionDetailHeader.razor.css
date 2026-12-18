@@ -14,8 +14,7 @@
 .job-detail-header__status ::deep .mo-icon{width:12px;height:12px}
 .job-detail-header__operations{flex:none;max-width:100%}
 .job-detail-header__actions{display:flex;align-items:center;justify-content:end;flex-wrap:nowrap;gap:8px}
-.job-detail-header__actions ::deep .mo-button{min-height:32px;padding:5px 10px;font-size:12px;font-weight:500;text-transform:none;border-radius:7px;box-shadow:none;white-space:nowrap}
-.job-detail-header__actions ::deep .mo-button > .mo-icon{width:14px;height:14px}
+.job-detail-header__actions .mo-button{--mo-icon-size:14px;min-height:32px;padding:5px 10px;font-size:12px;font-weight:500;text-transform:none;border-radius:7px;box-shadow:none;white-space:nowrap}
 @container scheduler-page (max-width:1050px){.job-detail-header__main{flex-direction:column;gap:16px}
 .job-detail-header__actions{justify-content:start;flex-wrap:wrap}
 }
@@ -25,4 +24,4 @@
 
 .job-detail-header__status[data-tone=error]{--tone:var(--mo-color-error)}
 .job-detail-header__status>i{flex:none;width:7px;height:7px;background:var(--tone);border-radius:2px}
-.job-detail-header__actions ::deep .mo-button[data-variant="outlined"]{border-color:var(--mo-color-input-border)}
+.job-detail-header__actions .mo-button[data-variant="outlined"]{border-color:var(--mo-color-input-border)}
