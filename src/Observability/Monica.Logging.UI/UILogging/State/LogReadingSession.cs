@@ -1,11 +1,9 @@
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Logging.UI.UILogging.Models;
 using Monica.Logging.UI.UILogging.Support;
-using Monica.Modules;
 
 namespace Monica.Logging.UI.UILogging.State;
 
@@ -24,8 +22,7 @@ public sealed class LogReadingSession : IAsyncDisposable
     private readonly ScreenLogBuffer _buffer;
     private LogTailService _tail;
     private readonly LogFileQueryService _files;
-    private readonly IOptions<ModuleLoggingUIOption> _options;
-    private readonly ILogger<LoggingService> _logger;
+    private readonly ILogger<LogReadingSession> _logger;
     private readonly SemaphoreSlim _operations = new(1, 1);
     private readonly object _sync = new();
     private readonly CancellationTokenSource _lifetime = new();
@@ -44,28 +41,14 @@ public sealed class LogReadingSession : IAsyncDisposable
     private string? _error;
 
     internal LogReadingSession(ScreenLogBuffer buffer, LogTailService tail, LogFileQueryService files,
-        IOptions<ModuleLoggingUIOption> options, ILogger<LoggingService> logger)
+        ILogger<LogReadingSession> logger)
     {
         _buffer = buffer;
         _tail = tail;
         _files = files;
-        _options = options;
         _logger = logger;
         _snapshot = Decorate(buffer.Snapshot());
     }
-
-    /// <summary>Composition-time UI defaults; this reader does not mutate these shared options.</summary>
-    public ModuleLoggingUIOption UIOption => _options.Value;
-    /// <summary>The shared catalog's allowed inspection directory.</summary>
-    public string LogDirectory => _files.LogDirectory;
-    /// <summary>The full path of the last adopted source, rather than a pending selection.</summary>
-    public string CurrentLogFilePath { get { lock (_sync) return _snapshot.Source!.FilePath; } }
-    /// <summary>Whether this reader's following loop is currently enabled.</summary>
-    public bool IsRunning { get { lock (_sync) return _snapshot.IsRunning; } }
-    /// <summary>Total complete physical lines observed in the adopted file generation.</summary>
-    public long TotalFileLineCount { get { lock (_sync) return _snapshot.TotalFileLineCount; } }
-    /// <summary>Whether the source existed at the last successful read; this getter performs no filesystem query.</summary>
-    public bool LogFileExists { get { lock (_sync) return _snapshot.FileExists; } }
 
     /// <summary>Returns the last adopted immutable evidence graph without reading the file.</summary>
     public ScreenLogSnapshot GetSnapshot()
@@ -136,9 +119,7 @@ public sealed class LogReadingSession : IAsyncDisposable
             LogTailService candidate;
             try
             {
-                candidate = _tail.CreateReader();
-                if (relativePath is not null)
-                    candidate.SwitchToFile(_files.ResolveFilePath(relativePath));
+                candidate = _tail.CreateReader(relativePath is null ? null : _files.ResolveFilePath(relativePath));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
             { RecordFailure(ex.Message); return Result.Failure<ScreenLogSnapshot>($"Failed to select log file: {ex.Message}"); }
@@ -233,14 +214,6 @@ public sealed class LogReadingSession : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(snapshot);
         return ExportLines(snapshot, snapshot.Lines);
     }
-
-    /// <summary>Lists the shared catalog without changing this reader's source or following state.</summary>
-    public Task<Result<IReadOnlyList<LogFileDescriptor>>> ListFilesAsync(CancellationToken cancellationToken = default)
-        => ExecuteAsync(token => _files.ListFilesAsync(token), cancellationToken);
-
-    /// <summary>The caller owns and must dispose a returned live download stream.</summary>
-    public Task<Result<FileStream>> OpenFileAsync(string relativePath, CancellationToken cancellationToken = default)
-        => ExecuteAsync(token => _files.OpenFileAsync(relativePath, token), cancellationToken);
 
     /// <summary>Subscribes to this reader's immutable snapshots. Disposing the subscription does not stop following.</summary>
     public LoggingSubscription Subscribe()

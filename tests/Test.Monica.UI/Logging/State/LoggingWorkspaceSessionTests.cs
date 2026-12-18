@@ -161,6 +161,11 @@ public sealed class LoggingWorkspaceSessionTests
         firstOwner.MarkInitialized(first).Should().BeTrue();
         secondOwner.MarkInitialized(second).Should().BeTrue();
 
+        var visible = LogReadingSession.ExportSnapshot(first.GetSnapshot());
+        Encoding.UTF8.GetString(visible.Content).Should().Be("needle alpha\n");
+        var retained = (await first.ExportBufferAsync(firstScope.CancellationToken)).ShouldSucceed();
+        Encoding.UTF8.GetString(retained.Content).Should().Be("alpha\nneedle alpha\n");
+
         firstNavigation.NavigateTo("health-checks");
         await firstScope.DisposeAsync();
 
@@ -171,6 +176,8 @@ public sealed class LoggingWorkspaceSessionTests
         second.GetSnapshot().IsRunning.Should().BeTrue();
         secondNavigation.NavigateTo("logging-monitor/files");
         secondOwner.GetReader().Should().BeSameAs(second);
+        var other = (await second.ExportBufferAsync(secondScope.CancellationToken)).ShouldSucceed();
+        Encoding.UTF8.GetString(other.Content).Should().Be("beta\n");
         (await second.PauseAsync(secondScope.CancellationToken)).ShouldSucceed();
     }
 

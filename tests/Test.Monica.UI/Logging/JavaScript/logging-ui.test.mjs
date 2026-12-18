@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../../../../src/Observability/Monica.Logging.UI/wwwroot/js/logging-ui.js', import.meta.url), 'utf8');
-const { downloadFile } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { downloadContent, downloadFile } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 // These tests own browser boundaries only; they do not emulate browser download policy.
 function browser(t, { response, fetchError, clickError, hasHost = true } = {}) {
@@ -92,8 +92,25 @@ function browser(t, { response, fetchError, clickError, hasHost = true } = {}) {
     };
 }
 
+test('DownloadContent_WhenExportingSessionEvidence_ShouldSaveOnlyTheProvidedBytesWithoutFetching', async t => {
+    const surface = browser(t);
+    const bytes = Buffer.from('needle 日志 %20 #\n\n');
+    const filename = 'reader-v1.log';
+
+    assert.equal(downloadContent(filename, 'text/plain', bytes), true);
+
+    assert.equal(surface.requests.length, 0);
+    assert.equal(surface.downloads.length, 1);
+    const download = surface.downloads[0];
+    assert.equal(download.filename, filename);
+    assert.equal(download.blob.type, 'text/plain');
+    assert.deepEqual(Buffer.from(await download.blob.arrayBuffer()), bytes);
+    surface.runTimers();
+    assert.equal(surface.activeUrls.size, 0);
+});
+
 for (const url of [
-    'http://logging.example.test/logging-ui/current/export',
+    'http://logging.example.test/logging-ui/files/log-0.log',
     'http://logging.example.test/services/operations/logging-ui/files/archive/%E6%97%A5%E5%BF%97%20%231.log'
 ]) {
     test(`DownloadFile_WhenRequested_ShouldSaveCompleteBlobWithoutNavigatingToHttp: ${url}`, async t => {
@@ -156,7 +173,7 @@ for (const status of [404, 500]) {
     test(`DownloadFile_WhenHttpStatusIs${status}_ShouldRejectWithoutSavingErrorBody`, async t => {
         const surface = browser(t, { response: new Response('server error', { status }) });
 
-        await assert.rejects(downloadFile('/logging-ui/current/export'), new RegExp(String(status)));
+        await assert.rejects(downloadFile('/logging-ui/files/log-0.log'), new RegExp(String(status)));
 
         assert.equal(surface.downloads.length, 0);
         assert.equal(surface.activeUrls.size, 0);
@@ -186,7 +203,7 @@ test('DownloadFile_WhenBodyReadFails_ShouldRejectWithoutSavingPartialContent', a
         }
     });
 
-    await assert.rejects(downloadFile('/logging-ui/current/export'), failure);
+    await assert.rejects(downloadFile('/logging-ui/files/log-0.log'), failure);
 
     assert.equal(surface.downloads.length, 0);
     assert.equal(surface.activeUrls.size, 0);
@@ -196,7 +213,7 @@ test('DownloadFile_WhenClickFails_ShouldRemoveAnchorAndReleaseBlob', async t => 
     const failure = new Error('Download click failed');
     const surface = browser(t, { clickError: failure });
 
-    await assert.rejects(downloadFile('/logging-ui/current/export'), failure);
+    await assert.rejects(downloadFile('/logging-ui/files/log-0.log'), failure);
     surface.runTimers();
 
     assert.equal(surface.downloads.length, 0);
@@ -218,7 +235,7 @@ test('DownloadFile_WhenUrlIsMissing_ShouldReturnFalseWithoutFetching', async t =
 test('DownloadFile_WhenDomHostIsMissing_ShouldReturnFalseWithoutFetching', async t => {
     const surface = browser(t, { hasHost: false });
 
-    assert.equal(await downloadFile('/logging-ui/current/export'), false);
+    assert.equal(await downloadFile('/logging-ui/files/log-0.log'), false);
     assert.equal(surface.requests.length, 0);
     assert.equal(surface.downloads.length, 0);
 });

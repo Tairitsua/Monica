@@ -13,6 +13,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- Logging UI exports use the current reader. Removed `LoggingService`, the host buffer and `/logging-ui/current/export`. Create and dispose custom readers through `LogReadingSessionFactory`. Use `GetSnapshot()` for reader state and `LogFileQueryService` for files. See [logging](skills/monica-infra-observability/references/logging.md).
 - Removed `IDistributedStateStore.QueryStateAsync`, `Monica.StateStore.Queries` and `EStateStoreCapabilities.QueryState`. Use key or bulk reads, or scan keys on providers that support it. See [state stores](skills/monica-infra-coordination/references/state-stores.md).
 - `RequestValidationException` now takes the validation results only. Read `ValidationErrors` for field details. The other constructors and mutable log level have been removed.
 - Removed lifetime markers, exposure attributes, automatic alias forwarding and the associated DI options and findings. Register ordinary services on `IServiceCollection`. Repository, Application, Mediator, EventBus and MVC modules now own [building-block lifetimes](skills/monica-infra-hosting/references/dependency-injection.md#constructor-injection-and-lifetime). Custom repositories are scoped. The DI workbench inspects the final service collection.

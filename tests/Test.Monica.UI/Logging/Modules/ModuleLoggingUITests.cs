@@ -9,8 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Models;
 using Monica.Logging.UI.UILogging.Models;
 using Monica.Logging.UI.UILogging.State;
+using Monica.Logging.UI.UILogging.Support;
 using Monica.Testing.Hosting;
-using Monica.Testing.Results;
 using Test.Monica.UI.Logging.Support;
 using Xunit;
 
@@ -23,35 +23,15 @@ public sealed class ModuleLoggingUITests
 {
     private const string DOWNLOAD_NAME = "日志 %20 #.log";
     private const string RELATIVE_LOG_PATH = "archive/" + DOWNLOAD_NAME;
-    private static readonly string[] BufferLines = ["[INF] 第一行 — café", "[ERR] literal %20 and # preserved"];
     private static readonly byte[] FileBytes = Encoding.UTF8.GetBytes("\uFEFF日志文件\r\n100% complete\nlast line");
 
     [Fact]
-    public async Task Downloads_WhenUiIsRegistered_ShouldRemainAvailableWithoutAListingApi()
+    public async Task Download_WhenUiIsRegistered_ShouldExposeOnlyTheRawFileEndpoint()
     {
         using var factory = new LoggingUITestApplicationFactory();
         await WriteLogFileAsync(factory.LogDirectory);
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        application.Services.GetRequiredService<ScreenLogBuffer>().Reset(BufferLines);
         using var client = CreateClient(application);
-
-        using var exportResponse = await client.GetAsync(
-            "/logging-ui/current/export", TestContext.Current.CancellationToken);
-        exportResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        exportResponse.Content.Headers.ContentType?.MediaType.Should().Be("text/plain");
-        var exportDisposition = exportResponse.Content.Headers.ContentDisposition;
-        exportDisposition.Should().NotBeNull();
-        exportDisposition!.DispositionType.Should().Be("attachment");
-        exportDisposition.FileNameStar.Should().MatchRegex(@"^temp-logs-\d{14}\.log$");
-        var exportBytes = await exportResponse.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
-        var timestampLineEnd = Array.IndexOf(exportBytes, (byte)'\n') + 1;
-        timestampLineEnd.Should().BeGreaterThan(0);
-        Encoding.UTF8.GetString(exportBytes, 0, timestampLineEnd).Should().StartWith("# Exported at ");
-        // The first line contains wall-clock time; the remaining exported bytes are deterministic.
-        var expectedExportBody = Encoding.UTF8.GetBytes(
-            $"# Total Stored Lines: {BufferLines.Length}{Environment.NewLine}{Environment.NewLine}" +
-            string.Join(Environment.NewLine, BufferLines) + Environment.NewLine);
-        exportBytes[timestampLineEnd..].Should().Equal(expectedExportBody);
 
         using var fileResponse = await client.GetAsync(
             DownloadPath(), TestContext.Current.CancellationToken);
@@ -64,27 +44,20 @@ public sealed class ModuleLoggingUITests
         (await fileResponse.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken))
             .Should().Equal(FileBytes);
 
-        var endpoints = GetLoggingEndpoints(application);
-        var downloadEndpoints = endpoints.Where(endpoint =>
-            endpoint.RoutePattern.RawText is "/logging-ui/current/export" or "/logging-ui/files/{*filePath}")
-            .ToArray();
-        downloadEndpoints.Should().HaveCount(2);
-        foreach (var endpoint in downloadEndpoints)
-        {
-            endpoint.Metadata.GetMetadata<MonicaEndpointMetadata>()?.Kind.Should().Be(MonicaEndpointKind.Ui);
-            endpoint.Metadata.GetMetadata<MonicaMinimalApiMetadata>().Should().BeNull();
-        }
+        var endpoint = GetLoggingEndpoints(application).Should().ContainSingle().Which;
+        endpoint.RoutePattern.RawText.Should().Be("/logging-ui/files/{*filePath}");
+        endpoint.Metadata.GetMetadata<MonicaEndpointMetadata>()?.Kind.Should().Be(MonicaEndpointKind.Ui);
+        endpoint.Metadata.GetMetadata<MonicaMinimalApiMetadata>().Should().BeNull();
 
-        var listEndpoint = endpoints.SingleOrDefault(endpoint => endpoint.RoutePattern.RawText == "/logging-ui/files");
+        using var exportResponse = await client.GetAsync("/logging-ui/current/export", TestContext.Current.CancellationToken);
+        exportResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        exportResponse.Content.Headers.ContentDisposition.Should().BeNull();
         using var listResponse = await client.GetAsync("/logging-ui/files", TestContext.Current.CancellationToken);
-        listEndpoint.Should().BeNull();
         listResponse.IsSuccessStatusCode.Should().BeFalse();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Downloads_WhenRequestArrivesOnAnotherPort_ShouldReturnNotFound(bool downloadFile)
+    [Fact]
+    public async Task Download_WhenRequestArrivesOnAnotherPort_ShouldReturnNotFound()
     {
         using var factory = new LoggingUITestApplicationFactory(endpointPort: 31447);
         await WriteLogFileAsync(factory.LogDirectory);
@@ -93,7 +66,7 @@ public sealed class ModuleLoggingUITests
 
         // TestServer uses local port zero, so this request cannot pass the configured Monica port guard.
         using var response = await client.GetAsync(
-            downloadFile ? DownloadPath() : "/logging-ui/current/export",
+            DownloadPath(),
             TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -120,28 +93,16 @@ public sealed class ModuleLoggingUITests
     }
 
     [Fact]
-    public async Task ExportCurrent_WhenTheLegacyReaderHasAKeywordFilter_ShouldPreserveItsExistingFilterHeaderAndAllRetainedLines()
+    public async Task AddLoggingUI_WhenResolvingHostServices_ShouldKeepMutableReaderStateOutOfTheContainer()
     {
         using var factory = new LoggingUITestApplicationFactory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        application.Services.GetRequiredService<ScreenLogBuffer>().Reset(BufferLines);
-        var filtered = (await application.Services.GetRequiredService<LoggingService>().UpdateFilterAsync("%20", true)).ShouldSucceed()!;
-        filtered.Lines.Should().ContainSingle().Which.Raw.Should().Be(BufferLines[1]);
-        using var client = CreateClient(application);
 
-        using var response = await client.GetAsync("/logging-ui/current/export", TestContext.Current.CancellationToken);
-        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/plain");
-        response.Content.Headers.ContentDisposition?.FileNameStar.Should().MatchRegex(@"^temp-logs-\d{14}\.log$");
-        var firstLineEnd = text.IndexOf('\n') + 1;
-        firstLineEnd.Should().BeGreaterThan(0);
-        text[..firstLineEnd].Should().StartWith("# Exported at ");
-        text[firstLineEnd..].Should().Be(
-            $"# Filter: Keyword=%20, OnlyCapture=True{Environment.NewLine}" +
-            $"# Total Stored Lines: {BufferLines.Length}{Environment.NewLine}{Environment.NewLine}" +
-            string.Join(Environment.NewLine, BufferLines) + Environment.NewLine);
+        application.Services.GetService<ScreenLogBuffer>().Should().BeNull();
+        application.Services.GetService<LogTailService>().Should().BeNull();
+        application.Services.GetService<LogReadingSession>().Should().BeNull();
+        await using var reader = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
+        reader.GetSnapshot().RetainedLines.Should().BeEmpty();
     }
 
     private static HttpClient CreateClient(MonicaTestApplication application) =>

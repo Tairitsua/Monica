@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -9,11 +8,9 @@ using Monica.Modules;
 namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Complete physical lines read from one observed file generation.</summary>
-public readonly record struct LogReadResult(IReadOnlyList<string> Lines, long StartLineNumber)
+internal readonly record struct LogReadResult(IReadOnlyList<string> Lines, long StartLineNumber)
 {
     public bool FileExists { get; init; }
-    public long TotalLineCount { get; init; }
-    public string Generation { get; init; } = string.Empty;
     public bool SourceReset { get; init; }
     public DateTimeOffset ReadAt { get; init; }
 }
@@ -24,67 +21,32 @@ public readonly record struct LogReadResult(IReadOnlyList<string> Lines, long St
 /// </summary>
 /// <remarks>
 /// Default reads follow the latest Serilog period and size sequence on every poll. Explicit selections
-/// remain pinned to their path across reads and cursor copies. Reads are serialized. Cancellation throws and does not adopt an incomplete read. Truncation and
+/// remain pinned to their path across reads and cursor copies. The owning session serializes reads
+/// and only adopts a candidate cursor after success. Truncation and
 /// observable replacement invalidate the generation. Detection uses length, prior prefix/end bytes,
 /// and Windows creation time; Unix creation timestamps can change on append when birth time is unavailable.
 /// It is not an operating-system file identity and cannot prove every in-place rewrite.
 /// A file read is bounded to its opening length, not a filesystem-atomic archive snapshot.
 /// </remarks>
-public sealed class LogTailService(
+internal sealed class LogTailService(
     IOptions<ModuleLoggingOption> loggingOptions,
     IOptions<ModuleLoggingUIOption> uiOptions,
-    ILogger<LogTailService> logger)
+    ILogger logger,
+    string? pinnedFilePath = null)
 {
-    private readonly SemaphoreSlim _readGate = new(1, 1);
-    private readonly object _sync = new();
-    private readonly TimeSpan _pollingInterval = GetPollingInterval(uiOptions.Value);
     private readonly int _retainedTailLimit = (int)Math.Min(int.MaxValue, Math.Max(2L, (long)uiOptions.Value.MaxDisplayLines * 2));
-    private string _logFilePath = ResolveLogFilePath(loggingOptions.Value, uiOptions.Value);
-    private bool _isPinned;
     private Cursor _cursor = Cursor.Empty(Guid.NewGuid().ToString("N"));
 
-    internal bool IsPinned { get { lock (_sync) return _isPinned; } }
-    public string LogFilePath { get { lock (_sync) return _logFilePath; } }
-    public string LogDirectory => Path.GetDirectoryName(LogFilePath) ?? AppContext.BaseDirectory;
-    public bool LogFileExists => File.Exists(LogFilePath);
-    public long CurrentLineNumber { get { lock (_sync) return _cursor.LineCount; } }
-    public long TotalFileLineCount => CurrentLineNumber;
-    public string Generation { get { lock (_sync) return _cursor.Generation; } }
-    public TimeSpan PollingInterval => _pollingInterval;
+    public bool IsPinned { get; } = pinnedFilePath is not null;
+    public string LogFilePath { get; private set; } = pinnedFilePath ?? ResolveLogFilePath(loggingOptions.Value, uiOptions.Value);
+    public long TotalFileLineCount => _cursor.LineCount;
+    public string Generation => _cursor.Generation;
+    public TimeSpan PollingInterval { get; } = GetPollingInterval(uiOptions.Value);
 
-    /// <summary>Creates a fully independent cursor using the same immutable module configuration.</summary>
-    internal LogTailService CreateReader() => new(loggingOptions, uiOptions, logger);
+    public LogTailService CreateReader(string? pinnedPath) => new(loggingOptions, uiOptions, logger, pinnedPath);
 
-    /// <summary>Copies an adopted cursor for transactional session reads; no mutable byte arrays are shared with an in-progress read.</summary>
-    internal LogTailService CreateCursorCopy()
-    {
-        var reader = CreateReader();
-        lock (_sync)
-        {
-            reader._logFilePath = _logFilePath;
-            reader._isPinned = _isPinned;
-            reader._cursor = _cursor;
-        }
-        return reader;
-    }
-
-    /// <summary>Pins this cursor to one file, including after rotation. Stop the following loop before switching.</summary>
-    public void SwitchToFile(string newFilePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(newFilePath);
-        var path = Path.GetFullPath(newFilePath);
-        _readGate.Wait();
-        try
-        {
-            lock (_sync)
-            {
-                _isPinned = true;
-                _logFilePath = path;
-                _cursor = Cursor.Empty(Guid.NewGuid().ToString("N"));
-            }
-        }
-        finally { _readGate.Release(); }
-    }
+    // Cursor records and their byte arrays are immutable after publication. Reads replace the entire record.
+    public LogTailService CreateCursorCopy() => (LogTailService)MemberwiseClone();
 
     /// <summary>Reads the latest requested complete lines and adopts a fresh cursor after success.</summary>
     public Task<Result<LogReadResult>> ReadLatestLinesAsync(int lineCount, CancellationToken cancellationToken = default)
@@ -99,21 +61,20 @@ public sealed class LogTailService(
 
     private async Task<Result<LogReadResult>> ReadAsync(int lineLimit, bool latest, CancellationToken token)
     {
-        await _readGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             token.ThrowIfCancellationRequested();
-            string previousPath;
-            Cursor before;
-            lock (_sync) { previousPath = _logFilePath; before = _cursor; }
-            var path = _isPinned ? previousPath : RollingLogFiles.ResolveLatest(
+            var previousPath = LogFilePath;
+            var before = _cursor;
+            var path = IsPinned ? previousPath : RollingLogFiles.ResolveLatest(
                 ResolveLogFilePath(loggingOptions.Value, uiOptions.Value), loggingOptions.Value);
             var rotated = path != previousPath;
             if (!File.Exists(path))
             {
                 var absent = Cursor.Empty(before.Exists ? Guid.NewGuid().ToString("N") : before.Generation) with { Initialized = true };
                 token.ThrowIfCancellationRequested();
-                lock (_sync) { _logFilePath = path; _cursor = absent; }
+                LogFilePath = path;
+                _cursor = absent;
                 return Result.Success(CreateReadResult([], 1, absent, before.Exists));
             }
 
@@ -157,7 +118,8 @@ public sealed class LogTailService(
             var anchor = await ReadBytesAsync(stream, Math.Max(0, length - 256), (int)Math.Min(256, length), token).ConfigureAwait(false);
             var after = new Cursor(generation, true, true, length, lineCount, pending.ToArray(), creation, prefix, anchor);
             token.ThrowIfCancellationRequested();
-            lock (_sync) { _logFilePath = path; _cursor = after; }
+            LogFilePath = path;
+            _cursor = after;
             return Result.Success(CreateReadResult(Array.AsReadOnly(queue.ToArray()), Math.Max(1, lineCount - queue.Count + 1), after, changed || !before.Initialized));
         }
         catch (OperationCanceledException) { throw; }
@@ -166,19 +128,17 @@ public sealed class LogTailService(
             logger.LogWarning(ex, "Failed to read log file {FilePath}.", LogFilePath);
             return Result.Failure<LogReadResult>("Failed to read log file.");
         }
-        finally { _readGate.Release(); }
     }
 
     /// <summary>Reads earlier complete physical lines without moving this cursor or changing its source generation.</summary>
     public async Task<Result<LogReadResult>> ReadLinesBeforeAsync(long beforeLineNumber, int lineCount, CancellationToken cancellationToken = default)
     {
-        await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var start = Math.Max(1, beforeLineNumber - Math.Max(1, lineCount));
             var lines = await ReadRangeAsync(LogFilePath, start, beforeLineNumber - 1, cancellationToken).ConfigureAwait(false);
-            return Result.Success(new LogReadResult(lines, start) { Generation = Generation, FileExists = File.Exists(LogFilePath), TotalLineCount = TotalFileLineCount, ReadAt = DateTimeOffset.UtcNow });
+            return Result.Success(new LogReadResult(lines, start));
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -186,32 +146,16 @@ public sealed class LogTailService(
             logger.LogWarning(ex, "Failed to read earlier log lines from {FilePath}.", LogFilePath);
             return Result.Failure<LogReadResult>("Failed to read earlier log lines.");
         }
-        finally { _readGate.Release(); }
-    }
-
-    /// <summary>Compatibility line stream. Source-aware readers should use ReadNextAsync instead.</summary>
-    public async IAsyncEnumerable<string> WatchAsync([EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var result = await ReadNextAsync(cancellationToken).ConfigureAwait(false);
-            var error = result.WithoutData();
-            var batch = result.Data;
-            if (result.IsFailure()) throw new IOException(error.Message);
-            foreach (var line in batch.Lines) yield return line;
-            await Task.Delay(_pollingInterval, cancellationToken).ConfigureAwait(false);
-        }
     }
 
     /// <summary>Checks the last adopted fingerprint without changing the cursor.</summary>
     internal async Task<bool> IsCurrentAsync(string generation, CancellationToken token)
     {
-        await _readGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            Cursor current;
-            string path;
-            lock (_sync) { current = _cursor; path = _logFilePath; }
+            token.ThrowIfCancellationRequested();
+            var current = _cursor;
+            var path = LogFilePath;
             if (current.Generation != generation || !current.Exists || !File.Exists(path)) return false;
             await using var stream = OpenRead(path);
             return stream.Length >= current.Position && ReadCreationTime(path) == current.CreationTime
@@ -224,7 +168,6 @@ public sealed class LogTailService(
             logger.LogWarning(ex, "The observed log source could not be verified: {FilePath}.", LogFilePath);
             return false;
         }
-        finally { _readGate.Release(); }
     }
 
     internal static async Task<IReadOnlyList<string>> ReadRangeAsync(string path, long start, long end, CancellationToken token)
@@ -270,7 +213,7 @@ public sealed class LogTailService(
     }
 
     private static LogReadResult CreateReadResult(IReadOnlyList<string> lines, long start, Cursor cursor, bool reset)
-        => new(lines, start) { Generation = cursor.Generation, FileExists = cursor.Exists, TotalLineCount = cursor.LineCount, SourceReset = reset, ReadAt = DateTimeOffset.UtcNow };
+        => new(lines, start) { FileExists = cursor.Exists, SourceReset = reset, ReadAt = DateTimeOffset.UtcNow };
 
     private static FileStream OpenRead(string path) => new(path, new FileStreamOptions
     {

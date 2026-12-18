@@ -63,14 +63,16 @@ public sealed class LogFileLocationTests
             configureLoggingUi: static option => option.LogDirectory = null);
         await using var first = await firstFactory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var second = await secondFactory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var firstService = first.Services.GetRequiredService<LoggingService>();
-        var secondService = second.Services.GetRequiredService<LoggingService>();
         var firstPath = Path.Combine(firstFactory.LogDirectory, "Logs", "first.log");
         var secondPath = Path.Combine(secondFactory.LogDirectory, "Logs", "second.log");
-        firstService.CurrentLogFilePath.Should().Be(firstPath);
-        secondService.CurrentLogFilePath.Should().Be(secondPath);
-        firstService.LogDirectory.Should().Be(Path.GetDirectoryName(firstPath));
-        secondService.LogDirectory.Should().Be(Path.GetDirectoryName(secondPath));
+        first.Services.GetRequiredService<LogFileQueryService>().LogDirectory.Should().Be(Path.GetDirectoryName(firstPath));
+        second.Services.GetRequiredService<LogFileQueryService>().LogDirectory.Should().Be(Path.GetDirectoryName(secondPath));
+        await using (var firstReader = first.Services.GetRequiredService<LogReadingSessionFactory>().Create())
+        await using (var secondReader = second.Services.GetRequiredService<LogReadingSessionFactory>().Create())
+        {
+            firstReader.GetSnapshot().Source!.FilePath.Should().Be(firstPath);
+            secondReader.GetSnapshot().Source!.FilePath.Should().Be(secondPath);
+        }
 
         first.Services.GetRequiredService<ILogger<LogFileLocationTests>>().LogWarning("First host marker: reader-one");
         second.Services.GetRequiredService<ILogger<LogFileLocationTests>>().LogWarning("Second host marker: reader-two");

@@ -33,9 +33,9 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "host_99.log", "invalid sequence\n");
         await WriteAsync(factory, "host-other_9000.log", "unrelated\n");
         await using var app = await factory.CreateAsync(cancellationToken: token);
-        var service = app.Services.GetRequiredService<LoggingService>();
-        await using var live = service.CreateSession();
-        await using var pinned = service.CreateSession();
+        var readers = app.Services.GetRequiredService<LogReadingSessionFactory>();
+        await using var live = readers.Create();
+        await using var pinned = readers.Create();
         var before = Value(await live.InitializeAsync(10, token));
         Assert.Equal(previous, before.Source!.RelativePath);
         Assert.False(before.Source.IsPinned);
@@ -62,15 +62,15 @@ public sealed class LogReadingSessionTests
     }
 
     [Fact]
-    public async Task CreateSession_WhenReadersChooseDifferentFiles_ShouldKeepTheirSourceFilterAndLifecycleIndependent()
+    public async Task Create_WhenReadersChooseDifferentFiles_ShouldKeepTheirSourceFilterAndLifecycleIndependent()
     {
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "a.log", "alpha\nneedle in alpha\n");
         await WriteAsync(factory, "b.log", "beta\nneedle in beta\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var service = application.Services.GetRequiredService<LoggingService>();
-        await using var first = service.CreateSession();
-        await using var second = service.CreateSession();
+        var readers = application.Services.GetRequiredService<LogReadingSessionFactory>();
+        await using var first = readers.Create();
+        await using var second = readers.Create();
 
         var firstView = Value(await first.SwitchToFileAsync("a.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var secondView = Value(await second.SwitchToFileAsync("b.log", 100, cancellationToken: TestContext.Current.CancellationToken));
@@ -89,8 +89,10 @@ public sealed class LogReadingSessionTests
         Value(await second.RefreshAsync(cancellationToken: TestContext.Current.CancellationToken)).Lines.Select(static line => line.Raw).Should().Equal("beta", "needle in beta", "new beta");
         first.GetSnapshot().Lines.Select(static line => line.Raw).Should().Equal("needle in alpha");
 
-        // Page-owned readers cannot replace the host buffer served by the legacy export endpoint.
-        service.GetSnapshot().TotalStoredLines.Should().Be(0);
+        await using var fresh = readers.Create();
+        fresh.GetSnapshot().TotalStoredLines.Should().Be(0);
+        fresh.GetSnapshot().Filter.IsActive.Should().BeFalse();
+        fresh.GetSnapshot().IsRunning.Should().BeFalse();
     }
 
     [Fact]
@@ -103,7 +105,7 @@ public sealed class LogReadingSessionTests
         var path = Path.Combine(factory.LogDirectory, "utf8.log");
         await File.WriteAllBytesAsync(path, bytes[..split], TestContext.Current.CancellationToken);
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var initialized = Value(await session.SwitchToFileAsync("utf8.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         initialized.FileExists.Should().BeTrue();
         initialized.Lines.Should().BeEmpty();
@@ -132,7 +134,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "partial.log", "complete\nunfinished");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("partial.log", 100, cancellationToken: TestContext.Current.CancellationToken)).Lines.Select(static line => line.Raw).Should().Equal("complete");
         await File.AppendAllTextAsync(Path.Combine(factory.LogDirectory, "partial.log"), " continued\n\n", TestContext.Current.CancellationToken);
 
@@ -149,7 +151,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "rotation.log", "long original line one\nlong original line two\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var original = Value(await session.SwitchToFileAsync("rotation.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var request = session.CreateLineRequest(1);
         request.Should().NotBeNull();
@@ -173,7 +175,7 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "first.log", "first source\n");
         await WriteAsync(factory, "second.log", "second source\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("first.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var request = session.CreateLineRequest(1);
         request.Should().NotBeNull();
@@ -192,7 +194,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "context.log", "one\ntwo\nthree\nfour\nfive\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var initial = Value(await session.SwitchToFileAsync("context.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var request = session.CreateLineRequest(3);
         request.Should().NotBeNull();
@@ -219,7 +221,7 @@ public sealed class LogReadingSessionTests
         var lines = Enumerable.Range(1, 30).Select(static number => $"line {number}").ToArray();
         await WriteAsync(factory, "history.log", string.Join('\n', lines) + "\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var original = Value(await session.SwitchToFileAsync("history.log", 5, cancellationToken: TestContext.Current.CancellationToken));
         original.Lines.Select(static line => line.AbsoluteLineNumber).Should().Equal(26, 27, 28, 29, 30);
 
@@ -248,7 +250,7 @@ public sealed class LogReadingSessionTests
             "   at continuation" ];
         await WriteAsync(factory, "filter.log", string.Join('\n', raw) + "\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var initial = Value(await session.SwitchToFileAsync("filter.log", 100, cancellationToken: TestContext.Current.CancellationToken));
 
         var filtered = Value(await session.UpdateFilterAsync("needle", true, LogSeverity.Error, cancellationToken: TestContext.Current.CancellationToken));
@@ -270,7 +272,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "empty.log", "");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var missing = Value(await session.SwitchToFileAsync("missing.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         missing.FileExists.Should().BeFalse();
         missing.Lines.Should().BeEmpty();
@@ -294,7 +296,7 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "first.log", "original\n");
         await WriteAsync(factory, "second.log", "replacement\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var original = Value(await session.SwitchToFileAsync("first.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await canceled.CancelAsync();
@@ -316,9 +318,9 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "owned.log", "owned\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var service = application.Services.GetRequiredService<LoggingService>();
-        await using var first = service.CreateSession();
-        await using var second = service.CreateSession();
+        var readers = application.Services.GetRequiredService<LogReadingSessionFactory>();
+        await using var first = readers.Create();
+        await using var second = readers.Create();
         Value(await first.SwitchToFileAsync("owned.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         Value(await second.SwitchToFileAsync("owned.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         await using var subscription = first.Subscribe();
@@ -343,7 +345,7 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "first.log", string.Join('\n', firstLines) + "\n");
         await WriteAsync(factory, "second.log", string.Join('\n', secondLines) + "\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
 
         var firstSwitch = session.SwitchToFileAsync("first.log", 10, cancellationToken: TestContext.Current.CancellationToken);
         var secondSwitch = session.SwitchToFileAsync("second.log", 10, cancellationToken: TestContext.Current.CancellationToken);
@@ -366,7 +368,7 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "first.log", "first\n");
         await WriteAsync(factory, "second.log", "second\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("first.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         (await session.StartAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldSucceed();
         await File.AppendAllTextAsync(Path.Combine(factory.LogDirectory, "first.log"), "last first\n", TestContext.Current.CancellationToken);
@@ -393,9 +395,9 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "export.log", string.Join('\n', raw) + "\n");
         await WriteAsync(factory, "other.log", "other reader\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var service = application.Services.GetRequiredService<LoggingService>();
-        await using var first = service.CreateSession();
-        await using var second = service.CreateSession();
+        var readers = application.Services.GetRequiredService<LogReadingSessionFactory>();
+        await using var first = readers.Create();
+        await using var second = readers.Create();
         Value(await first.SwitchToFileAsync("export.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         Value(await second.SwitchToFileAsync("other.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         Value(await first.UpdateFilterAsync("needle", true, cancellationToken: TestContext.Current.CancellationToken));
@@ -413,7 +415,30 @@ public sealed class LogReadingSessionTests
         Value(await first.RefreshAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         export.Content.Should().Equal(originalBytes);
-        service.GetSnapshot().TotalStoredLines.Should().Be(0);
+        var other = (await second.ExportBufferAsync(TestContext.Current.CancellationToken)).ShouldSucceed();
+        Encoding.UTF8.GetString(other.Content).Should().Be("other reader\n");
+    }
+
+    [Fact]
+    public async Task ExportBufferAsync_WhenCanceledOrRetired_ShouldRejectTheRequestWithoutChangingTheFrozenSnapshot()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var factory = new LoggingUITestApplicationFactory();
+        await WriteAsync(factory, "owned.log", "original\r\npartial");
+        await using var application = await factory.CreateAsync(cancellationToken: token);
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
+        var snapshot = Value(await session.SwitchToFileAsync("owned.log", 10, token));
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
+        await canceled.CancelAsync();
+
+        var canceledExport = () => session.ExportBufferAsync(canceled.Token);
+        await canceledExport.Should().ThrowAsync<OperationCanceledException>();
+        session.GetSnapshot().Should().BeSameAs(snapshot);
+        await session.DisposeAsync();
+
+        var retiredExport = () => session.ExportBufferAsync(token);
+        await retiredExport.Should().ThrowAsync<ObjectDisposedException>();
+        LogReadingSession.ExportSnapshot(snapshot).Content.Should().Equal(Encoding.UTF8.GetBytes("original\n"));
     }
 
     [Fact]
@@ -422,7 +447,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "held.log", "before failure\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var original = Value(await session.SwitchToFileAsync("held.log", 100, cancellationToken: TestContext.Current.CancellationToken));
 
         using (var exclusive = new FileStream(Path.Combine(factory.LogDirectory, "held.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -449,7 +474,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "context.log", "one\ntwo\noriginal target\nfour\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var before = Value(await session.SwitchToFileAsync("context.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var request = session.CreateLineRequest(3);
         request.Should().NotBeNull();
@@ -470,7 +495,7 @@ public sealed class LogReadingSessionTests
         await WriteAsync(factory, "original.log", "ordinary\nneedle one\nneedle 日志 😀\n");
         await WriteAsync(factory, "replacement.log", "other source\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("original.log", 100, cancellationToken: TestContext.Current.CancellationToken));
         var frozen = Value(await session.UpdateFilterAsync("needle", true, cancellationToken: TestContext.Current.CancellationToken));
 
@@ -491,7 +516,7 @@ public sealed class LogReadingSessionTests
             configureLoggingUi: static options => options.MaxDisplayLines = 3);
         await WriteAsync(factory, "burst.log", "line 1\nline 2\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var before = Value(await session.SwitchToFileAsync("burst.log", 3, TestContext.Current.CancellationToken));
         var burst = Enumerable.Range(3, 1000).Select(static number => $"line {number}").ToArray();
         await File.AppendAllTextAsync(Path.Combine(factory.LogDirectory, "burst.log"), string.Join('\n', burst) + "\n", TestContext.Current.CancellationToken);
@@ -519,7 +544,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "frozen.log", "adopted evidence\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var adopted = Value(await session.SwitchToFileAsync("frozen.log", 100, TestContext.Current.CancellationToken));
         var path = Path.Combine(factory.LogDirectory, "frozen.log");
         if (deleteFile)
@@ -552,7 +577,7 @@ public sealed class LogReadingSessionTests
         var otherLines = Enumerable.Range(1, 20000).Select(static number => $"previous intent B line {number}").ToArray();
         await WriteAsync(factory, "b.log", string.Join('\n', otherLines) + "\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("a.log", 100, TestContext.Current.CancellationToken));
 
         var previousIntent = session.SwitchToFileAsync("b.log", 3, TestContext.Current.CancellationToken);
@@ -579,7 +604,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "canceled.log", "before\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         var adopted = Value(await session.SwitchToFileAsync("canceled.log", 100, TestContext.Current.CancellationToken));
         await File.AppendAllTextAsync(Path.Combine(factory.LogDirectory, "canceled.log"), "after\n", TestContext.Current.CancellationToken);
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -600,7 +625,7 @@ public sealed class LogReadingSessionTests
         using var factory = new LoggingUITestApplicationFactory();
         await WriteAsync(factory, "retired.log", "owned\n");
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var session = application.Services.GetRequiredService<LoggingService>().CreateSession();
+        await using var session = application.Services.GetRequiredService<LogReadingSessionFactory>().Create();
         Value(await session.SwitchToFileAsync("retired.log", 100, TestContext.Current.CancellationToken));
         await session.DisposeAsync();
 

@@ -16,7 +16,7 @@ namespace Monica.Logging.UI.UILogging.State;
 /// </remarks>
 public sealed class LoggingWorkspaceSession : IAsyncDisposable
 {
-    private readonly LoggingService _logging;
+    private readonly LogReadingSessionFactory _readers;
     private readonly NavigationManager _navigation;
     private readonly ILogger<LoggingWorkspaceSession> _logger;
     private readonly object _sync = new();
@@ -27,10 +27,10 @@ public sealed class LoggingWorkspaceSession : IAsyncDisposable
     private Task? _disposeTask;
     private LogReaderViewState? _viewState;
 
-    /// <summary>Creates a circuit-scoped owner; navigation and the host logging facade remain borrowed dependencies.</summary>
-    public LoggingWorkspaceSession(LoggingService logging, NavigationManager navigation, ILogger<LoggingWorkspaceSession> logger)
+    /// <summary>Creates a circuit-scoped owner that borrows the reader factory and navigation manager.</summary>
+    public LoggingWorkspaceSession(LogReadingSessionFactory readers, NavigationManager navigation, ILogger<LoggingWorkspaceSession> logger)
     {
-        _logging = logging;
+        _readers = readers;
         _navigation = navigation;
         _logger = logger;
         _navigation.LocationChanged += LocationChanged;
@@ -62,7 +62,7 @@ public sealed class LoggingWorkspaceSession : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (!IsWorkspaceLocation(_navigation.Uri))
                 throw new InvalidOperationException("The logging reader is available only within the logging reader and file catalog routes.");
-            return _reader ??= _logging.CreateSession();
+            return _reader ??= _readers.Create();
         }
     }
 

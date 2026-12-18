@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 
@@ -7,7 +6,7 @@ namespace Monica.Logging.UI.UILogging.Models;
 /// <summary>
 /// A reader-owned bounded physical-line buffer. Snapshots and their lines are detached and immutable.
 /// </summary>
-public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
+internal sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
 {
     private readonly LinkedList<StoredLine> _rawLines = new();
     private readonly object _syncRoot = new();
@@ -25,8 +24,6 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
 
     /// <summary>Effective raw retention limit, twice the configured display limit and at least two.</summary>
     public int MaxRetainedLines => _maxRetainedLines;
-
-    public LogFilterState CurrentFilter { get { lock (_syncRoot) return _filter; } }
 
     /// <summary>Replaces evidence and establishes the absolute number of its first complete physical line.</summary>
     public ScreenLogSnapshot Reset(IEnumerable<string> lines, long startLineNumber = 1)
@@ -94,28 +91,6 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
     }
 
     public ScreenLogSnapshot Snapshot() { lock (_syncRoot) return BuildSnapshot(false); }
-
-    /// <summary>Exports the legacy host buffer with timestamp and retention headers, independent of display filters.</summary>
-    public string ExportCurrent()
-    {
-        lock (_syncRoot)
-        {
-            var text = new StringBuilder();
-            text.AppendLine($"# Exported at {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
-            if (_filter.IsActive)
-            {
-                text.Append($"# Filter: Keyword={_filter.Keyword}, OnlyCapture={_filter.OnlyCapture}");
-                if (_filter.Severity is { } severity)
-                {
-                    text.Append($", Severity={severity}");
-                }
-                text.AppendLine();
-            }
-            text.AppendLine($"# Total Stored Lines: {_rawLines.Count}").AppendLine();
-            foreach (var line in _rawLines) text.AppendLine(line.Raw);
-            return text.ToString();
-        }
-    }
 
     private ScreenLogSnapshot BuildSnapshot(bool changed)
     {
