@@ -21,7 +21,7 @@
 }
 
 .configuration-definition-purge-identity > div:first-child,
-.configuration-definition-purge-impact-row ::deep .mo-text {
+.configuration-definition-purge-impact-row > .mo-text {
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -33,7 +33,7 @@
     min-width: 0;
 }
 
-.configuration-definition-purge-impact-grid ::deep .configuration-definition-purge-impact-panel {
+.configuration-definition-purge-impact-grid > .configuration-definition-purge-impact-panel {
     min-width: 0;
     width: 100%;
 }
@@ -46,7 +46,7 @@
     min-width: 0;
 }
 
-.configuration-definition-purge-impact-row ::deep .mo-chip {
+.configuration-definition-purge-impact-row > .mo-chip {
     flex: 0 0 auto;
 }
 

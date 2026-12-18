@@ -10,6 +10,6 @@
 .configuration-sources-evidence .is-number { text-align: end; }
 .configuration-sources-location { display: block; margin-top: 3px; color: var(--mo-color-text-muted); font-size: 11px; }
 .configuration-sources-priority { font-size: 12px; font-weight: 650; }
-.configuration-sources ::deep .configuration-sources-file-action { min-height: 26px; padding: 2px 7px; font-size: 11.5px; white-space: nowrap; }
+.configuration-sources .configuration-sources-file-action { min-height: 26px; padding: 2px 7px; font-size: 11.5px; white-space: nowrap; }
 .configuration-sources-state { border: 1px solid var(--mo-color-border); border-radius: 8px; }
 .configuration-sources-state p { margin: 0; font-size: 13px; color: var(--mo-color-text-muted); }

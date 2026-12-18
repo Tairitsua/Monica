@@ -21,6 +21,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .cfg-masthead ::deep .cfg-refresh[aria-busy="true"] .mo-icon { animation: cfg-refresh-spin .85s linear infinite; }
+    .cfg-refresh[aria-busy="true"] ::deep > .mo-icon { animation: cfg-refresh-spin .85s linear infinite; }
     @keyframes cfg-refresh-spin { to { transform: rotate(360deg); } }
 }

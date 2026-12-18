@@ -135,7 +135,7 @@ button.configuration-scalar-chip-value { cursor: pointer; }
 
 @media (max-width: 430px) {
     .configuration-scalar-dictionary-add-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .configuration-scalar-dictionary-add-row ::deep button { grid-column: 1 / -1; justify-self: start; }
+    .configuration-scalar-dictionary-add-row > button { grid-column: 1 / -1; justify-self: start; }
 }
 
 .configuration-scalar-eye-btn {
