@@ -1,0 +1,28 @@
+.signalr-family .sr-callbacks { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.signalr-family .sr-cb-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.signalr-family .sr-cb-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.signalr-family .sr-cb-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 400px;
+    overflow-y: auto;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+    list-style: none;
+}
+.signalr-family .sr-cb-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--mo-color-divider);
+}
+.signalr-family .sr-cb-row:last-child { border-bottom: 0; }
+.signalr-family .sr-cb-row.is-on { background: color-mix(in srgb, var(--mo-color-info) 5%, var(--mo-color-surface)); }
+.signalr-family .sr-cb-check { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+.signalr-family .sr-cb-check input { margin-top: 3px; flex: none; accent-color: var(--mo-color-accent); }
+.signalr-family .sr-cb-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.signalr-family .sr-cb-copy strong { font-size: 13px; font-weight: 550; }
+.signalr-family .sr-cb-desc { font-size: 12px; color: var(--mo-color-text-muted); }
+.signalr-family .sr-cb-copy code { font-size: 11.5px; color: var(--mo-color-text-muted); }

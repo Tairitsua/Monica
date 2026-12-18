@@ -1,0 +1,9 @@
+.eb-overlay .eb-cap-row { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.eb-page, .eb-overlay) .eb-sheet-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-insp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.eb-page, .eb-overlay) .eb-tab-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-cap-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+:is(.eb-page, .eb-overlay) .eb-mini-list { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--mo-color-divider); overflow: hidden; }
+:is(.eb-page, .eb-overlay) .eb-mini-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; transition: background-color 120ms ease; }
+:is(.eb-page, .eb-overlay) .eb-mini-row:hover { background: var(--mo-color-hover); }
+:is(.eb-page, .eb-overlay) .eb-mini-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

@@ -1,0 +1,34 @@
+.kafka-workbench .kf-sampling {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding: 10px 28px;
+    min-width: 0;
+    background: color-mix(in srgb, var(--mo-color-text) 2.2%, var(--mo-color-surface));
+    box-shadow: inset 0 -1px 0 var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
+}
+.kafka-workbench .kf-sampling-copy {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: min(100%, 590px);
+    font-size: 12.5px;
+}
+.kafka-workbench .kf-sampling-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.kafka-workbench .kf-sampling-controls ::deep .mo-select-compact { width: 72px; --mo-compact-select-height: 26px; }
+.kafka-workbench .kf-interval-label { font-size: 12px; }
+.kafka-workbench .kf-sampling-controls small { font-size: 11.5px; color: var(--mo-color-text-muted); }
+.kafka-workbench .kf-annotation { padding: 14px 28px 18px; }
+.kafka-workbench .kf-pace-bars { display: grid; gap: 4px; min-width: min(70px, 100%); }
+.kafka-workbench .kf-pace-bars .kf-mini-track { height: 4px; }
+
+@container page (max-width: 860px) {
+    .kafka-workbench .kf-sampling { padding: 10px 20px; }
+}
+
+@container page (max-width: 680px) {
+    .kafka-workbench .kf-sampling { padding: 10px 16px; }
+    .kafka-workbench .kf-annotation { padding-inline: 16px; }
+}

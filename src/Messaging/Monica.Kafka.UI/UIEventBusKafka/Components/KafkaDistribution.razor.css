@@ -1,0 +1,49 @@
+.kafka-workbench .kf-dist-col { padding: 12px 14px; }
+
+.kafka-workbench .kf-dist-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+.kafka-workbench .kf-dist-head h3 { margin: 0; font-size: 12.5px; font-weight: 600; }
+.kafka-workbench .kf-dist-head > span, .kafka-workbench .kf-dist-foot { color: var(--mo-color-text-muted); font-size: 11px; }
+.kafka-workbench .kf-dist-stack { height: 7px; display: flex; gap: 2px; overflow: hidden; border-radius: 4px; margin-block-end: 2px; }
+.kafka-workbench .kf-dist-stack > span { background: var(--mo-vl-role); }
+.kafka-workbench .kf-dist-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(32px, 76px) 26px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--mo-radius-control, 6px);
+    background: transparent;
+    color: var(--mo-color-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12.5px;
+    text-align: start;
+}
+.kafka-workbench .kf-dist-row b { text-align: end; }
+.kafka-workbench .kf-dist-row:hover {
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+}
+.kafka-workbench .kf-dist-row[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mo-vl-role) 13%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px var(--mo-vl-role);
+    color: color-mix(in srgb, var(--mo-vl-role) 70%, var(--mo-color-text));
+}
+.kafka-workbench .kf-dist-rows { display: grid; gap: 3px; }
+.kafka-workbench .kf-dist-col .kf-mini-track {
+    height: 6px;
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.kafka-workbench .kf-dist-row:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
+.kafka-workbench .kf-dist-label { display: flex; align-items: center; min-width: 0; gap: 7px; }
+.kafka-workbench .kf-dist-label > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kafka-workbench .kf-dist-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

@@ -45,3 +45,13 @@
     color: color-mix(in srgb, var(--mo-color-warning) 66%, var(--mo-color-text));
     font-weight: 600;
 }
+
+:is(.eb-page, .eb-overlay) .eb-tbadge-btn:hover .eb-tbadge {
+    --eb-badge-line: color-mix(in srgb, var(--mo-vl-role) 52%, var(--mo-color-input-border));
+}
+:is(.eb-page, .eb-overlay) .eb-tbadge-btn:hover .eb-tbadge-kind {
+    background: color-mix(in srgb, var(--mo-vl-role) 17%, var(--mo-color-surface));
+}
+@container page (width > 1000px) {
+    .eb-page .eb-sub-table .eb-tbadge-key:not(.is-default) { min-width: 8ch; }
+}

@@ -1,0 +1,25 @@
+.signalr-family .sr-trace { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.signalr-family .sr-trace-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 20px 10px;
+    border-bottom: 1px solid var(--mo-color-divider);
+}
+.signalr-family .sr-trace-list { display: flex; flex-direction: column; list-style: none; max-height: 540px; overflow-y: auto; }
+.signalr-family .sr-trace-item { border-bottom: 1px solid var(--mo-color-divider); }
+.signalr-family .sr-trace-item:last-child { border-bottom: 0; }
+.signalr-family .sr-trace-item.is-err { background: color-mix(in srgb, var(--mo-color-error) 5%, var(--mo-color-surface)); }
+.signalr-family .sr-trace-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    padding: 11px 20px;
+    text-align: left;
+    transition: background-color 120ms cubic-bezier(.2,.7,.2,1);
+}
+.signalr-family .sr-trace-btn:hover { background: color-mix(in srgb, var(--mo-color-text) 3%, transparent); }
+.signalr-family .sr-trace-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--mo-color-text-muted); }
+.signalr-family .sr-trace-src { color: var(--mo-color-text-muted); }
+.signalr-family .sr-count { padding:1px 7px; border-radius:999px; background:var(--mo-color-surface-muted); color:var(--mo-color-text-muted); font:500 11px/1.6 var(--mo-font-family-mono); }

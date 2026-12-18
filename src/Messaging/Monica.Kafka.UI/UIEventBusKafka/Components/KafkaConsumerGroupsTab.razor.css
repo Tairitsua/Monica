@@ -1,0 +1,23 @@
+.kafka-workbench .kf-distributions.kf-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kafka-workbench .kf-group-table .kf-group-identity { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.kafka-workbench .kf-group-table th:nth-child(2) { min-width: 112px; }
+.kafka-workbench .kf-group-table th:nth-child(3) { min-width: 146px; }
+.kafka-workbench .kf-group-table th:nth-child(5) { min-width: 100px; }
+.kafka-workbench .kf-group-table th:last-child { min-width: 96px; }
+.kafka-workbench .kf-group-table ::deep .mo-vl-status { white-space: nowrap; }
+.kafka-workbench .kf-group-table .kf-cell-stack { contain: inline-size; }
+.kafka-workbench .kf-group-table .kf-cell-tags { width: 100%; }
+.kafka-workbench .kf-group-table ::deep .mo-vl-link--record { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kafka-workbench .kf-group-table .kf-group-topics { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kafka-workbench .kf-group-table .kf-rate-missing { color: var(--mo-color-text-muted); }
+.kafka-workbench .kf-group-table .kf-group-members { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.kafka-workbench .kf-group-table .kf-data-row:hover td { background: var(--mo-color-hover); }
+
+@container page (680px < width < 800px) {
+    .kafka-workbench .kf-group-table th:nth-child(n) { min-width: 0; }
+}
+
+@container page (max-width: 680px) {
+    .kafka-workbench .kf-distributions.kf-two { grid-template-columns: minmax(0, 1fr); }
+    .kafka-workbench .kf-group-table .kf-data-row td { white-space: normal; }
+}

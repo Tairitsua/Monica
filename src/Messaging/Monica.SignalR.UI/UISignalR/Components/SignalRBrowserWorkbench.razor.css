@@ -1,0 +1,153 @@
+.signalr-family .sr-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--mo-color-text-muted);
+    user-select: none;
+}
+.signalr-family .sr-switch input {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 30px;
+    height: 18px;
+    margin: 0;
+    opacity: 0;
+    transform: translateY(-50%);
+    cursor: pointer;
+    z-index: 1;
+}
+.signalr-family .sr-switch-track {
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--mo-color-input-border);
+    pointer-events: none;
+    transition: background-color 120ms cubic-bezier(.2,.7,.2,1);
+}
+.signalr-family .sr-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--mo-color-surface);
+    transition: transform 120ms cubic-bezier(.2,.7,.2,1);
+}
+.signalr-family .sr-switch input:checked + .sr-switch-track { background: var(--mo-color-accent); }
+.signalr-family .sr-switch input:checked + .sr-switch-track::after { transform: translateX(12px); }
+.signalr-family .sr-switch input:focus-visible + .sr-switch-track { box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 4px color-mix(in srgb,var(--mo-color-accent) 55%,transparent); }
+.signalr-family .sr-conduit {
+    border-top: 1px solid var(--mo-color-divider);
+    padding: 14px 26px 16px;
+    background: var(--mo-color-surface);
+}
+.signalr-family .sr-conduit-top {
+    display: grid;
+    grid-template-columns: minmax(220px, .88fr) minmax(165px, .62fr) minmax(320px, 1.5fr);
+    gap: 14px 18px;
+    align-items: center;
+}
+.signalr-family .sr-node { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.signalr-family .sr-node--browser {
+    padding: 14px 16px;
+    border-radius: 8px;
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.signalr-family .sr-node-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.signalr-family .sr-node-head > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.signalr-family .sr-node-head strong { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signalr-family .sr-node-kicker { color: var(--mo-color-text-muted); font-size: 11.5px; }
+.signalr-family .sr-node-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
+}
+.signalr-family .sr-node-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.signalr-family .sr-wire { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.signalr-family .sr-wire-metrics { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.signalr-family .sr-wire-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
+    font-size: 11.5px;
+    font-weight: 500;
+}
+.signalr-family .sr-wire-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 4px 0;
+}
+.signalr-family .sr-wire-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--mo-color-input-border);
+}
+.signalr-family .sr-wire.is-live .sr-wire-line::before {
+    background: linear-gradient(90deg, var(--mo-color-accent), var(--mo-color-success), var(--mo-color-info));
+}
+.signalr-family .sr-wire.is-warn .sr-wire-line::before {
+    background: repeating-linear-gradient(90deg, var(--mo-color-warning) 0 6px, transparent 6px 10px);
+}
+.signalr-family .sr-wire-mismatch {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: color-mix(in srgb, var(--mo-color-warning) 76%, var(--mo-color-text));
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.45;
+}
+.signalr-family .sr-wire-mismatch ::deep .mo-icon { flex: none; margin-top: 2px; }
+.signalr-family .sr-conduit-controls { display: grid; grid-template-columns: minmax(170px, .92fr) minmax(210px, 1.38fr); gap: 10px 12px; }
+.signalr-family .sr-conduit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.signalr-family .sr-conduit-notice { margin-top: 14px; }
+.signalr-family .sr-field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.signalr-family .sr-field-head label { white-space: nowrap; }
+.signalr-family .sr-field-tools { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.signalr-family .sr-mini-btn:hover { background: var(--mo-color-hover); color: var(--mo-color-text); }
+.signalr-family .sr-wb-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+    gap: 20px;
+    align-items: start;
+    min-width: 0;
+}
+.signalr-family .sr-desk-head { flex-wrap: wrap; gap: 10px 14px; }
+.signalr-family .mo-vl-segment button[aria-pressed="true"] .sr-seg-n { color: var(--mo-color-text); }
+@container page (max-width: 1040px) {
+    .signalr-family .sr-conduit { padding: 16px 20px; }
+    .signalr-family .sr-conduit-top { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .signalr-family .sr-wb-grid { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 720px) { .signalr-family .sr-conduit-controls { grid-template-columns: minmax(0, 1fr); }
+    .signalr-family .sr-desk-head ::deep .mo-vl-segment { width: 100%; flex-wrap: wrap; } }
+.signalr-family .sr-native-select { font-size:13px; min-height:36px; padding:7px 11px; border-radius:6px; }
+@container page (max-width:720px) {
+    .signalr-family .sr-desk-head .sr-aside {margin-left:0;width:100%;}
+}
