@@ -28,8 +28,10 @@ public sealed class BuildingBlockKindTests
             [BuildingBlockKind.Entity] = 16,
             [BuildingBlockKind.Configuration] = 18,
             [BuildingBlockKind.HostedService] = 19,
-            [BuildingBlockKind.Operation] = 20,
-            [BuildingBlockKind.ApplicationContract] = 21
+            [BuildingBlockKind.ApplicationContract] = 21,
+            [BuildingBlockKind.CommandHandler] = 22,
+            [BuildingBlockKind.QueryHandler] = 23,
+            [BuildingBlockKind.ResourceService] = 24
         };
 
         Enum.GetValues<BuildingBlockKind>().Should().HaveCount(expected.Count);

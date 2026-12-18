@@ -55,11 +55,13 @@ public static class ModuleChainTracingRegistrationExtensions
     /// <summary>
     /// Traces all business operations executed through Monica's execution pipeline, including Task-based
     /// event handlers and jobs. An execution creates and completes its own chain when none is inherited.
+    /// Remote attempts are captured at the client boundary even if the caller consumes their results.
     /// This integration does not persist background chains or attach HTTP response metadata.
     /// </summary>
     public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> UseExecutionTracing(
         this ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> module)
     {
+        module.ConfigureServices(context => context.Services.TryAddSingleton<IRemoteCallTracing, RemoteCallTracing>());
         return module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(static pipeline =>
             pipeline.AddBehavior(
                 typeof(ChainTracingExecutionBehavior<,>),

@@ -16,8 +16,8 @@ using Monica.Authority.Identity.Services;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 using Monica.Testing.Persistence;
 using Xunit;
 
@@ -86,10 +86,10 @@ public sealed class ApplicationCircuitInvocationTests
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
         await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         circuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("first");
-        var client = circuit.Resolve<IContractStore>();
-        var first = await client.Store(new CommandStore("one"), TestContext.Current.CancellationToken);
+        var client = circuit.Resolve<IOrderingCommandApi>();
+        var first = await client.StoreAsync(new CommandStore("one"), TestContext.Current.CancellationToken);
         circuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("second");
-        var second = await client.Store(new CommandStore("two"), TestContext.Current.CancellationToken);
+        var second = await client.StoreAsync(new CommandStore("two"), TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultStatus.Ok, first.Status);
         Assert.Equal(ResultStatus.Ok, second.Status);
@@ -115,8 +115,8 @@ public sealed class ApplicationCircuitInvocationTests
         firstCircuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("alice");
         secondCircuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("bob");
         var calls = await Task.WhenAll(
-            firstCircuit.Resolve<IContractIdentity>().Identity(new QueryIdentity(true), TestContext.Current.CancellationToken),
-            secondCircuit.Resolve<IContractIdentity>().Identity(new QueryIdentity(true), TestContext.Current.CancellationToken));
+            firstCircuit.Resolve<IOrderingQueryApi>().IdentityAsync(new QueryIdentity(true), TestContext.Current.CancellationToken),
+            secondCircuit.Resolve<IOrderingQueryApi>().IdentityAsync(new QueryIdentity(true), TestContext.Current.CancellationToken));
         Assert.All(calls, result => Assert.Equal(ResultStatus.Ok, result.Status));
         Assert.NotEqual(calls[0].Data!.ScopeId, calls[1].Data!.ScopeId);
         Assert.Equal("alice", calls[0].Data!.User);
@@ -130,9 +130,9 @@ public sealed class ApplicationCircuitInvocationTests
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
         await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         circuit.Resolve<CircuitAuthentication>().User = new ClaimsPrincipal(new ClaimsIdentity());
-        Assert.Equal(ResultStatus.Unauthorized, (await circuit.Resolve<IContractIdentity>().Identity(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
+        Assert.Equal(ResultStatus.Unauthorized, (await circuit.Resolve<IOrderingQueryApi>().IdentityAsync(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
         circuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("denied", allowed: false);
-        Assert.Equal(ResultStatus.Forbidden, (await circuit.Resolve<IContractIdentity>().Identity(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
+        Assert.Equal(ResultStatus.Forbidden, (await circuit.Resolve<IOrderingQueryApi>().IdentityAsync(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
         using var ambient = app.Services.GetRequiredService<CallerPrincipalScope>().Use(InvocationTestApplicationFactory.Principal("explicit"));
         Assert.Equal("explicit", (await circuit.Resolve<ICallerPrincipalResolver>().GetPrincipalAsync(TestContext.Current.CancellationToken)).Identity!.Name);
     }
@@ -143,7 +143,7 @@ public sealed class ApplicationCircuitInvocationTests
         await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
         await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
-        var local = await circuit.Resolve<IContractStore>().Store(new CommandStore(""), TestContext.Current.CancellationToken);
+        var local = await circuit.Resolve<IOrderingCommandApi>().StoreAsync(new CommandStore(""), TestContext.Current.CancellationToken);
         Assert.Equal(ResultStatus.BadRequest, local.Status);
         using var http = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
         http.DefaultRequestHeaders.Add("X-Test-User", "test");

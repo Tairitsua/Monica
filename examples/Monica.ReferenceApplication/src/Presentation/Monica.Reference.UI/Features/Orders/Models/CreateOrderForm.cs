@@ -1,4 +1,4 @@
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
+using Platform.Protocol.Domains.Ordering;
 
 namespace Monica.Reference.UI.Features.Orders.Models;
 

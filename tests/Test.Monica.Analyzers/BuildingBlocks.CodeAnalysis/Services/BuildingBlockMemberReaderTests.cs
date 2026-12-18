@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Monica.BuildingBlocks.CodeAnalysis.Models;
 using Monica.BuildingBlocks.CodeAnalysis.Services;
 using Xunit;
 
@@ -54,7 +55,7 @@ public sealed class BuildingBlockMemberReaderTests
         Assert.True(Assert.Single(fields, field => field.Name == "Optional").IsNullable);
         Assert.True(Assert.Single(fields, field => field.Name == "Retry").IsNullable);
         Assert.False(Assert.Single(fields, field => field.Name == "Name").IsInherited);
-        var method = Assert.Single(BuildingBlockMemberReader.ReadOperations(symbol, root));
+        var method = Assert.Single(BuildingBlockMemberReader.ReadOperations(symbol, root, SourceBuildingBlockKind.Entity));
         Assert.Equal("Accepts a prepared order.", method.Description);
     }
 }

@@ -22,6 +22,7 @@ internal sealed class OperationInputPlan
     private readonly JsonSerializerOptions _json;
     private readonly Argument[] _scalars;
     private readonly Argument? _payload;
+    private readonly Argument[]? _rpcArguments;
     private readonly Field[] _fields;
     private readonly int _argumentCount;
 
@@ -32,12 +33,14 @@ internal sealed class OperationInputPlan
         var route = RoutePatternFactory.Parse(transport.Route);
         var routeNames = route.Parameters.Select(parameter => parameter.Name)
             .ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
-        var parameters = operation.Declaration.GetParameters();
+        var internalRpc = transport == operation.InternalRpcBinding;
+        var parameters = (internalRpc ? operation.Declaration : operation.Binding!.Method).GetParameters();
         _argumentCount = parameters.LastOrDefault()?.ParameterType == typeof(CancellationToken)
             ? parameters.Length - 1 : parameters.Length;
         if (transport.ParameterSources.Count != _argumentCount)
             throw new InvalidOperationException(
                 $"HTTP binding for '{operation.OperationId}' must supply one source per input parameter.");
+        if (internalRpc) _rpcArguments = new Argument[_argumentCount];
         var nullability = new NullabilityInfoContext();
         var scalars = new List<Argument>();
         for (var position = 0; position < _argumentCount; position++)
@@ -47,10 +50,13 @@ internal sealed class OperationInputPlan
             var type = parameter.ParameterType;
             var isScalar = source is OperationParameterSource.Route or OperationParameterSource.Query;
             var name = source == OperationParameterSource.Route ? routeNames[parameter.Name!] : parameter.Name!;
-            var required = !parameter.HasDefaultValue && nullability.Create(parameter).ReadState == NullabilityState.NotNull;
+            var required = (internalRpc || !parameter.HasDefaultValue) &&
+                nullability.Create(parameter).ReadState == NullabilityState.NotNull;
             var argument = new Argument(position, name, type, source, isScalar ? ScalarReader.Create(type) : null,
                 required, parameter.HasDefaultValue ? parameter.DefaultValue : null);
-            if (isScalar)
+            if (_rpcArguments is not null)
+                _rpcArguments[position] = argument;
+            else if (isScalar)
                 scalars.Add(argument);
             else
                 _payload = argument;
@@ -83,6 +89,24 @@ internal sealed class OperationInputPlan
 
         var request = context.Request;
         var arguments = new object?[_argumentCount];
+        if (_rpcArguments is not null)
+        {
+            if (_rpcArguments.Length == 0) return arguments;
+            if (!request.HasJsonContentType())
+                throw new BindingRejection(ResultStatus.UnsupportedMediaType);
+
+            var body = await request.ReadFromJsonAsync<JsonElement>(_json, context.RequestAborted);
+            if (body.ValueKind != JsonValueKind.Object) throw Required("");
+            foreach (var argument in _rpcArguments)
+            {
+                // The generated proxy applies C# defaults and always emits each declared argument.
+                if (!body.TryGetProperty(argument.Name, out var field)) throw Required(argument.Name);
+                var value = field.Deserialize(argument.Type, _json);
+                arguments[argument.Position] = value is null && argument.Required ? throw Required(argument.Name) : value;
+            }
+            return arguments;
+        }
+
         foreach (var argument in _scalars)
         {
             var value = argument.Source == OperationParameterSource.Route

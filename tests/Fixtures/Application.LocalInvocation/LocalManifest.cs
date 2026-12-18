@@ -31,6 +31,6 @@ public abstract class LocalManifest(params string[] methods) : IApplicationManif
         _catalog.ApiClients.Where(c => Operations.Any(op => op.ContractMethod?.DeclaringType == c.InterfaceType)).ToArray();
 }
 
-public sealed class IdentityManifest() : LocalManifest("Store", "Identity");
-public sealed class TransactionManifest() : LocalManifest("Coordinate", "TransactionChild", "TransactionScope", "ReadTransaction", "ConsistentRead");
-public sealed class ProbeManifest() : LocalManifest("QueryGet", "CommandGet", "Post", "Override");
+public sealed class IdentityManifest() : LocalManifest("StoreAsync", "IdentityAsync");
+public sealed class TransactionManifest() : LocalManifest("CoordinateAsync", "TransactionChildAsync", "TransactionScopeAsync", "ReadTransactionAsync", "ConsistentReadAsync");
+public sealed class ProbeManifest() : LocalManifest("QueryGetAsync", "CommandGetAsync", "PostAsync", "OverrideAsync");

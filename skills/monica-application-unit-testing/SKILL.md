@@ -38,7 +38,7 @@ Use `$monica-infra-persistence` for the current repository and UnitOfWork contra
 - application.ExecuteAsync creates a fresh scope and calls the production IExecutionPipeline. Resolve the handler inside its callback. Verify returned failures and handled exceptions separately from explicit abort or an exception escaping the owner, according to the [transaction contract](../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort). An early FlushAsync or direct context save stays inside that transaction.
 - AddRepositoryDbContext defaults to UnitOfWork participation and enables the module. Independently managed infrastructure stores explicitly use Default. Multiple business contexts require explicit operation selection.
 - Completed operation scopes are terminal. Each retry or independent operation gets a fresh scope. Catching an explicit abort does not recover the transaction; a returned business failure or a handled nested exception does not abort it.
-- Exercise the generated contract client in a fresh scope. A `[QueryOperation]` starts no transaction by default, regardless of verb or name. It joins an existing Shared transaction. Test explicit consistency transactions separately. Independent creates a fresh scope without forcing a query transaction.
+- Exercise the generated contract client in a fresh scope. A query handler or `[QueryOperation]` resource method starts no transaction by default, regardless of verb or name. It joins an existing Shared transaction. Test explicit consistency transactions separately. Independent creates a fresh scope without forcing a query transaction.
 - For direct read-only calls, use application.CreateScope and resolve the service there. Direct resolution alone does not invoke the pipeline.
 - Native EF queries stay in infrastructure; business query interfaces return materialized projections. Do not enumerate an IQueryable after its scope is disposed.
 
@@ -71,7 +71,7 @@ Choose the assertion boundary from `$monica-application-building-blocks` → `re
 - Project identity and cross-project scenario placement follow the [naming reference](references/project-naming.md).
 - Factory: {Boundary}TestApplicationFactory; field: _factory.
 - Classes: {TypeUnderTest}Tests; methods: Method_WhenCondition_ShouldExpectation.
-- Mirror production folders such as HandlersCommand, HandlersQuery, DomainServices, Repositories, Entities and Modules.
+- Mirror production folders such as Commands, Queries, DomainServices, Repositories, Entities and Modules.
 - Keep Builders, TestDoubles, TestData and Factories test-only.
 - Do not cache an application/provider on a reusable factory.
 - A built service provider is immutable. CreateScope never replaces registrations.

@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using Monica.ApplicationModel.Abstractions;
+using Monica.Core.Results;
+using Monica.Core.Results.Abstractions;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,18 +30,42 @@ public sealed class OperationExecutionBinding<TTarget, TInput, TResult>(
 
     /// <inheritdoc />
     public async Task<object?> ExecuteAsync(IServiceProvider services, object?[] arguments, CancellationToken cancellationToken,
-        Guid? invocationId = null)
+        Guid? invocationId = null, OperationHttpBinding? transport = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var input = read(arguments);
-        var target = services.GetRequiredKeyedService<TTarget>(OperationKey<TTarget>.Value);
-        var features = new ExecutionFeatureCollection { InvocationId = invocationId };
-        if (inputIndices.Length == 1 && arguments[inputIndices[0]] is { } value)
-            features.Set(new OperationInput(value));
-        else if (inputIndices.Length > 1)
-            features.Set(new OperationInput(inputIndices.Select(index => arguments[index]).ToArray()));
-        return await services.GetRequiredService<IExecutionPipeline>().ExecuteAsync<TInput, TResult>(
-            _descriptor, input, target, () => invoke(target, input, cancellationToken), cancellationToken, features);
+        using var activity = ApplicationExecutionPoints.StartActivity(_descriptor.DisplayName, ActivityKind.Internal);
+        if (activity is { IsAllDataRequested: true } && services.GetService<IApplicationModel>() is { } model)
+        {
+            var operation = model.GetOperation(_descriptor.DisplayName);
+            activity.SetTag("monica.app.id", model.AppId);
+            activity.SetTag("monica.role.id", operation.RoleId);
+            activity.SetTag("monica.invocation.id", invocationId?.ToString("D"));
+            activity.SetTag("monica.transport", transport is null ? "local" :
+                transport == operation.InternalRpcBinding ? "internal_rpc" : "public_http");
+            activity.SetTag("monica.transport.binding.id", transport?.TransportBindingId);
+        }
+
+        try
+        {
+            var input = read(arguments);
+            var target = services.GetRequiredKeyedService<TTarget>(OperationKey<TTarget>.Value);
+            var features = new ExecutionFeatureCollection { InvocationId = invocationId };
+            if (inputIndices.Length == 1 && arguments[inputIndices[0]] is { } value)
+                features.Set(new OperationInput(value));
+            else if (inputIndices.Length > 1)
+                features.Set(new OperationInput(inputIndices.Select(index => arguments[index]).ToArray()));
+            var result = await services.GetRequiredService<IExecutionPipeline>().ExecuteAsync<TInput, TResult>(
+                _descriptor, input, target, () => invoke(target, input, cancellationToken), cancellationToken, features);
+            activity?.SetStatus(result is IResultEnvelope envelope && !envelope.IsSuccess()
+                ? ActivityStatusCode.Error : ActivityStatusCode.Ok);
+            return result;
+        }
+        catch (Exception exception)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error);
+            activity?.SetTag("error.type", exception.GetType().FullName);
+            throw;
+        }
     }
 }
 

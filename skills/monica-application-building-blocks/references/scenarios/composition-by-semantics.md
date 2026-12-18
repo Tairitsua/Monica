@@ -9,7 +9,7 @@ Work through these six steps before adding mechanisms or copying an existing spl
 1. **Business promise:** identify which outcomes must succeed or fail together and which may finish later.
 2. **Failure semantics:** at each critical interruption point, decide which facts must survive (for example, an accepted receipt) and which must roll back.
 3. **Runtime facts:** check the repository's `<project>-application-spec` and actual code for local host inclusion, authority routing policies, `ActiveOwner` placement requirements, shared scoped database connections and transaction isolation requirements. Never infer HTTP or separate commits from a different Domain, Role or AppId alone.
-4. **Minimal from-scratch design:** test whether direct generated `IContract{Subject}` calls and the fewest commits can satisfy the promise.
+4. **Minimal from-scratch design:** test whether direct generated `I{Domain}CommandApi` calls and the fewest commits can satisfy the promise.
 5. **Reassess existing boundaries:** distinguish real physical or business constraints (remote runtime, external I/O, wire backpressure, partial-write rollback semantics) from accidental legacy splits (such as a child handler opening its own DI scope or an inherited memory queue).
 6. **Add only proven boundaries:** introduce an independent commit, queue, event, job, lock or extra state only when the minimal design demonstrably fails a concrete constraint.
 
@@ -22,7 +22,7 @@ Notice how changing one condition—not the domain boundary alone—changes the 
 | Show an order summary | A [query operation](../templates/operation.md) and materialized [repository](../templates/repository.md) projection | A service that just forwards the read |
 | Approve a pending order | A command operation loads the tracked [order](../templates/entity.md) and calls `Approve()` | A job or event to perform the transition |
 | Approval also reserves stock in this domain | A named [domain operation](../templates/domain-service.md) coordinates both objects; each protects its own state | A new public request for each step |
-| Approval must also deduct credit in another domain; both run locally on one shared scoped connection | Call the peer domain's generated `IContractCredit` with default `ApiTransaction.Shared` inside one writable UnitOfWork | A distributed event, independent commit, verification query or compensation state machine |
+| Approval must also deduct credit in another domain; both run locally on one shared scoped connection | Call the peer domain's generated `ICreditCommandApi` with default `ApiTransaction.Shared` inside one writable UnitOfWork | A distributed event, independent commit, verification query or compensation state machine |
 | Same joint credit requirement, but credit is forced remote by authority policy, omitted host or separate database | Negotiate a weaker atomic promise or explicit reservation, idempotent identity and recovery | A `Shared` transaction across HTTP (fails fast) |
 | Approval succeeded and Fulfillment must eventually be notified across domains | Stage an [approval fact](../templates/domain-event.md) with `[Outbox]`; deliver asynchronously and deduplicate receive with `[Inbox]` | Holding the approval transaction open for downstream delivery |
 | Refresh a disposable in-process cache after success | Publish locally after commit to a [local handler](../templates/event-handler.md#local-handler-example) if a missed refresh is tolerable | A durable job for a rebuildable cache |
@@ -55,10 +55,10 @@ Find the domain entitled to change the order, then the aggregate that can reject
 
 | Intended caller | Shape |
 | --- | --- |
-| Typed application callers, including remote hosts | Contract method with `[InternalOperation]` |
-| Typed callers and public HTTP clients | Contract method with `[PublicHttp]` |
+| Typed application callers, including remote hosts | Domain API method with a generic handler |
+| Typed callers and public HTTP clients | Domain API method plus `[PublicHttp]` on its handler |
 | Typed callers in the same process | Contract method with `[LocalOnly]` |
-| HTTP clients calling a role-local resource | Group method with `[PublicHttp]` |
+| HTTP clients calling a role-local resource | Resource method with intent and `[PublicHttp]` |
 | Only this operation | Private step on the existing owner |
 
 Choose [exposure](../templates/application-contract.md) and [invocation placement](../../../monica-infra-execution/references/invocation.md) independently. `ActiveOwner` permits execution in the current process when its host activates the owning role.

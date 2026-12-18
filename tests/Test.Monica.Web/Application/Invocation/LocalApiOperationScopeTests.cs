@@ -11,8 +11,8 @@ using Monica.JobScheduler.Services;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 using Xunit;
 
 namespace Test.Monica.Application.Invocation;
@@ -35,12 +35,12 @@ public sealed class LocalApiOperationScopeTests
         var callerScope = caller.Resolve<TransactionScope>();
         var manager = caller.Resolve<IUnitOfWorkManager>();
         var ledger = app.Services.GetRequiredService<TransactionLedger>();
-        var commands = caller.Resolve<IContractTransactionChild>();
+        var commands = caller.Resolve<IOrderingCommandApi>();
         await RunJobAsync(caller, async ct =>
         {
             var context = app.Services.GetRequiredService<ExecutionScopeContext>();
             var parent = context.Services;
-            var first = await commands.TransactionChild(new(), ct);
+            var first = await commands.TransactionChildAsync(new(), ct);
             Assert.Equal(ResultStatus.Ok, first.Status);
             Assert.Equal("job-caller", first.Data!.User);
             Assert.Equal(first.Data.ScopeId, first.Data.GrandchildScopeId);
@@ -49,7 +49,7 @@ public sealed class LocalApiOperationScopeTests
             Assert.Same(parent, context.Services);
             Assert.Null(manager.Current);
 
-            var second = await commands.TransactionChild(new(Fail: failSecond), ct);
+            var second = await commands.TransactionChildAsync(new(Fail: failSecond), ct);
             Assert.Equal(failSecond ? ResultStatus.BadRequest : ResultStatus.Ok, second.Status);
             Assert.Equal(2, ledger.ChildExecutions.Count);
             Assert.NotEqual(ledger.ChildExecutions[0].Scope.Id, ledger.ChildExecutions[1].Scope.Id);
@@ -75,16 +75,16 @@ public sealed class LocalApiOperationScopeTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new OperationScopeFactory(application).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        var queries = caller.Resolve<IContractTransactionScope>();
+        var queries = caller.Resolve<IOrderingQueryApi>();
         await RunJobAsync(caller, async ct =>
         {
-            var first = await queries.TransactionScope(new(), ct);
-            var second = await queries.TransactionScope(new(), ct);
+            var first = await queries.TransactionScopeAsync(new(), ct);
+            var second = await queries.TransactionScopeAsync(new(), ct);
             Assert.Equal(ResultStatus.Ok, first.Status);
             Assert.Equal(ResultStatus.Ok, second.Status);
             Assert.NotEqual(first.Data, second.Data);
             Assert.NotEqual(caller.Resolve<TransactionScope>().Id, first.Data);
-            var read = await caller.Resolve<IContractReadTransaction>().ReadTransaction(new(), ct);
+            var read = await caller.Resolve<IOrderingQueryApi>().ReadTransactionAsync(new(), ct);
             Assert.Equal(ResultStatus.Ok, read.Status);
             Assert.False(read.Data!.HasTransaction);
             Assert.Null(caller.Resolve<IUnitOfWorkManager>().Current);
@@ -103,11 +103,11 @@ public sealed class LocalApiOperationScopeTests
         {
             var context = app.Services.GetRequiredService<ExecutionScopeContext>();
             var parent = context.Services;
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => caller.Resolve<IContractReadTransaction>()
-                .ReadTransaction(new(Fault: QueryFault.Exception), ct));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => caller.Resolve<IOrderingQueryApi>()
+                .ReadTransactionAsync(new(Fault: QueryFault.Exception), ct));
             Assert.Equal("Query execution failed.", exception.Message);
             Assert.Same(parent, context.Services);
-            var next = await caller.Resolve<IContractTransactionChild>().TransactionChild(new(), ct);
+            var next = await caller.Resolve<IOrderingCommandApi>().TransactionChildAsync(new(), ct);
             Assert.Equal(ResultStatus.Ok, next.Status);
         });
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Single(await db.Entries.ToListAsync(ct)), token);
@@ -127,11 +127,11 @@ public sealed class LocalApiOperationScopeTests
         {
             var context = app.Services.GetRequiredService<ExecutionScopeContext>();
             var parent = context.Services;
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<IContractTransactionScope>()
-                .TransactionScope(new(Cancel: true), cancellation.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<IOrderingQueryApi>()
+                .TransactionScopeAsync(new(Cancel: true), cancellation.Token));
             Assert.Same(parent, context.Services);
             Assert.Null(caller.Resolve<IExecutionTransaction>().FirstFailure);
-            var next = await caller.Resolve<IContractTransactionChild>().TransactionChild(new(), ct);
+            var next = await caller.Resolve<IOrderingCommandApi>().TransactionChildAsync(new(), ct);
             Assert.Equal(ResultStatus.Ok, next.Status);
         });
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Single(await db.Entries.ToListAsync(ct)), token);
@@ -152,7 +152,7 @@ public sealed class LocalApiOperationScopeTests
         {
             Assert.True(boundary.IsOperationActive);
             Assert.False(boundary.IsActive);
-            var child = await caller.Resolve<IContractTransactionChild>().TransactionChild(new(), token);
+            var child = await caller.Resolve<IOrderingCommandApi>().TransactionChildAsync(new(), token);
             Assert.Equal(ResultStatus.Ok, child.Status);
             Assert.Equal(caller.Resolve<TransactionScope>().Id, child.Data!.ScopeId);
             Assert.Equal(child.Data.ScopeId, child.Data.GrandchildScopeId);
@@ -179,8 +179,8 @@ public sealed class LocalApiOperationScopeTests
         await caller.Resolve<IUnitOfWorkManager>()
             .RunAsync(async () =>
             {
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<IContractTransactionChild>()
-                    .TransactionChild(new(), cancellation.Token));
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<IOrderingCommandApi>()
+                    .TransactionChildAsync(new(), cancellation.Token));
                 Assert.Null(boundary.FirstFailure);
                 Assert.True(boundary.IsOperationActive);
                 Assert.False(boundary.IsActive);
@@ -199,8 +199,8 @@ public sealed class LocalApiOperationScopeTests
         await using var app = await new OperationScopeFactory(application).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
         await caller.Resolve<IUnitOfWorkManager>().RunAsync(() => Task.CompletedTask, new UnitOfWorkScopeOptions([]), token);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => caller.Resolve<IContractTransactionChild>()
-            .TransactionChild(new(), token));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => caller.Resolve<IOrderingCommandApi>()
+            .TransactionChildAsync(new(), token));
         Assert.Contains("operation scope has ended", exception.Message);
         Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
     }

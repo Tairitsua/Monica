@@ -36,13 +36,25 @@ internal static class BuildingBlockMemberReader
         return properties;
     }
 
-    internal static IReadOnlyList<BuildingBlockSourceOperation> ReadOperations(INamedTypeSymbol symbol, string root)
-        => symbol.GetMembers().OfType<IMethodSymbol>()
-            .Where(method => !method.IsImplicitlyDeclared
-                && method.MethodKind is MethodKind.Ordinary or MethodKind.Constructor
-                && method.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal)
+    internal static IEnumerable<IMethodSymbol> DeclaredMethods(INamedTypeSymbol symbol, SourceBuildingBlockKind kind)
+    {
+        var entriesOnly = kind is SourceBuildingBlockKind.ApplicationContract or SourceBuildingBlockKind.CommandHandler
+            or SourceBuildingBlockKind.QueryHandler or SourceBuildingBlockKind.ResourceService;
+        return symbol.GetMembers().OfType<IMethodSymbol>().Where(method => !method.IsImplicitlyDeclared &&
+            (entriesOnly
+                ? method is { MethodKind: MethodKind.Ordinary, IsStatic: false, DeclaredAccessibility: Accessibility.Public }
+                : method.MethodKind is MethodKind.Ordinary or MethodKind.Constructor
+                  && method.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal));
+    }
+
+    internal static IReadOnlyList<BuildingBlockSourceOperation> ReadOperations(
+        INamedTypeSymbol symbol, string root, SourceBuildingBlockKind kind)
+        => DeclaredMethods(symbol, kind)
             .Select(method => new BuildingBlockSourceOperation(method.MethodKind == MethodKind.Constructor ? symbol.Name : method.Name,
-                method.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat), ReadSummary(method), ReadLocation(method, root)))
+                method.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat), ReadSummary(method), ReadLocation(method, root))
+            {
+                RequirementIds = method.ReadRequirementIds().OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            })
             .ToArray();
 
     private static BuildingBlockSourceLocation? ReadLocation(ISymbol symbol, string root)

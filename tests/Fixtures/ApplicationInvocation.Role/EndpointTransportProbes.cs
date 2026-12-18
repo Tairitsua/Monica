@@ -1,3 +1,4 @@
+using Monica.Application.Abstractions;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
@@ -24,43 +25,22 @@ public sealed class EndpointTransportProbeManifest : IApplicationManifest
         [new(nameof(DomainId.Ordering), typeof(DomainDeclaration).Assembly.GetName().Name!)];
 
     public IReadOnlyList<ApplicationRoleDefinition> Roles =>
-        [new(RoleId, nameof(DomainId.Ordering), typeof(OperationEndpointTransportProbe).Assembly.GetName().Name!)];
+        [new(RoleId, nameof(DomainId.Ordering), typeof(ResourceEndpointTransportProbe).Assembly.GetName().Name!)];
 
     public IReadOnlyList<ApplicationOperationDefinition> Operations =>
         _catalog.Operations
-            .Where(operation => operation.Binding?.ImplementationType == typeof(OperationEndpointTransportProbe))
+            .Where(operation => operation.Binding?.ImplementationType == typeof(ResourceEndpointTransportProbe) ||
+                                operation.Binding?.ImplementationType == typeof(QueryHandlerQueryRemote))
             .ToArray();
 
     public IReadOnlyList<ApplicationApiClientDefinition> ApiClients =>
-        _catalog.ApiClients.Where(client => client.InterfaceType == typeof(IContractEndpointProbeQueries)).ToArray();
+        _catalog.ApiClients.Where(client => client.InterfaceType == typeof(IInvocationQueryApi)).ToArray();
 }
 
-[ApplicationContract(DomainId.Ordering, EndpointTransportProbeManifest.RoleId)]
-public interface IContractEndpointProbeQueries
+[Tags("Endpoint transport")]
+internal sealed class QueryHandlerQueryRemote(EndpointProbeState state) : QueryHandler<IInvocationQueryApi>
 {
-    [QueryOperation(Placement = OperationPlacement.ActiveOwner)]
     [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/remote/{region}")]
-    Task<Result<EndpointRemoteQueryObservation>> QueryRemoteAsync(string region, EndpointRemoteQuery input,
-        CancellationToken cancellationToken = default);
-}
-
-/// <summary>Exercises documented endpoint transport behavior.</summary>
-[OperationGroup("endpoint-probe", Tags = ["Endpoint transport"])]
-internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, EndpointProbeScope scope)
-    : IContractEndpointProbeQueries
-{
-    /// <inheritdoc cref="EndpointProbeDocumentation"/>
-    /// <param name="tenant">The tenant in the route.</param>
-    /// <param name="input">The requested filters.</param>
-    [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "query/{tenant}")]
-    public Task<Result<QueryProbeResponse>> QueryAsync(int tenant, EndpointQueryProbe input)
-    {
-        state.RecordOperation();
-        return Task.FromResult(Result.Success(new QueryProbeResponse(
-            tenant, input.Optional, input.When, input.Tags, input.Tenant, input.Filter)));
-    }
-
     public Task<Result<EndpointRemoteQueryObservation>> QueryRemoteAsync(string region, EndpointRemoteQuery input,
         CancellationToken cancellationToken = default)
     {
@@ -68,6 +48,24 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
         state.RecordOperation();
         return Task.FromResult(Result.Success(new EndpointRemoteQueryObservation(region, input,
             input.Priority, input.LocalNote)));
+    }
+}
+
+/// <summary>Exercises documented endpoint transport behavior.</summary>
+[Tags("Endpoint transport")]
+internal sealed class ResourceEndpointTransportProbe(EndpointProbeState state, EndpointProbeScope scope)
+    : ResourceService
+{
+    /// <inheritdoc cref="EndpointProbeDocumentation"/>
+    /// <param name="tenant">The tenant in the route.</param>
+    /// <param name="input">The requested filters.</param>
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/query/{tenant}")]
+    public Task<Result<QueryProbeResponse>> QueryAsync(int tenant, EndpointQueryProbe input)
+    {
+        state.RecordOperation();
+        return Task.FromResult(Result.Success(new QueryProbeResponse(
+            tenant, input.Optional, input.When, input.Tags, input.Tenant, input.Filter)));
     }
 
     /// <inheritdoc cref="EndpointProbeDocumentation"/>
@@ -78,7 +76,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     /// <param name="key">The key in the route.</param>
     /// <response code="400">The local operation rejected the request.</response>
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Put, "body/{tenant}/{key}")]
+    [PublicHttp(ApiHttpMethod.Put, "endpoint-probe/body/{tenant}/{key}")]
     public Task<Result<string>> BodyAsync(int tenant, EndpointBodyProbe input, string key)
     {
         state.RecordOperation();
@@ -87,7 +85,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
 
     /// <summary><inheritdoc cref="EndpointProbeDocumentation"/></summary>
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "converted")]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/converted")]
     public Task<Result<string>> ConvertedAsync(EndpointConvertibleBodyProbe input)
     {
         state.RecordOperation();
@@ -95,17 +93,17 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "uri")]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/uri")]
     public Task<Result<string>> UriAsync(Uri input) =>
         Task.FromResult(Result.Success(input.OriginalString));
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "duration")]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/duration")]
     public Task<Result<TimeSpan>> DurationAsync(TimeSpan input) =>
         Task.FromResult(Result.Success(input));
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "search", Binding = ApiRequestBinding.Query)]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/search", Binding = ApiRequestBinding.Query)]
     public Task<Result<EndpointScalarProbe>> SearchAsync(string term, int? limit = 5,
         EndpointProbeMode mode = EndpointProbeMode.Current)
     {
@@ -114,17 +112,17 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "optional/{id:int?}")]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/optional/{id:int?}")]
     public Task<Result<int?>> OptionalRouteAsync(int? id = 42) =>
         Task.FromResult(Result.Success(id));
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "catch/{**path}")]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/catch/{**path}")]
     public Task<Result<string?>> CatchRouteAsync(string? path = null) =>
         Task.FromResult(Result.Success<string?>(path));
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "time")]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/time")]
     public Task<Result<EndpointTimeProbe>> TimeAsync(DateTime when, DateTimeOffset offset)
     {
         state.RecordOperation();
@@ -134,7 +132,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
 
     /// <inheritdoc cref="EndpointProbeScope"/>
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "form/{id}", Binding = ApiRequestBinding.Form)]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/form/{id}", Binding = ApiRequestBinding.Form)]
     public Task<Result<string>> FormAsync(int id, EndpointFormProbe input)
     {
         state.RecordOperation();
@@ -142,7 +140,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "collection")]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/collection")]
     [CollectionResponse(typeof(QueryProbeResponse))]
     public Task<Result<IReadOnlyList<object>>> CollectionAsync(int[] ids)
     {
@@ -152,7 +150,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "download")]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/download")]
     public Task<Result<FileDownload>> DownloadAsync(bool fail = false)
     {
         state.RecordOperation();
@@ -162,7 +160,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "stream")]
+    [PublicHttp(ApiHttpMethod.Post, "endpoint-probe/stream")]
     public async IAsyncEnumerable<int> StreamAsync(EndpointStreamProbe input,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -177,7 +175,7 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "authorized")]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/authorized")]
     [Authorize(Policy = "probe-once")]
     public Task<Result> AuthorizedAsync()
     {

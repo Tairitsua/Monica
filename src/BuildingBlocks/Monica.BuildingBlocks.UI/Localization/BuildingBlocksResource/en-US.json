@@ -28,7 +28,9 @@
       "NextMatch": "Next match"
     },
     "BuildingBlockKinds": {
-      "Operation": "Operation",
+      "CommandHandler": "Command Handler",
+      "QueryHandler": "Query Handler",
+      "ResourceService": "Resource Service",
       "ApplicationContract": "Application Contract",
       "DomainService": "Domain Service",
       "Repository": "Repository",
@@ -420,7 +422,7 @@
       "legendOut": "Downstream (depends on)",
       "legendRemoteArt": "Solid third: remote artifact HTTP",
       "legendRemoteRor": "Solid primary: ActiveOwner remote HTTP",
-      "operationNote": "Callers use the application contract. Edges identify the operations they invoke.",
+      "contractNote": "Each API method has one handler. Different roles can serve methods on the same API.",
       "methodsLabel": "Methods",
       "modeLabel": "View mode",
       "modes": {
@@ -608,6 +610,11 @@
       "secIdentity": "Identity, owner & tags",
       "secInbound": "Used by (incoming)",
       "secMethods": "Public methods ({0})",
+      "localOnly": "Local only",
+      "internalRpc": "Internal RPC",
+      "publicHttp": "Public HTTP",
+      "command": "Command",
+      "query": "Query",
       "secOutbound": "Depends on (outgoing)",
       "secRequirements": "Requirement traceability",
       "secStructure": "Project structure & host runtime posture",

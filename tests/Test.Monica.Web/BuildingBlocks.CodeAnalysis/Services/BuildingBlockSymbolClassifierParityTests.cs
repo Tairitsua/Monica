@@ -70,12 +70,21 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             StringComparer.Ordinal);
 
         sourceUnits.Should().BeEquivalentTo(runtimeUnits);
-        sourceUnits["Samples.IContractSample"].Should().BeEquivalentTo(new Classification(
+        sourceUnits["Samples.IOrderingCommandApi"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.ApplicationContract, []));
-        sourceUnits["Samples.OperationSampleDownload"].Should().BeEquivalentTo(new Classification(
-            SourceBuildingBlockKind.Operation, [ApplicationExecutionPoints.Operation.Value]));
-        sourceUnits["Samples.OperationCustom"].Should().BeEquivalentTo(new Classification(
-            SourceBuildingBlockKind.Operation, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.QueryHandlerDownload"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.QueryHandler, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.CommandHandlerRun"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.CommandHandler, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.QueryHandlerGetOrder"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.QueryHandler, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.CommandHandlerSubmit"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.CommandHandler, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.ResourceOrder"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.ResourceService, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits.Should().NotContainKey("Samples.HandwrittenClient");
+        sourceUnits.Should().NotContainKey("Samples.StandaloneService");
+        sourceUnits.Should().NotContainKey("Samples.CommandHandlerLookalike");
         sourceUnits.Should().NotContainKey("Samples.SampleRequest");
         sourceUnits.Should().NotContainKey("Monica.Generated.ContractProxy");
         sourceUnits["Samples.SampleSeeder"].Should().BeEquivalentTo(new Classification(
@@ -137,7 +146,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         var compilation = CreateCompilation(CLASSIFICATION_SOURCE);
         var classifier = new BuildingBlockSymbolClassifier();
 
-        var candidate = classifier.Classify(GetType(compilation, "Samples.OperationCustom"));
+        var candidate = classifier.Classify(GetType(compilation, "Samples.CommandHandlerRun"));
 
         candidate.Should().NotBeNull();
         candidate!.Title.Should().Be("Custom command");
@@ -147,9 +156,16 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         candidate.RequirementIds.Should().Equal("FIPS-FLIGHT-001", "FIPS-FLIGHT-002", "FIPS-FLIGHT-003");
         candidate.HasExplicitMetadata.Should().BeTrue();
         candidate.ExecutionPoints.Should().Equal(ApplicationExecutionPoints.Operation.Value);
+        candidate.ApplicationContract!.Name.Should().Be("IOrderingCommandApi");
+        var actions = BuildingBlockMemberReader.ReadOperations(candidate.Symbol, Path.GetTempPath(), candidate.Kind);
+        var entry = Assert.Single(actions);
+        Assert.Equal("RunAsync", entry.Name);
+        Assert.Equal(["FIPS-FLIGHT-003"], entry.RequirementIds);
+        Assert.Equal("IOrderingQueryApi", classifier.Classify(GetType(compilation, "Samples.QueryHandlerGetOrder"))!.ApplicationContract!.Name);
+        Assert.Null(classifier.Classify(GetType(compilation, "Samples.QueryHandlerDownload"))!.ApplicationContract);
         candidate.Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain("SampleDomainService");
         classifier.Classify(GetType(compilation, "Samples.SampleContractCaller"))!
-            .Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain("IContractSample");
+            .Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain("IOrderingCommandApi");
         classifier.Classify(GetType(compilation, "Samples.AbstractDomainService")).Should().BeNull();
         classifier.Classify(GetType(compilation, "Samples.GenericDomainService`1")).Should().BeNull();
     }
@@ -185,7 +201,8 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             .Select(static path => MetadataReference.CreateFromFile(path));
         return CSharpCompilation.Create(
             "BuildingBlockClassificationParitySamples",
-            [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview))],
+            [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview),
+                Path.Combine(Path.GetTempPath(), "ClassificationSamples.cs"))],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
@@ -253,10 +270,11 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using Monica.Repository.Persistence.Services;
         using Monica.Application.Abstractions;
         using Monica.Core.Results;
+        using Monica.Core.Execution;
 
         namespace Monica.Generated
         {
-            public sealed class ContractProxy : Samples.IContractSample
+            public sealed class ContractProxy : Samples.IOrderingCommandApi
             {
                 public Task<Result<string>> RunAsync(Samples.SampleRequest request, CancellationToken cancellationToken)
                     => Task.FromResult(Result.Success("proxy"));
@@ -267,19 +285,52 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         {
         public sealed class SampleRequest { }
 
-        [ApplicationContract("Ordering", "ordering.samples")]
-        public interface IContractSample
+        [ApplicationContract("Ordering", OperationIntent.Command)]
+        public interface IOrderingCommandApi
         {
-            [CommandOperation]
             [LocalOnly]
             Task<Result<string>> RunAsync(SampleRequest request, CancellationToken cancellationToken);
         }
 
-        [OperationGroup("sample-download")]
-        public sealed class OperationSampleDownload
+        public sealed class HandwrittenClient : IOrderingCommandApi
         {
-            [QueryOperation]
-            [PublicHttp(ApiHttpMethod.Get, "")]
+            public Task<Result<string>> RunAsync(SampleRequest request, CancellationToken cancellationToken)
+                => throw new NotImplementedException();
+        }
+
+        public sealed class StandaloneService : ApplicationService;
+        [BuildingBlockMetadata("Helper")] public sealed class CommandHandlerLookalike;
+
+        [ApplicationContract("Ordering", OperationIntent.Query)]
+        public interface IOrderingQueryApi
+        {
+            Task<Result<int>> GetOrderAsync(int id);
+        }
+
+        public sealed class QueryHandlerGetOrder : QueryHandler<IOrderingQueryApi>
+        {
+            [PublicHttp(ApiHttpMethod.Get, "orders/{id}")]
+            public Task<Result<int>> GetOrderAsync(int id) => Task.FromResult(Result.Success(id));
+        }
+
+        public sealed class CommandHandlerSubmit : CommandHandler
+        {
+            [PublicHttp(ApiHttpMethod.Post, "orders/submit")]
+            public Task<Result> SubmitAsync() => Task.FromResult(Result.Success());
+        }
+
+        public sealed class ResourceOrder : ResourceService
+        {
+            [QueryOperation, PublicHttp(ApiHttpMethod.Get, "orders")]
+            public Task<Result<int[]>> ListAsync() => Task.FromResult(Result.Success(Array.Empty<int>()));
+
+            [CommandOperation, PublicHttp(ApiHttpMethod.Post, "orders")]
+            public Task<Result> CreateAsync(SampleRequest input) => Task.FromResult(Result.Success());
+        }
+
+        public sealed class QueryHandlerDownload : QueryHandler
+        {
+            [PublicHttp(ApiHttpMethod.Get, "sample-download")]
             public Task<Result<byte[]>> DownloadAsync(CancellationToken cancellationToken)
                 => Task.FromResult(Result.Success(Array.Empty<byte>()));
         }
@@ -289,14 +340,20 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         [BuildingBlockRequirement(" FIPS-FLIGHT-001 ")]
         [BuildingBlockRequirement("fips-flight-001")]
         [BuildingBlockRequirement("FIPS-FLIGHT-002")]
-        public sealed class OperationCustom(SampleDomainService service) : IContractSample
+        public sealed class CommandHandlerRun(SampleDomainService service) : CommandHandler<IOrderingCommandApi>
         {
+            [BuildingBlockRequirement("NOT-AN-ENTRY")]
+            private SampleDomainService Resolve() => service;
+
+            [BuildingBlockRequirement("STATIC-HELPER")]
+            public static void Check() { }
+
             [BuildingBlockRequirement(" FIPS-FLIGHT-003 ")]
             public Task<Result<string>> RunAsync(SampleRequest request, CancellationToken cancellationToken)
                 => throw new NotImplementedException();
         }
 
-        public sealed class SampleContractCaller(IContractSample contract) : DomainService
+        public sealed class SampleContractCaller(IOrderingCommandApi contract) : DomainService
         {
             public Task<Result<string>> ExecuteAsync(SampleRequest request, CancellationToken cancellationToken)
                 => contract.RunAsync(request, cancellationToken);

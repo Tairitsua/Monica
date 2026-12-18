@@ -38,7 +38,7 @@ using Monica.Core.HostedService.Models;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.ApplicationModel.Annotations;
-using Domains.Ordering.Interfaces;
+using Domains.Ordering.Repositories;
 
 namespace Roles.Ordering.HostedServices;
 

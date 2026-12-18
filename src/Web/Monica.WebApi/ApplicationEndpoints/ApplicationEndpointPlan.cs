@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Application;
-using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution.Http;
@@ -31,12 +30,9 @@ internal sealed class ApplicationEndpointPlan
         IsStream = ResponseType.IsGenericType && ResponseType.GetGenericTypeDefinition() == typeof(IAsyncEnumerable<>);
         DeclarationMetadata =
         [
-            .. operation.ContractMethod?.DeclaringType?.GetCustomAttributes(inherit: false) ?? [],
             .. executor.ImplementationType.GetCustomAttributes(inherit: true),
-            .. operation.ContractMethod?.GetCustomAttributes(inherit: false) ?? [],
             .. executor.Method.GetCustomAttributes(inherit: true)
         ];
-        Tags = DeclarationMetadata.OfType<OperationGroupAttribute>().LastOrDefault()?.Tags ?? [];
     }
 
     public ApplicationOperationDefinition Operation { get; }
@@ -45,7 +41,6 @@ internal sealed class ApplicationEndpointPlan
     public Type ResponseType { get; }
     public bool IsStream { get; }
     public object[] DeclarationMetadata { get; }
-    public string[] Tags { get; }
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -83,7 +78,7 @@ internal sealed class ApplicationEndpointPlan
 
             var invocationId = Guid.NewGuid();
             using var routing = services.GetService<IApplicationOperationAdmissionPolicy>()?.EnterExecutionScope(invocationId);
-            var result = await _executor.ExecuteAsync(services, arguments, context.RequestAborted, invocationId);
+            var result = await _executor.ExecuteAsync(services, arguments, context.RequestAborted, invocationId, Binding);
             // An authorized routing behavior can stream an upstream HTTP response directly.
             if (context.Response.HasStarted)
             {

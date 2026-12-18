@@ -68,10 +68,10 @@ public sealed class RoleStartupPreflightTests
         foreach (var boundary in held)
             Assert.Equal(ActivationMode.Disabled, activation.GetActivation(typeof(object), boundary, typeof(Worker)));
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("api", (await scope.Resolve<IContractApi>().ReadAsync(new(), scope.CancellationToken)).Data);
-        var refusal = await scope.Resolve<IContractWorker>().OrdinaryAsync(new(), scope.CancellationToken);
+        Assert.Equal("api", (await scope.Resolve<IOrderingQueryApi>().ReadAsync(new(), scope.CancellationToken)).Data);
+        var refusal = await scope.Resolve<IWorkerQueryApi>().ReadWorkerAsync(new(), scope.CancellationToken);
         Assert.Equal(ResultStatus.ServiceUnavailable, refusal.Status);
-        var localOnly = await scope.Resolve<IContractPrivateWorker>().PrivateAsync(new(), scope.CancellationToken);
+        var localOnly = await scope.Resolve<IWorkerQueryApi>().PrivateAsync(new(), scope.CancellationToken);
         Assert.Equal(ResultStatus.ServiceUnavailable, localOnly.Status);
 
         app.Services.GetRequiredService<IConfiguration>()["WorkerStartup:Attempts"] = "4";
@@ -218,7 +218,7 @@ public sealed class RoleStartupPreflightTests
         await coordinator.ReportRuntimeResourceFaultAsync(WORKER_ROLE, false, fault, token);
         Assert.Equal(RoleHealthStatus.Degraded, health.GetSnapshot().Roles.Single(role => role.RoleId == WORKER_ROLE).Status);
         await using var scope = app.CreateScope(token);
-        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), token)).Data);
+        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), token)).Data);
 
         coordinator.ReportRuntimeResourceFault(WORKER_ROLE, true, fault);
         Assert.True(health.IsRoleFaulted(WORKER_ROLE));
@@ -230,7 +230,7 @@ public sealed class RoleStartupPreflightTests
             var policy = app.Services.GetRequiredService<ITypeActivationPolicy>();
             Assert.Contains(WORKER_ROLE, policy.SuspendedWorkloadOwners);
             Assert.DoesNotContain(WORKER_ROLE, policy.ActiveWorkloadOwners!);
-            Assert.Equal(ResultStatus.ServiceUnavailable, (await scope.Resolve<IContractPrivateWorker>().PrivateAsync(new(), token)).Status);
+            Assert.Equal(ResultStatus.ServiceUnavailable, (await scope.Resolve<IWorkerQueryApi>().PrivateAsync(new(), token)).Status);
             Assert.False(health.IsRoleFaulted(API_ROLE));
         }
         finally { drain.Release.TrySetResult(); }
@@ -270,7 +270,7 @@ public sealed class RoleStartupPreflightTests
         Assert.DoesNotContain("startup diagnostic fixture", evidence.Summary);
         Assert.Contains(nameof(FailingStartupService), evidence.Summary);
         await using var scope = app.CreateScope(token);
-        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), token)).Data);
+        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), token)).Data);
     }
 
     [Fact]

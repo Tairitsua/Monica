@@ -4,7 +4,7 @@ UI and application services consume the same `[ApplicationContract]` interfaces 
 
 ## Published contracts and adapters
 
-Configure [client registration and routing](../../monica-infra-execution/references/invocation.md) in the host. In the Ordering example, the page injects `IContractOrder` and `IContractOrderReports` and calls their methods with a Protocol input DTO and cancellation token. Operation implementations use those same interfaces to call other published operations.
+Configure [client registration and routing](../../monica-infra-execution/references/invocation.md) in the host. In the Ordering example, the page injects `IOrderingCommandApi` and `IOrderingQueryApi` and calls their methods with a Protocol input DTO and cancellation token. Operation implementations use those same interfaces to call other published operations.
 
 ## Same-process Interactive Server
 

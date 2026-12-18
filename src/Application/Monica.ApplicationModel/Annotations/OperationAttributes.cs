@@ -1,25 +1,18 @@
+using Monica.Core.Execution;
+
 namespace Monica.ApplicationModel.Annotations;
 
-/// <summary>Declares the owning domain and role of a shared, non-generic application interface.</summary>
+/// <summary>Declares a domain's typed read or write API. Individual handlers own its methods.</summary>
+/// <remarks>Each method is callable locally and by authenticated internal RPC unless marked LocalOnly.</remarks>
 [AttributeUsage(AttributeTargets.Interface, Inherited = false)]
-public sealed class ApplicationContractAttribute(object domainId, string roleId) : Attribute
+public sealed class ApplicationContractAttribute(object domainId, OperationIntent intent) : Attribute
 {
     /// <summary>Gets the owning application domain.</summary>
     public string DomainId { get; } = DomainIdentifier.Normalize(domainId);
-    /// <summary>Gets the only role permitted to implement the contract.</summary>
-    public string RoleId { get; } = roleId;
-    /// <summary>Gets or sets the minimum execution placement for all methods.</summary>
+    /// <summary>Gets the shared intent, either Command or Query.</summary>
+    public OperationIntent Intent { get; } = intent;
+    /// <summary>Gets or sets the minimum placement. Defaults to LocalWhenAvailable.</summary>
     public OperationPlacement Placement { get; set; }
-}
-
-/// <summary>Declares additional HTTP operations implemented by a role. Contract methods retain their own paths.</summary>
-[AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class OperationGroupAttribute(string prefix = "") : Attribute
-{
-    /// <summary>Gets the path prefix for group-owned methods relative to the application root.</summary>
-    public string Prefix { get; } = prefix;
-    /// <summary>Gets or sets public HTTP documentation tags.</summary>
-    public string[] Tags { get; set; } = [];
 }
 
 /// <summary>Controls whether a packaged role must be active to run a typed local call.</summary>
@@ -31,11 +24,11 @@ public enum OperationPlacement
     ActiveOwner
 }
 
-/// <summary>Identifies an operation by its declaring method. Input types carry no execution policy.</summary>
+/// <summary>Overrides identity or placement on the API method, or on a handler with no API.</summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false)]
-public abstract class OperationAttribute : Attribute
+public class OperationAttribute : Attribute
 {
-    /// <summary>Optionally pins the operation ID across declaration renames. Defaults to domain.type.method.</summary>
+    /// <summary>Optionally pins the operation ID across declaration renames. Defaults to domain.intent.action, including the resource name before the action for resources.</summary>
     public string? Id { get; set; }
     /// <summary>Optionally tightens the contract placement to ActiveOwner.</summary>
     public OperationPlacement Placement { get; set; }
@@ -53,15 +46,11 @@ public sealed class PublicHttpAttribute(ApiHttpMethod method, string route) : At
 {
     /// <summary>Gets the transport verb, independent of the operation intent.</summary>
     public ApiHttpMethod Method { get; } = method;
-    /// <summary>Gets the path under the application root or group prefix.</summary>
+    /// <summary>Gets the path relative to the application root.</summary>
     public string Route { get; } = route;
     /// <summary>Auto selects query for GET/DELETE and JSON body otherwise.</summary>
     public ApiRequestBinding Binding { get; set; }
 }
-
-/// <summary>Publishes a contract method only on the authenticated service-to-service transport.</summary>
-[AttributeUsage(AttributeTargets.Method, Inherited = false)]
-public sealed class InternalOperationAttribute : Attribute;
 
 /// <summary>Requires a local implementation and prohibits all network dispatch and HTTP exposure.</summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false)]

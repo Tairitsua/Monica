@@ -29,31 +29,41 @@ public sealed class OperationBoundaryAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(c =>
             {
                 var parameter = (IParameterSymbol)c.Symbol;
-                if (parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Constructor } && IsTarget(parameter.Type))
+                if (parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Constructor } && IsDependency(parameter.Type))
                     c.ReportDiagnostic(Diagnostic.Create(Bypass, parameter.Locations[0], parameter.Type.ToDisplayString()));
             }, SymbolKind.Parameter);
             start.RegisterOperationAction(c =>
             {
-                var operation = c.Operation;
-                if (operation is IObjectCreationOperation creation && IsTarget(creation.Type))
-                    c.ReportDiagnostic(Diagnostic.Create(Bypass, operation.Syntax.GetLocation(), creation.Type!.ToDisplayString()));
-                if (operation is not IInvocationOperation call) return;
-                var method = call.TargetMethod;
-                if (method.Name is "GetService" or "GetRequiredService" or "GetKeyedService" or "GetRequiredKeyedService" or "GetServices"
-                    && (method.TypeArguments.Any(IsTarget) || call.Arguments.Any(a => a.Value is ITypeOfOperation value && IsTarget(value.TypeOperand))))
+                var target = c.Operation switch
                 {
-                    c.ReportDiagnostic(Diagnostic.Create(Bypass, call.Syntax.GetLocation(), method.ToDisplayString()));
-                    return;
-                }
-                var type = method.ContainingType;
-                if (type.TypeKind != TypeKind.Class || !IsTarget(type)) return;
-                if (method.IsOperation() || type.AllInterfaces.Where(t => t.Attr("ApplicationContract") != null)
-                    .SelectMany(Symbols.Methods).Any(m => SymbolEqualityComparer.Default.Equals(type.FindImplementationForInterfaceMember(m), method)))
-                    c.ReportDiagnostic(Diagnostic.Create(Bypass, call.Syntax.GetLocation(), method.ToDisplayString()));
-            }, OperationKind.ObjectCreation, OperationKind.Invocation);
+                    IObjectCreationOperation creation when IsTarget(creation.Type) => (ISymbol?)creation.Type,
+                    IInvocationOperation call when IsEntry(call.TargetMethod) || IsResolution(call) => call.TargetMethod,
+                    IMethodReferenceOperation reference when IsEntry(reference.Method) => reference.Method,
+                    _ => null
+                };
+                if (target != null)
+                    c.ReportDiagnostic(Diagnostic.Create(Bypass, c.Operation.Syntax.GetLocation(), target.ToDisplayString()));
+            }, OperationKind.ObjectCreation, OperationKind.Invocation, OperationKind.MethodReference);
         });
     }
 
+    private static bool IsResolution(IInvocationOperation call)
+    {
+        var method = call.TargetMethod;
+        return method.Name is "GetService" or "GetRequiredService" or "GetKeyedService" or "GetRequiredKeyedService"
+                or "GetServices" or "GetKeyedServices" or "CreateInstance" or "GetServiceOrCreateInstance" &&
+            (method.TypeArguments.Any(IsDependency) ||
+             call.Arguments.Any(a => a.Value is ITypeOfOperation value && IsDependency(value.TypeOperand)));
+    }
+
+    private static bool IsEntry(IMethodSymbol method) =>
+        method is { IsStatic: false, DeclaredAccessibility: Accessibility.Public, MethodKind: MethodKind.Ordinary }
+        && IsTarget(method.ContainingType);
+
+    private static bool IsDependency(ITypeSymbol type) =>
+        IsTarget(type) || type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T } enumerable &&
+        IsTarget(enumerable.TypeArguments[0]);
+
     private static bool IsTarget(ITypeSymbol? type) => type is INamedTypeSymbol { TypeKind: TypeKind.Class } named &&
-        (named.Attr("OperationGroup") != null || named.AllInterfaces.Any(t => t.Attr("ApplicationContract") != null));
+        named.ApplicationServiceBase() != null;
 }

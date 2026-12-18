@@ -52,6 +52,13 @@ internal sealed class BuildingBlockRuntimeProjection
         _operations.TryGetValue(type, out var operations) && operations.All(op => op.Exposure == operations[0].Exposure)
             ? operations[0].Exposure : null;
 
+    internal BuildingBlockOperationSummary? Operation(MethodInfo method)
+    {
+        var operation = _operations.GetValueOrDefault(method.DeclaringType!)?
+            .FirstOrDefault(op => op.ContractMethod == method || op.Binding?.Method == method);
+        return operation is null ? null : new(operation.OperationId, operation.RoleId, operation.Intent, operation.Exposure);
+    }
+
     internal BuildingBlockRuntimePosture Posture(Type type, BuildingBlockStructuralOwnership structure)
     {
         if (_model is null)
@@ -59,7 +66,9 @@ internal sealed class BuildingBlockRuntimeProjection
 
         var operations = _operations.GetValueOrDefault(type);
         var required = CommonRequiredRole(operations);
-        var roleId = required ?? structure.RoleId ?? structure.BackgroundRoleId ?? operations?[0].RoleId;
+        var roleId = required ?? structure.RoleId ?? structure.BackgroundRoleId;
+        if (roleId is null && operations is not null && operations.All(op => op.RoleId == operations[0].RoleId))
+            roleId = operations[0].RoleId;
         var available = operations is null || operations.Any(operation => operation.Binding is not null);
         if (!available && roleId is not null)
             return new(BuildingBlockRuntimeStatus.Inactive, false, required, roleId,

@@ -45,11 +45,6 @@ public sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing
             var description = $"{responseTypeName}({response.Status})";
             if (!string.IsNullOrWhiteSpace(message)) description += $"[{message}]";
 
-            if (response.Metadata is IDictionary<string, object?> metadata && metadata.ContainsKey(ResultMetadataKeys.RemoteService))
-            {
-                scope.MergeRemoteChain(response);
-            }
-
             if (response.IsSuccess())
             {
                 scope.EndWithSuccess(description);

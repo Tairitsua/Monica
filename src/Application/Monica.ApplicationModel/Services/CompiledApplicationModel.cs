@@ -121,19 +121,28 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
             }
             else if (IsRoleAvailable(owner.Id))
                 throw new InvalidOperationException($"Operation '{operation.OperationId}' has no local implementation in role '{owner.Id}'.");
-            if (operation.Exposure == ApplicationOperationExposure.LocalOnly)
+            if (operation.ContractMethod is null && operation.PublicHttpBinding is null)
+                throw new InvalidOperationException($"Operation '{operation.OperationId}' has no API or public HTTP binding.");
+            if (operation.ContractMethod is { } contract && contract.IsDefined(typeof(LocalOnlyAttribute)))
             {
-                if (operation.HttpBinding is not null)
+                if (operation.Exposure != ApplicationOperationExposure.LocalOnly)
                     throw new InvalidOperationException($"Local operation '{operation.OperationId}' cannot declare transport bindings.");
                 if ((operation.Binding is null || operation.RequiredRole is { } role && !IsRoleActive(role)) &&
                     Dependencies.Any(d => d.OperationId == operation.OperationId &&
                         (!ownedAssemblies.Contains(d.SourceAssemblyName) || localAssemblies.Contains(d.SourceAssemblyName))))
                     throw new InvalidOperationException($"Local dependency '{operation.OperationId}' cannot execute in this host.");
             }
-            else if (operation.HttpBinding is not { } endpoint)
-                throw new InvalidOperationException($"Operation '{operation.OperationId}' requires an HTTP binding.");
-            else if (!routes.Add((endpoint.Method, endpoint.Route.Trim('/').ToUpperInvariant())))
-                throw new InvalidOperationException($"Duplicate application route '{endpoint.Method} {endpoint.Route}'.");
+            else if ((operation.ContractMethod is not null) != (operation.InternalRpcBinding is not null))
+                throw new InvalidOperationException($"Internal RPC must match a remote-capable API method for '{operation.OperationId}'.");
+            if (operation.InternalRpcBinding is { } rpc &&
+                (rpc.Method != "POST" || rpc.Route != "_monica/internal/v1/" + operation.OperationId ||
+                 rpc.Binding != ApiRequestBinding.Body || rpc.TransportBindingId != operation.OperationId + ".InternalRpc" ||
+                 rpc.ParameterSources.Count != operation.ContractMethod!.GetParameters().Count(p => p.ParameterType != typeof(CancellationToken)) ||
+                 rpc.ParameterSources.Any(source => source != OperationParameterSource.RpcArgument)))
+                throw new InvalidOperationException($"Invalid internal RPC binding for '{operation.OperationId}'.");
+            foreach (var endpoint in operation.HttpBindings)
+                if (!routes.Add((endpoint.Method, endpoint.Route.Trim('/').ToUpperInvariant())))
+                    throw new InvalidOperationException($"Duplicate application route '{endpoint.Method} {endpoint.Route}'.");
         }
         foreach (var dependency in Dependencies)
             if (!Operations.ContainsKey(dependency.OperationId))

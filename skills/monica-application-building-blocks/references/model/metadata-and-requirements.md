@@ -29,12 +29,11 @@ Keep `Owner`, tags, requirement IDs, namespaces and CLR type names stable. Local
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
 
-[OperationGroup("orders")]
 [BuildingBlockMetadata("$Title$", Description = "$Description$", Tags = ["$SubdomainTag$", "$FeatureTag$"])]
-internal sealed class OperationOrders
+internal sealed class ResourceOrder : ResourceService
 {
     /// <summary>Returns the order summary.</summary>
-    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "{id}")]
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "orders/{id}")]
     [BuildingBlockRequirement("$RequirementId$")]
     public Task<Result<OrderSummary>> GetAsync(long id, CancellationToken cancellationToken) => ...;
 }

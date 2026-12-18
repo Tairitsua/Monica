@@ -21,22 +21,21 @@ public sealed class SourceAnalyzerBuildTests
                   </PropertyGroup>
                   <ItemGroup>
                     <ProjectReference Include="{{root}}/src/Foundation/Monica.Core/Monica.Core.csproj" />
-                    <ProjectReference Include="{{root}}/src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+                    <ProjectReference Include="{{root}}/src/Application/Monica.Application/Monica.Application.csproj" />
                   </ItemGroup>
                   <Import Project="{{root}}/Directory.Build.targets" />
                 </Project>
                 """);
             // Direct activation would trigger MO1003 if the application analyzer leaked into this consumer.
             File.WriteAllText(Path.Combine(directory.FullName, "Consumer.cs"), """
-                using Monica.ApplicationModel.Annotations;
+                using Monica.Application.Abstractions;
                 using Monica.Core.Modularity.Abstractions;
 
-                [OperationGroup]
-                public sealed class Operation { }
+                public sealed class QueryHandlerRead : QueryHandler { }
                 public sealed class Options : ModuleOptions<Sample> { }
                 public partial class Sample : MonicaModule<Options>
                 {
-                    public Operation Create() => new Operation();
+                    public QueryHandlerRead Create() => new QueryHandlerRead();
                 }
                 """);
             var module = Path.Combine(directory.FullName, "Module.cs");
@@ -49,7 +48,7 @@ public sealed class SourceAnalyzerBuildTests
                     public override async void ConfigureServices(ModuleContext<Options> context) => await Task.Yield();
                 }
                 """);
-            var invalid = await BuildAsync(directory);
+            var invalid = await BuildAsync(directory, restore: true);
             Assert.NotEqual(0, invalid.ExitCode);
             Assert.Contains("error MO2001", invalid.Output);
             Assert.Contains("error MO2002", invalid.Output);
@@ -62,8 +61,8 @@ public sealed class SourceAnalyzerBuildTests
                     public override void ConfigureServices(ModuleContext<Options> context) => _ = Option;
                 }
                 """);
-            var valid = await BuildAsync(directory);
-            Assert.True(valid.ExitCode == 0, valid.Output);
+            var valid = await BuildAsync(directory, restore: false);
+            Assert.True(valid.ExitCode == 0, $"Consumer build exited with {valid.ExitCode}.{Environment.NewLine}{valid.Output}");
         }
         finally
         {
@@ -71,25 +70,26 @@ public sealed class SourceAnalyzerBuildTests
         }
     }
 
-    private static async Task<(int ExitCode, string Output)> BuildAsync(DirectoryInfo directory)
+    private static async Task<(int ExitCode, string Output)> BuildAsync(DirectoryInfo directory, bool restore)
     {
         var configuration = typeof(SourceAnalyzerBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!;
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = directory.FullName,
-            // Reused MSBuild nodes can keep the redirected output pipes open after the build exits.
-            ArgumentList = { "build", "--no-dependencies", "--disable-build-servers", "-c", configuration.Configuration, "--nologo" },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            // A child process can keep stdout open after dotnet exits. Read diagnostics from MSBuild's own log.
+            ArgumentList =
+            {
+                "build", "--no-dependencies", "--disable-build-servers", "-m:1", "-c", configuration.Configuration,
+                "--nologo", "-noConsoleLogger", "-fileLogger", "-fileLoggerParameters:LogFile=build.log;Verbosity=minimal"
+            },
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        if (!restore) start.ArgumentList.Add("--no-restore");
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en-US";
         using var process = Process.Start(start)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
-        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
-        var error = process.StandardError.ReadToEndAsync(timeout.Token);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -100,7 +100,7 @@ public sealed class SourceAnalyzerBuildTests
             process.WaitForExit();
             throw;
         }
-        return (process.ExitCode, await output + await error);
+        return (process.ExitCode, File.ReadAllText(Path.Combine(directory.FullName, "build.log")));
     }
 
     private static string FindRepositoryRoot()

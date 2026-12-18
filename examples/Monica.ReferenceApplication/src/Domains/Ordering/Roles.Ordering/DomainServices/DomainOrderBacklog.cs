@@ -3,13 +3,13 @@ using Microsoft.Extensions.Options;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
+using Platform.Protocol.Domains.Ordering;
 
 namespace Roles.Ordering.DomainServices;
 
 /// <summary>Checks the ordering role's warning threshold against the reporting owner's snapshot.</summary>
 [BuildingBlockMetadata("Check order backlog threshold")]
-public sealed class DomainOrderBacklog(IContractOrderReports queries, IOptions<OptionsOrdering> options) : DomainService
+public sealed class DomainOrderBacklog(IOrderingQueryApi queries, IOptions<OptionsOrdering> options) : DomainService
 {
     /// <summary>Returns whether the current reporting backlog calls for attention.</summary>
     public async Task<Result<bool>> NeedsAttentionAsync(CancellationToken cancellationToken)

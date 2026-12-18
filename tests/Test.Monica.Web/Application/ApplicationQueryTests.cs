@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Results;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
-using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+using Test.Monica.Application.Domains.Testing.Contracts;
+using Test.Monica.Application.Domains.Testing.Requests;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
@@ -18,16 +18,16 @@ public sealed class ApplicationQueryTests
         await using var app = await new QueryFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
         var token = TestContext.Current.CancellationToken;
-        Assert.Equal("None", (await scope.Resolve<IContractQueryGet>().QueryGet(new(), token)).Data);
-        Assert.Equal("None", (await scope.Resolve<IContractPost>().Post(new(), token)).Data);
-        Assert.Equal("Automatic", (await scope.Resolve<IContractCommandGet>().CommandGet(new(), token)).Data);
-        Assert.Equal("Automatic", (await scope.Resolve<IContractOverride>().Override(new(), token)).Data);
+        Assert.Equal("None", (await scope.Resolve<IOrderingQueryApi>().QueryGetAsync(new(), token)).Data);
+        Assert.Equal("None", (await scope.Resolve<IOrderingQueryApi>().PostAsync(new(), token)).Data);
+        Assert.Equal("Automatic", (await scope.Resolve<IOrderingCommandApi>().CommandGetAsync(new(), token)).Data);
+        Assert.Equal("Automatic", (await scope.Resolve<IOrderingQueryApi>().OverrideAsync(new(), token)).Data);
     }
 
-    private sealed class QueryFactory : MonicaTestApplicationFactory<OperationStore>
+    private sealed class QueryFactory : MonicaTestApplicationFactory<CommandHandlerStore>
     {
         protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies =>
-            [typeof(OperationStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
+            [typeof(CommandHandlerStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {

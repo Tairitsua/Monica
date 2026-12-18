@@ -1,3 +1,4 @@
+using Monica.Core.Execution;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
@@ -213,7 +214,8 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
 
     private static void ConfigureTracing(TracerProviderBuilder tracing, ModuleOpenTelemetryOption option)
     {
-        var sources = option.ActivitySourceNames.Where(static source => !string.IsNullOrWhiteSpace(source))
+        var sources = option.ActivitySourceNames.Append(ApplicationExecutionPoints.ActivitySourceName)
+            .Where(static source => !string.IsNullOrWhiteSpace(source))
             .Select(static source => source.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         if (sources.Length > 0)
             tracing.AddSource(sources);

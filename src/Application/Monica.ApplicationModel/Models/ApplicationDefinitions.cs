@@ -16,14 +16,15 @@ public sealed record ApplicationRoleDefinition(string Id, string DomainId, strin
 }
 
 /// <summary>Specifies transport visibility independently of execution placement.</summary>
+[Flags]
 public enum ApplicationOperationExposure
 {
     /// <summary>No transport binding.</summary>
-    LocalOnly,
-    /// <summary>Authenticated internal receiver only.</summary>
-    Internal,
+    LocalOnly = 0,
+    /// <summary>Authenticated internal receiver for a typed API.</summary>
+    Internal = 1,
     /// <summary>One public HTTP binding.</summary>
-    PublicHttp
+    PublicHttp = 2
 }
 
 /// <summary>Where a generated HTTP binding obtains a method argument.</summary>
@@ -38,7 +39,9 @@ public enum OperationParameterSource
     /// <summary>The complete JSON request body.</summary>
     Body,
     /// <summary>One form object or file, available only on HTTP-only operations.</summary>
-    Form
+    Form,
+    /// <summary>A typed argument in the internal RPC object keyed by its contract parameter name.</summary>
+    RpcArgument
 }
 
 /// <summary>Generated inbound and outbound HTTP plan. Route is relative to the application root.</summary>
@@ -50,9 +53,6 @@ public enum OperationParameterSource
 public sealed record OperationHttpBinding(string Method, string Route, string TransportBindingId,
     ApiRequestBinding Binding, IReadOnlyList<OperationParameterSource> ParameterSources)
 {
-    /// <summary>Writes a typed contract request only when invocation selects remote execution.</summary>
-    public Action<OperationRequestWriter, object?[]>? WriteRequest { get; init; }
-
     internal static bool Match(OperationHttpBinding? a, OperationHttpBinding? b) =>
         a is null ? b is null : b is not null && a.Method == b.Method && a.Route == b.Route
         && a.TransportBindingId == b.TransportBindingId && a.Binding == b.Binding
@@ -70,7 +70,7 @@ public interface IOperationExecutionBinding
     void Register(IServiceCollection services);
     /// <summary>Runs the pipeline inside the supplied operation scope with positional arguments excluding cancellation.</summary>
     Task<object?> ExecuteAsync(IServiceProvider services, object?[] arguments, CancellationToken cancellationToken,
-        Guid? invocationId = null);
+        Guid? invocationId = null, OperationHttpBinding? transport = null);
 }
 
 /// <summary>Declares a single logical method across local, public and internal bindings.</summary>
@@ -81,11 +81,26 @@ public sealed record ApplicationOperationDefinition(
     string MethodName,
     OperationIntent Intent,
     OperationPlacement Placement,
-    ApplicationOperationExposure Exposure,
     MethodInfo? ContractMethod,
-    OperationHttpBinding? HttpBinding,
+    OperationHttpBinding? PublicHttpBinding,
+    OperationHttpBinding? InternalRpcBinding,
     IOperationExecutionBinding? Binding = null)
 {
+    /// <summary>Gets all transports available in this manifest. A remote-only contract needs no public route.</summary>
+    public ApplicationOperationExposure Exposure =>
+        (PublicHttpBinding is null ? ApplicationOperationExposure.LocalOnly : ApplicationOperationExposure.PublicHttp) |
+        (InternalRpcBinding is null ? ApplicationOperationExposure.LocalOnly : ApplicationOperationExposure.Internal);
+
+    /// <summary>Gets the registered bindings in public, then internal order.</summary>
+    public IEnumerable<OperationHttpBinding> HttpBindings
+    {
+        get
+        {
+            if (PublicHttpBinding is not null) yield return PublicHttpBinding;
+            if (InternalRpcBinding is not null) yield return InternalRpcBinding;
+        }
+    }
+
     /// <summary>Gets the contract or the local declaration of an HTTP-only operation.</summary>
     public MethodInfo Declaration => ContractMethod ?? Binding!.Method;
     /// <summary>Gets the role that must be active for constrained operations.</summary>

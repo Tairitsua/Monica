@@ -65,8 +65,7 @@ public sealed class ModuleApplicationInvocation : MonicaModule<ModuleApplication
         var model = Application.TypeActivation as IApplicationModel
             ?? throw new InvalidOperationException("Application API requires a validated application model before service registration.");
         var apiClients = context.Modules.Get<ModuleApiClient, ModuleApiClientOption>();
-        var requiresRemote = model.Operations.Values.Any(operation => operation.ContractMethod is not null &&
-            operation.Exposure != Monica.ApplicationModel.Models.ApplicationOperationExposure.LocalOnly &&
+        var requiresRemote = model.Operations.Values.Any(operation => operation.InternalRpcBinding is not null &&
             (operation.Binding is null || operation.RequiredRole is { } role && !model.IsRoleActive(role)));
         if (requiresRemote && apiClients.HttpClientRegisterProviderType is null)
             throw new InvalidOperationException("Application operations require remote execution, but no API HTTP provider is configured.");

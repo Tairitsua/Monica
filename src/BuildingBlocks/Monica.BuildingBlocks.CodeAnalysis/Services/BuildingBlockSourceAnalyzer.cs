@@ -709,13 +709,13 @@ public sealed class BuildingBlockSourceAnalyzer : IBuildingBlockSourceAnalyzer
             }
         }
 
-        var dependenciesByKey = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        var diagnosticsByKey = new Dictionary<string, IReadOnlyList<BuildingBlockSourceDiagnostic>>(StringComparer.Ordinal);
+        var dependenciesByKey = candidates.ToDictionary(
+            candidate => CreateCatalogKey(candidate.ProjectPath, candidate.Candidate.Symbol),
+            _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
         foreach (var candidate in candidates)
         {
             var key = CreateCatalogKey(candidate.ProjectPath, candidate.Candidate.Symbol);
-            var dependencies = new HashSet<string>(StringComparer.Ordinal);
-            var unitDiagnostics = candidate.Diagnostics.ToList();
+            var dependencies = dependenciesByKey[key];
             foreach (var dependency in candidate.Candidate.Dependencies)
             {
                 if (byIdentity.TryGetValue(SymbolIdentity.Create(dependency.Symbol), out var resolved))
@@ -726,15 +726,16 @@ public sealed class BuildingBlockSourceAnalyzer : IBuildingBlockSourceAnalyzer
                         dependencies.Add(dependencyKey);
                     }
                 }
-
             }
 
-            dependenciesByKey[key] = dependencies.Order(StringComparer.Ordinal).ToArray();
-            diagnosticsByKey[key] = unitDiagnostics;
+            // The API dispatches to the handler. Constructor-injected APIs point in the opposite direction.
+            if (candidate.Candidate.ApplicationContract is { } api
+                && byIdentity.TryGetValue(SymbolIdentity.Create(api), out var contract)
+                && contract.Candidate.Kind == SourceBuildingBlockKind.ApplicationContract)
+                dependenciesByKey[CreateCatalogKey(contract.ProjectPath, contract.Candidate.Symbol)].Add(key);
         }
 
-        var dependedBy = candidates
-            .Select(candidate => CreateCatalogKey(candidate.ProjectPath, candidate.Candidate.Symbol))
+        var dependedBy = dependenciesByKey.Keys
             .ToDictionary(static key => key, static _ => new List<string>(), StringComparer.Ordinal);
         foreach (var (source, dependencies) in dependenciesByKey)
         {
@@ -769,12 +770,14 @@ public sealed class BuildingBlockSourceAnalyzer : IBuildingBlockSourceAnalyzer
                     candidate.Candidate.HasExplicitMetadata,
                     candidate.Location,
                     candidate.Candidate.ExecutionPoints,
-                    dependenciesByKey[key],
+                    dependenciesByKey[key].Order(StringComparer.Ordinal).ToArray(),
                     dependedBy[key].Order(StringComparer.Ordinal).ToArray(),
-                    diagnosticsByKey[key])
+                    candidate.Diagnostics)
                 {
                     Properties = BuildingBlockMemberReader.ReadProperties(symbol, root),
-                    Operations = BuildingBlockMemberReader.ReadOperations(symbol, root),
+                    Operations = BuildingBlockMemberReader.ReadOperations(symbol, root, candidate.Candidate.Kind),
+                    ApplicationContract = candidate.Candidate.ApplicationContract is { } api
+                        ? new BuildingBlockSourceReference(api.ContainingAssembly.Name, api.GetRuntimeName()) : null,
                     OutgoingReferences = candidate.Candidate.Dependencies.Select(dependency => new BuildingBlockSourceReference(
                         dependency.Symbol.ContainingAssembly.Name,
                         dependency.Symbol.GetRuntimeName(),

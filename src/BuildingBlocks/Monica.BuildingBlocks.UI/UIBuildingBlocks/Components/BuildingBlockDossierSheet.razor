@@ -1,3 +1,5 @@
+@using Monica.ApplicationModel.Models
+@using Monica.Core.Execution
 @implements IDisposable
 @inject BuildingBlocksSession Session
 @inject MoTimeFormatter Time
@@ -471,6 +473,19 @@
                                 </span>
                             </div>
                             <code class="bb-method-signature">@method.Signature</code>
+                            @if (method.Operation is { } operation)
+                            {
+                                <div class="bb-inline-chips">
+                                    <span class="bb-method-modifier mo-vl-role--primary">@T(operation.Intent == OperationIntent.Command ? "command" : "query")</span>
+                                    @if (operation.Exposure == ApplicationOperationExposure.LocalOnly)
+                                    { <span class="bb-method-modifier mo-vl-role--neutral">@T("localOnly")</span> }
+                                    @if (operation.Exposure.HasFlag(ApplicationOperationExposure.Internal))
+                                    { <span class="bb-method-modifier mo-vl-role--info">@T("internalRpc")</span> }
+                                    @if (operation.Exposure.HasFlag(ApplicationOperationExposure.PublicHttp))
+                                    { <span class="bb-method-modifier mo-vl-role--info">@T("publicHttp")</span> }
+                                </div>
+                                <code class="bb-method-signature">@MoIdentifier.Wrap(operation.OperationId) · @MoIdentifier.Wrap(operation.RoleId)</code>
+                            }
                             @foreach (var id in method.RequirementIds)
                             {
                                 <span class="mo-vl-mono">@id</span>

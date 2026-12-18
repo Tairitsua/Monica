@@ -1,3 +1,5 @@
+using Monica.Application.Abstractions;
+using Monica.Core.Execution;
 using ApplicationModel.Domain;
 using Microsoft.Extensions.Hosting;
 using Monica.ApplicationModel.Annotations;
@@ -11,21 +13,26 @@ namespace ApplicationModel.Role;
 public sealed record OrdinaryQuery;
 public sealed record RoleQuery;
 
-[ApplicationContract(DomainId.Ordering, "ordering.worker")]
-public interface IContractWorker
+[ApplicationContract(DomainId.Ordering, OperationIntent.Query)]
+public interface IWorkerQueryApi
 {
-    [QueryOperation, InternalOperation]
-    Task<Result<string>> OrdinaryAsync(OrdinaryQuery request, CancellationToken cancellationToken = default);
+    Task<Result<string>> ReadWorkerAsync(OrdinaryQuery request, CancellationToken cancellationToken = default);
 
-    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
     Task<Result<string>> RequiredAsync(RoleQuery request, CancellationToken cancellationToken = default);
+
+    [LocalOnly]
+    Task<Result<object>> PrivateAsync(PrivateWorkerQuery request, CancellationToken cancellationToken = default);
 }
 
-internal sealed class OperationWorker : IContractWorker
+internal sealed class QueryHandlerReadWorker : QueryHandler<IWorkerQueryApi>
 {
-    public Task<Result<string>> OrdinaryAsync(OrdinaryQuery request, CancellationToken cancellationToken)
+    public Task<Result<string>> ReadWorkerAsync(OrdinaryQuery request, CancellationToken cancellationToken)
         => Task.FromResult(Result.Success("ordinary"));
+}
 
+internal sealed class QueryHandlerRequired : QueryHandler<IWorkerQueryApi>
+{
     public Task<Result<string>> RequiredAsync(RoleQuery request, CancellationToken cancellationToken)
         => Task.FromResult(Result.Success("required"));
 }
@@ -41,16 +48,9 @@ public sealed class WorkerLocalInitialization;
 
 public sealed record PrivateWorkerQuery;
 
-[ApplicationContract(DomainId.Ordering, "ordering.worker")]
-public interface IContractPrivateWorker
+internal sealed class QueryHandlerPrivate : QueryHandler<IWorkerQueryApi>
 {
-    [QueryOperation, LocalOnly]
-    Task<Result<object>> PrivateAsync(PrivateWorkerQuery request, CancellationToken cancellationToken = default);
-}
-
-internal sealed class OperationPrivateWorker : IContractPrivateWorker
-{
-    public OperationPrivateWorker() => throw new InvalidOperationException("Admission must precede operation construction.");
+    public QueryHandlerPrivate() => throw new InvalidOperationException("Admission must precede operation construction.");
     public Task<Result<object>> PrivateAsync(PrivateWorkerQuery request, CancellationToken cancellationToken)
         => throw new NotSupportedException();
 }

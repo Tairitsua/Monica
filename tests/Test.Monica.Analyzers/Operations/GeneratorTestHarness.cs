@@ -16,12 +16,19 @@ internal static class GeneratorTestHarness
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
     private static readonly ImmutableArray<MetadataReference> MetadataReferences = CreateMetadataReferences();
 
-    public static GeneratorTestRun RunProtocol(string assemblyName, string source)
+    public static GeneratorTestRun RunProtocol(string assemblyName, string source) =>
+        RunApplication(assemblyName, source, includeApplication: false);
+
+    public static GeneratorTestRun RunRole(string assemblyName, string source) =>
+        RunApplication(assemblyName, source, includeApplication: true);
+
+    private static GeneratorTestRun RunApplication(string assemblyName, string source, bool includeApplication)
     {
         var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
         var references = MetadataReferences.Where(reference =>
             Path.GetDirectoryName(reference.Display) == runtime ||
-            Path.GetFileNameWithoutExtension(reference.Display) is "Monica.ApplicationModel" or "Monica.Core");
+            Path.GetFileNameWithoutExtension(reference.Display) is "Monica.ApplicationModel" or "Monica.Core" ||
+            includeApplication && Path.GetFileNameWithoutExtension(reference.Display) == "Monica.Application");
         var compilation = CreateCompilation(assemblyName, [source], references);
         var driver = CSharpGeneratorDriver.Create(
             [new global::Monica.Generators.Operations.OperationSourceGenerator().AsSourceGenerator()],

@@ -1,4 +1,4 @@
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Models;
+using Platform.Protocol.Domains.Ordering.Models;
 
 namespace Domains.Ordering.Entities;
 

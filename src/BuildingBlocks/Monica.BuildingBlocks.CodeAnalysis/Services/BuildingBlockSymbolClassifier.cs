@@ -7,7 +7,9 @@ namespace Monica.BuildingBlocks.CodeAnalysis.Services;
 internal sealed class BuildingBlockSymbolClassifier
 {
     private const string CONTRACT = "Monica.ApplicationModel.Annotations.ApplicationContractAttribute";
-    private const string OPERATION_GROUP = "Monica.ApplicationModel.Annotations.OperationGroupAttribute";
+    private const string COMMAND_HANDLER = "Monica.Application.Abstractions.CommandHandler";
+    private const string QUERY_HANDLER = "Monica.Application.Abstractions.QueryHandler";
+    private const string RESOURCE_SERVICE = "Monica.Application.Abstractions.ResourceService";
     private const string DISTRIBUTED_EVENT_HANDLER_EXECUTION_POINT = "eventbus.distributed-handler";
     private const string CONFIGURATION_ATTRIBUTE = "Monica.Configuration.Annotations.ConfigurationAttribute";
     private const string DISTRIBUTED_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedEventHandler`1";
@@ -32,7 +34,6 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string METADATA_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockMetadataAttribute";
     private const string RECURRING_JOB = "Monica.JobScheduler.Abstractions.RecurringJob";
     private const string REPOSITORY = "Monica.Repository.Persistence.Abstractions.IRepository`1";
-    private const string REQUIREMENT_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockRequirementAttribute";
     private const string TRIGGERED_JOB = "Monica.JobScheduler.Abstractions.TriggeredJob`1";
     private const string TRIGGERED_JOB_EXECUTION_POINT = "jobs.triggered-attempt";
     private const string OPTIONS = "Microsoft.Extensions.Options.IOptions`1";
@@ -113,13 +114,8 @@ internal sealed class BuildingBlockSymbolClassifier
         }
 
         var requirements = NormalizeValues(
-            symbol.GetAttributes().Concat(symbol.GetMembers().OfType<IMethodSymbol>()
-                    .SelectMany(method => method.GetAttributes()))
-                .Where(attribute => string.Equals(
-                    attribute.AttributeClass?.GetMetadataName(),
-                    REQUIREMENT_ATTRIBUTE,
-                    StringComparison.Ordinal))
-                .Select(attribute => attribute.ReadString(0)),
+            symbol.ReadRequirementIds().Concat(BuildingBlockMemberReader.DeclaredMethods(symbol, classification.Kind)
+                .SelectMany(method => method.ReadRequirementIds())),
             "BuildingBlock.Requirement.Id.Empty",
             "Building-block requirement identifiers must not be empty.",
             diagnostics);
@@ -136,7 +132,8 @@ internal sealed class BuildingBlockSymbolClassifier
             requirements,
             hasExplicitMetadata,
             dependencies,
-            diagnostics);
+            diagnostics,
+            classification.ApplicationContract);
     }
 
     private static BuildingBlockTypeClassification? ClassifyType(INamedTypeSymbol symbol)
@@ -148,9 +145,19 @@ internal sealed class BuildingBlockSymbolClassifier
         if (symbol.ContainingNamespace.ToDisplayString() == "Monica.Generated")
             return null;
 
-        if (symbol.FindAttribute(OPERATION_GROUP, inherit: false) is not null
-            || symbol.AllInterfaces.Any(type => type.FindAttribute(CONTRACT, inherit: false) is not null))
-            return new(SourceBuildingBlockKind.Operation, ["application.operation"], AnalyzeConstructorDependencies: true);
+        for (var current = symbol.BaseType; current is not null; current = current.BaseType)
+        {
+            var kind = current.OriginalDefinition.GetMetadataName() switch
+            {
+                COMMAND_HANDLER or COMMAND_HANDLER + "`1" => SourceBuildingBlockKind.CommandHandler,
+                QUERY_HANDLER or QUERY_HANDLER + "`1" => SourceBuildingBlockKind.QueryHandler,
+                RESOURCE_SERVICE => SourceBuildingBlockKind.ResourceService,
+                _ => SourceBuildingBlockKind.None
+            };
+            if (kind != SourceBuildingBlockKind.None)
+                return new(kind, ["application.operation"], AnalyzeConstructorDependencies: true,
+                    ApplicationContract: current.TypeArguments.FirstOrDefault() as INamedTypeSymbol);
+        }
 
         if (symbol.FindAttribute(CONFIGURATION_ATTRIBUTE, inherit: false) is not null)
         {
@@ -357,7 +364,8 @@ internal sealed class BuildingBlockSymbolClassifier
     private sealed record BuildingBlockTypeClassification(
         SourceBuildingBlockKind Kind,
         IReadOnlyList<string> ExecutionPoints,
-        bool AnalyzeConstructorDependencies);
+        bool AnalyzeConstructorDependencies,
+        INamedTypeSymbol? ApplicationContract = null);
 }
 
 internal sealed record BuildingBlockSymbolCandidate(
@@ -371,7 +379,8 @@ internal sealed record BuildingBlockSymbolCandidate(
     IReadOnlyList<string> RequirementIds,
     bool HasExplicitMetadata,
     IReadOnlyList<BuildingBlockSymbolDependency> Dependencies,
-    IReadOnlyList<BuildingBlockSourceDiagnostic> Diagnostics);
+    IReadOnlyList<BuildingBlockSourceDiagnostic> Diagnostics,
+    INamedTypeSymbol? ApplicationContract);
 
 internal sealed record BuildingBlockSymbolDependency(
     INamedTypeSymbol Symbol,

@@ -6,7 +6,7 @@ Choose a handler when the reaction is part of processing one [event delivery](do
 
 ## Placement and naming
 
-Put `DistributedEventHandler{Purpose}` or `LocalEventHandler{Purpose}` in the owning role's `HandlersEvent/`. Keep that distributed prefix for batch handlers. Include the handler assembly in discovery. `AddEventBus()` registers the concrete handler and its delivery contracts as transients. Use the role, core and published language for `$ApplicationNamespace$`, `$DomainNamespace$` and `$ContractNamespace$` respectively. Resolve [metadata](../model/metadata-and-requirements.md) on each handler, including those marked `[Inbox]`.
+Put `DistributedEventHandler{Purpose}` or `LocalEventHandler{Purpose}` in the owning role's `EventHandlers/`. Keep that distributed prefix for batch handlers. Include the handler assembly in discovery. `AddEventBus()` registers the concrete handler and its delivery contracts as transients. Use the role, core and published language for `$ApplicationNamespace$`, `$DomainNamespace$` and `$ContractNamespace$` respectively. Resolve [metadata](../model/metadata-and-requirements.md) on each handler, including those marked `[Inbox]`.
 
 ## Minimal implementation
 
@@ -20,7 +20,7 @@ using Monica.EventBus.Abstractions.Handlers;
 using $ContractNamespace$.Events;
 using $DomainNamespace$.DomainServices;
 
-namespace $ApplicationNamespace$.HandlersEvent;
+namespace $ApplicationNamespace$.EventHandlers;
 
 [BuildingBlockMetadata(
     "Notify Warehouse After Order Approval",
@@ -72,7 +72,7 @@ using Monica.EventBus.Abstractions.Handlers;
 using $ContractNamespace$.Events;
 using $DomainNamespace$.DomainServices;
 
-namespace $ApplicationNamespace$.HandlersEvent;
+namespace $ApplicationNamespace$.EventHandlers;
 
 [BuildingBlockMetadata(
     "Refresh Order Read Model",

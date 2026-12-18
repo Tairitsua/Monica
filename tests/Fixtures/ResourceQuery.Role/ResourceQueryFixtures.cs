@@ -1,3 +1,4 @@
+using Monica.Application.Abstractions;
 using Monica.Core.Execution;
 using global::ApplicationModel.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -66,14 +67,13 @@ public sealed class ResourceQueryFixtureManifest : IApplicationManifest
     public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
 }
 
-[OperationGroup("model-query-crud")]
-public sealed class OperationResourceQueryFixture(
+public sealed class ResourceResourceQueryFixture(
     ResourceQueryRepository repository,
     IModelQuery<ResourceQueryRow> modelQuery,
-    IResourceQueryExecutor<ResourceQueryRow> pages)
+    IResourceQueryExecutor<ResourceQueryRow> pages) : ResourceService
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "records")]
+    [PublicHttp(ApiHttpMethod.Get, "model-query-crud/records")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public async Task<Result<Page<object>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
     {
@@ -90,7 +90,7 @@ public sealed class OperationResourceQueryFixture(
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "model-query-fixture/list-stream")]
+    [PublicHttp(ApiHttpMethod.Post, "model-query-crud/model-query-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
         => pages.StreamAsync(_ => Task.FromResult(Filter(input)), input, ReadRows, input.GetFieldSelection(), ct);
@@ -136,11 +136,10 @@ public sealed class UuidCursorDto : EntityDto<Guid>;
 public sealed class UuidCursorRepository(ResourceQueryContext context)
     : EfRepository<ResourceQueryContext, UuidCursorRow, Guid>(context);
 
-[OperationGroup("uuid-cursor")]
-public sealed class OperationUuidCursorFixture(UuidCursorRepository repository, IResourceQueryExecutor<UuidCursorRow> pages)
+public sealed class ResourceUuidCursorFixture(UuidCursorRepository repository, IResourceQueryExecutor<UuidCursorRow> pages) : ResourceService
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "records")]
+    [PublicHttp(ApiHttpMethod.Get, "uuid-cursor/records")]
     public async Task<Result<Page<UuidCursorDto>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
         => Result.Success(await pages.PageAsync(repository.Query, input,
             (window, _) => window.Select(row => new UuidCursorDto { Id = row.Id }).AsAsyncEnumerable(), ct));
@@ -150,12 +149,11 @@ public sealed record CatalogCreateInput(string Number, string Region, string Car
 public sealed record CatalogUpdateInput(string Number);
 public sealed record CatalogExportRow(string Number);
 
-[OperationGroup("api/catalog-fixture")]
-public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
-    IResourceQueryExecutor<ResourceQueryRow> pages, IUnitOfWorkManager unitOfWork)
+public sealed class ResourceCatalogFixture(ResourceQueryRepository repository,
+    IResourceQueryExecutor<ResourceQueryRow> pages, IUnitOfWorkManager unitOfWork) : ResourceService
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "{id}")]
+    [PublicHttp(ApiHttpMethod.Get, "api/catalog-fixture/{id}")]
     public async Task<Result<ResourceQueryDetail>> GetAsync(int id, CancellationToken ct)
     {
         var entity = await repository.Query.FirstOrDefaultAsync(row => row.Id == id, ct);
@@ -166,7 +164,7 @@ public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
 
     [CommandOperation]
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(ResourceQueryContext)])]
-    [PublicHttp(ApiHttpMethod.Post, "")]
+    [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture")]
     public async Task<Result> CreateAsync(CatalogCreateInput input, CancellationToken ct)
     {
         var entity = new ResourceQueryRow
@@ -181,7 +179,7 @@ public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
 
     [CommandOperation]
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(ResourceQueryContext)])]
-    [PublicHttp(ApiHttpMethod.Put, "{id}")]
+    [PublicHttp(ApiHttpMethod.Put, "api/catalog-fixture/{id}")]
     public async Task<Result> UpdateAsync(int id, CatalogUpdateInput input, CancellationToken ct)
     {
         var entity = await repository.GetAsync(id, ct);
@@ -191,7 +189,7 @@ public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
 
     [CommandOperation]
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(ResourceQueryContext)])]
-    [PublicHttp(ApiHttpMethod.Delete, "{id}")]
+    [PublicHttp(ApiHttpMethod.Delete, "api/catalog-fixture/{id}")]
     public async Task<Result> DeleteAsync(int id, CancellationToken ct)
     {
         var entity = await repository.FindAsync(id, ct);
@@ -201,7 +199,7 @@ public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
 
     [CommandOperation]
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(ResourceQueryContext)])]
-    [PublicHttp(ApiHttpMethod.Post, "bulk-delete")]
+    [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture/bulk-delete")]
     public async Task<Result> BulkDeleteAsync(CrudBulkDeleteRequestDto<int> input, CancellationToken ct)
     {
         await repository.RemoveByIdsAsync(input.Ids, ct);
@@ -209,25 +207,25 @@ public sealed class OperationCatalogFixture(ResourceQueryRepository repository,
     }
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "")]
+    [PublicHttp(ApiHttpMethod.Get, "api/catalog-fixture")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public Task<Result<Page<object>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
         => ReadListAsync(input, ct);
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "list")]
+    [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture/list")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public Task<Result<Page<object>>> ListAsync(CrudPageRequestDto input, CancellationToken ct)
         => ReadListAsync(input, ct);
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "list-stream")]
+    [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
         => pages.StreamAsync(_ => Task.FromResult(repository.Query), input, ReadRows, input.GetFieldSelection(), ct);
 
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "alternate")]
+    [PublicHttp(ApiHttpMethod.Get, "api/catalog-fixture/alternate")]
     [CollectionResponse(typeof(CatalogExportRow))]
     public async Task<Result<Page<object>>> GetAlternateAsync(CrudPageRequestDto input, CancellationToken ct)
     {

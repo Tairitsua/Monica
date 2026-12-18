@@ -20,7 +20,7 @@ The default build includes the diagnostic packages. `ReferenceUI:EnableDiagnosti
 dotnet publish examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api -c Release -p:IncludeDiagnostics=false
 ```
 
-The UI injects `IContractOrder` and `IContractOrderReports`. It uses operation scopes, an Ordering layout, native forms, a product color scheme and Monica localization. The overview is at `/overview`. Production hosts configure identity and policies.
+The UI injects `IOrderingCommandApi` and `IOrderingQueryApi`. It uses operation scopes, an Ordering layout, native forms, a product color scheme and Monica localization. The overview is at `/overview`. Production hosts configure identity and policies.
 
 ## Ownership and composition
 
@@ -40,7 +40,7 @@ src/
 
 Create shared projects only when they contain real shared code. Protocol references `Monica.ApplicationModel`, `Monica.EventBus` and `Monica.Generators`, without the `Monica.Application` execution runtime. The core, roles and host directly reference the capabilities they use. The Ordering approval handler uses the EventBus base and declares its catalog metadata with ApplicationModel. The executable composes the architecture catalog and Web API. This example has no reusable product infrastructure, independent foundation library, shared testing library or migration project to extract. Four allowed Platform responsibilities do not require four empty projects.
 
-Each core/role assembly declares `ApplicationDomain` or `ApplicationRole`. The host's `[assembly: ApplicationHost]` generates its manifest and operation callers/receivers from the referenced implementations. Protocol independently generates the stable Ordering API interfaces. The host includes both roles; each role references only its own core and published contracts. The UI references Protocol and Monica.Application.UI. Its draft review drawer opts into Monica.UI.Primitives for local selection and modal behavior. The product controls its own HTML and CSS. See the [file list and copy instructions](../../skills/monica-application-ui/references/feature-development.md#copy-the-ordering-example).
+Each core/role assembly declares `ApplicationDomain` or `ApplicationRole`. The host's `[assembly: ApplicationHost]` joins typed methods with role-owned receivers. Protocol declares the Ordering API interfaces and generates the clients. The host includes both roles; each role references only its own core and published contracts. The UI references Protocol and Monica.Application.UI. Its draft review drawer opts into Monica.UI.Primitives for local selection and modal behavior. The product controls its own HTML and CSS. See the [file list and copy instructions](../../skills/monica-application-ui/references/feature-development.md#copy-the-ordering-example).
 
 ## Verify a standalone copy
 
@@ -83,7 +83,7 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 
 Both processes contain the implementations. Placement controls HTTP ingress and autonomous ownership; the ordinary host still serves the UI's `GetOrderSummary` call locally while its reporting role is remote. Only the reporting owner composes that role's scheduler and exposes its summary receiver. In Manual mode its job stays available for explicit execution; Automatic mode permits scheduling. These demo processes have independent dictionaries. A real split requires shared domain stores appropriate for ordinary local calls.
 
-The [reporting contract](src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs) declares the draft count as an internal query with `ActiveOwner` placement and `Ordering.ReadBacklog` permission. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) calls the same `IContractOrderReports` in either placement. The [implementation](src/Domains/Ordering/Roles.Ordering.Reporting/Operations/OperationOrderReports.cs) also supplies the public order summary.
+The [query API](src/Shared/Platform.Protocol/Domains/Ordering/IOrderingQueryApi.cs) declares the backlog query with `ActiveOwner` placement. Its [handler](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs) enforces `Ordering.ReadBacklog`. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) calls this API in either placement. In the reverse direction, [Reporting](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetRecentOrders.cs) calls Ordering through that same API. The [summary handler](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderSummary.cs) publishes a public POST route alongside internal RPC. The [local limit](src/Domains/Ordering/Roles.Ordering/Queries/QueryHandlerGetOrderLimit.cs) has no receiver. The [status resource](src/Domains/Ordering/Roles.Ordering/Resources/ResourceOrderStatus.cs) has only public HTTP.
 
 The [two-host tests](../../tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) configure HTTP routing and caller admission. They check local execution, one remote call after the split, and zero sends when a shared physical transaction prevents crossing the process boundary. The two launch profiles alone do not configure that test topology.
 

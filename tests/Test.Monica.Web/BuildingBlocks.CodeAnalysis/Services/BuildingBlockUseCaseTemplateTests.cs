@@ -10,6 +10,7 @@ using Monica.Core.Results.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
+using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.BuildingBlocks.CodeAnalysis.Models;
 using Monica.BuildingBlocks.CodeAnalysis.Services;
@@ -56,9 +57,10 @@ public sealed class BuildingBlockUseCaseTemplateTests
             @interface.IsGenericType && @interface.GetGenericTypeDefinition() == typeof(IRepository<,>));
         repositoryUnit.EntityType.Should().Be(entityUnit.ClrType);
         repositoryUnit.Dependencies.Should().Contain(entityUnit);
-        var operationUnit = catalog.GetAll<OperationBuildingBlock>().Should().ContainSingle().Which;
+        var command = catalog.GetAll<CommandHandlerBuildingBlock>().Should().ContainSingle().Which;
+        var query = catalog.GetAll<QueryHandlerBuildingBlock>().Should().ContainSingle().Which;
         catalog.GetAll<DomainServiceBuildingBlock>().Should().BeEmpty();
-        catalog.GetAll().Should().HaveCount(3);
+        catalog.GetAll().Should().HaveCount(4);
 
         var classifier = new BuildingBlockSymbolClassifier();
         foreach (var runtimeUnit in catalog.GetAll())
@@ -83,31 +85,33 @@ public sealed class BuildingBlockUseCaseTemplateTests
         entityUnit.ClrType.GetProperty("Number")!.GetValue(order).Should().Be("ORD-41");
         var probeType = assembly.GetType("TemplateVerification.RepositoryProbe", throwOnError: true)!;
         var repository = Activator.CreateInstance(probeType, order)!;
-        operationUnit.ConstructorParameterTypes.Should().Equal(repositoryUnit.RepoInterface);
-        var operation = Activator.CreateInstance(operationUnit.ClrType, repository)!;
+        command.ConstructorParameterTypes.Should().Equal(repositoryUnit.RepoInterface);
+        query.ConstructorParameterTypes.Should().Equal(repositoryUnit.RepoInterface);
+        var approveOrder = Activator.CreateInstance(command.ClrType, repository)!;
+        var getOrder = Activator.CreateInstance(query.ClrType, repository)!;
 
-        var approval = (Result)await InvokeOperationAsync(operation, "ApproveAsync", 41L, cancellationToken);
+        var approval = (Result)await InvokeOperationAsync(approveOrder, "ApproveOrderAsync", 41L, cancellationToken);
         approval.IsSuccess().Should().BeTrue();
         entityUnit.ClrType.GetProperty("IsApproved")!.GetValue(order).Should().Be(true);
         probeType.GetProperty("LastToken")!.GetValue(repository).Should().Be(cancellationToken);
 
         Func<Task> repeatedApproval = async () =>
         {
-            _ = await InvokeOperationAsync(operation, "ApproveAsync", 41L, cancellationToken);
+            _ = await InvokeOperationAsync(approveOrder, "ApproveOrderAsync", 41L, cancellationToken);
         };
         await repeatedApproval.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("Order is already approved.");
         ((IEnumerable<long>)probeType.GetProperty("LoadedIds")!.GetValue(repository)!)
             .Should().Equal(41L, 41L);
 
-        var queryResult = await InvokeOperationAsync(operation, "GetAsync", 41L, cancellationToken);
+        var queryResult = await InvokeOperationAsync(getOrder, "GetOrderAsync", 41L, cancellationToken);
         ((IResultEnvelope)queryResult).Status.Should().Be(ResultStatus.Ok);
         var summary = queryResult.GetType().GetProperty("Data")!.GetValue(queryResult)!;
         summary.GetType().Should().Be(summaryType);
         summaryType.GetProperty("Number")!.GetValue(summary).Should().Be("ORD-41");
         summaryType.GetProperty("IsApproved")!.GetValue(summary).Should().Be(true);
 
-        var missingResult = await InvokeOperationAsync(operation, "GetAsync", 99L, cancellationToken);
+        var missingResult = await InvokeOperationAsync(getOrder, "GetOrderAsync", 99L, cancellationToken);
         ((IResultEnvelope)missingResult).Status.Should().Be(ResultStatus.NotFound);
     }
 
@@ -126,7 +130,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
             ?? throw new InvalidOperationException("Connected use-case template resource is missing.");
         using var reader = new StreamReader(resource);
         var blocks = Regex.Matches(reader.ReadToEnd(), @"(?ms)^```csharp\r?\n(?<code>.*?)^```");
-        blocks.Should().HaveCount(4);
+        blocks.Should().HaveCount(5);
         return blocks.Select(block => block.Groups["code"].Value.Replace(
             "$RequirementId$", REQUIREMENT_ID, StringComparison.Ordinal)).ToArray();
     }
@@ -138,6 +142,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
         var projectAssemblies = new[]
         {
             typeof(IRepository<>).Assembly.Location,
+            typeof(CommandHandler).Assembly.Location,
             typeof(DbContext).Assembly.Location,
             typeof(Result).Assembly.Location,
             typeof(BuildingBlockMetadataAttribute).Assembly.Location,
@@ -173,7 +178,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
         using System.Threading;
         using System.Threading.Tasks;
         using Domains.Ordering.Entities;
-        using Domains.Ordering.Interfaces;
+        using Domains.Ordering.Repositories;
         using Domains.Ordering.Models;
 
         namespace TemplateVerification;

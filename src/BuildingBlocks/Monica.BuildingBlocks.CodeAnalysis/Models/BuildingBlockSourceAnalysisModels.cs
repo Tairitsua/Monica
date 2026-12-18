@@ -7,14 +7,16 @@ namespace Monica.BuildingBlocks.CodeAnalysis.Models;
 public static class BuildingBlockSourceAnalysisContract
 {
     /// <summary>
-    /// Version 1 includes declared member structure, documentation and source provenance.
+    /// Version 2 separates command handlers, query handlers and resource services and records typed API associations.
     /// </summary>
-    public const string Version = "monica-building-blocks-source/v1";
+    public const string Version = "monica-building-blocks-source/v2";
 
     /// <summary>Building-block kinds the current source classifier can produce.</summary>
     public static IReadOnlySet<SourceBuildingBlockKind> DiscoverableKinds { get; } = new[]
     {
-        SourceBuildingBlockKind.Operation,
+        SourceBuildingBlockKind.CommandHandler,
+        SourceBuildingBlockKind.QueryHandler,
+        SourceBuildingBlockKind.ResourceService,
         SourceBuildingBlockKind.ApplicationContract,
         SourceBuildingBlockKind.DomainService,
         SourceBuildingBlockKind.Repository,
@@ -36,14 +38,12 @@ public static class BuildingBlockSourceAnalysisContract
 /// <remarks>
 /// Numeric values are part of the persisted source-analysis contract. New kinds must be appended so cached Workflow
 /// snapshots remain stable without depending on the runtime Building Blocks assembly.
-/// Values 12 through 15 are reserved and are not currently discoverable.
+/// Values 12 through 15 are reserved. Value 20 is retired.
 /// </remarks>
 public enum SourceBuildingBlockKind
 {
     /// <summary>No kind has been assigned.</summary>
     None = 0,
-
-
 
     /// <summary>Domain service.</summary>
     DomainService = 3,
@@ -69,7 +69,6 @@ public enum SourceBuildingBlockKind
     /// <summary>Triggered job.</summary>
     TriggeredJob = 10,
 
-
     /// <summary>gRPC API.</summary>
     GrpcApi = 12,
 
@@ -85,16 +84,19 @@ public enum SourceBuildingBlockKind
     /// <summary>Entity or aggregate.</summary>
     Entity = 16,
 
-
     /// <summary>Configuration model.</summary>
     Configuration = 18,
 
     /// <summary>Host-managed long-running or lifecycle service.</summary>
     HostedService = 19,
-    /// <summary>Executable application methods.</summary>
-    Operation = 20,
-    /// <summary>Published typed application contract.</summary>
-    ApplicationContract = 21
+    /// <summary>A domain's typed command or query API.</summary>
+    ApplicationContract = 21,
+    /// <summary>One write operation, with or without a typed API.</summary>
+    CommandHandler = 22,
+    /// <summary>One read operation, with or without a typed API.</summary>
+    QueryHandler = 23,
+    /// <summary>HTTP operations for one resource.</summary>
+    ResourceService = 24
 }
 
 /// <summary>Severity assigned to a source-analysis diagnostic.</summary>
@@ -197,10 +199,13 @@ public sealed record SourceBuildingBlock(
     /// <summary>Declared outgoing symbols, including targets outside this analysis scope.</summary>
     public IReadOnlyList<BuildingBlockSourceReference> OutgoingReferences { get; init; } = [];
 
+    /// <summary>The API this handler serves, even if its project is outside the analysis scope.</summary>
+    public BuildingBlockSourceReference? ApplicationContract { get; init; }
+
     /// <summary>Readable properties, including inherited members; these are not an inferred database schema.</summary>
     public IReadOnlyList<BuildingBlockSourceProperty> Properties { get; init; } = [];
 
-    /// <summary>Public or protected behavior declared by this building block, excluding generated members.</summary>
+    /// <summary>Declared application entries, or public and protected behavior for other building blocks.</summary>
     public IReadOnlyList<BuildingBlockSourceOperation> Operations { get; init; } = [];
 }
 
@@ -212,7 +217,11 @@ public sealed record BuildingBlockSourceProperty(
 
 /// <summary>A declared constructor or method signature and its authored documentation.</summary>
 public sealed record BuildingBlockSourceOperation(
-    string Name, string Signature, string? Description, BuildingBlockSourceLocation? Source);
+    string Name, string Signature, string? Description, BuildingBlockSourceLocation? Source)
+{
+    /// <summary>Distinct requirement identifiers declared on this method.</summary>
+    public IReadOnlyList<string> RequirementIds { get; init; } = [];
+}
 
 /// <summary>A scope-independent outgoing type reference. MissingDiagnosticCode identifies required building block associations.</summary>
 public sealed record BuildingBlockSourceReference(string AssemblyName, string RuntimeKey, string? MissingDiagnosticCode = null);

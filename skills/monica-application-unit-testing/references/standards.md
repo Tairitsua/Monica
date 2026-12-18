@@ -64,7 +64,7 @@ Two trait keys are reserved for linking test classes into the Building Block cha
 
 ```csharp
 [Trait("REQ", "FIPS-REQ-FLIGHT-20260920-531942")]
-[Trait("BuildingBlock", "src/Domains/Flight/Roles.Flight/Roles.Flight.csproj::Roles.Flight.HandlersCommand.CommandHandlerUpdateFlight")]
+[Trait("BuildingBlock", "src/Domains/Flight/Roles.Flight/Roles.Flight.csproj::Roles.Flight.Commands.CommandHandlerUpdateFlight")]
 public sealed class FlightPlanAppServiceTests
 {
     [Fact]

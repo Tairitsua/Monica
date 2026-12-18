@@ -1,5 +1,5 @@
 using Monica.Repository.Entity.Abstractions;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Models;
+using Platform.Protocol.Domains.Ordering.Models;
 
 namespace Domains.Ordering.Entities;
 

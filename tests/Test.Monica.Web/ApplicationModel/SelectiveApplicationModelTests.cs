@@ -28,14 +28,14 @@ public sealed class SelectiveApplicationModelTests
         Assert.False(model.IsRoleActive("vision.ocr"));
         Assert.True(model.IsRoleAvailable("ordering.worker"));
         Assert.False(model.IsRoleActive("ordering.worker"));
-        Assert.Null(model.GetOperation("Vision.IContractExternal.ReadAsync").Binding);
-        Assert.Equal("OperationApi", model.GetOperation("Ordering.IContractApi.ReadAsync").Binding!.ImplementationType.Name);
+        Assert.Null(model.GetOperation("Vision.Query.Read").Binding);
+        Assert.Equal("QueryHandlerRead", model.GetOperation("Ordering.Query.Read").Binding!.ImplementationType.Name);
         Assert.DoesNotContain(AppDomain.CurrentDomain.GetAssemblies(),
             assembly => assembly.GetName().Name == "ApplicationModel.UnavailableRole");
 
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("ordinary", (await scope.Resolve<IContractWorker>().OrdinaryAsync(new(), scope.CancellationToken)).Data);
-        var result = await scope.Resolve<IContractExternal>().ReadAsync(new(), scope.CancellationToken);
+        Assert.Equal("ordinary", (await scope.Resolve<IWorkerQueryApi>().ReadWorkerAsync(new(), scope.CancellationToken)).Data);
+        var result = await scope.Resolve<IVisionQueryApi>().ReadAsync(new(), scope.CancellationToken);
         Assert.False(result.IsSuccess());
     }
 
@@ -92,7 +92,7 @@ public sealed class SelectiveApplicationModelTests
             builder.AddTestRouting();
             if (competingClient)
                 builder.AddApplication().ConfigureServices(context =>
-                    context.Services.AddScoped<IContractApi>(_ => throw new InvalidOperationException("Should not activate.")));
+                    context.Services.AddScoped<IOrderingQueryApi>(_ => throw new InvalidOperationException("Should not activate.")));
             builder.AddDependencyInjection();
         }
     }

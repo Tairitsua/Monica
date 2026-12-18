@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-namespace Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
+namespace Test.Monica.Application.Domains.Testing.Requests;
 
 /// <summary>Stores one entry through the same local or HTTP application contract.</summary>
 public sealed class CommandStore

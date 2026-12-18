@@ -4,7 +4,7 @@ Place a user task under `Presentation/{Product}.UI/Features/{Feature}`. Start wi
 
 ## Submit an application operation
 
-Inject the published interface, such as `IContractOrder`, and call its named operation with a Protocol input DTO.
+Inject the published interface, such as `IOrderingCommandApi`, and call its named operation with a Protocol input DTO.
 
 ```csharp
 var result = await orders.ApproveOrderAsync(
@@ -41,7 +41,7 @@ In a Monica source checkout, start in `examples/Monica.ReferenceApplication/src/
 
 | Task | Source and dependencies | Behavior to preserve |
 | --- | --- | --- |
-| Load and approve orders | `Features/Orders/Pages/OrdersPage.razor` and its isolated CSS. Use `Monica.Application.UI` and the application's published Ordering contracts. | Call `IContractOrder` and `IContractOrderReports` through their generated clients. Keep failure messages, duplicate-submit protection and cancellation on exit. |
+| Load and approve orders | `Features/Orders/Pages/OrdersPage.razor` and its isolated CSS. Use `Monica.Application.UI` and the application's published Ordering contracts. | Call `IOrderingCommandApi` and `IOrderingQueryApi` through their generated clients. Keep failure messages, duplicate-submit protection and cancellation on exit. |
 | Create a draft | The page's native form and `Features/Orders/Models/CreateOrderForm.cs`. Keep [`DraftNavigation` from `Monica.UI.Host`](../../monica-infra-ui/references/application-hosting.md#protect-unsaved-changes) in `Layout/OrderingLayout.razor`. | Key the form by the draft instance and keep `data-mo-draft` on that stable region. Clear it only after successful creation. |
 | Review a draft | `Features/Orders/Components/OrderReviewDrawer.razor` and its isolated CSS. Add `Monica.UI.Primitives` for the picker and dialogs. To omit them, remove the drawer tag, its namespace import, the two component files and the package reference. | Supply a fresh authorized list on refresh. Wait for `CommitRequested` to capture a valid selection. Confirm the exact order before invoking approval. Clear a withdrawn choice. |
 

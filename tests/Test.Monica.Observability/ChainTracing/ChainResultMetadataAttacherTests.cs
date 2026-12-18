@@ -160,6 +160,30 @@ public sealed class ChainResultMetadataAttacherTests
         remote.GetProperty("chain").TryGetProperty("remote", out _).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Attach_WhenMappingADownstreamResult_ShouldKeepDiagnosticsOnlyAtTheInvocation(bool success)
+    {
+        var tracing = CreateTracing();
+        var root = tracing.BeginTrace("Map", "Caller");
+        var invocation = tracing.BeginTrace("Get", "Peer", type: EChainTracingType.RemoteService);
+        var downstream = RemoteResponse("peer", "same-trace");
+        if (success) downstream.Status = ResultStatus.Ok;
+        tracing.MergeRemoteChain(invocation, downstream);
+        tracing.EndTrace(invocation, success: success);
+        tracing.EndTrace(root);
+        var mapped = success ? downstream.WithData(7).WithoutData() : Result.FromFailure<int>(downstream).WithoutData();
+
+        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), mapped);
+
+        var chain = Serialize(mapped).GetProperty("metadata").GetProperty("chain");
+        chain.TryGetProperty("remote", out _).Should().BeFalse();
+        chain.GetProperty("children")[0].GetProperty("remote").GetProperty("chain")
+            .GetProperty("operation").GetString().Should().Be("Remote operation");
+        chain.ToString().Split("Remote operation").Length.Should().Be(2);
+    }
+
     [Fact]
     public void Attach_WhenSeveralRemoteCallsFail_ShouldRetainEveryRemoteResponseAtItsInvocation()
     {

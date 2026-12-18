@@ -61,7 +61,7 @@ public sealed class BuildingBlockSummary
     /// <summary>Gets the tag used for single-membership grouping, defaulting to the first declared tag.</summary>
     public string? PrimaryTag { get; init; }
 
-    /// <summary>Gets the manifest exposure for a request or its handler; null for unrelated or unowned types.</summary>
+    /// <summary>Gets the exposure shared by all operations, or null for mixed bindings and unrelated types.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ApplicationOperationExposure? Exposure { get; init; }
 

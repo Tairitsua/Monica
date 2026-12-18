@@ -6,7 +6,7 @@ Give business callers a narrow contract for tracked aggregate loading, staging a
 
 ## Placement and naming
 
-In the domain core place `IRepository{Aggregate}` in `Interfaces/` and `Repository{Aggregate}`, its context and EF mapping in `Repository/`. The implementation must implement the interface named exactly `I` plus its class name for discovery. A [product EF specialization](../model/naming-and-placement.md#product-specialization-boundaries) does not move the concrete pair to shared infrastructure.
+In the domain core place `IRepository{Aggregate}` and `Repository{Aggregate}` together in `Repositories/`. Keep the context and EF mapping in `Persistence/`. The implementation must implement the interface named exactly `I` plus its class name for discovery. A [product EF specialization](../model/naming-and-placement.md#product-specialization-boundaries) does not move the concrete pair to shared infrastructure.
 
 ## Minimal implementation
 
@@ -45,7 +45,7 @@ public sealed class RepositoryOrder(OrderingDbContext context)
 }
 ```
 
-Put this context in `Repository/OrderingDbContext.cs`. Import `Monica.Core.DependencyInjection.Abstractions` for `ICachedServiceProvider`. Register the context and provider in the owning composition. `AddRepository()` discovers the concrete repository and its domain interface as scoped services sharing that context.
+Put this context in `Persistence/OrderingDbContext.cs`. Import `Monica.Core.DependencyInjection.Abstractions` for `ICachedServiceProvider`. Register the context and provider in the owning composition. `AddRepository()` discovers the concrete repository and its domain interface as scoped services sharing that context.
 
 ```csharp
 public sealed class OrderingDbContext(

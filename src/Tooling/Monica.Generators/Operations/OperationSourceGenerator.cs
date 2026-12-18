@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -15,9 +14,9 @@ namespace Monica.Generators.Operations;
 [Generator]
 public sealed class OperationSourceGenerator : IIncrementalGenerator
 {
-    private const string Export = "Monica.ApplicationModel.Export.v3";
-    private const string Catalog = "Monica.ApplicationModel.Catalog.v3";
-    private const string ModuleAttribute = "Monica.ApplicationModel.Models.GeneratedOperationModuleAttribute";
+    private const string EXPORT = "Monica.ApplicationModel.Export.v4";
+    private const string CATALOG = "Monica.ApplicationModel.Catalog.v4";
+    private const string MODULE_ATTRIBUTE = "Monica.ApplicationModel.Models.GeneratedOperationModuleAttribute";
     private static readonly DiagnosticDescriptor InvalidMethod = new("MO1001", "Invalid operation declaration", "{0}",
         "Operations", DiagnosticSeverity.Error, true);
     private static readonly DiagnosticDescriptor InvalidOwnership = new("MO1002", "Invalid ownership or operation catalog", "{0}",
@@ -36,7 +35,7 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
         {
             try
             {
-                if (input.Left.Right) EmitCatalog(ctx, input.Right);
+                if (input.Left.Right) EmitCatalog(ctx, input.Left.Left, input.Right);
                 else Generate(ctx, input.Left.Left);
             }
             catch (Exception e) when (e is InvalidOperationException or System.Xml.XmlException or ArgumentException)
@@ -76,92 +75,181 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
                     method.ContainingType.Attr("ApplicationContract") is not { } contract) continue;
                 var caller = semantic.GetEnclosingSymbol(call.SpanStart, token)?.ContainingType;
                 var domain = contract.Argument(0);
-                if (caller is null || domain is null || !method.IsOperation()) continue;
-                dependencies.Add($"new({Literal(own.Name)}, {Literal(caller.ToDisplayString())}, {Literal(Id(method, domain))})");
+                var intent = contract.Argument(1);
+                if (caller is null || domain is null || intent is not ("Query" or "Command")) continue;
+                dependencies.Add($"new({Literal(own.Name)}, {Literal(caller.ToDisplayString())}, {Literal(Id(method, domain, intent))})");
             }
         }
-        var duplicates = operations.GroupBy(o => o.Id, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count(o => o.Implementation is null) > 1 || g.Count(o => o.Implementation != null) > 1);
-        foreach (var duplicate in duplicates)
-            Error(ctx, duplicate.First().Method, $"Duplicate operation ID '{duplicate.Key}'.");
+        var ordered = operations.OrderBy(o => o.Id, StringComparer.Ordinal).ToArray();
+        CheckDuplicates(ctx, ordered);
         string? module = null;
-        if (operations.Count > 0 || dependencies.Count > 0)
+        if (ordered.Length > 0 || dependencies.Count > 0)
         {
             module = "Operations_" + string.Concat(own.Name.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'));
-            ctx.AddSource("ApplicationOperations.g.cs", OperationEmitter.Module(module,
-                operations.OrderBy(o => o.Id, StringComparer.Ordinal).ToArray(), dependencies.ToArray()));
+            ctx.AddSource("ApplicationOperations.g.cs", OperationEmitter.Module(module, ordered, dependencies.ToArray()));
         }
-        if (owner != null)
+        if (owner != null || ordered.Length > 0)
         {
-            foreach (var operation in operations.Where(o => o.Implementation != null))
-                owner.Add(new XElement("Operation", new XAttribute("Id", operation.Id),
-                    new XAttribute("Type", operation.Implementation!.ContainingType.ToDisplayString()),
-                    new XAttribute("Method", operation.Method.Name)));
-            ctx.AddSource("ApplicationRoleMetadata.g.cs", Metadata(Export, owner));
+            owner ??= new XElement("Assembly", new XAttribute("Name", own.Name));
+            OperationInventory.Export(owner, ordered);
+            ctx.AddSource("ApplicationRoleMetadata.g.cs", Metadata(EXPORT, owner));
         }
         if (isHost) EmitHost(ctx, compilation, owner, module);
     }
 
+    private static void CheckDuplicates(SourceProductionContext ctx, OperationModel[] operations)
+    {
+        foreach (var group in operations.GroupBy(o => o.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            var first = group.First();
+            if (group.Count(o => o.Implementation is null) > 1 || group.Count(o => o.Implementation != null) > 1 ||
+                group.Any(o => !SymbolEqualityComparer.Default.Equals(first.Method, o.Method)))
+                Error(ctx, first.Implementation ?? first.Method, $"Duplicate operation ID '{group.Key}'.");
+        }
+        foreach (var api in operations.Where(o => o.Implementation == null).GroupBy(o => (o.Domain, o.Intent)))
+        {
+            var type = api.First().Method.ContainingType;
+            if (api.Any(o => !SymbolEqualityComparer.Default.Equals(type, o.Method.ContainingType)))
+                Error(ctx, type, $"Declare only one {api.Key.Intent} API for domain '{api.Key.Domain}'.");
+        }
+        foreach (var route in operations.Where(o => o.PublicHttp != null)
+                     .GroupBy(o => OperationTransport.RouteKey(o.PublicHttp!.Verb, o.PublicHttp.Path), StringComparer.OrdinalIgnoreCase))
+            if (route.Count() > 1)
+                Error(ctx, route.First().Implementation!, $"Duplicate public HTTP route '{route.Key}'.");
+    }
+
     private static void ReadType(SourceProductionContext ctx, XElement? owner, INamedTypeSymbol type, List<OperationModel> operations)
     {
-        var contract = type.Attr("ApplicationContract");
-        if (contract != null)
+        var methods = Methods(type).ToArray();
+        if (type.Attr("ApplicationContract") is { } contract)
         {
             if (type.TypeKind != TypeKind.Interface || type.IsGenericType || type.DeclaredAccessibility != Accessibility.Public ||
-                type.ContainingType != null || type.Interfaces.Length != 0 || type.GetMembers().Any(m => m is IPropertySymbol or IEventSymbol))
+                type.ContainingType != null || type.Interfaces.Length != 0 || methods.Length == 0 ||
+                type.GetMembers().Any(m => m is IPropertySymbol or IEventSymbol or IFieldSymbol))
             {
                 Error(ctx, type, "An application contract must be a top-level public non-generic interface with operation methods only.");
                 return;
             }
-            foreach (var method in Methods(type)) Add(method, null, contract.Argument(0), contract.Argument(1));
-            return;
-        }
-        if (type.TypeKind != TypeKind.Class || type.IsAbstract) return;
-        var group = type.Attr("OperationGroup");
-        var implemented = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
-        foreach (var iface in type.AllInterfaces)
-        {
-            if (iface.Attr("ApplicationContract") is not { } declaration) continue;
-            if (owner?.Attribute("Role")?.Value != declaration.Argument(1) || owner?.Attribute("Domain")?.Value != declaration.Argument(0))
+            var domain = contract.Argument(0);
+            var intent = contract.Argument(1);
+            if (string.IsNullOrWhiteSpace(domain) || domain != domain!.Trim() || intent is not ("Command" or "Query"))
             {
-                Error(ctx, type, $"Implementation of '{iface}' belongs to a different application role.");
-                continue;
-            }
-            foreach (var m in Methods(iface))
-            {
-                if (type.FindImplementationForInterfaceMember(m) is not IMethodSymbol implementation ||
-                    implementation.DeclaredAccessibility != Accessibility.Public || implementation.IsOperation() ||
-                    implementation.Attr("PublicHttp") != null || implementation.Attr("LocalOnly") != null ||
-                    implementation.Attr("InternalOperation") != null || !implemented.Add(implementation))
-                {
-                    Error(ctx, type, $"Implement '{m.Name}' exactly once. Declare intent and exposure on its contract only.");
-                    continue;
-                }
-                Add(m, implementation, declaration.Argument(0), declaration.Argument(1));
-            }
-        }
-        foreach (var method in Methods(type))
-        {
-            if (implemented.Contains(method) || !method.IsOperation() && method.Attr("PublicHttp") == null &&
-                method.Attr("LocalOnly") == null && method.Attr("InternalOperation") == null) continue;
-            if (group is null)
-            {
-                Error(ctx, method, "An HTTP-only method requires an OperationGroup.");
-                continue;
-            }
-            Add(method, method, owner?.Attribute("Domain")?.Value, owner?.Attribute("Role")?.Value);
-        }
-
-        void Add(IMethodSymbol m, IMethodSymbol? target, string? domain, string? role)
-        {
-            if (string.IsNullOrWhiteSpace(domain) || string.IsNullOrWhiteSpace(role) || target?.ContainingType.IsGenericType == true)
-            {
-                Error(ctx, type, "An operation needs a named domain, one role and a closed implementation.");
+                Error(ctx, type, "An application contract requires a domain and Command or Query intent.");
                 return;
             }
-            try { operations.Add(new OperationModel(m, target, domain!, role!)); }
-            catch (InvalidOperationException e) { Error(ctx, target ?? m, e.Message); }
+            var valid = ValidateContractPolicy(ctx, type);
+            foreach (var method in methods) valid &= ValidateContractPolicy(ctx, method);
+            if (!valid) return;
+            foreach (var method in methods) Add(method, null, domain, "", intent);
+            return;
         }
+
+        var marker = type.ApplicationServiceBase();
+        if (type.TypeKind == TypeKind.Class && type.AllInterfaces.Any(i => i.Attr("ApplicationContract") != null))
+        {
+            Error(ctx, type, "Bind one API method with CommandHandler<TApi> or QueryHandler<TApi>. Only the generated client implements the API.");
+            return;
+        }
+        foreach (var method in methods)
+            if (method.HasAnnotations() && (marker == null || type.IsAbstract || !IsEntry(method)))
+                Error(ctx, method, "Operation annotations require a public instance method on a concrete handler or resource.");
+
+        if (marker == null || type.IsAbstract) return;
+        if (marker.Name == "ApplicationService" || type.IsGenericType || type.IsFileLocal ||
+            owner?.Attribute("Role")?.Value is not { } role)
+        {
+            Error(ctx, type, "Use a closed CommandHandler, QueryHandler or ResourceService in an assembly with ApplicationRole.");
+            return;
+        }
+        var roleDomain = owner.Attribute("Domain")!.Value;
+        var entries = methods.Where(IsEntry).ToArray();
+        if (marker.Name == "ResourceService")
+        {
+            if (entries.Length == 0) Error(ctx, type, "A resource requires at least one public HTTP operation.");
+            foreach (var entry in entries)
+            {
+                var command = entry.Attr("CommandOperation") != null;
+                if (command == (entry.Attr("QueryOperation") != null) || entry.Attr("Operation") != null)
+                    Error(ctx, entry, "Each resource method requires exactly one CommandOperation or QueryOperation.");
+                else
+                    Add(entry, entry, roleDomain, role, command ? "Command" : "Query", resource: true);
+            }
+            return;
+        }
+        if (entries.Length != 1)
+        {
+            Error(ctx, type, "A handler must declare exactly one public instance method. Make helpers private or internal.");
+            return;
+        }
+        var target = entries[0];
+        var handlerIntent = marker.Name == "CommandHandler" ? "Command" : "Query";
+        if (target.Attr("CommandOperation") != null || target.Attr("QueryOperation") != null)
+        {
+            Error(ctx, target, "The handler base supplies intent. Only resource methods declare CommandOperation or QueryOperation.");
+            return;
+        }
+        if (marker.Arity == 0)
+        {
+            Add(target, target, roleDomain, role, handlerIntent);
+            return;
+        }
+        if (marker.TypeArguments[0] is not INamedTypeSymbol { TypeKind: TypeKind.Interface } api ||
+            api.Attr("ApplicationContract") is not { } declaration || declaration.Argument(0) != roleDomain ||
+            declaration.Argument(1) != handlerIntent)
+        {
+            Error(ctx, type, $"Bind a {handlerIntent} API in the handler's domain '{roleDomain}'.");
+            return;
+        }
+        var matches = Methods(api).Where(m => m.Name == target.Name).ToArray();
+        if (matches.Length != 1 || !Matches(matches[0], target))
+        {
+            Error(ctx, target, $"Match one method of '{api}' by name, parameter names, order, types, nullability and return type.");
+            return;
+        }
+        // A referenced API may have been built without the generator.
+        if (api.DeclaringSyntaxReferences.IsEmpty &&
+            (!ValidateContractPolicy(ctx, api, target) || !ValidateContractPolicy(ctx, matches[0], target))) return;
+        Add(matches[0], target, roleDomain, role, handlerIntent);
+
+        static bool IsEntry(IMethodSymbol method) => method.DeclaredAccessibility == Accessibility.Public && !method.IsStatic;
+
+        void Add(IMethodSymbol declared, IMethodSymbol? implementation, string domain, string roleId, string intent,
+            bool resource = false)
+        {
+            try { operations.Add(new OperationModel(declared, implementation, domain, roleId, intent, resource)); }
+            catch (InvalidOperationException e) { Error(ctx, implementation ?? declared, e.Message); }
+        }
+    }
+
+    private static bool ValidateContractPolicy(SourceProductionContext ctx, ISymbol declaration, IMethodSymbol? target = null)
+    {
+        foreach (var attribute in declaration.GetAttributes())
+        {
+            if (attribute.AttributeClass is not { } type) continue;
+            if (type.ToDisplayString() != "Monica.Core.Execution.ExecutionTransactionAttribute" &&
+                !type.AllInterfaces.Any(i => i.ToDisplayString() is
+                    "Microsoft.AspNetCore.Authorization.IAuthorizeData" or
+                    "Microsoft.AspNetCore.Authorization.IAllowAnonymous" or
+                    "Microsoft.AspNetCore.Authorization.IAuthorizationRequirementData")) continue;
+
+            Error(ctx, target ?? declaration,
+                $"Move '{type.Name}' from '{declaration}' to its handler. The implementation owns authorization and transactions.");
+            return false;
+        }
+        return true;
+    }
+
+    private static bool Matches(IMethodSymbol api, IMethodSymbol handler)
+    {
+        var comparer = SymbolEqualityComparer.IncludeNullability;
+        if (api.Parameters.Length != handler.Parameters.Length || !comparer.Equals(api.ReturnType, handler.ReturnType)) return false;
+        for (var i = 0; i < api.Parameters.Length; i++)
+        {
+            var expected = api.Parameters[i];
+            var actual = handler.Parameters[i];
+            if (expected.Name != actual.Name || !comparer.Equals(expected.Type, actual.Type)) return false;
+        }
+        return true;
     }
 
     private static void Error(SourceProductionContext ctx, ISymbol symbol, string message) =>
@@ -193,36 +281,15 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
     private static string Metadata(string key, XElement payload) =>
         $"// <auto-generated/>\n[assembly: global::System.Reflection.AssemblyMetadata({Literal(key)}, {Literal(payload.ToString(SaveOptions.DisableFormatting))})]\n";
 
-    private static void Validate(IEnumerable<XElement> entries)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var implementations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in entries)
-        {
-            var domain = (string?)e.Attribute("Domain");
-            var name = (string?)e.Attribute("Name");
-            if (e.Name != "Assembly" || string.IsNullOrWhiteSpace(domain) || string.IsNullOrWhiteSpace(name) || !names.Add(name!))
-                throw new InvalidOperationException($"Invalid or duplicate application assembly '{name}'.");
-            if (e.Attribute("Role") is { } role)
-            {
-                if (!roles.Add(role.Value)) throw new InvalidOperationException($"Duplicate role '{role.Value}'.");
-            }
-            else if (!domains.Add(domain!)) throw new InvalidOperationException($"Duplicate domain '{domain}'.");
-            foreach (var op in e.Elements("Operation"))
-                if (!implementations.Add(op.Attribute("Id")!.Value)) throw new InvalidOperationException($"Multiple implementations of '{op.Attribute("Id")!.Value}'.");
-        }
-        foreach (var role in entries.Where(e => e.Attribute("Role") != null))
-            if (!domains.Contains(role.Attribute("Domain")!.Value)) throw new InvalidOperationException($"Undefined domain '{role.Attribute("Domain")!.Value}'.");
-    }
-
-    private static void EmitCatalog(SourceProductionContext ctx, ImmutableArray<string> inputs)
+    private static void EmitCatalog(SourceProductionContext ctx, Compilation compilation, ImmutableArray<string> inputs)
     {
         if (inputs.IsEmpty) throw new InvalidOperationException("Application catalog needs producer project references and Monica.ApplicationCatalog.targets.");
-        var assemblies = inputs.Select(s => XElement.Parse(s)).OrderBy(e => (string?)e.Attribute("Name"), StringComparer.Ordinal).ToArray();
-        Validate(assemblies);
-        ctx.AddSource("GeneratedApplicationCatalog.g.cs", Metadata(Catalog, new XElement("Catalog", assemblies)));
+        var assemblies = inputs.Select(s => XElement.Parse(s))
+            .Concat(compilation.SourceModule.ReferencedAssemblySymbols.Select(a => Payload(a, EXPORT))
+                .OfType<string>().Select(s => XElement.Parse(s)))
+            .OrderBy(e => (string?)e.Attribute("Name"), StringComparer.Ordinal).ToArray();
+        OperationInventory.Validate(assemblies);
+        ctx.AddSource("GeneratedApplicationCatalog.g.cs", Metadata(CATALOG, new XElement("Catalog", assemblies)));
     }
 
     private static string? Payload(IAssemblySymbol assembly, string name) =>
@@ -238,19 +305,20 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
         if (module != null) modules.Add("global::Monica.Generated." + module);
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
         {
-            if (Payload(assembly, Catalog) is { } payload)
+            if (Payload(assembly, CATALOG) is { } payload)
             {
                 if (catalog != null) throw new InvalidOperationException("Only one product application catalog can be referenced.");
                 catalog = XElement.Parse(payload);
             }
-            if (Payload(assembly, Export) is { } data) local.Add(XElement.Parse(data));
+            if (Payload(assembly, EXPORT) is { } data) local.Add(XElement.Parse(data));
             else if (ReadOwner(assembly) is { } declaration) local.Add(declaration);
-            var marker = assembly.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ModuleAttribute);
+            var marker = assembly.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == MODULE_ATTRIBUTE);
             if (marker?.ConstructorArguments.FirstOrDefault().Value is INamedTypeSymbol t) modules.Add(t.TypeName());
         }
         var all = (catalog?.Elements("Assembly") ?? local).OrderBy(e => e.Attribute("Name")!.Value, StringComparer.Ordinal).ToArray();
-        Validate(all);
-        if (catalog != null && local.Any(e => !all.Any(a => XElement.DeepEquals(e, a))))
+        OperationInventory.Validate(all);
+        if (catalog != null && (local.Any(e => !all.Any(a => XElement.DeepEquals(e, a))) ||
+            all.Any(a => a.Elements("Contract").Any() && !local.Any(e => XElement.DeepEquals(e, a)))))
             throw new InvalidOperationException("The product catalog is stale or missing a locally referenced assembly.");
         var code = new StringBuilder("""
             // <auto-generated/>
@@ -266,12 +334,16 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
             """);
         code.AppendLine("private readonly OperationCatalog _catalog = new([");
         foreach (var type in modules) code.AppendLine($"new {type}(),");
-        code.AppendLine("]);");
+        code.AppendLine("], new Dictionary<string, string>(global::System.StringComparer.Ordinal) {");
+        foreach (var operation in all.SelectMany(a => a.Elements("Operation"))
+                     .OrderBy(o => o.Attribute("Id")!.Value, StringComparer.Ordinal))
+            code.AppendLine($"{{ {Value(operation, "Id")}, {Value(operation.Parent!, "Role")} }},");
+        code.AppendLine("});");
         code.AppendLine("/// <inheritdoc/>\npublic IReadOnlyList<string> LocalAssemblies { get; } = [");
-        foreach (var item in local.OrderBy(e => e.Attribute("Name")!.Value, StringComparer.Ordinal))
+        foreach (var item in local.Where(e => e.Attribute("Domain") != null).OrderBy(e => e.Attribute("Name")!.Value, StringComparer.Ordinal))
             code.AppendLine(Literal(item.Attribute("Name")!.Value) + ",");
         code.AppendLine("];\n/// <inheritdoc/>\npublic IReadOnlyList<ApplicationDomainDefinition> Domains { get; } = [");
-        foreach (var item in all.Where(e => e.Attribute("Role") == null))
+        foreach (var item in all.Where(e => e.Attribute("Role") == null && e.Attribute("Domain") != null))
             code.AppendLine($"new({Value(item, "Domain")}, {Value(item, "Name")}, {Value(item, "Background")}),");
         code.AppendLine("];\n/// <inheritdoc/>\npublic IReadOnlyList<ApplicationRoleDefinition> Roles { get; } = [");
         foreach (var item in all.Where(e => e.Attribute("Role") != null))

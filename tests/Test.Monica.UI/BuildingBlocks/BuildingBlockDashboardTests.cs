@@ -43,7 +43,7 @@ public sealed class BuildingBlockDashboardTests
     [Fact]
     public async Task Full_identity_dossier_keeps_unresolved_requirements_and_opens_resolved_links_safely()
     {
-        var summary = CreateSummary("Roles.Ordering.Operations.OperationOrder", "Approve Order");
+        var summary = CreateSummary("Roles.Ordering.Commands.CommandHandlerApproveOrder", "Approve Order");
         var detail = new BuildingBlockDetail
         {
             Summary = summary,
@@ -84,7 +84,7 @@ public sealed class BuildingBlockDashboardTests
         CoverageGaps = blocks.Select(block => new BuildingBlockCoverageGap { BuildingBlock = block, MissingCoverage = [BuildingBlockCoverageKind.Ownership] }).ToArray()
     };
 
-    internal static BuildingBlockSummary CreateSummary(string key, string title, BuildingBlockKind kind = BuildingBlockKind.Operation) => new()
+    internal static BuildingBlockSummary CreateSummary(string key, string title, BuildingBlockKind kind = BuildingBlockKind.CommandHandler) => new()
     {
         Key = key, Title = title, Kind = kind, Description = "Approves an eligible order.",
         HasExplicitMetadata = true, RequirementCount = 2, MethodCount = 1

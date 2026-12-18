@@ -185,7 +185,7 @@ public sealed class SwaggerRoleDocumentTests
 
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => model
             ? [typeof(SwaggerRoleDocumentTests).Assembly, typeof(DomainDeclaration).Assembly,
-                typeof(IContractWorker).Assembly, typeof(IContractInvocation).Assembly]
+                typeof(IWorkerQueryApi).Assembly, typeof(IInvocationQueryApi).Assembly]
             : [typeof(SwaggerRoleDocumentTests).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder) => builder.Services.AddEndpointsApiExplorer();

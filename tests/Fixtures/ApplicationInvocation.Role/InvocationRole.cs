@@ -1,3 +1,4 @@
+using Monica.Core.Execution;
 using global::ApplicationModel.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -13,14 +14,21 @@ namespace ApplicationInvocation.Fixtures;
 public sealed record QueryOrdinary(string Name);
 public sealed record CommandConstrained(int Value);
 
-[ApplicationContract(DomainId.Ordering, "ordering.invocation")]
-public interface IContractInvocation
+[ApplicationContract(DomainId.Ordering, OperationIntent.Query)]
+public interface IInvocationQueryApi
 {
     /// <summary>Reads the ordinary invocation result.</summary>
-    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/ordinary")]
     Task<Result<int>> OrdinaryAsync(QueryOrdinary request, CancellationToken cancellationToken = default);
 
-    [CommandOperation(Placement = OperationPlacement.ActiveOwner), PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/constrained")]
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
+    Task<Result<EndpointRemoteQueryObservation>> QueryRemoteAsync(string region, EndpointRemoteQuery input,
+        CancellationToken cancellationToken = default);
+}
+
+[ApplicationContract(DomainId.Ordering, OperationIntent.Command)]
+public interface IInvocationCommandApi
+{
+    [Operation(Placement = OperationPlacement.ActiveOwner)]
     Task<Result<int>> ConstrainedAsync(CommandConstrained request, CancellationToken cancellationToken = default);
 }
 
@@ -40,22 +48,29 @@ public static class RoleOwnedMinimalApi
         => endpoints.MapGet("/role-owned/minimal", (int requiredValue) => requiredValue).AllowAnonymous();
 }
 
-[OperationGroup("api/v1/Ordering")]
-internal sealed class OperationInvocation(InvocationLedger calls) : IContractInvocation
+internal sealed class ResourceInvocation : ResourceService
 {
-    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "ledger")]
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "api/v1/Ordering/ledger")]
     public Task<Result<int>> LedgerAsync() => Task.FromResult(Result.Success(43));
 
-    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "inherited-ledger")]
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "api/v1/Ordering/inherited-ledger")]
     public Task<Result<int>> InheritedLedgerAsync() => Task.FromResult(Result.Success(44));
+}
 
+internal sealed class QueryHandlerOrdinary(InvocationLedger calls) : QueryHandler<IInvocationQueryApi>
+{
+    [PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/ordinary")]
     public Task<Result<int>> OrdinaryAsync(QueryOrdinary request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         calls.RecordOrdinary();
         return Task.FromResult(Result.Success(41));
     }
+}
 
+internal sealed class CommandHandlerConstrained(InvocationLedger calls) : CommandHandler<IInvocationCommandApi>
+{
+    [PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/constrained")]
     public Task<Result<int>> ConstrainedAsync(CommandConstrained request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

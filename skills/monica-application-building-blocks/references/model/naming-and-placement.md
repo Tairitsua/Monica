@@ -8,8 +8,10 @@ Distinguish a missing catalog entry from a naming diagnostic. An incorrectly nam
 
 | Kind | Name to use | What to check |
 | --- | --- | --- |
-| `ApplicationContract` | `IContract{Subject}` | Group related methods for one owning role. |
-| `Operation` | `Operation{Subject}` | Name the business responsibility of the role implementation. |
+| `ApplicationContract` | `I{Domain}CommandApi` or `I{Domain}QueryApi` | Add an interface only when a typed caller needs it. |
+| `CommandHandler` | `CommandHandler{Action}` | One public `{Action}Async` method. |
+| `QueryHandler` | `QueryHandler{Action}` | One public `{Action}Async` method. |
+| `ResourceService` | `Resource{Subject}` | Mark every public action with intent and route. |
 | `Entity` | Business noun such as `Order` | The namespace contains `Entities`; a folder alone does not change a namespace. |
 | `DomainService` | `Domain{Purpose}` | Name the coordinated operation, not a generic service container. |
 | `Repository` | `Repository{Aggregate}` | Implement the exact `IRepository{Aggregate}` interface as well as the native contract. |
@@ -22,42 +24,38 @@ Distinguish a missing catalog entry from a naming diagnostic. An incorrectly nam
 | `Seeder` | `Seeder{Purpose}` | Name the preparation it finishes. |
 | `HostedService` | `BackgroundService{Purpose}` or `HostedService{Purpose}` | The former applies to `BackgroundService` subclasses including `MoBackgroundService`; the latter to other `IHostedService` implementations. |
 
-A DTO describes data. Use names such as `InputApproveOrder` or `OrderSummary`. Declare intent on the operation method using `[CommandOperation]` or `[QueryOperation]`.
+A DTO describes data. Use names such as `InputApproveOrder` or `OrderSummary`. Handlers derive intent from their base class. Use `[CommandOperation]` or `[QueryOperation]` for each resource method.
 
 For a missing repository, compare simple names literally: `RepositoryOrder` needs `IRepositoryOrder`, not `IOrderRepository`. For a reported violation, inspect `Naming.Enabled`, the global `Mode` and any rule in `Naming.Rules` replacing the default for that kind. Strict rejects a violation; Warning reports it. See `$monica-infra-web` → `references/building-block-catalog.md` for host diagnostics. Do not rename a framework option type to satisfy the application convention.
 
 ## Source files and co-location
 
-Name the file after its primary type. Put `IContractOrders` in `IContractOrders.cs` and its role implementation in `OperationOrders.cs`. Keep a DTO beside the method or type that owns it while it serves one operation. Move a shared shape to the common published language `Models/` folder when callers share the concept.
+Name the file after its primary type. Put `IOrderingCommandApi` in `IOrderingCommandApi.cs` and each action in its own file, such as `CommandHandlerApproveOrder.cs`. Keep a DTO beside the method or type that owns it while it serves one operation. Move a shared shape to the common published language `Models/` folder when callers share the concept.
 
 Give separately callable methods individual operation identities even when their input shapes match. Preserve public operation IDs when required by pinning the ID on the intent attribute. See [application contracts](../templates/application-contract.md) and [support types](adapters-and-support-types.md#facade-and-other-support-types).
 
 ## Placement and large-role topics
 
-Use the same layout in a combined process and a split deployment. Read paths relative to `src/`: the core is `Domains/{Domain}/Domains.{Domain}/`, the role is `Domains/{Domain}/Roles.{Domain}[.{Purpose}]/`, and the default published language is `Shared/Platform.Protocol/PublishedLanguages/Domain{Domain}/`. The brackets denote an optional role suffix, not a literal folder.
+Use the same folders for combined and split hosts. Start at `src/Domains/{Domain}/` and choose the behavior owner. Create the folders you actually use.
 
-| Owner | Folder | Put here |
+| Owner | Folder | Contents |
 | --- | --- | --- |
-| Published language | `Contracts/`, `Models/`, `Events/` | Shared methods, shared data shapes and EventBus facts |
-| Domain core | `Entities/`, `ValueObjects/`, `DomainServices/` | State owners, invariant values and coordinated business operations |
-| Domain core | `Interfaces/` | Narrow business repository contracts |
-| Domain core | `Repository/` | Concrete repositories, `DbContext` and EF mapping together |
-| Role | `Operations/` | Operation implementations and operation-specific DTOs |
-| Role | `HandlersEvent/`, `Subscribers/` | Event handlers and external subscription entry points respectively |
-| Role | `BackgroundWorkers/` or the adopted `Jobs/` | Scheduled and triggered execution |
-| Role | `HostedServices/` | Continuous consumers and resource lifecycle owners |
-| Core, role or host | `Configurations/` | Settings beside their consumer; whole-host settings feed `Composition/` |
-| Migration project | `Migrations/Migrations.Domain{Domain}/` | Database migrations and snapshots |
+| `Shared/Platform.Protocol/` | `Application/` | Domain IDs and stable role constants |
+| Protocol | `Domains/{Domain}/` | Typed interfaces at the root, shared `Models/` and published `Events/` |
+| `Domains.{Domain}/` | `Entities/`, `ValueObjects/`, `DomainServices/`, `DomainEvents/` | State, rules and reactions within the writer transaction |
+| Domain core | `Repositories/`, `Persistence/` | Repository interface and implementation together, contexts and mappings separately |
+| Domain core | `Mappers/`, `Configurations/`, `Registration/` | Shared conversions, options and registration |
+| `Roles.{Domain}[.{Purpose}]/` | `Commands/`, `Queries/`, `Resources/` | One entry file per handler or resource |
+| Role | `EventHandlers/`, `Jobs/`, `HostedServices/`, `Seeders/` | Bus subscribers, jobs, continuous services and finite preparation |
+| Role | `Channels/`, `Hubs/`, `Configurations/`, `Registration/` | Adapters, private settings and composition |
 
-Keep leaf folders flat by default. Group a large role by one business topic below the kind, for example `Roles.Ordering/Operations/Fulfillment/OperationReleaseOrders.cs`. A type that implements a shared interface can also declare role-local HTTP methods. Preserve the contract owner and operation identity when reorganizing. See [scaling a large solution](../../../monica-application/references/03-unified-architecture.md#scaling-a-large-solution).
-
-Place a role-specific integration setting with that role, but keep a database setting needed by passive domain behavior with the core. Check [persisted identities](../templates/configuration.md#persisted-configuration-identity) before a rename. A different deployment assignment is not a reason to relocate the repository, copy contracts into a host or introduce a module per feature.
+Keep the kind directories flat. Follow requirement links and the generated call graph for business workflows that cross roles. When moving existing code, audit operation IDs, job keys, configuration keys, event wire names and local outbox targets before changing CLR names. See [scaling a large solution](../../../monica-application/references/03-unified-architecture.md#scaling-a-large-solution).
 
 ## Product specialization boundaries
 
 Start with the native type. Prefer configuration for an existing switch and an existing extension point such as `IPersistencePolicy` for a policy. Inherit when a shared contract, consumed marker, state shape or lifecycle adaptation has real consumers. Compose independently varying capabilities through explicit dependencies. A thin base can be justified by a marker that callers inspect; shorter constructors, a naming alias or speculative reuse are insufficient.
 
-Keep three names distinct. Preserve native names such as `DomainService`. Give reusable product types the project's identity and a specific capability, such as `{Product}Entity` or `{Product}EfRepository`. Keep concrete names business-oriented: `Order`, `RepositoryOrder`, `OperationOrders`. Avoid `Our`, `My`, `Custom` and `Ex`. Reserve `Extensions` for actual extension methods, not a folder mixing DTOs, providers and startup code.
+Keep three names distinct. Preserve native names such as `DomainService`. Give reusable product types the project's identity and a specific capability, such as `{Product}Entity` or `{Product}EfRepository`. Keep concrete names business-oriented: `Order`, `RepositoryOrder`, `CommandHandlerApproveOrder`. Avoid `Our`, `My`, `Custom` and `Ex`. Reserve `Extensions` for actual extension methods, not a folder mixing DTOs, providers and startup code.
 
 Keep an implementation with its sole domain or role consumer. Put genuinely shared technical adaptations in capability folders under `Platform.Infrastructure`, respecting [physical ownership](../../../monica-application/references/03-unified-architecture.md#physical-ownership). A shared EF base does not move a concrete repository there or widen its business interface. Inject only the capabilities the concrete type uses. Do not hide clocks, identity, events and repositories behind a common toolbox, service locator or second provider.
 

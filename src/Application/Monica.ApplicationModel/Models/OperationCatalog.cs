@@ -26,7 +26,9 @@ public interface IOperationModule
 public sealed class OperationCatalog
 {
     /// <summary>Combines generated modules. Conflicting declarations and duplicate local targets are rejected.</summary>
-    public OperationCatalog(IEnumerable<IOperationModule> modules)
+    /// <param name="modules">Local implementations, declarations and generated clients included in this process.</param>
+    /// <param name="owners">The full operation-to-role map when the host includes only selected implementations.</param>
+    public OperationCatalog(IEnumerable<IOperationModule> modules, IReadOnlyDictionary<string, string>? owners = null)
     {
         var parts = modules.ToArray();
         var operations = new List<ApplicationOperationDefinition>();
@@ -34,12 +36,20 @@ public sealed class OperationCatalog
                      .OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var first = group.First();
-            if (group.Any(op => op.ContractMethod != first.ContractMethod || op.RoleId != first.RoleId ||
+            if (group.Any(op => op.ContractMethod != first.ContractMethod || op.MethodName != first.MethodName ||
                                 op.DomainId != first.DomainId || op.Intent != first.Intent || op.Placement != first.Placement ||
-                                op.Exposure != first.Exposure || !OperationHttpBinding.Match(op.HttpBinding, first.HttpBinding)) ||
+                                !OperationHttpBinding.Match(op.InternalRpcBinding, first.InternalRpcBinding)) ||
                 group.Count(op => op.Binding is not null) > 1 || group.Count(op => op.Binding is null) > 1)
                 throw new InvalidOperationException($"Conflicting application operation '{group.Key}'.");
-            operations.Add(group.SingleOrDefault(op => op.Binding is not null) ?? first);
+
+            var operation = group.SingleOrDefault(op => op.Binding is not null) ?? first;
+            if (owners is not null && owners.TryGetValue(group.Key, out var owner))
+            {
+                if (operation.Binding is not null && operation.RoleId != owner)
+                    throw new InvalidOperationException($"Operation '{group.Key}' is owned by '{owner}', not '{operation.RoleId}'.");
+                if (operation.RoleId != owner) operation = operation with { RoleId = owner };
+            }
+            operations.Add(operation);
         }
         Operations = operations.AsReadOnly();
         ApiClients = Array.AsReadOnly(parts.SelectMany(p => p.ApiClients).OrderBy(c => c.InterfaceType.FullName, StringComparer.Ordinal).ToArray());
@@ -49,9 +59,10 @@ public sealed class OperationCatalog
     }
 
     /// <summary>Collects generated modules in explicit assemblies, for isolated application hosts and test fixtures.</summary>
-    public static OperationCatalog FromAssemblies(IEnumerable<Assembly> assemblies) =>
+    public static OperationCatalog FromAssemblies(IEnumerable<Assembly> assemblies,
+        IReadOnlyDictionary<string, string>? owners = null) =>
         new(assemblies.Distinct().Select(a => a.GetCustomAttribute<GeneratedOperationModuleAttribute>())
-            .OfType<GeneratedOperationModuleAttribute>().Select(a => (IOperationModule)Activator.CreateInstance(a.ModuleType)!));
+            .OfType<GeneratedOperationModuleAttribute>().Select(a => (IOperationModule)Activator.CreateInstance(a.ModuleType)!), owners);
 
     /// <summary>Gets the joined logical operations in stable identifier order.</summary>
     public IReadOnlyList<ApplicationOperationDefinition> Operations { get; }

@@ -28,7 +28,9 @@
       "NextMatch": "下一个匹配"
     },
     "BuildingBlockKinds": {
-      "Operation": "应用操作",
+      "CommandHandler": "命令处理器",
+      "QueryHandler": "查询处理器",
+      "ResourceService": "资源服务",
       "ApplicationContract": "应用契约",
       "DomainService": "领域服务",
       "Repository": "仓储",
@@ -420,7 +422,7 @@
       "legendOut": "下游依赖（使用）",
       "legendRemoteArt": "实线辅助色：远端制品 HTTP",
       "legendRemoteRor": "实线主色：ActiveOwner 跨宿主 HTTP",
-      "operationNote": "调用方通过应用契约访问操作。依赖图按操作标识展示调用关系。",
+      "contractNote": "每个 API 方法由一个处理器实现。同一 API 的不同方法可由不同角色提供。",
       "methodsLabel": "公开方法",
       "modeLabel": "视图模式",
       "modes": {
@@ -608,6 +610,11 @@
       "secIdentity": "身份、负责人与标签",
       "secInbound": "入向依赖（Used by）",
       "secMethods": "公开方法 ({0})",
+      "localOnly": "仅本地",
+      "internalRpc": "内部 RPC",
+      "publicHttp": "公开 HTTP",
+      "command": "命令",
+      "query": "查询",
       "secOutbound": "出向依赖（Depends on）",
       "secRequirements": "需求追溯",
       "secStructure": "项目结构与本实例运行状态",

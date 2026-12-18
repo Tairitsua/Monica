@@ -5,7 +5,6 @@ using Monica.ApplicationModel.Abstractions;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Identity;
 using Monica.Core.JsonSerialization.Abstractions;
-using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
@@ -59,7 +58,7 @@ internal sealed class ApplicationApiInvoker(
             using var routing = authority?.EnterLocalScope?.Invoke(invocationId);
             return await local.InvokeAsync<TResponse>(binding, arguments, cancellationToken, transaction, invocationId);
         }
-        if (operation.Exposure == ApplicationOperationExposure.LocalOnly)
+        if (operation.InternalRpcBinding is not { } endpoint)
             throw new InvalidOperationException($"Operation '{operationId}' requires an eligible implementation in this process.");
         destination ??= new ApplicationInvocationDestination(model.ResolveRoleAppId(operation.RoleId));
         if (operation.RequiredRole is { } required && model.ResolveRoleAppId(required) != destination.AppId)
@@ -69,18 +68,16 @@ internal sealed class ApplicationApiInvoker(
         using var identity = callers is { Current: null }
             ? callers.Use(await circuit!.GetPrincipalAsync(cancellationToken))
             : null;
-        var endpoint = operation.HttpBinding!;
         using var client = clients.CreateClient(catalog.GetClientName(destination.AppId, destination.ProviderKey));
         return await remote.InvokeAsync<TResponse>(client, token =>
         {
             token.ThrowIfCancellationRequested();
-            var request = new OperationRequestWriter(serializer.DateTimeFormat, serializer.SerializerOptions);
-            endpoint.WriteRequest!(request, arguments);
-            var message = new HttpRequestMessage(new HttpMethod(endpoint.Method), request.ToString());
+            var message = new HttpRequestMessage(HttpMethod.Post, endpoint.Route);
             try
             {
-                if (request.Body is { } body)
-                    message.Content = JsonContent.Create(body, body.GetType(), options: serializer.SerializerOptions);
+                if (arguments.Length > 0)
+                    message.Content = JsonContent.Create(new RpcArguments(operation.ContractMethod, arguments),
+                        options: serializer.SerializerOptions);
                 authority?.ConfigureRemoteRequest?.Invoke(message);
                 return ValueTask.FromResult(message);
             }
@@ -90,6 +87,6 @@ internal sealed class ApplicationApiInvoker(
                 throw;
             }
         }, new RemoteCallContext(new ApiServiceDescriptor(operation.DomainId, destination.AppId), operationId,
-            endpoint.Route, apiClientOptions.Value.ProviderTransport), cancellationToken);
+            endpoint.Route, apiClientOptions.Value.ProviderTransport, operation.RoleId), cancellationToken);
     }
 }
