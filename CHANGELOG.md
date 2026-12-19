@@ -8,12 +8,15 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Added
 
+- [`dotnet new monica-orders`](src/Tooling/Monica.Templates) creates a three-project HTTP example with generated routes, input validation and an in-memory order store.
 - [Execution behaviors](skills/monica-infra-execution/references/execution-pipeline.md) can read the receiving endpoint's `OperationHttpBinding` from `context.Features`. Local calls have no transport feature, including calls made inside an HTTP request.
 - The order application includes an internal, permission-checked draft-count query on the Reporting role. [Behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) cover local execution, split placement, caller admission and refusal to cross a shared physical transaction.
 - [Task-oriented Skills](skills/monica-application/SKILL.md) and [building block templates](skills/monica-application-building-blocks/references/templates) describe application roles, invocation, testing and hosting. The release exports a checksummed knowledge snapshot for Monica Docs.
 
 ### Breaking Changes
 
+- Recompile consumers and replace `DisplayMessageException` with [`BusinessException(message, status, technicalDetail)`](skills/monica-infra-execution/references/exception-diagnostics.md). Pass the failure status to the constructor instead of overriding it. Only the display message is public by default. [Transaction commit rules](skills/monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) are unchanged.
+- Remove `source.sourceLinkVersion` from third-party module manifests. The SDK supplies Source Link. [Package inspection](skills/monica-third-party-module-development/references/publishing.md#source-link) verifies public symbol mappings against the repository and commit. Disable Source Link in private builds.
 - For [resource pages and streams](skills/monica-infra-web/references/resource-operations.md), pass a query factory and an input implementing `IFieldSelectionRequest` for runtime columns. Remove the type argument and selection argument from `StreamAsync`. Pass `modelQuery.CreateProjection(selection)` to `SelectedPageAsync`. Fixed-row queries keep the `IQueryable<TEntity>` overload of `PageAsync`. Update custom implementations of `IModelQuery<TModel>` and `IResourceQueryExecutor<TEntity>` accordingly.
 - JobScheduler matches triggered replays against the original availability time even after a retry or lease recovery. Omit `AvailableAtUtc` when replaying an older execution without a stored initial time. An explicit time on such a record is rejected.
 - `IStateStore.TrySaveStateWithETagAsync` returns the outcome and the version from one conditional write. Discard the version when only the outcome matters. Removed `TrySaveStateWithETagWithoutReadBackAsync`, the two store base classes and the unused ETag exception types. Implement provider interfaces directly. Memory entries are internal, stored nulls count as present and conditional deletes return false for absent keys.
