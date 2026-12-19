@@ -50,7 +50,8 @@ internal sealed class DocumentStyleSheets
 
     internal static UISurface ResolveEntrySurface(ModuleUIHostOption host, IPageCatalog catalog, Assembly entry, string files)
     {
-        var product = host.ConsoleDocument is null || host.PageAssemblies.Contains(entry);
+        var product = host.ConsoleDocument is null || host.PageAssemblies.Contains(entry)
+            || (!host.IsConsoleOnly && host.DefaultLayout.Assembly == entry);
         var console = host.IsConsoleOnly || host.ConsoleDocument?.Assembly == entry
             || catalog.GetRegisteredPages().Any(page => page.ComponentType.Assembly == entry);
 

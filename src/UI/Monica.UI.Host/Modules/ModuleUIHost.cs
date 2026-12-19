@@ -208,8 +208,8 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
 
     /// <summary>Identifies the document that owns the Web executable's isolated CSS bundle.</summary>
     /// <remarks>
-    /// Leave this unset for a single document or when the entry assembly contributes pages or a root
-    /// to one document. Set it in a mixed host when the entry assembly contains only shared components.
+    /// Leave this unset for a single document or when the entry assembly contributes pages, a root or
+    /// the default layout to one document. Set it in a mixed host when the entry assembly contains only shared components.
     /// A conflicting declaration or ownership by both documents fails at startup. Split such styles
     /// into separate Razor libraries.
     /// </remarks>

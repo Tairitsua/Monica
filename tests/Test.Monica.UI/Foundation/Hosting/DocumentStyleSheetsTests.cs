@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Options;
 using Monica.Core.UI.Pages;
 using Monica.Modules;
@@ -37,6 +38,25 @@ public sealed class DocumentStyleSheetsTests
             host, pages, typeof(ConsoleDocument).Assembly, "Document.razor.css"));
     }
 
+    [Fact]
+    public void ResolveEntrySurface_WhenEntryProvidesProductLayout_ShouldRejectAConsoleClaim()
+    {
+        var host = new ModuleUIHostOption { DefaultLayout = typeof(EntryLayout) };
+        host.AddPageAssembly(typeof(BodyLayout).Assembly);
+        host.UseConsoleDocument<ConsoleDocument>();
+        var entry = typeof(EntryLayout).Assembly;
+        Assert.Equal(UISurface.Product, DocumentStyleSheets.ResolveEntrySurface(host, Catalog(), entry, "Layout.razor.css"));
+
+        var pages = TestPagePermissions.Registry();
+        pages.AddPage<RegisteredTestPage>(new() { Title = UIRegistryText.Literal("Tool") });
+        pages.Seal();
+        var conflict = Assert.Throws<InvalidOperationException>(() =>
+            DocumentStyleSheets.ResolveEntrySurface(host, pages, entry, "Layout.razor.css"));
+        Assert.Contains("separate Razor libraries", conflict.Message);
+    }
+
+    private sealed class EntryLayout : LayoutComponentBase;
+
     [Theory]
     [InlineData(UISurface.Product)]
     [InlineData(UISurface.Console)]
@@ -44,7 +64,7 @@ public sealed class DocumentStyleSheetsTests
     {
         var host = MixedHost();
         var pages = Catalog();
-        var entry = typeof(BodyLayout).Assembly;
+        var entry = typeof(LayoutComponentBase).Assembly;
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             DocumentStyleSheets.ResolveEntrySurface(host, pages, entry, "Banner.razor.css"));

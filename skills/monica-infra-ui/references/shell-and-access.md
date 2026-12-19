@@ -9,7 +9,7 @@ Use [application hosting](application-hosting.md) to register Product pages or r
 ```csharp
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
-using Monica.UI.Routing;
+using Monica.UI.Shell.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddMonica(monica =>
