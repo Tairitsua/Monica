@@ -79,7 +79,7 @@
                         <span class="ep-label ep-glabel" @onpointerenter="@(() => GroupReading(group))">
                             <span class="ep-chev"><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></span>
                             <b class="mo-vl-mono" title="@group.Point">@group.Point</b>
-                            <span class="ep-count">@(group.Rows.Length == group.Total ? group.Total.ToString() : $"{group.Rows.Length} / {group.Total}")</span>
+                            <span class="mo-vl-badge--count mo-vl-badge--muted">@(group.Rows.Length == group.Total ? group.Total.ToString() : $"{group.Rows.Length} / {group.Total}")</span>
                             @if (group.Blocking > 0) { <span class="ep-flag mo-vl-role--error">@group.Blocking</span> }
                         </span>
                         @foreach (var reg in View.Registrations)

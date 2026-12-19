@@ -83,17 +83,16 @@
             <header class="ss-reg-toolbar">
                 <div class="ss-reg-title-row">
                     <h2>@L["Evidence:RegistryTitle"]</h2>
-                    <span class="ss-count">@visible.Length / @providers.Count</span>
+                    <span class="mo-vl-badge--count mo-vl-badge--muted">@visible.Length / @providers.Count</span>
                 </div>
                 <div class="ss-reg-controls">
-                    <div class="ss-fchips" role="group" aria-label="@L["Evidence:RegistryTitle"]">
+                    <div class="mo-vl-chips" role="group" aria-label="@L["Evidence:RegistryTitle"]">
                         @foreach (var filter in Filters)
                         {
                             var count = matches.Count(provider => MatchesType(provider, filter.Id, inventory));
-                            <button type="button" class="ss-fchip @filter.Role.ToCssClass() @(count == 0 ? "is-zero-chip" : null)"
-                                    aria-pressed="@Pressed(ActiveFilter == filter.Id)" data-mo-query-key="type" value="@(filter.Id == "all" ? null : filter.Id)" data-mo-replace>
-                                <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><span>@L[filter.Label]</span><b>@count</b>
-                            </button>
+                            <MoFilterChip Label="@L[filter.Label]" Role="@filter.Role" Count="@count" Selected="@(ActiveFilter == filter.Id)"
+                                          Pill ShowDot Class="mo-vl-chip--instrument" data-mo-query-key="type"
+                                          value="@(filter.Id == "all" ? null : filter.Id)" data-mo-replace />
                         }
                     </div>
                     <div class="ss-search-box">
@@ -113,7 +112,7 @@
             else
             {
                 <div class="ss-table-wrap">
-                    <table class="ss-table ss-prov-table">
+                    <table class="mo-table mo-table--compact ss-prov-table">
                         <thead><tr>
                             <th scope="col">@L["Evidence:ProviderCol"]</th>
                             <th scope="col">@L["Evidence:TargetCol"]</th>
@@ -219,7 +218,6 @@
 
     private static bool IsFallback(StateStoreProviderInfo provider) => provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback;
     private static string Availability(bool supported, bool blocked) => !supported ? "Evidence:Unsupported" : blocked ? "Evidence:PermissionDenied" : "Evidence:Supported";
-    private static string Pressed(bool pressed) => pressed ? "true" : "false";
 
     private RenderFragment Reason(int count, string key, MoVisualRole role) => @<span class="@role.ToCssClass() @(count == 0 ? "is-zero" : null)">
         <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><b>@L[key, count]</b>

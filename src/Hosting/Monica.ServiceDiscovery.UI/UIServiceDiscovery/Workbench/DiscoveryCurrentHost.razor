@@ -61,8 +61,8 @@
                     }
                     else
                     {
-                        <dl class="kv is-single">
-                            <div><dt>@T("hostFields:localStatus")</dt><dd><DiscoveryBadge Role="@(Snapshot.IsLeader ? "primary" : "neutral")" Diamond="@Snapshot.IsLeader">@LocalLeaderLabel</DiscoveryBadge></dd></div>
+                        <dl class="mo-vl-facts--sheet">
+                            <div class="mo-vl-fact-row"><dt>@T("hostFields:localStatus")</dt><dd><DiscoveryBadge Role="@(Snapshot.IsLeader ? "primary" : "neutral")" Diamond="@Snapshot.IsLeader">@LocalLeaderLabel</DiscoveryBadge></dd></div>
                             @Fact("hostFields:becameLeaderAt", UiTime.Format(Snapshot.LeaderBecomeTime))
                             @Fact("hostFields:termId", Snapshot.CurrentTermId, true)
                         </dl>
@@ -73,10 +73,10 @@
                     @if (Snapshot.ClusterLeaderState is not { } lease) { <p class="sv-dim">@T("hostNoLease")</p> }
                     else
                     {
-                        <dl class="kv is-single">
+                        <dl class="mo-vl-facts--sheet">
                             @Fact("hostFields:leaseApp", lease.AppId, true)
-                            <div><dt>@T("hostFields:leaseHolder")</dt><dd><code>@lease.InstanceId</code><MoCopyButton Value="@lease.InstanceId" Label="@T("copyId")" />
-                                @if (lease.InstanceId == Host.InstanceId) { <span class="chip role-info">@T("thisHostTag")</span> }
+                            <div class="mo-vl-fact-row"><dt>@T("hostFields:leaseHolder")</dt><dd><code>@lease.InstanceId</code><MoCopyButton Value="@lease.InstanceId" Label="@T("copyId")" />
+                                @if (lease.InstanceId == Host.InstanceId) { <span class="mo-vl-capsule role-info">@T("thisHostTag")</span> }
                             </dd></div>
                             @Fact("hostFields:leaseAcquired", UiTime.Format(lease.BecomeLeaderTime))
                             @Fact("leaseExpires", UiTime.Format(lease.ExpiresAt))
@@ -97,16 +97,16 @@
     </DiscoverySurface>
     <DiscoverySurface Title="@T("hostBuildTitle")" Icon="@MoIcons.Fingerprint" Role="info">
         <div class="mo-vl-surface-body">
-            <dl class="kv is-single">
+            <dl class="mo-vl-facts--sheet">
                 @Fact("hostFields:appName", Host.AppName, mono: false)
                 @Fact("hostFields:appId", Host.AppId, true)
                 @Fact("hostFields:instanceId", Host.InstanceId, true)
                 @Fact("hostFields:project", Host.ProjectName, mono: false)
                 @Fact("hostFields:releaseVer", Host.ReleaseVersion)
-                <div><dt>@T("hostFields:domains")</dt><dd>
-                    @foreach (var domain in Host.GetDomainNames()) { <a class="chip is-outline sv-host-domain" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain))">@domain</a> }
+                <div class="mo-vl-fact-row"><dt>@T("hostFields:domains")</dt><dd>
+                    @foreach (var domain in Host.GetDomainNames()) { <a class="mo-vl-capsule mo-vl-capsule--outline sv-host-domain" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain))">@domain</a> }
                 </dd></div>
-                <div><dt>@T("hostFields:roles")</dt><dd>
+                <div class="mo-vl-fact-row"><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)
                     {
                         var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status);
@@ -129,14 +129,14 @@
 {
     <DiscoverySurface Title="@T("hostSiblingsTitle")" Detail="@T("hostSiblingsDesc", Host.AppId)" Icon="@MoIcons.Server">
         <div class="sv-table-wrap">
-            <table class="table sv-table">
+            <table class="mo-table mo-table--compact sv-table">
                 <thead><tr>@foreach (var label in SiblingColumns) { <th scope="col">@T(label)</th> }</tr></thead>
                 <tbody>
                     @foreach (var row in app.Instances)
                     {
                         var self = row.State.InstanceId == Host.InstanceId;
                         <tr @key="row.State.InstanceId" class="@(self ? "is-selected" : null)">
-                            <td data-label="@T("hostFields:instanceId")"><div class="sv-sib-id mono"><span>@row.State.InstanceId</span>@if (self) { <span class="chip role-info">@T("thisHostTag")</span> }</div></td>
+                            <td data-label="@T("hostFields:instanceId")"><div class="sv-sib-id mono"><span>@row.State.InstanceId</span>@if (self) { <span class="mo-vl-capsule role-info">@T("thisHostTag")</span> }</div></td>
                             <td data-label="@T("hostFields:status")"><DiscoveryBadge Role="@StatusRole(row.State.Status)">@T("statuses:" + row.State.Status)</DiscoveryBadge></td>
                             <td data-label="@T("colInstances")"><DiscoveryBadge Role="@(row.State.IsLeader ? "primary" : "neutral")" Diamond="@row.State.IsLeader">@T(row.State.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower")</DiscoveryBadge></td>
                             <td data-label="@T("colFreshness")"><DiscoveryBadge Role="@HeartbeatRole(row.Health)">@T("hbHealth:" + row.Health) · @T("ageSeconds", Num(row.Age))</DiscoveryBadge></td>
@@ -198,7 +198,7 @@
         @<span>@Num(Instance.Ttl)</span>
     ];
 
-    private RenderFragment Fact(string label, string? value, bool copy = false, bool mono = true) => @<div>
+    private RenderFragment Fact(string label, string? value, bool copy = false, bool mono = true) => @<div class="mo-vl-fact-row">
         <dt>@T(label)</dt><dd><span class="@(mono ? "mono" : null)">@(value ?? "—")</span>
             @if (copy && !string.IsNullOrEmpty(value)) { <MoCopyButton Value="@value" Label="@T("copyId")" /> }
         </dd>

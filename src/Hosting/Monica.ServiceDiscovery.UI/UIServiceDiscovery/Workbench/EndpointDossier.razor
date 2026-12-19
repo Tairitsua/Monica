@@ -13,9 +13,9 @@
     </header>
     <section class="sv-ep-sec">
         <div class="sv-ep-sec-head"><h3>@T("epSecResolution")</h3><span class="sv-ep-sec-sub mono">@T("epLaneCandCount", Target.Candidates.Count)</span></div>
-        <dl class="kv sv-ep-res-kv">
-            <div><dt>@T("epLastAttempt")</dt><dd class="mono">@(Target.AttemptedAt is { } attempted ? UiTime.Format(attempted) : T("epNotObserved"))</dd></div>
-            <div><dt>@T("epLastSuccess")</dt><dd class="mono">@(Target.ResolvedAt is { } resolved ? UiTime.Format(resolved) : T("epNotObserved"))</dd></div>
+        <dl class="mo-vl-facts--sheet sv-ep-res-kv">
+            <div class="mo-vl-fact-row"><dt>@T("epLastAttempt")</dt><dd class="mono">@(Target.AttemptedAt is { } attempted ? UiTime.Format(attempted) : T("epNotObserved"))</dd></div>
+            <div class="mo-vl-fact-row"><dt>@T("epLastSuccess")</dt><dd class="mono">@(Target.ResolvedAt is { } resolved ? UiTime.Format(resolved) : T("epNotObserved"))</dd></div>
         </dl>
         @if (RetainedPrior(Target))
         {
@@ -35,7 +35,7 @@
                 {
                     <li class="sv-ep-cand">
                         <div class="sv-ep-cand-addr"><code>@candidate.Address</code><MoCopyButton Value="@candidate.Address" Label="@T("epCopyEndpoint")" /></div>
-                        <span class="chip mono @(PassThrough(candidate.Provider) ? "role-info" : "is-outline")">@candidate.Provider</span>
+                        <span class="mo-vl-capsule mono @(PassThrough(candidate.Provider) ? "role-info" : "mo-vl-capsule--outline")">@candidate.Provider</span>
                     </li>
                 }
             </ul>
@@ -45,7 +45,7 @@
     <section class="sv-ep-sec">
         <div class="sv-ep-sec-head">
             <h3>@T("epSecCalls")</h3>
-            @if (P95(Target) is { } p95) { <span class="chip role-primary mono">@T("epP95Label", Latency(p95))</span> }
+            @if (P95(Target) is { } p95) { <span class="mo-vl-capsule role-primary mono">@T("epP95Label", Latency(p95))</span> }
         </div>
         @if (Target.Calls.Count == 0)
         {
@@ -72,7 +72,7 @@
             else
             {
                 <div class="sv-ep-calls-wrap">
-                    <table class="table sv-table sv-ep-calls-table">
+                    <table class="mo-table mo-table--compact sv-table sv-ep-calls-table">
                         <thead><tr>@foreach (var column in Columns) { <th scope="col">@T(column)</th> }</tr></thead>
                         <tbody>
                             @foreach (var call in Calls)

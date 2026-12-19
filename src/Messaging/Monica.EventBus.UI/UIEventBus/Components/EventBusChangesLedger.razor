@@ -92,7 +92,7 @@
     else
     {
         <div class="eb-table-wrap">
-            <table class="eb-table eb-ch-table" aria-label="@L["Precision:ChLabel"]">
+            <table class="mo-table mo-table--compact eb-table eb-ch-table" aria-label="@L["Precision:ChLabel"]">
                 <thead><tr>
                     <th scope="col">@L["Precision:ChColType"]</th><th scope="col">@L["Precision:ChColEvent"]</th>
                     <th scope="col">@L["Precision:ChColTopic"]</th><th scope="col">@L["Precision:ChColRegistration"]</th>
@@ -105,7 +105,7 @@
                         var kind = row.TopicStatus?.Provider ?? change.ReportedProvider ?? EventBusProviderKind.Unknown;
                         <tr @key="change.ObservationId">
                             <td data-label="@L["Precision:ChColType"]"><div class="eb-cell-stack">
-                                <span class="status is-pill @EventBusVisuals.Role(change.ChangeType).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionChangeTypeText(change.ChangeType)</span>
+                                <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(change.ChangeType).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionChangeTypeText(change.ChangeType)</span>
                                 <time class="mono eb-row-sub" datetime="@EventBusVisuals.TimeTag(change.Timestamp)">@UiTime.Format(change.Timestamp)</time>
                             </div></td>
                             <td data-label="@L["Precision:ChColEvent"]"><div class="eb-cell-stack">
@@ -115,7 +115,7 @@
                                 <code class="eb-topic-code mono eb-break">@row.TopicName</code>
                                 <EventBusTransportBadge Distributed="@(row.Scope == EventSubscriptionScope.Distributed)" Kind="@kind" ServiceKey="@row.ServiceKey" />
                             </div></td>
-                            <td data-label="@L["Precision:ChColRegistration"]"><span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span></td>
+                            <td data-label="@L["Precision:ChColRegistration"]"><span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span></td>
                             <td data-label="@L["Precision:ChColRuntime"]"><EventBusRuntimeBadge Scope="@row.Scope" Status="@row.TopicStatus" /></td>
                             <td class="eb-col-act" data-label="@L["Precision:ChColEvidence"]">
                                 <a class="btn btn-ghost btn-sm" href="@Workbench.InspectionLink("changeId", change.ObservationId)">@L["Precision:ChInspectFrozen"]<MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>

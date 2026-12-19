@@ -1,5 +1,5 @@
-<span class="status is-pill role-@Role @Class" title="@Title">
-    <span aria-hidden="true" class="status-dot @(Diamond ? "is-diamond" : null) @(Live ? "is-live" : null)"></span>
+<span class="mo-vl-status mo-vl-status--pill role-@Role @(Live ? "mo-vl-status--live" : null) @Class" title="@Title">
+    <span aria-hidden="true" class="mo-vl-status-dot @(Diamond ? "is-diamond" : null)"></span>
     @ChildContent
 </span>
 

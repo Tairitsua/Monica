@@ -7,12 +7,12 @@
 @inject MoTimeFormatter UiTime
 @inject IStringLocalizer<ExecutionPipelineResource> L
 
-<MoSideSheet Open="true" OpenChanged="Dismiss" Width="560px" Compact="true" FocusSelector=".ep-sheet-title" CloseLabel="@L["Pipeline:Close"]">
+<MoSideSheet Open="true" OpenChanged="Dismiss" Width="560px" Compact="true" FocusSelector=".mo-vl-inspector-heading" CloseLabel="@L["Pipeline:Close"]">
     <TitleContent>
         <div class="ep-sheet-head">
             <span class="mo-vl-tile @HeadingRole.ToCssClass()"><MoIcon Icon="@HeadingIcon" Size="16px" /></span>
             <div class="ep-sheet-id">
-                <h2 class="ep-sheet-title" tabindex="-1">@PipelineDisplay.BreakName(Heading)</h2>
+                <h2 class="mo-vl-inspector-heading mo-vl-inspector-heading--compact" tabindex="-1">@PipelineDisplay.BreakName(Heading)</h2>
                 @if (_row is { } row)
                 {
                     <div class="ep-sheet-sub mo-vl-mono">@PipelineDisplay.BreakName(row.Plan.Descriptor.FullName)</div>
@@ -127,7 +127,7 @@
         @if (row.Ready)
         {
             <section class="ep-sec">
-                <div class="ep-sec-head"><h3>@L["Pipeline:ChainTitle"]</h3><span class="ep-count">@L["Pipeline:ChainCount", plan.Behaviors.Length, View.Registrations.Length]</span></div>
+                <div class="ep-sec-head"><h3>@L["Pipeline:ChainTitle"]</h3><span class="mo-vl-badge--count mo-vl-badge--muted">@L["Pipeline:ChainCount", plan.Behaviors.Length, View.Registrations.Length]</span></div>
                 <p class="ep-sec-note">@L["Pipeline:ChainNote"]</p>
                 @if (plan.Behaviors.Any(link => link.HasDistinctResolvedType))
                 {
@@ -168,7 +168,7 @@
         @if (excluded.Length > 0)
         {
             <section class="ep-sec">
-                <div class="ep-sec-head"><h3>@L["Pipeline:ExcludedTitle"]</h3><span class="ep-count">@excluded.Length</span></div>
+                <div class="ep-sec-head"><h3>@L["Pipeline:ExcludedTitle"]</h3><span class="mo-vl-badge--count mo-vl-badge--muted">@excluded.Length</span></div>
                 <ul class="ep-excluded">
                     @foreach (var reg in excluded)
                     {
@@ -187,7 +187,7 @@
         }
         <section class="ep-sec">
             <div class="ep-sec-head"><h3>@L["Pipeline:BoundaryTitle"]</h3></div>
-            <dl class="ep-facts">
+            <dl class="mo-vl-facts--sheet ep-facts">
                 @Fact(L["Pipeline:KPoint"], Code(row.Point))
                 @Fact(L["Pipeline:KBusiness"], Text(descriptor.IsBusinessOperation ? L["Pipeline:Yes"] : L["Pipeline:No"]))
                 @Fact(L["Pipeline:KTx"], TransactionFact(descriptor.TransactionMode))
@@ -200,7 +200,7 @@
         </section>
         <section class="ep-sec">
             <div class="ep-sec-head"><h3>@L["Pipeline:ConstructionTitle"]</h3></div>
-            <dl class="ep-facts">
+            <dl class="mo-vl-facts--sheet ep-facts">
                 @Fact(L["Pipeline:KFirst"], Timestamp(plan.StartedAt, L["Pipeline:FirstNote"]))
                 @Fact(L["Pipeline:KCompleted"], plan.CompletedAt is { } completed ? Timestamp(completed) : Text(L["Pipeline:None"]))
                 @Fact(L["Pipeline:KTook"], Mono(PipelineDisplay.Duration(L, plan.CompletedAt is { } end ? end - plan.StartedAt : row.Age)))
@@ -263,7 +263,7 @@
         </section>
         <section class="ep-sec">
             <div class="ep-sec-head"><h3>@L["Pipeline:RegistrationTitle"]</h3></div>
-            <dl class="ep-facts">
+            <dl class="mo-vl-facts--sheet ep-facts">
                 @Fact(L["Pipeline:KType"], Mono(reg.Registration.BehaviorType.FullName), reg.Registration.BehaviorType.FullName)
                 @Fact(L["Pipeline:KAssembly"], Code(reg.Registration.BehaviorType.AssemblyName))
                 @Fact(L["Pipeline:KOrder"], Detail(reg.Registration.Order.ToString(), L["Pipeline:OrderBand", PipelineDisplay.Band(L, reg.Band.Key), reg.Band.Anchor]))
@@ -292,7 +292,7 @@
         <time class="mo-vl-mono" datetime="@time.ToString("O")">@UiTime.Format(time, "yyyy-MM-dd HH:mm:ss")</time>
         @if (note is not null) { <span class="ep-note ep-block">@note</span> }
     </span>;
-    private RenderFragment Fact(string label, RenderFragment value, string? copy = null) => @<div>
+    private RenderFragment Fact(string label, RenderFragment value, string? copy = null) => @<div class="mo-vl-fact-row">
         <dt>@label</dt><dd>@value @if (copy is not null) { @CopyIcon(label, copy) }</dd>
     </div>;
     private RenderFragment CopyIcon(string label, string value) => @<MoCopyButton

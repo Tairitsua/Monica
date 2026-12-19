@@ -29,23 +29,23 @@
     <span class="tile @tone.ToCssClass()"><MoIcon Icon="@icon" Size="18px" /></span>
     <div class="eb-sheet-id">
         @if (kicker is not null) { <span class="eb-sheet-kicker">@kicker</span> }
-        <h2 class="eb-break" tabindex="-1" @ref="_heading">@MoIdentifier.Wrap(title)</h2>
+        <h2 class="mo-vl-inspector-heading mo-vl-inspector-heading--compact" tabindex="-1" @ref="_heading">@MoIdentifier.Wrap(title)</h2>
         <div class="eb-sheet-flags">
             @if (change is not null)
             {
-                <span class="status is-pill @EventBusVisuals.Role(change.ChangeType).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionChangeTypeText(change.ChangeType)</span>
+                <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(change.ChangeType).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionChangeTypeText(change.ChangeType)</span>
             }
             @if (topic is not null)
             {
                 <EventBusTransportBadge Distributed="true" Kind="@(topic.Status?.Provider ?? topic.Provider?.ProviderType ?? EventBusProviderKind.Unknown)" ServiceKey="@topic.ServiceKey" />
                 <EventBusRuntimeBadge Status="@topic.Status" />
-                @if (topic.IsOrphan) { <span class="chip mo-vl-role--warning">@L["Precision:OrphanBadge"]</span> }
+                @if (topic.IsOrphan) { <span class="mo-vl-capsule mo-vl-role--warning">@L["Precision:OrphanBadge"]</span> }
             }
             @if (row is not null)
             {
                 var kind = row.TopicStatus?.Provider ?? change?.ReportedProvider ?? Workbench.InspectionModel?.Provider(row.Scope, row.ServiceKey)?.ProviderType ?? EventBusProviderKind.Unknown;
                 var distributed = row.Scope == EventSubscriptionScope.Distributed;
-                <span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span>
+                <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span>
                 @if (distributed)
                 {
                     <EventBusRuntimeBadge Status="@row.TopicStatus" />
@@ -57,7 +57,7 @@
                 <EventBusTransportBadge Distributed="@provider.IsDistributed" Kind="@provider.ProviderType" ServiceKey="@provider.ServiceKey" />
                 @if (provider.UnhealthyTopicCount > 0)
                 {
-                    <span class="status is-pill mo-vl-role--error"><span class="status-dot"></span>@provider.UnhealthyTopicCount @L["Precision:OvReasonFailed"] / @L["Precision:OvReasonRecovering"]</span>
+                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--error"><span class="mo-vl-status-dot" aria-hidden="true"></span>@provider.UnhealthyTopicCount @L["Precision:OvReasonFailed"] / @L["Precision:OvReasonRecovering"]</span>
                 }
             }
         </div>

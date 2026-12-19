@@ -10,13 +10,8 @@
 .ep-display-alert { color: color-mix(in srgb, var(--mo-color-error) 78%, var(--mo-color-text)); }
 .ep-display-alert small { color: var(--mo-color-text-muted); }
 .ep-reasons { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 14px; }
-.ep-reason { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 999px; color: var(--mo-color-text-muted); font-size: 12.5px; transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease); }
-.ep-reason b { color: var(--mo-color-text); font-size: 12px; }
-.ep-reason:hover:not(:disabled) { background: var(--mo-color-hover); }
-.ep-reason[aria-pressed="true"] { background: color-mix(in srgb, var(--mo-color-text) 7%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1px var(--mo-color-input-border); color: var(--mo-color-text); }
-.ep-reason.is-zero { opacity: .62; }
-.ep-reason .mo-vl-swatch { --mo-vl-role: inherit; }
-.ep-reason.is-zero .mo-vl-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }
+.ep-reasons ::deep .mo-vl-chip { min-height: 28px; padding: 0 10px; }
+.ep-reasons ::deep .mo-vl-chip:disabled { opacity: .62; cursor: default; }
 .ep-lede { max-width: 78ch; padding-top: 4px; }
 .ep-vlink { display: inline; padding: 0 1px; border-radius: 3px; color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text)); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--mo-vl-role) 45%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .ep-vlink:hover { text-decoration-color: currentColor; }

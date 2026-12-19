@@ -71,11 +71,11 @@
                 @{ var index = 0; }
                 @foreach (var item in _namespaces)
                 {
-                    <button type="button" class="ss-fchip ss-ns-chip @item.Role.ToCssClass()" aria-pressed="@(Namespace == item.Prefix ? "true" : "false")"
+                    <button type="button" class="mo-vl-chip mo-vl-chip--pill mo-vl-chip--instrument ss-ns-chip @item.Role.ToCssClass()" aria-pressed="@(Namespace == item.Prefix ? "true" : "false")"
                             tabindex="@(index++ == 0 ? 0 : -1)" data-ss-roving-item
                             @onfocus="() => _reading = item.Prefix" @onmouseover="() => _reading = item.Prefix" @onmouseleave="() => _reading = null"
                             @onclick="() => NamespaceChanged.InvokeAsync(Namespace == item.Prefix ? null : item.Prefix)">
-                        <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><span class="mo-vl-mono">@Label(item.Prefix)</span><b>@item.Count</b>
+                        <i class="mo-vl-chip-dot" aria-hidden="true"></i><span class="mo-vl-mono">@Label(item.Prefix)</span><span class="mo-vl-chip-count">@item.Count</span>
                     </button>
                 }
                 @if (Result.HasMore) { <span class="ss-ns-tail-note"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument ss-hatch" aria-hidden="true"></i>@L["Evidence:UnshownTail", Number(remaining), shown]</span> }

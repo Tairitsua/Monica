@@ -1,7 +1,7 @@
 <header class="surface-head">
     <span class="tile mo-vl-role--@Role"><MoIcon Class="i" Icon="@Icon" Size="18px" /></span>
     <div><h2>@Title</h2>@if (Description is not null) { <p>@Description</p> }</div>
-    @if (Count is not null) { <span class="count aside">@Count</span> }
+    @if (Count is not null) { <span class="mo-vl-badge--count mo-vl-badge--muted aside">@Count</span> }
 </header>
 
 @code {

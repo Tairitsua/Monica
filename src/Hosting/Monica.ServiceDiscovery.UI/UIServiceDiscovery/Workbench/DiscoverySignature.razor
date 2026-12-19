@@ -13,13 +13,13 @@
     @if (Facts is { Count: > 0 })
     {
         <div class="sv-facts-wrap">
-            <dl class="facts" aria-label="@Label">
+            <dl class="mo-vl-facts mo-vl-facts--strip" aria-label="@Label">
                 @foreach (var fact in Facts)
                 {
-                    <div class="fact">
-                        <dt><span class="sw role-@fact.Role @(fact.Hatched ? "is-hatch" : null)"></span>@fact.Label</dt>
+                    <div class="mo-vl-fact">
+                        <dt class="mo-vl-fact-role"><span class="sw role-@fact.Role @(fact.Hatched ? "is-hatch" : null)"></span>@fact.Label</dt>
                         <dd title="@fact.Value">@fact.Value</dd>
-                        <dd class="fact-sub" title="@fact.Detail">@fact.Detail</dd>
+                        <dd class="mo-vl-fact-detail" title="@fact.Detail">@fact.Detail</dd>
                     </div>
                 }
             </dl>

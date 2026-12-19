@@ -47,22 +47,22 @@
             </div>
             <div class="eb-loop-tags">
                 @if (defaultProvider is not null) { <EventBusTransportBadge Distributed="true" Kind="@defaultProvider.ProviderType" /> }
-                <code class="chip is-outline is-mono">@nameof(TestEventMessage)</code>
+                <code class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@nameof(TestEventMessage)</code>
             </div>
         </div>
         <ol class="eb-loop-steps" aria-label="@L["Precision:TtLoopTitle"]">
             <li class="eb-loop-step @(_ownsSubscription ? "is-done" : null)">
-                <span class="status mo-vl-role--@(_ownsSubscription ? "success" : "neutral")"><span class="status-dot"></span>@L["Precision:TtStepListen"]</span>
+                <span class="mo-vl-status mo-vl-role--@(_ownsSubscription ? "success" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtStepListen"]</span>
                 <span class="eb-row-sub">@ListenerStateText</span>
             </li>
             <li class="eb-loop-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></li>
             <li class="eb-loop-step @(accepted ? "is-done" : null)">
-                <span class="status mo-vl-role--@(accepted ? "primary" : "neutral")"><span class="status-dot"></span>@L["Precision:TtStepPublish"]</span>
+                <span class="mo-vl-status mo-vl-role--@(accepted ? "primary" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtStepPublish"]</span>
                 <span class="eb-row-sub mono eb-break">@(_acceptedId ?? "—")</span>
             </li>
             <li class="eb-loop-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></li>
             <li class="eb-loop-step @(verified ? "is-done" : null)">
-                <span class="status mo-vl-role--@(verified ? "success" : "neutral")"><span class="status-dot"></span>@L["Precision:TtStepVerify"]</span>
+                <span class="mo-vl-status mo-vl-role--@(verified ? "success" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtStepVerify"]</span>
                 <span class="mono eb-row-sub">@_messages.Count / @retention</span>
             </li>
         </ol>
@@ -73,7 +73,7 @@
         <header class="surface-head">
             <span class="tile mo-vl-role--@(_ownsSubscription ? "success" : "info")"><MoIcon Icon="@MoIcons.Radio" Size="18px" /></span>
             <div><h2>@L["Precision:TtStepListen"]</h2><p>@L["Precision:TtRetainedReceipts", _messages.Count, retention]</p></div>
-            <span class="status is-pill aside mo-vl-role--@(_ownsSubscription ? "success" : _listenerFailed ? "error" : "neutral")"><span class="status-dot"></span>@ListenerStateText</span>
+            <span class="mo-vl-status mo-vl-status--pill aside mo-vl-role--@(_ownsSubscription ? "success" : _listenerFailed ? "error" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@ListenerStateText</span>
         </header>
         <div class="surface-body eb-tt-body">
             <div class="eb-field">
@@ -166,7 +166,7 @@
                 var listener = TestService.GetRuntimeListenerSnapshot(new EventSubscriptionId(Guid.Parse(id)));
                 <li class="eb-retained-row" @key="id">
                     <div class="eb-retained-id">
-                        <span class="status is-pill mo-vl-role--success"><span class="status-dot is-live"></span>@L["Precision:TtListening"]</span>
+                        <span class="mo-vl-status mo-vl-status--pill mo-vl-status--live mo-vl-role--success"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtListening"]</span>
                         <div class="eb-cell-stack"><b>@(source?.EventTypeShortName ?? L["Precision:TtRemovedSource"].Value)</b>
                             <span class="mono eb-row-sub eb-break">@listener.TopicName · @id[..Math.Min(id.Length, 12)]</span>
                         </div>

@@ -97,7 +97,7 @@
             <header class="sv-dom-dossier-head">
                 <div class="sv-dom-dossier-id">
                     <div class="sv-dom-dossier-title-row"><h2>@Name(selected)</h2><code class="sv-dom-code">@selected.Id</code>
-                        @if (selected.Coverage != "single") { <span class="chip role-@CoverageRole(selected.Coverage)">@T("coverage:" + selected.Coverage)</span> }
+                        @if (selected.Coverage != "single") { <span class="mo-vl-capsule role-@CoverageRole(selected.Coverage)">@T("coverage:" + selected.Coverage)</span> }
                     </div>
                     <p class="sv-dom-desc">@((selected.Catalog?.Description) ?? T("domNoDesc"))</p>
                 </div>
@@ -111,7 +111,7 @@
                 <div class="sv-dom-dossier-pad"><MoSemanticCallout Severity="MoVisualRole.Warning" Title="@T("domUnlistedWarnTitle")">@T("domUnlistedWarnBody", selected.Id)</MoSemanticCallout></div>
             }
             <div class="sv-facts-wrap">
-                <dl class="facts">
+                <dl class="mo-vl-facts mo-vl-facts--strip">
                     @Fact("domFactOwned", selected.Hosts.Count.ToString(), CoverageRole(selected.Coverage))
                     @Fact("domFactInstances", selected.Hosts.Sum(host => host.Instances.Count).ToString(), "info")
                     @Fact("domFactInbound", CallCount(selected.Inbound.Count), "primary")
@@ -161,7 +161,7 @@
                                             <a class="sv-row-link" href="@Workbench.Here(("inspect", service.Id), ("tab", null))">@service.Name</a>
                                             <code>@service.Id</code>
                                         </div>
-                                        <span class="chip is-mono role-neutral">@T("depCallsCount", calls.Length)</span>
+                                        <span class="mo-vl-capsule mono role-neutral">@T("depCallsCount", calls.Length)</span>
                                     </div>
                                     <ul class="sv-dom-caller-ops">
                                         @foreach (var call in calls)
@@ -256,5 +256,5 @@
 
 
     private RenderFragment Fact(string key, string value, string role) =>
-        @<div class="fact"><dt><span class="sw role-@role"></span>@T(key)</dt><dd>@value</dd></div>;
+        @<div class="mo-vl-fact"><dt class="mo-vl-fact-role"><span class="sw role-@role"></span>@T(key)</dt><dd>@value</dd></div>;
 }

@@ -158,15 +158,15 @@
         {
             <div class="eb-route-pin">
                 <span class="eb-strip-label">@L["Precision:SubExactRouteBar"]</span>
-                @if (query["event"] is { } eventType) { <code class="chip is-mono mo-vl-role--primary">@eventType</code> }
-                @if (query["topic"] is { } topic) { <code class="chip is-mono mo-vl-role--third">@topic</code> }
+                @if (query["event"] is { } eventType) { <code class="mo-vl-capsule mo-vl-mono mo-vl-role--primary">@eventType</code> }
+                @if (query["topic"] is { } topic) { <code class="mo-vl-capsule mo-vl-mono mo-vl-role--third">@topic</code> }
                 <button class="btn btn-ghost btn-sm" type="button" data-mo-reset-keys="event topic page" data-mo-replace>@L["Precision:SubClearFilters"]</button>
             </div>
         }
     </div>
 
     <div class="eb-table-wrap">
-        <table class="eb-table eb-sub-table eb-reg-table" aria-label="@L["Precision:SubLabel"]">
+        <table class="mo-table mo-table--compact eb-table eb-sub-table eb-reg-table" aria-label="@L["Precision:SubLabel"]">
             <thead><tr>
                 <th scope="col">@L["Precision:SubColEvent"]</th><th scope="col">@L["Precision:SubColHandler"]</th>
                 <th scope="col">@L["Precision:SubColBus"]</th><th scope="col">@L["Precision:SubColReg"]</th>
@@ -191,7 +191,7 @@
                             <EventBusTransportBadge Distributed="@(row.Scope == EventSubscriptionScope.Distributed)" Kind="@kind" ServiceKey="@row.ServiceKey" />
                             @if (row.Scope == EventSubscriptionScope.Distributed) { <span class="eb-row-sub">@L.GetDistributedDeliveryText(row)</span> }
                         </div></td>
-                        <td data-label="@L["Precision:SubColReg"]"><span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span></td>
+                        <td data-label="@L["Precision:SubColReg"]"><span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span></td>
                         <td data-label="@L["Precision:SubColRuntime"]"><div class="eb-cell-stack">
                             <EventBusRuntimeBadge Scope="@row.Scope" Status="@row.TopicStatus" />
                             @if (view.IsShared(row)) { <span class="eb-shared-pill" title="@L["Precision:MxSharedNote"]">@L["Precision:SubSharedTag"]</span> }

@@ -17,15 +17,10 @@
 .sv-inspector-scope ::deep .role-error { --mo-vl-role: var(--mo-color-error); }
 .sv-inspector-scope ::deep .role-third { --mo-vl-role: var(--mo-color-role-third); }
 .sv-inspector-scope ::deep .mono, .sv-inspector-scope ::deep code { font-family: var(--mo-font-family-mono); font-variant-numeric: tabular-nums; }
-.sv-inspector-scope ::deep .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 22px; max-width: 100%; padding: 1px 7px; border-radius: var(--sv-badge-radius); background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mo-color-text)); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.sv-inspector-scope ::deep .chip.is-outline { background: var(--mo-color-surface); box-shadow: inset 0 0 0 1px var(--mo-color-border); color: var(--mo-color-text-muted); }
-.sv-inspector-scope ::deep .chip.is-mono { font-family: var(--mo-font-family-mono); font-size: 11.5px; }
-.sv-inspector-scope ::deep .status { display: inline-flex; align-items: center; gap: 7px; color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mo-color-text)); font-weight: 500; }
-.sv-inspector-scope ::deep .status.is-pill { min-height: 24px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--mo-vl-role) 10%, var(--mo-color-surface)); font-size: 12px; }
-.sv-inspector-scope ::deep .status-dot { flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--mo-vl-role); }
-.sv-inspector-scope ::deep .status-dot.is-live { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mo-vl-role) 14%, transparent); }
+.sv-inspector-scope ::deep .mo-vl-capsule { flex-shrink: 1; gap: 5px; min-height: 22px; padding: 1px 7px; border-radius: var(--sv-badge-radius); font-weight: inherit; line-height: 1.5; }
+.sv-inspector-scope ::deep .mo-vl-status--pill { gap: 7px; min-height: 24px; padding: 1px 8px; font-size: 12px; }
 .sv-inspector-scope ::deep .sw { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--mo-vl-role); }
-.sv-inspector-scope ::deep .sw.is-diamond, .sv-inspector-scope ::deep .status-dot.is-diamond { transform: rotate(45deg) scale(.9); }
+.sv-inspector-scope ::deep .sw.is-diamond, .sv-inspector-scope ::deep .mo-vl-status-dot.is-diamond { transform: rotate(45deg) scale(.9); }
 .sv-inspector-scope ::deep .sw.is-hatch, .sv-inspector-scope ::deep .hatch { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mo-color-text-muted) 40%, transparent) 0 1.5px, transparent 1.5px 5px), color-mix(in srgb, var(--mo-color-text-muted) 8%, transparent); }
 .sv-inspector-scope ::deep .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--sv-control-radius); color: var(--mo-color-text); font-size: 13px; font-weight: 550; text-align: center; text-decoration: none; }
 .sv-inspector-scope ::deep .btn:disabled { opacity: .5; cursor: default; }
@@ -34,19 +29,12 @@
 .sv-inspector-scope ::deep .btn-outline:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-text) 4%, var(--mo-color-surface)); }
 .sv-inspector-scope ::deep .btn-ghost { color: var(--mo-color-text-muted); }
 .sv-inspector-scope ::deep .btn-ghost:hover:not(:disabled) { background: var(--mo-color-hover); color: var(--mo-color-text); }
-.sv-inspector-scope ::deep .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; margin: 0; }
-.sv-inspector-scope ::deep .kv > div { display: grid; grid-template-columns: minmax(92px, 36%) minmax(0, 1fr); align-items: baseline; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px dashed var(--mo-color-divider); }
-.sv-inspector-scope ::deep .kv.is-single { grid-template-columns: minmax(0, 1fr); }
-.sv-inspector-scope ::deep .kv.is-single > div { grid-template-columns: 112px minmax(0, 1fr); }
-.sv-inspector-scope ::deep .kv dt { color: var(--mo-color-text-muted); font-size: 12.5px; }
-.sv-inspector-scope ::deep .kv dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-.sv-inspector-scope ::deep .kv code, .sv-inspector-scope ::deep .mono { overflow-wrap: anywhere; }
-
+.sv-inspector-scope ::deep .mo-vl-fact-row code, .sv-inspector-scope ::deep .mono { overflow-wrap: anywhere; }
 
 .sv-inspector-scope ::deep .sv-sheet-head-top { display: flex; align-items: flex-start; gap: 12px; }
 .sv-inspector-scope ::deep .sv-sheet-id { flex: 1; min-width: 0; }
 .sv-inspector-scope ::deep .sv-sheet-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sv-inspector-scope ::deep .sv-sheet-id h2 { margin-top: 3px; border-radius: 4px; font-size: 18px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.sv-inspector-scope ::deep .sv-sheet-id h2 { margin-top: 3px; border-radius: 4px; font-size: 18px; line-height: 1.25; }
 .sv-inspector-scope ::deep .sv-sheet-id h2:focus-visible { outline-offset: 3px; }
 .sv-inspector-scope ::deep .sv-sheet-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--mo-color-text-muted); font-size: 12px; }
 .sv-sheet-eyebrow { color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.35; }
@@ -116,5 +104,5 @@
     .sv-inspector-scope ::deep .sv-meta-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 @media (max-width: 420px) {
-    .sv-inspector-scope ::deep .kv.is-single > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+    .sv-inspector-scope ::deep .mo-vl-fact-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }

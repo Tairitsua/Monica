@@ -11,7 +11,7 @@
     @if (Workbench.SelectedTopic is { } topic)
     {
         var kind = topic.Status?.Provider ?? topic.Provider?.ProviderType ?? EventBusProviderKind.Unknown;
-        <dl class="eb-kv">
+        <dl class="mo-vl-facts--sheet eb-kv">
             <EventBusEvidenceField Label="@L["Precision:ColTopic"]" Value="@topic.Topic" Copy="true" />
             <EventBusEvidenceField Label="@L["Precision:ColProvider"]"><EventBusTransportBadge Distributed="true" Kind="@kind" ServiceKey="@topic.ServiceKey" /></EventBusEvidenceField>
             <EventBusEvidenceField Label="@L["Precision:InspMatchedHandlers"]" Value="@topic.Handlers.Count.ToString()" />
@@ -49,7 +49,7 @@
                             <div><dt>@L.GetSubscriptionStateText(EventSubscriptionState.Active)</dt><dd class="mono">@provider.ActiveSubscriptionCount</dd></div>
                             <div><dt>@L["Precision:OvReasonFailed"] / @L["Precision:OvReasonRecovering"]</dt><dd class="mono @(provider.UnhealthyTopicCount > 0 ? "eb-ink-err" : null)">@provider.UnhealthyTopicCount</dd></div>
                         </dl>
-                        <dl class="eb-kv">
+                        <dl class="mo-vl-facts--sheet eb-kv">
                             <EventBusEvidenceField Label="@L["Precision:ColProvider"]"><EventBusTransportBadge Distributed="@provider.IsDistributed" Kind="@provider.ProviderType" ServiceKey="@provider.ServiceKey" /></EventBusEvidenceField>
                             <EventBusEvidenceField Label="@L["Providers:Detail:Fields:ServiceKey"]" Value="@EventBusPresentation.KeyText(provider.ServiceKey, L)" Copy="@(provider.ServiceKey is not null)" ClipboardValue="@provider.ServiceKey" />
                             <EventBusEvidenceField Label="@L["Providers:Detail:Fields:ImplementationType"]" Value="@provider.ImplementationType" Copy="true" />
@@ -116,7 +116,7 @@
                 {
                     <div class="eb-tab-panel">
                         <section class="eb-insp-sec">
-                            <dl class="eb-kv">
+                            <dl class="mo-vl-facts--sheet eb-kv">
                                 <EventBusEvidenceField Label="@L["Precision:InspSubscriptionId"]" Value="@row.SubscriptionId" Copy="true" />
                                 <EventBusEvidenceField Label="@L["Precision:SubColEvent"]" Value="@row.EventType" Copy="true" />
                                 <EventBusEvidenceField Label="@L["Precision:ColTopic"]" Value="@row.TopicName" Copy="true" />
@@ -140,7 +140,7 @@
                         </section>
                         <section class="eb-insp-sec">
                             <h3>@L["Precision:SubColHandler"]</h3>
-                            <dl class="eb-kv">
+                            <dl class="mo-vl-facts--sheet eb-kv">
                                 @if (row.IsActionHandler)
                                 {
                                     <EventBusEvidenceField Label="@L["Precision:InspDeclaringType"]" Value="@row.ActionDeclaringType" Copy="true" />
@@ -154,7 +154,7 @@
                         </section>
                         <section class="eb-insp-sec">
                             <h3>@L["Precision:InspTabRouting"]</h3>
-                            <dl class="eb-kv">
+                            <dl class="mo-vl-facts--sheet eb-kv">
                                 @foreach (var (label, timestamp) in Lifecycle(row))
                                 {
                                     <EventBusEvidenceField Label="@label">
@@ -189,7 +189,7 @@
                         @if (row.Metadata.Count == 0) { <p class="eb-note">@L["Precision:InspNoMetadata"]</p> }
                         else
                         {
-                            <dl class="eb-kv">
+                            <dl class="mo-vl-facts--sheet eb-kv">
                                 @foreach (var entry in row.Metadata.OrderBy(pair => pair.Key, StringComparer.Ordinal))
                                 {
                                     <EventBusEvidenceField Label="@entry.Key" Value="@entry.Value" Copy="true" />
@@ -243,7 +243,7 @@
             <li @key="row.SubscriptionId">
                 <button type="button" class="eb-mini-row" @onclick='() => Workbench.OpenInspection("subId", row.SubscriptionId)'>
                     <span class="eb-mini-copy"><b>@MoIdentifier.Wrap(row.EventTypeShortName)</b><small class="mono eb-break">@MoIdentifier.Wrap(row.TopicName)</small></span>
-                    <span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span>
+                    <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span>
                     <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
                 </button>
             </li>

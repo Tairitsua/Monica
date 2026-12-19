@@ -38,17 +38,17 @@
         <div class="mo-vl-surface sv-dep-canvas-card">
             <header class="sv-dep-canvas-head">
                 <div class="sv-dep-canvas-controls">
-                    <div class="seg" role="group" aria-label="@T("depGranularityLabel")">
+                    <div class="mo-vl-segment" role="group" aria-label="@T("depGranularityLabel")">
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Roles)" data-mo-query-key="granularity" data-mo-reset-keys="focus pair"><MoIcon Icon="@MoIcons.Building" Size="15px" />@T("depGranDomain")</button>
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Roles)" data-mo-query-key="granularity" value="role" data-mo-reset-keys="focus pair"><MoIcon Icon="@MoIcons.Layers" Size="15px" />@T("depGranRole")</button>
                     </div>
-                    <div class="seg" role="group" aria-label="@T("depFlowTab")">
+                    <div class="mo-vl-segment" role="group" aria-label="@T("depFlowTab")">
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Matrix)" data-mo-query-key="mode"><MoIcon Icon="@MoIcons.Workflow" Size="15px" />@T("depFlowTab")</button>
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Matrix)" data-mo-query-key="mode" value="matrix"><MoIcon Icon="@MoIcons.Grid" Size="15px" />@T("depMatrixTab")</button>
                     </div>
                     @if (!Matrix)
                     {
-                        <div class="seg sv-dep-layout-seg" role="group" aria-label="@T("depLayoutLabel")">
+                        <div class="mo-vl-segment sv-dep-layout-seg" role="group" aria-label="@T("depLayoutLabel")">
                             @foreach (var layout in Layouts)
                             {
                                 <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Layout == layout)" data-mo-query-key="layout" value="@(layout == "layered" ? null : layout)">@T("depLayouts:" + layout)</button>
@@ -86,7 +86,7 @@
                 </div>
                 @if (Unassigned.Count > 0)
                 {
-                    <div class="seg sv-dock-tabs" role="group" aria-label="@T("depLedgerTitle")">
+                    <div class="mo-vl-segment sv-dock-tabs" role="group" aria-label="@T("depLedgerTitle")">
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!UnassignedTab)" data-mo-query-key="dock">@T("depTabEvidence")</button>
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(UnassignedTab)" data-mo-query-key="dock" value="unassigned">@T("depTabUnassigned", Unassigned.Count)</button>
                     </div>
@@ -109,11 +109,11 @@
                         <div class="sv-dock-context-bar">
                             @if (Focus is { } focus)
                             {
-                                <button type="button" class="chip role-primary" data-mo-query-key="focus"><MoIcon Icon="@MoIcons.Focus" Size="13px" />@T("depFocusNode", focus) ×</button>
+                                <button type="button" class="mo-vl-capsule role-primary" data-mo-query-key="focus"><MoIcon Icon="@MoIcons.Focus" Size="13px" />@T("depFocusNode", focus) ×</button>
                             }
                             @if (Pair is { } pair)
                             {
-                                <button type="button" class="chip role-primary" data-mo-query-key="pair"><MoIcon Icon="@MoIcons.Link" Size="13px" />@pair ×</button>
+                                <button type="button" class="mo-vl-capsule role-primary" data-mo-query-key="pair"><MoIcon Icon="@MoIcons.Link" Size="13px" />@pair ×</button>
                             }
                             <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="routing boundary focus pair q">@T("depClearFocus")</button>
                         </div>

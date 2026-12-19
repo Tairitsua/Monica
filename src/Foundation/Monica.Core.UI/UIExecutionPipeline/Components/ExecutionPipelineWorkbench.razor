@@ -180,12 +180,11 @@
     private Task SearchChanged(ChangeEventArgs args) => SetFilter(Query with { Q = args.Value?.ToString() });
     private Task ClearFilters() => SetFilter(Query with { Q = null, Point = null, Status = null, Tx = null, Business = null, Behavior = null, Applied = null });
 
-    private RenderFragment Reason(string label, int count, string status, MoVisualRole role) => @<button type="button"
-        class="ep-reason @role.ToCssClass() @(count == 0 ? "is-zero" : null)" aria-pressed="@PipelineDisplay.Aria(Query.Status == status)"
-        disabled="@(count == 0)" title="@L["Pipeline:ReasonFilter", label]"
-        @onclick="@(() => SetFilter(Query with { Status = Query.Status == status ? null : status }))">
-        <i class="mo-vl-swatch" aria-hidden="true"></i>@label<b class="mo-vl-mono">@count</b>
-    </button>;
+    private RenderFragment Reason(string label, int count, string status, MoVisualRole role) =>
+        @<MoFilterChip Label="@label" Role="@role" Count="@count" Pill ShowDot Class="mo-vl-chip--instrument"
+                       Selected="@(Query.Status == status)" disabled="@(count == 0)" title="@L["Pipeline:ReasonFilter", label]"
+                       SelectedChanged="@((bool selected) => SetFilter(Query with { Status = selected ? status : null }))" />;
+
     private RenderFragment Choice(string label, bool active, ExecutionPipelineQuery next) => @<button type="button"
         aria-pressed="@PipelineDisplay.Aria(active)" @onclick="@(() => SetFilter(next))">@label</button>;
     private static RenderFragment Text(object value) => builder => builder.AddContent(0, value);

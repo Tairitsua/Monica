@@ -39,7 +39,7 @@
                             @onclick="() => OpenProviderOptions(provider)"><MoIcon Icon="@MoIcons.Sliders" Size="17px" /></button>
                 </div>
                 <form class="ss-query-bar" @onsubmit="SearchKeysAsync" @onsubmit:preventDefault>
-                    <div class="ss-seg ss-mode-seg" role="group" aria-label="@L["Evidence:SearchMode"]">
+                    <div class="mo-vl-segment ss-mode-seg" role="group" aria-label="@L["Evidence:SearchMode"]">
                         <button type="button" disabled="@(!provider.SupportsKeyScanning)" aria-pressed="@Bool(IsSearchMode(EStateStoreKeySearchMode.PatternScan))"
                                 @onclick="SetPatternScan">@L["KeyExplorer:Labels:PatternSearchMode"]</button>
                         <button type="button" disabled="@(!provider.SupportsExactLookup)" aria-pressed="@Bool(IsSearchMode(EStateStoreKeySearchMode.ExactKey))"
@@ -141,8 +141,8 @@
                 <div class="ss-workbench @(_expanded ? "is-expanded" : null) @(_showDetail ? "is-mobile-detail" : null)">
                     <section class="mo-vl-surface ss-inventory" aria-label="@L["Evidence:Keys"]">
                         <header class="ss-inv-head">
-                            <div class="ss-inv-title"><h2 tabindex="-1">@L["Evidence:Keys"]</h2><span class="ss-count">@(visible.Count == keys.Count ? $"{keys.Count}" : $"{visible.Count} / {keys.Count}")</span></div>
-                            <div class="ss-seg ss-view-seg" role="group" aria-label="@L["Workbench:ResultViews"]">
+                            <div class="ss-inv-title"><h2 tabindex="-1">@L["Evidence:Keys"]</h2><span class="mo-vl-badge--count mo-vl-badge--muted">@(visible.Count == keys.Count ? $"{keys.Count}" : $"{visible.Count} / {keys.Count}")</span></div>
+                            <div class="mo-vl-segment ss-view-seg" role="group" aria-label="@L["Workbench:ResultViews"]">
                                 <button type="button" title="@L["Workbench:ListView"]" aria-label="@L["Workbench:ListView"]" aria-pressed="@Bool(!_treeView)" @onclick="ShowList"><MoIcon Icon="@MoIcons.List" Size="15px" /></button>
                                 <button type="button" title="@L["Workbench:TreeView"]" aria-label="@L["Workbench:TreeView"]" aria-pressed="@Bool(_treeView)" @onclick="ShowTree"><MoIcon Icon="@MoIcons.ListTree" Size="15px" /></button>
                             </div>
@@ -189,7 +189,7 @@
                                     @foreach (var group in visible.GroupBy(item => StateStoreUi.SplitKey(item.Key).Prefix))
                                     {
                                         <details class="ss-tree-group" @key="group.Key" open="@(first || group.Any(key => key.Key == selectedKey?.Key))">
-                                            <summary><MoIcon Icon="@MoIcons.Folder" Size="15px" /><code class="mo-vl-mono">@(group.Key.Length == 0 ? L["Workbench:Ungrouped"].Value : group.Key)</code><span class="ss-count">@group.Count()</span></summary>
+                                            <summary><MoIcon Icon="@MoIcons.Folder" Size="15px" /><code class="mo-vl-mono">@(group.Key.Length == 0 ? L["Workbench:Ungrouped"].Value : group.Key)</code><span class="mo-vl-badge--count mo-vl-badge--muted">@group.Count()</span></summary>
                                             <div class="ss-tree-children">@foreach (var key in group) { @KeyRow(key) }</div>
                                         </details>
                                         first = false;
@@ -343,9 +343,9 @@
             </span>
             <span class="ss-key-meta">
                 @if (item.Error is not null)
-                { <span class="ss-read-pill @(item.IsUnverifiedWrite ? "mo-vl-role--warning" : "mo-vl-role--error")"><i class="ss-read-dot" aria-hidden="true"></i>@L[item.IsUnverifiedWrite ? "Evidence:Unverified" : "KeyExplorer:Statuses:LoadFailed"]</span> }
+                { <span class="mo-vl-status mo-vl-status--pill @(item.IsUnverifiedWrite ? "mo-vl-role--warning" : "mo-vl-role--error")"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L[item.IsUnverifiedWrite ? "Evidence:Unverified" : "KeyExplorer:Statuses:LoadFailed"]</span> }
                 else if (item.IsValueLoaded)
-                { <span class="ss-read-pill mo-vl-role--info"><i class="ss-read-dot" aria-hidden="true"></i><span class="mo-vl-mono">@GetTtlText(item)</span>@if (item.RawValue is { } raw) { <span class="mo-vl-mono">@FormatBytes(raw)</span> }</span> }
+                { <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info"><i class="mo-vl-status-dot" aria-hidden="true"></i><span class="mo-vl-mono">@GetTtlText(item)</span>@if (item.RawValue is { } raw) { <span class="mo-vl-mono">@FormatBytes(raw)</span> }</span> }
                 else
                 { <span class="ss-read-unread" aria-hidden="true"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span> }
             </span>

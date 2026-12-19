@@ -19,7 +19,7 @@
 .ss-viewer-left strong { font-size: 13px; font-weight: 600; }
 .ss-viewer-lines { font-size: 11.5px; color: var(--mo-color-text-muted); }
 .ss-viewer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ss-viewer-seg button { height: 26px; padding: 0 9px; font-size: 12px; }
+.ss-viewer-seg button { min-height: 26px; padding: 0 7px; border-radius: 4px; font-size: 12px; }
 .ss-viewer-seg button:disabled { opacity: .4; cursor: not-allowed; }
 .ss-find-box {
     display: inline-flex;
@@ -48,12 +48,10 @@
 .ss-field-val { font-size: 12.5px; overflow-wrap: anywhere; }
 .ss-nested-details summary { cursor: pointer; font-size: 12px; color: var(--mo-color-text-muted); }
 
-.ss-viewer-seg { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 6px; background: var(--mo-color-surface-muted); }
-.ss-viewer-seg button { padding-inline: 7px; border-radius: 4px; }
-.ss-viewer-seg button[aria-pressed="true"] { background: var(--mo-color-surface); }
 .ss-wrap-button { display: inline-flex; align-items: center; justify-content: center; padding: 5px; border-radius: 6px; border: 1px solid var(--mo-color-border); }
-.ss-fields-table { border-collapse: collapse; width: 100%; font-size: 12px; }
-.ss-fields-table :is(th, td) { padding: 8px; text-align: start; border-bottom: 1px solid var(--mo-color-divider); overflow-wrap: anywhere; }
+.ss-fields-table { font-size: 12.5px; }
+.ss-fields-table :is(th, td) { padding-block: 9px; overflow-wrap: anywhere; }
+.ss-fields-table th { font-size: 11.5px; font-weight: 600; }
 
 .ss-json-projection { flex: 1; min-height: 0; background: color-mix(in srgb, var(--mo-color-surface-muted) 60%, var(--mo-color-surface)); }
 .ss-json-projection ::deep :is(.mo-json, .json-code-region) { height: 100%; }

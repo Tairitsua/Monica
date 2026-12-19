@@ -104,7 +104,7 @@ else
                 else
                 {
                     <div class="sv-table-wrap">
-                        <table class="table sv-table">
+                        <table class="mo-table mo-table--compact sv-table">
                             <thead><tr>
                                 @foreach (var label in Columns) { <th scope="col">@T(label)</th> }
                                 <th scope="col" class="is-act">@T("colActions")</th>
@@ -121,7 +121,7 @@ else
                                             <DiscoveryBadge Role="@StatusRole(row.State.OverallStatus)">@T("statuses:" + row.State.OverallStatus)</DiscoveryBadge>
                                             @if (row.Id == Model.Host.CurrentInstance.AppId)
                                             {
-                                                <a class="chip role-info" href="@Workbench.Link(DiscoveryWorkbench.HOST)"><MoIcon Icon="@MoIcons.Monitor" Size="13px" />@T("thisHostTag")</a>
+                                                <a class="mo-vl-capsule role-info" href="@Workbench.Link(DiscoveryWorkbench.HOST)"><MoIcon Icon="@MoIcons.Monitor" Size="13px" />@T("thisHostTag")</a>
                                             }
                                         </div>
                                         <div class="sv-svc-sub mono">@row.Id @if (row.State.ProjectName is { } project) { <span class="sv-sep">·</span><span>@project</span> }</div>

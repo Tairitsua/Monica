@@ -36,7 +36,7 @@
 <div class="sv-ep-providers mo-vl-surface" role="group" aria-label="@T("epProvidersLabel")">
     <div class="sv-ep-prov-head">
         <span class="sv-ep-prov-label"><MoIcon Icon="@MoIcons.Route" Size="15px" /><b>@T("epProvidersLabel")</b></span>
-        <span class="chip @(Snapshot.EnablePassThrough ? "role-info" : "is-outline")">@T(Snapshot.EnablePassThrough ? "epPassThroughOn" : "epPassThroughOff")</span>
+        <span class="mo-vl-capsule @(Snapshot.EnablePassThrough ? "role-info" : "mo-vl-capsule--outline")">@T(Snapshot.EnablePassThrough ? "epPassThroughOn" : "epPassThroughOff")</span>
     </div>
     <ol class="sv-ep-prov-chain">
         @for (var i = 0; i < Snapshot.Providers.Count; i++)

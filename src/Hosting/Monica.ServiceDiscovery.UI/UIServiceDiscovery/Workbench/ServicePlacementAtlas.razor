@@ -33,7 +33,7 @@
             <div class="sv-atlas-bar">
                 <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" />
                 <div class="sv-atlas-bar-ctrl">
-                    <div class="seg" role="group" aria-label="@T("atlasTitle")">
+                    <div class="mo-vl-segment" role="group" aria-label="@T("atlasTitle")">
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!GroupingDomains)" data-mo-query-key="group">@T("atlasGroupApp")</button>
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(GroupingDomains)" data-mo-query-key="group" value="domain">@T("atlasGroupDomain")</button>
                     </div>
@@ -106,7 +106,7 @@
                                                 <div class="sv-deploy-card-title-row">
                                                     <a class="sv-atlas-name" href="@Workbench.Here(("app", app.Id), ("role", null))">@app.Name</a>
                                                     <DiscoveryBadge Role="@StatusRole(app.State.OverallStatus)">@T("statuses:" + app.State.OverallStatus)</DiscoveryBadge>
-                                                    @if (app.Id == Model.Host.CurrentInstance.AppId) { <span class="chip role-info">@T("thisHostTag")</span> }
+                                                    @if (app.Id == Model.Host.CurrentInstance.AppId) { <span class="mo-vl-capsule role-info">@T("thisHostTag")</span> }
                                                 </div>
                                                 <div class="sv-atlas-sub"><code>@app.Id</code><MoCopyButton Value="@app.Id" Label="@T("copyId")" />
                                                     @if (artifacts.Length > 0)
@@ -185,7 +185,7 @@
                             </div>
                             @if (SelectedRole is { } placed)
                             {
-                                <div class="sv-deploy-dock-meta"><a class="chip is-outline" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code><span class="chip role-third">@T("criticality:" + placed.Criticality)</span></div>
+                                <div class="sv-deploy-dock-meta"><a class="mo-vl-capsule mo-vl-capsule--outline" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code><span class="mo-vl-capsule role-third">@T("criticality:" + placed.Criticality)</span></div>
                             }
                             else if (SelectedApp is { } selected)
                             {
@@ -211,7 +211,7 @@
                                     {
                                         @foreach (var fault in local.Faults)
                                         {
-                                            <div class="sv-role-health-note"><span class="chip role-warning">@T("faultStage:" + fault.Stage)</span> <time>@UiTime.Format(fault.OccurredAt)</time>
+                                            <div class="sv-role-health-note"><span class="mo-vl-capsule role-warning">@T("faultStage:" + fault.Stage)</span> <time>@UiTime.Format(fault.OccurredAt)</time>
                                                 @foreach (var issue in fault.ConfigurationIssues) { <p><code>@issue.DefinitionKey · @issue.LogicalPath</code></p> }
                                             </div>
                                         }
@@ -259,7 +259,7 @@
                             <div class="sv-deploy-calls-sec">
                                 <div class="sv-deploy-calls-head">
                                     <h4>@T("roleCallsHeading")</h4>
-                                    <div class="seg sv-deploy-call-seg">
+                                    <div class="mo-vl-segment sv-deploy-call-seg">
                                         @foreach (var direction in Directions)
                                         {
                                             <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Direction == direction)" data-mo-query-key="direction" value="@direction">@T("directions:" + direction, Related.Count(call => InBucket(call, direction)))</button>

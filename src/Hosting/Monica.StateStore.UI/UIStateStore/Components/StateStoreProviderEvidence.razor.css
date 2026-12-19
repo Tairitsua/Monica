@@ -1,7 +1,7 @@
 .ss-sheet-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .ss-sheet-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ss-sheet-eyebrow { margin: 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.5; }
-.ss-sheet-head h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.ss-sheet-head h2 { font-size: 18px; line-height: 1.5; }
 .ss-sheet-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .ss-sheet-pane { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ss-sheet-pane ::deep .mo-vl-callout {
@@ -18,27 +18,8 @@
 .ss-sheet-pane ::deep .mo-vl-callout-body { margin-top: 2px; color: var(--mo-color-text-muted); line-height: 1.5; }
 .ss-sheet-sec { display: flex; flex-direction: column; gap: 10px; }
 .ss-sheet-sec h3 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
-.ss-sheet-facts { margin: 0; }
-.ss-sheet-facts > div {
-    display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
-    align-items: baseline;
-    gap: 12px;
-    padding: 9px 0;
-    border-bottom: 1px dashed var(--mo-color-divider);
-}
-.ss-sheet-facts dt { color: var(--mo-color-text-muted); font-size: 12.5px; overflow-wrap: anywhere; }
-.ss-sheet-facts dd {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-    min-width: 0;
-    margin: 0;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-}
-.ss-sheet-facts dd ::deep .mo-copy-button { width: 24px; height: 24px; min-height: 0; margin-block: -4px; }
+.mo-vl-fact-row dd { row-gap: 6px; }
+.mo-vl-fact-row dd ::deep .mo-copy-button { width: 24px; height: 24px; min-height: 0; margin-block: -4px; }
 .ss-sheet-siblings { display: flex; flex-wrap: wrap; gap: 8px; }
 .ss-sib-chip {
     display: inline-flex;

@@ -19,7 +19,7 @@
                     @if (!string.IsNullOrEmpty(_find)) { <span class="ss-find-count mo-vl-mono" role="status" aria-label="@L["Evidence:FindCount", _matches]">@_matches</span> }
                 </label>
             }
-            <div class="ss-seg ss-viewer-seg" role="group" aria-label="@L["Workbench:ValueViews"]">
+            <div class="mo-vl-segment ss-viewer-seg" role="group" aria-label="@L["Workbench:ValueViews"]">
                 @foreach (var mode in Modes)
                 {
                     <button type="button" aria-pressed="@(_mode == mode.Mode ? "true" : "false")"
@@ -37,7 +37,7 @@
     @if (_mode == ViewMode.Fields && HasFields)
     {
         <div class="ss-fields-wrap">
-            <table class="ss-table ss-fields-table">
+            <table class="mo-table mo-table--compact ss-fields-table">
                 <thead><tr><th scope="col">@L["Evidence:FieldName"]</th><th scope="col">@L["Evidence:FieldType"]</th><th scope="col">@L["Evidence:Value"]</th></tr></thead>
                 <tbody>
                     @foreach (var field in Fields())

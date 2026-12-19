@@ -24,11 +24,11 @@
                 }
                 else if (Settings?.StorageMode is { } storageMode)
                 {
-                    <span class="chip is-outline sv-store-scope">
+                    <span class="mo-vl-capsule mo-vl-capsule--outline sv-store-scope">
                         <MoIcon Icon="@MoIcons.Database" Size="13px" />@T("scopeChip", T("storageScopeModes:" + storageMode))
                     </span>
                 }
-                <span class="chip is-outline" title="@UiTime.TimeZone.Id">@T("tzChip", UiTime.FormatZoneLabel(CapturedAt))</span>
+                <span class="mo-vl-capsule mo-vl-capsule--outline" title="@UiTime.TimeZone.Id">@T("tzChip", UiTime.FormatZoneLabel(CapturedAt))</span>
             </Meta>
             <Actions>
                 <div class="mh-stamp">
@@ -38,7 +38,7 @@
                 @if (CanPoll)
                 {
                     <button type="button" class="btn btn-outline sv-auto" role="switch" aria-checked="@Bool(Auto)" @onclick="ToggleAuto">
-                        <span class="status-dot role-@(Error is not null ? "warning" : Auto ? "info" : "neutral")" aria-hidden="true"></span>
+                        <span class="mo-vl-status-dot role-@(Error is not null ? "warning" : Auto ? "info" : "neutral")" aria-hidden="true"></span>
                         @(Error is not null ? T("autoFailing") : Auto ? T("autoOn", ServiceDiscoveryPageState.RefreshInterval.TotalSeconds) : T("autoOff"))
                     </button>
                 }
@@ -53,7 +53,7 @@
                 var pill = RailMark(route.View);
                 <a class="sv-wbn-link" href="@Link(route.Path)" aria-current="@(route.View == View ? "page" : null)">
                     <MoIcon Icon="@route.Icon" Size="15px" /><span>@T(route.View + ":Nav")</span>
-                    @if (pill is { } mark) { <span class="sv-wbn-count role-@mark.Role">@mark.Label</span> }
+                    @if (pill is { } mark) { <span class="mo-vl-badge--count role-@mark.Role">@mark.Label</span> }
                 </a>
             }
         </MoWorkbenchNavigation>

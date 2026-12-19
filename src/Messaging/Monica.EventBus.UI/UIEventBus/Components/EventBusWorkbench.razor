@@ -17,14 +17,15 @@
     <div class="eb-page mo-page-shell mo-page-shell--workbench" aria-busy="@(State.IsRefreshing ? "true" : "false")">
         <MoPageMasthead Icon="@SectionIcon(View)" Title="@Title" Crumb="@L["Precision:Eyebrow"]">
             <Meta>
-                <span class="status is-pill mo-vl-role--@tone"><span class="status-dot @(State.AutoRefresh && State.RefreshError is null && capture is not null && !IsEmpty ? "is-live" : null)" aria-hidden="true"></span>
+                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@tone @(State.AutoRefresh && State.RefreshError is null && capture is not null && !IsEmpty ? "mo-vl-status--live" : null)">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>
                     @L[State.RefreshError is not null ? capture is null ? "Precision:FailedStatus" : "Precision:StaleStatus"
                         : capture is null ? "Precision:LoadingStatus" : IsEmpty ? "Precision:EmptyStatus" : State.AutoRefresh ? "Precision:Live" : "Precision:Paused"]
                 </span>
                 <MoCopyButton Value="@Host.ApplicationName" Label="@L["Precision:CopyField", Host.ApplicationName]">
                     <MoIcon Icon="@MoIcons.Server" Size="13px" /><span class="eb-host" title="@Host.ApplicationName">@L["Precision:ScopeChip", Host.ApplicationName]</span>
                 </MoCopyButton>
-                <span class="chip is-outline" title="@UiTime.TimeZone.Id"><span>@L["Precision:TzChip", UiTime.FormatZoneLabel(capture?.CapturedAt ?? DateTimeOffset.UtcNow)]</span></span>
+                <span class="mo-vl-capsule mo-vl-capsule--outline" title="@UiTime.TimeZone.Id"><span>@L["Precision:TzChip", UiTime.FormatZoneLabel(capture?.CapturedAt ?? DateTimeOffset.UtcNow)]</span></span>
             </Meta>
             <Actions>
                 <div class="eb-capture-time">
@@ -37,7 +38,7 @@
                 </div>
                 <button type="button" class="btn btn-outline eb-auto" role="switch" aria-checked="@(State.AutoRefresh ? "true" : "false")"
                         @onclick="() => AutoRefreshChanged(!State.AutoRefresh)">
-                    <span class="status-dot mo-vl-role--@tone" aria-hidden="true"></span>@L[State.RefreshError is not null ? "Precision:AutoFailing" : State.AutoRefresh ? "Precision:AutoOn" : "Precision:AutoOff"]
+                    <span class="mo-vl-status-dot mo-vl-role--@tone" aria-hidden="true"></span>@L[State.RefreshError is not null ? "Precision:AutoFailing" : State.AutoRefresh ? "Precision:AutoOn" : "Precision:AutoOff"]
                 </button>
                 <button type="button" class="btn btn-primary" @onclick="RefreshAsync" disabled="@(State.IsRefreshing || _retired)">
                     <MoIcon Class="i" Icon="@MoIcons.Refresh" Size="15px" />@L["Precision:Refresh"]
@@ -52,7 +53,7 @@
                 var (count, role) = NavigationCount(section);
                 <a href="@Route(section).TrimStart('/')" class="eb-wbn-link" aria-current="@(View == section ? "page" : null)">
                     <MoIcon Icon="@SectionIcon(section)" Size="15px" /><span>@SectionTitle(section)</span>
-                    @if (count is not null) { <span class="eb-wbn-count mo-vl-role--@role">@count</span> }
+                    @if (count is not null) { <span class="mo-vl-badge--count mo-vl-role--@role">@count</span> }
                 </a>
             }
         </MoWorkbenchNavigation>

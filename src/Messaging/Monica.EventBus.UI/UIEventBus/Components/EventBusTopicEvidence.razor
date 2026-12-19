@@ -19,7 +19,7 @@
             <div><dt>@L["SubscriptionDetail:Runtime:RecoveryCount"]</dt><dd class="mono">@status.RecoveryCount</dd></div>
         </dl>
         <p class="eb-note">@L["Inspector:CounterScope"]</p>
-        <dl class="eb-kv">
+        <dl class="mo-vl-facts--sheet eb-kv">
             <EventBusEvidenceField Label="@L["SubscriptionDetail:Runtime:Provider"]" Value="@L.GetProviderKindText(status.Provider)" Code="false" />
             <EventBusEvidenceField Label="@L["SubscriptionDetail:Runtime:LastMessageAt"]" Value="@FormatOptional(status.LastMessageReceivedAt)" />
             <EventBusEvidenceField Label="@L["SubscriptionDetail:Runtime:LastErrorAt"]" Value="@FormatOptional(status.LastErrorAt)" />
