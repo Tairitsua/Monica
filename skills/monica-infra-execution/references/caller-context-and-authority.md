@@ -26,6 +26,17 @@ Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuth
 - `new ApplicationInvocationDestination(appId, "primary")` forces HTTP even to the same logical AppId. Omit the key for the ordinary provider. Required roles still fix the AppId.
 - Check provider, role and [transaction participation](invocation.md#transaction-participation) on rejection. Never fall back locally.
 
+For a fixed contract with `LocalWhenAvailable`, inject `IApplicationModel model` and use the existing deployment map. Limit the override to the operation that needs its owner. This example uses the ordinary provider and leaves all other calls to placement.
+
+```csharp
+var operation = context.Operation;
+ApplicationInvocationDestination? destination =
+    operation.OperationId == "Shop.Query.GetPrice" && !model.IsRoleActive(operation.RoleId)
+        ? new(model.ResolveRoleAppId(operation.RoleId))
+        : null;
+return ValueTask.FromResult(destination);
+```
+
 ## Scope one authority decision
 
 `context.EnterLocalScope` can open an `IDisposable` lease around awaited Local dispatch. Use the provided invocation ID to match this call. Each child resolves its own authority and may inherit a preference, not a bypass. `context.ConfigureRemoteRequest` stamps only the new outbound message, after transaction admission, even when placement selected HTTP. Never mutate or replay an outer request. Background calls may have no `HttpContext`. Verify any routing proof at the receiver before skipping a second decision.

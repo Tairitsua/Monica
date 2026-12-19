@@ -112,6 +112,8 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p test_operation_manifest.py
           python3 scripts/check_operation_manifest.py tests/Test.Monica.Reference.Api/operation-contracts.json examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/bin/Release/net10.0/operation-manifest.json
 
+      - name: Exercise local and cross-process backlog calls
+        run: dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Release --no-build
 
       - name: Run unit tests
         shell: pwsh

@@ -11,6 +11,7 @@
     <Project Path="benchmarks/Benchmark.Monica.Core/Benchmark.Monica.Core.csproj" />
   </Folder>
   <Folder Name="/examples/Monica.ReferenceApplication/">
+    <Project Path="examples/Monica.ReferenceApplication/RoleSplit/RoleSplit.csproj" />
     <Project Path="examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Monica.Reference.Api.csproj" />
     <Project Path="examples/Monica.ReferenceApplication/src/Domains/Ordering/Domains.Ordering/Domains.Ordering.csproj" />
     <Project Path="examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/Roles.Ordering.csproj" />

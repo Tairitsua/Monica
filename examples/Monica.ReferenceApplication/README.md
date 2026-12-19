@@ -66,6 +66,27 @@ For a private environment input, select `Application:EnvironmentFiles` before `A
 
 ## Combined and split placement
 
+### Run the same query across processes
+
+From the repository root, run the [backlog example](RoleSplit/Program.cs) with the .NET 10 SDK.
+
+```bash
+dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Release
+```
+
+The [headless host](RoleSplit/OrderingHost.cs) reuses the reference roles, generated query API and permission checks. Each run supplies its own role map, loopback ports and temporary credentials. It leaves the product launch profiles unchanged.
+
+| Call to `GetOrderBacklogAsync` | Expected result |
+| --- | --- |
+| Combined roles | Two local drafts. |
+| Reporting in a separate process | Three drafts. Only Reporting creates the third. |
+| Reporting stopped | 503 with no local fallback. |
+| Reporting restarted on the same port | Three drafts. The caller keeps its PID. |
+
+The example exits with an error on any mismatch. It also checks the inactive receiver (404), missing or wrong peer credentials (403), and an admitted peer without a business identity (401). The generated client uses the configured Reporting address. The loopback credential is for this demonstration only. Use authenticated service transport and the application's caller policy in a deployment.
+
+### Inspect role activation in the product host
+
 The default topology assigns `ordering` and `ordering.reporting` to `monica-ordering-reference`. To inspect split activation, replace `Deployment:Applications` in appsettings with:
 
 ```json
@@ -85,7 +106,7 @@ Both processes contain the implementations. Placement controls HTTP ingress and 
 
 The [query API](src/Shared/Platform.Protocol/Domains/Ordering/IOrderingQueryApi.cs) declares the backlog query with `ActiveOwner` placement. Its [handler](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderBacklog.cs) enforces `Ordering.ReadBacklog`. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainServiceOrderBacklog.cs) calls this API in either placement. In the reverse direction, [Reporting](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetRecentOrders.cs) calls Ordering through that same API. The [summary handler](src/Domains/Ordering/Roles.Ordering.Reporting/Queries/QueryHandlerGetOrderSummary.cs) publishes a public POST route alongside internal RPC. The [local limit](src/Domains/Ordering/Roles.Ordering/Queries/QueryHandlerGetOrderLimit.cs) has no receiver. The [status resource](src/Domains/Ordering/Roles.Ordering/Resources/ResourceOrderStatus.cs) has only public HTTP.
 
-The [two-host tests](../../tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) configure HTTP routing and caller admission. They check local execution, one remote call after the split, and zero sends when a shared physical transaction prevents crossing the process boundary. The two launch profiles alone do not configure that test topology.
+The [two-host tests](../../tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) use in-process HTTP servers to count calls. They check local execution, one remote call after the split, and zero sends when a shared physical transaction prevents crossing the process boundary. For real HTTP routing and peer admission, use the [backlog example](#run-the-same-query-across-processes).
 
 ```bash
 dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~InternalOperationTests

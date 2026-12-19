@@ -8,9 +8,9 @@ The chart emits a single complete `Deployment:Applications` object for every Pod
 
 A release that adds or removes a known role also changes the placement contract. Update the site's role assignments for that release and qualify the candidate map. A routine image-only upgrade reuses the previous site's values.
 
-The [combined example](../assets/helm-chart/examples/reference-combined.values.yaml) assigns both Ordering roles to one host. The [split example](../assets/helm-chart/examples/reference-split.values.yaml) starts the same image under two AppIds. The reporting host registers the scheduler, owns the backlog job and exposes the reporting HTTP receiver. The ordinary host still executes its included summary operation when the UI calls the generated API locally. An operation with a process-owned resource can declare `OperationPlacement.ActiveOwner` and use the project's configured remote invocation transport.
+**Moving a role can leave a typed call local.** The [combined example](../assets/helm-chart/examples/reference-combined.values.yaml) assigns both Ordering roles to one host. The [split example](../assets/helm-chart/examples/reference-split.values.yaml) starts the same image under two AppIds. Reporting owns its job and HTTP receivers. Ordering still executes its packaged summary operation locally under the default `LocalWhenAvailable` placement.
 
-Verify the actual HTTP receiver and registered job on each process. The reference application's repository is an in-memory dictionary per process. A product relying on shared domain data supplies its shared store. Check the invocation and transaction contract when moving an operation that must execute remotely.
+For a process-owned resource, follow [invocation placement and the two-process example](../../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority). Verify the actual receiver and registered job on each process. Each reference process has its own dictionary. Supply shared storage for data that must agree across processes.
 
 ## Move an exclusive connection
 

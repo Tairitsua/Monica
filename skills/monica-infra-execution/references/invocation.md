@@ -12,7 +12,9 @@ RPC serializes arguments by name, including defaults and nulls. `GetAsync(7, new
 
 ## Application hosts, placement, and authority
 
-Declare [compiled ownership and deployment](../../monica-infra-hosting/references/application-model.md). For a host with placement configured in JSON and an application-owned HTTP provider, register the caller as follows.
+Splitting [role ownership](../../monica-infra-hosting/references/application-model.md) can leave a packaged implementation local. For a typed method that needs the owner's process-local resource, put `[Operation(Placement = OperationPlacement.ActiveOwner)]` on the contract method. Keep internal RPC enabled. For a fixed contract, a [scoped authority](caller-context-and-authority.md#route-through-a-product-authority) can select the owner for that operation.
+
+Register the caller's named HTTP provider and map the destination AppId to a trusted address.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -27,6 +29,8 @@ The application model registers generated scoped clients and private execution b
 1. Each call, including nested calls, consults [authority](caller-context-and-authority.md).
 2. Without a remote decision, `LocalWhenAvailable` prefers a packaged implementation. `ActiveOwner` also requires active ownership. A quarantined local target rejects new calls with 503.
 3. Otherwise a remote-capable call uses the internal receiver at the selected destination. `[LocalOnly]` requires an eligible local implementation. A failed remote attempt never falls back locally.
+
+From a Monica checkout, run `dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Release`. The same typed backlog query sees two drafts locally and three on the separate reporting process. Stopping Reporting returns 503. Restarting it restores three drafts without restarting the caller. The example uses loopback and temporary credentials.
 
 ## Transaction participation
 
