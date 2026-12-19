@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Ordering.Domain/Ordering.Domain.csproj" />
+  <Project Path="Ordering.Role/Ordering.Role.csproj" />
+  <Project Path="MonicaStarter.Api/MonicaStarter.Api.csproj" />
+</Solution>

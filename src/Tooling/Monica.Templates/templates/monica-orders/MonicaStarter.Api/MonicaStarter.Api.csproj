@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Ordering.Role/Ordering.Role.csproj" />
+    <PackageReference Include="Monica.WebApi" Version="$(MonicaVersion)" />
+  </ItemGroup>
+</Project>

@@ -26,7 +26,21 @@ Open `/job-scheduler/executions`. Refresh and match two **Minimal heartbeat** en
 
 [Job template](skills/monica-application-building-blocks/references/templates/job.md) · [Scheduler Skill](skills/monica-infra-jobs/references/scheduler.md) · [Standalone example](examples/JobSchedulerMinimal/Program.cs)
 
-### Run the order application
+### Build a small HTTP API
+
+With .NET 10, install the [templates](src/Tooling/Monica.Templates) from this checkout and create an order API.
+
+```bash
+dotnet new install ./src/Tooling/Monica.Templates/templates/monica-orders
+cd ..
+dotnet new monica-orders --name Acme.Orders
+cd Acme.Orders
+dotnet run --project Acme.Orders.Api
+```
+
+Use the generated README to try `POST /orders` and `GET /orders/{id}`. Three projects separate domain state, HTTP actions and hosting. Orders live in memory. The role owns its DTOs until another caller needs a shared contract.
+
+### Explore the full reference application
 
 From the root of this repository with the .NET 10 SDK, run the [order example](examples/Monica.ReferenceApplication).
 

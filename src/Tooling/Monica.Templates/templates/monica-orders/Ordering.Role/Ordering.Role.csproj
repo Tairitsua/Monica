@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Ordering.Domain/Ordering.Domain.csproj" />
+    <PackageReference Include="Monica.Application" Version="$(MonicaVersion)" />
+  </ItemGroup>
+</Project>

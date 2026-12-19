@@ -2,16 +2,26 @@
 
 Official `dotnet new` templates for the shortest path from an empty directory to a running Monica application.
 
-## Install from a package
+## Create an order API
 
 ```bash
 dotnet new install Monica.Templates@1.0.0-rc.16
-dotnet new monica-api --name Acme.Orders
+dotnet new monica-orders --name Acme.Orders
 cd Acme.Orders
+dotnet run --project Acme.Orders.Api
+```
+
+Follow the generated README to create and read an order. This .NET 10 example keeps the in-memory store in the domain, the HTTP actions and DTOs in one role, and composition in the host. Restarting clears orders.
+
+## Start with an observable host
+
+```bash
+dotnet new monica-api --name Acme.Service
+cd Acme.Service
 dotnet run
 ```
 
-Open the URL printed by ASP.NET Core, then visit:
+Open the URL printed by ASP.NET Core and visit the built-in endpoints.
 
 - `/` for the starter discovery document
 - `/health` for readiness and `/alive` for process liveness
@@ -44,7 +54,9 @@ dotnet new install src/Tooling/Monica.Templates/bin/Release/Monica.Templates.*.n
 
 ## Package maturity
 
-The starter intentionally references only Stable-tier packages:
+The orders template uses Stable-tier `Monica.ApplicationModel`, `Monica.Application`, `Monica.WebApi` and the private build dependency `Monica.Generators`.
+
+The observable host also uses Stable-tier packages.
 
 - `Monica.Core` for host-bound composition and module lifecycle
 - `Monica.HealthCheck` for native readiness, liveness, and sanitized host health snapshots

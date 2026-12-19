@@ -26,7 +26,21 @@ Monica 是面向编码 Agent 的开源 .NET 应用框架。你提出需求，Age
 
 [定时任务模板](skills/monica-application-building-blocks/references/templates/job.md) · [调度器 Skill](skills/monica-infra-jobs/references/scheduler.md) · [独立运行示例](examples/JobSchedulerMinimal/Program.cs)
 
-### 运行订单参考应用
+### 创建一个小型 HTTP API
+
+使用 .NET 10，在本仓库根目录安装[模板](src/Tooling/Monica.Templates)并创建订单 API。
+
+```bash
+dotnet new install ./src/Tooling/Monica.Templates/templates/monica-orders
+cd ..
+dotnet new monica-orders --name Acme.Orders
+cd Acme.Orders
+dotnet run --project Acme.Orders.Api
+```
+
+按生成的 README 试用 `POST /orders` 和 `GET /orders/{id}`。三个项目分别负责领域状态、HTTP 操作和宿主装配。订单保存在内存中。DTO 先放在角色项目内，有其他调用方需要时再提取共享契约。
+
+### 运行完整参考应用
 
 准备好 .NET 10 SDK，在本仓库根目录启动[订单应用](examples/Monica.ReferenceApplication)。
 

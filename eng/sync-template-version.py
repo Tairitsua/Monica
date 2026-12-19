@@ -15,9 +15,11 @@ from typing import Any, NoReturn
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY_BUILD_PROPS = ROOT / "Directory.Build.props"
 TEMPLATE_ROOT = ROOT / "src" / "Tooling" / "Monica.Templates"
-TEMPLATE_PROJECT = TEMPLATE_ROOT / "templates" / "monica-api" / "MonicaStarter.csproj"
+TEMPLATE_PROJECTS = (
+    TEMPLATE_ROOT / "templates" / "monica-api" / "MonicaStarter.csproj",
+    TEMPLATE_ROOT / "templates" / "monica-orders" / "Directory.Build.props",
+)
 TEMPLATE_README = TEMPLATE_ROOT / "README.md"
-TEMPLATE_CONFIGURATION = TEMPLATE_PROJECT.parent / ".template.config" / "template.json"
 VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
 PROJECT_VERSION_PATTERN = re.compile(r"(<MonicaVersion>)([^<]+)(</MonicaVersion>)")
 TEMPLATE_INSTALL_VERSION_PATTERN = re.compile(
@@ -49,11 +51,11 @@ def read_directory_version() -> str:
     return validate_version(versions[0], str(DIRECTORY_BUILD_PROPS.relative_to(ROOT)))
 
 
-def read_project_version(contents: str) -> str:
+def read_project_version(project: Path, contents: str) -> str:
     matches = list(PROJECT_VERSION_PATTERN.finditer(contents))
     if len(matches) != 1:
-        fail(f"{TEMPLATE_PROJECT.relative_to(ROOT)} must contain exactly one MonicaVersion element")
-    return validate_version(matches[0].group(2), str(TEMPLATE_PROJECT.relative_to(ROOT)))
+        fail(f"{project.relative_to(ROOT)} must contain exactly one MonicaVersion element")
+    return validate_version(matches[0].group(2), str(project.relative_to(ROOT)))
 
 
 def read_template_readme_version(contents: str) -> str:
@@ -66,9 +68,9 @@ def read_template_readme_version(contents: str) -> str:
     return validate_version(matches[0].group(2), str(TEMPLATE_README.relative_to(ROOT)))
 
 
-def read_template_configuration() -> tuple[dict[str, Any], str, str]:
+def read_template_configuration(path: Path) -> tuple[dict[str, Any], str, str]:
     configuration: dict[str, Any] = json.loads(
-        TEMPLATE_CONFIGURATION.read_text(encoding="utf-8")
+        path.read_text(encoding="utf-8")
     )
     try:
         framework_version = configuration["symbols"]["frameworkVersion"]
@@ -76,7 +78,7 @@ def read_template_configuration() -> tuple[dict[str, Any], str, str]:
         replaces = framework_version["replaces"]
     except (KeyError, TypeError):
         fail(
-            f"{TEMPLATE_CONFIGURATION.relative_to(ROOT)} must define "
+            f"{path.relative_to(ROOT)} must define "
             "symbols.frameworkVersion.defaultValue and replaces"
         )
 
@@ -91,20 +93,19 @@ def read_template_configuration() -> tuple[dict[str, Any], str, str]:
 
 
 def check_versions(expected_version: str, expected_source: str) -> None:
-    project_contents = TEMPLATE_PROJECT.read_text(encoding="utf-8")
-    project_version = read_project_version(project_contents)
-    readme_version = read_template_readme_version(
-        TEMPLATE_README.read_text(encoding="utf-8")
-    )
-    _, default_value, replaces = read_template_configuration()
-
     actual_versions = {
         "Directory.Build.props Version": read_directory_version(),
-        "MonicaStarter.csproj MonicaVersion": project_version,
-        "Monica.Templates README install version": readme_version,
-        "template.json frameworkVersion.defaultValue": default_value,
-        "template.json frameworkVersion.replaces": replaces,
+        "Monica.Templates README install version": read_template_readme_version(
+            TEMPLATE_README.read_text(encoding="utf-8")
+        ),
     }
+    for project in TEMPLATE_PROJECTS:
+        config = project.parent / ".template.config" / "template.json"
+        _, default_value, replaces = read_template_configuration(config)
+        actual_versions[str(project.relative_to(ROOT))] = read_project_version(project, project.read_text(encoding="utf-8"))
+        actual_versions[f"{config.relative_to(ROOT)} defaultValue"] = default_value
+        actual_versions[f"{config.relative_to(ROOT)} replaces"] = replaces
+
     mismatches = [
         f"{location} is {actual}, expected {expected_version}"
         for location, actual in actual_versions.items()
@@ -117,40 +118,28 @@ def check_versions(expected_version: str, expected_source: str) -> None:
 
 
 def synchronize_version(version: str) -> None:
-    project_contents = TEMPLATE_PROJECT.read_text(encoding="utf-8")
-    read_project_version(project_contents)
-    configuration, _, _ = read_template_configuration()
-    readme_contents = TEMPLATE_README.read_text(encoding="utf-8")
-    read_template_readme_version(readme_contents)
-
-    updated_project = PROJECT_VERSION_PATTERN.sub(
-        lambda match: f"{match.group(1)}{version}{match.group(3)}",
-        project_contents,
-        count=1,
+    updates: dict[Path, str] = {}
+    readme = TEMPLATE_README.read_text(encoding="utf-8")
+    read_template_readme_version(readme)
+    updates[TEMPLATE_README] = TEMPLATE_INSTALL_VERSION_PATTERN.sub(
+        lambda match: f"{match.group(1)}{version}", readme
     )
-    framework_version = configuration["symbols"]["frameworkVersion"]
-    framework_version["defaultValue"] = version
-    framework_version["replaces"] = version
-    updated_configuration = json.dumps(configuration, ensure_ascii=False, indent=2) + "\n"
-    updated_readme = TEMPLATE_INSTALL_VERSION_PATTERN.sub(
-        lambda match: f"{match.group(1)}{version}",
-        readme_contents,
-        count=1,
-    )
+    for project in TEMPLATE_PROJECTS:
+        contents = project.read_text(encoding="utf-8")
+        read_project_version(project, contents)
+        updates[project] = PROJECT_VERSION_PATTERN.sub(
+            lambda match: f"{match.group(1)}{version}{match.group(3)}", contents
+        )
+        config = project.parent / ".template.config" / "template.json"
+        configuration, _, _ = read_template_configuration(config)
+        configuration["symbols"]["frameworkVersion"].update(defaultValue=version, replaces=version)
+        updates[config] = json.dumps(configuration, ensure_ascii=False, indent=2) + "\n"
 
     changed_files: list[str] = []
-    if updated_project != project_contents:
-        TEMPLATE_PROJECT.write_text(updated_project, encoding="utf-8")
-        changed_files.append(str(TEMPLATE_PROJECT.relative_to(ROOT)))
-
-    current_configuration = TEMPLATE_CONFIGURATION.read_text(encoding="utf-8")
-    if updated_configuration != current_configuration:
-        TEMPLATE_CONFIGURATION.write_text(updated_configuration, encoding="utf-8")
-        changed_files.append(str(TEMPLATE_CONFIGURATION.relative_to(ROOT)))
-
-    if updated_readme != readme_contents:
-        TEMPLATE_README.write_text(updated_readme, encoding="utf-8")
-        changed_files.append(str(TEMPLATE_README.relative_to(ROOT)))
+    for path, updated in updates.items():
+        if path.read_text(encoding="utf-8") != updated:
+            path.write_text(updated, encoding="utf-8")
+            changed_files.append(str(path.relative_to(ROOT)))
 
     changed_summary = ", ".join(changed_files) if changed_files else "no file changes required"
     print(f"synchronized Monica template version to {version}: {changed_summary}")

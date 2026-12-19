@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/dotnetcli.host",
+  "symbolInfo": {
+    "frameworkVersion": {
+      "longName": "framework-version"
+    },
+    "skipRestore": {
+      "longName": "no-restore",
+      "shortName": ""
+    }
+  },
+  "usageExamples": [
+    "--name Acme.Orders",
+    "--name Acme.Orders --framework-version 1.0.0"
+  ]
+}

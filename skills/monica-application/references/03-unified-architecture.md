@@ -2,6 +2,18 @@
 
 Use one development model for combined and split deployments. The [everyday boundaries](../SKILL.md) separate ownership, activation, delivery and commit. Start with one artifact. Add a role for a distinct responsibility, integration or scaling need. Add another executable for concrete dependency or runtime constraints such as a licensed native library or GPU runtime.
 
+## Start with one HTTP role
+
+With .NET 10 and the matching `Monica.Templates` package installed, run `dotnet new monica-orders --name Acme.Orders`, then `dotnet run --project Acme.Orders/Acme.Orders.Api`. Follow its README to create an order and query it by ID.
+
+| Project | First responsibility |
+| --- | --- |
+| Domain | Declare `[assembly: ApplicationDomain("Ordering")]` and own the order store. |
+| Role | Declare `[assembly: ApplicationRole("ordering", "Ordering")]`. Keep [HTTP-only actions](../../monica-application-building-blocks/references/templates/operation.md#http-only-actions) and DTOs together. |
+| Host | Declare `[assembly: ApplicationHost]`, configure AppId and role placement, register the singleton store with DI and call `AddApplicationEndpoints()`, `UseMonica()` and `MapMonica()`. |
+
+Reference `Monica.Generators` privately in all three projects. Add a protocol project for typed callers or shared messages. Add `ApplicationRegistration` when a domain or role needs to control registration or activation. An in-memory demo loses data on restart.
+
 ## Physical ownership
 
 ```text
@@ -58,7 +70,7 @@ Keep a private conversion beside its operation. Shared business conversions belo
 
 Keep kind folders flat. Trace workflows spanning roles through requirements, generated dependencies and tests. Give each action one physical owner.
 
-Small and medium products use one `Platform.Protocol`. Very large products may move a domain's contracts into `{Domain}.Contracts` at the same layer. Keep one authoritative contract assembly per domain. Consumers and catalog projects reference it directly. Keep contract dependencies acyclic, shared IDs in one lower-level owner and the assembly-level domain declaration in the domain core.
+Products that share contracts normally use one `Platform.Protocol`. Very large products may move a domain's contracts into `{Domain}.Contracts` at the same layer. Keep one authoritative contract assembly per domain. Consumers and catalog projects reference it directly. Keep contract dependencies acyclic, shared IDs in one lower-level owner and the assembly-level domain declaration in the domain core.
 
 ## Ownership, artifact composition and compiled metadata
 

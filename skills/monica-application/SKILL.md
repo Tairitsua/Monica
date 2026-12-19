@@ -5,6 +5,12 @@ description: Apply Monica's Domain, Role and Host boundaries and the repository'
 
 # Monica application
 
+## Choose the smallest starting point
+
+- Adding one capability to an existing host? Go directly to its infrastructure skill. For a recurring job use `$monica-infra-jobs` → `references/scheduler.md#add-one-job-to-an-existing-web-host`. Keep the host's routes and composition.
+- Starting an HTTP API? Use [the three-project example](references/03-unified-architecture.md#start-with-one-http-role) and stop there until you need a shared contract or a second role.
+- Extending a product? Follow its project specification and select the relevant building block below.
+
 ## L1 — Everyday boundaries
 
 Use the repository's `<project>-application-spec` when present. Otherwise check existing owners and shared defaults. Pick [one template](../monica-application-building-blocks/SKILL.md) or follow a task link below.
@@ -15,7 +21,7 @@ Use the repository's `<project>-application-spec` when present. Otherwise check 
 | **Role** — Who implements the behavior? | `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns handlers, resource methods and autonomous integrations. Start with flat `Commands/` and `Queries/`. |
 | **Host** — What code ships? | `src/AppHost/{Product}.Host/Composition/` selects implementations, modules, providers, middleware and endpoints. Configuration cannot add missing code. |
 | **AppId** — Which roles are active here? | Placement selects role-owned receivers and autonomous work. Replicas share an AppId. |
-| **Operation** — What can callers invoke? | `Platform.Protocol` owns [typed APIs](../monica-application-building-blocks/references/templates/application-contract.md), DTOs, events and IDs. [Commands](../monica-application-building-blocks/references/templates/operation.md#approve-an-order) and [queries](../monica-application-building-blocks/references/templates/operation.md#read-an-order-summary) own routes and policy. |
+| **Operation** — What can callers invoke? | The role owns HTTP-only DTOs. `Platform.Protocol` owns [typed APIs](../monica-application-building-blocks/references/templates/application-contract.md), shared DTOs, events and IDs. [Commands](../monica-application-building-blocks/references/templates/operation.md#approve-an-order) and [queries](../monica-application-building-blocks/references/templates/operation.md#read-an-order-summary) own routes and policy. |
 | **Invocation** — Where does a call run? | Inject the domain API even within one role. Check [placement and authority](../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority) before assuming HTTP or local execution. |
 | **UnitOfWork** — What commits together? | For [joint success](../monica-application-building-blocks/references/scenarios/composition-by-semantics.md#what-must-commit-together) choose one transaction owner. A failed result alone permits commit. |
 

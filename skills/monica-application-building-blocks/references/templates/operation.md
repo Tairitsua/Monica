@@ -67,7 +67,7 @@ internal sealed class QueryHandlerGetOrderSummary(IRepositoryOrder repository) :
 
 ## HTTP-only actions
 
-For a standalone HTTP-only action, use a non-generic handler with one public method and a complete `[PublicHttp]` route. See the [approval command](../scenarios/connected-use-case.md#approve-an-order). Keep helpers private.
+For a standalone HTTP-only action, use a non-generic handler with one public method and a complete `[PublicHttp]` route. See the [approval command](../scenarios/connected-use-case.md#approve-an-order). Keep the request and response beside the handler. Move DTOs into a shared protocol when a typed API needs them. Keep helpers private.
 
 Use `Resources/ResourceOrder.cs` deriving from `ResourceService` for simple HTTP maintenance of one resource. Mark each public method with exactly one intent attribute (`[QueryOperation]` or `[CommandOperation]`) and its complete `[PublicHttp]` route. Promote a method to its own handler when a typed caller needs it. Preserve the operation ID explicitly on the API if the published identity must stay fixed.
 
