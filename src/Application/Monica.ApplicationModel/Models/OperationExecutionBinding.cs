@@ -50,6 +50,7 @@ public sealed class OperationExecutionBinding<TTarget, TInput, TResult>(
             var input = read(arguments);
             var target = services.GetRequiredKeyedService<TTarget>(OperationKey<TTarget>.Value);
             var features = new ExecutionFeatureCollection { InvocationId = invocationId };
+            if (transport is not null) features.Set(transport);
             if (inputIndices.Length == 1 && arguments[inputIndices[0]] is { } value)
                 features.Set(new OperationInput(value));
             else if (inputIndices.Length > 1)

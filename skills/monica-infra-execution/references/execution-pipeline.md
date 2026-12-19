@@ -13,6 +13,17 @@ The default order is `ExecutionBehaviorOrder.Application` and the default lifeti
 
 Generated operations exclude the trailing cancellation token from `TInput`. Zero arguments use `ValueTuple`, one uses its declared type, and several use a C# tuple in declaration order. For `ReadAsync(Guid id, Filter query, CancellationToken ct)` returning `Task<Result<Row>>`, register a closed `IExecutionBehavior<(Guid Id, Filter Query), Result<Row>>` and filter by `OperationKey` when other operations share the signature. The `OperationInput` feature supplies the business object for validation. A stream leaves the pipeline at iterator creation and cannot use automatic transactions.
 
+For behavior specific to a public endpoint, check the operation key and the binding of this invocation. A local call has no transport feature, even when its caller has an active HTTP request. Internal RPC supplies the operation's `InternalRpcBinding`. Use the binding's `ParameterSources` to identify a JSON body before reading `OperationInput`.
+
+```csharp
+if (context.Descriptor.OperationKey == operationId &&
+    context.Features.TryGet<OperationHttpBinding>(out var binding) &&
+    binding == model.GetOperation(operationId).PublicHttpBinding)
+{
+    // Apply the public endpoint policy for this operation.
+}
+```
+
 ## Diagnose a missing behavior
 
 1. Confirm the operation reaches its execution point. For a missing HTTP route, start with [endpoint admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission).

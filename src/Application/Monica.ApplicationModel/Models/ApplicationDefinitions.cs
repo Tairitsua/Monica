@@ -69,6 +69,10 @@ public interface IOperationExecutionBinding
     /// <summary>Registers the target under its private activation key.</summary>
     void Register(IServiceCollection services);
     /// <summary>Runs the pipeline inside the supplied operation scope with positional arguments excluding cancellation.</summary>
+    /// <remarks>
+    /// The receiving HTTP endpoint supplies its actual public or RPC binding as an execution feature.
+    /// Local invocations omit the feature, including calls nested inside an HTTP request.
+    /// </remarks>
     Task<object?> ExecuteAsync(IServiceProvider services, object?[] arguments, CancellationToken cancellationToken,
         Guid? invocationId = null, OperationHttpBinding? transport = null);
 }
