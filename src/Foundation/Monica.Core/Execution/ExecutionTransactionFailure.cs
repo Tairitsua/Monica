@@ -7,7 +7,7 @@ namespace Monica.Core.Execution;
 /// <summary>Describes the first failure that made a local transaction unable to commit.</summary>
 /// <remarks>
 /// The transaction owner captures this immutable snapshot once and retains it until its scope is disposed.
-/// It contains no request, result payload, SQL, or parameters. Exception messages can contain sensitive details;
+/// It contains no request, result payload, SQL, or parameters. Exception and result messages can contain sensitive details;
 /// expose them only through the host's diagnostic visibility policy.
 /// </remarks>
 public sealed record ExecutionTransactionFailure(string Source, string Reason)

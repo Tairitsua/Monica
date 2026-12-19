@@ -53,9 +53,8 @@ internal class ExceptionHandlerService(
         }
         result ??= exception switch
         {
-            BusinessException business => Result.Failure(business.Message),
-            DisplayMessageException display => Result.Failure(display.DisplayMessage, display.ResultStatus)
-                .WithDetail(display.TechnicalDetail),
+            BusinessException business => Result.Failure(business.DisplayMessage, business.ResultStatus)
+                .WithDetail(detail: business.TechnicalDetail),
             _ => Result.Failure("", ResultStatus.InternalError)
         };
         // All mappers pass through the same reserved-metadata policy. Outer context cannot replace an error.

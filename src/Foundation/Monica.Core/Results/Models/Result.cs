@@ -97,7 +97,7 @@ public class Result : IRemoteResultEnvelope<Result>
         ? $"{Message}({Status})\n{DiagnosticFormatter.Format(Metadata)}"
         : $"{Message}({Status})";
 
-    private static void ValidateFailureStatus(ResultStatus status)
+    internal static void ValidateFailureStatus(ResultStatus status)
     {
         if (status is ResultStatus.Unknown or ResultStatus.Ok or ResultStatus.Created || !Enum.IsDefined(status))
             throw new ArgumentOutOfRangeException(nameof(status), status, "A defined failure status is required.");

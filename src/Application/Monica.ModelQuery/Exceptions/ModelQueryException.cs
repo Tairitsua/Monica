@@ -5,7 +5,7 @@ namespace Monica.ModelQuery.Exceptions;
 /// <summary>
 /// Base exception for ModelQuery execution failures.
 /// </summary>
-public class ModelQueryException : DisplayMessageException
+public class ModelQueryException : BusinessException
 {
     /// <summary>
     /// Creates a new ModelQuery exception.
@@ -13,7 +13,7 @@ public class ModelQueryException : DisplayMessageException
     /// <param name="displayMessage">User-facing message displayed to clients.</param>
     /// <param name="technicalDetail">Optional technical detail for diagnostics.</param>
     public ModelQueryException(string displayMessage, string? technicalDetail = null)
-        : base(displayMessage, technicalDetail)
+        : base(displayMessage, technicalDetail: technicalDetail)
     {
     }
 }

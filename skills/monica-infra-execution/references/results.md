@@ -80,4 +80,4 @@ Return the envelope directly from [application operations](../../monica-infra-we
 
 For [remote calls](invocation.md), only a matching HTTP status and envelope preserve the application failure. A timeout does not tell you whether a command committed. Inspect [exception evidence](exception-diagnostics.md) before deciding whether another attempt is safe.
 
-A returned failure does not request rollback. When a child fails, decide whether to [abort the owning transaction](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) before forwarding the failure.
+A returned failure does not request rollback. For rollback with a public reason, let a `BusinessException` escape the owner. If callers must never commit after catching the exception, [abort the owning transaction](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).

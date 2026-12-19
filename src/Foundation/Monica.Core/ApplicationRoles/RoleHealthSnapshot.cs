@@ -86,13 +86,10 @@ public interface IRoleProbeStateSink
 
 /// <summary>A local execution was rejected before handler activation because its role is quarantined.</summary>
 public sealed class RoleUnavailableException(string roleId)
-    : DisplayMessageException(MessageForRole(roleId))
+    : BusinessException(MessageForRole(roleId), ResultStatus.ServiceUnavailable)
 {
     /// <summary>Builds the same safe admission refusal for direct, HTTP and typed invocation callers.</summary>
     public static string MessageForRole(string roleId) => $"Role '{roleId}' is unavailable on this instance.";
-
-    /// <inheritdoc />
-    public override ResultStatus ResultStatus => ResultStatus.ServiceUnavailable;
 
     /// <summary>Gets the local role that refused admission.</summary>
     public string RoleId { get; } = roleId;

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Monica.Core.ExceptionHandling.Abstractions;
+using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.ExceptionHandling.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
@@ -85,6 +86,29 @@ public sealed class ModuleExceptionHandlingIntegrationTests
         result.Should().NotBeNull();
         result!.Status.Should().Be(expectedStatus);
         result.Message.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BusinessRejection_ExposesOnlyApprovedTextUnlessDiagnosticsAreEnabled(bool debug)
+    {
+        await using var app = await StartApplicationAsync(static () => { }, includeExceptionDetails: debug);
+        var token = TestContext.Current.CancellationToken;
+        using var response = await app.GetTestClient().GetAsync("/reject", token);
+        var raw = await response.Content.ReadAsStringAsync(token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var document = JsonDocument.Parse(raw);
+        document.RootElement.GetProperty("message").GetString().Should().Be("No stock.");
+        raw.Contains("internal {stock}", StringComparison.Ordinal).Should().Be(debug);
+    }
+
+    [Fact]
+    public void BusinessRejection_DefaultsToBadRequestAndRequiresFailureStatus()
+    {
+        Assert.Equal(ResultStatus.BadRequest, new BusinessException("Invalid.").ResultStatus);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BusinessException("Invalid.", ResultStatus.Ok));
     }
 
     [Fact]
@@ -239,6 +263,9 @@ public sealed class ModuleExceptionHandlingIntegrationTests
         application.MapGet(
             "/empty-rejection/{statusCode:int}",
             (int statusCode) => Microsoft.AspNetCore.Http.Results.StatusCode(statusCode)).WithMonicaEndpoint();
+        application.MapGet("/reject", (HttpContext _) =>
+                throw new BusinessException("No stock.", ResultStatus.Conflict, "internal {stock}"))
+            .WithMonicaEndpoint();
         application.MapGet("/throw", (HttpContext _) => throw new InvalidOperationException("secret-token failure"))
             .WithMonicaEndpoint();
         application.MapGet("/throw-readable", (HttpContext _) => throw new InvalidOperationException(READABLE_DIAGNOSTIC_MESSAGE))

@@ -28,7 +28,7 @@ To approve an order and deduct credit atomically, let the approval command call 
 
 1. Check [delivery](../../../monica-infra-execution/references/invocation.md#application-hosts-placement-and-authority). If credit must run remotely, change placement or agree on separate outcomes and recovery before splitting commits.
 2. Check [transaction participation](../../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls). Even local execution cannot share a physical commit across separate connections.
-3. Reject invalid changes before writing. If a rejection or a caught call failure must undo earlier writes, [abort the transaction](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort). Retry at the owner. Verify committed rows with `$monica-application-unit-testing` → `references/templates.md#shared-local-calls`.
+3. Reject invalid changes before writing. To undo earlier writes, let a `BusinessException` escape the owner. If a caller may catch it and still try to commit, [abort the transaction](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort). Retry at the owner. Verify committed rows with `$monica-application-unit-testing` → `references/templates.md#shared-local-calls`.
 
 For a separate same-domain reaction before commit, use `IDomainEventQueue`. Keep external effects outside the transaction.
 

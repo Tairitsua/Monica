@@ -1,11 +1,14 @@
 # Exception response diagnostics
 
-`AddExceptionHandling()` requires a Web host and converts unhandled exceptions into Monica result envelopes. Technical detail disclosure is governed by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (defaults to `false` in all environments):
+Use `BusinessException` from `Monica.Core.ExceptionHandling.Exceptions` to reject an operation with a caller-safe message. The status defaults to `BadRequest`. For a known conflict, let the exception escape the [transaction owner](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
 
 ```csharp
-monica.AddExceptionHandling();
-monica.ConfigureApplication(options => options.DebugMode = true);
+throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);
 ```
+
+The default handler maps `DisplayMessage` and `ResultStatus` to the failure envelope. Keep technical context in the optional `technicalDetail` argument. The exception's own `Message` includes that context for logs. Only forward downstream text explicitly approved for callers. EventBus [processing retries](../../monica-infra-messaging/references/event-bus.md#processing-retries-and-dead-letters) still apply.
+
+`AddExceptionHandling()` registers the exception service and configured mappers on both Generic Host and Web hosts. Only a Web host installs HTTP exception handling middleware. The [debug policy](../../monica-infra-hosting/references/debug-mode.md) defaults to `false` in all environments.
 
 ## Validation rejections
 
@@ -13,7 +16,6 @@ monica.ConfigureApplication(options => options.DebugMode = true);
 
 ## Diagnostic document format and identity
 
-- `BusinessException` maps to `Result.Failure(business.Message)` on HTTP endpoints; it does **not** alter the EventBus processing retry budget. See `$monica-infra-messaging` → `references/event-bus.md#processing-retries-and-dead-letters`.
 - When `DebugMode = true`, responses include `metadata.diagnostics` (`ExceptionDiagnosticDocument`, `schemaVersion: 1`) cataloging exceptions once by object identity (`exceptionId`, `type`, `message`, `stackTrace`, `innerExceptionIds`). Call-chain nodes reference the same IDs (see [tracing](../../monica-infra-observability/references/tracing.md)):
 
 ```json

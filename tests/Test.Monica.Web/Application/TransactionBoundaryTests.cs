@@ -50,6 +50,26 @@ public sealed class TransactionBoundaryTests
     }
 
     [Fact]
+    public async Task Shared_WhenOwnerRejectsAfterFlush_ShouldReturnConflictAndRollbackBothWritesAndOutbox()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+        await using var caller = app.CreateScope(token);
+        caller.Resolve<TransactionLedger>().RejectAfterChild = true;
+
+        var result = await caller.Resolve<IOrderingCommandApi>().CoordinateAsync(new(), token);
+
+        Assert.Equal(ResultStatus.Conflict, result.Status);
+        Assert.Equal("Order rejected.", result.Message);
+        Assert.DoesNotContain("internal {order}", System.Text.Json.JsonSerializer.Serialize(result));
+        await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
+        {
+            Assert.Empty(await db.Entries.ToListAsync(ct));
+            Assert.Empty(await db.Set<OutboxMessage>().ToListAsync(ct));
+        }, token);
+    }
+
+    [Fact]
     public async Task Shared_WhenNestedConnectionIsIndependent_ShouldRejectBeforeChildAndRollbackParent()
     {
         var token = TestContext.Current.CancellationToken;

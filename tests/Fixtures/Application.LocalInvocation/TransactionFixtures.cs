@@ -8,6 +8,7 @@ using Monica.Application.Abstractions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Services;
 using Monica.Core.Execution;
+using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
@@ -94,12 +95,13 @@ public sealed class TransactionLedger
     public string? ChildUser { get; set; }
     public bool ParentRestored { get; set; }
     public bool OriginalRejected { get; set; }
+    public bool RejectAfterChild { get; set; }
     public bool FailEvent { get; set; }
     public CancellationTokenSource? ChildCancellation { get; set; }
 }
 
 public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
-    IOrderingCommandApi commands, IOrderingQueryApi queries) : CommandHandler<IOrderingCommandApi>
+    IOrderingCommandApi commands, IOrderingQueryApi queries, IDistributedEventBus bus) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
     [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Coordinate")]
@@ -114,6 +116,12 @@ public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, Trans
         {
             try { await commands.TransactionChildAsync(new(), cancellationToken); }
             catch (NotSupportedException) { ledger.OriginalRejected = true; }
+        }
+        if (ledger.RejectAfterChild)
+        {
+            await bus.PublishAsync(new TransactionCompleted(), cancellationToken: cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            throw new BusinessException("Order rejected.", ResultStatus.Conflict, "internal {order} details");
         }
         if (request.FailParent) throw new InvalidOperationException("Parent failed after its child.");
         // A returned child failure leaves its writes eligible for commit in either transaction mode.

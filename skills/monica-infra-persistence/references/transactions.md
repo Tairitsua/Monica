@@ -27,22 +27,24 @@ internal sealed class CommandHandlerCreateOrder(IRepository<Order> orders) : Com
 
 ## Business outcomes and explicit abort
 
-Business failure and transaction rollback are strictly separate decisions across commands, queries, and nested calls:
-- **Returned failures commit:** returning a failed `Result` / `Result<T>`, custom envelope, or HTTP error status is normal completion and **commits** staged/flushed writes.
-- **Escaping exceptions roll back:** an exception escaping the outermost owning operation triggers automatic rollback and rethrows unchanged.
-- **Caught exceptions** do not automatically mark a Shared transaction for rollback. After a [pre-send HTTP rejection](../../monica-infra-execution/references/invocation.md#transaction-participation), decide whether to abort the parent.
-- **Explicit abort:** call `IUnitOfWorkManager.Current.Abort(...)` or `IExecutionTransaction.Abort(...)` when a business failure must invalidate the operation. `Abort(...)` records the first cause and immediately throws `TransactionRollbackOnlyException` (catching it cannot clear the abort or permit further Shared work/flushing/commit):
+| Intent | Code | Effect |
+| --- | --- | --- |
+| Record a failed attempt | `return Result.Failure("Invalid credentials.");` | A normal return allows commit, including the attempt counter. |
+| Undo writes and show a business reason | `throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);` | The exception must escape the owning transaction. The [default exception handler](../../monica-infra-execution/references/exception-diagnostics.md) then returns the rejection. |
+| Prevent commit even if the caller catches the exception | `unitOfWork.Current!.Abort(failure);` | The first cause is retained. Further Shared work, flushing and commit are blocked. |
+
+A failed child result alone permits commit. When a required reservation fails after a write, use a known public reason for the expected conflict. Keep other failures private.
 
 ```csharp
 var child = await inventoryApi.ReserveStock(request, cancellationToken);
+if (child.Status == ResultStatus.Conflict)
+    throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);
 if (child.IsFailure())
-{
-    unitOfWork.Current!.Abort(ExecutionTransactionFailure.FromResult("RequiredReservation", child));
-}
+    throw new InvalidOperationException("Reservation failed.");
 return child;
 ```
 
-Continuing after a failed Shared child does **not** roll back that child's writes (Monica does not create nested savepoints). When refactoring an independent child into a `Shared` participant, verify whether it previously relied on rolling back partial writes while returning a handled failure to its caller. Validate before writing when possible, or abort explicitly and translate `TransactionRollbackOnlyException` outside the owning transaction boundary.
+A Shared child has no savepoint. Handling an ordinary exception inside the owner allows its writes to commit. To prevent commit even when caught, call `unitOfWork.Current!.Abort(ExecutionTransactionFailure.FromResult("RequiredReservation", child))` on the active transaction. It throws `TransactionRollbackOnlyException` immediately. Translate it only after owner rollback. Treat first-failure text as diagnostic, including text from failed results.
 
 Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
@@ -131,7 +133,7 @@ For code outside an execution adapter, resolve `IUnitOfWorkManager` and reposito
 
 ## First-failure diagnostics
 
-`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` stay `null` for returned failures and handled exceptions, capturing only the first explicit `Abort(...)` or escaping owner exception (`ExecutionTransactionFailure.FromResult` / `FromException`, without request payloads, credentials, or SQL text). Subsequent aborts never overwrite `FirstFailure`. `TransactionRollbackOnlyException` carries that first cause and pairs with [exception diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
+`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` stay `null` for returned failures and handled exceptions, capturing only the first explicit `Abort(...)` or escaping owner exception (`ExecutionTransactionFailure.FromResult` / `FromException`). Subsequent aborts never overwrite `FirstFailure`. `TransactionRollbackOnlyException` carries that first cause and pairs with [exception diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
 
 ## Save ownership and database commands
 
