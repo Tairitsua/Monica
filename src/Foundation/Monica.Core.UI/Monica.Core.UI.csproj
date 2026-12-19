@@ -2,7 +2,6 @@
   <PropertyGroup>
     <RootNamespace>Monica.Core.UI</RootNamespace>
     <PackageId>Monica.Core.UI</PackageId>
-    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
     <PackageDescription>Monica workbenches for modules, dependency injection, execution pipelines, observable instances and system information.</PackageDescription>
   </PropertyGroup>

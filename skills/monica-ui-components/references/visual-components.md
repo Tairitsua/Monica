@@ -17,8 +17,6 @@ Import `Monica.UI.Shared.Components.Visual` for the following instruments. Keep 
 | Copy evidence | `MoCopyButton` takes `Value` (empty disables) and localized `Label`. `AsCommand` shows text. For a primary command set `CommandVariant="filled"` and `CommandTone="primary"`. |
 | Highlight search terms | `MoSearchHit` encodes plain `Text` and matches literal `Terms` using ordinal case-insensitive comparison. Earliest wins, then longest. |
 | Compare contributions | Give `MoTwoRoleMeter` both values, one `ScaleMaximum`, roles and an `AccessibleDescription`. |
-| Rank records | Give `MoRankedLedger` stable `MoLedgerRow` keys, provenance and totals. Set `OnRowSelected` for actionable rows only. |
-| Show stages or counts | Use `MoSpine` for ordered stages and `MoDotDistribution` for small populations with one square per item. |
 
 For peer routes, `Monica.UI.Shared.Components.Navigation.MoWorkbenchNavigation` takes a localized `Label` and native anchors with `aria-current="page"` on the active route. The host owns routing and access.
 

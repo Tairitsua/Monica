@@ -55,13 +55,7 @@ public interface IBrowserStorage : IAsyncDisposable
 
 Use one stable ID per table. Restore the selected sort field, direction and page size after the first interactive render, before requesting the initial page. Validate the sort key and page size against the table's supported choices. Save the user's selection when it changes. A data refresh alone needs no storage write.
 
-```csharp
-var saved = await storage.GetTableStateAsync("job-instances", defaultPageSize: 20);
-await storage.SaveTableStateAsync("job-instances",
-    new TablePersistenceState(sortBy, descending, pageSize));
-```
-
-`ClearAllTableStatesAsync()` clears the entire table category. A single table can remove its own `table:{id}` key.
+Let the feature own the settings type. Use `GetAsync` and `SetAsync` with the same stable key, for example `table:job-instances`. Reset that table with `RemoveAsync` on its key.
 
 ## Theme Persistence Pattern
 

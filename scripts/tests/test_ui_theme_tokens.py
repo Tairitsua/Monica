@@ -65,8 +65,9 @@ class NativePaletteTests(unittest.TestCase):
     def test_type_roles_use_the_packaged_font_stacks(self):
         groups = VALIDATOR.read_palette(VALIDATOR.PALETTE_SOURCE)
         precision = groups["default"]
-        self.assertEqual("2.5rem", precision["--mo-font-size-display"])
-        self.assertEqual("0.95rem", precision["--mo-font-size-text"])
+        self.assertEqual("0.9375rem", precision["--mo-font-size-body"])
+        self.assertEqual("0.875rem", precision["--mo-font-size-body-small"])
+        self.assertEqual("0.75rem", precision["--mo-font-size-caption"])
         for role in ("body", "display"):
             self.assertTrue(precision[f"--mo-font-family-{role}"].startswith("MoPrecision"))
         for theme in ("classic", "fresh"):

@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <RootNamespace>Monica.UI</RootNamespace>
-    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
   </PropertyGroup>
 
