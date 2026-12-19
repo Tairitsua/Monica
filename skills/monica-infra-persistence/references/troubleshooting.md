@@ -6,7 +6,8 @@ Start with the failing boundary and inspect its owning contract.
 
 | Symptom | Check |
 | --- | --- |
-| Repository write is missing or a save fails | Context registration mode and ownership in [repositories](repositories.md); flush and fresh-scope retry rules in [transactions](transactions.md). |
+| Repository write is missing, has no owner or survives rollback | Check the [domain selection](transactions.md#domain-defaults-and-shared-connections) and use the command's scoped context. Verify success and an escaping exception with fresh reads. |
+| Missing request keys collide in a unique index | Compare the stored value with SQL `NULL`, inspect [column defaults](repositories.md#apply-entity-conventions) and check the provider's unique-index rules. |
 | Operation rolls back unexpectedly | Escaping exception, explicit abort, failed-context flush, or provider commit failure in [transactions](transactions.md). |
 | Business failure returned, but writes committed | Normal completion commits staged/flushed writes. Inspect child results and call `Abort(...)` explicitly; see [business outcomes](transactions.md#business-outcomes-and-explicit-abort). |
 | Saves stall while `Executed DbCommand` timings stay short | Enable `Microsoft.EntityFrameworkCore.Database.Transaction` at Debug and correlate transaction/savepoint commands with provider waits; see [save ownership](transactions.md#save-ownership-and-database-commands). |

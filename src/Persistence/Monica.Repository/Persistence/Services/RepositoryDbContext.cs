@@ -4,7 +4,6 @@ using Monica.EntityFrameworkCore.Extensions;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -158,10 +157,11 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         }
     }
 
-    /// <summary>Installs repository model variants without changing interception or sensitive logging.</summary>
-    /// <remarks>Contexts with their own OnConfiguring policy call this method to preserve repository model identity.</remarks>
+    /// <summary>Registers context use and installs repository model variants without changing interception or sensitive logging.</summary>
+    /// <remarks>Call this from a custom OnConfiguring policy to retain model identity and pending-change detection.</remarks>
     protected void ConfigureRepositoryModel(DbContextOptionsBuilder optionsBuilder)
     {
+        _unitOfWork?.ObserveContext(this);
         optionsBuilder.ReplaceService<IModelCacheKeyFactory, RepositoryModelCacheKeyFactory>();
     }
 
@@ -176,10 +176,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         base.ConfigureConventions(configurationBuilder);
     }
 
-    /// <summary>
-    /// Extend DbContext default field settings
-    /// </summary>
-    /// <param name="builder"></param>
+    /// <summary>Applies repository identity and conversion conventions. String defaults belong to the owning model.</summary>
     protected virtual void OnModelCreatingExtend(ModelBuilder builder)
     {
         foreach (var entityType in builder.Model.GetEntityTypes())
@@ -191,11 +188,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                     && property.Name == nameof(IEntity<Guid>.Id) && property.IsPrimaryKey())
                 {
                     builder.Entity(entityType.ClrType).Property(property.Name).ValueGeneratedNever();
-                }
-
-                if (property.ClrType == typeof(string) && !IsKeyProperty(entityType, property))
-                {
-                    property.SetDefaultValue("");
                 }
 
                 //pgsql will automatically fill in spaces for char type
@@ -218,12 +210,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             }
         }
     }
-
-    private static bool IsKeyProperty(IMutableEntityType entityType, IMutableProperty property)
-    {
-        return entityType.GetKeys().Any(key => key.Properties.Contains(property));
-    }
-
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -322,7 +308,8 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     /// Save callbacks must throw when they cannot continue. Their original exception is propagated unchanged.
     /// An explicit abort throws immediately. Caught exceptions do not request rollback, but a failed context
     /// remains unusable; its next save, including the owner's final flush, rejects reuse.
-    /// Other saves retain EF's transaction and savepoint behavior. This method never commits a caller-owned transaction
+    /// An active operation requires a selected transaction participant, even when no database has joined yet.
+    /// Outside an operation, saves retain EF's transaction and savepoint behavior. This method never commits a caller-owned transaction
     /// or starts an additional transaction merely because Outbox is configured.
     /// </remarks>
     public sealed override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

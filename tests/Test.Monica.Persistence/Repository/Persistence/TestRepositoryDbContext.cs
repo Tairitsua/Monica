@@ -68,7 +68,11 @@ public sealed class TestRepositoryDbContext(
 
     protected override void OnModelCreatingExtend(ModelBuilder builder)
     {
+        var requests = builder.Entity<RequestRow>();
+        requests.Property(row => row.Source).HasDefaultValue("api");
         base.OnModelCreatingExtend(builder);
+        requests.HasKey(row => new { row.Warehouse, row.Number });
+        requests.HasIndex(row => new { row.Warehouse, row.RequestId }).IsUnique();
         builder.Entity<SoftDeleteAuditRow>().Property(row => row.Id).ValueGeneratedNever();
         builder.Entity<HardDeleteRow>().Property(row => row.Id).ValueGeneratedNever();
         builder.Entity<RequiredChildRow>().Property(row => row.Id).ValueGeneratedNever();
@@ -77,6 +81,15 @@ public sealed class TestRepositoryDbContext(
         builder.Entity<HardDeleteRow>().HasMany(row => row.Children).WithOne()
             .HasForeignKey(row => row.ParentId).OnDelete(DeleteBehavior.Cascade);
     }
+}
+
+/// <summary>Tests optional request keys and an application-owned store default.</summary>
+public sealed class RequestRow
+{
+    public required string Warehouse { get; set; }
+    public int Number { get; set; }
+    public string? RequestId { get; set; }
+    public string? Source { get; set; }
 }
 
 public sealed class RowDetail

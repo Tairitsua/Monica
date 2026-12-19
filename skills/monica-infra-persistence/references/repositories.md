@@ -21,7 +21,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-`OrdersDbContext` derives from `RepositoryDbContext<OrdersDbContext>`. `AddRepositoryDbContext` defaults to `DbContextProviderType.UnitOfWork` and requires `ModuleUnitOfWork` automatically. Use this mode for ordinary write operations. The registered context is scoped, while its `IDbContextFactory<T>` creates independently owned scopes for long-lived workers; dispose factory-created contexts. Use `DbContextProviderType.Default` for a store that owns its saves or is selected explicitly in a separate operation. Apply the application's migrations before the first write.
+`OrdersDbContext` derives from `RepositoryDbContext<OrdersDbContext>`. `AddRepositoryDbContext` defaults to `DbContextProviderType.UnitOfWork` and requires `ModuleUnitOfWork` automatically. The single such context in a domain's core assembly is its [automatic transaction participant](transactions.md#domain-defaults-and-shared-connections). Keep commands and repositories in the same scope. For a store that saves outside a managed operation or participates only by explicit selection, use `DbContextProviderType.Default`. The registered `IDbContextFactory<T>` creates independent scopes for long-lived workers. Dispose factory-created contexts and apply migrations before the first write.
 
 Expose each aggregate as a public instance `DbSet<TEntity>`. For `IEntity` sets Monica registers transient `IRepository<TEntity>` and `IEfEntityStore<TEntity>` services against the scoped context. `IEntity<TKey>` also supplies both keyed contracts. Existing registrations take priority. Navigation-only entities receive no automatic repository.
 
@@ -37,9 +37,11 @@ Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery transla
 
 ## Apply entity conventions
 
+Without a configured default, `string? RequestId` preserves `null` separately from `""`. Check how your database indexes nulls before using a unique idempotency key. Review migrations for removed string defaults and retain required ones with `HasDefaultValue(string.Empty)`.
+
 Implement `IHasSoftDelete` on the hierarchy root. `db.Orders.IncludeSoftDeleted()` from `Monica.Repository.Persistence.Extensions` disables only `Monica.SoftDelete`. Name tenant and access filters separately. Calling `IgnoreQueryFilters()` without names disables all filters.
 
-`FullAuditedEntity<TKey>` fills missing creation and deletion fields and updates modification fields on edits and soft deletes. When overriding `ApplyAudit`, check `CreatorId` before `base.ApplyAudit` to preserve imported ID and name pairs.
+`FullAuditedEntity<TKey>` fills missing creation and deletion fields and updates modification fields on edits and soft deletes. Without a current user or an imported ID, the actor ID stays null unless the model supplies a default. When overriding `ApplyAudit`, check `CreatorId` before `base.ApplyAudit` to preserve imported ID and name pairs.
 
 For partial auditing, implement the rule directly on the entity.
 

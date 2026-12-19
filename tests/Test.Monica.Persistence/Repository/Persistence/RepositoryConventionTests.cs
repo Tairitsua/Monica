@@ -93,6 +93,30 @@ public sealed class RepositoryConventionTests
     }
 
     [Fact]
+    public async Task StringDefaults_ShouldPreserveMissingKeysEmptyStringsAndExplicitStoreDefaults()
+    {
+        await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: Token);
+        await app.ExecuteAsync(scope =>
+        {
+            var db = scope.Resolve<TestRepositoryDbContext>();
+            db.AddRange(
+                new RequestRow { Warehouse = "A", Number = 1 },
+                new RequestRow { Warehouse = "A", Number = 2 },
+                new RequestRow { Warehouse = "A", Number = 3, RequestId = "", Source = "worker" });
+            return Task.CompletedTask;
+        }, cancellationToken: Token);
+
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+        {
+            var rows = await db.Set<RequestRow>().OrderBy(row => row.Number).ToListAsync(ct);
+            Assert.Equal([null, null, ""], rows.Select(row => row.RequestId));
+            Assert.Equal(["api", "api", "worker"], rows.Select(row => row.Source));
+            var warehouse = db.Model.FindEntityType(typeof(RequestRow))!.FindProperty(nameof(RequestRow.Warehouse))!;
+            Assert.Null(warehouse.GetDefaultValue());
+        }, Token);
+    }
+
+    [Fact]
     public async Task ExtraProperties_KeepStoredTypesAndTrackNestedChangesAcrossSaves()
     {
         await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: Token);

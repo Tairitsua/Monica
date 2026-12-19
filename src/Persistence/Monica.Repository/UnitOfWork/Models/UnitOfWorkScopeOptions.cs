@@ -5,6 +5,8 @@ namespace Monica.Repository.UnitOfWork.Models;
 /// <summary>Settings for one local transaction or a nested participant.</summary>
 /// <param name="DbContextTypes">
 /// Explicit participant types. Null selects the single UnitOfWork-registered context (or no context).
+/// An empty list starts a logical operation. Reads may proceed and nested work may enlist a participant.
+/// Direct saves require a participant. Pending changes made before selection must have an owner by flush time.
 /// Multiple contexts require this explicit selection, the same DbConnection instance and relational provider.
 /// Independent databases and shards cannot participate in one local transaction.
 /// </param>

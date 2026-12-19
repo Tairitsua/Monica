@@ -36,7 +36,6 @@ public sealed class JobSchedulerDbContext(
         modelBuilder.ConfigureMonicaLeases(Services.GetService<IOptions<ModuleJobSchedulerEfCoreOption>>()?.Value.LeaseTable);
         ConfigureDefinitions(modelBuilder);
         ConfigureExecution(modelBuilder);
-        RemoveInheritedStringDefaults(modelBuilder);
     }
 
     private static void ConfigureDefinitions(ModelBuilder modelBuilder)
@@ -143,17 +142,5 @@ public sealed class JobSchedulerDbContext(
             entity.Property(item => item.Message).HasColumnType("text");
             entity.Property(item => item.WorkerInstanceId).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
         });
-    }
-
-    private static void RemoveInheritedStringDefaults(ModelBuilder modelBuilder)
-    {
-        // Scheduler identities and payloads are always written explicitly. Database-side empty-string
-        // defaults would weaken required-key validation and erase the meaning of nullable fields.
-        foreach (var property in modelBuilder.Model.GetEntityTypes()
-                     .SelectMany(entityType => entityType.GetProperties())
-                     .Where(property => property.ClrType == typeof(string)))
-        {
-            property.SetDefaultValue(null);
-        }
     }
 }

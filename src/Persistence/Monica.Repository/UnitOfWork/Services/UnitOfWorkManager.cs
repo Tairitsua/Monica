@@ -27,6 +27,7 @@ public sealed class UnitOfWorkManager(
     private enum OperationPhase { NotStarted, Starting, Active, Flushing, Finalizing, Terminal }
 
     private readonly List<DbContext> _contexts = [];
+    private List<DbContext>? _contextsBeforeSelection;
     private IDbContextTransaction? _transaction;
     private OperationPhase _phase;
     private UnitOfWorkScopeOptions _options = new();
@@ -60,7 +61,11 @@ public sealed class UnitOfWorkManager(
     {
         ArgumentNullException.ThrowIfNull(work);
         EnsureUsable();
-        using var scope = services.GetRequiredService<ExecutionScopeContext>().Enter(services);
+        var execution = services.GetRequiredService<ExecutionScopeContext>();
+        if (!ReferenceEquals(execution.Services, services) && execution.GetActiveUnitOfWorkServices() is not null)
+            throw new InvalidOperationException("A different scope already owns the active unit of work. " +
+                "Use the current scope's repositories and manager, or request ApiTransaction.Independent on the API call.");
+        using var scope = execution.Enter(services);
         if (_phase != OperationPhase.NotStarted)
         {
             ThrowIfRollbackOnly("execute nested work");
@@ -132,8 +137,26 @@ public sealed class UnitOfWorkManager(
         return await FlushCoreAsync(cancellationToken);
     }
 
+    // A logical root can initialize a context before a nested operation selects a transaction.
+    // Observe only contexts actually used, without resolving other stores or forcing EF model creation.
+    internal void ObserveContext(DbContext context)
+    {
+        if (_transaction is null && _phase is OperationPhase.NotStarted or OperationPhase.Active)
+            (_contextsBeforeSelection ??= []).Add(context);
+    }
+
     private async Task<int> FlushCoreAsync(CancellationToken cancellationToken)
     {
+        if (_contextsBeforeSelection is not null)
+        {
+            foreach (var context in _contextsBeforeSelection)
+            {
+                var owner = (context as IRepositoryContextAdapter)?.TransactionOwner ?? context;
+                if (!_contexts.Contains(owner) && context.ChangeTracker.HasChanges())
+                    throw new InvalidOperationException($"DbContext '{owner.GetType().FullName}' has pending changes but no transaction participant owns them. " +
+                        "Select the context with ForDomain or ExecutionTransaction.DbContextTypes before staging writes.");
+            }
+        }
         var affected = 0;
         foreach (var context in _contexts) affected += await context.SaveChangesAsync(cancellationToken);
         // A later participant can stage a projection on the primary after its first save.
@@ -235,10 +258,9 @@ public sealed class UnitOfWorkManager(
 
     internal bool ValidateManagedSave(DbContext context)
     {
-        ThrowIfRollbackOnly("save changes");
         if (_phase == OperationPhase.NotStarted) return false;
-        EnsureWritableOperation("save changes", allowDuringFlushing: true);
-        return ValidateParticipantAccessCore(context);
+        EnsureWritableTransaction("save changes", context, allowDuringFlushing: true);
+        return true;
     }
 
     private bool ValidateParticipantAccessCore(DbContext context)
@@ -279,11 +301,12 @@ public sealed class UnitOfWorkManager(
     {
         _options = options;
         token.ThrowIfCancellationRequested();
-        var available = registrations.Where(x => x.ProviderType == DbContextProviderType.UnitOfWork)
-            .Select(x => x.DbContextType).Distinct().ToArray();
-        var selected = options.DbContextTypes?.Distinct().ToArray() ?? available;
+        var selected = options.DbContextTypes?.Distinct().ToArray()
+            ?? registrations.Where(x => x.ProviderType == DbContextProviderType.UnitOfWork)
+                .Select(x => x.DbContextType).Distinct().ToArray();
         if (options.DbContextTypes is null && selected.Length > 1)
             throw new InvalidOperationException("Select the operation's DbContext explicitly when multiple write contexts are registered.");
+        if (selected.Length > 0) _contextsBeforeSelection = null;
         await EnlistAsync(selected, options, token);
     }
 

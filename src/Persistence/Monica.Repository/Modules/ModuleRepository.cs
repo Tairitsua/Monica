@@ -127,6 +127,8 @@ public static class ModuleRepositoryRegistrationExtensions
     /// </param>
     /// <returns>The repository module registration for method chaining.</returns>
     /// <remarks>
+    /// The only UnitOfWork context in a declared domain core assembly becomes its automatic transaction context.
+    /// With several candidates select a primary via <see cref="ModuleUnitOfWorkOption.ForDomain"/> or select contexts per operation.
     /// Registration also exposes an <see cref="IDbContextFactory{TContext}"/> whose contexts own independent
     /// dependency injection scopes. Factory-created contexts must be disposed by the caller and are safe to create
     /// from long-lived services. This host-owned factory replaces any earlier factory registration for the same
@@ -436,7 +438,7 @@ public enum DbContextProviderType
 {
     /// <summary>
     /// Excludes this context from automatic selection. An independent operation can select it explicitly
-    /// through UnitOfWorkScopeOptions.DbContextTypes, or own a direct save.
+    /// through UnitOfWorkScopeOptions.DbContextTypes, or own a direct save outside a managed operation.
     /// </summary>
     Default,
 

@@ -145,7 +145,7 @@ public sealed class RepositoryDbContextConceptTests
     }
 
     [Fact]
-    public async Task SaveChanges_WithoutIdentityService_UsesDeploymentTimeAndLeavesActorEmpty()
+    public async Task SaveChanges_WithoutIdentityService_UsesDeploymentTimeAndPreservesNullActor()
     {
         var token = TestContext.Current.CancellationToken;
         await using var fixture = await DbContextFixture<TestRepositoryDbContext>.UseSqliteInMemory(services =>
@@ -162,8 +162,9 @@ public sealed class RepositoryDbContextConceptTests
 
         var persisted = await fixture.Context.SoftDeleteRows.SingleAsync(token);
         Assert.Equal(new DateTime(2030, 1, 2, 8, 0, 0), persisted.CreationTime);
-        // RepositoryDbContext defaults non-key string columns to an empty string on insert.
-        Assert.Equal(string.Empty, persisted.CreatorId);
+        Assert.Null(persisted.CreatorId);
+        Assert.Null(persisted.LastModifierId);
+        Assert.Null(persisted.DeleterId);
     }
 
     private sealed class MidnightUtc : TimeProvider

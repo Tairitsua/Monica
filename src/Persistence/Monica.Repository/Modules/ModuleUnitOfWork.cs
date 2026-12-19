@@ -7,6 +7,7 @@ using Monica.Core.Execution;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
+using Monica.Repository.Persistence.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Services;
 using Monica.Repository.UnitOfWork.Services.Behaviors;
@@ -31,8 +32,14 @@ public class ModuleUnitOfWork : MonicaModule<ModuleUnitOfWorkOption>
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleUnitOfWorkOption> context)
     {
-        context.Services.AddSingleton(new ApplicationTransactionContexts(
-            Application.TypeActivation as IApplicationModel, Option.DomainDbContexts));
+        // Repository depends on this module and publishes the context registrations after this phase.
+        context.Composition.OnServicesFinalized(services =>
+        {
+            var registrations = services.Where(service => !service.IsKeyedService && service.ServiceType == typeof(RepositoryDbContextRegistration))
+                .Select(service => service.ImplementationInstance).OfType<RepositoryDbContextRegistration>();
+            services.AddSingleton(new ApplicationTransactionContexts(
+                Application.TypeActivation as IApplicationModel, Option.DomainDbContexts, registrations));
+        });
         context.Services.AddScoped<UnitOfWorkManager>();
         context.Services.AddScoped<IUnitOfWorkManager>(sp => sp.GetRequiredService<UnitOfWorkManager>());
         context.Services.AddScoped<IExecutionTransaction>(sp => sp.GetRequiredService<UnitOfWorkManager>());
@@ -70,12 +77,16 @@ public class ModuleUnitOfWorkOption : ModuleOptions<ModuleUnitOfWork>
     /// <summary>Maximum queued domain events per operation; defaults to 1024. Exceeding it aborts possible handler cycles.</summary>
     public int MaximumDomainEvents { get; set; } = 1024;
 
-    /// <summary>Maps persisted domains to their default write context. Empty retains standalone single-context selection.</summary>
-    /// <remarks>In a complete application, an unmapped domain has no implicit persistence participant. Explicit operation context selection takes precedence.</remarks>
+    /// <summary>Overrides the default transaction context for each named domain.</summary>
+    /// <remarks>By default, an application domain uses the single UnitOfWork context registered in its core assembly.
+    /// No candidate leaves the operation logical until a participant joins. Multiple candidates require a domain
+    /// or operation selection. Explicit operation context selection takes precedence.</remarks>
     public Dictionary<string, Type> DomainDbContexts { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>Selects a domain's primary transaction context, independently of the current AppId or active roles.</summary>
-    /// <remarks>Use the existing domain enum or its exact name. Register the context through Repository as well. History and multi-context operations select their contexts explicitly.</remarks>
+    /// <remarks>Use the domain enum or its exact name. Register the context through Repository in the same host.
+    /// The context must belong to the domain core assembly. Registration and ownership are checked during composition.
+    /// History and multi-context operations select their contexts explicitly.</remarks>
     public void ForDomain(object domain, Type dbContextType)
     {
         ArgumentNullException.ThrowIfNull(dbContextType);

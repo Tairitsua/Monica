@@ -3,9 +3,9 @@ using Monica.Repository.UnitOfWork.Models;
 namespace Monica.Repository.UnitOfWork.Abstractions;
 
 /// <summary>
-/// Runs a single operation in the current DI scope. Nested calls join it; an independent operation
-/// must resolve a new manager and all its dependencies from a fresh scope. The manager exposes its borrowed scope
-/// to nested API calls but never creates or disposes that scope.
+/// Runs a single operation in the current DI scope. Nested calls join it using the same manager.
+/// A manager from a different scope cannot replace an active unit of work. An independent API call creates
+/// its own execution boundary before resolving its manager. The manager never creates or disposes the scope.
 /// </summary>
 public interface IUnitOfWorkManager
 {

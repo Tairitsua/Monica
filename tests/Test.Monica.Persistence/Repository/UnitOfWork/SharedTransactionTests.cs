@@ -27,6 +27,34 @@ namespace Test.Monica.Repository.UnitOfWork;
 public sealed class SharedTransactionTests
 {
     [Fact]
+    public async Task RunAsync_WhenNestedWorkResolvesAnotherManager_ShouldRejectBeforeItCanCommitIndependently()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: token);
+        await using var parent = app.CreateScope(token);
+        var manager = parent.Resolve<IUnitOfWorkManager>();
+        var attempted = false;
+
+        await manager.RunAsync(async () =>
+        {
+            await using var child = app.CreateScope(token);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                child.Resolve<IUnitOfWorkManager>().RunAsync(() =>
+                {
+                    attempted = true;
+                    child.Resolve<TestRepositoryDbContext>().HardDeleteRows.Add(new HardDeleteRow { Title = "detached" });
+                    return Task.CompletedTask;
+                }, cancellationToken: token));
+            Assert.Contains("scope", error.Message);
+            Assert.Contains("ApiTransaction.Independent", error.Message);
+            Assert.False(attempted);
+            Assert.Same(parent.ServiceProvider, parent.Resolve<ExecutionScopeContext>().Services);
+        }, new UnitOfWorkScopeOptions([]), token);
+
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) => Assert.Empty(await db.HardDeleteRows.ToListAsync(ct)), token);
+    }
+
+    [Fact]
     public async Task AbortCurrentUnitOfWork_WhenProviderFails_ShouldRejectCommitEvenWhenCaught()
     {
         var token = TestContext.Current.CancellationToken;
@@ -274,6 +302,78 @@ public sealed class SharedTransactionTests
         Assert.Single(await db.Set<InboxReceipt>().ToListAsync(TestContext.Current.CancellationToken));
         Assert.Single(await db.Set<OutboxMessage>().ToListAsync(TestContext.Current.CancellationToken));
         await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenAContextHasPendingChangesAndNoParticipant_ShouldRejectCompletion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var db = scope.Resolve<TestRepositoryDbContext>();
+        db.HardDeleteRows.Add(new HardDeleteRow { Title = "original" });
+        await db.SaveChangesAsync(token);
+        var row = await db.HardDeleteRows.SingleAsync(token);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            scope.Resolve<IUnitOfWorkManager>().RunAsync(() =>
+            {
+                row.Title = "uncommitted";
+                return Task.CompletedTask;
+            }, new UnitOfWorkScopeOptions([]), token));
+
+        Assert.Contains(nameof(TestRepositoryDbContext), error.Message);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (fresh, ct) =>
+            Assert.Equal("original", (await fresh.HardDeleteRows.SingleAsync(ct)).Title), token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_WhenNoTransactionHasStarted_ShouldPreventDirectSaveFromCommitting(bool asynchronous)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
+            {
+                var db = scope.Resolve<TestRepositoryDbContext>();
+                db.HardDeleteRows.Add(new HardDeleteRow { Title = "uncommitted" });
+                if (asynchronous) await db.SaveChangesAsync(token);
+                else db.SaveChanges();
+            }, new UnitOfWorkScopeOptions([]), token));
+
+        Assert.Contains("transaction", error.Message);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) => Assert.Empty(await db.HardDeleteRows.ToListAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenAChildSelectsADifferentContext_ShouldRejectEarlierUnownedChangesAndRollBackChild()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(token);
+        using var host = CreateHost(connection, connection);
+        await using var scope = host.Services.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var db = scope.ServiceProvider.GetRequiredService<TestRepositoryDbContext>();
+        await db.Database.EnsureCreatedAsync(token);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.RunAsync(async () =>
+        {
+            db.HardDeleteRows.Add(new HardDeleteRow { Title = "unowned" });
+            await manager.RunAsync(async () =>
+            {
+                var child = scope.ServiceProvider.GetRequiredService<SecondDbContext>();
+                child.HardDeleteRows.Add(new HardDeleteRow { Title = "child" });
+                await child.SaveChangesAsync(token);
+            }, new UnitOfWorkScopeOptions([typeof(SecondDbContext)]), token);
+        }, new UnitOfWorkScopeOptions([]), token));
+
+        Assert.Contains(nameof(TestRepositoryDbContext), error.Message);
+        await using var verify = host.Services.CreateAsyncScope();
+        Assert.Empty(await verify.ServiceProvider.GetRequiredService<TestRepositoryDbContext>().HardDeleteRows.ToListAsync(token));
     }
 
     [Fact]

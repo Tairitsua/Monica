@@ -76,7 +76,7 @@ Ordinary appsettings files, environment variables, command-line values, and depl
 
 ### EF Core schema
 
-Eight tables:
+The configuration store owns eight tables. Required non-key strings have an empty string default. Preserve SQL `NULL` for absent optional fields when provisioning or importing records.
 
 | Table | Purpose |
 | --- | --- |

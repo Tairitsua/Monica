@@ -88,12 +88,11 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         groups.Property(entity => entity.RolledBackTime).HasPrecision(6).HasColumnType(timeType);
         versions.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
 
-        // Repository defaults must not collapse absent JSON documents or optional audit fields into empty strings.
-        foreach (var entity in modelBuilder.Model.GetEntityTypes())
-        foreach (var property in entity.GetProperties().Where(property => property.ClrType == typeof(string) && property.IsNullable))
+        // Only required, non-key strings in the configuration schema have an empty store default.
+        foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetDeclaredProperties()))
         {
-            property.SetDefaultValue(null);
-            modelBuilder.Entity(entity.ClrType).Property(property.Name).ValueGeneratedNever();
+            if (property.ClrType == typeof(string) && !property.IsNullable && !property.IsKey())
+                property.SetDefaultValue(string.Empty);
         }
     }
 }

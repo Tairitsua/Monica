@@ -52,13 +52,20 @@ Verify a rejection after an actual flush. Check the public result, then read bus
 
 ## Domain defaults and shared connections
 
-Under `AddApplicationModel()`, map each persisted domain to its primary `DbContext` (must belong to the domain core assembly):
+With `AddApplicationModel()` or `AddApplicationEndpoints()`, automatic selection uses the operation's domain core assembly.
+
+| Eligible registrations in that domain | Automatic transaction |
+| --- | --- |
+| One distinct `DbContextProviderType.UnitOfWork` context | Uses it automatically. |
+| Several | Set `ForDomain` or the method's `ExecutionTransaction.DbContextTypes`. Ambiguity fails before the handler runs. |
+| None | Reads can proceed. A shared child may enlist the first participant. |
+
+For current and history contexts, select the primary. Composition validates its registration and domain ownership.
 
 ```csharp
 monica.AddUnitOfWork(options =>
 {
     options.ForDomain(ProductDomain.Ordering, typeof(OrderingDbContext));
-    options.ForDomain(ProductDomain.Inventory, typeof(InventoryDbContext));
 });
 ```
 
@@ -76,7 +83,9 @@ builder.AddMonica(monica =>
 });
 ```
 
-Precedence: explicit `UnitOfWorkScopeOptions` > method `[ExecutionTransaction]` > domain defaults.
+Explicit `UnitOfWorkScopeOptions` take precedence over method context selection, which takes precedence over domain defaults. Without an application model, automatic selection considers all UnitOfWork registrations in the host.
+
+Stage writes in the command's scope. Direct saves require a participant. If an operation starts without one, pending changes on a context used before selection must belong to the final transaction. Starting another scope's `IUnitOfWorkManager.RunAsync` inside active work fails. Use an [independent API call](#shared-and-independent-api-calls) for a separate commit.
 
 ## Shared and independent API calls
 
@@ -131,7 +140,7 @@ public Task<Result> ApproveOrderAsync(ApproveOrder request, CancellationToken ca
 - Nested calls cannot upgrade an active transaction's `IsolationLevel`; set required isolation on the root or use `Independent`.
 - The first entry in `DbContextTypes` owns the physical transaction and Inbox/Outbox rows; additional contexts must share the same `DbConnection`.
 
-For code outside an execution adapter, resolve `IUnitOfWorkManager` and repositories from the same DI scope and call `unitOfWork.RunAsync(..., options, cancellationToken)`. Managers are single-use; retry in a fresh DI scope. During active writable work, `Current.FlushAsync()` and `SaveChangesAsync()` flush without committing.
+For code outside an execution adapter, resolve `IUnitOfWorkManager` and repositories from the same DI scope and call `unitOfWork.RunAsync(..., options, cancellationToken)`. The `Monica.Repository` package provides `IUnitOfWorkManager` in `Monica.Repository.UnitOfWork.Abstractions` and `UnitOfWorkScopeOptions` in `Monica.Repository.UnitOfWork.Models`. Each manager owns one root operation. Retry in a fresh DI scope. During active writable work, `Current.FlushAsync()` and `SaveChangesAsync()` flush without committing.
 
 ## First-failure diagnostics
 
