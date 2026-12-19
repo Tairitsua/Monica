@@ -6,7 +6,7 @@ Use `BusinessException` from `Monica.Core.ExceptionHandling.Exceptions` to rejec
 throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);
 ```
 
-The default handler maps `DisplayMessage` and `ResultStatus` to the failure envelope. Keep technical context in the optional `technicalDetail` argument. The exception's own `Message` includes that context for logs. Only forward downstream text explicitly approved for callers. EventBus [processing retries](../../monica-infra-messaging/references/event-bus.md#processing-retries-and-dead-letters) still apply.
+The default handler maps `DisplayMessage` and `ResultStatus` to the failure envelope. Keep technical context in the optional `technicalDetail` argument. The exception's own `Message` includes that context for logs. Only forward downstream text explicitly approved for callers. For EventBus retries see `$monica-infra-messaging` → `references/event-bus.md#processing-retries-and-dead-letters`.
 
 `AddExceptionHandling()` registers the exception service and configured mappers on both Generic Host and Web hosts. Only a Web host installs HTTP exception handling middleware. The [debug policy](../../monica-infra-hosting/references/debug-mode.md) defaults to `false` in all environments.
 

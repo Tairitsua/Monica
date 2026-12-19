@@ -2,17 +2,6 @@
 
 Register `AddJobScheduler()`, select a store, and provide a scope key inside `builder.AddMonica(...)`. The module automatically registers its HostedService and HealthCheck dependencies and discovers concrete `RecurringJob` and `TriggeredJob<TArgs>` types in the host's type-discovery scope.
 
-```csharp
-builder.AddMonica(monica =>
-{
-    monica.AddJobScheduler()
-        .UseInMemoryStore()
-        .UseSchedulerScope("orders-dev");
-});
-```
-
-Both `UseInMemoryStore()` and `UseEfCoreStore(...)` return the scheduler registration, so chain `UseSchedulerScope(scopeKey)` after either selection. The required scope key defaults to `Deployment:Scope`. All automatic replicas sharing one logical scheduler must use the same scope key, while unrelated environments must use distinct keys.
-
 ## Add one job to an existing Web host
 
 For a local demo with the workbench, reference only `Monica.JobScheduler.UI` directly. A Web executable without Razor files needs `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in its project. For scheduling alone use `Monica.JobScheduler` and omit the authorization and UI calls.
@@ -36,7 +25,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-Declare the job in the executable using the job namespaces above. Entry assembly discovery and `[JobConfig]` suffice. Leave the application model, role declarations and building block metadata out of this standalone setup.
+Place this job in the executable. Entry assembly discovery and `[JobConfig]` suffice without an application model or building block metadata.
 
 ```csharp
 [JobConfig(JobName = "Heartbeat", CronSchedule = "*/30 * * * * *")]
@@ -53,6 +42,8 @@ public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : RecurringJob
 Check two successful runs at `/job-scheduler/executions` against the log. Keep operator actions protected. See the [workbench](scheduler-workbench.md) for authenticated access.
 
 ## Store selection and relational layout
+
+Chain `UseSchedulerScope(scopeKey)` after either store. The scope defaults to `Deployment:Scope`. Use the same key across replicas of one logical scheduler and distinct keys for unrelated environments.
 
 - **`UseInMemoryStore()`** loses state on restart and cannot coordinate multiple hosts.
 - **`UseEfCoreStore((_, db) => ...)`** (`Monica.JobScheduler.EfCore`) owns definition, policy, queue, lease, and history consistency across replicas. Apply `JobSchedulerDbContext` migrations before starting the host; no application UnitOfWork context is required. Production multi-replica deployments use PostgreSQL or an explicitly verified Vastbase/GaussDB provider (short read-committed transactions with native row locks); SQLite uses serializable fixture boundaries.

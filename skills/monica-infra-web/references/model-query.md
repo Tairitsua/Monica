@@ -160,6 +160,8 @@ All of these `ModuleModelQueryOption` switches default to `false`:
 
 `monica.AddModelQuery().UseStatusEndpoint()` from `Monica.WebApi` publishes model metadata on a web host. Register only `AddModelQuery()` for in-process queries. `GET /model-query/status` lists activated snapshots and requires `ModelQuery.View`. The optional `modelName` query parameter filters by model name, case-insensitively. The response includes `count`, `models`, and `snapshots` containing model and field metadata under the host's normal JSON naming policy. This endpoint inspects cached metadata; it does not scan all assemblies or run business queries. Configure exposure using the shared [API visibility contract](api-documentation-and-visibility.md).
 
+Model query rejections derive from `ModelQueryException`, a `BusinessException` with status `BadRequest`. Use `DisplayMessage` for callers. The inherited `Message` may include diagnostic context.
+
 Expression logging follows the frozen [application debug policy](../../monica-infra-hosting/references/debug-mode.md) and the host's logger filters. Debug logs can contain original expressions and values; ModelQuery has no separate debug switch.
 
 `src/Application/Monica.ModelQuery/` owns query execution. Model annotations and query request contracts live in `src/Application/Monica.ApplicationModel/ModelQuery/`.

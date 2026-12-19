@@ -95,6 +95,7 @@ Role criticality defaults to `RoleCriticality.Required`; declare isolatable role
 | Any mode, required role or all assigned roles lost | `Unhealthy` (HTTP 503); multi-role hosts stay up for diagnostics. |
 | `FailFast` (single-role) or `Auto` with `StopHostOnSingleRoleRuntimeFault = true` | `Unhealthy` (HTTP 503) and requests graceful shutdown after participants drain. |
 
+- A quarantined role refuses HTTP and typed operations with `ServiceUnavailable` (503). Local admission can throw `RoleUnavailableException`, a `BusinessException` carrying the same status. Catch the specific type when distinguishing availability from a business rule.
 - Once quarantined, a role stays unavailable until restart. Passive registrations still run on every placement; faulted roles skip `ConfigureActive`. Report critical runtime faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault(...)` and check `IRoleHealthStateProvider.IsRoleFaulted` at admission.
 - See [Startup validation](../../monica-infra-configuration/references/options-and-validation.md) for role-scoped `RequiredByRoles` preflight.
 
