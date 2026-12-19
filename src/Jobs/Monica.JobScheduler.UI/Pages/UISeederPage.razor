@@ -2,14 +2,14 @@
 @using Monica.JobScheduler.UI.UISeeder.State
 @using Monica.JobScheduler.UI.UISeeder.Support
 @using Monica.JobScheduler.Seeder.Models
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject SeederPageSessionFactory SessionFactory
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject NavigationManager Navigation
 @inject MoTimeFormatter UiTime
 @inject IStringLocalizer<SeederResource> L

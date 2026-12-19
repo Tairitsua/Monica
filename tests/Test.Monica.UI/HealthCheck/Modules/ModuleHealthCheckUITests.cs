@@ -8,8 +8,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.HealthCheck.UI.Localization;
 using Monica.HealthCheck.UI.Pages;
 using Monica.Modules;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.UI.Modules;

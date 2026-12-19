@@ -9,8 +9,8 @@ using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.UI.UIModuleSystem;
@@ -57,7 +57,7 @@ public sealed class ModuleSystemUIModuleTests
         await using var app = Compose(configurePipeline: true, catalogOnly: true);
         using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var access = services.GetRequiredService<PageAccessEvaluator>();
+        var access = services.GetRequiredService<IPageAccess>();
         var root = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL;
         var ct = TestContext.Current.CancellationToken;
         Assert.True(await access.IsRegisteredRouteAuthorizedAsync(root + "/dependencies", ct));

@@ -7,7 +7,7 @@ using Monica.ServiceDiscovery.UI.Pages;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

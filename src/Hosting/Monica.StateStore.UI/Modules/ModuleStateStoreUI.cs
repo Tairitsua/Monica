@@ -7,7 +7,7 @@ using Monica.StateStore.UI.Pages;
 using Monica.StateStore.UI.Localization;
 using Monica.StateStore.UI.Facades;
 using Monica.StateStore.UI.Services.Browser;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Localization;
 using Monica.UI.Icons;
 

@@ -10,8 +10,7 @@ using Monica.AI.UI.UIChat.Support;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

@@ -1,7 +1,7 @@
 using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Xunit;
 

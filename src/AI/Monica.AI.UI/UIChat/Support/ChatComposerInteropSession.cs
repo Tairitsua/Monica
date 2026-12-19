@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.AI.UI.UIChat.Components;
-using Monica.UI.Shell.Support;
+using Monica.UI.Hosting;
 
 namespace Monica.AI.UI.UIChat.Support;
 

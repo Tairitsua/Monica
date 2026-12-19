@@ -1,32 +1,25 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Identity;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
-namespace Monica.UI.Shell.Support;
-
-/// <summary>Separates unavailable routes from login and permission failures.</summary>
-public enum PageAccessStatus { Allowed, NotFound, Unauthenticated, Forbidden }
-
-/// <summary>Setup diagnostics may be displayed only in Development.</summary>
-public readonly record struct PageAccessResult(PageAccessStatus Status, bool IsUnconfigured = false, string? Permission = null);
+namespace Monica.UI.Authorization;
 
 /// <summary>Evaluates navigation and direct page access against the live scoped principal.</summary>
-public sealed class PageAccessEvaluator(
+internal sealed class PageAccessEvaluator(
     IPageCatalog pageCatalog,
     IPermissionAuthorizer authorizer,
     IAuthorizationPolicyProvider policies,
     IAuthorizationService authorization,
-    ICallerPrincipalResolver caller)
+    ICallerPrincipalResolver caller,
+    ILogger<PageAccessEvaluator> logger) : IPageAccess
 {
-    /// <summary>Checks component policy and all catalog permissions without a route resource.</summary>
     public Task<PageAccessResult> EvaluatePageAsync(Type pageComponentType, CancellationToken cancellationToken = default)
         => EvaluateAsync(pageComponentType, null, cancellationToken);
 
-    /// <summary>Checks a matched page before rendering, supplying its route data to resource-aware policies.</summary>
-    /// <remarks>AllowAnonymous bypasses attribute and fallback policies only. Catalog permissions still apply.</remarks>
     public Task<PageAccessResult> EvaluateRouteAsync(RouteData route, CancellationToken cancellationToken = default)
         => EvaluateAsync(route.PageType, route, cancellationToken);
 
@@ -41,7 +34,7 @@ public sealed class PageAccessEvaluator(
         PageAccessResult result = new(PageAccessStatus.Allowed);
         foreach (var permission in permissions)
         {
-            var access = await EvaluateAsync(permission, cancellationToken);
+            var access = await EvaluatePermissionAsync(pageComponentType, permission, cancellationToken);
             if (access.Status == PageAccessStatus.Allowed) continue;
             if (!access.IsUnconfigured) return access;
             result = access;
@@ -49,11 +42,6 @@ public sealed class PageAccessEvaluator(
         return result;
     }
 
-    /// <summary>Returns the current caller's authorized navigation entries in catalog order.</summary>
-    /// <remarks>
-    /// Each component is checked once per call, including when several entries share its permission contract.
-    /// Decisions are local to this read. Recheck access on selection and use matched route data before rendering.
-    /// </remarks>
     public async Task<IReadOnlyList<NavigationItem>> GetAuthorizedNavigationAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -64,7 +52,7 @@ public sealed class PageAccessEvaluator(
             var component = item.Page.ComponentType;
             if (!decisions.TryGetValue(component, out var allowed))
             {
-                allowed = await IsAuthorizedAsync(item.Page, cancellationToken);
+                allowed = await this.IsAuthorizedAsync(item.Page, cancellationToken);
                 decisions.Add(component, allowed);
             }
 
@@ -74,27 +62,13 @@ public sealed class PageAccessEvaluator(
         return visible;
     }
 
-    /// <summary>Checks a known component without a route resource, using the current caller.</summary>
-    public async Task<bool> IsAuthorizedAsync<TPage>(CancellationToken cancellationToken = default) where TPage : IComponent
-        => (await EvaluatePageAsync(typeof(TPage), cancellationToken)).Status == PageAccessStatus.Allowed;
-
-    /// <summary>Checks an optional destination by exact registered Razor template. Missing templates return false.</summary>
-    /// <remarks>Use the typed check for known components. This lookup never matches parameter values.</remarks>
     public Task<bool> IsRegisteredRouteAuthorizedAsync(string routeTemplate, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return pageCatalog.TryGetRegisteredPage(routeTemplate, out var page)
-            ? IsAuthorizedAsync(page, cancellationToken)
+            ? this.IsAuthorizedAsync(page, cancellationToken)
             : Task.FromResult(false);
     }
-
-    /// <summary>Checks a registered page before starting protected work.</summary>
-    public async Task<bool> IsAuthorizedAsync(PageDefinition page, CancellationToken cancellationToken = default)
-        => (await EvaluatePageAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed;
-
-    /// <summary>Checks whether a navigation item may be displayed.</summary>
-    public Task<bool> IsAuthorizedAsync(NavigationItem navigationItem, CancellationToken cancellationToken = default)
-        => IsAuthorizedAsync(navigationItem.Page, cancellationToken);
 
     private async Task<PageAccessStatus> CheckPolicyAsync(Type page, RouteData? route, CancellationToken ct)
     {
@@ -126,26 +100,30 @@ public sealed class PageAccessEvaluator(
                 : PageAccessStatus.Unauthenticated;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception)
+        catch (Exception error)
         {
-            // A missing policy or failed handler must not instantiate a protected page.
+            // A handler can include request data in its exception. Only log static component metadata and the error type.
+            logger.LogWarning("Page policy evaluation failed for {Page} ({ErrorType}). Access denied.",
+                page.FullName, error.GetType().FullName);
             return PageAccessStatus.Forbidden;
         }
     }
 
-    private async Task<PageAccessResult> EvaluateAsync(string permission, CancellationToken ct)
+    private async Task<PageAccessResult> EvaluatePermissionAsync(Type page, string permission, CancellationToken ct)
     {
         try
         {
             var decision = await authorizer.AuthorizeAsync(permission, ct: ct);
+            ct.ThrowIfCancellationRequested();
             if (decision.IsAllowed) return new(PageAccessStatus.Allowed);
             return new(decision.FailureKind == PermissionFailureKind.Unauthenticated
                 ? PageAccessStatus.Unauthenticated : PageAccessStatus.Forbidden, decision.ReasonCode == "Unconfigured", permission);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception)
+        catch (Exception error)
         {
-            // A failed check must not instantiate a protected component or expose provider details.
+            logger.LogWarning("Permission {Permission} evaluation failed for {Page} ({ErrorType}). Access denied.",
+                permission, page.FullName, error.GetType().FullName);
             return new(PageAccessStatus.Forbidden);
         }
     }

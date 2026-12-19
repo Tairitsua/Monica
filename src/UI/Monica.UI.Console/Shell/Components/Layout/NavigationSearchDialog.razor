@@ -3,10 +3,11 @@
 @using Microsoft.Extensions.DependencyInjection
 @using Monica.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
-@using Monica.UI.Shell.Models
+@using Monica.UI.Authorization
+@using Monica.UI.Routing
 @using Monica.UI.Shell.Support
 @inject NavigationSearchCatalog Catalog
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject IStringLocalizer<NavigationSearchResource> L
 @inject IServiceProvider Services
 @implements IAsyncDisposable

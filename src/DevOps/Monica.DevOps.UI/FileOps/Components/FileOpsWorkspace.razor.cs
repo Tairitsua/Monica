@@ -10,7 +10,7 @@ using Monica.DevOps.UI.FileOps.Pages;
 using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
 using Monica.DevOps.UI.Localization;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.FileOps.Components;
@@ -24,7 +24,7 @@ public partial class FileOpsWorkspace
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private IStringLocalizer<FileOpsUIResource> L { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
-    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
+    [Inject] private IPageAccess PageAccess { get; set; } = null!;
 
     /// <summary>Shows the sibling runtime-policy page in the shared Files visit.</summary>
     [Parameter] public bool IsPolicy { get; set; }

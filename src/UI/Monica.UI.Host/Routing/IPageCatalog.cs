@@ -1,9 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Models;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Exposes the immutable page and navigation catalog composed by the Monica UI host at startup.

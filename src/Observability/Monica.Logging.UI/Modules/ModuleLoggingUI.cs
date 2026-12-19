@@ -15,7 +15,7 @@ using Monica.Core.Results;
 using Monica.Logging.UI.UILogging.State;
 using Monica.Logging.UI.UILogging.Support;
 using Monica.Logging.UI.Localization;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

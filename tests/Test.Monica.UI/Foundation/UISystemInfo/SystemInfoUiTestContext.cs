@@ -10,6 +10,8 @@ using Monica.Testing.Localization;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using NSubstitute;
 using Test.Monica.UI.Shell.Support;
@@ -37,7 +39,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         Services.AddSingleton(Substitute.For<ILocalizationCatalog>());
         Services.AddCallerIdentity();
         Services.AddAuthorizationCore();
-        Services.AddScoped<PageAccessEvaluator>();
+        Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());
         Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();

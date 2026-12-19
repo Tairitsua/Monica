@@ -6,8 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.Core.UI.UIModuleSystem.State;
 
 // ReSharper disable once CheckNamespace

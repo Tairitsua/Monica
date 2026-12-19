@@ -8,10 +8,8 @@ using Monica.Core.Authorization.Models;
 using Monica.Core.Localization.Abstractions;
 using Monica.UI.Hosting;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shell.Models;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Stores startup-only page, category, and navigation contributions for one Monica host.

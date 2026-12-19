@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Support;
 
 namespace Monica.UI.Hosting;
 
@@ -31,7 +30,7 @@ internal sealed class DocumentEndpoints(EndpointDataSource source) : IStartupFil
                 continue;
 
             var type = endpoint.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type;
-            if (type is null && endpoint.Metadata.GetMetadata<ShellRouteRedirect>() is null)
+            if (type is null && endpoint.Metadata.GetMetadata<RouteRedirect>() is null)
                 continue;
 
             var route = "/" + endpoint.RoutePattern.RawText?.Trim('/');

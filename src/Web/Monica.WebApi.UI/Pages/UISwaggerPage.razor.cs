@@ -6,7 +6,6 @@ using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.UI.Shell.State;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Support;
 using Monica.WebApi.UI.Localization;
 using Monica.WebApi.UI.UISwagger.Components;
 using Monica.WebApi.UI.UISwagger.Models;

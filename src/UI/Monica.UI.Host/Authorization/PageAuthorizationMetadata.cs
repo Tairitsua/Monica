@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Authorization;
 
 /// <summary>Shared inherited attributes only. Policies, requirements and caller decisions are resolved at access time.</summary>
 internal sealed class PageAuthorizationMetadata

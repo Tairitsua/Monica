@@ -13,7 +13,7 @@ using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.UIAgentCapabilities.State;
 using Monica.AI.UI.UIChat.Components;
 using Monica.Core.Results;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.State;
 using Monica.AI.UI.UIChat.Support;
@@ -29,7 +29,7 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] public required ChatPageStateFactory StateFactory { get; set; }
     [Inject] public required IStringLocalizer<AIResource> L { get; set; }
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
+    [Inject] private IPageAccess PageAccess { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
     [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;

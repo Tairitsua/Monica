@@ -1,4 +1,4 @@
-using Monica.UI.Shell.Support;
+using Monica.UI.Hosting;
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;

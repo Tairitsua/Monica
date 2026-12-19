@@ -5,7 +5,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.OpenTelemetry.UI.Localization;
 using Monica.OpenTelemetry.UI.UIOpenTelemetry.Pages;
 using Monica.OpenTelemetry.UI.UIOpenTelemetry.State;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

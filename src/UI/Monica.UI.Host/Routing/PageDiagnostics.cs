@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 using Monica.Core.Authorization;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Models;
+using Monica.UI.Authorization;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Routing;
 
 /// <summary>Reads static page evidence from the sealed UI host without evaluating caller access.</summary>
-/// <remarks>Registered by ModuleUIHost. Use <see cref="PageAccessEvaluator"/> for live admission decisions.</remarks>
+/// <remarks>Registered by ModuleUIHost. Use <see cref="IPageAccess"/> for live admission decisions.</remarks>
 public sealed class PageDiagnostics(IPageCatalog pages, IPermissionCatalog permissions)
 {
     /// <summary>Explains the exact component, including its declared routes even when unregistered.</summary>

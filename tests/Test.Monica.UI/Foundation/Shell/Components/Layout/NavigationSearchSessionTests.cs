@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Monica.UI.Shell.Components.Layout;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Monica.UI.Shared.Components.Dialogs;
 using Xunit;

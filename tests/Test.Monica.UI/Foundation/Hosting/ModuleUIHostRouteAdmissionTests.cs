@@ -12,9 +12,7 @@ using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Test.Monica.UI.Shell.Components.Support;
 using Xunit;
 

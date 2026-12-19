@@ -5,9 +5,9 @@
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @inject IStringLocalizer<AIResource> L
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject KnowledgeRetrievalState Workbench
 @inject MoTimeFormatter Time
 @implements IAsyncDisposable
@@ -80,7 +80,7 @@
     private WorkbenchLink Current => Routes.Single(route => route.Url == CurrentRoute);
     private sealed record WorkbenchLink(
         int Index, string Url, string NavIcon, string Icon,
-        Func<PageAccessEvaluator, CancellationToken, Task<bool>> IsAuthorized);
+        Func<IPageAccess, CancellationToken, Task<bool>> IsAuthorized);
 
     private static readonly WorkbenchLink[] Routes =
     [

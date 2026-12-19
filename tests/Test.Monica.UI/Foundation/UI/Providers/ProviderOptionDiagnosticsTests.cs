@@ -21,7 +21,6 @@ using Monica.StateStore.UI.Models;
 using Monica.StateStore.UI.UIStateStore.Components;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
-using Monica.UI.Shell.Support;
 using Monica.UI.Shared.Components.Diagnostics;
 using Monica.UI.Shared.Components.Dialogs;
 using Xunit;

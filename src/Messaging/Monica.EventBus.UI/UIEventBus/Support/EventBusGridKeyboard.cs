@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using Monica.UI.Shell.Support;
+using Monica.UI.Hosting;
 
 namespace Monica.EventBus.UI.UIEventBus.Support;
 

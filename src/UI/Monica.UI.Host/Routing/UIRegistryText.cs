@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Represents literal or resource-backed text contributed to the Monica UI registry.

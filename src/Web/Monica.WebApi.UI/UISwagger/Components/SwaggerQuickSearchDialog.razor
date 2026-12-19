@@ -1,12 +1,12 @@
 @using System.Globalization
 @using Microsoft.JSInterop
 @using Monica.Core.Localization.Abstractions
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @using Monica.WebApi.UI.Localization
 @using Monica.WebApi.UI.UISwagger.Models
 @using Monica.WebApi.UI.UISwagger.Services
 @inject SwaggerCrossDocumentIndex Index
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject ILocalizationCatalog LocalizationCatalog
 @inject IStringLocalizer<SwaggerUiResource> L
 @implements IAsyncDisposable

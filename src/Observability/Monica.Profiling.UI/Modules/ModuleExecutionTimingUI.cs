@@ -5,7 +5,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Profiling.UI.Localization;
 using Monica.Profiling.UI.Pages;
 using Monica.Profiling.UI.UIExecutionTiming.State;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

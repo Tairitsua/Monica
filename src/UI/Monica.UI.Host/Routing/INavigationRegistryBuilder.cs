@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Localization.Abstractions;
-using Monica.UI.Shell.Models;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Collects startup-only Blazor page and navigation contributions from Monica UI modules.

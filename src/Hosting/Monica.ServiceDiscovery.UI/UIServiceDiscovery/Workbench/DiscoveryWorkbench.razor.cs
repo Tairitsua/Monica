@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Modules;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
@@ -109,7 +109,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
                 is Monica.Locker.Leases.ILeaseAdministration;
             if (View is "Registry" or "Host" or "Dependencies")
             {
-                CanOpenRoleHealth = await Services.GetRequiredService<PageAccessEvaluator>().IsRegisteredRouteAuthorizedAsync(ROLE_HEALTH);
+                CanOpenRoleHealth = await Services.GetRequiredService<IPageAccess>().IsRegisteredRouteAuthorizedAsync(ROLE_HEALTH);
                 if (_disposed) return;
             }
         }

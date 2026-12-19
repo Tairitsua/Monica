@@ -1,7 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 
 namespace Monica.UI.Hosting;
 

@@ -8,11 +8,11 @@
 @using Monica.Core.Results
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.Visual
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @inject IStringLocalizer<AIResource> L
 @inject AIConfigurationFacade Configuration
 @inject ProviderFacade ProviderCatalog
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject AgentCapabilityFacade Capabilities
 @inject ChatHistoryFacade History
 @implements IAsyncDisposable

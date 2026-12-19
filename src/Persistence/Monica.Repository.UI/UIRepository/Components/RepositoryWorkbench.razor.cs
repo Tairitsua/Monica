@@ -14,7 +14,7 @@ using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
-using Monica.UI.Shell.Support;
+using Monica.UI.Hosting;
 
 namespace Monica.Repository.UI.UIRepository.Components;
 

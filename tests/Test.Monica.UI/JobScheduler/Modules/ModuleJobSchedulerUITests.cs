@@ -8,7 +8,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.UI.Pages;
 using Monica.Modules;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Modules;

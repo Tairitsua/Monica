@@ -1,4 +1,4 @@
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Identifies a navigation category independently of its localized display text.

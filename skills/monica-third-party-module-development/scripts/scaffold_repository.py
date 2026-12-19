@@ -1050,7 +1050,7 @@ def create_module(
                 f"using {package.package_id}.Pages;",
                 "using Monica.Modules;",
                 "using Monica.UI.Icons;",
-                "using Monica.UI.Shell.Models;",
+                "using Monica.UI.Routing;",
             ]
         )
         create_ui_files(project_dir, package, module, route)
@@ -1348,8 +1348,7 @@ def create_tests(
         ui_usings = f"""using {package.package_id}.Localization;
 using {package.package_id}.Pages;
 using Monica.Core.Localization.Abstractions;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 """
         ui_setup = """
         var pageCatalog = scope.Resolve<IPageCatalog>();

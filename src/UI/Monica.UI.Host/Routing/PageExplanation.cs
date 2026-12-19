@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Monica.Core.Authorization.Models;
 using Monica.UI.Hosting;
 
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>The catalog rule that admits a component before any caller-specific checks.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PageAdmissionKind>))]

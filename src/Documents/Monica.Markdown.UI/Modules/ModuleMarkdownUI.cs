@@ -14,7 +14,7 @@ using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Markdown.UI.UIMarkdown.State;
 using Monica.Markdown.UI.UIMarkdown.Support;
 using Monica.UI.Shared.Components.Markdown;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

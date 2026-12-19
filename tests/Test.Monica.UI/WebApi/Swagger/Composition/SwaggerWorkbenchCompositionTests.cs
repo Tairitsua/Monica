@@ -8,7 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.UI.Shell.State;
 using Monica.UI.Shared.Services;
 using Monica.WebApi.UI.Pages;

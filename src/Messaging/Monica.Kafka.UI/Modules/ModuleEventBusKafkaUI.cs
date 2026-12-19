@@ -6,7 +6,7 @@ using Monica.Core.Modularity.Models;
 using Monica.Kafka.UI.Localization;
 using Monica.Kafka.UI.Pages;
 using Monica.Kafka.UI.UIEventBusKafka.State;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

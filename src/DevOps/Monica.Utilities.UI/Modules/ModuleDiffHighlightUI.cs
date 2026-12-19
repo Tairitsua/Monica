@@ -6,7 +6,7 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Utilities.UI.Localization;
 using Monica.Utilities.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

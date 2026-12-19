@@ -9,8 +9,7 @@ using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
 using Monica.JobScheduler.UI.UISeeder.State;
 using Monica.Modules;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Seeder;

@@ -1,3 +1,4 @@
+using Monica.UI.Routing;
 namespace Monica.UI.Shell.Models;
 
 /// <summary>

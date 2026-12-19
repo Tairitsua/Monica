@@ -16,7 +16,7 @@ using Monica.ServiceDiscovery.UI.Pages;
 using Monica.Core.UI.Pages;
 using Monica.UI.Hosting;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Monica.WebApi.UI.Pages;
 using Xunit;

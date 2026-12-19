@@ -1,7 +1,8 @@
+@using Monica.UI.Authorization
 @inject LeaseWorkbenchState State
 @inject LeaseDiagnosticsFacade Facade
 @using Monica.UI.Primitives
-@inject Monica.UI.Shell.Support.PageAccessEvaluator PageAccess
+@inject Monica.UI.Authorization.IPageAccess PageAccess
 @inject IStringLocalizer<LockerResource> L
 @inject MoTimeFormatter Time
 @inject NavigationManager Navigation

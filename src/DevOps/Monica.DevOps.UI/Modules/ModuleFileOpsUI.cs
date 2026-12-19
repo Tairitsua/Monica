@@ -6,9 +6,8 @@ using Monica.Core.Modularity.Models;
 using Monica.DevOps.UI.FileOps.Pages;
 using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.DevOps.UI.Localization;
-using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

@@ -8,7 +8,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.EventBus.UI.Localization;
 using Monica.EventBus.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.EventBus.UI.UIEventBus.State;
 using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.UI.Icons;

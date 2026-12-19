@@ -5,11 +5,11 @@
 @using System.Reflection
 @using Microsoft.Extensions.DependencyInjection
 @using Monica.UI.Localization
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 
 @inject IStringLocalizer<HostResource> L
 @inject IPageCatalog PageCatalog
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject IJSRuntime JSRuntime
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
@@ -32,7 +32,7 @@ else
         @if (_accessState == null)
         {
             <PageTitle>@L["RouteAccess:CheckingPageTitle"]</PageTitle>
-            <ShellPageState @key="_evaluationVersion" @ref="_accessPageState"
+            <HostPageState @key="_evaluationVersion" @ref="_accessPageState"
                             HeadingId="route-access-checking-title"
                             Title="@L["RouteAccess:CheckingPageTitle"]"
                             Description="@L["RouteAccess:Checking"]"
@@ -41,7 +41,7 @@ else
         else
         {
             <PageTitle>@L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedPageTitle"]</PageTitle>
-            <ShellPageState @key="_evaluationVersion" @ref="_accessPageState"
+            <HostPageState @key="_evaluationVersion" @ref="_accessPageState"
                             HeadingId="route-access-denied-title"
                             Title="@L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedTitle"]"
                             Description="@L[LoginRequired ? "RouteAccess:LoginDescription" : "RouteAccess:DeniedDescription"]"
@@ -74,7 +74,7 @@ else
     private string? _setupPermission;
     private bool LoginRequired => _accessState == PageAccessStatus.Unauthenticated;
     private bool Denied => LoginRequired || _accessState == PageAccessStatus.Forbidden;
-    private ShellPageState? _accessPageState;
+    private HostPageState? _accessPageState;
     private RouteData? _announcedRouteData;
     private string _denialAnnouncement = string.Empty;
     private string? _returnHref;

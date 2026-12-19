@@ -7,7 +7,7 @@ using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Profiling.UI.Pages;
 using Monica.Profiling.UI.UIMemoryAnalysis.State;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

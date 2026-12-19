@@ -8,8 +8,7 @@ using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Profiling.UI.Pages;
 using Monica.Profiling.UI.UIMemoryAnalysis.State;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.Profiling.Modules;

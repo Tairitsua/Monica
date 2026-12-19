@@ -10,7 +10,8 @@ using Monica.Testing.Localization;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
-using Monica.UI.Shell.Models;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Test.Monica.UI.Shell.Support;
 
@@ -50,7 +51,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddCallerIdentity();
         Services.AddAuthorizationCore();
-        Services.AddScoped<PageAccessEvaluator>();
+        Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         SetRendererInfo(new RendererInfo("Server", true));
     }
 }

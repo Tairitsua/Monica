@@ -1,8 +1,7 @@
 using Microsoft.JSInterop;
 using Microsoft.JSInterop.Infrastructure;
-using Monica.UI.Hosting;
 
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Hosting;
 
 /// <summary>
 /// Acquires a JavaScript module on first use and serializes every invocation with teardown.

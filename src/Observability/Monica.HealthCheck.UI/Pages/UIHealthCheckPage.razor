@@ -1,10 +1,11 @@
+@using Monica.UI.Authorization
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
 @inject HealthCheckPageSessionFactory SessionFactory
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject IStringLocalizer<HealthCheckResource> L
 
 <PageTitle>@L["Page:Title"]</PageTitle>

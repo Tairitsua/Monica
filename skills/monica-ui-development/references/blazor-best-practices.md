@@ -51,7 +51,7 @@ Fingerprint collocated modules in their RCL using `StaticWebAssetFingerprintPatt
 | --- | --- |
 | Self-contained custom element in Console | Render `<MoPageModule Asset="_content/YourLibrary/js/chart.js" />` from `Monica.UI.Hosting` under Console providers. Keep the asset stable per instance. The document deduplicates URLs across prerender and interactive visits. Keep native controls usable if import fails. |
 | Element effects that may overlap | Use [`MoElementModule`](../../monica-ui-components/references/primitives.md#retire-element-effects) and serialize updates if their order matters. |
-| Serialized calls in a Monica Server circuit | Use `new JsModuleSession(js, path, lifetime)` from `Monica.UI.Shell.Support` with scoped `Monica.UI.Hosting.UIBrowserLifetime`. Dispose the session on retirement. |
+| Serialized calls in a Monica Server circuit | Use `new JsModuleSession(js, path, lifetime)` from `Monica.UI.Hosting` with scoped `Monica.UI.Hosting.UIBrowserLifetime`. Dispose the session on retirement. |
 
 If the **first interactive render** needs exports, the Host with `DocumentRecovery` can preload the module. Emit `<script type="module" data-mo-module src="@path"></script>` only during prerender, in the initial response before streaming updates. Use the same resolved URL with `new JsModuleSession(js, path, lifetime, JsModuleSession.DocumentResolver)` or `new MoElementModule(js, path, lifetime.Closed, JsModuleSession.DocumentResolver)`. Startup waits for marked scripts. The resolver reuses the namespace on cold entry and imports missing modules on later visits. Keep optional features lazy and use ordinary imports outside this host.
 

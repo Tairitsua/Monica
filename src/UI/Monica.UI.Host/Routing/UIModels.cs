@@ -1,9 +1,9 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>
-/// Describes a page contributed to the Monica UI shell.
+/// Describes a page registered with the Monica UI host.
 /// </summary>
 public sealed class PageDefinition
 {
@@ -106,7 +106,7 @@ public sealed class PageDefinition
 }
 
 /// <summary>
-/// Describes one navigation entry contributed to the Monica UI shell.
+/// Describes one navigation entry registered with the Monica UI host.
 /// </summary>
 public sealed class NavigationItem
 {

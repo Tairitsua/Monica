@@ -5,7 +5,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.BuildingBlocks.UI.Localization;
 using Monica.BuildingBlocks.UI.Pages;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

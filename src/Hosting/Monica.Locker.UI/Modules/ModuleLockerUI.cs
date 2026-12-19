@@ -8,8 +8,7 @@ using Monica.Locker.UI.Localization;
 using Monica.Locker.UI.Pages;
 using Monica.Locker.UI.State;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Modules;
 

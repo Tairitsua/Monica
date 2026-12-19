@@ -1,4 +1,4 @@
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>Declares one Console component and its optional navigation destinations at startup.</summary>
 public sealed record PageRegistration

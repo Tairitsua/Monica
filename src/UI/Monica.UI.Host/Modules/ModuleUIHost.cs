@@ -18,8 +18,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Modules;
 
@@ -107,7 +106,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<ICircuitPrincipalAccessor>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<PermissionViewState>();
-        context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         context.Services.AddScoped<DraftNavigationGuard>();
     }
 
@@ -153,7 +152,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         foreach (var (from, to) in Option.RouteRedirects)
         {
             app.MapGet(from, () => Results.LocalRedirect(to.StartsWith("/", StringComparison.Ordinal) && !to.StartsWith("//", StringComparison.Ordinal) ? "~" + to : to))
-                .WithMetadata(new ShellRouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
+                .WithMetadata(new RouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
         }
 
         if (Option.ConsoleDocument is null && registry.GetRegisteredPages().Count != 0)
@@ -163,7 +162,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
 
     private static void MapRoot(WebApplication app, PageRegistry registry)
     {
-        var endpoints = app.MapRazorComponents<AppShell>()
+        var endpoints = app.MapRazorComponents<DocumentRoot>()
             .AddInteractiveServerRenderMode()
             .AddAdditionalAssemblies(registry.GetAdditionalAssemblies())
             .WithMonicaEndpoint(MonicaEndpointKind.Ui);

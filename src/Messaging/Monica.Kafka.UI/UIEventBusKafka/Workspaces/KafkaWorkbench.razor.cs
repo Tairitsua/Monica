@@ -11,7 +11,8 @@ using Monica.Kafka.UI.UIEventBusKafka.Dialogs;
 using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.Kafka.UI.UIEventBusKafka.Support;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Kafka.UI.UIEventBusKafka.Workspaces;
@@ -27,7 +28,7 @@ public partial class KafkaWorkbench
     [Parameter] public string? ClusterId { get; set; }
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
+    [Inject] private IPageAccess PageAccess { get; set; } = null!;
     [Inject] private ILogger<KafkaWorkbench> Logger { get; set; } = null!;
     private readonly object _workSync = new();
     private readonly CancellationTokenSource _lifetime = new();

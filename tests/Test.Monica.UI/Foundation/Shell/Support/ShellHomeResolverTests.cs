@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Hosting;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Xunit;
 
@@ -62,7 +63,7 @@ public sealed class ShellHomeResolverTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var provider = Services();
-        var root = Root(new ShellRouteRedirect("/system-info"));
+        var root = Root(new RouteRedirect("/system-info"));
         var resolver = Resolve(Registry(systemInfo: true), provider, new(), root);
 
         Assert.Equal("/system-info", await resolver.ResolveHomeHrefAsync(ct));
@@ -83,7 +84,7 @@ public sealed class ShellHomeResolverTests
     {
         using var provider = Services();
         var registry = Registry(systemInfo: false);
-        var looping = Resolve(registry, provider, new(), Root(new ShellRouteRedirect("/other")));
+        var looping = Resolve(registry, provider, new(), Root(new RouteRedirect("/other")));
         Assert.Equal("/first", await looping.ResolveHrefAsync("/other", TestContext.Current.CancellationToken));
         var suppressed = Resolve(registry, provider, new(), Root(new SuppressMatchingMetadata()));
         Assert.Null(await suppressed.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
@@ -102,7 +103,7 @@ public sealed class ShellHomeResolverTests
         });
         registry.Seal();
         using var provider = Services();
-        var resolver = Resolve(registry, provider, new(), Root(new ShellRouteRedirect("/swagger")));
+        var resolver = Resolve(registry, provider, new(), Root(new RouteRedirect("/swagger")));
         Assert.Null(await resolver.ResolveHrefAsync("/swagger/operations", TestContext.Current.CancellationToken));
     }
 

@@ -1,4 +1,4 @@
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Stable identifiers for the shared category taxonomy owned by the Monica UI shell.

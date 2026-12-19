@@ -6,7 +6,8 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.DevOps.UI.K8S.Pages;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.DevOps.K8S.Modules;
@@ -44,7 +45,7 @@ public sealed class ModuleK8SUITests
         await using var application = await new K8SUIApplicationFactory(requireAuthentication: true).CreateAsync(cancellationToken: ct);
         await using var scope = application.CreateScope(ct);
         var catalog = scope.Resolve<IPageCatalog>();
-        var evaluator = scope.Resolve<PageAccessEvaluator>();
+        var evaluator = scope.Resolve<IPageAccess>();
 
         foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {

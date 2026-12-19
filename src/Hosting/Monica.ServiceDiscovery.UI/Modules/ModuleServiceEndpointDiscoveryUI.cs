@@ -4,7 +4,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.ServiceDiscovery.UI.Localization;
 using Monica.ServiceDiscovery.UI.Pages;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 namespace Monica.Modules;
 

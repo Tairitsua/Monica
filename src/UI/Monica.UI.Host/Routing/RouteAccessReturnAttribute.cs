@@ -1,4 +1,4 @@
-namespace Monica.UI.Shell.Support;
+namespace Monica.UI.Routing;
 
 /// <summary>Names a registered workspace to offer when access to the annotated page is denied.</summary>
 /// <remarks>The shell evaluates the return route's access policy before showing its link.</remarks>

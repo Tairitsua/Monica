@@ -98,7 +98,7 @@ Rules:
 - Keep page code thin and move state/orchestration to `UI{Name}/State` or `Support`.
 - Reference `Monica.UI.Console`, use native HTML and isolated `.razor.css` with `--mo-*` theme tokens, and import `Monica.UI.Icons` for `MoIcons`.
 
-Declare `@page "/toolkit-audit"` on `UIAuditPage`. Contribute localization and Console pages from the UI module’s `Describe` method with `Monica.UI.Shell.Models` in scope.
+Declare `@page "/toolkit-audit"` on `UIAuditPage`. Contribute localization and Console pages from the UI module’s `Describe` method with `Monica.UI.Routing` in scope.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(

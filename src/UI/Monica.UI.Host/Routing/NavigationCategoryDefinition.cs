@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.UI.Shell.Models;
+namespace Monica.UI.Routing;
 
 /// <summary>
 /// Describes the localized presentation, hierarchy, and deterministic order of a navigation category.

@@ -6,7 +6,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.Core.UI.UIObservableInstance.Support;
 using Monica.UI.Icons;
 

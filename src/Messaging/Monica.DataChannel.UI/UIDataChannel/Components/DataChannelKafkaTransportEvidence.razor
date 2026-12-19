@@ -1,8 +1,8 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using Monica.DataChannel.Abstractions.Communication
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @inject IStringLocalizer<DataChannelResource> L
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 
 @if (Endpoint.Transport is { } transport)
 {

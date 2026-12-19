@@ -34,7 +34,7 @@ Category registrations and `PageNavigationRegistration` accept the icon fragment
 
 ```csharp
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 var tools = registry.RegisterLocalizedCategory<ExampleResource>(
     "example.tools",

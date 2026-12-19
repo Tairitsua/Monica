@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Support;
 
 namespace Monica.Core.UI.UIModuleSystem.Support;
 

@@ -4,17 +4,17 @@
 @using Microsoft.Extensions.Options
 @using Monica.Core.Localization.Abstractions
 @using Monica.UI.Shared.Components.Navigation
-@using Monica.UI.Shell.Models
+@using Monica.UI.Authorization
+@using Monica.UI.Routing
 @using Monica.Core.Results
 @using Monica.Modules
 @using Monica.Core.UI.Localization
-@using Monica.UI.Shell.Support
 @using Monica.Core.UI.UISystemInfo.Models
 @using Monica.Core.UI.UISystemInfo.Components
 @using Monica.Core.UI.UISystemInfo.Dialogs
 @using Monica.Core.UI.UISystemInfo.State
 @inject MoDialogs Dialogs
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject IPageCatalog Pages
 @inject ILocalizationCatalog Localization
 @inject SystemInfoPageSessionFactory SessionFactory

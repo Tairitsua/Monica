@@ -6,7 +6,6 @@ using Microsoft.JSInterop;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Support;
 using NSubstitute;
 using Xunit;
 

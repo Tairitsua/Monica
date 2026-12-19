@@ -8,7 +8,7 @@ using Monica.SignalR.UI.Localization;
 using Monica.SignalR.UI.Pages;
 using Monica.SignalR.UI.UISignalR.State;
 using Monica.SignalR.UI.UISignalR.Support;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace

@@ -13,7 +13,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.Core.UI.UISystemInfo.Facades;
 using Monica.Core.UI.UISystemInfo.Models;
 using Monica.Core.UI.UISystemInfo.State;
