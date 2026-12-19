@@ -20,8 +20,7 @@
 <PageTitle>@T(TitleKey)</PageTitle>
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="_content/Monica.SignalR.UI/UISignalR/signalr-debug.js"></script>
-    <script type="module" data-mo-module src="_content/Monica.SignalR.UI/UISignalR/signalr-workspace.js"></script>
+    <script type="module" data-mo-module src="@Assets[SignalRDebugJsClient.MODULE_ASSET]"></script>
 }
 
 <div class="signalr-family mo-workbench-container">

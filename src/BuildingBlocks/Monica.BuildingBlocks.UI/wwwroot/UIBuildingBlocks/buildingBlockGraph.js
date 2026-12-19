@@ -140,7 +140,7 @@ export function connect(root, receiver) {
             return;
         }
         try {
-            const worker = new Worker(new URL("./buildingBlockForceWorker.js", import.meta.url), { type: "module" });
+            const worker = new Worker(import.meta.resolve("./buildingBlockForceWorker.js"), { type: "module" });
             pending.worker = worker;
             worker.onmessage = event => finish(event.data);
             worker.onerror = event => {

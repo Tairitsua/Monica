@@ -207,11 +207,20 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
     public void UseConsoleDocument<TDocument>() where TDocument : IComponent
         => ConsoleDocument = typeof(TDocument);
 
+    /// <summary>Identifies the document that owns the Web executable's isolated CSS bundle.</summary>
+    /// <remarks>
+    /// Leave this unset for a single document or when the entry assembly contributes pages or a root
+    /// to one document. Set it in a mixed host when the entry assembly contains only shared components.
+    /// A conflicting declaration or ownership by both documents fails at startup. Split such styles
+    /// into separate Razor libraries.
+    /// </remarks>
+    public UISurface? EntryStyleSheetSurface { get; set; }
+
     /// <summary>Adds a logical static asset to the selected document, once and in registration order.</summary>
     /// <remarks>
     /// Page libraries with Host build metadata contribute their isolated styles automatically.
     /// Register other component libraries by their actual bundle paths, including the package ID and any custom base path.
-    /// A single document receives the Web project's own isolated styles. Mixed hosts require separate page libraries.
+    /// The Web project's own isolated styles are assigned automatically. See <see cref="EntryStyleSheetSurface"/>.
     /// The SDK's aggregate *.styles.css can import inactive features and is rejected in mixed hosts.
     /// </remarks>
     public void AddStyleSheet(UISurface surface, string path)

@@ -34,7 +34,7 @@ public partial class RepositoryWorkbench : IAsyncDisposable
     private readonly CancellationToken _token;
     private Task? _operation;
     private Task? _navigation;
-    private const string WorkbenchModule = "./_content/Monica.Repository.UI/js/repository-workbench.js";
+    private const string MODULE_ASSET = "_content/Monica.Repository.UI/js/repository-workbench.js";
     private Task? _afterRender;
     private Task? _retirement;
     private MoDialogSession? _confirmation;
@@ -218,7 +218,7 @@ public partial class RepositoryWorkbench : IAsyncDisposable
         {
             if (_module is null)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, WorkbenchModule);
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{MODULE_ASSET}");
                 if (!_retired) await _module.InvokeVoidAsync("bind", _root);
             }
             if (!_retired && _revealOptions && _module is not null)

@@ -6,6 +6,8 @@ namespace Monica.Logging.UI.UILogging.Support;
 /// <summary>Owns browser transfers for one page, including late imports and cancellation of file fetches.</summary>
 internal sealed class LogBrowserTransfer(IJSRuntime runtime) : IAsyncDisposable
 {
+    internal const string MODULE_ASSET = "_content/Monica.Logging.UI/js/logging-ui.js";
+
     private readonly object _sync = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HashSet<Task> _operations = [];
@@ -44,7 +46,7 @@ internal sealed class LogBrowserTransfer(IJSRuntime runtime) : IAsyncDisposable
             lock (_sync) if (_disposed) return;
             if (_module is null)
             {
-                var imported = await runtime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Logging.UI/js/logging-ui.js");
+                var imported = await runtime.InvokeAsync<IJSObjectReference>("import", $"./{MODULE_ASSET}");
                 bool retired;
                 lock (_sync)
                 {

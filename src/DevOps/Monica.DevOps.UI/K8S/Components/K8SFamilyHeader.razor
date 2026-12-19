@@ -10,7 +10,7 @@
 
 @if (HasInventory && !RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@InventoryModule"></script>
+    <script type="module" data-mo-module src="@Assets[INVENTORY_MODULE_ASSET]"></script>
 }
 <div class="k8-page" @ref="_root" aria-busy="@Busy.ToString().ToLowerInvariant()">
     <MoPageMasthead Title="@Title" Crumb="@L["Workspace:Eyebrow"]" Icon="@Icon" Class="k8-mh">
@@ -65,7 +65,7 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private ElementReference _root;
-    private const string InventoryModule = "./_content/Monica.DevOps.UI/k8s-workspace.js";
+    private const string INVENTORY_MODULE_ASSET = "_content/Monica.DevOps.UI/k8s-workspace.js";
     private bool HasInventory => Route != UIK8SRuntimeConfigPage.PAGE_URL;
     private MoElementModule? _interactionModule;
 
@@ -100,7 +100,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!HasInventory) return Task.CompletedTask;
-        _interactionModule ??= new(JS, InventoryModule, BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        _interactionModule ??= new(JS, $"./{INVENTORY_MODULE_ASSET}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         return _interactionModule.InvokeVoidAsync("connect", _root);
     }
 

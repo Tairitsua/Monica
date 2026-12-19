@@ -9,8 +9,8 @@ namespace Monica.AI.UI.UIChat.Support;
 /// </summary>
 internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsyncDisposable
 {
-    internal const string MODULE_PATH =
-        "./_content/Monica.AI.UI/UIChat/Components/ChatMessageList.razor.js";
+    internal const string MODULE_ASSET =
+        "_content/Monica.AI.UI/UIChat/Components/ChatMessageList.razor.js";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
@@ -42,7 +42,7 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
                 return;
             }
 
-            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
+            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{MODULE_ASSET}");
             if (_disposed)
             {
                 return;

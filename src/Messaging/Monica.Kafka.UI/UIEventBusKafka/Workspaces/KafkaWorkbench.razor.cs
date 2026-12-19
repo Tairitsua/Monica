@@ -19,7 +19,7 @@ namespace Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 /// <summary>Composes a routed Kafka task and owns its operations, dialogs, and sampler session.</summary>
 public partial class KafkaWorkbench
 {
-    private const string InspectorFocusModule = "./_content/Monica.Kafka.UI/js/inspector-focus.js";
+    private const string INSPECTOR_FOCUS_ASSET = "_content/Monica.Kafka.UI/js/inspector-focus.js";
 
     /// <summary>Gets or sets the task selected by the route wrapper.</summary>
     [Parameter] public KafkaWorkspace Workspace { get; set; }
@@ -106,7 +106,7 @@ public partial class KafkaWorkbench
             }
             if (firstRender)
             {
-                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, InspectorFocusModule).AsTask();
+                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{INSPECTOR_FOCUS_ASSET}").AsTask();
                 var module = await _inspectorFocus;
                 if (_retired) return;
                 await module.InvokeVoidAsync("watch", _workbenchRoot);

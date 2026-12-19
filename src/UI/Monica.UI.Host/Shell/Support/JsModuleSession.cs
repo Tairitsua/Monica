@@ -22,9 +22,9 @@ public sealed class JsModuleSession(
     string resolver = "import") : IAsyncDisposable
 {
     /// <summary>
-    /// Uses the document's preloaded module namespace when available, otherwise imports the requested URL.
-    /// Requires <c>DocumentRecovery</c> and the Host startup scripts. Opt into preloading by including the
-    /// same URL on a server-rendered module script marked <c>data-mo-module</c>.
+    /// Resolves a document-relative URL through the import map and reuses its preloaded namespace when available.
+    /// Requires <c>ImportMap</c>, <c>DocumentRecovery</c> and the Host startup scripts. To preload, render
+    /// the matching <c>Assets</c> URL on a server-rendered module script marked <c>data-mo-module</c>.
     /// </summary>
     public const string DocumentResolver = "MoHost.module";
 

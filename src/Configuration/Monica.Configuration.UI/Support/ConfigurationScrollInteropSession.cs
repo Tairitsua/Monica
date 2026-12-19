@@ -7,7 +7,7 @@ namespace Monica.Configuration.UI.Support;
 /// </summary>
 internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : IAsyncDisposable
 {
-    internal const string MODULE_PATH = "./_content/Monica.Configuration.UI/js/configuration-ui.js";
+    internal const string MODULE_ASSET = "_content/Monica.Configuration.UI/js/configuration-ui.js";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _disposeSync = new();
@@ -31,7 +31,7 @@ internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : 
 
             if (_module is null)
             {
-                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
+                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", $"./{MODULE_ASSET}");
                 if (_disposed)
                 {
                     await DisposeReferenceAsync(importedModule);

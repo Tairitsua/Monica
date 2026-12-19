@@ -1,3 +1,5 @@
+import { rovingIndex } from "../../Monica.UI.Console/js/roving-index.js";
+
 // The browser session imports this definition before the first method list is rendered.
 // The listener belongs to the element and needs no server round trip on mount or removal.
 globalThis.customElements?.define("mo-signalr-keyboard", class extends HTMLElement {
@@ -13,12 +15,13 @@ function navigate(event) {
         event.preventDefault();
         return;
     }
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const target = event.target.closest(this.dataset.moTargets);
+    if (!target) return;
     const choices = [...this.querySelectorAll(this.dataset.moTargets)].filter(element => !element.disabled);
-    const index = choices.indexOf(event.target.closest(this.dataset.moTargets));
+    const index = choices.indexOf(target);
     if (index < 0) return;
-    const next = event.key === "Home" ? 0 : event.key === "End" ? choices.length - 1
-        : Math.max(0, Math.min(choices.length - 1, index + (["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1)));
+    const next = rovingIndex(event.key, index, choices.length);
+    if (next < 0) return;
     event.preventDefault();
-    choices[next]?.focus();
+    choices[next].focus();
 }

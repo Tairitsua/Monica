@@ -7,7 +7,7 @@ namespace Monica.AI.UI.UIChat.Support;
 /// <summary>Owns one chat surface's resize controller and browser-wide reading-width preference.</summary>
 internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStorage storage) : IAsyncDisposable
 {
-    internal const string MODULE_PATH = "./_content/Monica.AI.UI/UIChat/Components/ChatContainer.razor.js";
+    internal const string MODULE_ASSET = "_content/Monica.AI.UI/UIChat/Components/ChatContainer.razor.js";
     internal const string STORAGE_KEY = "ai:chat:reading-width";
     internal const int DEFAULT_WIDTH = 880;
     internal const int MIN_WIDTH = 560;
@@ -30,7 +30,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             var width = await storage.GetAsync(STORAGE_KEY, DEFAULT_WIDTH);
             if (_disposed) return;
             // Imports create owned resources, so always observe them even when disposal starts meanwhile.
-            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
+            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{MODULE_ASSET}");
             if (_disposed) return;
             _preferredWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
             _callback = DotNetObjectReference.Create(this);

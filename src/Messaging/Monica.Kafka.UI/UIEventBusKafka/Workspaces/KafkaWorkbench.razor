@@ -14,7 +14,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@InspectorFocusModule"></script>
+    <script type="module" data-mo-module src="@Assets[INSPECTOR_FOCUS_ASSET]"></script>
 }
 <div class="mo-workbench-container">
 <div @ref="_workbenchRoot" class="kafka-workbench mo-page-shell mo-page-shell--workbench mo-page-shell--full-width" aria-busy="@(IsWorking ? "true" : null)">

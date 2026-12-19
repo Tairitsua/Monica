@@ -57,6 +57,10 @@ If the **first interactive render** needs exports, the Host with `DocumentRecove
 
 For direct circuit calls that disposal must drain, create `using var call = lifetime.StartCall();` per invocation and pass `call.Token` to the runtime. This preserves the configured timeout and signals permanent circuit closure. A temporary disconnect leaves the circuit alive. Component retirement can happen earlier and needs its own tracking.
 
+Use a single logical asset key such as `_content/YourLibrary/js/panel.js`. In the HTML document, place `<ImportMap />` after the base element and before module scripts. Use `Assets[key]` in script sources. `JsModuleSession.DocumentResolver` maps document-relative paths to those same URLs and returns prepared namespaces synchronously. A module Worker needs its own entry resolution and cannot use the document map for its internal imports.
+
+Console modules can use `downloadBlob(blob, fileName)` from `Monica.UI.Console/js/mo-download.js` for a finished Blob and `MoClipboard.copyText(text)` for text. The feature owns authorization, network streams and preview URL disposal. For linear keyboard navigation, `rovingIndex(key, current, count)` from `js/roving-index.js` clamps movement and returns -1 for an unrelated key or empty list. The control owns allowed keys, focus, tab stops, selection and activation.
+
 ### 2.4 Release a directly imported reference
 
 For a standalone component that only imports a module, retain the task until it adopts or releases the reference. Real callers must also drain active uses before releasing the module.

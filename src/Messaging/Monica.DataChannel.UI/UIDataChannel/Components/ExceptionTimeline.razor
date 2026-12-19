@@ -8,7 +8,7 @@
 
 @if (!RendererInfo.IsInteractive && (Query.Compare || _window.Channels.Length > 0))
 {
-    <script type="module" data-mo-module src="@DataChannelBindings.ModulePath"></script>
+    <script type="module" data-mo-module src="@Assets[DataChannelBindings.ModuleAsset]"></script>
 }
 <section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" id="@_timelineId">
     <header class="dk-head">
@@ -194,7 +194,7 @@
             if (_module is null && !Query.Compare && _window.Channels.Length > 0)
             {
                 _reference = DotNetObjectReference.Create(this);
-                _module = new JsModuleSession(JS, DataChannelBindings.ModulePath, BrowserLifetime, JsModuleSession.DocumentResolver);
+                _module = new JsModuleSession(JS, $"./{DataChannelBindings.ModuleAsset}", BrowserLifetime, JsModuleSession.DocumentResolver);
                 await _module.InvokeVoidAsync("observeTimeline", _timelineId, _reference);
             }
             else if (_focusKey is not null && _focusKey == Query.Cursor && _module is not null)

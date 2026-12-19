@@ -22,7 +22,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@JsModulePath"></script>
+    <script type="module" data-mo-module src="@Assets[LogBrowserTransfer.MODULE_ASSET]"></script>
 }
 
 <section class="log-viewer-wrapper @(Workbench ? "log-workbench-viewer" : null)" aria-label="@L["Workbench:Viewer:Heading"]" data-source-generation="@Source?.Generation" data-position-revision="@_positionRevision.ToString(CultureInfo.InvariantCulture)">
@@ -151,7 +151,6 @@
     [Parameter] public bool Workbench { get; set; }
 
     private const int RowsPerPage = 100;
-    private const string JsModulePath = "./_content/Monica.Logging.UI/js/logging-ui.js";
     private readonly object _ownershipLock = new();
     private readonly HashSet<Task> _operations = [];
     private readonly List<int> _matchedLineIndices = [];
@@ -217,7 +216,7 @@
     private int PageEnd => Math.Min(CurrentLines.Count, PageStart + RowsPerPage);
     private bool CanLoadEarlier => LoadMoreRequested is not null && (FirstRetainedLineNumber ?? CurrentLines.FirstOrDefault()?.AbsoluteLineNumber) is > 1;
     protected override void OnInitialized()
-        => _jsModule = new JsModuleSession(JsRuntime, JsModulePath, BrowserLifetime, JsModuleSession.DocumentResolver);
+        => _jsModule = new JsModuleSession(JsRuntime, $"./{LogBrowserTransfer.MODULE_ASSET}", BrowserLifetime, JsModuleSession.DocumentResolver);
 
     protected override void OnParametersSet()
     {
@@ -673,7 +672,8 @@
     private Task CopyLineAsync(ViewerLineReference? reference, LogCopyFormat format) => reference is null ? Task.CompletedTask : CopyRawTextAsync(reference.Line.GetCopyText(format));
     private Task CopyRawTextAsync(string text) => RunOwned(async () =>
     {
-        var copied = await InvokeJsAsync<bool>("copyToClipboard", text);
+        using var call = BrowserLifetime.StartCall();
+        var copied = await JsRuntime.InvokeAsync<bool>("MoClipboard.copyText", call.Token, text);
         if (!_disposed) Notifications.Publish(copied ? L["Page:Components:Viewer:Messages:Copied", text[..Math.Min(50, text.Length)]] : L["Workbench:Viewer:CopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Error);
     });
     private int FindCurrentIndex(ViewerLineReference reference)

@@ -9,9 +9,9 @@
 <PageTitle>@L["Pages:AIChat:Title"]</PageTitle>
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@ChatLayoutInteropSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@Assets[ChatLayoutInteropSession.MODULE_ASSET]"></script>
 }
-<HeadContent><link href="_content/Monica.AI.UI/css/ai-chat-page.css" rel="stylesheet" /></HeadContent>
+<HeadContent><link href="@Assets["_content/Monica.AI.UI/css/ai-chat-page.css"]" rel="stylesheet" /></HeadContent>
 @{
     RenderFragment history = @<div class="history-panel">
         <SessionList Filter="@SessionFilter" FilterChanged="ChangeSessionFilter" Sessions="@PageState.Sessions" CurrentSessionId="@PageState.CurrentSessionId"

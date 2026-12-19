@@ -18,10 +18,13 @@ internal sealed class DocumentStyleSheets
 
         if (Assembly.GetEntryAssembly() is { } entry && Metadata(entry, "Monica.UI.EntryCss") is { } files)
         {
-            if (mixed)
+            var surface = ResolveEntrySurface(host, catalog, entry, files);
+            var bundle = Metadata(entry, "Monica.UI.EntryBundle")!;
+            if (styles.Any(pair => pair.Key != surface && pair.Value.Contains(bundle, StringComparer.Ordinal)))
                 throw new InvalidOperationException(
-                    $"Move entry project styles into a product or Console Razor class library before mixing documents: {files}.");
-            styles[host.IsConsoleOnly ? UISurface.Console : UISurface.Product].Add(Metadata(entry, "Monica.UI.EntryBundle")!);
+                    $"Entry style '{bundle}' belongs to {surface}. Remove the conflicting AddStyleSheet registration.");
+            if (!styles[surface].Contains(bundle, StringComparer.Ordinal))
+                styles[surface].Add(bundle);
         }
 
         foreach (var assembly in catalog.GetAdditionalAssemblies())
@@ -44,6 +47,26 @@ internal sealed class DocumentStyleSheets
     }
 
     internal IReadOnlyList<string> For(UISurface surface) => _styles[surface];
+
+    internal static UISurface ResolveEntrySurface(ModuleUIHostOption host, IPageCatalog catalog, Assembly entry, string files)
+    {
+        var product = host.ConsoleDocument is null || host.PageAssemblies.Contains(entry);
+        var console = host.IsConsoleOnly || host.ConsoleDocument?.Assembly == entry
+            || catalog.GetRegisteredPages().Any(page => page.ComponentType.Assembly == entry);
+
+        if (product && console)
+            throw new InvalidOperationException(
+                $"Product and Console both use the entry assembly. Split its isolated styles into separate Razor libraries: {files}.");
+        if (!product && !console)
+            return host.EntryStyleSheetSurface ?? throw new InvalidOperationException(
+                $"Set {nameof(host.EntryStyleSheetSurface)} to Product or Console to assign the entry project's isolated styles: {files}.");
+
+        var owner = product ? UISurface.Product : UISurface.Console;
+        if (host.EntryStyleSheetSurface is { } declared && declared != owner)
+            throw new InvalidOperationException(
+                $"{nameof(host.EntryStyleSheetSurface)} is {declared}, but {owner} owns the entry project's isolated styles: {files}.");
+        return owner;
+    }
 
     private static string? Metadata(Assembly assembly, string key) =>
         assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(item => item.Key == key)?.Value;

@@ -8,7 +8,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@ConfigurationScrollInteropSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@Assets[ConfigurationScrollInteropSession.MODULE_ASSET]"></script>
 }
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
@@ -344,7 +344,7 @@
         {
             if (register)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, ConfigurationScrollInteropSession.MODULE_PATH);
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{ConfigurationScrollInteropSession.MODULE_ASSET}");
                 if (_disposed) return;
                 await _module.InvokeVoidAsync("registerCatalogSlashShortcut", _shortcutOwner, _searchBox!.InputElement, _scrollContainer);
             }

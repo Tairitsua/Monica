@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 
-const source = await readFile(new URL('../../../../src/Observability/Monica.Logging.UI/wwwroot/js/logging-ui.js', import.meta.url), 'utf8');
-const { downloadContent, downloadFile } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const download = new URL('../../../../src/UI/Monica.UI.Console/wwwroot/js/mo-download.js', import.meta.url);
+const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+        return nextResolve(specifier === '../../Monica.UI.Console/js/mo-download.js' ? download.href : specifier, context);
+    }
+});
+const { downloadContent, downloadFile } = await import('../../../../src/Observability/Monica.Logging.UI/wwwroot/js/logging-ui.js');
+hook.deregister();
 
 // These tests own browser boundaries only; they do not emulate browser download policy.
 function browser(t, { response, fetchError, clickError, hasHost = true } = {}) {
@@ -143,6 +149,7 @@ for (const url of [
         assert.ok(download.blob instanceof Blob, 'The object URL must still be valid when the browser receives the click');
         assert.deepEqual(Buffer.from(await download.blob.arrayBuffer()), bytes);
         assert.ok(surface.anchors.every(anchor => !anchor.isConnected));
+        assert.ok(surface.activeUrls.has(download.href), 'Keep the URL alive until the browser can consume the click');
 
         surface.runTimers();
         assert.equal(surface.activeUrls.size, 0);

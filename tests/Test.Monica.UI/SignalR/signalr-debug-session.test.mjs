@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import test from "node:test";
 
 const moduleUrl = new URL("../../../src/Messaging/Monica.SignalR.UI/wwwroot/UISignalR/signalr-debug.js", import.meta.url);
+const rovingIndex = new URL("../../../src/UI/Monica.UI.Console/wwwroot/js/roving-index.js", import.meta.url);
+const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+        return nextResolve(specifier === "../../Monica.UI.Console/js/roving-index.js" ? rovingIndex.href : specifier, context);
+    }
+});
+test.after(() => hook.deregister());
 
 function deferred() {
     let resolve;

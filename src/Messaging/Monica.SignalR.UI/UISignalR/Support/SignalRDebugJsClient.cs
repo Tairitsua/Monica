@@ -17,6 +17,7 @@ public sealed class SignalRDebugJsClient(
     IStringLocalizer<SignalRResource> localizer)
     : IAsyncDisposable
 {
+    internal const string MODULE_ASSET = "_content/Monica.SignalR.UI/UISignalR/signalr-debug.js";
     private const int MAX_MESSAGE_COUNT = 1000;
     private static readonly TimeSpan SHUTDOWN_DRAIN_TIMEOUT = TimeSpan.FromSeconds(5);
 
@@ -79,7 +80,7 @@ public sealed class SignalRDebugJsClient(
 
             var module = await jsRuntime.InvokeAsync<IJSObjectReference>(
                 JsModuleSession.DocumentResolver,
-                "./_content/Monica.SignalR.UI/UISignalR/signalr-debug.js");
+                $"./{MODULE_ASSET}");
             if (_disposed)
             {
                 await DisposeInteropReferenceAsync(module);

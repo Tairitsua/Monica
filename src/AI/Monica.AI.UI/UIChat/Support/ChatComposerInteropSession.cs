@@ -12,8 +12,8 @@ internal sealed class ChatComposerInteropSession(
     IJSRuntime jsRuntime,
     ChatInputArea callbackTarget) : IAsyncDisposable
 {
-    internal const string MODULE_PATH =
-        "./_content/Monica.AI.UI/UIChat/Components/ChatInputArea.razor.js";
+    internal const string MODULE_ASSET =
+        "_content/Monica.AI.UI/UIChat/Components/ChatInputArea.razor.js";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
@@ -53,7 +53,7 @@ internal sealed class ChatComposerInteropSession(
                 return;
             }
 
-            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
+            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, $"./{MODULE_ASSET}");
             if (_disposed)
             {
                 return;

@@ -6,7 +6,7 @@
 
 @if (Session?.Turns.Count > 0 && !RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@ChatMessageListInteropSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@Assets[ChatMessageListInteropSession.MODULE_ASSET]"></script>
 }
 <div class="message-list" @ref="_messageListRef" data-follow-chat="@(EnableAutoScroll && IsSending ? "true" : "false")" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
     @if (Session?.Turns.Count is not > 0)

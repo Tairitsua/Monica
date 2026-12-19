@@ -1,4 +1,5 @@
 import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
+import { downloadBlob } from "../../Monica.UI.Console/js/mo-download.js";
 import { roundedRectPath, topRoundedRectPath, bottomRoundedRectPath, chevronPoints } from "../../Monica.UI.Console/js/graph/canvas-graph-theme.js";
 import { edgeGeometryToSvgPath } from "./buildingBlockGraphLayout.js";
 import { computeGraphFocus, suppressRestingEdges, paintGraphStatic, paintGraphOverlay } from "./buildingBlockGraphCanvasRenderer.js";
@@ -85,13 +86,5 @@ export function serializeBuildingBlockGraphSvg({ scene, index, data, view, palet
 
 export function downloadBuildingBlockGraphSvg(state, filename) {
     const svg = serializeBuildingBlockGraphSvg(state);
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), filename);
 }

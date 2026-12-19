@@ -1,3 +1,5 @@
+import { rovingIndex } from "../../Monica.UI.Console/js/roving-index.js";
+
 // These listeners belong to their rendered elements. No window-level handlers or callback
 // references survive when an explorer or provider page is removed.
 customElements.define("mo-state-workspace", class extends HTMLElement {
@@ -13,14 +15,10 @@ function connectNavigation(root) {
         const group = event.target.closest('[data-ss-roving]');
         if (!group || !event.target.matches('[data-ss-roving-item]')) return;
         const items = [...group.querySelectorAll('[data-ss-roving-item]')];
-        const current = items.indexOf(event.target);
-        const destinations = {
-            ArrowLeft: current - 1, ArrowUp: current - 1, ArrowRight: current + 1,
-            ArrowDown: current + 1, Home: 0, End: items.length - 1
-        };
-        if (!Object.hasOwn(destinations, event.key)) return;
+        const next = rovingIndex(event.key, items.indexOf(event.target), items.length);
+        if (next < 0) return;
         event.preventDefault();
-        items[Math.max(0, Math.min(items.length - 1, destinations[event.key]))]?.focus();
+        items[next].focus();
     };
     const remember = event => {
         const group = event.target.closest('[data-ss-roving]');

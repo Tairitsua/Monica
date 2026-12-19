@@ -19,6 +19,8 @@ namespace Monica.WebApi.UI.Pages;
 /// <summary>Owns the routed workbench's browser lifetime and coordinates its circuit-local selection.</summary>
 public partial class UISwaggerPage
 {
+    private const string MODULE_ASSET = "_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js";
+
     [Inject] private IStringLocalizer<SwaggerUiResource> L { get; set; } = null!;
     [Inject] public SwaggerWorkbenchSession Session { get; set; } = null!;
     [Inject] public SwaggerCrossDocumentIndex Index { get; set; } = null!;
@@ -126,7 +128,7 @@ public partial class UISwaggerPage
     {
         if (firstRender && !_disposed)
         {
-            var asset = Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"];
+            var asset = Assets[MODULE_ASSET];
             _http = new SwaggerHttpInteropSession(JS, $"./{asset}", Browser.Closed);
             _callback = DotNetObjectReference.Create(this);
             await InitializeInteropAsync();

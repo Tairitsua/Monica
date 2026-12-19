@@ -1,4 +1,15 @@
 <Project>
+  <!-- By this point the Web SDK has resolved the effective value, including automatic
+       detection of local Razor components. Use resolved references for both NuGet and source builds. -->
+  <Target Name="MonicaValidateUIHostWebAssets" AfterTargets="ResolveAssemblyReferences"
+          Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true' and '$(DesignTimeBuild)' != 'true' and
+                     ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
+                     '$(RequiresAspNetWebAssets)' != 'true' and
+                     @(ReferencePath->AnyHaveMetadataValue('Filename', 'Monica.UI.Host'))">
+    <Error Code="MONICAUI001"
+           Text="Monica.UI.Host requires the Blazor startup script. Set &lt;RequiresAspNetWebAssets&gt;true&lt;/RequiresAspNetWebAssets&gt; in $(MSBuildProjectFile), then restore and republish the Web executable." />
+  </Target>
+
   <!-- Preserve the SDK's bundle identity even if PackageId differs from AssemblyName. -->
   <Target Name="MonicaCollectDocumentStyles" BeforeTargets="GetAssemblyAttributes"
           DependsOnTargets="ResolveScopedCssInputs"

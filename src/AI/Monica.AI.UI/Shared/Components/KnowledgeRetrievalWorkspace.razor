@@ -16,7 +16,7 @@
 @* Keep the module in the first streamed response. The initial snapshot can arrive in a later template. *@
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" data-mo-module src="@KeyboardModule"></script>
+    <script type="module" data-mo-module src="@Assets[KeyboardModule]"></script>
 }
 <div class="kr-page" @ref="_root">
     <KnowledgeRetrievalHeader Title="@Title" CurrentRoute="@Route" Collection="@Collection"
@@ -79,7 +79,7 @@
     private bool ReadRaw => InspectionRaw == "1" || InspectionRaw is null
         && Inspection?.StartsWith("source:", StringComparison.Ordinal) == true;
 
-    internal const string KeyboardModule = "./_content/Monica.AI.UI/knowledge-retrieval.js";
+    internal const string KeyboardModule = "_content/Monica.AI.UI/knowledge-retrieval.js";
     private ElementReference _root;
     private MoElementModule? _effects;
     private Task? _binding;
@@ -93,7 +93,7 @@
         if (!evidenceChanged && (!HasRovingItems || _binding is not null)) return;
 
         _evidenceOpen = open;
-        var effects = _effects ??= new(JS, KeyboardModule, BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        var effects = _effects ??= new(JS, $"./{KeyboardModule}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         await (_binding ??= effects.InvokeVoidAsync("bindRoving", _root));
         if (evidenceChanged && open == _evidenceOpen)
             await effects.InvokeVoidAsync("trackEvidenceFocus", _root, open);
