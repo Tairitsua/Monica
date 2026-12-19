@@ -273,7 +273,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
             ],
             "monica-ui-components": [
-                "src/UI/Monica.UI.Console/UIDiffHighlight/", "src/UI/Monica.UI.Console/Modules/ModuleDiffHighlight.cs",
+                "src/UI/Monica.UI.Console/Diff/",
                 "src/UI/Monica.UI.Console/Shared/",
             ],
         }

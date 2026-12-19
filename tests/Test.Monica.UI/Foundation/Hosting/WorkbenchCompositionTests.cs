@@ -10,7 +10,7 @@ using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Support;
-using Monica.UI.UIDiffHighlight.Abstractions;
+using Monica.UI.Diff;
 using Monica.Utilities.UI.Pages;
 using ShellOnly.UI;
 using Xunit;

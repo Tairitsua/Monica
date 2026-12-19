@@ -127,7 +127,7 @@ internal sealed record DiffHighlightSpecimen(string Id, string Icon, string Orig
         policy.version=2026.11.28
         policy.owner=FlightDispatch.Role
         policy.defaultAction=Allow
-        # Compact serialized scope matrix (exceeds SimpleMyers 1,000-char LCS cap)
+        # Compact serialized scope matrix (exceeds the inline character limit)
         policy.scopes=["flight:read:zggg","flight:write:zggg","flight:dispatch:zggg","flight:plan:zggg","flight:dynamic:zggg","flight:history:zggg","flight:alarm:zggg","flight:telegraph:aftn:zggg","flight:telegraph:sita:zggg","flight:route:zggg","flight:weather:metar:zggg","flight:weather:taf:zggg","flight:notam:read:zggg","flight:notam:ack:zggg","flight:slot:allocate:zggg","flight:slot:release:zggg","flight:stand:assign:zggg","flight:gate:assign:zggg","flight:crew:sync:zggg","flight:baggage:sync:zggg","flight:fuel:estimate:zggg","flight:deicing:schedule:zggg","flight:runway:status:zggg","flight:atc:clearance:zggg","flight:atc:handoff:zggg","flight:radar:track:zggg","flight:adsb:ingest:zggg","flight:mlat:ingest:zggg","flight:audit:read:zggg","flight:audit:export:zggg","flight:config:read:zggg","flight:config:stage:zggg","flight:config:apply:zggg","flight:health:probe:zggg","flight:metrics:scrape:zggg","flight:jobs:trigger:zggg","flight:jobs:pause:zggg","flight:lease:inspect:zggg","flight:sync:primary:zggg","flight:sync:secondary:zggg","flight:dispatch:archive:zggg","flight:dispatch:replay:zggg","flight:dispatch:notify:zggg","flight:legacy:bridge:v1"]
         policy.auditRetentionDays=30
         policy.strictValidation=true
@@ -141,7 +141,7 @@ internal sealed record DiffHighlightSpecimen(string Id, string Icon, string Orig
     private const string IDENTICAL =
         """
         {
-          "Module": "ModuleDiffHighlight",
+          "Module": "ModuleDiffHighlightUI",
           "DefaultMode": "Line",
           "DefaultOutputFormat": "Html",
           "ContextLines": 3,

@@ -14,7 +14,6 @@ public static class ShellHost
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
             monica.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             monica.AddUIShell(options => options.AppName = "Shell-only host");
-            monica.AddDiffHighlight();
         });
 
         var application = builder.Build();

@@ -849,6 +849,7 @@
     "AddedToolGroup": "Added tools (+{0})",
     "RemovedToolGroup": "Removed tools (−{0})",
     "ChangedToolGroup": "Updated definitions ({0})",
+    "PromptTooLarge": "The system prompt changed. The full comparison exceeds the limit.",
     "PromptUnchanged": "System prompt text unchanged.",
     "PromptAndToolsChanged": "This request changed the effective system prompt and tool definitions.",
     "PromptOnlyChanged": "This request changed the effective system prompt.",

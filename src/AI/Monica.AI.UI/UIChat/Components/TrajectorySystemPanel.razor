@@ -2,8 +2,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
 @using Monica.UI.Shared.Components.Visual
-@using Monica.UI.UIDiffHighlight.Abstractions
-@using Monica.UI.UIDiffHighlight.Models
+@using Monica.UI.Diff
 @inject IStringLocalizer<AIResource> L
 @inject IDiffHighlight Diff
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
@@ -50,7 +49,11 @@
         }
         <section class="record-section">
             <h3>@L["Workspace:PromptChanges"]</h3>
-            @if (_promptDiff.Count == 0)
+            @if (_promptTooLarge)
+            {
+                <p class="record-muted">@L["Workspace:PromptTooLarge"]</p>
+            }
+            else if (_promptDiff.Count == 0)
             {
                 <p class="record-muted">@L["Workspace:PromptUnchanged"]</p>
             }
@@ -98,10 +101,11 @@
     [Parameter] public DateTimeOffset? RecordedAt { get; set; }
 
     private IReadOnlyList<DiffLine> _promptDiff = [];
+    private bool _promptTooLarge;
     private (string? Old, string? New) _promptIdentity;
     private ChatToolSchema[] _added = [], _removed = [], _changed = [];
     private bool _orderChanged;
-    private string ChangeReason => (_promptDiff.Count > 0, _added.Length + _removed.Length + _changed.Length > 0 || _orderChanged) switch
+    private string ChangeReason => (_promptTooLarge || _promptDiff.Count > 0, _added.Length + _removed.Length + _changed.Length > 0 || _orderChanged) switch
     {
         (true, true) => "Workspace:PromptAndToolsChanged",
         (true, false) => "Workspace:PromptOnlyChanged",
@@ -116,8 +120,9 @@
         if (_promptIdentity != (previous.Prompt, current.Prompt))
         {
             _promptIdentity = (previous.Prompt, current.Prompt);
-            _promptDiff = previous.Prompt == current.Prompt ? [] : Diff.Highlight(previous.Prompt ?? "", current.Prompt ?? "",
-                new DiffHighlightOptions { OutputFormat = EDiffOutputFormat.PlainText }).Lines;
+            var result = previous.Prompt == current.Prompt ? null : Diff.Highlight(previous.Prompt ?? "", current.Prompt ?? "");
+            _promptTooLarge = result is DiffResult.TooLarge;
+            _promptDiff = result is DiffResult.Completed compared ? compared.Lines : [];
         }
 
         var oldTools = previous.Tools.ToLookup(tool => tool.Name, StringComparer.Ordinal);

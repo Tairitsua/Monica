@@ -43,7 +43,6 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleConfiguration>();
-        module.Require<ModuleDiffHighlight>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ConfigurationUIResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(

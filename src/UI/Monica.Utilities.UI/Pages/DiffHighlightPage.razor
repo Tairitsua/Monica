@@ -1,14 +1,14 @@
 @attribute [Route(DIFF_HIGHLIGHT_URL)]
 @using Monica.UI.Localization
-@using Monica.UI.UIDiffHighlight.Components
-@using Monica.UI.UIDiffHighlight.Models
+@using Monica.UI.Diff.Components
+@using Monica.UI.Diff
 @using Monica.Utilities.UI.UIDiffHighlight.State
 @inject IStringLocalizer<SharedResource> SharedL
 @inject IStringLocalizer<DiffHighlightResource> L
 
 @{ var comparison = Comparison; }
 <PageTitle>@L["DiffHighlightPage:PageTitle"]</PageTitle>
-<div class="diff-highlight-page" @ref="_pageElement" data-accepted-revision="@_accepted?.Revision"
+<div class="diff-highlight-page" @ref="_pageElement" data-accepted-revision="@comparison.Accepted?.Revision"
      data-draft-revision="@comparison.DraftRevision" data-visit="@_visit">
     <MoPageMasthead Class="diff-page-masthead" Icon="@MoIcons.Columns" SealAccent="true" Title="@L["DiffHighlightPage:Title"]">
         <Meta>
@@ -20,7 +20,7 @@
             <span>@L["DiffHighlightPage:Description"]</span>
         </Meta>
         <Actions>
-            @if (_accepted is { } accepted)
+            @if (comparison.Accepted is { } accepted)
             {
                 <div class="diff-page-receipt" title="@UiTime.Format(accepted.ReceivedAt)">
                     <span>@L["DiffHighlightPage:Revision", accepted.Revision]</span>
@@ -37,7 +37,7 @@
                     aria-expanded="@Pressed(_draftsOpen)" aria-controls="diff-drafts">
                 <MoIcon Icon="@MoIcons.Edit" />
                 @L[_draftsOpen ? "DiffHighlightPage:HideDrafts" : "DiffHighlightPage:EditDrafts"]
-                @if (!comparison.IsAcceptedCurrent && _accepted is not null)
+                @if (!comparison.IsAcceptedCurrent && comparison.Accepted is not null)
                 {
                     <span class="diff-draft-indicator" aria-hidden="true"></span>
                 }
@@ -146,7 +146,8 @@
         <div class="diff-failure">
             <div class="mo-alert" data-tone="error" role="alert">
                 <MoIcon Icon="@MoIcons.Error" />
-                <div><strong>@L["DiffHighlightPage:ComparisonFailed"]</strong> @failure.Message</div>
+                <div><strong>@L["DiffHighlightPage:ComparisonFailed"]</strong>
+                    @if (failure.TooLarge) { @SharedL["DiffViewer:TooLarge"] }</div>
             </div>
         </div>
     }
@@ -175,9 +176,9 @@
     </label>;
 
     private RenderFragment Reader => @<text>
-        @if (_accepted is { } accepted && _result is { } result)
+        @if (Comparison.Accepted is { } accepted)
         {
-            <DiffResultPresentation Result="@result" Workbench="true" Embedded="@_embedded" Continuous="@(!_embedded)" MaxBodyHeight="38rem"
+            <DiffResultPresentation Result="@accepted.Result" Workbench="true" Embedded="@_embedded" Continuous="@(!_embedded)" MaxBodyHeight="38rem"
                                     IsCurrent="@Comparison.IsAcceptedCurrent" InputsEmpty="@accepted.Input.IsEmpty"
                                     ComparedAt="@accepted.ReceivedAt" HeadingId="diff-accepted-heading" ViewMode="EDiffViewMode.Split"
                                     OriginalLabel="@SourceLabel(accepted.Input.OriginText, true)" UpdatedLabel="@SourceLabel(accepted.Input.NewText, false)"

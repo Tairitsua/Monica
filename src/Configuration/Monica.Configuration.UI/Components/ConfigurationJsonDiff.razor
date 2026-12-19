@@ -1,4 +1,4 @@
-@using Monica.UI.UIDiffHighlight.Models
+@using Monica.UI.Diff
 @using Monica.Configuration.UI.Support
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -32,7 +32,7 @@
     /// <summary>Updated document after the owning configuration workflow has applied its redaction policy.</summary>
     [Parameter, EditorRequired] public string NewText { get; set; } = string.Empty;
     /// <summary>Optional accepted comparison rules. Embedded comparisons start with character detail.</summary>
-    [Parameter] public DiffHighlightOptions? Options { get; set; }
+    [Parameter] public DiffOptions? Options { get; set; }
     /// <summary>Initial reader layout; defaults to Split.</summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Split;
     /// <summary>Optional original source identity, such as a snapshot version number.</summary>
@@ -55,7 +55,7 @@
     private DiffPathTarget[] _targets = [];
     private string? _selectedPath;
 
-    private DiffHighlightOptions EffectiveOptions => new()
+    private DiffOptions EffectiveOptions => new()
     {
         Mode = EDiffHighlightMode.Character,
         ContextLines = Options?.ContextLines ?? 3,

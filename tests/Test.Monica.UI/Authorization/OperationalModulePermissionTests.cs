@@ -22,7 +22,7 @@ using Monica.Repository.Facades;
 using Monica.ServiceDiscovery.Facades;
 using Monica.StateStore.UI.Facades;
 using Monica.Testing.Hosting;
-using Monica.UI.UIDiffHighlight.Facades;
+using Monica.UI.Diff;
 using Monica.Utilities.UI.Connectivity.Facades;
 using Monica.Utilities.UI.Text.Facades;
 using Monica.Utilities.UI.Text.Models;
@@ -49,7 +49,8 @@ public sealed class OperationalModulePermissionTests
         Assert.Equal(read, (await scope.Resolve<ExecutionTimingFacade>().GetStatisticsAsync()).Status);
         Assert.Equal(read, (await scope.Resolve<HealthCheckFacade>().GetSnapshotAsync(cancellationToken: Token)).Status);
         Assert.Equal(read, (await scope.Resolve<RoleHealthFacade>().GetSnapshotAsync()).Status);
-        Assert.Equal(read, (await scope.Resolve<DiffHighlightFacade>().HighlightAsync("old", "new")).Status);
+        Assert.IsType<DiffResult.Completed>(await scope.Resolve<IDiffHighlight>().HighlightAsync("old", "new", cancellationToken: Token));
+        Assert.Equal(inspect, (await scope.Resolve<IPermissionAuthorizer>().AuthorizeAsync(DiffHighlightPermissions.View, ct: Token)).IsAllowed);
         Assert.Equal(read, (await scope.Resolve<TextTransformFacade>().TransformAsync(new("{}", TextTransformOperation.FormatJson))).Status);
         Assert.Equal(denied, (await scope.Resolve<ConnectivityProbeFacade>().ProbeAsync(null!, Token)).Status);
         Assert.Equal(denied, (await scope.Resolve<MemoryDiagnosticsFacade>().GetCurrentSnapshotAsync()).Status);

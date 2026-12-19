@@ -2,9 +2,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
 using Monica.UI.Shared.Services;
-using Monica.UI.UIDiffHighlight.Facades;
-using Monica.UI.UIDiffHighlight.Models;
-using Monica.UI.UIDiffHighlight.State;
+using Monica.UI.Diff;
+using Monica.UI.Diff.State;
 using Monica.Utilities.UI.UIDiffHighlight.State;
 
 namespace Monica.Utilities.UI.Pages;
@@ -17,7 +16,8 @@ public partial class DiffHighlightPage : IAsyncDisposable
     private static readonly EDiffHighlightMode[] Modes =
         [EDiffHighlightMode.Character, EDiffHighlightMode.Line, EDiffHighlightMode.Mixed];
 
-    [Inject] private DiffHighlightFacade DiffHighlightFacade { get; set; } = null!;
+    [Inject] private Microsoft.Extensions.Logging.ILogger<DiffHighlightPage> Logger { get; set; } = null!;
+    [Inject] private IDiffHighlight Diff { get; set; } = null!;
     [Inject] private MoTimeFormatter UiTime { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
@@ -30,8 +30,6 @@ public partial class DiffHighlightPage : IAsyncDisposable
     private readonly List<Task> _revealTasks = [];
     private DiffComparisonController _controller = null!;
     private DiffHighlightSpecimen? _specimen;
-    private DiffComparisonEvidence? _accepted;
-    private DiffHighlightResult? _result;
     private ElementReference _pageElement;
     private Task<IJSObjectReference>? _moduleImport;
     private long? _revealRevision;
@@ -54,26 +52,28 @@ public partial class DiffHighlightPage : IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        _controller = DiffComparisonController.ForFacade(DiffHighlightFacade);
+        _controller = new(Diff, Logger);
         var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
         _draftsOpen = Value("drafts") == "1";
         _rulesOpen = Value("rules") == "1";
-        _state.Options.IgnoreWhitespace = Value("ws") == "1";
-        _state.Options.IgnoreCase = Value("ic") == "1";
-        _state.Options.Mode = Value("mode") switch
+        _state.Options = new()
         {
-            "line" => EDiffHighlightMode.Line,
-            "mixed" => EDiffHighlightMode.Mixed,
-            _ => EDiffHighlightMode.Character
+            IgnoreWhitespace = Value("ws") == "1",
+            IgnoreCase = Value("ic") == "1",
+            Mode = Value("mode") switch
+            {
+                "line" => EDiffHighlightMode.Line,
+                "mixed" => EDiffHighlightMode.Mixed,
+                _ => EDiffHighlightMode.Character
+            },
+            OutputFormat = Value("format") switch
+            {
+                "markdown" => EDiffOutputFormat.Markdown,
+                "plaintext" => EDiffOutputFormat.PlainText,
+                _ => EDiffOutputFormat.Html
+            },
+            MaxCharacterDiffLength = int.TryParse(Value("cap"), out var limit) && limit is >= 100 and <= 1000 ? limit : 1000
         };
-        _state.Options.OutputFormat = Value("format") switch
-        {
-            "markdown" => EDiffOutputFormat.Markdown,
-            "plaintext" => EDiffOutputFormat.PlainText,
-            _ => EDiffOutputFormat.Html
-        };
-        if (int.TryParse(Value("cap"), out var limit) && limit is >= 100 and <= 1000)
-            _state.Options.MaxCharacterDiffLength = limit;
 
         string? Value(string key) => query.TryGetValue(key, out var value) ? value.ToString() : null;
     }
@@ -107,20 +107,20 @@ public partial class DiffHighlightPage : IAsyncDisposable
 
     private Task UseDraftsAsync(string original, string updated)
     {
-        _state.SetOriginText(original);
-        _state.SetNewText(updated);
+        _state.OriginText = original;
+        _state.NewText = updated;
         return DraftChangedAsync();
     }
 
-    private Task SetModeAsync(EDiffHighlightMode value) { _state.Options.Mode = value; return DraftChangedAsync(); }
-    private Task SetFormatAsync(EDiffOutputFormat value) { _state.Options.OutputFormat = value; return DraftChangedAsync(); }
-    private Task SetWhitespaceAsync(bool value) { _state.Options.IgnoreWhitespace = value; return DraftChangedAsync(); }
-    private Task SetCaseAsync(bool value) { _state.Options.IgnoreCase = value; return DraftChangedAsync(); }
+    private Task SetModeAsync(EDiffHighlightMode value) { _state.Options = _state.Options with { Mode = value }; return DraftChangedAsync(); }
+    private Task SetFormatAsync(EDiffOutputFormat value) { _state.Options = _state.Options with { OutputFormat = value }; return DraftChangedAsync(); }
+    private Task SetWhitespaceAsync(bool value) { _state.Options = _state.Options with { IgnoreWhitespace = value }; return DraftChangedAsync(); }
+    private Task SetCaseAsync(bool value) { _state.Options = _state.Options with { IgnoreCase = value }; return DraftChangedAsync(); }
     private Task SetLimitAsync(int? value)
     {
         // Empty and incomplete numeric edits retain the last committed limit.
         if (value is null) return Task.CompletedTask;
-        _state.Options.MaxCharacterDiffLength = Math.Clamp(value.Value, 100, 1000);
+        _state.Options = _state.Options with { MaxCharacterDiffLength = Math.Clamp(value.Value, 100, 1000) };
         return DraftChangedAsync();
     }
 
@@ -134,7 +134,7 @@ public partial class DiffHighlightPage : IAsyncDisposable
     {
         if (_retired) return Task.CompletedTask;
         _revealRevision = null;
-        var changed = _controller.SetDraft(DiffComparisonInput.Capture(_state.OriginText, _state.NewText, _state.Options));
+        var changed = _controller.SetDraft(new(_state.OriginText, _state.NewText, _state.Options));
         return changed && _state.AutoRefresh ? RequestAsync(false) : Task.CompletedTask;
     }
 
@@ -149,11 +149,6 @@ public partial class DiffHighlightPage : IAsyncDisposable
         await work;
         if (_retired) return;
         var completed = Comparison;
-        if (!ReferenceEquals(_accepted, completed.Accepted))
-        {
-            _accepted = completed.Accepted;
-            _result = _accepted?.CreateResult();
-        }
         if (reveal && completed.IsAcceptedCurrent && completed.Accepted?.Revision == requestedRevision)
             _revealRevision = requestedRevision;
         StateHasChanged();
@@ -182,7 +177,7 @@ public partial class DiffHighlightPage : IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_retired || _revealRevision is not { } revision || !Comparison.IsAcceptedCurrent || _accepted?.Revision != revision) return;
+        if (_retired || _revealRevision is not { } revision || !Comparison.IsAcceptedCurrent || Comparison.Accepted?.Revision != revision) return;
         _revealRevision = null;
         _revealTasks.RemoveAll(task => task.IsCompleted);
         var reveal = RevealAsync(revision);
@@ -196,7 +191,7 @@ public partial class DiffHighlightPage : IAsyncDisposable
         {
             _moduleImport ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Utilities.UI/UIDiffHighlight/diff-page.js").AsTask();
             var module = await _moduleImport;
-            if (!_retired && Comparison.IsAcceptedCurrent && _accepted?.Revision == revision)
+            if (!_retired && Comparison.IsAcceptedCurrent && Comparison.Accepted?.Revision == revision)
                 await module.InvokeVoidAsync("revealAccepted", _pageElement, "diff-accepted-heading", revision.ToString(), _visit);
         }
         catch (JSDisconnectedException) { }

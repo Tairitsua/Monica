@@ -1,4 +1,5 @@
 using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.UI.Icons;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -32,7 +33,9 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleDiffHighlight>();
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(DiffHighlightPermissions.Group, PermissionScope.Operational,
+                permissions => permissions.Read(DiffHighlightPermissions.View), typeof(ModuleDiffHighlightUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<DiffHighlightResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
