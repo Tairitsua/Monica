@@ -18,7 +18,6 @@ using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.Testing.Localization;
-using Monica.Testing.UI;
 using Monica.UI.Hosting;
 using Monica.UI.Shell.State;
 using Test.Monica.JobScheduler.UI.Support;
@@ -67,7 +66,7 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
         Services.AddSingleton<IStringLocalizer<JobSchedulerResource>, EchoStringLocalizer<JobSchedulerResource>>();
-        Services.AddSingleton<IThemeState, TestThemeState>();
+        Services.AddSingleton<IThemeState>(new ThemeState(Options.Create(new ModuleUIConsoleOption())));
         Services.AddSingleton<IOptions<ModuleJobSchedulerOption>>(Options.Create(schedulerOptions));
         Services.AddSingleton<TimeProvider>(schedulerClock);
         Services.AddSingleton<IOptions<ModuleJobSchedulerUIOption>>(Options.Create(new ModuleJobSchedulerUIOption

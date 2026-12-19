@@ -69,7 +69,7 @@ For a Web executable that gets its pages from Razor class libraries, set `<Requi
 | Need | Select |
 | --- | --- |
 | Product pages with application-owned HTML and CSS | `Monica.UI.Host` and `AddUIHost(options => options.AddPageAssembly(typeof(ProductPage).Assembly))` |
-| Local application operations from an Interactive Server page | `Monica.Application.UI` and `AddApplicationUI()` alongside the page registration |
+| Local application operations from an Interactive Server page | `AddUIHost()` and `AddApplication()` for local execution, or `AddApplicationInvocation()` for generated clients |
 | Optional local keyboard, popup and dialog behavior | `Monica.UI.Primitives` |
 | Operational workbenches | The feature’s `.UI` package and module registration. These compose `Monica.UI.Console`. Add `AddUIShell()` for shared navigation. |
 | Markdown with on-demand diagrams | `Monica.UI.Content` and the renderer’s styles in the owning document |

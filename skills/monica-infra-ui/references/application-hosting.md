@@ -5,7 +5,7 @@
 | `AddUIHost()` | Interactive Server documents, static assets, page discovery and access to the current circuit principal from `Monica.UI.Host` |
 | `AddUIConsole()` | Enables the Console document on the shared host, with page contributions, time display, browser preferences and theme services |
 | `AddUIShell()` | Requires Console and adds navigation, search, home resolution and Shell state |
-| `AddApplicationUI()` from `Monica.Application.UI` | Composes `ModuleUIHost` and `ModuleApplication` for server-side application execution |
+| `AddApplication()` | Adds local application execution independently of `AddUIHost()` |
 | `AddApplicationInvocation()` | Registers the invoker used by generated application clients for local and remote calls |
 
 A module such as `AddSwaggerUI()` composes Console automatically. Authorization and page admission apply equally with or without Shell. Call `AddUIConsole(...)` to configure workbench defaults. Register `AddUIShell()` explicitly for shared navigation.
@@ -44,7 +44,7 @@ builder.AddMonica(monica =>
 
 Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Complete the host with `app.UseMonica()` and `app.MapMonica()`. Configure authentication and policies in the host.
 
-For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. `AddApplicationUI()` alone does not register the invoker. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
+For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. This includes application execution. Pages that only need local execution can register `monica.AddApplication()` alongside the host. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
 
 Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 

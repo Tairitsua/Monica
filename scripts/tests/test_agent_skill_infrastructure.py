@@ -269,8 +269,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/BuildingBlocks/Monica.BuildingBlocks/", "src/BuildingBlocks/Monica.BuildingBlocks.UI/",
             ],
             "monica-infra-devops": [
-                "src/UI/Monica.Utilities.UI/UIDiffHighlight/",
-                "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
+                "src/DevOps/Monica.Utilities.UI/UIDiffHighlight/",
+                "src/DevOps/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
             ],
             "monica-ui-components": [
                 "src/UI/Monica.UI.Console/Diff/",

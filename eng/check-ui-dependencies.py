@@ -12,8 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The restored graph includes transitive dependencies. Other workbenches can compose UI modules.
 UI_LAYERS = {
     "Monica.UI.Host": set(),
-    "Monica.Application.UI": {"Monica.UI.Host"},
-    "Monica.Reference.UI": {"Monica.UI.Host", "Monica.Application.UI", "Monica.UI.Primitives"},
+    "Monica.Reference.UI": {"Monica.UI.Host", "Monica.UI.Primitives"},
     "Monica.UI.Primitives": set(),
     "Monica.UI.Content": set(),
     "Monica.UI.Console": {"Monica.UI.Host", "Monica.UI.Primitives"},

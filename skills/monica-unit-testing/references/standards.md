@@ -4,7 +4,7 @@
 
 Use `tests/Test.Monica.{Suite}/` for runnable suites grouped by pillar and `tests/Fixtures/` for shared non-runnable fixtures. Mirror source folders. Name classes `{TypeName}Tests` and methods `Method_WhenCondition_ShouldExpectation`. Prefer public contracts. Keep any indispensable `InternalsVisibleTo` limited to the owning test assembly.
 
-Use xUnit v3, AwesomeAssertions, NSubstitute with its analyzer and the repository coverage configuration. Keep scenario-specific doubles and data in the suite. In `src/Testing/`, put reusable host helpers, assertions and seams in `Monica.Testing`, EF helpers in `Monica.Testing.Persistence` and UI helpers in `Monica.Testing.UI`. Runtime suites stay independent of presentation packages. Reference Web packages explicitly when testing endpoints.
+Use xUnit v3, AwesomeAssertions, NSubstitute with its analyzer and the repository coverage configuration. Keep scenario-specific doubles and data in the suite. In `src/Testing/`, put reusable host helpers, assertions and seams in `Monica.Testing` and EF helpers in `Monica.Testing.Persistence`. Keep UI helpers in the UI test suite. Runtime suites stay independent of presentation packages. Reference Web packages explicitly when testing endpoints.
 
 ## Scenario ownership
 

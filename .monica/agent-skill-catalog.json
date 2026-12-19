@@ -778,8 +778,7 @@
         "sourcePaths": [
           "src/UI/Monica.UI.Console",
           "src/UI/Monica.UI.Host",
-          "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css",
-          "src/Application/Monica.Application.UI"
+          "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css"
         ]
       }
     },
@@ -858,7 +857,7 @@
         "sourcePaths": [
           "src/DevOps/Monica.DevOps",
           "src/DevOps/Monica.DevOps.UI",
-          "src/UI/Monica.Utilities.UI",
+          "src/DevOps/Monica.Utilities.UI",
           "src/Web/Monica.WebApi.UI"
         ]
       }

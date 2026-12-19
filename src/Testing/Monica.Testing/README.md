@@ -92,7 +92,7 @@ There is no separate application-service fixture. Application services use `Buil
 
 Database isolation, repository fixtures and transactional scenario helpers live in `Monica.Testing.Persistence`. `UseRealTestDatabase` leaves creation and cleanup to the caller.
 
-UI-specific support lives in `Monica.Testing.UI` so non-UI tests do not acquire Monica UI or bUnit dependencies through the core toolkit.
+Keep UI-specific support in `tests/Test.Monica.UI/` so non-UI tests do not acquire Monica UI or bUnit dependencies through the core toolkit.
 
 ## Validation
 

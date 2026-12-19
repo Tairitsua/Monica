@@ -59,7 +59,6 @@ public static class ReferenceApplicationComposition
         monica.AddResultEnvelope();
         monica.AddWebApi();
         monica.AddApplicationEndpoints();
-        monica.AddApplicationUI();
         monica.AddUIHost(options =>
         {
             options.DefaultLayout = typeof(OrderingLayout);

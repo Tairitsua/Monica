@@ -142,7 +142,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.project("Monica.Root.UI/Monica.Root.UI.csproj"),
             self.project("src/DevOps/Monica.Workbench.UI/Monica.Workbench.UI.csproj",
                          sdk="Microsoft.NET.Sdk.Razor"),
-            self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj"),
+            self.project("src/UI/Monica.UI.Content/Monica.UI.Content.csproj"),
             self.project("experiments/Monica.Experimental/Monica.Experimental.csproj"),
             self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj"),
             self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj"),
@@ -181,7 +181,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
                          razor_files=("View.razor",), libraries=libraries)
             for name, libraries in (
                 ("Monica.UI.Host", ("Monica.Core/1",)),
-                ("Monica.Reference.UI", ("Monica.Application.UI/1", "Monica.UI.Host/1", "Monica.UI.Primitives/1")),
+                ("Monica.Reference.UI", ("Monica.UI.Host/1", "Monica.UI.Primitives/1")),
                 ("Monica.UI.Primitives", ("Microsoft.AspNetCore.Components.Web/10",)),
                 ("Monica.UI.Content", ("Markdig/1",)),
                 ("Monica.UI.Console", ("Monica.UI.Host/1", "Monica.UI.Primitives/1", "Monica.Core/1")),
@@ -203,7 +203,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
             ("Monica.UI.Host", "Markdig"),
             ("Monica.UI.Content", "Monica.Core"),
             ("Monica.UI.Primitives", "Monica.UI.Host"),
-            ("Monica.Application.UI", "Monica.UI.Primitives"),
+            ("Monica.Reference.UI", "Monica.WebApi.UI"),
             ("Monica.Reference.UI", "Monica.UI.Console"),
             ("Monica.UI.Console", "Monica.WebApi.UI"),
             ("Monica.UI.Console", "Monica.UI.Content"),
