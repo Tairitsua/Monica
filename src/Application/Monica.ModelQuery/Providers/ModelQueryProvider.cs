@@ -99,13 +99,14 @@ internal sealed class ModelQueryProvider<TModel>(
     public IEnumerable<TModel> ApplySearch(IEnumerable<TModel> source, string searchText, IReadOnlyList<string>? searchFields = null) =>
         ApplyFilter(source, CreateSearch(searchText, searchFields));
 
-    public IQueryable SelectFields(IQueryable<TModel> source, FieldSelection selection)
+    public FieldProjection<TModel> CreateProjection(FieldSelection selection)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        var selector = GetSelectExpression(ResolveFields(selection));
-        return source.Provider.CreateQuery(Expression.Call(typeof(Queryable), nameof(Queryable.Select),
-            [typeof(TModel), selector.ReturnType], source.Expression, Expression.Quote(selector)));
+        var fields = ResolveFields(selection);
+        return new FieldProjection<TModel>(fields, GetSelectExpression(fields));
     }
+
+    public IQueryable SelectFields(IQueryable<TModel> source, FieldSelection selection)
+        => CreateProjection(selection).Apply(source);
 
     public IEnumerable<dynamic> SelectFields(IEnumerable<TModel> source, FieldSelection selection)
     {

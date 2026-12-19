@@ -4,6 +4,8 @@ Declare a typed method only for a caller in application code, including a same-r
 
 Put each interface in its own file. The examples share a namespace and use the product's existing `AppDomains.Ordering` identifier. See the matching [command](operation.md#approve-an-order) and [query](operation.md#read-an-order-summary).
 
+Each operation has its own identity and policy. Two operations with the same input semantics can share a DTO even when one runs on another node or in an independent transaction. Give them separate DTOs when validation, meaning or versioning differs.
+
 ```csharp
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Execution;

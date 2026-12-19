@@ -13,7 +13,7 @@ description: Apply Monica's Domain, Role and Host boundaries and the repository'
 
 ## L1 — Everyday boundaries
 
-Use the repository's `<project>-application-spec` when present. Otherwise check existing owners and shared defaults. Pick [one template](../monica-application-building-blocks/SKILL.md) or follow a task link below.
+Start with the repository's `<project>-application-spec` and existing owners. Pick [one template](../monica-application-building-blocks/SKILL.md) for a command, query or resource. Add a domain API for callers in application code. Add a public route when HTTP clients need it.
 
 | Question | Decision |
 | --- | --- |

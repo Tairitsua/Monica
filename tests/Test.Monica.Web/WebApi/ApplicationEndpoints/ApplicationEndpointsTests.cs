@@ -174,7 +174,8 @@ public sealed class ApplicationEndpointsTests
     public async Task Execution_WhenOneOperationUsesThreeTransports_ShouldKeepOneIdentityAndDistinctSpans()
     {
         const string operationId = "Ordering.Query.QueryRemote";
-        await using var host = await new EndpointFactory(admitPeer: true).CreateAsync(cancellationToken: Token);
+        var transports = new ConcurrentQueue<OperationHttpBinding?>();
+        await using var host = await new EndpointFactory(admitPeer: true, transports: transports).CreateAsync(cancellationToken: Token);
         await using var caller = await new EndpointFactory(active: false, peer: (TestServer)host.Services.GetRequiredService<IServer>())
             .CreateAsync(cancellationToken: Token);
         var spans = new ConcurrentQueue<Activity>();
@@ -192,6 +193,12 @@ public sealed class ApplicationEndpointsTests
         using var response = await client.GetAsync("/endpoint-probe/remote/region", Token);
         response.EnsureSuccessStatusCode();
         Assert.True((await remote.Resolve<IInvocationQueryApi>().QueryRemoteAsync("rpc", new(), Token)).IsSuccess());
+
+        var operation = local.Resolve<IApplicationModel>().GetOperation(operationId);
+        Assert.Collection(transports,
+            binding => Assert.Null(binding),
+            binding => Assert.Same(operation.PublicHttpBinding, binding),
+            binding => Assert.Same(operation.InternalRpcBinding, binding));
 
         Assert.All(spans, span =>
         {
@@ -469,8 +476,22 @@ public sealed class ApplicationEndpointsTests
         Assert.Null(document.Paths["/endpoint-probe/form/{id}"].Operations![HttpMethod.Post].Summary);
     }
 
+    private sealed class ObserveTransport(ConcurrentQueue<OperationHttpBinding?> transports)
+        : IExecutionBehavior<(string Region, EndpointRemoteQuery Input), Result<EndpointRemoteQueryObservation>>
+    {
+        public Task<Result<EndpointRemoteQueryObservation>> ExecuteAsync(
+            ExecutionContext<(string Region, EndpointRemoteQuery Input)> context,
+            ExecutionDelegate<Result<EndpointRemoteQueryObservation>> next)
+        {
+            context.Features.TryGet<OperationHttpBinding>(out var binding);
+            transports.Enqueue(binding);
+            return next();
+        }
+    }
+
     private sealed class EndpointFactory(bool active = true, bool interruptForm = false, bool observeForm = false,
-        bool resolveInheritDoc = true, TestServer? peer = null, bool admitPeer = false)
+        bool resolveInheritDoc = true, TestServer? peer = null, bool admitPeer = false,
+        ConcurrentQueue<OperationHttpBinding?>? transports = null)
         : MonicaTestApplicationFactory<ApplicationEndpointsTests>
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
@@ -489,6 +510,7 @@ public sealed class ApplicationEndpointsTests
                 };
             });
             builder.AddApplicationInvocation();
+            if (transports is not null) builder.AddExecutionPipeline().AddBehavior<ObserveTransport>();
             var clients = builder.AddApiClient().ConfigHttpClientRegisterProvider<EndpointPeerProvider>();
             if (peer is { } receiver)
                 clients.ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() => receiver.CreateHandler()));
@@ -519,6 +541,7 @@ public sealed class ApplicationEndpointsTests
                 services.RemoveAll<IHttpClientFactory>();
                 services.AddHttpClient();
             }
+            if (transports is not null) services.AddSingleton(transports);
             services.AddSingleton<EndpointProbeState>();
             services.AddOptions<AuthorizationOptions>().Configure<EndpointProbeState>((options, state) =>
                 options.AddPolicy("probe-once", policy =>

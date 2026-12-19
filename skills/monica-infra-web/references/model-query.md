@@ -56,6 +56,8 @@ var selected = query.SelectFields(matchingNumber, FieldSelection.Include("number
 var withoutNumber = query.SelectFields(filtered, FieldSelection.Exclude("number"));
 ```
 
+For several sources in the same host, call `var projection = query.CreateProjection(selection)` once. This resolves names and builds the selector before any provider work. Use `projection.Apply(current)` and `projection.Apply(history)` for sources of the same model, or embed `projection.Selector` in a larger expression.
+
 Composition remains deferred; the caller owns enumeration, asynchronous database execution and cancellation. The `IQueryable<T>` overload keeps the original provider and never falls back to client evaluation. Provider translation still limits which expressions can execute. The `IEnumerable<T>` overload deliberately uses in-memory semantics. Choose the source's static type intentionally: calling an enumerable overload on a database query asks for client-side filtering during enumeration. Snapshots are immutable, cached per model per host and created lazily unless preloaded; the query service is transient. Register options before host composition.
 
 `ParseFilter` returns an immutable `ParsedFilter<T>` with `ReferencedFields`. It does not expose generated expressions, parameter lists or tokenizer state. Reuse it with `ApplyFilter` or `CompileFilter` within its creating host, including through another query-service instance; another host rejects it because its field configuration can differ. The service generates expressions for the selected source kind. Internal query operations return ordinary .NET values and throw exceptions; the application boundary owns error projection.

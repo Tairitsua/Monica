@@ -83,6 +83,72 @@ public sealed class ResourceQueryIntegrationTests
     }
 
     [Fact]
+    public async Task RequestProjection_ShouldValidateBeforeOpeningAnySourceAndStayFixedDuringStreaming()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new ResourceQueryFactory().CreateAsync(cancellationToken: token);
+        await host.SeedAsync<ResourceQueryContext, int>(async (db, ct) =>
+        {
+            db.Rows.Add(new ResourceQueryRow { Id = 1, Number = "A" });
+            return await db.SaveChangesAsync(ct);
+        }, token);
+        await using var scope = host.CreateScope(token);
+        var pages = scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>();
+        var repository = scope.Resolve<ResourceQueryRepository>();
+        var opened = 0;
+        Task<IQueryable<ResourceQueryRow>> Open(CancellationToken ct)
+        {
+            Assert.Equal(token, ct);
+            opened++;
+            return Task.FromResult(repository.Query);
+        }
+        static IAsyncEnumerable<object> UnexpectedReader(IQueryable<ResourceQueryRow> _, CancellationToken ct)
+            => throw new InvalidOperationException("A field projection must bypass the row reader.");
+
+        var input = new CrudPageRequestDto { IncludeFields = ["missing"] };
+        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.PageAsync(Open, input, UnexpectedReader, token));
+        Assert.Throws<ModelQueryNormalizationException>(() => pages.StreamAsync(Open, input, UnexpectedReader, token));
+        input.IncludeFields = ["code"];
+        var stream = pages.StreamAsync(Open, input, UnexpectedReader, token);
+        Assert.Equal(0, opened);
+        input.IncludeFields = ["missing"];
+        var row = Assert.Single(await stream.ToListAsync(token));
+        Assert.Equal("A", row.GetType().GetProperty(nameof(ResourceQueryRow.Number))!.GetValue(row));
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    public async Task RequestPage_ShouldPreserveRowNumbersCursorAndEmptyPageSemantics()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new ResourceQueryFactory().CreateAsync(cancellationToken: token);
+        await host.SeedAsync<ResourceQueryContext, int>(async (db, ct) =>
+        {
+            db.Rows.AddRange(new ResourceQueryRow { Id = 1 }, new ResourceQueryRow { Id = 2 });
+            return await db.SaveChangesAsync(ct);
+        }, token);
+        await using var scope = host.CreateScope(token);
+        var pages = scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>();
+        var repository = scope.Resolve<ResourceQueryRepository>();
+        var input = new CrudPageRequestDto { Page = 2, MaxResultCount = 1, Sorting = "id" };
+        static IAsyncEnumerable<ResourceQueryDto> Read(IQueryable<ResourceQueryRow> window, CancellationToken _)
+            => window.Select(row => new ResourceQueryDto { Id = row.Id }).AsAsyncEnumerable();
+        var page = await pages.PageAsync(_ => Task.FromResult(repository.Query), input, Read, token);
+        Assert.Equal(2, page.TotalCount);
+        Assert.Equal(2, page.CurrentPage);
+        Assert.Equal(1, page.PageSize);
+        Assert.Equal("2", page.Cursor);
+        Assert.Equal(2, Assert.IsType<ResourceQueryDto>(Assert.Single(page.Items)).Num);
+
+        var empty = await pages.PageAsync(_ => Task.FromResult(repository.Query.Where(row => false)), input, Read, token);
+        Assert.Empty(empty.Items);
+        Assert.Equal(0, empty.TotalCount);
+        Assert.Null(empty.CurrentPage);
+        Assert.Null(empty.PageSize);
+        Assert.Null(empty.Cursor);
+    }
+
+    [Fact]
     public async Task GetList_WhenPageWouldWrap_ShouldRejectItBeforeReadingAnyRows()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -359,7 +425,7 @@ public sealed class ResourceQueryIntegrationTests
             repository.Query, input, (window, _) => window.AsAsyncEnumerable(), ct));
         input.Features = "Distinct";
         await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.SelectedPageAsync(
-            repository.Query, input, FieldSelection.Include(["Id"]), ct));
+            repository.Query, input, scope.Resolve<IModelQuery<ResourceQueryRow>>().CreateProjection(FieldSelection.Include("Id")), ct));
 
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
         var uri = "/model-query-crud/records?Sorting=" + Uri.EscapeDataString(sorting);
