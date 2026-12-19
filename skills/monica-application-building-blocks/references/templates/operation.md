@@ -1,6 +1,6 @@
 # Application services
 
-Use one handler per action in the owning role. Match the [domain API](application-contract.md) method name, parameter names and order, types, nullability, cancellation and result. The generator activates handlers privately. Call other operations through their API. The examples use the [order repository](../scenarios/connected-use-case.md#repository-and-projection) and replace the corresponding HTTP-only actions.
+Use one handler per action in the owning role. Match the [domain API](application-contract.md) method name, parameter names and order, types, nullability, cancellation and result. The generator activates handlers privately. `ApplicationService` and the framework handler and resource base classes only identify the kind of service. Declare dependencies on the concrete constructor and call other operations through their API. The examples use the [order repository](../scenarios/connected-use-case.md#repository-and-projection) and replace the corresponding HTTP-only actions.
 
 ## Approve an order
 

@@ -8,11 +8,13 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Added
 
+- [Execution behaviors](skills/monica-infra-execution/references/execution-pipeline.md) can read the receiving endpoint's `OperationHttpBinding` from `context.Features`. Local calls have no transport feature, including calls made inside an HTTP request.
 - The order application includes an internal, permission-checked draft-count query on the Reporting role. [Behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) cover local execution, split placement, caller admission and refusal to cross a shared physical transaction.
 - [Task-oriented Skills](skills/monica-application/SKILL.md) and [building block templates](skills/monica-application-building-blocks/references/templates) describe application roles, invocation, testing and hosting. The release exports a checksummed knowledge snapshot for Monica Docs.
 
 ### Breaking Changes
 
+- For [resource pages and streams](skills/monica-infra-web/references/resource-operations.md), pass a query factory and an input implementing `IFieldSelectionRequest` for runtime columns. Remove the type argument and selection argument from `StreamAsync`. Pass `modelQuery.CreateProjection(selection)` to `SelectedPageAsync`. Fixed-row queries keep the `IQueryable<TEntity>` overload of `PageAsync`. Update custom implementations of `IModelQuery<TModel>` and `IResourceQueryExecutor<TEntity>` accordingly.
 - JobScheduler matches triggered replays against the original availability time even after a retry or lease recovery. Omit `AvailableAtUtc` when replaying an older execution without a stored initial time. An explicit time on such a record is rejected.
 - `IStateStore.TrySaveStateWithETagAsync` returns the outcome and the version from one conditional write. Discard the version when only the outcome matters. Removed `TrySaveStateWithETagWithoutReadBackAsync`, the two store base classes and the unused ETag exception types. Implement provider interfaces directly. Memory entries are internal, stored nulls count as present and conditional deletes return false for absent keys.
 - Logging UI exports use the current reader. Removed `LoggingService`, the host buffer and `/logging-ui/current/export`. Create and dispose custom readers through `LogReadingSessionFactory`. Use `GetSnapshot()` for reader state and `LogFileQueryService` for files. See [logging](skills/monica-infra-observability/references/logging.md).
