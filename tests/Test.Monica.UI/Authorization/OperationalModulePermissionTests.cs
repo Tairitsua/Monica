@@ -137,13 +137,13 @@ public sealed class OperationalModulePermissionTests
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             builder.AddEventBusUI();
             builder.AddKafkaManagement().UseInMemoryStore();
-            builder.AddEventBusKafkaUI();
+            builder.AddKafkaUI();
             builder.AddHealthCheckUI();
             builder.AddOpenTelemetry().UseInProcessCollector().UsePrometheusEndpoint();
             builder.AddOpenTelemetryUI();
             builder.AddExecutionTiming();
             builder.AddExecutionTimingUI();
-            builder.AddMemoryAnalysisUI();
+            builder.AddMemoryDiagnosticsUI();
             builder.AddDiffHighlightUI();
             builder.AddUtilitiesUI();
             builder.AddStackTraceUI();

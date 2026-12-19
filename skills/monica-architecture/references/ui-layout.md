@@ -6,7 +6,9 @@ Product pages use `Monica.UI.Host`, with optional `Monica.UI.Primitives`. Workbe
 
 ## Split by responsibility
 
-Keep routes in `Pages/` and resources in `Localization/` at project level. For a small workbench use project-level folders for the parts it needs. In a composite UI package, group those parts by feature under `UI{Name}/`. The conventional module and page names are `Module{Name}UI` and `UI{Name}[Action]Page`.
+Keep routes in `Pages/` and resources in `Localization/` at project level. A single workbench uses `Components/`, `Dialogs/`, `Models/`, `State/` and `Support/` directly under the project as needed. Composite packages group these folders by feature, for example `Monica.Core.UI.ModuleSystem.State`. Independent workbenches in one package can own their own `Pages/`, as in `Monica.DevOps.UI`. Use `Module{Name}UI`, `Add{Name}UI()` and `{Name}[Action]Page`. The project name already identifies UI ownership. Keep public routes, permissions, localization keys and message topics independent of type names.
+
+`Monica.UI.Host` owns documents and browser lifetimes in `Monica.UI.Hosting`, page catalog and router in `Monica.UI.Routing`, and admission in `Monica.UI.Authorization`. `Monica.UI.Console` owns `Monica.UI.Shell`. Keep workbench navigation optional. `Monica.Utilities.UI` is a stable workbench in `src/DevOps/` with no dependency on the Labs runtime.
 
 | Responsibility | Placement |
 | --- | --- |

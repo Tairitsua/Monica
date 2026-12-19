@@ -138,7 +138,7 @@ public sealed class PageAccessEvaluatorTests
         var ct = TestContext.Current.CancellationToken;
         foreach (var page in new[] { typeof(TestPage), typeof(ErrorPage), typeof(NotFoundPage) })
             Assert.Equal(PageAccessStatus.Allowed, (await evaluator.EvaluatePageAsync(page, ct)).Status);
-        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluatePageAsync(typeof(UISystemInfoPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluatePageAsync(typeof(SystemInfoPage), ct)).Status);
     }
 
     [Theory]

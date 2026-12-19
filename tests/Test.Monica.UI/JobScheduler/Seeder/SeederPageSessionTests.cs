@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Monica.Core.Results;
 using Monica.JobScheduler.Seeder.Models;
-using Monica.JobScheduler.UI.UISeeder.State;
+using Monica.JobScheduler.UI.Seeder.State;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Seeder;

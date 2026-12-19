@@ -17,7 +17,7 @@ public sealed class OptionalProfilingPageTests
     {
         using var context = CreateContext();
 
-        var page = context.Render<UIMemoryAnalysisPage>();
+        var page = context.Render<MemoryDiagnosticsPage>();
 
         page.Find("[data-testid='profiling-module-unavailable']")
             .GetAttribute("role").Should().Be("status");

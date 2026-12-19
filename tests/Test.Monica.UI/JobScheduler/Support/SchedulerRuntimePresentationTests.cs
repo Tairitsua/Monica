@@ -1,4 +1,4 @@
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Support;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Support;

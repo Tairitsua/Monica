@@ -113,7 +113,7 @@ public sealed class ShellHomeResolverTests
         ConsoleCategories.Register(registry);
         if (systemInfo)
         {
-            registry.AddPage<UISystemInfoPage>(new()
+            registry.AddPage<SystemInfoPage>(new()
             {
                 Title = UIRegistryText.Literal("System"),
                 RequiredPermissions = protect ? ["Denied"] : [],

@@ -48,19 +48,19 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.FileCode);
 
-                registry.AddPage<UIGitRepositoriesPage>(new()
+                registry.AddPage<GitRepositoriesPage>(new()
                 {
                     Title = UIRegistryText.Localized<GitResource>("Pages:GitRepositories:Title"),
                     RequiredPermissions = [GitPermissions.View],
                     Navigation = [new(category, MoIcons.FileCode, 55)]
                 });
-                registry.AddPage<UIGitSyncHistoryPage>(new()
+                registry.AddPage<GitSyncHistoryPage>(new()
                 {
                     Title = UIRegistryText.Localized<GitResource>("Pages:GitSyncHistory:Title"),
                     RequiredPermissions = [GitPermissions.View],
                     Navigation = [new(category, MoIcons.History, 56)]
                 });
-                registry.AddPage<UIGitCredentialsPage>(new()
+                registry.AddPage<GitCredentialsPage>(new()
                 {
                     Title = UIRegistryText.Localized<GitResource>("Pages:GitCredentials:Title"),
                     RequiredPermissions = [GitPermissions.ManageCredentials],

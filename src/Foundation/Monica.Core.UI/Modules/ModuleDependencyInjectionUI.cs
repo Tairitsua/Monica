@@ -1,4 +1,4 @@
-using Monica.Core.UI.UIDependencyInjection.State;
+using Monica.Core.UI.DependencyInjection.State;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -44,7 +44,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 
-                registry.AddPage<UIDependencyInjectionPage>(new()
+                registry.AddPage<DependencyInjectionPage>(new()
                 {
                     Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Title"),
                     Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Description"),
@@ -52,7 +52,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     Navigation = [new(category, MoIcons.Workflow, 10)]
                 });
 
-                registry.AddPage<UIDependencyInjectionServicesPage>(new()
+                registry.AddPage<DependencyInjectionServicesPage>(new()
                 {
                     Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Title"),
                     Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Description"),

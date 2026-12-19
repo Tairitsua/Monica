@@ -32,7 +32,7 @@ public sealed class DocumentStyleSheetsTests
         Assert.Equal(UISurface.Product, DocumentStyleSheets.ResolveEntrySurface(
             host, pages, typeof(RegisteredTestPage).Assembly, "Product.razor.css"));
         Assert.Equal(UISurface.Console, DocumentStyleSheets.ResolveEntrySurface(
-            host, pages, typeof(UISystemInfoPage).Assembly, "Tool.razor.css"));
+            host, pages, typeof(SystemInfoPage).Assembly, "Tool.razor.css"));
         Assert.Equal(UISurface.Console, DocumentStyleSheets.ResolveEntrySurface(
             host, pages, typeof(ConsoleDocument).Assembly, "Document.razor.css"));
     }
@@ -92,7 +92,7 @@ public sealed class DocumentStyleSheetsTests
     private static PageRegistry Catalog()
     {
         var pages = TestPagePermissions.Registry();
-        pages.AddPage<UISystemInfoPage>(new() { Title = UIRegistryText.Literal("System") });
+        pages.AddPage<SystemInfoPage>(new() { Title = UIRegistryText.Literal("System") });
         pages.Seal();
         return pages;
     }

@@ -1,0 +1,98 @@
+@using Monica.EventBus.UI.Models
+@using Monica.EventBus.Models
+@using Monica.EventBus.UI.Support
+@inject IStringLocalizer<EventBusResource> L
+
+<div class="subscription-filters">
+    <div class="subscription-filter-search">
+        <input class="mo-input" aria-label="@L["SubscriptionFilter:Search"]" type="search" @bind:get="@Filter?.SearchText" @bind:set="SearchChanged" @bind:event="oninput" placeholder="@L["Registry:SearchPlaceholder"]" />
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:Provider"]</span>
+            <select class="mo-input" @bind:get="@(SelectedProviderId ?? Filter?.SelectedProvider?.UniqueId ?? All)" @bind:set="ProviderChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @if (SelectedProviderId != null && !Providers.Any(provider => provider.UniqueId == SelectedProviderId)) { <option value="@SelectedProviderId">@L["Registry:MissingProviderSelection"]</option> }
+                @foreach (var provider in Providers)
+                {
+                    <option value="@provider.UniqueId">@EventBusPresentation.KeyText(provider.ServiceKey, L) · @L.GetProviderKindText(provider.ProviderType) · @L.GetProviderModeText(provider.IsDistributed)</option>
+                }
+            </select>
+        </label>
+    </div>
+    <div class="subscription-filter-details">
+        <label class="mo-field">
+            <span>@L["Registry:ReportedRuntime"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.TopicRuntimeState?.ToString() ?? All)" @bind:set="RuntimeChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @foreach (var runtime in Enum.GetValues<TopicSubscriptionRuntimeState>())
+                {
+                    <option value="@runtime.ToString()">@L.GetTopicRuntimeStateText(runtime)</option>
+                }
+            </select>
+        </label>
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:Scope"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.Scope?.ToString() ?? All)" @bind:set="ScopeChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @foreach (var scope in Enum.GetValues<EventSubscriptionScope>())
+                {
+                    <option value="@scope.ToString()">@L.GetSubscriptionScopeText(scope)</option>
+                }
+            </select>
+        </label>
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:DiscoveryMode"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.IsAutoDiscovered?.ToString() ?? All)" @bind:set="DiscoveryChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                <option value="@bool.TrueString">@L.GetDiscoveryModeText(true)</option>
+                <option value="@bool.FalseString">@L.GetDiscoveryModeText(false)</option>
+            </select>
+        </label>
+        <div class="subscription-exact-key">
+            <div class="subscription-exact-key-toggle">
+                <label class="mo-check"><input type="checkbox" @bind:get="@(Filter?.ServiceKey != null)" @bind:set="ExactKeyChanged" /><span>@L["Registry:ExactKey"]</span></label>
+            </div>
+            @if (Filter?.ServiceKey != null)
+            {
+                <input class="mo-input" aria-label="@L["Registry:ExactKey"]" type="text" @bind:get="@Filter.ServiceKey" @bind:set="KeyChanged" @bind:event="oninput" placeholder="@L["Registry:EmptyKeyPlaceholder"]" />
+            }
+        </div>
+    </div>
+    <div class="subscription-filter-footer">
+        <div class="subscription-state-filters" role="group" aria-label="@L["Registry:Registration"]">
+            <span class="subscription-state-filter" data-tone="Primary" data-selected="@(Filter?.State == null ? "true" : "false")">
+                <button type="button" class="mo-button" data-variant="text" @onclick="() => StateChanged(null)" aria-pressed="@(Filter?.State == null ? "true" : "false")">@L["Registry:AllRegistrations"] <span class="state-count">@Subscriptions.Count</span></button>
+            </span>
+            @foreach (var state in Enum.GetValues<EventSubscriptionState>())
+            {
+                var tone = state switch { EventSubscriptionState.Active => MoVisualRole.Success, EventSubscriptionState.Pending => MoVisualRole.Warning, EventSubscriptionState.Disposed => MoVisualRole.Error, _ => MoVisualRole.Neutral };
+                <span class="subscription-state-filter" data-tone="@tone" data-selected="@(Filter?.State == state ? "true" : "false")">
+                    <button type="button" class="mo-button" data-variant="text" @onclick="() => StateChanged(state)" aria-pressed="@(Filter?.State == state ? "true" : "false")">@L.GetSubscriptionStateText(state) <span class="state-count">@Subscriptions.Count(row => row.State == state)</span></button>
+                </span>
+            }
+        </div>
+        @if (Filter?.HasAnyFilter == true)
+        {
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ClearFilter"><MoIcon Icon="@MoIcons.FilterOff" />@L["SubscriptionFilter:Clear"]</button>
+        }
+    </div>
+</div>
+
+@code {
+    private const string All = "__all__";
+    [Parameter] public SubscriptionFilter? Filter { get; set; }
+    [Parameter] public EventCallback OnFilterChanged { get; set; }
+    [Parameter] public string? SelectedProviderId { get; set; }
+    [Parameter] public EventCallback<string?> OnProviderSelectionChanged { get; set; }
+    [Parameter] public List<EventBusProviderInfo> Providers { get; set; } = [];
+    [Parameter] public IReadOnlyList<SubscriptionViewModel> Subscriptions { get; set; } = [];
+    private Task SearchChanged(string? value) { if (Filter != null) Filter.SearchText = value; return Notify(); }
+    private async Task ProviderChanged(string value) { if (Filter != null) Filter.SelectedProvider = Providers.FirstOrDefault(provider => provider.UniqueId == value); await OnProviderSelectionChanged.InvokeAsync(value == All ? null : value); await Notify(); }
+    private Task RuntimeChanged(string value) { if (Filter != null) Filter.TopicRuntimeState = Enum.TryParse<TopicSubscriptionRuntimeState>(value, out var result) ? result : null; return Notify(); }
+    private Task ScopeChanged(string value) { if (Filter != null) Filter.Scope = Enum.TryParse<EventSubscriptionScope>(value, out var result) ? result : null; return Notify(); }
+    private Task DiscoveryChanged(string value) { if (Filter != null) Filter.IsAutoDiscovered = bool.TryParse(value, out var result) ? result : null; return Notify(); }
+    private Task StateChanged(EventSubscriptionState? value) { if (Filter != null) Filter.State = value; return Notify(); }
+    private Task ExactKeyChanged(bool value) { if (Filter != null) Filter.ServiceKey = value ? "" : null; return Notify(); }
+    private Task KeyChanged(string? value) { if (Filter != null) Filter.ServiceKey = value ?? ""; return Notify(); }
+    private async Task ClearFilter() { Filter?.Clear(); await OnProviderSelectionChanged.InvokeAsync(null); await Notify(); }
+    private Task Notify() => OnFilterChanged.InvokeAsync();
+}

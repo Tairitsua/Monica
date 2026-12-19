@@ -1,6 +1,6 @@
 using Microsoft.JSInterop;
-using Monica.WebApi.UI.UISwagger.Support;
-using Test.Monica.UI.UIModuleSystem;
+using Monica.WebApi.UI.Support;
+using Test.Monica.UI.ModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI.WebApi.Swagger.Services;

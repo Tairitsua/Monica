@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
-using Monica.Logging.UI.UILogging.Components;
-using Monica.Logging.UI.UILogging.Models;
+using Monica.Logging.UI.Components;
+using Monica.Logging.UI.Models;
 using Monica.UI.Hosting;
 using Xunit;
 

@@ -68,7 +68,7 @@ var category = registry.RegisterLocalizedCategory<StateStoreResource>(
     parentId: BuiltInNavigationCategoryIds.Debug,
     icon: MoIcons.Database);
 
-registry.AddPage<UIStateStoreDashboardPage>(new()
+registry.AddPage<StateStoreDashboardPage>(new()
 {
     Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
     RequiredPermissions = [StateStorePermissions.View],

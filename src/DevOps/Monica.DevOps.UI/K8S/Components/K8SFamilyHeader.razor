@@ -43,9 +43,9 @@
     </MoPageMasthead>
 
     <MoWorkbenchNavigation Compact="true" Label="@L["Workspace:NavLabel"]" Class="k8-wbn">
-        @Link(UIK8SPage.PAGE_URL, MoIcons.Server, L["Workspace:Nav:Resources"])
-        @Link(UIK8SPage.PODS_URL, MoIcons.Layers, L["Workspace:Nav:Pods"], PodTotal, PodAttention)
-        @Link(UIK8SRuntimeConfigPage.PAGE_URL, MoIcons.Sliders, L["Workspace:Nav:Configuration"])
+        @Link(K8SPage.PAGE_URL, MoIcons.Server, L["Workspace:Nav:Resources"])
+        @Link(K8SPage.PODS_URL, MoIcons.Layers, L["Workspace:Nav:Pods"], PodTotal, PodAttention)
+        @Link(K8SRuntimeConfigPage.PAGE_URL, MoIcons.Sliders, L["Workspace:Nav:Configuration"])
     </MoWorkbenchNavigation>
     @ChildContent
 </div>
@@ -66,7 +66,7 @@
 
     private ElementReference _root;
     private const string INVENTORY_MODULE_ASSET = "_content/Monica.DevOps.UI/k8s-workspace.js";
-    private bool HasInventory => Route != UIK8SRuntimeConfigPage.PAGE_URL;
+    private bool HasInventory => Route != K8SRuntimeConfigPage.PAGE_URL;
     private MoElementModule? _interactionModule;
 
     private RenderFragment Link(string route, string icon, string label, int? count = null, int attention = 0) => @<a
@@ -82,9 +82,9 @@
     private string PeerUri(string route)
     {
         var path = Navigation.ToAbsoluteUri(route.TrimStart('/')).AbsoluteUri;
-        if (route == UIK8SPage.PAGE_URL && Context.InventoryQuery is { } inventoryQuery)
+        if (route == K8SPage.PAGE_URL && Context.InventoryQuery is { } inventoryQuery)
             return path + inventoryQuery;
-        if (route == UIK8SPage.PODS_URL && Context.PodsQuery is { } podsQuery)
+        if (route == K8SPage.PODS_URL && Context.PodsQuery is { } podsQuery)
             return path + podsQuery;
         return Context.Namespace.Length > 0 ? QueryHelpers.AddQueryString(path, "ns", Context.Namespace) : path;
     }

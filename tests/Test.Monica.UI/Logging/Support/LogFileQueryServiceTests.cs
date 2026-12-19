@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
-using Monica.Logging.UI.UILogging.Support;
+using Monica.Logging.UI.Support;
 using Monica.Modules;
 using Monica.Testing.Results;
 using Xunit;

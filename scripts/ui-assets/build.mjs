@@ -85,4 +85,4 @@ for (const file of await readdir(chunkDirectory)) {
 }
 
 await copyBrowserScript('@microsoft/signalr', 'dist/browser/signalr.min.js',
-    join(repository, 'src/Messaging/Monica.SignalR.UI/wwwroot/UISignalR/signalr.min.js'));
+    join(repository, 'src/Messaging/Monica.SignalR.UI/wwwroot/SignalR/signalr.min.js'));

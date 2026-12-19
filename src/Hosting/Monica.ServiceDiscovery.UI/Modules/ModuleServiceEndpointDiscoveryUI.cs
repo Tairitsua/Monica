@@ -23,7 +23,7 @@ public sealed class ModuleServiceEndpointDiscoveryUI : MonicaModule<ModuleServic
             var category = n.RegisterLocalizedCategory<ServiceDiscoveryUIResource>(
                 NavigationCategory.Value, "Navigation:Category", 100,
                 parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Cloud);
-            n.AddPage<UIServiceDiscoveryEndpointsPage>(new()
+            n.AddPage<ServiceDiscoveryEndpointsPage>(new()
             {
                 Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Endpoints:Title"),
                 Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Endpoints:Description"),

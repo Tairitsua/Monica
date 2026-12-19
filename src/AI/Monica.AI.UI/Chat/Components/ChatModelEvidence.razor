@@ -1,0 +1,97 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Facades
+@using Monica.AI.Configuration.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Pages
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.Shared.Support
+@using Monica.AI.UI.Provider.State
+@using Monica.UI.Shared.Services
+@using Monica.UI.Shared.Components.Visual
+@implements IAsyncDisposable
+@inject AIConfigurationFacade Configuration
+@inject AIWorkspaceProbeJournal Journal
+@inject MoDialogs Dialogs
+@inject MoTimeFormatter UiTime
+@inject IStringLocalizer<AIResource> L
+
+@if (Item is { } match)
+{
+    <AIWorkspaceRecordSheet Title="@(match.Model.DisplayName ?? match.Model.ModelName)" Kind="@L["Workspace:ModelEvidence"]" Icon="@(match.Model.Kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Database)" Role="@WorkspaceModelMetadata.KindRole(match.Model)" Dismissed="Dismissed">
+        <Subtitle><span class="mo-vl-capsule @WorkspaceModelMetadata.KindRole(match.Model).ToCssClass()">@L[WorkspaceModelMetadata.KindKey(match.Model)]</span></Subtitle>
+        <ChildContent>
+            <div class="chat-probe-evidence">
+                @if (match.Model.Kind == AIModelKind.Chat)
+                {
+                    <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                                @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
+                    </MoAuthorize>
+                }
+                <a href="@($"{ProviderManagePage.PAGE_URL.TrimStart('/')}?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>
+            </div>
+            <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />
+            @if (Probe(match) is { } probe)
+            {
+                <MoSemanticCallout Class="record-callout" Severity="@(probe.Success ? MoVisualRole.Success : MoVisualRole.Error)" Title="@L["Workspace:ProviderProbeInference"]">
+                    @(probe.Error ?? L[probe.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"].Value) ·
+                    @L["Capabilities:Administration:Duration", probe.Duration.TotalMilliseconds.ToString("0")] ·
+                    <time class="record-mono" datetime="@probe.TestedAt.ToString("O")">@UiTime.Format(probe.TestedAt)</time>
+                </MoSemanticCallout>
+            }
+        </ChildContent>
+    </AIWorkspaceRecordSheet>
+}
+else
+{
+    <AIWorkspaceRecordSheet Title="@L["Workspace:RecordMissing"]" Dismissed="Dismissed">
+        <MoContentState Compact="true">@InspectKey</MoContentState>
+    </AIWorkspaceRecordSheet>
+}
+
+@code {
+    [Parameter, EditorRequired] public string InspectKey { get; set; } = string.Empty;
+    [Parameter] public AIConfigurationSnapshot? Snapshot { get; set; }
+    [Parameter] public EventCallback Dismissed { get; set; }
+    private ModelEntry? Item => Snapshot?.Providers.SelectMany(provider => provider.Configuration.Models.Select(model => new ModelEntry(provider, model)))
+        .FirstOrDefault(item => string.Equals(InspectKey, $"model:{item.Provider.Configuration.ProviderId}::{item.Model.ModelName}", StringComparison.OrdinalIgnoreCase));
+    private readonly OperationLifetime _lifetime = new();
+    private AIAdministrationDialogSession _confirmation = null!;
+    private bool _busy;
+
+    protected override void OnInitialized() => _confirmation = new(Dialogs);
+
+    private ProviderProbeOutcome? Probe(ModelEntry entry) => Snapshot is { } snapshot
+        ? Journal.Providers.GetValueOrDefault((snapshot.Revision, entry.Provider.Configuration.ProviderId, entry.Model.ModelName))
+        : null;
+
+    private async Task TestAsync(ModelEntry entry)
+    {
+        if (_busy || _lifetime.IsRetired || Snapshot is not { } snapshot) return;
+        _busy = true;
+        try
+        {
+            var name = entry.Model.ModelName;
+            var label = L["Workspace:TestUsesTokens"].Value;
+            if (!await _confirmation.ConfirmAsync(label, L["Workspace:InferenceConfirm", name], label) || _lifetime.IsRetired) return;
+            await _lifetime.RunAsync(async ct =>
+            {
+                var provider = entry.Provider.Configuration.ProviderId;
+                var evidence = await ProviderProbeOutcome.ObserveAsync(Configuration, provider, name, L["Error:Generic"], ct);
+                _lifetime.TryApply(() => Journal.Providers[(snapshot.Revision, provider, name)] = evidence);
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        finally { if (!_lifetime.IsRetired) _busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        var retireProbe = _lifetime.RetireAsync();
+        await _confirmation.DisposeAsync();
+        await retireProbe;
+    }
+
+    private sealed record ModelEntry(AIProviderSettings Provider, AIModelConfiguration Model);
+}

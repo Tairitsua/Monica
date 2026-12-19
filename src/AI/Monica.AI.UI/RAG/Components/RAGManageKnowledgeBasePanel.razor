@@ -1,0 +1,109 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.Extensions.Localization
+@using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.RAG.State
+@using Monica.UI.Localization
+@inject IStringLocalizer<AIResource> L
+@inject IStringLocalizer<SharedResource> Shared
+
+<div class="kb-list-panel">
+    <div class="panel-header">
+        <div class="panel-title-group">
+            <MoIcon Icon="@MoIcons.Database" Size="1.25rem" Class="panel-title-icon" />
+            <p class="mo-text mo-subtitle1 panel-title">@L["RAG:KnowledgeBase:Title"]</p>
+        </div>
+    </div>
+
+    @if (PageState.IsInitialLoading)
+    {
+        <div class="panel-loading-state">
+            <div class="loading-copy">
+                <span class="mo-chip loading-phase-chip" data-tone="primary" data-variant="outlined" data-size="small">
+                    @Shared["Common:Initializing"]
+                </span>
+                <h6 class="mo-text mo-h6 loading-title">@L["RAG:Navigation:Manage"]</h6>
+                <p class="mo-text mo-body2 loading-phase-text" data-tone="secondary">
+                    @PageState.LoadingPhaseText
+                </p>
+            </div>
+            <progress class="mo-progress loading-progress" aria-label="@PageState.LoadingPhaseText" data-tone="primary"
+                      max="100" value="@PageState.LoadingProgressValue"></progress>
+            <div class="loading-skeletons" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="kb-list">
+            @foreach (var knowledgeBase in PageState.KnowledgeBases)
+            {
+                <div class="@GetKnowledgeBaseCardClass(knowledgeBase)"
+                     @onclick="@(() => PageState.SelectKnowledgeBaseAsync(knowledgeBase))">
+                    <div class="kb-card-content">
+                        <p class="mo-text mo-body1 kb-name">@knowledgeBase.Name</p>
+                        @if (!string.IsNullOrEmpty(knowledgeBase.Description))
+                        {
+                            <span class="mo-text mo-caption kb-description" data-tone="secondary">
+                                @knowledgeBase.Description
+                            </span>
+                        }
+                        <span class="mo-text mo-caption kb-stats">
+                            @L["RAG:Debug:KBSidebar:Stats", knowledgeBase.DocumentCount, knowledgeBase.ChunkCount]
+                        </span>
+                        @if (HasEmbeddingBinding(knowledgeBase))
+                        {
+                            <span class="mo-text mo-caption kb-embedding-model">
+                                @GetKnowledgeBaseModelDisplay(knowledgeBase)
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (PageState.KnowledgeBases.Count == 0)
+        {
+            <div class="kb-empty-state">
+                <MoIcon Icon="@MoIcons.FolderOpen" Size="2.25rem" Style="color:var(--mo-color-secondary)" />
+                <p class="mo-text mo-body2" data-tone="secondary">
+                    @L["RAG:KnowledgeBase:EmptyHint"]
+                </p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required RAGManagePageState PageState { get; set; }
+
+    private static bool HasEmbeddingBinding(KnowledgeBaseModel knowledgeBase)
+        => RAGManagePageState.HasEmbeddingBinding(knowledgeBase);
+
+    private string GetKnowledgeBaseModelDisplay(KnowledgeBaseModel knowledgeBase)
+        => PageState.GetKnowledgeBaseModelDisplay(knowledgeBase);
+
+    private bool IsSelected(KnowledgeBaseModel knowledgeBase)
+        => string.Equals(PageState.SelectedKnowledgeBase?.Id, knowledgeBase.Id, StringComparison.OrdinalIgnoreCase);
+
+    private string GetKnowledgeBaseCardClass(KnowledgeBaseModel knowledgeBase)
+    {
+        var classes = new List<string> { "kb-card" };
+        if (IsSelected(knowledgeBase))
+        {
+            classes.Add("selected");
+        }
+
+        if (!PageState.CanChangeKnowledgeBaseSelection)
+        {
+            classes.Add("disabled");
+        }
+
+        return string.Join(" ", classes);
+    }
+}

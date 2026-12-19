@@ -1,6 +1,6 @@
 using AwesomeAssertions;
-using Monica.EventBus.UI.UIEventBus.Models;
-using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.Models;
+using Monica.EventBus.UI.State;
 using Xunit;
 
 namespace Test.Monica.UI.EventBus.Models;

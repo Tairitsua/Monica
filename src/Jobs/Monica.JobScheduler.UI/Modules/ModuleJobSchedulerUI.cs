@@ -5,9 +5,9 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
-using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
-using Monica.JobScheduler.UI.UIJobScheduler.State;
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Executions.State;
+using Monica.JobScheduler.UI.State;
+using Monica.JobScheduler.UI.Support;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
 

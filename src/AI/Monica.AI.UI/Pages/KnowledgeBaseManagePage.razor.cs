@@ -4,7 +4,7 @@ using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.Shared.Support;
-using Monica.AI.UI.UIKnowledgeBase.Components;
+using Monica.AI.UI.KnowledgeBase.Components;
 using Monica.Core.Results;
 using Monica.Markdown.Models;
 using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes;

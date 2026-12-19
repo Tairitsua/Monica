@@ -43,7 +43,7 @@ public sealed class PageRegistryTests
         app.MapMonica();
 
         var pages = app.Services.GetRequiredService<IPageCatalog>();
-        Assert.False(pages.IsComponentEnabled(typeof(UISwaggerPage)));
+        Assert.False(pages.IsComponentEnabled(typeof(SwaggerPage)));
         var hostPage = Assert.Single(pages.GetRegisteredPages());
         Assert.Equal(typeof(HostFirstPage), hostPage.ComponentType);
         Assert.Null(hostPage.OwnerModuleType);
@@ -466,7 +466,7 @@ public sealed class PageRegistryTests
         registry.GetAdditionalAssemblies().Should().BeEmpty();
         registry.IsComponentEnabled(typeof(ErrorPage)).Should().BeTrue();
         registry.IsComponentEnabled(typeof(NotFoundPage)).Should().BeTrue();
-        registry.IsComponentEnabled(typeof(UISystemInfoPage)).Should().BeFalse();
+        registry.IsComponentEnabled(typeof(SystemInfoPage)).Should().BeFalse();
         registry.IsComponentEnabled(typeof(ModuleSystemPage)).Should().BeFalse();
     }
 
@@ -714,23 +714,23 @@ public sealed class PageRegistryTests
         string ScopeOf<TPage>() => pages.First(page => page.ComponentType == typeof(TPage)).FocusScope;
 
         // Same assembly (Monica.DevOps.UI), distinct UI modules -> distinct focus scopes; routes inside Git share one scope.
-        pages.Where(page => page.ComponentType == typeof(UIGitRepositoriesPage)
-                         || page.ComponentType == typeof(UIGitSyncHistoryPage)
-                         || page.ComponentType == typeof(UIGitCredentialsPage))
+        pages.Where(page => page.ComponentType == typeof(GitRepositoriesPage)
+                         || page.ComponentType == typeof(GitSyncHistoryPage)
+                         || page.ComponentType == typeof(GitCredentialsPage))
             .Select(static page => page.FocusScope)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Should().ContainSingle().Which.Should().Be(typeof(ModuleGitUI).FullName);
-        ScopeOf<UIFileOpsPage>().Should().Be(ScopeOf<UIFileOpsPolicyPage>());
-        ScopeOf<UIGitRepositoriesPage>().Should().NotBe(ScopeOf<UIFileOpsPage>());
+        ScopeOf<FileOpsPage>().Should().Be(ScopeOf<FileOpsPolicyPage>());
+        ScopeOf<GitRepositoriesPage>().Should().NotBe(ScopeOf<FileOpsPage>());
 
         // Same navigation category (Documentation), distinct UI modules -> distinct focus scopes.
-        ScopeOf<UISwaggerPage>().Should().Be(typeof(ModuleSwaggerUI).FullName);
-        ScopeOf<UIMarkdownPage>().Should().Be(typeof(ModuleMarkdownUI).FullName);
-        ScopeOf<UISwaggerPage>().Should().NotBe(ScopeOf<UIMarkdownPage>());
+        ScopeOf<SwaggerPage>().Should().Be(typeof(ModuleSwaggerUI).FullName);
+        ScopeOf<MarkdownPage>().Should().Be(typeof(ModuleMarkdownUI).FullName);
+        ScopeOf<SwaggerPage>().Should().NotBe(ScopeOf<MarkdownPage>());
 
         // Companion modules sharing DiscoveryWorkbench -> unified focus scope.
-        ScopeOf<UIServiceDiscoveryPage>().Should().Be(ScopeOf<UIServiceDiscoveryEndpointsPage>());
-        ScopeOf<UIServiceDiscoveryHostPage>().Should().Be(ScopeOf<UIServiceDiscoveryEndpointsPage>());
+        ScopeOf<ServiceDiscoveryPage>().Should().Be(ScopeOf<ServiceDiscoveryEndpointsPage>());
+        ScopeOf<ServiceDiscoveryHostPage>().Should().Be(ScopeOf<ServiceDiscoveryEndpointsPage>());
 
         // Companion modules sharing KnowledgeRetrievalWorkspace -> unified focus scope.
         ScopeOf<KnowledgeBaseManagePage>().Should().Be(ScopeOf<RAGManagePage>());

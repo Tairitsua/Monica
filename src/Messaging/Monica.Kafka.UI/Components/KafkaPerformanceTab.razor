@@ -1,0 +1,175 @@
+@inherits KafkaWorkspaceView
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using static Monica.Kafka.UI.Support.KafkaWorkspaceEvidence
+
+@{
+    var perf = State.LatestPerformance;
+    var q = Q("q");
+    var topicsView = Q("view") == "topics";
+    var write = perf?.MessageWriteRatePerSecond;
+    var consume = perf?.MessageConsumeRatePerSecond;
+    double? difference = write.HasValue && consume.HasValue ? write.Value - consume.Value : null;
+    var partial = perf is not null && (perf.TotalLogEndOffset is null || (perf.ConsumerGroupCount > 0 && perf.TotalLag is null));
+    var waiting = perf is not null && !partial && write is null && consume is null;
+    var allGroups = perf?.ConsumerGroupMetrics ?? [];
+    var pairs = allGroups.Where(p => Match(q, p.TopicName, p.GroupId)).ToArray();
+    var allTopics = State.Topics.Where(t => !t.IsInternal);
+    var metrics = (perf?.TopicMetrics ?? []).ToDictionary(m => m.TopicName, StringComparer.Ordinal);
+    var names = allTopics.Select(t => t.TopicName).Union(metrics.Keys, StringComparer.Ordinal).Where(name => Match(q, name)).ToArray();
+    var application = names.Select(name => new TopicRow(name, metrics.GetValueOrDefault(name), allGroups.Count(p => p.TopicName == name))).ToArray();
+    var rowMaximum = pairs.SelectMany(p => new[] { p.WriteRatePerSecond ?? 0, p.ConsumeRatePerSecond ?? 0 })
+        .Concat(application.SelectMany(t => new[] { t.Metric?.MessageWriteRatePerSecond ?? 0, t.Metric?.MessageConsumeRatePerSecond ?? 0 })).DefaultIfEmpty().Max();
+    var leading = allGroups.OrderByDescending(p => p.TotalLag).FirstOrDefault();
+    var count = topicsView ? application.Length : pairs.Length;
+    var viewTitle = L[topicsView ? "Replica:TopicsView" : "Replica:PairsView"];
+}
+<section class="mo-vl-surface kf-signature kf-performance">
+    <div class="kf-sampling">
+        <div class="kf-sampling-copy"><MoIcon Icon="@MoIcons.Info" Size="15px" /><span>@L["Replica:SamplingScope"]</span></div>
+        <div class="kf-sampling-controls">
+            <label class="mo-check"><input type="checkbox" role="switch" @bind:get="@State.IsPerformanceAutoRefreshEnabled" @bind:set="StateAutoRefreshAsync" disabled="@Busy" />@L["Replica:AutoCapture"]</label>
+            <span class="kf-interval-label">@L["Performance:Live:IntervalSeconds"]</span>
+            <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Performance:Live:IntervalSeconds"]" @bind:get="State.PerformanceRefreshIntervalSeconds" @bind:set="UpdateIntervalAsync" disabled="@Busy">
+                @foreach (var seconds in new[] { 5, 10, 15, 30, 60, State.PerformanceRefreshIntervalSeconds }.Distinct().Order())
+                {
+                    <option value="@seconds">@L["Replica:Seconds", seconds]</option>
+                }
+            </select>
+            <small class="mo-vl-mono">@(State.IsPerformanceAutoRefreshEnabled ? L["Replica:LastAttempt", UiTime.FormatTime(State.LastPerformanceAttemptedAt)] : L["Replica:Paused"])</small>
+        </div>
+    </div>
+    <div class="kf-decision">
+        <div>
+            <p class="kf-kicker">@L["Replica:ClusterRates"]</p>
+            @if (perf is null || waiting)
+            {
+                <strong class="kf-display-word">@L[perf is null ? "Replica:NoSnapshot" : "Replica:AwaitingSecond"]</strong>
+            }
+            else
+            {
+                <MoDisplayValue Value="@($"{Rate(write)} / {Rate(consume)}")" Unit="@L["Replica:RateUnit"]" Compact="true" />
+            }
+        </div>
+        <p class="kf-finding">
+            @if (perf is null) { @L["Replica:OffsetOnly"] }
+            else if (partial)
+            {
+                <MoRichFinding Template="@L["Replica:PartialRates"]" Values="@([Metric(Rate(write), MoVisualRole.Primary)])" />
+            }
+            else if (waiting) { @L["Replica:AwaitingSecondBody"] }
+            else
+            {
+                <MoRichFinding Template="@L["Replica:RatesFinding"]" Values="@([Metric(Rate(write), MoVisualRole.Primary), Metric(Rate(consume), MoVisualRole.Info), Metric(Number(perf.TotalLag), MoVisualRole.Warning)])" />
+                @if (difference > .5 && leading is not null)
+                {
+                    <MoRichFinding Template="@L["Replica:PaceDeficit"]" Values="@([Metric(Rate(difference), MoVisualRole.Warning), PairLink(leading)])" />
+                }
+            }
+        </p>
+    </div>
+    <MoFactGrid Class="mo-vl-facts--strip kf-rate-facts" Facts="@([
+        new(L["Replica:Retained"], Number(perf?.TotalRetainedMessageCount)) { Role = MoVisualRole.Third },
+        new(L["Replica:WriteRate"], Rate(write), write.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Primary },
+        new(L["Replica:ConsumeRate"], Rate(consume), consume.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Info },
+        new(L["Replica:Lag"], Number(perf?.TotalLag)) { Role = LagRole(perf?.TotalLag) }
+    ])" />
+    @if ((State.PerformanceSamplingError ?? State.LatestPerformanceError) is { } diagnostic)
+    {
+        <div class="kf-annotation"><MoSemanticCallout Compact="true" Severity="@(perf is null ? MoVisualRole.Error : MoVisualRole.Warning)" Title="@L["Replica:SamplingDiagnostic"]">@diagnostic</MoSemanticCallout></div>
+    }
+    <KafkaPerformanceTimeline Samples="@State.PerformanceHistory" />
+</section>
+
+<section class="mo-vl-surface kf-inventory">
+    <header class="kf-region-heading">
+        <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@(topicsView ? MoIcons.Folder : MoIcons.Users)" Size="16px" /></span>
+        <h2>@viewTitle</h2>
+        <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@count</span>
+    </header>
+    <div class="kf-toolbar">
+        <div class="mo-vl-segment" role="group" aria-label="@L["Replica:PaceLedger"]">
+            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" data-mo-query-key="view" data-mo-replace><span>@L["Replica:PairsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(perf is null ? null : allGroups.Count)</span></button>
+            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" data-mo-query-key="view" value="topics" data-mo-replace><span>@L["Replica:TopicsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(State.HasLoadedTopics ? allTopics.Count() : null)</span></button>
+        </div>
+        <MoQuerySearch Label="@L["Replica:SearchPace"]" Query="@q" ClearLabel="@L["Replica:ClearSearch"]" />
+    </div>
+    @if (count == 0)
+    {
+        <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2>
+            @if (q.Length > 0)
+            {
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" data-mo-query-key="q" data-mo-replace>@L["Replica:ClearFilters"]</button>
+            }
+        </MoContentState>
+    }
+    else
+    {
+        <div class="kf-table-wrap"><table class="kf-table">
+            <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L[topicsView ? "Workbench:Titles:ConsumerGroups" : "Replica:GroupIdentity"]</th>
+                <th>@L["Replica:WriteRate"]</th><th>@L["Replica:ConsumeRate"]</th><th>@L["Replica:Lag"]</th><th>@L["Replica:PaceBar"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+            <tbody>
+                @if (topicsView)
+                {
+                    @foreach (var row in application.OrderByDescending(t => t.Metric?.MessageWriteRatePerSecond).ThenBy(t => t.Name, StringComparer.Ordinal))
+                    {
+                        <tr @key="row.Name" class="kf-data-row">
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("topic", row.Name)">@row.Name</a>
+                                <small>@L["Replica:RetainedAt", Number(row.Metric?.TotalRetainedMessageCount)]</small></td>
+                            <td data-label="@L["Workbench:Titles:ConsumerGroups"]">
+                                @if (row.GroupCount == 0 && perf is not null && !partial) { <span class="mo-vl-badge mo-vl-role--warning">@L["Replica:Unconsumed"]</span> }
+                                else if (row.GroupCount == 0) { @L["Replica:Unavailable"] }
+                                else { <a class="mo-vl-link" href="@Inspect("topic", row.Name, "groups")">@row.GroupCount</a> }
+                            </td>
+                            @PaceCells(row.Metric?.MessageWriteRatePerSecond, row.Metric?.MessageConsumeRatePerSecond, row.Metric?.TotalLag, rowMaximum)
+                            @DetailsCell(Inspect("topic", row.Name))
+                        </tr>
+                    }
+                }
+                else
+                {
+                    @foreach (var row in pairs.OrderByDescending(p => p.TotalLag))
+                    {
+                        <tr @key="(row.TopicName, row.GroupId)" class="kf-data-row">
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a></td>
+                            <td data-label="@L["Replica:GroupIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("group", row.GroupId, topic: row.TopicName)">@row.GroupId</a>
+                                <small><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.State, L)" Role="@GroupRole(StateKey(row.State))" /></small></td>
+                            @PaceCells(row.WriteRatePerSecond, row.ConsumeRatePerSecond, row.TotalLag, rowMaximum)
+                            @DetailsCell(Inspect("group", row.GroupId, topic: row.TopicName))
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table></div>
+    }
+    <footer class="kf-grid-foot">@L["Replica:Results", count, topicsView ? allTopics.Count() : allGroups.Count] · @L["Replica:OffsetOnly"]</footer>
+</section>
+
+@code {
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<bool> OnAutoRefresh { get; set; }
+    [Parameter] public EventCallback<int> OnInterval { get; set; }
+
+    private Task StateAutoRefreshAsync(bool enabled) => OnAutoRefresh.InvokeAsync(enabled);
+    private Task UpdateIntervalAsync(int seconds) => OnInterval.InvokeAsync(seconds);
+    private sealed record TopicRow(string Name, KafkaTopicPerformanceSnapshot? Metric, int GroupCount);
+
+    private RenderFragment Metric(string value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
+    private RenderFragment PairLink(KafkaConsumerGroupTopicMetrics pair) =>
+        @<MoValueMark Role="MoVisualRole.Warning" Href="@Inspect("group", pair.GroupId, topic: pair.TopicName)">@pair.TopicName · @pair.GroupId</MoValueMark>;
+    private RenderFragment DetailsCell(string url) => @<td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
+        <a href="@url" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.ChartTrend" />@L["Common:Actions:Details"]</a>
+    </div></td>;
+
+    private RenderFragment PaceCells(double? write, double? consume, long? lag, double max) =>
+        @<text>
+            <td data-label="@L["Replica:WriteRate"]"><strong class="mo-vl-mono kf-tone mo-vl-role--primary">@Rate(write)</strong></td>
+            <td data-label="@L["Replica:ConsumeRate"]"><strong class="mo-vl-mono kf-tone mo-vl-role--info">@Rate(consume)</strong></td>
+            <td data-label="@L["Replica:Lag"]"><strong class="mo-vl-mono kf-tone @LagRole(lag).ToCssClass()">@Number(lag)</strong></td>
+            <td data-label="@L["Replica:PaceBar"]">
+                <div class="kf-pace-bars" title="@L["Replica:PaceScale", Rate(max)]">
+                    <div class="kf-mini-track mo-vl-role--primary @(write is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(write, max)}")"></span></div>
+                    <div class="kf-mini-track mo-vl-role--info @(consume is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(consume, max)}")"></span></div>
+                </div>
+            </td>
+        </text>;
+}

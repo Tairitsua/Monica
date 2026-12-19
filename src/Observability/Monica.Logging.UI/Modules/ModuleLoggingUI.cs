@@ -12,8 +12,8 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Logging.UI.Pages;
 using Monica.Core.Results;
-using Monica.Logging.UI.UILogging.State;
-using Monica.Logging.UI.UILogging.Support;
+using Monica.Logging.UI.State;
+using Monica.Logging.UI.Support;
 using Monica.Logging.UI.Localization;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
@@ -62,14 +62,14 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.FileText);
 
-                registry.AddPage<UILoggingMonitorPage>(new()
+                registry.AddPage<LoggingMonitorPage>(new()
                 {
                     Title = UIRegistryText.Localized<LoggingResource>("Pages:LoggingMonitor:Title"),
                     Description = UIRegistryText.Localized<LoggingResource>("Pages:LoggingMonitor:Description"),
                     RequiredPermissions = [LoggingPermissions.View],
                     Navigation = [new(category, MoIcons.FileText, 30)]
                 });
-                registry.AddPage<UILoggingFilesPage>(new()
+                registry.AddPage<LoggingFilesPage>(new()
                 {
                     Title = UIRegistryText.Localized<LoggingResource>("Pages:LoggingFiles:Title"),
                     Description = UIRegistryText.Localized<LoggingResource>("Pages:LoggingFiles:Description"),

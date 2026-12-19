@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Localization;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
-using Monica.EventBus.UI.UIEventBus.Models;
+using Monica.EventBus.UI.Models;
 
 namespace Monica.EventBus.UI.Localization;
 

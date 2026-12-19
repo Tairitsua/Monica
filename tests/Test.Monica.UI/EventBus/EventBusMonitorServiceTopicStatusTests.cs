@@ -6,7 +6,7 @@ using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
-using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.State;
 using Monica.Modules;
 using Monica.UI.Shared.Components.Visual;
 using Xunit;

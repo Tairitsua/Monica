@@ -3,8 +3,8 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.OpenTelemetry.UI.Localization;
-using Monica.OpenTelemetry.UI.UIOpenTelemetry.Pages;
-using Monica.OpenTelemetry.UI.UIOpenTelemetry.State;
+using Monica.OpenTelemetry.UI.Pages;
+using Monica.OpenTelemetry.UI.State;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
 
@@ -51,18 +51,18 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.ChartLine);
 
-                registry.AddPage<UIOpenTelemetryDashboardPage>(new()
+                registry.AddPage<OpenTelemetryDashboardPage>(new()
                 {
                     Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Title"),
                     Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Description"),
-                    PrimaryRoute = UIOpenTelemetryDashboardPage.PAGE_URL,
+                    PrimaryRoute = OpenTelemetryDashboardPage.PAGE_URL,
                     RequiredPermissions = [OpenTelemetryPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Radio, 12),
                         new(category, MoIcons.ChartLine, 13)
                         {
-                            Route = UIOpenTelemetryDashboardPage.SERIES_URL,
+                            Route = OpenTelemetryDashboardPage.SERIES_URL,
                             Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Title"),
                             Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Description")
                         }

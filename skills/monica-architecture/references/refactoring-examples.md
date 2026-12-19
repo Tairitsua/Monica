@@ -6,8 +6,8 @@ When a component mixes database access, permission decisions, shared selection a
 
 | Responsibility | Example |
 | --- | --- |
-| Capture the exact context ID, confirm with the user and cancel a pending dialog on exit | `Monica.Repository.UI/UIRepository/Components/RepositoryWorkbench.razor.cs` |
-| Serialize transitions across routes and preserve the migration outcome if refreshing fails | `Monica.Repository.UI/UIRepository/State/RepositoryDashboardState.cs` |
+| Capture the exact context ID, confirm with the user and cancel a pending dialog on exit | `Monica.Repository.UI/Components/RepositoryWorkbench.razor.cs` |
+| Serialize transitions across routes and preserve the migration outcome if refreshing fails | `Monica.Repository.UI/State/RepositoryDashboardState.cs` |
 | Check `RepositoryPermissions.Migrate` for the command and expose a result to the UI | `Monica.Repository/Facades/RepositoryDiagnosticsFacade.cs` |
 | Open a fresh scope, resolve the selected DbContext and perform the provider work | `Monica.Repository/Persistence/Services/RepositoryDbContextDiagnosticsService.cs` |
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Extensions;
 using Monica.JobScheduler.UI.Localization;
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Support;
 using Monica.JobScheduler.Utils;
 using Monica.Modules;
 using Xunit;

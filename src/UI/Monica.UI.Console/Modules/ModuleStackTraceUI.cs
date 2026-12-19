@@ -6,7 +6,7 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Localization;
-using Monica.UI.UIStackTrace.Support;
+using Monica.UI.StackTrace.Support;
 
 
 // ReSharper disable once CheckNamespace

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
-using Monica.AI.UI.UIRAG.State;
+using Monica.AI.UI.RAG.State;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;

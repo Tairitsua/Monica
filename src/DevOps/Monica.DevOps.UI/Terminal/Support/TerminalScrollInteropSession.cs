@@ -7,7 +7,7 @@ namespace Monica.DevOps.UI.Terminal.Support;
 internal sealed class TerminalScrollInteropSession(
     IJSRuntime runtime, Func<bool, bool, Task>? stateChanged = null) : IAsyncDisposable
 {
-    internal const string MODULE_PATH = "./_content/Monica.DevOps.UI/Terminal/Pages/UITerminalPage.razor.js";
+    internal const string MODULE_PATH = "./_content/Monica.DevOps.UI/Terminal/Pages/TerminalPage.razor.js";
     private readonly object _sync = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HashSet<Task> _users = [];

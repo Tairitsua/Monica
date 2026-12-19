@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 using Monica.UI.Shared.Services;
 using Monica.UI.Diff;
 using Monica.UI.Diff.State;
-using Monica.Utilities.UI.UIDiffHighlight.State;
+using Monica.Utilities.UI.Diff.State;
 
 namespace Monica.Utilities.UI.Pages;
 
@@ -189,7 +189,7 @@ public partial class DiffHighlightPage : IAsyncDisposable
     {
         try
         {
-            _moduleImport ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Utilities.UI/UIDiffHighlight/diff-page.js").AsTask();
+            _moduleImport ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Utilities.UI/Diff/diff-page.js").AsTask();
             var module = await _moduleImport;
             if (!_retired && Comparison.IsAcceptedCurrent && Comparison.Accepted?.Revision == revision)
                 await module.InvokeVoidAsync("revealAccepted", _pageElement, "diff-accepted-heading", revision.ToString(), _visit);

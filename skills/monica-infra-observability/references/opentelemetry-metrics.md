@@ -39,7 +39,7 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 Grant `OpenTelemetry.View` for the dashboard, scoped facade and Prometheus scrape endpoint. Instrument dimensions and raw tag values can expose host or application details. Configure the scraper identity for this sensitive permission. The exporter alone grants no access.
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector. `UIOpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
+`monica.AddOpenTelemetryUI()` enables the in-process collector. `OpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
 
 ```csharp
 builder.AddMonica(monica =>

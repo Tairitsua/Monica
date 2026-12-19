@@ -66,14 +66,14 @@ public sealed class ModuleUIHostRouteAdmissionTests
         Assert.Equal(HttpStatusCode.OK, notFound.StatusCode);
         Assert.Contains("not-found-page-title", await notFound.Content.ReadAsStringAsync(token));
 
-        using var missing = new HttpRequestMessage(HttpMethod.Get, UISystemInfoPage.PAGE_URL);
+        using var missing = new HttpRequestMessage(HttpMethod.Get, SystemInfoPage.PAGE_URL);
         missing.Headers.Add("Accept", "text/html");
         using var disabled = await client.SendAsync(missing, token);
         Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
         Assert.Contains("not-found-page-title", await disabled.Content.ReadAsStringAsync(token));
         AssertComponentEndpoints<ErrorPage>(application, suppressed: false);
         AssertComponentEndpoints<NotFoundPage>(application, suppressed: false);
-        Assert.DoesNotContain(typeof(UISystemInfoPage).Assembly,
+        Assert.DoesNotContain(typeof(SystemInfoPage).Assembly,
             application.Services.GetRequiredService<IPageCatalog>().GetAdditionalAssemblies());
     }
 

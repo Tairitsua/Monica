@@ -1,0 +1,105 @@
+@using Monica.Core.UI.ExecutionPipeline.Models
+@using Monica.Core.UI.ExecutionPipeline.State
+@inject IStringLocalizer<ExecutionPipelineResource> L
+@implements IDisposable
+
+<div class="execution-pipeline-filters" data-testid="execution-pipeline-plan-filters">
+    <label class="mo-field execution-pipeline-filters__search">
+        <span><MoIcon Icon="@MoIcons.Search" Size="1rem" /> @L["Page:Filters:Search"]</span>
+        <input type="search" class="mo-input" placeholder="@L["Page:Filters:SearchPlaceholder"]"
+               @bind:get="SearchText" @bind:set="OnSearchTextChanged" @bind:event="oninput" />
+    </label>
+    <div class="execution-pipeline-filters__fields">
+        <div class="execution-pipeline-filters__field">
+            <ExecutionPipelineHelpLabel Text="@L["Page:Filters:ExecutionPoint"]"
+                                        HelpText="@L["Page:Help:Concepts:ExecutionPoint"]" />
+            <select class="mo-input" aria-label="@L["Page:Filters:ExecutionPoint"]"
+                    @bind:get="State.ExecutionPointFilter" @bind:set="State.SetExecutionPointFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
+                @foreach (var point in State.AvailableExecutionPoints)
+                {
+                    <option value="@point">@point</option>
+                }
+            </select>
+        </div>
+        <div class="execution-pipeline-filters__field">
+            <ExecutionPipelineHelpLabel Text="@L["Page:Filters:BusinessOperation"]"
+                                        HelpText="@L["Page:Help:Concepts:BusinessOperation"]" />
+            <select class="mo-input" aria-label="@L["Page:Filters:BusinessOperation"]"
+                    @bind:get="State.BusinessFilter" @bind:set="State.SetBusinessFilter">
+                <option value="@ExecutionPipelineBusinessFilter.All">@L["Page:Filters:All"]</option>
+                <option value="@ExecutionPipelineBusinessFilter.BusinessOnly">@L["Page:Filters:BusinessOnly"]</option>
+                <option value="@ExecutionPipelineBusinessFilter.NonBusinessOnly">@L["Page:Filters:NonBusinessOnly"]</option>
+            </select>
+        </div>
+        <div class="execution-pipeline-filters__field">
+            <ExecutionPipelineHelpLabel Text="@L["Page:Filters:TransactionMode"]"
+                                        HelpText="@L["Page:Help:Concepts:TransactionMode"]" />
+            <select class="mo-input" aria-label="@L["Page:Filters:TransactionMode"]"
+                    @bind:get="State.TransactionModeFilter" @bind:set="State.SetTransactionModeFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
+                @foreach (var mode in State.AvailableTransactionModes)
+                {
+                    <option value="@mode">@L[$"Page:TransactionModes:{mode}"]</option>
+                }
+            </select>
+        </div>
+        <div class="execution-pipeline-filters__field">
+            <ExecutionPipelineHelpLabel Text="@L["Page:Filters:Status"]"
+                                        HelpText="@L["Page:Help:Concepts:PlanStatus"]" />
+            <select class="mo-input" aria-label="@L["Page:Filters:Status"]"
+                    @bind:get="State.StatusFilter" @bind:set="State.SetStatusFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
+                @foreach (var status in State.AvailableStatuses)
+                {
+                    <option value="@status">@L[$"Page:Statuses:{status}"]</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="execution-pipeline-filters__footer">
+        <span>@L["Page:Filters:Showing", State.FilteredPlans.Count, State.Snapshot?.Plans.Length ?? 0]</span>
+        @if (HasFilters)
+        {
+            <button type="button" @onclick="ClearFilters">@L["Page:Filters:Clear"]</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ExecutionPipelinePageState State { get; set; } = null!;
+
+    private int _searchVersion;
+    private string? _draft;
+    private string SearchText => _draft ?? State.SearchText;
+
+    private bool HasFilters =>
+        !string.IsNullOrWhiteSpace(SearchText) ||
+        !string.IsNullOrWhiteSpace(State.ExecutionPointFilter) ||
+        State.BusinessFilter != ExecutionPipelineBusinessFilter.All ||
+        !string.IsNullOrWhiteSpace(State.TransactionModeFilter) ||
+        !string.IsNullOrWhiteSpace(State.StatusFilter);
+
+    private async Task OnSearchTextChanged(string value)
+    {
+        var version = ++_searchVersion;
+        var owner = State;
+        _draft = value;
+        await Task.Delay(250);
+        if (version != _searchVersion) return;
+
+        _draft = null;
+        if (owner == State) owner.SetSearchText(value);
+    }
+
+    private void ClearFilters()
+    {
+        _searchVersion++;
+        _draft = null;
+        State.ClearFilters();
+    }
+
+    /// <summary>Retires a pending search before it can update the owner's filters.</summary>
+    public void Dispose() => _searchVersion++;
+}

@@ -3,7 +3,7 @@ import { resolveObjectURL } from "node:buffer";
 import test from "node:test";
 import { registerHooks } from "node:module";
 
-const moduleUrl = new URL("../../../../src/Web/Monica.WebApi.UI/wwwroot/UISwagger/swagger-workbench.js", import.meta.url);
+const moduleUrl = new URL("../../../../src/Web/Monica.WebApi.UI/wwwroot/Swagger/swagger-workbench.js", import.meta.url);
 // Resolve the sibling Razor class library as it is served under _content in a published app.
 const lifetime = new URL("../../../../src/UI/Monica.UI.Primitives/wwwroot/element-lifetime.js", import.meta.url);
 const hook = registerHooks({

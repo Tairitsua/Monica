@@ -6,8 +6,8 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.SignalR.UI.Localization;
 using Monica.SignalR.UI.Pages;
-using Monica.SignalR.UI.UISignalR.State;
-using Monica.SignalR.UI.UISignalR.Support;
+using Monica.SignalR.UI.State;
+using Monica.SignalR.UI.Support;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
 
@@ -63,22 +63,22 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Network);
 
-                registry.AddPage<UISignalRDebugPage>(new()
+                registry.AddPage<SignalRDebugPage>(new()
                 {
                     Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Workbench"),
-                    PrimaryRoute = UISignalRDebugPage.PAGE_URL,
+                    PrimaryRoute = SignalRDebugPage.PAGE_URL,
                     RequiredPermissions = [SignalRPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Cable, 20),
                         new(category, MoIcons.HeartPulse, 21)
                         {
-                            Route = UISignalRDebugPage.SENDS_URL,
+                            Route = SignalRDebugPage.SENDS_URL,
                             Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Sends")
                         },
                         new(category, MoIcons.Users, 22)
                         {
-                            Route = UISignalRDebugPage.CONNECTIONS_URL,
+                            Route = SignalRDebugPage.CONNECTIONS_URL,
                             Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Connections")
                         }
                     ]

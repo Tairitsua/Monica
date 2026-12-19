@@ -1,7 +1,7 @@
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
-using Monica.Logging.UI.UILogging.State;
+using Monica.Logging.UI.State;
 using Monica.Testing.Results;
 using Test.Monica.UI.Logging.Support;
 using Xunit;

@@ -13,7 +13,7 @@ builder.AddMonica(monica =>
 Keep `app.UseMonica()` and `app.MapMonica()` in the Web host. `AddStackTraceUI()` registers the parser, permission and localization without adding a route. `AddUIConsole()` supplies styles and the clipboard helper. Shell is optional. A custom document needs those styles and `_content/Monica.UI.Console/js/mo-clipboard.js`.
 
 ```razor
-@using Monica.UI.UIStackTrace.Components
+@using Monica.UI.StackTrace.Components
 
 <StackTraceViewer Message="@capturedText" />
 
@@ -40,4 +40,4 @@ The viewer allows one copy at a time. Changing the source clears feedback and pr
 
 ## Display module option diagnostics
 
-Pass the captured `ModuleOptionDiagnostics` projection as `Diagnostics` to `Monica.UI.Shared.Components.Diagnostics.ModuleOptionDiagnosticsPanel`. Never pass live options or an ad hoc JSON dump. The panel ships in `Monica.UI.Console` independently of the `Monica.Core.UI` workbench. For a caller see `src/Messaging/Monica.EventBus.UI/UIEventBus/Components/EventBusProviderOptions.razor` in Monica.
+Pass the captured `ModuleOptionDiagnostics` projection as `Diagnostics` to `Monica.UI.Shared.Components.Diagnostics.ModuleOptionDiagnosticsPanel`. Never pass live options or an ad hoc JSON dump. The panel ships in `Monica.UI.Console` independently of the `Monica.Core.UI` workbench. For a caller see `src/Messaging/Monica.EventBus.UI/Components/EventBusProviderOptions.razor` in Monica.

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import test from "node:test";
 
-const moduleUrl = new URL("../../../src/Messaging/Monica.SignalR.UI/wwwroot/UISignalR/signalr-debug.js", import.meta.url);
+const moduleUrl = new URL("../../../src/Messaging/Monica.SignalR.UI/wwwroot/SignalR/signalr-debug.js", import.meta.url);
 const rovingIndex = new URL("../../../src/UI/Monica.UI.Console/wwwroot/js/roving-index.js", import.meta.url);
 const hook = registerHooks({
     resolve(specifier, context, nextResolve) {

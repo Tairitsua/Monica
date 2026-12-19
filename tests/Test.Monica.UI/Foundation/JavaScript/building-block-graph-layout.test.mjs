@@ -13,7 +13,7 @@ const hook = registerHooks({
 });
 test.after(() => hook.deregister());
 
-const root = "../../../../src/BuildingBlocks/Monica.BuildingBlocks.UI/wwwroot/UIBuildingBlocks/";
+const root = "../../../../src/BuildingBlocks/Monica.BuildingBlocks.UI/wwwroot/BuildingBlocks/";
 const { computeDimensionFlowMatrix } = await import(root + "buildingBlockGraphModel.js");
 const { computeGraphLayout, computeChordLayout, expandSelectedFallback, horizontalFlowGeometry, boxEdgeGeometry, edgeGeometryToSvgPath,
     createForceSeed, finalizeForceLayout, commitForceDrag } = await import(root + "buildingBlockGraphLayout.js");

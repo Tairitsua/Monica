@@ -4,7 +4,7 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.Core.UI.UIExecutionPipeline.State;
+using Monica.Core.UI.ExecutionPipeline.State;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
 
@@ -51,7 +51,7 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 
-                registry.AddPage<UIExecutionPipelinePage>(new()
+                registry.AddPage<ExecutionPipelinePage>(new()
                 {
                     Title = UIRegistryText.Localized<ExecutionPipelineResource>("Pages:ExecutionPipeline:Title"),
                     RequiredPermissions = [ExecutionPipelinePermissions.View],

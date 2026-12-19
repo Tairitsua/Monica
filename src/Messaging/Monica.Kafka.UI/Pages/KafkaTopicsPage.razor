@@ -1,0 +1,11 @@
+@page "/eventbus-kafka/workspaces/topics"
+@using Monica.Kafka.UI.Workspaces
+
+<KafkaWorkbench @key="ClusterId" Workspace="KafkaWorkspace.Topics" ClusterId="@ClusterId" />
+
+@code {
+    /// <summary>Provides the topic inspection and administration route.</summary>
+    public const string PAGE_URL = "/eventbus-kafka/workspaces/topics";
+    /// <summary>Gets or sets the exact selected broker identity.</summary>
+    [SupplyParameterFromQuery(Name = "cluster")] public string? ClusterId { get; set; }
+}

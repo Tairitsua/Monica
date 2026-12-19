@@ -1,0 +1,186 @@
+@inject IStringLocalizer<RepositoryUIResource> L
+@using static Monica.Repository.UI.Support.RepositoryPresentation
+
+@{
+    var search = Workbench.Get("q");
+    var scope = Workbench.Get("scope");
+    var state = Workbench.Get("state");
+    var sort = Workbench.Get("sort") ?? "runtime";
+    var ascending = Workbench.Get("dir") == "asc";
+    var grouping = Workbench.Get("group") ?? "none";
+    var filtered = Rows.Where(row => scope switch { "selected" => InDatabase(row, Database), "other" => !InDatabase(row, Database), _ => true })
+        .Where(row => Search(search, row.Query, row.State, row.UserName, row.ApplicationName, row.ClientAddress, row.ClientHostname,
+            row.ClientPort?.ToString(), row.DatabaseName, row.BackendId, row.Detail, Waiting(row))).ToArray();
+    var result = filtered.Where(row => state is null || MatchesState(row, state)).OrderBy(row => SortValue(row, sort) is null);
+    var ordered = (ascending ? result.ThenBy(row => SortValue(row, sort)) : result.ThenByDescending(row => SortValue(row, sort))).ToArray();
+    var sortOptions = SORT_KEYS.ToDictionary(key => key, key => L["Workbench:Activity:SortByField", Column(key)].Value);
+    var groupOptions = new Dictionary<string, string> { ["none"] = L["Persistence:NoGrouping"] };
+    foreach (var key in GROUP_KEYS) { groupOptions.Add(key, L["Workbench:Activity:GroupByField", Column(key)].Value); }
+}
+<section class="mo-vl-surface rp-act-ledger">
+    <header class="mo-vl-surface-heading rp-ledger-heading">
+        <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Table" Size="16px" /></span>
+        <div class="rp-ledger-title"><h2>@L["Persistence:SessionLedger"]</h2><p>@L["Workbench:Activity:LedgerDescription"]</p></div>
+        <span class="rp-ledger-count mono">@ordered.Length / @Rows.Count</span>
+    </header>
+    <div class="mo-vl-surface-body rp-ledger-body">
+        <div class="rp-toolbar">
+            <MoQuerySearch Label="@L["Workbench:Activity:SearchPlaceholder"]" Query="@search" />
+            <div class="rp-chips" role="group" aria-label="@L["Persistence:State"]">
+                @foreach (var option in FILTER_STATES)
+                {
+                    <MoFilterChip Label="@FilterLabel(option.Key)" Role="option.Role" ShowDot="true" Pill="true" Class="@(option.Key == "waiting" ? "rp-wait-filter" : null)"
+                                  Count="@filtered.Count(row => MatchesState(row, option.Key))" Selected="@(state == option.Key)"
+                                  SelectedChanged="@(_ => Workbench.Toggle("state", option.Key))" />
+                }
+            </div>
+            <div class="rp-sort-controls">
+                <RepositorySelect Value="@sort" Label="@L["Persistence:Sort"]" Options="sortOptions" Compact="true"
+                                  ValueChanged="@((string? value) => Workbench.Replace(("sort", value is "runtime" ? null : value)))" />
+                <RepositoryOutlineAction Icon="@(ascending ? MoIcons.ArrowUp : MoIcons.ArrowDown)"
+                                         Label="@L[ascending ? "Persistence:Ascending" : "Persistence:Descending"]"
+                                         OnClick="@(() => Workbench.Toggle("dir", "asc"))" />
+                <RepositorySelect Value="@grouping" Label="@L["Persistence:Group"]" Options="groupOptions" Compact="true"
+                                  ValueChanged="@((string? value) => Workbench.Replace(("group", value is "none" ? null : value)))" />
+            </div>
+        </div>
+        <div class="rp-honesty-bar">
+            <span>@L["Workbench:Activity:QueryAgeDescription"]</span>
+            @if (Postgres) { <span aria-hidden="true">·</span><span>@L["Workbench:Activity:PostgreSqlWaitNote"]</span> }
+        </div>
+        @if (Rows.Count == 0)
+        {
+            <MoContentState Compact="true"><h3>@L["Workbench:Activity:NoRowsTitle"]</h3><p>@L["Workbench:Activity:NoRowsDescription"]</p></MoContentState>
+        }
+        else if (ordered.Length == 0)
+        {
+            <MoContentState Compact="true">
+                <MoIcon Icon="@MoIcons.SearchOff" Size="18px" />
+                <p>@L["Workbench:Activity:NoMatchesDescription"]</p>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="Clear">@L["Persistence:ClearFilters"]</button>
+            </MoContentState>
+        }
+        else if (GROUP_KEYS.Contains(grouping, StringComparer.Ordinal))
+        {
+            <div class="rp-groups">
+                @foreach (var group in ordered.GroupBy(row => GroupValue(row, grouping)))
+                {
+                    <section class="rp-group">
+                        <header class="rp-group-head"><h3>@group.Key</h3><span class="rp-tag mono">@group.Count()</span></header>
+                        @Ledger(group)
+                    </section>
+                }
+            </div>
+        }
+        else
+        {
+            @Ledger(ordered)
+        }
+        <p class="rp-scope-note"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Workbench:Activity:DatabaseScopeDescription"]</p>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RepositoryWorkbench Workbench { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<RepositoryActivityRow> Rows { get; set; } = [];
+    [Parameter] public string? Database { get; set; }
+    [Parameter] public bool Postgres { get; set; }
+    private static readonly string[] SORT_KEYS = ["runtime", "state", "user", "application", "client", "query"];
+    private static readonly string[] GROUP_KEYS = ["state", "database", "client", "user", "application"];
+    private static readonly (string Key, MoVisualRole Role)[] FILTER_STATES =
+        [("waiting", MoVisualRole.Error), ("idleTx", MoVisualRole.Warning), ("active", MoVisualRole.Info), ("idle", MoVisualRole.Neutral)];
+
+    private string Column(string key) => L[$"Persistence:SessionColumns:{key}"];
+    private string Available(string? value) => string.IsNullOrWhiteSpace(value) ? L["Persistence:Unavailable"].Value : value;
+    private string StateLabel(string state) => state == "waiting" ? L[Postgres ? "Workbench:Activity:LockWait" : "Workbench:Activity:Waiting"]
+        : L[$"Persistence:SessionStates:{state}"];
+    private string FilterLabel(string state) => state switch
+    {
+        "active" => L["Workbench:Activity:ActiveFilter"],
+        "idle" => L["Workbench:Activity:IdleFilter"],
+        _ => StateLabel(state)
+    };
+    private static bool MatchesState(RepositoryActivityRow row, string state) => state == "waiting" ? row.Waiting == true : SessionState(row) == state;
+    private static IComparable? SortValue(RepositoryActivityRow row, string sort) => sort switch
+    {
+        "state" => row.State, "user" => row.UserName, "application" => row.ApplicationName,
+        "client" => Client(row), "query" => row.Query, _ => row.Runtime
+    };
+    private string GroupValue(RepositoryActivityRow row, string group) => (group switch
+    {
+        "state" => StateLabel(SessionState(row)), "database" => row.DatabaseName, "client" => Client(row), "user" => row.UserName,
+        "application" => row.ApplicationName, _ => null
+    }) is { Length: > 0 } value ? value : L["Persistence:Unavailable"].Value;
+    private string Waiting(RepositoryActivityRow row) => row.Waiting switch
+    {
+        true => L[Postgres ? "Workbench:Activity:LockWait" : "Workbench:Activity:Waiting"],
+        false => L[Postgres ? "Workbench:Activity:NoLockWait" : "Workbench:Activity:NotWaiting"],
+        null => L[Postgres ? "Workbench:Activity:LockWaitUnknown" : "Workbench:Activity:WaitUnknown"]
+    };
+    private void Clear() => Workbench.Replace(("scope", null), ("state", null), ("q", null));
+    private string Inspect(string id) => Workbench.Url(("inspectSession", id), ("guide", null));
+
+    private RenderFragment Ledger(IEnumerable<RepositoryActivityRow> rows) => @<div class="rp-table-wrap">
+        <table class="rp-table rp-session-table" aria-label="@L["Workbench:Activity:TableLabel"]">
+            <thead><tr>
+                <th scope="col">@L["Workbench:Activity:Session"]</th>
+                <th scope="col">@L["Workbench:Activity:StateAndWait"]</th>
+                <th scope="col">@L["Workbench:Activity:SessionClient"]</th>
+                <th scope="col">@L["Workbench:Activity:SqlPreview"]</th>
+                <th scope="col" class="rp-query-age">@L["Workbench:Activity:QueryAge"]</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    var state = SessionState(row);
+                    var stateRole = state switch { "active" => MoVisualRole.Info, "idleTx" => MoVisualRole.Warning, _ => MoVisualRole.Neutral };
+                    var highlighted = row.Waiting == true || state == "idleTx" || IsLongActive(row);
+                    <tr class="@(row.BackendId is not null && Workbench.Get("inspectSession") == row.BackendId ? "is-selected" : null)">
+                        <td data-label="@L["Workbench:Activity:Session"]">
+                            <div class="rp-ledger-cell">
+                                @if (row.BackendId is { } id) { <a data-mo-preserve-query="q optQ" class="rp-row-link mono" href="@Inspect(id)">#@id</a> }
+                                else { <span>@Available(null)</span> }
+                                <span class="rp-session-db">
+                                    <span class="mono">@Available(row.DatabaseName)</span>
+                                    @if (!string.IsNullOrWhiteSpace(row.DatabaseName) && !InDatabase(row, Database))
+                                    {
+                                        <span class="rp-pill mo-vl-role--third">@L["Persistence:OtherDatabase"]</span>
+                                    }
+                                </span>
+                            </div>
+                        </td>
+                        <td data-label="@L["Workbench:Activity:StateAndWait"]">
+                            <div class="rp-ledger-cell">
+                                <span class="mo-vl-status mo-vl-status--pill @stateRole.ToCssClass()"><i class="mo-vl-status-dot" aria-hidden="true"></i>@Available(row.State)</span>
+                                <span class="rp-wait-line @(row.Waiting == true ? "is-waiting" : null)">
+                                    @if (row.Waiting == true) { <MoIcon Icon="@MoIcons.Hourglass" Size="13px" /> }
+                                    @Waiting(row)
+                                </span>
+                            </div>
+                        </td>
+                        <td data-label="@L["Workbench:Activity:SessionClient"]">
+                            <div class="rp-ledger-cell">
+                                <b>@Available(row.ApplicationName)</b>
+                                <small class="mono">@Available(row.UserName) · @Available(Client(row))</small>
+                            </div>
+                        </td>
+                        <td data-label="@L["Workbench:Activity:SqlPreview"]" class="rp-sql-cell">
+                            <div class="rp-ledger-cell">
+                                <code class="rp-query-preview">@Available(row.Query)</code>
+                                @if (row.BackendId is { } key)
+                                {
+                                    <a data-mo-preserve-query="q optQ" class="rp-inspect-session" href="@Inspect(key)" aria-label="@L["Workbench:Activity:InspectLabel", key, Available(row.DatabaseName)]">
+                                        @L["Workbench:Activity:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
+                                    </a>
+                                }
+                            </div>
+                        </td>
+                        <td data-label="@L["Workbench:Activity:QueryAge"]" class="rp-query-age">
+                            <span class="mono @(highlighted ? "is-attention" : null)">@Duration(row.Runtime, L)</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>;
+}

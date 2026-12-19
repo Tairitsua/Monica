@@ -9,11 +9,11 @@ Use the memory analysis page to read the current instance's process footprint an
 ```csharp
 builder.AddMonica(monica =>
 {
-    monica.AddMemoryAnalysisUI();
+    monica.AddMemoryDiagnosticsUI();
 });
 ```
 
-`AddMemoryAnalysisUI()` registers `/memory-analysis` under Monitor and requires Memory Diagnostics, Localization and UI Console. Add `AddUIShell()` for shared navigation. Reads occur only when the page opens or the user refreshes. For Web host setup and operational access, read Shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
+`AddMemoryDiagnosticsUI()` registers `/memory-analysis` under Monitor and requires Memory Diagnostics, Localization and UI Console. Add `AddUIShell()` for shared navigation. Reads occur only when the page opens or the user refreshes. For Web host setup and operational access, read Shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
 
 For backend use, register `monica.AddMemoryDiagnostics()` and resolve the scoped `MemoryDiagnosticsFacade`. Grant `MemoryAnalysis.View` for sensitive process diagnostics in the facade and workbench. Call `GetCurrentSnapshotAsync()` and check the `Result<MemorySnapshot>` before reading its data. Each call reads the current process and returns an independent snapshot. It does not induce a GC, require an exporter or keep previous readings.
 

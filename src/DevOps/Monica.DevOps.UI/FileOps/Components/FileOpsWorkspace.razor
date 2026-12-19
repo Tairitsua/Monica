@@ -63,7 +63,7 @@
         {
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:InvTruncatedTitle", capped.EntryLimit]">
                 @L["Design:InvTruncatedBanner", capped.EntryLimit]
-                @if (!_accessDenied) { <a class="fo-inline-link" href="@UIFileOpsPolicyPage.Href">@L["Design:InvAdjustCap"]</a> }
+                @if (!_accessDenied) { <a class="fo-inline-link" href="@FileOpsPolicyPage.Href">@L["Design:InvAdjustCap"]</a> }
             </MoSemanticCallout>
         }
         <FileOpsInventory Controller="_controller" Browse="_browse" View="_inventory" Query="_query" Filter="SetFiltersAsync"

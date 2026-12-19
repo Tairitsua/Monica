@@ -8,7 +8,7 @@ using Monica.Utilities.UI.Connectivity.Services;
 using Monica.Utilities.UI.Localization;
 using Monica.Utilities.UI.Text.Facades;
 using Monica.Utilities.UI.Text.Services;
-using Monica.Utilities.UI.UIUtilities.State;
+using Monica.Utilities.UI.State;
 
 namespace Test.Monica.Utilities.Support;
 

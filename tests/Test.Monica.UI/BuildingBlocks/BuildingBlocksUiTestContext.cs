@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
 using Monica.BuildingBlocks.UI.Localization;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
+using Monica.BuildingBlocks.UI.Services;
 using Monica.BuildingBlocks.Models;
 using Monica.Testing.Localization;
 

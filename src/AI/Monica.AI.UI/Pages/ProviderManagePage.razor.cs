@@ -3,8 +3,8 @@ using Monica.AI.Chat.Models;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Models;
 using Monica.AI.UI.Shared.Support;
-using Monica.AI.UI.UIProvider.Components;
-using Monica.AI.UI.UIProvider.State;
+using Monica.AI.UI.Provider.Components;
+using Monica.AI.UI.Provider.State;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Visual;
 

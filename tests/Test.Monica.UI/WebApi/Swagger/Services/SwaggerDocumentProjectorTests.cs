@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
-using Monica.WebApi.UI.UISwagger.Services;
+using Monica.WebApi.UI.Services;
 using Xunit;
 
 namespace Test.Monica.UI.WebApi.Swagger.Services;

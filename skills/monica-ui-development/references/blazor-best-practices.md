@@ -23,7 +23,7 @@ For a Monica component or session that owns asynchronous work, use `Monica.UI.Ho
 
 ```razor
 @using Monica.UI.Hosting
-@using Monica.Repository.UI.UIRepository.State
+@using Monica.Repository.UI.State
 @inject RepositoryDashboardState State
 @implements IAsyncDisposable
 

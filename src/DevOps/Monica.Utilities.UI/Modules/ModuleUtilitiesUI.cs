@@ -6,7 +6,7 @@ using Monica.UI.Routing;
 using Monica.Utilities.UI.Connectivity.Models;
 using Monica.Utilities.UI.Localization;
 using Monica.Utilities.UI.Pages;
-using Monica.Utilities.UI.UIUtilities.State;
+using Monica.Utilities.UI.State;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -31,13 +31,13 @@ public class ModuleUtilitiesUI : MonicaModule<ModuleUtilitiesUIOption>, IUIModul
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Wrench);
 
-                registry.AddPage<UIUtilitiesPage>(new()
+                registry.AddPage<UtilitiesPage>(new()
                 {
                     Title = UIRegistryText.Localized<UtilitiesResource>("Pages:UtilitiesToolbox:Title"),
                     RequiredPermissions = [UtilitiesPermissions.ConnectivityProbe],
                     Navigation = [new(category, MoIcons.Network, 38)]
                 });
-                registry.AddPage<UIUtilitiesTextPage>(new()
+                registry.AddPage<UtilitiesTextPage>(new()
                 {
                     Title = UIRegistryText.Localized<UtilitiesResource>("Pages:TextTransform:Title"),
                     RequiredPermissions = [UtilitiesPermissions.TextTransform],

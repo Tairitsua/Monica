@@ -10,9 +10,9 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Markdown.UI.Pages;
 using Monica.Markdown.UI.Localization;
-using Monica.Markdown.UI.UIMarkdown.Models;
-using Monica.Markdown.UI.UIMarkdown.State;
-using Monica.Markdown.UI.UIMarkdown.Support;
+using Monica.Markdown.UI.Models;
+using Monica.Markdown.UI.State;
+using Monica.Markdown.UI.Support;
 using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
@@ -60,7 +60,7 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
                     parentId: BuiltInNavigationCategoryIds.Documentation,
                     icon: MoIcons.Book);
 
-                registry.AddPage<UIMarkdownPage>(new()
+                registry.AddPage<MarkdownPage>(new()
                 {
                     Title = UIRegistryText.Localized<MarkdownResource>("Pages:MarkdownDocuments:Title"),
                     RequiredPermissions = [MarkdownPermissions.View],

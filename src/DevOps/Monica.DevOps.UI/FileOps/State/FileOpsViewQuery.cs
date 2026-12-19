@@ -36,7 +36,7 @@ public sealed record FileOpsViewQuery(
             Get("dir") == "desc", Get("policy") == "edit");
     }
 
-    internal string Href() => QueryHelpers.AddQueryString(UIFileOpsPage.PAGE_URL.TrimStart('/'), new Dictionary<string, string?>
+    internal string Href() => QueryHelpers.AddQueryString(FileOpsPage.PAGE_URL.TrimStart('/'), new Dictionary<string, string?>
     {
         ["path"] = Path,
         ["file"] = File,

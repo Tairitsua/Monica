@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Collections.Immutable;
-using Monica.WebApi.UI.UISwagger.Models;
-using Monica.WebApi.UI.UISwagger.Services;
+using Monica.WebApi.UI.Models;
+using Monica.WebApi.UI.Services;
 using Xunit;
 
 namespace Test.Monica.UI.WebApi.Swagger.Services;

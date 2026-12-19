@@ -5,7 +5,7 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
-using Monica.JobScheduler.UI.UISeeder.State;
+using Monica.JobScheduler.UI.Seeder.State;
 using Monica.UI.Routing;
 using Monica.UI.Icons;
 
@@ -51,7 +51,7 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Sprout);
 
-                registry.AddPage<UISeederPage>(new()
+                registry.AddPage<SeederPage>(new()
                 {
                     Title = UIRegistryText.Localized<SeederResource>("Navigation:Title"),
                     RequiredPermissions = [SeederPermissions.View],

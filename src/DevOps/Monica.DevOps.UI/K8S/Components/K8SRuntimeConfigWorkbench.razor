@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 
-<K8SFamilyHeader Route="@UIK8SRuntimeConfigPage.PAGE_URL" Title="@L["Workbench:Config:Title"]" Icon="@MoIcons.Sliders"
+<K8SFamilyHeader Route="@K8SRuntimeConfigPage.PAGE_URL" Title="@L["Workbench:Config:Title"]" Icon="@MoIcons.Sliders"
                  CaptureTime="@_evidence?.Capture.FetchedAtUtc" PodTotal="@_evidence?.Pods.Length" PodAttention="@(_evidence?.PodAttention ?? 0)"
                  StatusKey="@CaptureStatus.Key" StatusRole="@CaptureStatus.Role" Busy="@_visit.IsBusy" Retained="@Context.CaptureStale">
     <Actions>@SaveButton()</Actions>

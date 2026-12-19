@@ -1,0 +1,222 @@
+@using Monica.UI.Hosting
+@inject IStringLocalizer<DependencyInjectionResource> L
+@inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
+@implements IAsyncDisposable
+
+<div class="di-tape" @ref="_root" data-count="@Model.Descriptors.Length">
+    <header class="di-tape-head">
+        <div>
+            <h2 id="di-tape-title">@L["Workbench:TapeTitle"]</h2>
+            <p>@L["Workbench:TapeNote"]</p>
+        </div>
+    </header>
+    @if (Model.Descriptors.Length == 0)
+    {
+        <MoContentState Class="di-none" Compact="true"><p>@L["Workbench:EmptyRegistry"]</p></MoContentState>
+    }
+    else
+    {
+        <div class="di-tape-body">
+            <svg class="di-tape-labels" width="100%" height="116" aria-hidden="true">
+                @SvgLabel(19, L["Workbench:Lanes:Segments"])
+                @for (var i = 0; i < Lifetimes.Length; i++)
+                {
+                    @SvgLabel(46 + i * 18, Lifetime(L, Lifetimes[i]))
+                }
+            </svg>
+            <div class="di-tape-viewport" id="di-registration-tape" role="region" aria-labelledby="di-tape-title" aria-describedby="di-tape-readout" tabindex="0">
+                <div class="di-tape-track">
+                    <svg class="di-tape-svg" width="100%" height="116" viewBox="@($"0 0 {IndexExtent} 116")"
+                         preserveAspectRatio="none" aria-hidden="true">
+                        @for (var i = 0; i < Lifetimes.Length; i++)
+                        {
+                            var y = 36 + i * 18;
+                            <rect x="0" y="@y" width="@IndexExtent" height="12" class="di-t-lane" />
+                            @foreach (var run in _tape.Lifetimes[i])
+                            {
+                                <rect x="@run.From" y="@y" width="@(run.To - run.From + 1)" height="12" class="di-t-lt role-third" />
+                            }
+                        }
+                        @foreach (var segment in _tape.Segments.Skip(1))
+                        {
+                            <line x1="@segment.From" x2="@segment.From" y1="34" y2="92" class="di-t-grid" vector-effect="non-scaling-stroke" />
+                        }
+                        @if (_range is { } range)
+                        {
+                            <rect x="@range.From" y="34" width="@(range.To - range.From + 1)" height="58" class="di-t-range role-primary"
+                                  vector-effect="non-scaling-stroke" />
+                        }
+                        @if (_hover >= 0 && _range is null)
+                        {
+                            <line x1="@G(_hover + .5)" x2="@G(_hover + .5)" y1="34" y2="92" class="di-t-cross" vector-effect="non-scaling-stroke" />
+                        }
+                    </svg>
+                    <div class="di-tape-hit" tabindex="-1"></div>
+                    <div class="di-seg-strip" role="toolbar" aria-label="@L["Workbench:SegmentLabel"]">
+                        @for (var i = 0; i < _tape.Segments.Length; i++)
+                        {
+                            var segment = _tape.Segments[i];
+                            <button type="button" class="di-seg-btn @(i % 2 != 0 ? "is-alt" : null) @(_activeSegment == segment ? "is-focus" : null)"
+                                    tabindex="@(i == 0 ? "0" : "-1")" style="@($"left:{Percent(segment.From)};width:{Percent(segment.Count)}")"
+                                    aria-label="@($"{SegmentCaption(segment)}. {L["Workbench:SegmentAction"]}")"
+                                    @onfocus="() => ReadSegment(segment, true)" @onblur="ClearReadout"
+                                    @onmouseenter="() => ReadSegment(segment, false)" @onmouseleave="ClearReadout"
+                                    @onclick="() => OpenRange.InvokeAsync((segment.From, segment.To))">
+                                <span class="di-seg-label"><b>@Family(segment)</b><span>@segment.Count</span></span>
+                            </button>
+                        }
+                    </div>
+                    <div class="di-tape-axis" aria-hidden="true"></div>
+                </div>
+            </div>
+        </div>
+        <div class="di-tape-caption">
+            <p id="di-tape-readout" class="mono" aria-live="polite">@Caption</p>
+            @if (_range is { } selected)
+            {
+                <span class="di-tape-actions">
+                    <button type="button" class="di-btn is-soft is-small" @onclick="() => OpenRange.InvokeAsync(selected)"><MoIcon Icon="@MoIcons.ListTree" Size="14px" />@L["Workbench:OpenRange"]</button>
+                    <button type="button" class="di-btn is-ghost is-small" @onclick="ClearRange">@L["Workbench:ClearRange"]</button>
+                </span>
+            }
+            else if (_activeSegment is not null)
+            {
+                <span class="di-tape-hint">@L["Workbench:SegmentAction"]</span>
+            }
+            @if (_tape.Segments.Length > 1)
+            {
+                @* Preserve the plot's exact scale and offer the same ranges as full-size targets. *@
+                <MoPopover Menu="true" Context="ranges">
+                    <div @attributes="ranges.Root" class="mo-menu di-seg-menu">
+                        <button @attributes="ranges.Trigger" type="button" class="di-btn is-small">
+                            @L["Workbench:SegmentLabel"] <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+                        </button>
+                        <div @attributes="ranges.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                             aria-label="@L["Workbench:SegmentLabel"]">
+                            @foreach (var segment in _tape.Segments)
+                            {
+                                <button type="button" role="menuitem" tabindex="-1"
+                                        @onclick="() => OpenRange.InvokeAsync((segment.From, segment.To))">
+                                    <span class="mono">@($"#{segment.From}–#{segment.To}")</span>
+                                    <span>@Family(segment)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </MoPopover>
+            }
+            @if (Model.Descriptors.Length > 1)
+            {
+                <div class="di-tape-zoom" role="group" aria-label="@L["Workbench:Zoom:Label"]">
+                    <button type="button" class="di-btn is-small" data-tape-zoom="out" aria-label="@L["Workbench:Zoom:Out"]" title="@L["Workbench:Zoom:Out"]" aria-disabled="true">
+                        <MoIcon Icon="@MoIcons.ZoomOut" Size="14px" />
+                    </button>
+                    <button type="button" class="di-btn is-small mono" data-tape-zoom="fit" aria-label="@L["Workbench:Zoom:Fit"]" title="@L["Workbench:Zoom:Fit"]" aria-disabled="true">
+                        <span data-tape-scale>@(1d.ToString("P0", CultureInfo.CurrentCulture))</span>
+                    </button>
+                    <button type="button" class="di-btn is-small" data-tape-zoom="in" aria-label="@L["Workbench:Zoom:In"]" title="@L["Workbench:Zoom:In"]">
+                        <MoIcon Icon="@MoIcons.ZoomIn" Size="14px" />
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    internal static string GetModulePath(ResourceAssetCollection assets) =>
+        $"./{assets["_content/Monica.Core.UI/DependencyInjection/Components/DependencyInjectionTape.razor.js"]}";
+
+    [Parameter, EditorRequired] public DependencyInjectionWorkbenchSnapshot Model { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<ServiceIdentity> OpenIdentity { get; set; }
+    [Parameter, EditorRequired] public EventCallback<(int From, int To)> OpenRange { get; set; }
+
+    private RegistrationTape _tape = default!;
+    private ElementReference _root;
+    private DotNetObjectReference<DependencyInjectionTape>? _reference;
+    private MoElementModule? _module;
+    private int _hover = -1;
+    private (int From, int To)? _range;
+    private RegistrationTape.Segment? _activeSegment;
+    private string? _readout;
+    private bool _disposed;
+
+    private int IndexExtent => Model.Descriptors.Length;
+
+    protected override void OnInitialized()
+    {
+        // The parent keys this component by snapshot so the viewport and selection follow the displayed registry.
+        _tape = new(Model);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
+        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
+        _reference = DotNetObjectReference.Create(this);
+        return _module.InvokeVoidAsync("bindTape", _root, _reference);
+    }
+
+
+    [JSInvokable]
+    public Task ReadPointer(int hover, int from, int to, bool open) => InvokeAsync(async () =>
+    {
+        if (_disposed) { return; }
+        _hover = hover;
+        if (from >= 0)
+        {
+            _range = (from, to);
+        }
+        else if (open)
+        {
+            ClearRange();
+            if (hover >= 0 && hover < Model.Descriptors.Length)
+            {
+                await OpenIdentity.InvokeAsync(Model.Identities[Model.Descriptors[hover].ServiceIdentityIndex]);
+            }
+        }
+
+        if (!_disposed) { StateHasChanged(); }
+    });
+
+    private string Caption => _range is { } range ? L["Workbench:Caption:Range", range.From, range.To, range.To - range.From + 1]
+        : _hover >= 0 && _hover < Model.Descriptors.Length ? DescriptorCaption(Model.Descriptors[_hover])
+        : _readout ?? L["Workbench:Caption:Idle"].Value;
+
+    private string DescriptorCaption(DependencyInjectionDescriptorInfo descriptor)
+    {
+        var implementation = Implementation(L, descriptor);
+        var service = descriptor.ServiceTypeDisplayName;
+        var name = descriptor.IsKeyedService ? $"{service} [{descriptor.ServiceKey}]" : service;
+        return L["Workbench:Caption:Descriptor", descriptor.Index, name, implementation == service ? "" : $" → {implementation}",
+            Lifetime(L, descriptor.Lifetime), Kind(L, descriptor.ImplementationKind)];
+    }
+
+    private string SegmentCaption(RegistrationTape.Segment segment) => L["Workbench:Caption:Segment", segment.From, segment.To,
+        Family(segment), segment.Count, string.Join(" · ", Lifetimes.Select((l, i) => $"{Lifetime(L, l)} {segment.Lifetimes[i]}"))];
+
+    private static string Family(RegistrationTape.Segment s) => s.Mixed ? s.Family + "+" : s.Family;
+
+    private void ReadSegment(RegistrationTape.Segment segment, bool focus)
+    {
+        _hover = -1;
+        if (focus) { _range = null; }
+        _activeSegment = segment;
+        _readout = SegmentCaption(segment);
+    }
+
+    private void ClearReadout() { _activeSegment = null; _readout = null; }
+    private void ClearRange() { _range = null; _hover = -1; }
+
+    private string Percent(double index) => $"{G(100 * index / IndexExtent)}%";
+    private static string G(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+    private static RenderFragment SvgLabel(int y, string label) => @<g><text x="0" y="@y" class="di-t-label">@label</text></g>;
+
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _reference?.Dispose();
+        return _module?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+}

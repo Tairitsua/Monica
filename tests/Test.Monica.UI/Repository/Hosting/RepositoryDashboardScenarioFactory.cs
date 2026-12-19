@@ -1,6 +1,6 @@
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
-using Monica.Repository.UI.UIRepository.State;
+using Monica.Repository.UI.State;
 using Monica.Testing.Hosting;
 
 namespace Test.Monica.Repository.UI.Hosting;

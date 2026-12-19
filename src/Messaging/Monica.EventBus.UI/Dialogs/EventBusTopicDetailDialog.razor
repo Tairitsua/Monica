@@ -1,0 +1,21 @@
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using Monica.EventBus.Models
+@using Monica.EventBus.UI.Support
+@inject IStringLocalizer<EventBusResource> L
+
+<MoDialog>
+    <TitleContent><MoDialogHeading Text="@L["Overview:TopicInspector"]" /></TitleContent>
+    <ChildContent>
+        <div class="topic-inspector">
+            <header><span>@L.GetProviderKindText(Status.Provider) · @EventBusPresentation.KeyText(Status.ServiceKey, L)</span><h2>@Status.TopicName</h2><p>@L["Inspector:FrozenCapture"] · @UiTime.Format(CapturedAt)</p></header>
+            <EventBusTopicEvidence Status="Status" />
+        </div>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-tone="primary" data-variant="text" @onclick="Dialog.Cancel">@L["Shared:Common:Close"]</button></FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public TopicSubscriptionStatus Status { get; set; } = null!;
+    [Parameter] public DateTimeOffset CapturedAt { get; set; }
+}

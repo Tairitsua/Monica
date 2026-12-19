@@ -10,10 +10,10 @@ using Monica.AI.Mcp.Facades;
 using Monica.AI.Mcp.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Shared.Support;
-using Monica.AI.UI.UIAgentCapabilities.State;
-using Monica.AI.UI.UIMcp.Components;
+using Monica.AI.UI.AgentCapabilities.State;
+using Monica.AI.UI.Mcp.Components;
 using Monica.UI.Icons;
-using static Monica.AI.UI.UIAgentCapabilities.State.AgentCapabilityPresentation;
+using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;

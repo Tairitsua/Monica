@@ -10,13 +10,13 @@ using Monica.AI.Facades;
 using Monica.AI.Mcp.Facades;
 using Monica.AI.Mcp.Models;
 using Monica.AI.UI.Shared.Support;
-using Monica.AI.UI.UIAgentCapabilities.State;
-using Monica.AI.UI.UIChat.Components;
+using Monica.AI.UI.AgentCapabilities.State;
+using Monica.AI.UI.Chat.Components;
 using Monica.Core.Results;
 using Monica.UI.Authorization;
 using Monica.AI.UI.Localization;
-using Monica.AI.UI.UIChat.State;
-using Monica.AI.UI.UIChat.Support;
+using Monica.AI.UI.Chat.State;
+using Monica.AI.UI.Chat.Support;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;

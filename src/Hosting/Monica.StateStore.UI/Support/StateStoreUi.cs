@@ -9,8 +9,8 @@ internal static class StateStoreUi
 {
     public static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    public static string Browser(string? identity) => WithProvider(UIStateStoreDashboardPage.PAGE_URL, identity);
-    public static string Providers(string? identity) => WithProvider(UIStateStoreProvidersPage.PAGE_URL, identity);
+    public static string Browser(string? identity) => WithProvider(StateStoreDashboardPage.PAGE_URL, identity);
+    public static string Providers(string? identity) => WithProvider(StateStoreProvidersPage.PAGE_URL, identity);
 
     private static string WithProvider(string route, string? identity)
     {

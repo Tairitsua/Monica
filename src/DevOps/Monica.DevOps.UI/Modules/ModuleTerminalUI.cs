@@ -48,7 +48,7 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Terminal);
 
-                registry.AddPage<UITerminalPage>(new()
+                registry.AddPage<TerminalPage>(new()
                 {
                     Title = UIRegistryText.Localized<TerminalUIResource>("Pages:Terminal:Title"),
                     RequiredPermissions = [TerminalPermissions.Execute],

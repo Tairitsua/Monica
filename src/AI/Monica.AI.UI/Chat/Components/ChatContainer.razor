@@ -1,0 +1,166 @@
+@using Monica.AI.AgentCapabilities.Models
+@using Monica.AI.UI.Chat.State
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Chat.Support
+@using Monica.UI.Shell.Support
+@using Monica.UI.Shared.Components.Visual
+@implements IAsyncDisposable
+@inject IStringLocalizer<AIResource> L
+@inject IJSRuntime JSRuntime
+@inject IBrowserStorage BrowserStorage
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@Assets[ChatReadingWidthSession.MODULE_ASSET]"></script>
+}
+<div class="chat-container" @ref="_root">
+    <div class="reading-resize-guides" hidden="@ShowTrajectory">
+        @ReadingGuide("left")
+        @ReadingGuide("right")
+    </div>
+    @if (!ReadySelection)
+    {
+        <div class="chat-stage-notice">
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error"
+                               Title="@L[HasReadyModel ? "Workspace:ChatSelectionUnavailable" : "Workspace:ChatNoReadyModels"]">
+                @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
+                @if (CanManageProviders)
+                {
+                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL.TrimStart('/')">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
+                }
+            </MoSemanticCallout>
+        </div>
+    }
+    @if (State.HasHistoryConflict || State.HasHistoryLoadFailure)
+    {
+        <div class="chat-stage-notice">
+            <MoSemanticCallout Compact="true" Severity="@(State.HasHistoryConflict ? MoVisualRole.Warning : MoVisualRole.Error)"
+                               Title="@L[State.HasHistoryConflict ? "Workbench:HistoryConflictTitle" : "Workbench:HistoryUnavailableTitle"]">
+                @L[State.HasHistoryConflict ? "Workbench:HistoryConflict" : "Chat:History:Warnings:StorageUnavailable"]
+                @(" ")<button type="button" class="mo-vl-link chat-stage-action"
+                        @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
+            </MoSemanticCallout>
+        </div>
+    }
+    <ChatErrorDisplay ErrorMessage="@State.ErrorMessage" OnDismissed="@State.DismissError" />
+    @if (ShowTrajectory)
+    {
+        @if (State.CurrentSession is { } session)
+        {
+            <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" Tab="@TrajectoryTab" TabChanged="TrajectoryTabChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
+        }
+        else
+        {
+            <MoContentState Class="empty-trajectory">@L["Workbench:EmptyTrajectory"]</MoContentState>
+        }
+    }
+    else
+    {
+        <ChatMessageList @key="State.CurrentSessionId" Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
+                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" CanSend="@(ReadySelection && !State.IsInputBlocked)" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
+                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel">
+            <PendingApproval>
+                @if (State.PendingExternalApproval is { } pending)
+                {
+                    <ChatExternalApprovalCard @key="pending.ApprovalId" Request="@pending"
+                                              Decision="@(approved => State.DecideExternalApproval(pending, approved))"
+                                              Review="@(() => State.ReviewExternalApprovalAsync(pending))" />
+                }
+            </PendingApproval>
+        </ChatMessageList>
+    }
+    <div class="chat-composer-host" hidden="@ShowTrajectory">
+    <ChatInputArea @ref="_composer" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
+                   ModelName="@State.CurrentModelName"
+                   Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ShowProviderInfo="@State.ShowProviderSelector"
+                   CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
+                   ReasoningLevelChanged="@State.ChangeReasoningAsync"
+                   ContextUsage="@State.CurrentSession?.ContextUsage" AutomaticCompaction="@(State.CurrentSession?.Settings.AutomaticCompaction ?? true)"
+                   AutomaticCompactionChanged="@State.SetAutomaticCompactionAsync" OnCompact="@State.CompactAsync"
+                   CompactionThreshold="@(State.CurrentSession?.Settings.CompactionThreshold ?? .8)" RetainedTurns="@(State.CurrentSession?.Settings.RetainedTurns ?? 4)"
+                   OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens" CompactionPreferencesChanged="@State.SetCompactionPreferencesAsync"
+                   SessionId="@State.CurrentSessionId" Attachments="@State.Attachments" OnUpload="@State.UploadAttachmentsAsync" OnRemoveAttachment="@State.RemoveAttachmentAsync"
+                   CapabilityCandidates="@State.CapabilityCandidates" KnowledgeBases="@State.KnowledgeBases"
+                   SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBasesAsync"
+                   OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
+    </div>
+</div>
+@code {
+    [Parameter, EditorRequired] public required ChatPageState State { get; set; }
+    [Parameter] public bool CanManageProviders { get; set; }
+    [Parameter] public bool ShowTrajectory { get; set; }
+    [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
+    [Parameter] public string? TrajectorySelection { get; set; }
+    [Parameter] public string? TimelineMode { get; set; }
+    [Parameter] public string? TurnMode { get; set; }
+    [Parameter] public string? CallMode { get; set; }
+    [Parameter] public string? TrajectoryQuery { get; set; }
+    [Parameter] public EventCallback<string?> TrajectorySelectionChanged { get; set; }
+    /// <summary>Selected inspection tab from the containing route.</summary>
+    [Parameter] public string? TrajectoryTab { get; set; }
+    /// <summary>Reports inspection tab changes to the route owner.</summary>
+    [Parameter] public EventCallback<string?> TrajectoryTabChanged { get; set; }
+    private bool HasReadyModel => State.Providers.Count > 0;
+    private bool ReadySelection => State.CurrentModel is not null;
+    private ElementReference _root;
+    private ChatInputArea? _composer;
+
+    private IReadOnlyList<string> ConversationStarters =>
+    [
+        L["Workspace:StarterProviders"],
+        CapabilityStarter(AgentCapabilityKind.Skill, "skills", "Workspace:StarterSkill", "Workspace:StarterSources"),
+        CapabilityStarter(AgentCapabilityKind.Mcp, "mcp", "Workspace:StarterMcp", "Workspace:StarterTrace")
+    ];
+
+    private string CapabilityStarter(AgentCapabilityKind kind, string tokenKind, string key, string fallback)
+    {
+        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind && candidate.IsEnabled);
+        return capability is null ? L[fallback].Value : L[key, "[$" + tokenKind + ":" + capability.Name + "]"].Value;
+    }
+
+    private Task UseStarterAsync(string text) => _composer?.UseStarterAsync(text) ?? Task.CompletedTask;
+
+    private RenderFragment ReadingGuide(string side) => @<div class="reading-resize-handle @(side)-handle"
+        data-reading-resize="@side" role="separator" tabindex="0" aria-orientation="vertical"
+        aria-label="@L["Workbench:ResizeReadingWidth"]" title="@L["Workbench:ResizeReadingWidthHint"]">
+        <span class="reading-resize-line" aria-hidden="true"></span>
+        <span class="reading-resize-thumb" aria-hidden="true"></span>
+        <span class="reading-resize-badge" aria-hidden="true"></span>
+    </div>;
+
+    internal async Task OpenSettingsAsync()
+    {
+        if (_disposed || _readingWidth is not { } readingWidth) return;
+        try
+        {
+            var current = await readingWidth.GetPreferredAsync();
+            if (_disposed) return;
+            if (await State.OpenConversationSettingsAsync(current, width => readingWidth.PreviewAsync(width)) is { } width && !_disposed)
+                await readingWidth.ApplyPreferredAsync(width);
+        }
+        finally
+        {
+            if (!_disposed) await readingWidth.PreviewAsync(null);
+        }
+    }
+
+    private ChatReadingWidthSession? _readingWidth;
+    private bool _disposed;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed) return;
+        _readingWidth = new ChatReadingWidthSession(JSRuntime, BrowserStorage);
+        await _readingWidth.InitializeAsync(_root);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        var readingWidth = _readingWidth;
+        _readingWidth = null;
+        if (readingWidth is not null) await readingWidth.DisposeAsync();
+    }
+}

@@ -2,9 +2,9 @@ using Monica.Core.Authorization;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
-using Monica.EventBus.UI.UIEventBus.Models;
-using Monica.EventBus.UI.UIEventBus.State;
-using Monica.EventBus.UI.UIEventBus.Support;
+using Monica.EventBus.UI.Models;
+using Monica.EventBus.UI.State;
+using Monica.EventBus.UI.Support;
 using Monica.Modules;
 
 namespace Monica.EventBus.UI.Facades;

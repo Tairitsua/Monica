@@ -229,18 +229,18 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Application/Monica.ApplicationModel/Models/OperationCatalog.cs",
                 "src/Foundation/Monica.Core/ExceptionHandling/",
                 "src/Application/Monica.ApplicationModel/Abstractions/IApplicationClient.cs",
-                "src/Foundation/Monica.Core.UI/UIExecutionPipeline/",
+                "src/Foundation/Monica.Core.UI/ExecutionPipeline/",
                 "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource/en-US.json",
             ],
             "monica-infra-observability": [
                 "src/Foundation/Monica.Core/ObservableInstance/",
-                "src/Foundation/Monica.Core.UI/UIObservableInstance/",
+                "src/Foundation/Monica.Core.UI/ObservableInstance/",
                 "src/Foundation/Monica.Core.UI/wwwroot/js/observable-instance.js",
             ],
             "monica-infra-hosting": [
-                "src/Foundation/Monica.Core.UI/UISystemInfo/",
-                "src/Foundation/Monica.Core.UI/UIModuleSystem/",
-                "src/Foundation/Monica.Core.UI/UIDependencyInjection/",
+                "src/Foundation/Monica.Core.UI/SystemInfo/",
+                "src/Foundation/Monica.Core.UI/ModuleSystem/",
+                "src/Foundation/Monica.Core.UI/DependencyInjection/",
                 "src/Application/Monica.ApplicationModel/Annotations/ApplicationRoleAttribute.cs",
                 "src/Hosting/Monica.Resilience/",
             ],
@@ -269,7 +269,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/BuildingBlocks/Monica.BuildingBlocks/", "src/BuildingBlocks/Monica.BuildingBlocks.UI/",
             ],
             "monica-infra-devops": [
-                "src/DevOps/Monica.Utilities.UI/UIDiffHighlight/",
+                "src/DevOps/Monica.Utilities.UI/Diff/",
                 "src/DevOps/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
             ],
             "monica-ui-components": [

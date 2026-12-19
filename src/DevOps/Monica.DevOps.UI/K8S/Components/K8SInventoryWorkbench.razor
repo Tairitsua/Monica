@@ -125,7 +125,7 @@
 @code {
     [Parameter] public bool IsPods { get; set; }
 
-    internal string Route => IsPods ? UIK8SPage.PODS_URL : UIK8SPage.PAGE_URL;
+    internal string Route => IsPods ? K8SPage.PODS_URL : K8SPage.PAGE_URL;
     internal K8SInventoryVisitController Visit { get; private set; } = null!;
     internal K8SNamespaceEvidence? Evidence
     {
@@ -180,7 +180,7 @@
     internal void OpenPod(string name) => Set(true, ("pod", name), ("inspect", null), ("tab", null));
     internal void ClearInspector() => Set(false, ("inspect", null), ("pod", null), ("tab", null));
     internal string ConfigHref => QueryHelpers.AddQueryString(
-        Navigation.ToAbsoluteUri(UIK8SRuntimeConfigPage.PAGE_URL.TrimStart('/')).AbsoluteUri, "ns", Visit.Namespace);
+        Navigation.ToAbsoluteUri(K8SRuntimeConfigPage.PAGE_URL.TrimStart('/')).AbsoluteUri, "ns", Visit.Namespace);
 
     protected override Task OnInitializedAsync()
     {
@@ -206,11 +206,11 @@
         _observedUri = Navigation.Uri;
         _query = QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(_observedUri).Query);
         var path = Navigation.ToAbsoluteUri(_observedUri).AbsolutePath.TrimEnd('/');
-        if (path.EndsWith(UIK8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase))
+        if (path.EndsWith(K8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase))
         {
             NavigationState.PodsQuery = new Uri(Href(("inspect", null), ("pod", null), ("tab", null))).Query;
         }
-        else if (path.EndsWith(UIK8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+        else if (path.EndsWith(K8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
         {
             NavigationState.InventoryQuery = new Uri(Href(("inspect", null), ("pod", null), ("tab", null))).Query;
         }
@@ -219,8 +219,8 @@
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
         var absolutePath = Navigation.ToAbsoluteUri(args.Location).AbsolutePath.TrimEnd('/');
-        if (!absolutePath.EndsWith(UIK8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase) &&
-            !absolutePath.EndsWith(UIK8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase)) return;
+        if (!absolutePath.EndsWith(K8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase) &&
+            !absolutePath.EndsWith(K8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase)) return;
         _navigationWork = InvokeAsync(ObserveLocationAsync);
     }
 
