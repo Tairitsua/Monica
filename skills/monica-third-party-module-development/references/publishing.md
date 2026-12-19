@@ -2,7 +2,7 @@
 
 ## Local package verification
 
-Run these commands in order from the generated repository root. Use the `solutionPath` from `monica.manifest.json` in place of the example solution. If `source.available` is true, first commit the sources in a [Git checkout with the declared remote](#source-link).
+From the generated repository root, use the manifest's `solutionPath`. For published source, [commit with the declared remote](#source-link) first.
 
 ```bash
 python scripts/validate_repository.py --root .
@@ -12,7 +12,7 @@ dotnet pack "Acme.Monica.Example.slnx" -c Release --no-build --output artifacts
 python scripts/inspect_packages.py --root . --artifacts artifacts
 ```
 
-The build restores dependencies and recompiles with normalized compiler paths. If `MTPA014` flags an assembly, repeat the sequence from the build step. Packing with `--no-build` reuses the existing assembly. If the finding persists, check the named file for a hard-coded path.
+For `MTPA014` on a binary, repeat from the build step to normalize compiler paths. Packing with `--no-build` reuses existing binaries. Check persistent findings for hard-coded paths.
 
 The inspector resolves relative `--artifacts` paths from `--root`. From the parent directory, `--root Greeter --artifacts artifacts` selects `Greeter/artifacts`.
 
@@ -26,17 +26,10 @@ The inspector resolves relative `--artifacts` paths from `--root`. From the pare
 
 ## CI gates
 
-Run in this order:
-
-1. run `python scripts/validate_repository.py --root .` and applicable localization/OCI checks
-2. restore
-3. build with warnings as errors
-4. test
-5. pack without rebuilding
-6. inspect the exact package set, contents, internal dependencies, and nuspecs with `python scripts/inspect_packages.py --root . --artifacts artifacts`
-7. restore and run a clean consumer for every package entry point against a local feed
-8. build declared OCI targets, inspect runtime metadata, and run provider-specific CPU plus applicable real-GPU smoke tests on the declared managed runner
-9. upload `.nupkg`, `.snupkg`, image digests, and provenance as workflow artifacts
+1. Follow the [package verification sequence](#local-package-verification) with warnings as errors. Include applicable localization and OCI checks during validation.
+2. Restore and run a clean consumer for every package entry point against a local feed.
+3. Build declared OCI targets, inspect runtime metadata and run provider-specific CPU and applicable real-GPU smoke tests on the declared managed runner.
+4. Upload `.nupkg`, `.snupkg`, image digests and provenance as workflow artifacts.
 
 Do not publish on every branch build. Publish only from an immutable tag or an explicitly protected release workflow/environment.
 
