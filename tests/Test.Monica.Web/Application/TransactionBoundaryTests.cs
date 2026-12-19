@@ -6,6 +6,7 @@ using Monica.Application.Abstractions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Services;
 using Monica.Core.Execution;
+using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
@@ -49,24 +50,32 @@ public sealed class TransactionBoundaryTests
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Equal(rows, await db.Entries.CountAsync(ct)), token);
     }
 
-    [Fact]
-    public async Task Shared_WhenOwnerRejectsAfterFlush_ShouldReturnConflictAndRollbackBothWritesAndOutbox()
+    [Theory]
+    [InlineData(true, ResultStatus.Conflict)]
+    [InlineData(false, ResultStatus.InternalError)]
+    public async Task Shared_WhenOwnerFailsAfterFlush_ShouldRollbackWritesAndOnlyExposeBusinessReasons(
+        bool businessRejection, ResultStatus expected)
     {
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        caller.Resolve<TransactionLedger>().RejectAfterChild = true;
+        var reason = $"Order {Guid.NewGuid():N} rejected.";
+        const string diagnostic = "private inventory details";
+        caller.Resolve<TransactionLedger>().FailureAfterFlush = businessRejection
+            ? new BusinessException(reason, ResultStatus.Conflict, diagnostic)
+            : new InvalidOperationException(diagnostic);
 
         var result = await caller.Resolve<IOrderingCommandApi>().CoordinateAsync(new(), token);
 
-        Assert.Equal(ResultStatus.Conflict, result.Status);
-        Assert.Equal("Order rejected.", result.Message);
-        Assert.DoesNotContain("internal {order}", System.Text.Json.JsonSerializer.Serialize(result));
+        Assert.Equal(expected, result.Status);
+        if (businessRejection) Assert.Equal(reason, result.Message);
+        Assert.DoesNotContain(diagnostic, System.Text.Json.JsonSerializer.Serialize(result));
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
         {
             Assert.Empty(await db.Entries.ToListAsync(ct));
             Assert.Empty(await db.Set<OutboxMessage>().ToListAsync(ct));
         }, token);
+        Assert.Equal(0, await app.DrainOutboxAsync<TransactionPrimaryContext>(cancellationToken: token));
     }
 
     [Fact]
@@ -152,6 +161,8 @@ public sealed class TransactionBoundaryTests
             Assert.Single(await db.Set<InboxReceipt>().ToListAsync(ct));
             Assert.Single(await db.Set<OutboxMessage>().ToListAsync(ct));
         }, token);
+        Assert.Equal(1, await app.DrainOutboxAsync<TransactionPrimaryContext>(cancellationToken: token));
+        Assert.Equal(0, await app.DrainOutboxAsync<TransactionPrimaryContext>(cancellationToken: token));
     }
 
     private static async Task AssertRowsAsync(MonicaTestApplication app, int primary, int secondary)

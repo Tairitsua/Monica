@@ -48,6 +48,8 @@ A Shared child has no savepoint. Handling an ordinary exception inside the owner
 
 Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
+Verify a rejection after an actual flush. Check the public result, then read business rows and outbox entries in a fresh scope. A rolled-back attempt leaves nothing to dispatch. A technical exception at the same point must also roll back and keep its diagnostic text private.
+
 ## Domain defaults and shared connections
 
 Under `AddApplicationModel()`, map each persisted domain to its primary `DbContext` (must belong to the domain core assembly):
