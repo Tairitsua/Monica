@@ -1495,6 +1495,22 @@ def create_readme(root: Path, manifest: Manifest) -> None:
             "",
             "NuGet dependencies and manifest module declarations are separate explicit graphs; Monica compiles manifest edges into concrete CLR-type runtime dependencies.",
             "",
+            "## Local package verification",
+            "",
+            "Run in order from the repository root. The inspector resolves relative `--artifacts` paths from `--root`.",
+            *(
+                ["For Source Link, commit the sources in a Git checkout with a remote matching `repositoryUrl`."]
+                if manifest.source_available else []
+            ),
+            "",
+            "```bash",
+            "python scripts/validate_repository.py --root .",
+            f'dotnet build "{manifest.solution_path}" -c Release -p:ContinuousIntegrationBuild=true --no-incremental',
+            f'dotnet test "{manifest.solution_path}" -c Release --no-build',
+            f'dotnet pack "{manifest.solution_path}" -c Release --no-build --output artifacts',
+            "python scripts/inspect_packages.py --root . --artifacts artifacts",
+            "```",
+            "",
             "## Repository contract",
             "",
             f"- NuGet owner: `{manifest.nuget_owner}`",
@@ -1987,7 +2003,7 @@ def main() -> int:
         print("Implement every declared service Dockerfile before running OCI validation; the scaffold does not invent fake services.")
         if not manifest.has_complete_oci_release_gates:
             print("OCI release automation was omitted because provider-specific releaseGates are incomplete.")
-    print("Implement the real capability, then validate the repository, build, test, pack, inspect, and run clean consumers.")
+    print("Implement the real capability, follow Local package verification in README.md, then run clean consumers.")
     return 0
 
 

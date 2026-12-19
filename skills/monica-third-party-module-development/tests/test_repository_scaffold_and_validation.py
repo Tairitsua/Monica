@@ -220,6 +220,31 @@ class RepositorySkillTests(unittest.TestCase):
             findings.extend(validator.validate_project(output, project, None))
             self.assertEqual(["OK"], [item.code for item in findings])
 
+    def test_readme_applies_the_local_package_recipe_to_the_manifest_solution(self) -> None:
+        payload = ocr_repository_manifest()
+        with tempfile.TemporaryDirectory() as temporary:
+            output = self.scaffold(Path(temporary), payload)
+            readme = (output / "README.md").read_text(encoding="utf-8")
+            publishing = (SKILL_ROOT / "references/publishing.md").read_text(encoding="utf-8")
+            recipe = publishing.split("```bash\n", 1)[1].split("```", 1)[0]
+            self.assertIn(recipe.replace("Acme.Monica.Example.slnx", payload["solutionPath"]), readme)
+            self.assertIn("-p:ContinuousIntegrationBuild=true", recipe)
+            self.assertIn("--root . --artifacts artifacts", recipe)
+
+    def test_inspector_resolves_relative_artifacts_from_the_repository_root(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = self.scaffold(Path(temporary), one_package_manifest())
+            (output / "artifacts").mkdir()
+            command = [sys.executable, str(output / "scripts/inspect_packages.py"), "--root", output.name, "--artifacts"]
+            result = subprocess.run([*command, "artifacts", "--json"], cwd=temporary, capture_output=True, text=True)
+            self.assertEqual(1, result.returncode, result.stderr)
+            self.assertEqual(["MTPA024"], [item["code"] for item in json.loads(result.stdout)["findings"]])
+
+            result = subprocess.run([*command, f"{output.name}/artifacts"], cwd=temporary, capture_output=True, text=True)
+            self.assertEqual(2, result.returncode)
+            self.assertIn("--root", result.stderr)
+            self.assertIn("--artifacts artifacts", result.stderr)
+
     def test_web_scaffold_declares_capability_and_explicit_host_requirement(self) -> None:
         payload = one_package_manifest()
         payload["packages"][0]["modules"][0]["kind"] = "web"
@@ -950,7 +975,8 @@ shellOption.ConfigureNavigation(registry =>
                 ["git", "add", "src"],
                 ["git", "-c", "user.name=Acme", "-c", "user.email=test@example.invalid",
                  "commit", "--no-gpg-sign", "-qm", "Fixture"],
-                ["dotnet", "pack", str(project), "-p:ContinuousIntegrationBuild=true", "-o", "artifacts"],
+                ["dotnet", "build", str(project), "-c", "Release", "-p:ContinuousIntegrationBuild=true", "--no-incremental"],
+                ["dotnet", "pack", str(project), "-c", "Release", "--no-build", "--output", "artifacts"],
             ):
                 result = subprocess.run(command, cwd=output, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
@@ -1062,6 +1088,17 @@ shellOption.ConfigureNavigation(registry =>
                 archive.writestr("lib/net10.0/Acme.Monica.Example.pdb", b"pdb")
 
             self.assertEqual([], inspector.inspect_archive(package, version))
+
+            with zipfile.ZipFile(package, "a") as archive:
+                archive.writestr("lib/net10.0/Helper.DLL", b"C:/Users/publisher/Helper.pdb")
+                archive.writestr("Notes.txt", b"C:/Users/publisher/Notes.txt")
+            findings = inspector.inspect_archive(package, version)
+            self.assertEqual(["MTPA014", "MTPA014"], [item.code for item in findings])
+            self.assertIn("Helper.DLL", findings[0].message)
+            self.assertIn("Rebuild", findings[0].message)
+            self.assertIn("-p:ContinuousIntegrationBuild=true", findings[0].message)
+            self.assertIn("Notes.txt", findings[1].message)
+            self.assertNotIn("ContinuousIntegrationBuild", findings[1].message)
 
             invalid = artifacts / f"Acme.Monica.Invalid.{version}.nupkg"
             with zipfile.ZipFile(invalid, "w") as archive:

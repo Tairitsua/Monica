@@ -7,6 +7,8 @@ description: Create, validate and release independent publisher-owned Monica NuG
 
 Separate the distribution package, the runtime module and any independently runnable provider service. Resolve bundled paths from this skill directory. Start with the repository's existing manifest, source, tests, licensing and CI.
 
+For local builds, start with [local package verification](references/publishing.md#local-package-verification) or the generated README. Set `-p:ContinuousIntegrationBuild=true` on the Release build before packing with `--no-build`.
+
 | Decision | Contract |
 | --- | --- |
 | Publisher, package and module identities, routes and branding | [Ecosystem standard](references/ecosystem-standard.md) |
@@ -29,19 +31,13 @@ Implement the real capability and all declared Dockerfiles. Use `$monica-develop
 
 ## Verify the release unit
 
-Run the generated scripts from the extension repository. Use the localization and OCI commands only for the corresponding targets.
+Run the [package checks](references/publishing.md#local-package-verification) from the generated repository root. Before building, also run the applicable localization and OCI checks.
 
 ```bash
-python scripts/validate_repository.py --root .
 python scripts/validate_localization.py --root . --strict
 python scripts/validate_oci.py --root .
 ```
 
-Restore, build, test and pack sequentially with XML documentation and zero warnings. Inspect the exact package set and exercise every entry point from a clean local feed. Verify UI packages at desktop and narrow widths with `$monica-ui-bridge-debug` and `$playwright-cli`.
+Require XML documentation and zero warnings. Exercise every inspected package entry point from a clean local feed. Verify UI packages at desktop and narrow widths with `$monica-ui-bridge-debug` and `$playwright-cli`.
 
-```bash
-python scripts/inspect_packages.py --root . --artifacts artifacts
-python scripts/inspect_images.py --root .
-```
-
-For OCI releases, build and load declared images before inspection. Pin inputs, run as non-root and verify health and labels. Require provider-specific CPU and applicable real NVIDIA inference before login or publication. GPU detection alone cannot prove accelerator use. Publish only after all package and image gates pass for the same immutable effective version.
+For OCI releases, build and load declared images before running `python scripts/inspect_images.py --root .`. Pin inputs, run as non-root and verify health and labels. Require provider-specific CPU and applicable real NVIDIA inference before login or publication. GPU detection alone cannot prove accelerator use. Publish only after all package and image gates pass for the same immutable effective version.

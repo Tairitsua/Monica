@@ -1,5 +1,21 @@
 # Publishing Workflow
 
+## Local package verification
+
+Run these commands in order from the generated repository root. Use the `solutionPath` from `monica.manifest.json` in place of the example solution. If `source.available` is true, first commit the sources in a [Git checkout with the declared remote](#source-link).
+
+```bash
+python scripts/validate_repository.py --root .
+dotnet build "Acme.Monica.Example.slnx" -c Release -p:ContinuousIntegrationBuild=true --no-incremental
+dotnet test "Acme.Monica.Example.slnx" -c Release --no-build
+dotnet pack "Acme.Monica.Example.slnx" -c Release --no-build --output artifacts
+python scripts/inspect_packages.py --root . --artifacts artifacts
+```
+
+The build restores dependencies and recompiles with normalized compiler paths. If `MTPA014` flags an assembly, repeat the sequence from the build step. Packing with `--no-build` reuses the existing assembly. If the finding persists, check the named file for a hard-coded path.
+
+The inspector resolves relative `--artifacts` paths from `--root`. From the parent directory, `--root Greeter --artifacts artifacts` selects `Greeter/artifacts`.
+
 ## Before the first release
 
 1. Confirm the NuGet owner/publisher identity and search NuGet.org for ID collisions.

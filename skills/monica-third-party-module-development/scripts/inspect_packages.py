@@ -51,7 +51,7 @@ class SourceRepository:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Inspect the exact manifest-declared .nupkg and .snupkg set.")
     parser.add_argument("--root", required=True, type=Path, help="Repository root.")
-    parser.add_argument("--artifacts", required=True, type=Path, help="Artifact directory relative to root.")
+    parser.add_argument("--artifacts", required=True, type=Path, help="Artifact directory. Relative paths start at --root.")
     parser.add_argument("--package-version", help="Expected effective package version.")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     return parser.parse_args()
@@ -197,7 +197,13 @@ def inspect_archive(
             except KeyError:
                 continue
             if len(payload) <= 2_000_000 and ABSOLUTE_PATH_PATTERN.search(payload):
-                add("MTPA014", f"Machine-specific absolute path found in packed file: {name}.")
+                message = f"Machine-specific absolute path found in packed file: {name}."
+                if suffix in {".dll", ".exe", ".pdb"}:
+                    message += (
+                        " Rebuild Release with -p:ContinuousIntegrationBuild=true --no-incremental,"
+                        " then pack and inspect again. Packing with --no-build reuses existing binaries."
+                    )
+                add("MTPA014", message)
             if repository_package_ids is not None and normalized.casefold().endswith(".dll"):
                 assembly_name = Path(normalized).stem.casefold()
                 sibling_ids = repository_package_ids - {package_id.casefold()}
@@ -278,6 +284,8 @@ def main() -> int:
     artifacts = args.artifacts if args.artifacts.is_absolute() else root / args.artifacts
     if not artifacts.is_dir():
         print(f"Artifact directory does not exist: {artifacts}", file=sys.stderr)
+        if not args.artifacts.is_absolute():
+            print("Relative --artifacts paths start at --root. For the default output use --artifacts artifacts.", file=sys.stderr)
         return 2
 
     manifest_path = root / "monica.manifest.json"
