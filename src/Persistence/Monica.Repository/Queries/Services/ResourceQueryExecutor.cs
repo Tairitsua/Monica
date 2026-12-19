@@ -25,19 +25,36 @@ internal sealed class ResourceQueryExecutor<TEntity>(
     private static readonly MethodInfo _readFieldRowsMethod = typeof(ResourceQueryExecutor<TEntity>)
         .GetMethod(nameof(ReadFieldRowsAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public async Task<Page<object>> SelectedPageAsync(IQueryable<TEntity> filtered, object input,
-        FieldSelection selection, CancellationToken cancellationToken = default, bool sharded = false,
+    private FieldProjection<TEntity>? GetProjection(object input)
+        => input is IFieldSelectionRequest request && request.GetFieldSelection() is { } selection
+            ? modelQuery.CreateProjection(selection) : null;
+
+    public async Task<Page<object>> PageAsync(Func<CancellationToken, Task<IQueryable<TEntity>>> createQuery,
+        object input, Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<object>> readRows,
+        CancellationToken cancellationToken = default, bool sharded = false,
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var fields = modelQuery.ResolveFields(selection);
+        var projection = GetProjection(input);
+        var filtered = await createQuery(cancellationToken);
+        if (projection is not null)
+            return await SelectedPageAsync(filtered, input, projection, cancellationToken, sharded, defaultOrder);
+
+        var page = await PageAsync(filtered, input, readRows, cancellationToken, defaultOrder);
+        return page.TotalCount == 0 && page.PageSize is not null ? new Page<object>(0, []) : page;
+    }
+
+    public async Task<Page<object>> SelectedPageAsync(IQueryable<TEntity> filtered, object input,
+        FieldProjection<TEntity> projection, CancellationToken cancellationToken = default, bool sharded = false,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var page = GetPagingWindow(input);
         var distinct = (input as IHasRequestFeature)?.GetSetting()?.FeatureFlags?.HasFlag(ERequestFeature.Distinct) is true;
         if (distinct && input is IHasRequestKeysetPage cursor && cursor.HasUsingKeyset())
             throw new ModelQueryNormalizationException("Distinct field pages use offset pagination.");
 
-        var projected = modelQuery.SelectFields(
-            distinct ? filtered : ordering.Apply(filtered, input, defaultOrder, sharded), selection);
+        var projected = projection.Apply(distinct ? filtered : ordering.Apply(filtered, input, defaultOrder, sharded));
         int? total = null;
         if (!distinct && input is not IHasRequestPage { DisablePage: true })
         {
@@ -47,7 +64,7 @@ internal sealed class ResourceQueryExecutor<TEntity>(
 
         var readRows = _readFieldRowsMethod.MakeGenericMethod(projected.ElementType)
             .CreateDelegate<Func<IQueryable, PageWindow, IEnumerable<SortingClause>?, int?, CancellationToken, Task<Page<object>>>>();
-        return await readRows(projected, page, distinct ? GetDistinctSorting(input, fields) : null, total, cancellationToken);
+        return await readRows(projected, page, distinct ? GetDistinctSorting(input, projection.Fields) : null, total, cancellationToken);
     }
 
     private static async Task<Page<object>> ReadFieldRowsAsync<TFieldRow>(IQueryable projected, PageWindow page,
@@ -116,35 +133,28 @@ internal sealed class ResourceQueryExecutor<TEntity>(
         return new Page<TItem>(total ?? rows.Count, rows, paging.CurrentPage, paging.PageSize, cursor);
     }
 
-    public IAsyncEnumerable<object> StreamAsync<TRow>(Func<CancellationToken, Task<IQueryable<TEntity>>> createQuery,
-        object input, Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<TRow>> readRows,
-        FieldSelection? selection = null, CancellationToken cancellationToken = default, bool sharded = false,
-        Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder = null) where TRow : class
-    {
-        if (selection is not null) modelQuery.ResolveFields(selection);
-        return ReadStreamAsync(createQuery, input, readRows, selection, sharded, defaultOrder, cancellationToken);
-    }
+    public IAsyncEnumerable<object> StreamAsync(Func<CancellationToken, Task<IQueryable<TEntity>>> createQuery,
+        object input, Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<object>> readRows,
+        CancellationToken cancellationToken = default, bool sharded = false,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder = null)
+        => ReadStreamAsync(createQuery, input, readRows, GetProjection(input), sharded, defaultOrder, cancellationToken);
 
-    private async IAsyncEnumerable<object> ReadStreamAsync<TRow>(
+    private async IAsyncEnumerable<object> ReadStreamAsync(
         Func<CancellationToken, Task<IQueryable<TEntity>>> createQuery, object input,
-        Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<TRow>> readRows, FieldSelection? selection,
+        Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<object>> readRows, FieldProjection<TEntity>? projection,
         bool sharded, Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder,
-        [EnumeratorCancellation] CancellationToken cancellationToken) where TRow : class
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ApplyHostPagingDefaults(input);
         var filtered = await createQuery(cancellationToken);
-        var query = ordering.Apply(filtered, input, defaultOrder, selection is not null && sharded);
+        var query = ordering.Apply(filtered, input, defaultOrder, projection is not null && sharded);
         if (input is IHasRequestLimitedResult limited) query = query.Take(limited.MaxResultCount);
 
-        if (selection is not null)
-        {
-            var selectedRows = (IAsyncEnumerable<object>)modelQuery.SelectFields(query, selection);
-            await foreach (var row in selectedRows.WithCancellation(cancellationToken)) yield return row;
-            yield break;
-        }
-
-        await foreach (var row in readRows(query, cancellationToken).WithCancellation(cancellationToken))
+        var rows = projection is null
+            ? readRows(query, cancellationToken)
+            : (IAsyncEnumerable<object>)projection.Apply(query);
+        await foreach (var row in rows.WithCancellation(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             yield return row;

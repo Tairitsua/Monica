@@ -31,7 +31,7 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 
 Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope.
 
-Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery translation and scoped `IResourceQueryExecutor<TEntity>` services. Operations supply the filtered source and typed projection. See [resource operations](../../monica-infra-web/references/resource-operations.md) for paging, selected fields, and streaming.
+Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery translation and scoped `IResourceQueryExecutor<TEntity>` services. Pass a filtered query for fixed rows. For runtime columns, supply a query factory so field validation precedes repository work. Keep the repository scope alive through stream enumeration and pass the enumeration token to any asynchronous setup. See [resource operations](../../monica-infra-web/references/resource-operations.md) for paging, selected fields, and streaming.
 
 ## Apply entity conventions
 

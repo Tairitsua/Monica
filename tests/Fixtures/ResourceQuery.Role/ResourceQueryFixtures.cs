@@ -77,12 +77,13 @@ public sealed class ResourceResourceQueryFixture(
     [CollectionResponse(typeof(ResourceQueryDto))]
     public async Task<Result<Page<object>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
     {
-        var selection = input.GetFieldSelection();
-        if (selection is not null) modelQuery.ResolveFields(selection);
-        var filtered = Filter(input);
-        if (selection is not null) return Result.Success(await pages.SelectedPageAsync(filtered, input, selection, ct));
+        if (input.GetFieldSelection() is { } selection)
+        {
+            var projection = modelQuery.CreateProjection(selection);
+            return Result.Success(await pages.SelectedPageAsync(Filter(input), input, projection, ct));
+        }
 
-        var page = await pages.PageAsync(filtered, input, ReadRows, ct);
+        var page = await pages.PageAsync(Filter(input), input, ReadRows, ct);
         if (page.TotalCount == 0) return Result.Success(new Page<object>(0, []));
         var enriched = await EnrichPageAsync(input, page.Items, ct);
         return enriched.IsFailure() ? Result.FromFailure<Page<object>>(enriched)
@@ -93,7 +94,7 @@ public sealed class ResourceResourceQueryFixture(
     [PublicHttp(ApiHttpMethod.Post, "model-query-crud/model-query-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
-        => pages.StreamAsync(_ => Task.FromResult(Filter(input)), input, ReadRows, input.GetFieldSelection(), ct);
+        => pages.StreamAsync(_ => Task.FromResult(Filter(input)), input, ReadRows, ct);
 
     private IQueryable<ResourceQueryRow> Filter(CrudPageRequestDto input)
     {
@@ -222,30 +223,17 @@ public sealed class ResourceCatalogFixture(ResourceQueryRepository repository,
     [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
-        => pages.StreamAsync(_ => Task.FromResult(repository.Query), input, ReadRows, input.GetFieldSelection(), ct);
+        => pages.StreamAsync(_ => Task.FromResult(repository.Query), input, ReadRows, ct);
 
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "api/catalog-fixture/alternate")]
     [CollectionResponse(typeof(CatalogExportRow))]
     public async Task<Result<Page<object>>> GetAlternateAsync(CrudPageRequestDto input, CancellationToken ct)
-    {
-        var selection = input.GetFieldSelection();
-        if (selection is not null)
-            return Result.Success(await pages.SelectedPageAsync(repository.Query, input, selection, ct));
-
-        var page = await pages.PageAsync(repository.Query, input, (window, _) => ProjectExport(window).AsAsyncEnumerable(), ct);
-        return Result.Success(new Page<object>(page.TotalCount, page.Items, page.CurrentPage, page.PageSize, page.Cursor));
-    }
+        => Result.Success(await pages.PageAsync(_ => Task.FromResult(repository.Query), input,
+            (window, _) => ProjectExport(window).AsAsyncEnumerable(), ct));
 
     private async Task<Result<Page<object>>> ReadListAsync(CrudPageRequestDto input, CancellationToken ct)
-    {
-        var selection = input.GetFieldSelection();
-        if (selection is not null)
-            return Result.Success(await pages.SelectedPageAsync(repository.Query, input, selection, ct));
-
-        var page = await pages.PageAsync(repository.Query, input, ReadRows, ct);
-        return Result.Success(new Page<object>(page.TotalCount, page.Items, page.CurrentPage, page.PageSize, page.Cursor));
-    }
+        => Result.Success(await pages.PageAsync(_ => Task.FromResult(repository.Query), input, ReadRows, ct));
 
     private static IAsyncEnumerable<ResourceQueryDto> ReadRows(IQueryable<ResourceQueryRow> window, CancellationToken ct)
         => window.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number }).AsAsyncEnumerable();

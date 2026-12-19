@@ -44,6 +44,11 @@ public interface IModelQuery<TModel> where TModel : class
     /// <summary>Searches eligible fields, or the explicitly named fields, in a sequence.</summary>
     /// <remarks>String values without % are wrapped in %; supplied % and _ characters retain LIKE wildcard semantics.</remarks>
     IEnumerable<TModel> ApplySearch(IEnumerable<TModel> source, string searchText, IReadOnlyList<string>? searchFields = null);
+    /// <summary>
+    /// Resolves names and builds a projection once, before opening a query or stream.
+    /// Reuse it across sources of the same model in this host.
+    /// </summary>
+    FieldProjection<TModel> CreateProjection(FieldSelection selection);
     /// <summary>Projects selected fields in the source query.</summary>
     IQueryable SelectFields(IQueryable<TModel> source, FieldSelection selection);
     /// <summary>Projects selected fields in a sequence.</summary>
