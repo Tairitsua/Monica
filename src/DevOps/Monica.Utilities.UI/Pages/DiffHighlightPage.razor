@@ -146,8 +146,7 @@
         <div class="diff-failure">
             <div class="mo-alert" data-tone="error" role="alert">
                 <MoIcon Icon="@MoIcons.Error" />
-                <div><strong>@L["DiffHighlightPage:ComparisonFailed"]</strong>
-                    @if (failure.TooLarge) { @SharedL["DiffViewer:TooLarge"] }</div>
+                <div>@(failure.TooLarge ? SharedL["DiffViewer:TooLarge"] : L["DiffHighlightPage:ComparisonFailed"])</div>
             </div>
         </div>
     }
