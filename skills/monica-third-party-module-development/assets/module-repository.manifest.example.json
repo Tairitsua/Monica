@@ -11,8 +11,7 @@
   "securityUrl": "https://github.com/acme/acme-monica-example/security/policy",
   "source": {
     "available": true,
-    "provider": "github",
-    "sourceLinkVersion": "10.0.102"
+    "provider": "github"
   },
   "distribution": "public",
   "publishing": {

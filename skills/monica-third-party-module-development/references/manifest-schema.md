@@ -18,8 +18,7 @@ Create a UTF-8 JSON manifest and pass it to `scripts/scaffold_repository.py`. Un
   "securityUrl": "https://github.com/acme/acme-monica-ai-ocr/security/policy",
   "source": {
     "available": true,
-    "provider": "github",
-    "sourceLinkVersion": "10.0.102"
+    "provider": "github"
   },
   "distribution": "public",
   "publishing": { "target": "nuget.org" },
@@ -117,7 +116,8 @@ Create a UTF-8 JSON manifest and pass it to `scripts/scaffold_repository.py`. Un
 - `version` applies to every declared NuGet package and OCI tag in one release.
 - A prerelease Monica version requires a prerelease repository version.
 - Contacts, source visibility, distribution, publishing, license, and branding are shared. Split repositories when those policies differ.
-- Source provider is `github`, `gitlab`, `azure-repos`, or `none`. Source availability independently controls consumer-visible repository metadata and Source Link.
+- Set `source.provider` to `github`, `gitlab` or `azure-repos` and provide the HTTPS `repositoryUrl`. For an unhosted repository use `none`, omit `repositoryUrl` and set `source.available` to `false`.
+- `source.available` controls consumer access independently of the distribution channel. Enable it for [SDK Source Link and repository metadata](publishing.md#source-link). Disable it to keep repository URLs out of packages and symbols.
 - Publishing target is `nuget.org`, `private-feed`, or `none`. A private feed requires private distribution and an HTTPS `feedUrl`.
 
 ## NuGet packages

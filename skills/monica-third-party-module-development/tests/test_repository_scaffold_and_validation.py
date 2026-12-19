@@ -47,7 +47,6 @@ def shared_manifest(repository_id: str = "Acme.Monica.Example") -> dict:
         "source": {
             "available": True,
             "provider": "github",
-            "sourceLinkVersion": "10.0.102",
         },
         "distribution": "public",
         "publishing": {"target": "nuget.org"},
@@ -198,6 +197,10 @@ class RepositorySkillTests(unittest.TestCase):
             self.assertEqual(["Acme.Monica.Example"], [item["packageId"] for item in contract["packages"]])
             self.assertTrue(project.is_file())
             self.assertNotIn("MonicaSourceRoot", project.read_text(encoding="utf-8"))
+            self.assertEqual({"available": True, "provider": "github"}, contract["source"])
+            self.assertTrue((output / "scripts/check_source_link.cs").is_file())
+            for file in (project, output / "Directory.Packages.props"):
+                self.assertNotIn("Microsoft.SourceLink.", file.read_text(encoding="utf-8"))
             module_text = (
                 output / "src/Acme.Monica.Example/Modules/ModuleExample.cs"
             ).read_text(encoding="utf-8")
@@ -533,7 +536,13 @@ class RepositorySkillTests(unittest.TestCase):
             project = output / "src/Acme.Monica.Example/Acme.Monica.Example.csproj"
             self.assertTrue((output / ".github/workflows/ci.yml").is_file())
             self.assertFalse((output / ".github/workflows/publish.yml").exists())
-            self.assertNotIn("RepositoryUrl", project.read_text(encoding="utf-8"))
+            project_text = project.read_text(encoding="utf-8")
+            self.assertNotIn("RepositoryUrl", project_text)
+            self.assertIn("<EnableSourceLink>false</EnableSourceLink>", project_text)
+            self.assertFalse((output / "scripts/check_source_link.cs").exists())
+            self.assertEqual(["OK"], [item.code for item in validator.validate_project(output, project, None)])
+            project.write_text(project_text.replace("<EnableSourceLink>false</EnableSourceLink>", ""), encoding="utf-8")
+            self.assertIn("MTP029", {item.code for item in validator.validate_project(output, project, None)})
 
     def test_package_dependency_casing_is_canonicalized_before_emission(self) -> None:
         payload = ocr_repository_manifest()
@@ -899,7 +908,77 @@ shellOption.ConfigureNavigation(registry =>
             )
             self.assertEqual(["OK"], [item.code for item in findings])
 
-    def test_source_link_and_effective_semver_regressions(self) -> None:
+    def test_manifest_rejects_source_link_package_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = one_package_manifest()
+            output = self.scaffold(root, payload)
+            payload["source"]["sourceLinkVersion"] = "1.2.3"
+            with self.assertRaisesRegex(ValueError, "sourceLinkVersion"):
+                scaffold.load_manifest(self.write_manifest(root, payload))
+            findings = validator.validate_repository_contract(output, payload, None)
+            self.assertIn("MTR032", {item.code for item in findings})
+
+    def test_sdk_source_link_provider_urls(self) -> None:
+        commit = "d" * 40
+        for provider, repository, target in (
+            ("github", "github.com/acme/ocr.git", f"raw.githubusercontent.com/acme/ocr/{commit}/*"),
+            ("gitlab", "gitlab.com/acme/ai/ocr", f"gitlab.com/acme/ai/ocr/-/raw/{commit}/*"),
+            ("azure-repos", "dev.azure.com/acme/ai/_git/ocr",
+             f"dev.azure.com/acme/ai/_apis/git/repositories/ocr/items?api-version=1.0&versionType=commit&version={commit}&path=/*"),
+        ):
+            with self.subTest(provider=provider):
+                self.assertEqual("https://" + target, inspector.source_link_url(provider, "https://" + repository, commit))
+        with self.assertRaises(ValueError):
+            inspector.source_link_url("github", "https://github.com.example/acme/ocr", commit)
+
+    def test_inspector_checks_the_packed_pdb_against_both_nuspecs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            payload = one_package_manifest()
+            output = self.scaffold(Path(temporary), payload)
+            project = output / payload["packages"][0]["projectPath"]
+            # Exercise the generated pack settings without downloading any dependencies.
+            text = project.read_text(encoding="utf-8").replace('<PackageReference Include="Monica.Core" />', "")
+            project.write_text(text, encoding="utf-8")
+            (project.parent / "Modules/ModuleExample.cs").write_text("internal class Example { }", encoding="utf-8")
+            (output / "NuGet.Config").write_text(
+                "<configuration><packageSources><clear /></packageSources></configuration>", encoding="utf-8"
+            )
+            for command in (
+                ["git", "init", "--quiet"],
+                ["git", "remote", "add", "origin", payload["repositoryUrl"]],
+                ["git", "add", "src"],
+                ["git", "-c", "user.name=Acme", "-c", "user.email=test@example.invalid",
+                 "commit", "--no-gpg-sign", "-qm", "Fixture"],
+                ["dotnet", "pack", str(project), "-p:ContinuousIntegrationBuild=true", "-o", "artifacts"],
+            ):
+                result = subprocess.run(command, cwd=output, capture_output=True, text=True)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+            def inspect() -> list[str]:
+                result = subprocess.run(
+                    [sys.executable, "scripts/inspect_packages.py", "--root", ".", "--artifacts", "artifacts", "--json"],
+                    cwd=output, capture_output=True, text=True,
+                )
+                return [item["code"] for item in json.loads(result.stdout)["findings"]]
+
+            self.assertEqual([], inspect())
+            symbols = next((output / "artifacts").glob("*.snupkg"))
+            with zipfile.ZipFile(symbols) as archive:
+                files = {name: archive.read(name) for name in archive.namelist()}
+            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=output).strip()
+            for suffix, replace in (
+                (".nuspec", lambda data: data.replace(commit, b"f" * 40)),
+                (".pdb", lambda data: data.replace(commit, b"f" * 40)),
+                (".pdb", lambda data: data.replace(b"/acme/", b"/fake/")),
+                (".pdb", lambda data: b"invalid portable PDB" + data),
+            ):
+                with zipfile.ZipFile(symbols, "w") as archive:
+                    for name, data in files.items():
+                        archive.writestr(name, replace(data) if name.endswith(suffix) else data)
+                self.assertEqual(["MTP016"], inspect())
+
+    def test_source_metadata_and_effective_semver_regressions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output = self.scaffold(Path(temporary), one_package_manifest())
             build_props = output / "Directory.Build.props"
@@ -919,10 +998,10 @@ shellOption.ConfigureNavigation(registry =>
                 encoding="utf-8",
             )
             project = output / "src/Acme.Monica.Example/Acme.Monica.Example.csproj"
-            self.assertEqual("1.0.0-rc.12", validator.package_references(output, project)["Monica.Core"].version)
+            self.assertEqual("1.0.0-rc.12", validator.package_references(output, project)["Monica.Core"])
 
             project.write_text(
-                project.read_text(encoding="utf-8").replace(' PrivateAssets="All"', ""),
+                project.read_text(encoding="utf-8").replace("<PublishRepositoryUrl>true</PublishRepositoryUrl>", ""),
                 encoding="utf-8",
             )
             module = output / "src/Acme.Monica.Example/Modules/ModuleExample.cs"
@@ -937,7 +1016,7 @@ shellOption.ConfigureNavigation(registry =>
                 item.code
                 for item in validator.validate_project(output, project, "1.0.0")
             }
-            self.assertTrue({"MTP016", "MTP017", "MTP024"}.issubset(codes))
+            self.assertTrue({"MTP014", "MTP017", "MTP024"}.issubset(codes))
 
     def test_validator_rejects_retired_registration_methods(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -983,7 +1062,6 @@ shellOption.ConfigureNavigation(registry =>
                 archive.writestr("lib/net10.0/Acme.Monica.Example.pdb", b"pdb")
 
             self.assertEqual([], inspector.inspect_archive(package, version))
-            self.assertEqual([], inspector.inspect_symbol_archive(symbols))
 
             invalid = artifacts / f"Acme.Monica.Invalid.{version}.nupkg"
             with zipfile.ZipFile(invalid, "w") as archive:

@@ -50,16 +50,6 @@ SEMVER_PATTERN = re.compile(
     r"(?:-(?:[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
     r"(?:\+(?:[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
 )
-SOURCE_LINK_PACKAGES = {
-    "Microsoft.SourceLink.GitHub": "github.com",
-    "Microsoft.SourceLink.GitLab": "gitlab",
-    "Microsoft.SourceLink.AzureRepos.Git": "dev.azure.com",
-}
-SOURCE_LINK_PROVIDERS = {
-    "github": "Microsoft.SourceLink.GitHub",
-    "gitlab": "Microsoft.SourceLink.GitLab",
-    "azure-repos": "Microsoft.SourceLink.AzureRepos.Git",
-}
 MANAGED_TAGS = {"monica", "monica-module", "monica-ecosystem-v1", "monica-ui", "extension"}
 COMPATIBILITY_MARK_SHA256 = "d7825fce56b42710468b95b76a689c512114e693a4d52d76dbb2ad6c96f27d7b"
 COMPATIBILITY_NOTICE = (
@@ -74,12 +64,6 @@ class Finding:
     code: str
     message: str
     path: str
-
-
-@dataclass(frozen=True)
-class PackageReference:
-    version: str
-    private_assets: str
 
 
 @dataclass(frozen=True)
@@ -189,7 +173,7 @@ def nearest_file(root: Path, start: Path, filename: str) -> Path | None:
     return None
 
 
-def package_references(root: Path, project: Path) -> dict[str, PackageReference]:
+def package_references(root: Path, project: Path) -> dict[str, str]:
     properties = load_properties(root, project)
     central_versions: dict[str, str] = {}
     central = nearest_file(root, project.parent, "Directory.Packages.props")
@@ -212,7 +196,7 @@ def package_references(root: Path, project: Path) -> dict[str, PackageReference]
                 if package and version:
                     central_versions[package.casefold()] = expand(version, central_properties)
 
-    references: dict[str, PackageReference] = {}
+    references: dict[str, str] = {}
     xml_root = read_xml(project)
     if xml_root is not None:
         for item in xml_root.findall(".//PackageReference"):
@@ -223,12 +207,8 @@ def package_references(root: Path, project: Path) -> dict[str, PackageReference]
                 or item.get("Version")
                 or (item.findtext("Version") or "")
             )
-            private_assets = item.get("PrivateAssets") or (item.findtext("PrivateAssets") or "")
             if package:
-                references[package] = PackageReference(
-                    version=expand(version or central_versions.get(package.casefold(), ""), properties),
-                    private_assets=private_assets,
-                )
+                references[package] = expand(version or central_versions.get(package.casefold(), ""), properties)
     return references
 
 
@@ -919,13 +899,22 @@ def validate_project(
     if source_available is True:
         if not repository_url:
             add("MTP029", "Source-available packages must emit RepositoryUrl package metadata.")
-        elif contract_repository_url and repository_url != contract_repository_url:
+        elif repository_url != contract_repository_url:
             add("MTP029", "RepositoryUrl package metadata must match monica.manifest.json.")
-    elif source_available is False and (repository_url or repository_type):
-        add(
-            "MTP029",
-            "Source-unavailable packages must omit consumer-visible RepositoryUrl and RepositoryType metadata.",
-        )
+        if source_provider not in {"github", "gitlab", "azure-repos"}:
+            add("MTP029", "A source-available package must declare a supported source provider in monica.manifest.json.")
+        for name in ("PublishRepositoryUrl", "EmbedUntrackedSources"):
+            if not bool_property(properties, name):
+                add("MTP014", f"{name} must be true for source-available packages.")
+    elif source_available is False:
+        if repository_url or repository_type or any(
+            bool_property(properties, name) for name in ("PublishRepositoryUrl", "EmbedUntrackedSources")
+        ):
+            add("MTP029", "Source-unavailable packages must not publish repository source metadata.")
+        if properties.get("EnableSourceLink", "").casefold() != "false":
+            add("MTP029", "Set EnableSourceLink=false to omit repository URLs from private symbols.")
+    else:
+        add("MTP029", "Manifest source.available must be a boolean.")
 
     license_expression = properties.get("PackageLicenseExpression", "")
     license_file = properties.get("PackageLicenseFile", "")
@@ -980,65 +969,27 @@ def validate_project(
     if properties.get("SymbolPackageFormat", "").casefold() != "snupkg":
         add("MTP015", "SymbolPackageFormat must be 'snupkg'.")
 
-    references = package_references(root, project)
-    source_link_references = {
-        package: reference
-        for package, reference in references.items()
-        if package in SOURCE_LINK_PACKAGES
-    }
-    if len(source_link_references) > 1:
-        add("MTP016", "Reference only the Source Link provider that owns RepositoryUrl.")
-    for package, reference in source_link_references.items():
-        private_assets = {
-            item.casefold()
-            for item in re.split(r"[;,\s]+", reference.private_assets)
-            if item
-        }
-        if "all" not in private_assets:
-            add("MTP016", f"{package} must set PrivateAssets=All.")
-        if not bool_property(properties, "PublishRepositoryUrl"):
-            add("MTP014", "PublishRepositoryUrl must be true when Source Link is enabled.")
-        if not bool_property(properties, "EmbedUntrackedSources"):
-            add("MTP014", "EmbedUntrackedSources must be true when Source Link is enabled.")
-        expected_host = SOURCE_LINK_PACKAGES[package]
-        if expected_host not in repository_url.casefold():
-            add("MTP016", f"{package} does not match RepositoryUrl '{repository_url}'.")
-    if not source_link_references and (
-        bool_property(properties, "PublishRepositoryUrl") or bool_property(properties, "EmbedUntrackedSources")
-    ):
-        add("MTP016", "Source Link properties are enabled without a supported Source Link package reference.")
-    if source_available is True:
-        expected_source_link = SOURCE_LINK_PROVIDERS.get(source_provider or "")
-        if expected_source_link is None:
-            add("MTP029", "A source-available package must declare a supported source provider in monica.manifest.json.")
-        elif expected_source_link not in source_link_references:
-            add("MTP016", f"Source provider '{source_provider}' requires {expected_source_link}.")
-    elif source_available is False:
-        if source_link_references:
-            add("MTP029", "Source-unavailable packages must not reference Source Link packages.")
-        if bool_property(properties, "PublishRepositoryUrl") or bool_property(properties, "EmbedUntrackedSources"):
-            add("MTP029", "Source-unavailable packages must not publish repository source metadata.")
-
     declared_package_version = properties.get("PackageVersion") or properties.get("Version", "")
     package_version = effective_package_version or declared_package_version
     if not is_valid_semver(package_version):
         add("MTP023", f"Effective package version '{package_version}' is not valid three-part SemVer.")
-    for package, reference in references.items():
-        if package.casefold().startswith("monica.") and not is_valid_semver(reference.version):
-            add("MTP023", f"Monica dependency version '{package} {reference.version}' is not valid three-part SemVer.")
+    references = package_references(root, project)
+    for package, version in references.items():
+        if package.casefold().startswith("monica.") and not is_valid_semver(version):
+            add("MTP023", f"Monica dependency version '{package} {version}' is not valid three-part SemVer.")
         if (
             package.casefold().startswith("monica.")
             and contract_monica_version is not None
-            and reference.version != contract_monica_version
+            and version != contract_monica_version
         ):
             add(
                 "MTP033",
-                f"Monica dependency '{package}' must use manifest monicaVersion '{contract_monica_version}', found '{reference.version}'.",
+                f"Monica dependency '{package}' must use manifest monicaVersion '{contract_monica_version}', found '{version}'.",
             )
     prerelease_monica = [
-        (package, reference.version)
-        for package, reference in references.items()
-        if package.casefold().startswith("monica.") and "-" in reference.version
+        (package, version)
+        for package, version in references.items()
+        if package.casefold().startswith("monica.") and "-" in version
     ]
     if prerelease_monica and "-" not in package_version:
         dependency_list = ", ".join(f"{package} {version}" for package, version in prerelease_monica)
@@ -1238,7 +1189,7 @@ def validate_repository_contract(
         "Manifest",
     )
     nested_contracts = {
-        "source": {"available", "provider", "sourceLinkVersion"},
+        "source": {"available", "provider"},
         "publishing": {"target", "feedUrl"},
         "license": {"openSource", "expression", "file"},
         "branding": {"icon", "showOpenSourceBadge"},

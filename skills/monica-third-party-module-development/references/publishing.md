@@ -24,6 +24,14 @@ Run in this order:
 
 Do not publish on every branch build. Publish only from an immutable tag or an explicitly protected release workflow/environment.
 
+## Source Link
+
+When `source.available` is `true`, build from a Git checkout whose remote matches `repositoryUrl`. The .NET 10 SDK supplies the provider. Keep `PublishRepositoryUrl` and `EmbedUntrackedSources` enabled and review untracked sources before packing.
+
+`inspect_packages.py` uses the SDK to read portable PDBs locally. `MTP016` requires matching Git repository URLs and commits in both nuspecs and a Source Link mapping from a document in each PDB to that repository and commit. If it fails, verify the remote, commit and provider, then rebuild and pack. Inspection does not contact the source host.
+
+For unavailable source, the scaffold sets `EnableSourceLink=false`. Symbol packages remain required and the inspector skips the mapping check.
+
 ## Trusted Publishing
 
 Prefer NuGet Trusted Publishing with GitHub Actions OIDC when the account supports it. Configure the nuget.org policy with the repository owner, repository name, workflow file name, and optional protected environment. Request the temporary key immediately before push because it is valid for one hour.

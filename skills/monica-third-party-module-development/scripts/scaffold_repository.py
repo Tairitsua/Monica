@@ -31,12 +31,7 @@ SEMVER_PATTERN = re.compile(
 )
 TAG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SPDX_EXPRESSION_PATTERN = re.compile(r"^[A-Za-z0-9().+\-\s]+$")
-SOURCE_LINK_PACKAGES = {
-    "github": "Microsoft.SourceLink.GitHub",
-    "gitlab": "Microsoft.SourceLink.GitLab",
-    "azure-repos": "Microsoft.SourceLink.AzureRepos.Git",
-}
-SOURCE_PROVIDERS = {*SOURCE_LINK_PACKAGES, "none"}
+SOURCE_PROVIDERS = {"github", "gitlab", "azure-repos", "none"}
 PUBLISH_TARGETS = {"nuget.org", "private-feed", "none"}
 ICON_KINDS = {"compatibility-mark", "publisher"}
 MODULE_KINDS = {"infrastructure", "web", "ui", "provider"}
@@ -152,7 +147,6 @@ class Manifest:
     monica_version: str
     source_available: bool
     source_provider: str
-    source_link_version: str | None
     distribution: str
     publish_target: str
     publish_feed_url: str | None
@@ -172,12 +166,6 @@ class Manifest:
     @property
     def has_web(self) -> bool:
         return any(package.has_web for package in self.packages)
-
-    @property
-    def source_link_package(self) -> str | None:
-        if not self.source_available:
-            return None
-        return SOURCE_LINK_PACKAGES[self.source_provider]
 
     @property
     def has_complete_oci_release_gates(self) -> bool:
@@ -361,7 +349,7 @@ def load_manifest(path: Path) -> Manifest:
     security_url = require_https_url(data, "securityUrl")
 
     source_data = require_object(data, "source")
-    reject_unknown_fields(source_data, {"available", "provider", "sourceLinkVersion"}, "source")
+    reject_unknown_fields(source_data, {"available", "provider"}, "source")
     source_available = require_boolean(source_data, "available")
     source_provider = require_text(source_data, "provider").casefold()
     if source_provider not in SOURCE_PROVIDERS:
@@ -373,14 +361,6 @@ def load_manifest(path: Path) -> Manifest:
         repository_url = require_https_url(data, "repositoryUrl")
     elif "repositoryUrl" in data:
         raise ValueError("repositoryUrl must be omitted when source.provider is 'none'.")
-    source_link_version_value = source_data.get("sourceLinkVersion")
-    source_link_version = None
-    if source_available:
-        if not isinstance(source_link_version_value, str):
-            raise ValueError("source.sourceLinkVersion is required when source.available is true.")
-        source_link_version = validate_semver(source_link_version_value.strip(), "source.sourceLinkVersion")
-    elif source_link_version_value is not None:
-        raise ValueError("source.sourceLinkVersion is only valid when source.available is true.")
 
     distribution = require_text(data, "distribution").casefold()
     if distribution not in {"public", "private"}:
@@ -820,7 +800,6 @@ def load_manifest(path: Path) -> Manifest:
         monica_version=monica_version,
         source_available=source_available,
         source_provider=source_provider,
-        source_link_version=source_link_version,
         distribution=distribution,
         publish_target=publish_target,
         publish_feed_url=publish_feed_url,
@@ -895,7 +874,6 @@ def create_directory_packages_props(root: Path, manifest: Manifest) -> None:
         ("AwesomeAssertions", "9.4.0"),
         ("coverlet.collector", "8.0.1"),
         ("Microsoft.NET.Test.Sdk", "18.4.0"),
-        *(([(manifest.source_link_package, manifest.source_link_version)]) if manifest.source_link_package else []),
         ("xunit.runner.visualstudio", "3.1.5"),
         ("xunit.v3", "3.2.2"),
     ]
@@ -936,13 +914,16 @@ def create_project(root: Path, manifest: Manifest, package: PackageSpec) -> Path
     if manifest.license_file:
         package_items.append(f'..\\..\\{xml_escape(manifest.license_file.name)}')
 
-    repository_properties: list[str] = []
     if manifest.source_available:
         assert manifest.repository_url is not None
         repository_properties = [
             f"    <RepositoryUrl>{xml_escape(manifest.repository_url)}</RepositoryUrl>",
             "    <RepositoryType>git</RepositoryType>",
+            "    <PublishRepositoryUrl>true</PublishRepositoryUrl>",
+            "    <EmbedUntrackedSources>true</EmbedUntrackedSources>",
         ]
+    else:
+        repository_properties = ["    <EnableSourceLink>false</EnableSourceLink>"]
 
     lines = [
         f'<Project Sdk="{sdk}">',
@@ -962,27 +943,13 @@ def create_project(root: Path, manifest: Manifest, package: PackageSpec) -> Path
         "    <IncludeSymbols>true</IncludeSymbols>",
         "    <SymbolPackageFormat>snupkg</SymbolPackageFormat>",
         f"    <NuGetOwner>{xml_escape(manifest.nuget_owner)}</NuGetOwner>",
+        "  </PropertyGroup>",
+        "  <ItemGroup>",
     ]
-    if manifest.source_link_package:
-        lines.extend(
-            [
-                "    <PublishRepositoryUrl>true</PublishRepositoryUrl>",
-                "    <EmbedUntrackedSources>true</EmbedUntrackedSources>",
-            ]
-        )
-    lines.append("  </PropertyGroup>")
-    if manifest.source_link_package or package.has_web:
-        lines.append("  <ItemGroup>")
-        if manifest.source_link_package:
-            lines.append(
-                f'    <PackageReference Include="{manifest.source_link_package}" PrivateAssets="All" />'
-            )
-        if package.has_web:
-            lines.append('    <FrameworkReference Include="Microsoft.AspNetCore.App" />')
-        lines.append("  </ItemGroup>")
+    if package.has_web:
+        lines.append('    <FrameworkReference Include="Microsoft.AspNetCore.App" />')
     lines.extend(
         [
-            "  <ItemGroup>",
             f'    <PackageReference Include="{monica_reference}" />',
             *[
                 f'    <ProjectReference Include="..\\{dependency}\\{dependency}.csproj" />'
@@ -1787,13 +1754,6 @@ def create_solution(root: Path, manifest: Manifest) -> None:
 
 
 def create_repository_contract(root: Path, manifest: Manifest) -> None:
-    source: dict[str, Any] = {
-        "available": manifest.source_available,
-        "provider": manifest.source_provider,
-    }
-    if manifest.source_link_version:
-        source["sourceLinkVersion"] = manifest.source_link_version
-
     publishing: dict[str, Any] = {"target": manifest.publish_target}
     if manifest.publish_feed_url:
         publishing["feedUrl"] = manifest.publish_feed_url
@@ -1819,7 +1779,7 @@ def create_repository_contract(root: Path, manifest: Manifest) -> None:
         "projectUrl": manifest.project_url,
         "supportUrl": manifest.support_url,
         "securityUrl": manifest.security_url,
-        "source": source,
+        "source": {"available": manifest.source_available, "provider": manifest.source_provider},
         "distribution": manifest.distribution,
         "publishing": publishing,
         "targetFramework": manifest.target_framework,
@@ -1986,6 +1946,8 @@ def create_repository(manifest: Manifest, output: Path) -> None:
     generated_scripts.mkdir(parents=True, exist_ok=True)
     shutil.copy2(skill_root / "scripts" / "validate_repository.py", generated_scripts / "validate_repository.py")
     shutil.copy2(skill_root / "scripts" / "inspect_packages.py", generated_scripts / "inspect_packages.py")
+    if manifest.source_available:
+        shutil.copy2(skill_root / "scripts" / "check_source_link.cs", generated_scripts / "check_source_link.cs")
     if manifest.oci_images:
         shutil.copy2(skill_root / "scripts" / "validate_oci.py", generated_scripts / "validate_oci.py")
         shutil.copy2(skill_root / "scripts" / "inspect_images.py", generated_scripts / "inspect_images.py")

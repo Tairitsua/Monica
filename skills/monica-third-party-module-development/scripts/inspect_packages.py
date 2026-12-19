@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 
 ABSOLUTE_PATH_PATTERN = re.compile(
@@ -27,6 +29,23 @@ class Finding:
     code: str
     message: str
     artifact: str
+
+
+@dataclass(frozen=True)
+class SourceRepository:
+    provider: str
+    url: str
+
+    def expected_mapping(self, package: ET.Element, symbols: ET.Element) -> str:
+        repository = package.find("{*}repository")
+        commit = repository.get("commit", "") if repository is not None else ""
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", commit):
+            raise ValueError("The package must declare a full Git commit. Pack from a Git checkout.")
+        for metadata in (package, symbols):
+            repo = metadata.find("{*}repository")
+            if repo is None or repo.get("type") != "git" or repo.get("url") != self.url or repo.get("commit") != commit:
+                raise ValueError("Both nuspecs must declare the manifest repository URL and the same Git commit.")
+        return source_link_url(self.provider, self.url, commit)
 
 
 def parse_args() -> argparse.Namespace:
@@ -49,12 +68,33 @@ def child_text(element: ET.Element, name: str) -> str:
     return ""
 
 
+def source_link_url(provider: str, repository: str, commit: str) -> str:
+    url = urlsplit(repository)
+    if url.scheme != "https" or not url.hostname or url.query or url.fragment or url.username is not None:
+        raise ValueError("Source Link requires an HTTPS repository URL without credentials, query or fragment.")
+    host = url.netloc.lower()
+    path = unquote(url.path).rstrip("/").removesuffix(".git")
+    if provider == "github" and host == "github.com" and re.fullmatch(r"/[^/]+/[^/]+", path):
+        return f"https://raw.githubusercontent.com{path}/{commit}/*"
+    if provider == "gitlab" and "gitlab" in host.split(".") and re.fullmatch(r"/[^/]+(?:/[^/]+)+", path):
+        return f"https://{host}{path}/-/raw/{commit}/*"
+    if provider == "azure-repos" and (host == "dev.azure.com" or host.endswith((".visualstudio.com", ".vsts.me"))):
+        project, _, name = path.rpartition("/_git/")
+        if project and name and "/" not in name:
+            return (
+                f"https://{host}{project}/_apis/git/repositories/{name}/items"
+                f"?api-version=1.0&versionType=commit&version={commit}&path=/*"
+            )
+    raise ValueError("repositoryUrl does not match the declared source provider.")
+
+
 def inspect_archive(
     path: Path,
     expected_version: str | None,
     expected_id: str | None = None,
     expected_internal_dependencies: set[str] | None = None,
     repository_package_ids: set[str] | None = None,
+    source: SourceRepository | None = None,
 ) -> list[Finding]:
     findings: list[Finding] = []
 
@@ -164,10 +204,17 @@ def inspect_archive(
                 if assembly_name in sibling_ids:
                     add("MTPA023", f"Sibling package assembly is embedded instead of declared as a dependency: {name}.")
 
+    symbols = path.with_suffix(".snupkg")
+    if not symbols.is_file():
+        add("MTPA015", "Matching .snupkg is missing.")
+    else:
+        findings.extend(inspect_symbol_archive(symbols, metadata, source))
     return findings
 
 
-def inspect_symbol_archive(path: Path) -> list[Finding]:
+def inspect_symbol_archive(
+    path: Path, package: ET.Element, source: SourceRepository | None
+) -> list[Finding]:
     findings: list[Finding] = []
 
     def add(code: str, message: str) -> None:
@@ -181,15 +228,46 @@ def inspect_symbol_archive(path: Path) -> list[Finding]:
 
     with archive:
         names = archive.namelist()
-        if len([name for name in names if name.casefold().endswith(".nuspec")]) != 1:
+        nuspecs = [name for name in names if name.casefold().endswith(".nuspec")]
+        if len(nuspecs) != 1:
             add("MTPA019", "Symbol artifact must contain exactly one nuspec.")
-        if not any(name.casefold().endswith(".pdb") for name in names):
+            return findings
+        try:
+            metadata = ET.fromstring(archive.read(nuspecs[0])).find("{*}metadata")
+        except ET.ParseError as exc:
+            add("MTPA019", f"Symbol nuspec is unreadable: {exc}")
+            return findings
+        if metadata is None or any(child_text(metadata, key) != child_text(package, key) for key in ("id", "version")):
+            add("MTPA019", "Symbol nuspec identity must match the package.")
+            return findings
+
+        pdbs = [entry for entry in archive.infolist() if entry.filename.casefold().endswith(".pdb")]
+        if not pdbs:
             add("MTPA020", "Symbol artifact does not contain a PDB.")
         for name in names:
             normalized = name.replace("\\", "/")
             suffix = Path(normalized).suffix.casefold()
             if suffix in FORBIDDEN_SUFFIXES or Path(normalized).name.casefold() in FORBIDDEN_NAMES:
                 add("MTPA021", f"Forbidden source or secret-bearing file is packed: {name}.")
+
+        if source is None:
+            if any(item.get("url") for root in (package, metadata) for item in root.findall("{*}repository")):
+                add("MTP029", "Source-unavailable packages must omit the repository URL from both nuspecs.")
+            return findings
+
+        try:
+            expected = source.expected_mapping(package, metadata)
+            checker = Path(__file__).with_name("check_source_link.cs")
+            for entry in pdbs:
+                result = subprocess.run(
+                    ["dotnet", "run", "--file", str(checker), "--", expected],
+                    input=archive.read(entry), capture_output=True,
+                )
+                if result.returncode:
+                    error = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
+                    add("MTP016", f"{entry.filename}: {error or 'Could not verify portable PDB Source Link.'}")
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            add("MTP016", str(exc))
 
     return findings
 
@@ -211,6 +289,18 @@ def main() -> int:
     if not isinstance(manifest, dict) or manifest.get("schemaVersion") != 2:
         print("monica.manifest.json must use schemaVersion 2.", file=sys.stderr)
         return 2
+    source = manifest.get("source")
+    if not isinstance(source, dict) or not isinstance(source.get("available"), bool):
+        print("Manifest source.available must be a boolean.", file=sys.stderr)
+        return 2
+    repository = None
+    if source["available"]:
+        provider = source.get("provider")
+        url = manifest.get("repositoryUrl")
+        if not isinstance(provider, str) or not isinstance(url, str):
+            print("Source-available packages require source.provider and repositoryUrl.", file=sys.stderr)
+            return 2
+        repository = SourceRepository(provider.casefold(), url)
     raw_packages = manifest.get("packages")
     if not isinstance(raw_packages, list) or not raw_packages:
         print("monica.manifest.json packages must contain at least one package.", file=sys.stderr)
@@ -269,13 +359,9 @@ def main() -> int:
                 expected_id,
                 declared[expected_id],
                 repository_ids,
+                source=repository,
             )
         )
-        symbol_package = package.with_suffix(".snupkg")
-        if not symbol_package.is_file():
-            findings.append(Finding("MTPA015", "Matching .snupkg is missing.", package.name))
-        else:
-            findings.extend(inspect_symbol_archive(symbol_package))
 
     if args.json:
         print(json.dumps({"status": "failed" if findings else "passed", "findings": [asdict(item) for item in findings]}, indent=2))
