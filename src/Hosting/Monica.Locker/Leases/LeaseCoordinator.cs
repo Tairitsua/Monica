@@ -153,11 +153,6 @@ public sealed class LeaseCoordinator : IDisposable, IAsyncDisposable
         // Isolate a provider's synchronous preamble as well as its asynchronous wait from the deadline supervisor.
         var pending = Task.Run(() => operation(request.Token), CancellationToken.None);
         entry.Pending = pending;
-        _ = pending.ContinueWith(task =>
-        {
-            _ = task.Exception;
-            request.Dispose();
-        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         try
         {
             var grant = await pending.WaitAsync(_options.OperationTimeout, _time, cancellationToken).ConfigureAwait(false);
@@ -167,11 +162,28 @@ public sealed class LeaseCoordinator : IDisposable, IAsyncDisposable
         catch (Exception exception)
         {
             outcome = LeaseMetrics.FailureResult(exception);
-            // Do not wait for arbitrary cancellation callbacks. Retain Pending so unresolved I/O cannot accumulate.
-            try { Observe(request.CancelAsync()); } catch (ObjectDisposedException) { }
             throw;
         }
-        finally { _metrics?.RecordOperation(operationName, outcome, _time.GetElapsedTime(started)); }
+        finally
+        {
+            _ = FinishRequestAsync(request, pending);
+            _metrics?.RecordOperation(operationName, outcome, _time.GetElapsedTime(started));
+        }
+    }
+
+    private async Task FinishRequestAsync(CancellationTokenSource request, Task pending)
+    {
+        using (request)
+        {
+            // The supervisor may finish first. Keep the source alive for late I/O and callbacks without delaying the caller.
+            if (!pending.IsCompleted)
+            {
+                var cancellation = request.CancelAsync();
+                Observe(cancellation);
+                pending = Task.WhenAll(pending, cancellation);
+            }
+            await pending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
     }
 
     /// <summary>Cancels local terms without releasing their database records.</summary>

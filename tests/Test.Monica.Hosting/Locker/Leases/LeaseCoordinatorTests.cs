@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Monica.Locker.Leases;
 using Monica.Testing.Time;
 using NSubstitute;
@@ -11,6 +12,49 @@ public sealed class LeaseCoordinatorTests
     private static readonly DateTimeOffset START = new(2026, 10, 27, 0, 0, 0, TimeSpan.Zero);
     private static readonly LeaseResource RESOURCE = new("test", "maintenance");
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task GetAsync_WhenAcquisitionFails_ShouldPropagateTheStoreFailureWithoutBackgroundErrors()
+    {
+        var logger = new FakeLogger<LeaseCoordinator>();
+        var store = Substitute.For<IExclusiveLeaseStore>();
+        var failure = new InvalidOperationException("Acquisition failed.");
+        store.TryAcquireAsync(RESOURCE, "holder", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<LeaseGrant?>(failure));
+        await using var coordinator = new LeaseCoordinator(store, "holder", new ControllableTimeProvider(START), logger);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.GetAsync(RESOURCE, Token));
+
+        Assert.Same(failure, error);
+        Assert.Empty(logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenAcquisitionTimesOut_ShouldCancelTheRequestAndKeepOnlyOneCallInFlight()
+    {
+        var time = new ControllableTimeProvider(START);
+        var store = Substitute.For<IExclusiveLeaseStore>();
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reply = new TaskCompletionSource<LeaseGrant?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.TryAcquireAsync(RESOURCE, "holder", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.Arg<CancellationToken>().Register(() => cancelled.TrySetResult());
+                return reply.Task;
+            });
+        await using var coordinator = Create(store, time);
+        var acquisition = coordinator.GetAsync(RESOURCE, Token);
+        try
+        {
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(5), Token);
+            time.Advance(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<TimeoutException>(() => acquisition);
+            await cancelled.Task.WaitAsync(Token);
+            Assert.Null(await coordinator.GetAsync(RESOURCE, Token));
+            await store.Received(1).TryAcquireAsync(RESOURCE, "holder", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        }
+        finally { reply.TrySetResult(null); }
+    }
 
     [Fact]
     public async Task GetAsync_WhenNoWorkRuns_ShouldCacheTheTermAndRenewIndependently()
