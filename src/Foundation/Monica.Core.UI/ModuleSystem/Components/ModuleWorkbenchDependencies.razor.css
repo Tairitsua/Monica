@@ -1,0 +1,39 @@
+.module-workbench-page .ms-dep-workbench.is-expanded { grid-template-columns: minmax(0, 1fr); }
+.module-workbench-page .ms-dep-canvas-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.module-workbench-page .ms-dep-canvas-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 9px 12px; border-bottom: 1px solid var(--mo-color-divider); }
+.module-workbench-page .ms-dep-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.module-workbench-page .ms-dep-search { flex: 1 1 124px; min-width: 112px; max-width: 176px; }
+.module-workbench-page .ms-dep-aside { margin-left: auto; flex: none; }
+.module-workbench-page .ms-dep-subbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: var(--mo-color-background); border-bottom: 1px solid var(--mo-color-divider); }
+.module-workbench-page .ms-impact-seg button { height: 28px; padding: 0 9px; font-size: 11.5px; }
+.module-workbench-page .ms-dep-dock { position: sticky; top: 14px; display: flex; flex-direction: column; min-width: 0; max-height: 680px; overflow: hidden; }
+.module-workbench-page .ms-dep-dock-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--mo-color-divider); }
+.module-workbench-page .ms-dep-dock-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.module-workbench-page .ms-dep-dock-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+.module-workbench-page .ms-dock-empty { display: flex; flex-direction: column; gap: 10px; }
+.module-workbench-page .ms-dock-empty-title { font-size: 14px; font-weight: 600; color: var(--mo-color-text); }
+.module-workbench-page .ms-dock-hubs { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.module-workbench-page .ms-dock-hubs h3 { font-size: 12px; font-weight: 600; color: var(--mo-color-text-muted); }
+.module-workbench-page .ms-dock-hub-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: var(--mo-radius-control, 7px);
+    background: var(--mo-color-background);
+    text-align: start;
+    font-size: 12.5px;
+    transition: background-color var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
+}
+.module-workbench-page .ms-dock-hub-row:hover { background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); }
+.module-workbench-page .ms-dock-identity { display: flex; flex-direction: column; gap: 10px; }
+.module-workbench-page .ms-dock-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.module-workbench-page .ms-edge-table-panel { padding-bottom: 12px; }
+.module-workbench-page .ms-edge-table-head { padding: 12px 16px; }
+@container module-system (max-width: 1000px) {
+    .module-workbench-page .ms-dep-dock { position: static; max-height: none; }
+}
+.module-workbench-page .ms-segment { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 2px; border: 1px solid var(--mo-color-divider); border-radius: var(--mo-radius-control, 7px); background: var(--mo-color-background); }
+.module-workbench-page .ms-segment button { min-height: 27px; padding: 3px 7px; border-radius: var(--mo-radius-control, 7px); color: var(--mo-color-text-muted); font-size: 11.5px; }
+.module-workbench-page .ms-segment button[aria-pressed="true"] { color: var(--mo-color-text); background: var(--mo-color-surface); box-shadow: inset 0 0 0 1px var(--mo-color-border); font-weight: 650; }

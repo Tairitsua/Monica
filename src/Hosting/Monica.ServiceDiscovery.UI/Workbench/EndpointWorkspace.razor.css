@@ -1,0 +1,22 @@
+.sv-frame .sv-ep-providers { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 12px 20px; }
+.sv-frame .sv-ep-prov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.sv-frame .sv-ep-prov-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mo-color-text); }
+.sv-frame .sv-ep-prov-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sv-frame .sv-ep-prov-chain li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: var(--sv-control-radius); background: var(--mo-color-background); box-shadow: inset 0 0 0 1px var(--mo-color-divider); font-size: 12px; }
+.sv-frame .sv-ep-prov-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: color-mix(in srgb, var(--mo-color-accent) 13%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); font-size: 10.5px; font-weight: 600; }
+.sv-frame .sv-ep-prov-chain code { overflow-wrap: anywhere; color: var(--mo-color-text); }
+.sv-frame .sv-ep-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sv-frame .sv-ep-item { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; padding: 11px 13px; border-radius: 10px; background: var(--mo-color-background); box-shadow: inset 0 0 0 1px var(--mo-color-divider); text-align: start; transition: background-color var(--sv-fast) var(--sv-ease), box-shadow var(--sv-fast) var(--sv-ease); }
+.sv-frame .sv-ep-item:hover { background: var(--mo-color-hover); }
+.sv-frame .sv-ep-item.is-selected { background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mo-color-accent) 55%, transparent), var(--sv-rest-shadow); }
+.sv-frame .sv-ep-item-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.sv-frame .sv-ep-item-top b { font-size: 13px; font-weight: 600; color: var(--mo-color-text); overflow-wrap: anywhere; }
+.sv-frame .sv-ep-item.is-selected .sv-ep-item-top b { color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); }
+.sv-frame .sv-ep-item-uri { font-size: 11.5px; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
+.sv-frame .sv-ep-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--mo-color-text-muted); font-size: 11.5px; }
+.sv-frame .sv-ep-err-tag { margin-left: auto; padding: 1px 6px; border-radius: var(--sv-badge-radius); background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mo-color-text)); font-size: 10.5px; font-weight: 600; }
+
+@container page (max-width: 720px) {
+    .sv-frame .sv-ep-providers { padding: 12px 14px; }
+    .sv-frame .sv-ep-prov-chain li { max-width: 100%; }
+}

@@ -49,7 +49,7 @@
     min-width: 0;
 }
 .kf-group-interval, .kf-group-scope { color: var(--mo-color-text-muted); font-size: 12px; }
-.kf-group-interval ::deep .mo-vl-number-compact { width: 64px; }
+.kf-group-interval > input { width: 64px; }
 .kf-group-section { display: grid; gap: 8px; min-width: 0; }
 .kf-group-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 14px; font-weight: 600; }
 .kf-group-section p { margin: 0; color: var(--mo-color-text-muted); }

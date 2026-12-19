@@ -1,0 +1,4 @@
+/* Type names: namespace dim, a wrap point after every dot, leaf emphasized. */
+.di-page .di-type { min-width: 0; overflow-wrap: anywhere; }
+.di-page .di-ns { color: var(--mo-color-text-muted); font-weight: 400; }
+.di-page .di-type b { font-weight: 550; color: var(--mo-color-text); }

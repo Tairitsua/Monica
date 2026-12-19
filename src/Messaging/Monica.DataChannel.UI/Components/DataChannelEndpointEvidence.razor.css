@@ -1,0 +1,31 @@
+/* Endpoints tab */
+.dc-sheet-body .dc-ep-grid { display: flex; flex-direction: column; gap: 14px; }
+.dc-sheet-body .dc-ep-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--mo-color-divider); }
+.dc-sheet-body .dc-ep-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dc-sheet-body .dc-ep-transient { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: color-mix(in srgb, var(--mo-color-warning) 74%, var(--mo-color-text)); }
+.dc-sheet-body .dc-ep-transient ::deep .mo-icon { width: 13px; height: 13px; }
+.dc-sheet-body .dc-contract-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+.dc-sheet-body .dc-contract-chip {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 5px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 28%, transparent);
+    color: var(--mo-color-text-muted);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+}
+.dc-sheet-body .dc-contract-chip code {
+    color: color-mix(in srgb, var(--mo-vl-role) 58%, var(--mo-color-text));
+    font-weight: 600;
+}

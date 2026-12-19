@@ -32,7 +32,7 @@
 .instance-actions { display: inline-flex; align-items: center; gap: .25rem; }
 .instance-table time { white-space: nowrap; }
 .instance-table small { display: block; margin-top: .2rem; color: var(--mo-color-text-muted); }
-.instance-table ::deep .mo-compact-pager select { width: auto; }
+.instance-table select.mo-select-compact { width: auto; }
 
 @container instance-table (max-width: 42rem) {
     .instance-table thead { position: absolute; clip-path: inset(50%); }

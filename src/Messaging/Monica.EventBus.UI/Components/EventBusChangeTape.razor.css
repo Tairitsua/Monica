@@ -1,0 +1,14 @@
+.eb-page .eb-tape-tick { flex-shrink: 1; }
+@container page (max-width: 760px) {
+    .eb-page .eb-tape { flex-wrap: wrap; }
+}
+:is(.eb-page, .eb-overlay) .eb-tape-wrap { padding: 18px 26px 20px; background: var(--mo-color-surface); box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+:is(.eb-page, .eb-overlay) .eb-tape-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 12px; }
+:is(.eb-page, .eb-overlay) .eb-tape-bed { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 7px; border-radius: 8px; background: var(--mo-color-surface-muted); }
+:is(.eb-page, .eb-overlay) .eb-tape { display: flex; align-items: flex-end; gap: 4px; min-height: 28px; overflow-x: auto; scrollbar-width: thin; }
+:is(.eb-page, .eb-overlay) .eb-tape-rule { flex: 1; height: 1px; background: var(--mo-color-divider); }
+:is(.eb-page, .eb-overlay) .eb-tape-tick { display: flex; align-items: flex-end; justify-content: center; flex: 1 1 10px; max-width: 24px; min-width: 10px; height: 28px; padding: 2px 1px; border-radius: 4px; cursor: pointer; }
+:is(.eb-page, .eb-overlay) .eb-tape-tick i { display: block; width: 100%; height: 18px; border-radius: 3px; background: var(--mo-vl-role); opacity: .78; transition: transform 120ms ease, opacity 120ms ease; }
+:is(.eb-page, .eb-overlay) .eb-tape-tick:hover i,
+:is(.eb-page, .eb-overlay) .eb-tape-tick.is-current i { height: 24px; opacity: 1; }
+:is(.eb-page, .eb-overlay) .eb-tape-tick.is-current { background: color-mix(in srgb, var(--mo-vl-role) 16%, transparent); }

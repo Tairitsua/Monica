@@ -14,8 +14,7 @@
 .configuration-definition-scope-content li:last-child { border-bottom: 0; padding-bottom: 0; }
 .configuration-definition-scope-content li > strong { font-size: 13px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
 .configuration-definition-scope-content code, .configuration-definition-scope-content p, .configuration-definition-scope-empty { margin: 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.7; white-space: normal; overflow-wrap: anywhere; }
-.configuration-definition-scope ::deep .configuration-definition-scope-link { min-width: 0; max-width: 100%; padding: 3px 6px; font-size: 13px; line-height: 1.6; text-align: start; text-transform: none; overflow-wrap: anywhere; }
-.configuration-definition-scope ::deep .configuration-definition-scope-link { white-space: normal; overflow-wrap: anywhere; }
+.configuration-definition-scope .configuration-definition-scope-link { min-width: 0; max-width: 100%; padding: 3px 6px; font-size: 13px; line-height: 1.6; text-align: start; text-transform: none; overflow-wrap: anywhere; white-space: normal; }
 
 .configuration-definition-scope[data-compact="true"] { gap: 3px; }
 .configuration-definition-scope[data-compact="true"] summary {

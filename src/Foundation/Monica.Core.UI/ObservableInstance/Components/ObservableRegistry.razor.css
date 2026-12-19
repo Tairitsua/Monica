@@ -82,7 +82,6 @@ button.oi-mark:hover { transform: scale(1.2); }
 .oi-gpill-n { font-size: 11.5px; color: var(--mo-color-text-muted); flex: none; }
 .oi-gpill[aria-pressed="true"] .oi-gpill-n { color: inherit; }
 
-
 .oi-mx { padding: 14px 22px 18px; box-shadow: inset 0 1px 0 var(--mo-color-divider), inset 0 -1px 0 var(--mo-color-divider); background: var(--mo-color-background); margin-bottom: 14px; }
 .oi-mx-scroll { overflow-x: auto; }
 .oi-mx-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -224,7 +223,6 @@ button.oi-mark:hover { transform: scale(1.2); }
 }
 .oi-group-block-head h3 { font-size: 13.5px; font-weight: 600; }
 
-
 .oi-facts { border: 0; border-radius: 0; border-top: 1px solid var(--mo-color-divider); }
 .oi-facts .mo-vl-fact { padding: 16px 22px 18px 28px; }
 .oi-facts dt { display: flex; align-items: center; gap: 8px; }
@@ -234,7 +232,7 @@ button.oi-mark:hover { transform: scale(1.2); }
 .oi-reasons .is-zero .mo-vl-swatch { background: transparent; }
 .oi-gpill-marks { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
 .oi-mx-scroll { overscroll-behavior-inline: contain; }
-.oi-inv-head-actions ::deep .oi-mx-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); color: var(--mo-color-accent); }
+.oi-inv-head-actions > .oi-mx-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); color: var(--mo-color-accent); }
 .oi-table th { background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; text-align: start; overflow-wrap: normal; }
 .oi-table :is(th, td) { border-bottom: 1px solid var(--mo-color-divider); vertical-align: middle; }
 .oi-table tbody tr:last-child td { border-bottom: 0; }
@@ -267,7 +265,6 @@ button.oi-mark:hover { transform: scale(1.2); }
     .oi-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-
 .oi-facts .mo-vl-swatch, .oi-reasons .mo-vl-swatch { width: 10px; height: 10px; }
 .oi-facts .mo-vl-fact dd:not(.oi-fact-sub) { font-size: 24px; font-weight: 400; }
 
@@ -283,3 +280,8 @@ button.oi-mark:hover { transform: scale(1.2); }
 @media (max-width: 929px) {
     .oi-inventory-area.is-registry-anchor { --oi-shell-frame-inset: 0px; }
 }
+
+.oi-inv-title-wrap { flex: 1 1 300px; min-width: 0; }
+.oi-inv-desc { margin-top: 3px; color: var(--mo-color-text-muted); font-size: 12.5px; }
+.oi-inv-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.oi-tools .oi-select.oi-sort { flex-basis: 190px; }

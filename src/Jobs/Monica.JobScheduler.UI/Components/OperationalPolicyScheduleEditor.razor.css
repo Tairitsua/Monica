@@ -2,16 +2,16 @@
 .schedule-editor__cadence { display: grid; gap: 16px; min-width: 0; }
 .schedule-editor__cadence-heading, .schedule-editor__column-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; min-width: 0; }
 .schedule-editor__cadence-heading > div, .schedule-editor__column-heading > span { min-width: 0; }
-.schedule-editor__cadence-heading ::deep h4 { font-size: 1rem; font-weight: 500; }
+.schedule-editor__cadence-heading h4 { font-size: 1rem; font-weight: 500; }
 .schedule-editor p, .schedule-editor small { color: var(--schedule-muted); line-height: 1.55; }
-.schedule-editor ::deep .schedule-editor__format { flex: 0 1 15rem; min-width: 0; }
+.schedule-editor__cadence-heading > .schedule-editor__format { flex: 0 1 15rem; min-width: 0; }
 .schedule-editor__provenance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-default); overflow: hidden; }
 .schedule-editor__column { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 20px; background: var(--mo-color-surface); }
 .schedule-editor__column--operator { background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)); }
 .schedule-editor__column > span, .schedule-editor__column-heading > span, .schedule-editor__prospective span { color: var(--schedule-muted); font-size: .78rem; font-weight: 500; line-height: 1.5; }
 .schedule-editor code, .schedule-editor__prospective strong { overflow-wrap: anywhere; white-space: pre-wrap; color: var(--mo-color-text); font-family: var(--mo-font-family-mono); font-size: .81rem; line-height: 1.55; }
 .schedule-editor__prospective strong { font-size: .95rem; font-weight: 500; }
-.schedule-editor ::deep .schedule-editor__expression-input input { font-family: var(--mo-font-family-mono); font-size: .9rem; }
+.schedule-editor .schedule-editor__expression-input > input { font-family: var(--mo-font-family-mono); font-size: .9rem; }
 .schedule-editor .schedule-editor__expression-input small { color: var(--schedule-muted); }
 .schedule-editor__parsed-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 10px; min-width: 0; }
 .schedule-editor__parsed-fields > div { display: grid; gap: 5px; min-width: 0; padding: 12px; background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface)); }

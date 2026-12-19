@@ -1,0 +1,10 @@
+.module-workbench-page .ms-dock-group { display: flex; flex-direction: column; gap: 8px; }
+.module-workbench-page .ms-dock-group-head { display: flex; align-items: center; justify-content: space-between; }
+
+.ms-sheet-stack .ms-dock-group { display: flex; flex-direction: column; gap: 8px; }
+.ms-sheet-stack .ms-dock-group-head { display: flex; align-items: center; justify-content: space-between; }
+.ms-sheet-stack .ms-dock-group-head h3 { font-size: 12.5px; font-weight: 600; color: var(--mo-color-text-muted); }
+.ms-sheet-stack :is(.ms-dock-group, .ms-dock-group-head) { display: flex; }
+.ms-sheet-stack .ms-dock-group { flex-direction: column; gap: 8px; }
+.ms-sheet-stack .ms-dock-group-head { justify-content: space-between; gap: 8px; align-items: center; }
+.ms-sheet-stack .ms-dock-group-head h3 { font-size: 13px; font-weight: 600; color: var(--mo-color-text-muted); }

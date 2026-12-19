@@ -1,0 +1,38 @@
+@container page (max-width: 480px) {
+    .eb-page .eb-pv-act { flex-wrap: wrap; }
+}
+:is(.eb-page, .eb-overlay) .eb-tbadge-btn {
+    display: inline-flex;
+    max-width: 100%;
+    padding: 0;
+    border-radius: 6px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 120ms ease;
+}
+:is(.eb-page, .eb-overlay) .eb-shown { color: var(--mo-color-text-muted); font-size: 12px; font-family: var(--mo-font-family-mono); white-space: nowrap; }
+:is(.eb-page, .eb-overlay) .eb-pv-groups { display: flex; flex-direction: column; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+:is(.eb-page, .eb-overlay) .eb-pv-group + .eb-pv-group { box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+:is(.eb-page, .eb-overlay) .eb-pv-group-head { display: flex; align-items: center; gap: 8px; padding: 11px 20px; background: var(--mo-color-surface-muted); }
+:is(.eb-page, .eb-overlay) .eb-pv-rows { display: flex; flex-direction: column; }
+:is(.eb-page, .eb-overlay) .eb-pv-row {
+    display: grid;
+    grid-template-columns: minmax(196px, 1.35fr) minmax(126px, .95fr) minmax(146px, 1.15fr) minmax(132px, .95fr) auto;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 15px 20px;
+    box-shadow: inset 0 1px 0 var(--mo-color-divider);
+}
+:is(.eb-page, .eb-overlay) .eb-pv-id { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-pv-share { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-pv-share-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; font-size: 12.5px; }
+:is(.eb-page, .eb-overlay) .eb-pv-topic-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+:is(.eb-page, .eb-overlay) .eb-pv-caps { display: flex; flex-wrap: wrap; gap: 5px; }
+:is(.eb-page, .eb-overlay) .eb-pv-act { display: flex; align-items: center; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+@container page (max-width: 960px) {
+    :is(.eb-page, .eb-overlay) .eb-pv-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    :is(.eb-page, .eb-overlay) .eb-pv-act { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@container page (max-width: 600px) {
+    :is(.eb-page, .eb-overlay) .eb-pv-row { grid-template-columns: minmax(0, 1fr); }
+}

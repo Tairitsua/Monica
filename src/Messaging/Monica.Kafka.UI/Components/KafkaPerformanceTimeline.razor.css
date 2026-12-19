@@ -1,0 +1,31 @@
+.kafka-workbench .kf-timeline { padding: 20px 28px 22px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+.kafka-workbench .kf-chart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 12px 10px 8px;
+    border-radius: 10px;
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+}
+.kafka-workbench .kf-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--mo-color-text-muted); font-size: 10.5px; min-width: 25px; height: 175px; margin-top: 17px; position: relative; transform: translateY(-.65em); }
+.kafka-workbench .kf-axis-start { text-align: end; }
+.kafka-workbench .kf-axis-unit { position: absolute; inset-block-start: -16px; color: var(--mo-color-text); font-weight: 650; }
+.kafka-workbench .kf-plot { padding-top: 17px; position: relative; }
+.kafka-workbench .kf-chart-targets { position: absolute; inset: 17px 0 0; display: flex; }
+.kafka-workbench .kf-chart-targets button { flex: 1 1 0; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.kafka-workbench .kf-plot svg { display: block; width: 100%; height: 175px; overflow: visible; }
+.kafka-workbench .kf-chart-grid { stroke: var(--mo-color-divider); stroke-width: 1; stroke-dasharray: 2 3; }
+.kafka-workbench .kf-chart-lag { stroke: var(--mo-color-warning); fill: color-mix(in srgb, var(--mo-color-warning) 26%, transparent); }
+.kafka-workbench .kf-chart-cursor { stroke: var(--mo-color-text-muted); stroke-dasharray: 4 3; }
+.kafka-workbench .kf-hatch-line { stroke: var(--mo-color-divider); }
+.kafka-workbench .kf-xaxis { display: flex; justify-content: space-around; gap: 4px; grid-column: 2; font-size: 11px; color: var(--mo-color-text-muted); }
+.kafka-workbench .kf-chart-caption { margin: 9px 0 0; padding: 8px; background: var(--mo-color-hover); border-radius: 7px; }
+.kafka-workbench .kf-sample-pill { min-height: 24px; padding: 0 9px; border: 1px solid var(--mo-color-divider); border-radius: 999px; background: var(--mo-color-surface); color: var(--mo-color-text-muted); font-size: 11px; cursor: pointer; }
+.kafka-workbench .kf-sample-pill[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mo-color-accent) 36%, var(--mo-color-border)); background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); }
+
+@container page (max-width: 680px) {
+    .kafka-workbench .kf-chart { gap: 4px; }
+}

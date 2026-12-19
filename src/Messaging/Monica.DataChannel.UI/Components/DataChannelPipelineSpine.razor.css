@@ -1,0 +1,73 @@
+/* Vertical Pipeline Spine (single non-redundant Source -> 1..N Transforms -> Target flow) */
+.dc-sheet-body .dc-spine-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.dc-sheet-body .dc-spine-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.dc-sheet-body .dc-tracks-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.dc-sheet-body .dc-spine-conn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+}
+.dc-sheet-body .dc-spine-conn-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 20px;
+    margin-left: 12px;
+    color: var(--mo-color-text-muted);
+}
+
+.dc-sheet-body .dc-spine-bidi-item { list-style: none; }
+.dc-sheet-body .dc-spine-bidi-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px 12px;
+    border-radius: 10px;
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.dc-sheet-body .dc-spine-bidi-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.dc-sheet-body .dc-spine-inner { margin-top: 0; }
+
+.dc-sheet-body .dc-chain-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--mo-color-divider); border-radius: 8px; overflow: hidden; }
+.dc-sheet-body .dc-chain-list li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--mo-color-divider); }
+.dc-sheet-body .dc-chain-list li:first-child { border-top: 0; }
+.dc-sheet-body .dc-chain-num {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.dc-sheet-body .dc-chain-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dc-sheet-body .dc-chain-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--mo-color-text-muted); font-size: 12px; }
+@media (max-width: 540px) {
+    .dc-sheet-body .dc-spine-panel { padding-inline: 11px; }
+}

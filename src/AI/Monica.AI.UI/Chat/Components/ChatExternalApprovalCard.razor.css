@@ -1,10 +1,10 @@
 .chat-approval-card { min-width: 0; }
 .chat-approval-card p { margin: 0 0 8px; }
 .approval-card-actions { margin-top: 10px; }
-.chat-approval-card ::deep .approval-reject {
+.approval-card-actions > .approval-reject {
     background: color-mix(in srgb, var(--mo-color-error) 10%, var(--mo-color-surface));
     color: color-mix(in srgb, var(--mo-color-error) 82%, var(--mo-color-text));
 }
-.chat-approval-card ::deep .approval-reject:hover {
+.approval-card-actions > .approval-reject:hover {
     background: color-mix(in srgb, var(--mo-color-error) 18%, var(--mo-color-surface));
 }

@@ -1,0 +1,3 @@
+/* Exception ledger & shared pool cells */
+.dc-page .dc-ex-id-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.dc-page .dc-pipe-id { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }

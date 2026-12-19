@@ -10,8 +10,8 @@
 .configuration-history-tabs { overflow: clip; }
 .cfg-ledger-toolbar, .cfg-meter-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
 .cfg-view-switch, .configuration-history-target-filters { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 7px; background: var(--mo-color-surface-muted); box-shadow: inset 0 0 0 1px var(--mo-color-divider); }
-.cfg-view-switch button, .configuration-history-target-filters ::deep .configuration-history-target { min-height: 27px; min-width: 0; padding: 3px 9px; border: 0; border-radius: 5px; color: var(--configuration-history-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
-.cfg-view-switch button[aria-pressed="true"], .configuration-history-target-filters ::deep .configuration-history-target[aria-pressed="true"] {
+.cfg-view-switch button, .configuration-history-target-filters > .configuration-history-target { min-height: 27px; min-width: 0; padding: 3px 9px; border: 0; border-radius: 5px; color: var(--configuration-history-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.cfg-view-switch button[aria-pressed="true"], .configuration-history-target-filters > .configuration-history-target[aria-pressed="true"] {
     color: var(--mo-color-text); background: var(--mo-color-surface); box-shadow: 0 1px 2px var(--mo-color-divider); font-weight: 600;
 }
 .cfg-view-switch b { margin-inline-start: 3px; padding: 1px 4px; color: var(--configuration-history-muted); font: 500 11px/1.35 var(--mo-font-family-mono); }
@@ -48,14 +48,12 @@
 .configuration-history-table :is(th, td):is(:first-child,:last-child) { padding-inline: 8px 12px; }
 .configuration-history-table thead th { padding-block: 11px; background: var(--mo-color-surface-muted); color: var(--configuration-history-muted); font-size: 11.5px; font-weight: 500; }
 .configuration-history-table thead th:last-child { text-align: end; }
-.configuration-history-table ::deep .mo-icon-button { max-width: 100%; min-width: 0; }
 .configuration-history-identity, .configuration-history-source, .configuration-history-audit, .configuration-history-group-definitions { display: grid; align-content: start; justify-items: start; gap: 3px; min-width: 0; }
 .configuration-history-identity code, .configuration-history-source code, .configuration-history-audit code, .configuration-history-group-definitions code, .cfg-audit-time, .cfg-audit-path, .cfg-value-preview {
     font: 400 11.5px/1.5 var(--mo-font-family-mono); color: var(--configuration-history-muted); overflow-wrap: anywhere;
 }
 .cfg-audit-time { white-space: nowrap; }
-.configuration-history-table ::deep .configuration-history-definition-link { min-width: 0; max-width: 100%; padding: 0; color: color-mix(in srgb, var(--mo-color-accent) 74%, var(--mo-color-text)); font-size: 13px; font-weight: 600; line-height: 1.5; text-align: start; text-transform: none; justify-content: flex-start; }
-.configuration-history-table ::deep .configuration-history-definition-link { min-width: 0; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
+.configuration-history-table .configuration-history-definition-link { min-width: 0; max-width: 100%; padding: 0; color: color-mix(in srgb, var(--mo-color-accent) 74%, var(--mo-color-text)); font-size: 13px; font-weight: 600; line-height: 1.5; text-align: start; text-transform: none; justify-content: flex-start; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
 .cfg-audit-path, .cfg-collapse-chip { cursor: pointer; text-align: start; }
 .cfg-audit-path:hover { text-decoration: underline; text-underline-offset: 2px; }
 .cfg-collapse-chip { padding: 2px 6px; border-radius: 999px; color: color-mix(in srgb, var(--mo-color-accent) 70%, var(--mo-color-text)); background: var(--mo-color-accent-hover); font-size: 11px; }

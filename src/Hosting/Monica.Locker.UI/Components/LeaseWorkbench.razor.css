@@ -1,10 +1,9 @@
 .ls-root { min-width: 0; }
 .ls-refresh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ls-refresh ::deep .mo-button { min-height: 34px; padding: 0 13px; border-radius: 6px; font-size: 13px; }
-.ls-refresh ::deep .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); border-color: var(--mo-color-input-border); }
-.ls-refresh ::deep .mo-button[data-variant="outlined"]:hover { border-color: var(--mo-color-text-muted); }
-.ls-refresh ::deep .mo-button svg { width: 15px; height: 15px; }
-.ls-interval ::deep .mo-button { box-shadow: 0 1px 2px color-mix(in srgb, var(--mo-color-text) 7%, transparent); }
+.ls-refresh .mo-button { --mo-icon-size: 15px; min-height: 34px; padding: 0 13px; border-radius: 6px; font-size: 13px; }
+.ls-refresh .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); border-color: var(--mo-color-input-border); }
+.ls-refresh .mo-button[data-variant="outlined"]:hover { border-color: var(--mo-color-text-muted); }
+.ls-interval > .mo-button { box-shadow: 0 1px 2px color-mix(in srgb, var(--mo-color-text) 7%, transparent); }
 .ls-stamp { display: flex; flex-direction: column; align-items: flex-end; margin-inline-end: 10px; color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.35; }
 .ls-stamp time { color: var(--mo-color-text); font: 500 13px var(--mo-font-family-mono); white-space: nowrap; }
 .ls-refresh-note { margin: 4px 8px; padding: 8px 6px 3px; border-top: 1px solid var(--mo-color-divider); color: var(--mo-color-text-muted); font-size: 11.5px; }

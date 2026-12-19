@@ -1,0 +1,51 @@
+.signalr-family .sr-micro {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 66%, var(--mo-color-text));
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.signalr-family .sr-field-help { font-size: 11.5px; color: var(--mo-color-text-muted); line-height: 1.45; }
+.signalr-family .sr-field-err { font-size: 11.5px; color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text)); font-weight: 500; }
+.signalr-family .sr-invoke { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.signalr-family .sr-method-picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.signalr-family .sr-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.signalr-family .sr-method-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+    list-style: none;
+}
+.signalr-family .sr-method-opt:hover { background: color-mix(in srgb, var(--mo-color-text) 4%, var(--mo-color-surface)); }
+.signalr-family .sr-method-opt.is-selected {
+    background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 40%, transparent), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 4%, transparent);
+}
+.signalr-family .sr-method-opt.is-selected:hover {
+    background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 50%, transparent), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 4%, transparent);
+}
+.signalr-family .sr-method-opt.is-selected .sr-method-opt-copy strong {
+    color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text));
+    font-weight: 600;
+}
+.signalr-family .sr-method-opt.is-selected .sr-param-count {
+    color: var(--mo-color-text-muted);
+}
+.signalr-family .sr-method-opt-copy { display: flex; flex-direction: column; min-width: 0; }
+.signalr-family .sr-method-opt-copy strong { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signalr-family .sr-method-opt-copy small { font-size: 11.5px; color: var(--mo-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signalr-family .sr-method-opt-tags { display: flex; flex: none; align-items: center; gap: 6px; }
+.signalr-family .sr-invoke-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.signalr-family .sr-params { display: flex; flex-direction: column; gap: 12px; }

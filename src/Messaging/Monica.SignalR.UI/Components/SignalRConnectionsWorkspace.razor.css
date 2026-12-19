@@ -1,0 +1,10 @@
+.signalr-family .sr-conn-id-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.signalr-family .sr-user-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.signalr-family .sr-auth-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.signalr-family .sr-sort:hover { color: var(--mo-color-text); }
+@container page (max-width: 720px) {
+    .signalr-family .sr-table td .sr-conn-id-cell,
+    .signalr-family .sr-table td .sr-user-cell,
+    .signalr-family .sr-table td .sr-auth-cell { justify-content: flex-end; } }
+.signalr-family .sr-size-pick { display:flex; align-items:center; gap:8px; }
+.signalr-family .sr-size-pick select { width:70px; font-size:12px; min-height:30px; padding:5px 9px; }

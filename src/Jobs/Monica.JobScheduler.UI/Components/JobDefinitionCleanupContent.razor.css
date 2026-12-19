@@ -13,7 +13,7 @@
 .cleanup-number small { font-size:18px; color:var(--mo-color-text-muted); margin-left:12px; letter-spacing:normal; font-weight:400; }
 .cleanup-finding { margin:16px 0 20px; font-size:13.5px; line-height:1.85; max-width:48ch; color:var(--mo-color-text-muted); }
 .cleanup-ready-action { margin-top:auto; }
-.cleanup-ready-action ::deep .mo-button { background:color-mix(in srgb,var(--mo-color-accent) 10%,var(--mo-color-surface)); }
+.cleanup-ready-action > .mo-button { background:color-mix(in srgb,var(--mo-color-accent) 10%,var(--mo-color-surface)); }
 .cleanup-lanes { min-width:0; }
 .cleanup-lanes>p { margin-bottom:10px; }
 .cleanup-lane { display:grid; grid-template-columns:minmax(0,1fr) minmax(110px,.85fr); gap:12px 16px; align-items:center; padding:11px 10px; border-top:1px solid var(--mo-color-divider); border-radius:var(--mo-radius-tile); min-width:0; transition:background-color var(--mo-duration-fast) var(--mo-ease); }
@@ -114,4 +114,4 @@
  .cleanup-inventory>header,.cleanup-chips { padding-inline:16px; }
 }
 
-.cleanup-inventory ::deep .mo-button > .mo-icon { width:13px; height:13px; }
+.cleanup-inventory .mo-button { --mo-icon-size: 13px; }

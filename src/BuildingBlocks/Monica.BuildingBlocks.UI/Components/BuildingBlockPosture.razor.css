@@ -118,3 +118,7 @@
 .bb-runtime-pill.is-remote {
     border: 1px dashed color-mix(in srgb, var(--vl-role) 52%, var(--mo-color-divider));
 }
+
+.bb-frame .bb-table .bb-struct-pill { max-width: 156px; overflow: hidden; }
+
+.bb-frame .bb-table .bb-struct-pill > span { overflow: hidden; text-overflow: ellipsis; }

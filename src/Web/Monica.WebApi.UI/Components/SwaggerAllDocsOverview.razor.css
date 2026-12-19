@@ -1,0 +1,10 @@
+.sw-root .sw-doc-ledger-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--mo-color-divider-light); }
+.sw-root .sw-ledger-status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 0 1 130px; }
+.sw-root .sw-error-text { color: var(--mo-color-error); font-size: 12px; overflow-wrap: anywhere; margin: 0; }
+.sw-root .sw-ledger-count { flex: 1 1 145px; display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
+.sw-root .sw-ledger-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sw-root .sw-findings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; padding: 14px 16px; }
+.sw-root .sw-findings-grid h3 { font-weight: 500; font-size: 13px; margin: 0 0 8px; }
+@container api-stage (max-width: 820px) {
+    .sw-root .sw-doc-ledger-row { gap: 10px; }
+}

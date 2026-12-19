@@ -1,0 +1,5 @@
+.eb-overlay .eb-inspection-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.eb-overlay .eb-sheet-kicker { display: block; color: var(--mo-color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+:is(.eb-page, .eb-overlay) .eb-sheet-id { flex: 1; min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-sheet-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+:is(.eb-page, .eb-overlay) .eb-sheet-back { margin: -2px 0 0 -6px; }

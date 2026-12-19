@@ -6,3 +6,13 @@
 }
 .kr-error-snippet:hover { text-decoration: underline; }
 progress { width: min(80px,100%); height: 7px; accent-color: var(--mo-color-info); }
+
+.kr-page .kr-select-cell { width: 42px; text-align: center; }
+.kr-page .kr-batch-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 9px 20px;
+    border-block: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb,var(--mo-color-text) 2%,var(--mo-color-surface));
+}
+.kr-page .kr-concurrency { display: flex; align-items: center; gap: 6px; color: var(--mo-color-text-muted); }
+@container knowledge (max-width: 690px) {
+    .kr-page .kr-table tbody td.kr-select-cell { width: auto; }
+}

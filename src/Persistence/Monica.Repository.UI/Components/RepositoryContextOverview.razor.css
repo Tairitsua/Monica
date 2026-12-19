@@ -1,0 +1,7 @@
+.rp-page .rp-sig { --rp-signature-ink: var(--mo-color-accent); }
+.rp-page .rp-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.rp-page .rp-row-actions { white-space: nowrap; }
+.rp-page .rp-row-error { color: var(--mo-color-error); }
+@container repository-workbench (max-width: 740px) {
+    .rp-page .rp-table tbody td.rp-row-actions { display: flex; align-items: center; flex-wrap: wrap; }
+}

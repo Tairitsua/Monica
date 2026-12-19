@@ -1,0 +1,27 @@
+.k8-page .k8-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    padding: 10px 20px;
+    color: var(--mo-color-text-muted);
+    font-size: 12.5px;
+}
+
+.k8-page .k8-pager-size,
+.k8-page .k8-pager-btns {
+    display: inline-flex;
+    align-items: center;
+}
+
+.k8-page .k8-pager-size { gap: 8px; }
+.k8-page .k8-pager-btns { gap: 2px; }
+.k8-page .k8-page-size-select { width: 72px; }
+
+@container k8-page (max-width: 720px) {
+
+    .k8-page .k8-pager {
+        padding-inline: 16px;
+    }
+}

@@ -1,0 +1,97 @@
+/* ---------- Shared instrument headers, setup notices & live readout ---------- */
+.dc-page .dc-bp-title { min-width: 0; }
+.dc-page .dc-bp-title p { margin-top: 2px; color: var(--mo-color-text-muted); font-size: 12.5px; max-width: 74ch; }
+
+.dc-page .dc-readout {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.dc-page .dc-readout ::deep .mo-icon { width: 14px; height: 14px; flex: none; color: color-mix(in srgb, var(--mo-color-text-muted) 82%, var(--mo-color-surface)); }
+
+/* ---------- Exception Horizon (Route 2 signature instrument) ---------- */
+.dc-page .dc-eh { padding: 18px 22px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--mo-color-surface); }
+.dc-page .dc-eh-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
+.dc-page .dc-eh-bar-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.dc-page .dc-eh-peak { font-size: 11.5px; color: var(--mo-color-text-muted); }
+.dc-page .dc-eh-empty {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mo-color-success) 8%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-success) 74%, var(--mo-color-text));
+    font-size: 13px;
+}
+
+.dc-page .dc-eh-lanes {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.dc-page .dc-eh-colheads, .dc-page .dc-eh-lane {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.25fr) minmax(160px, 1fr) minmax(170px, 1.15fr) 152px;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+}
+.dc-page .dc-eh-colheads {
+    background: var(--mo-color-surface-muted);
+    border-bottom: 1px solid var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+.dc-page .dc-eh-lane {
+    width: 100%;
+    padding: 10px 14px;
+    border-top: 1px solid var(--mo-color-divider);
+    text-align: left;
+    transition: background-color 120ms ease;
+}
+.dc-page .dc-eh-lane:first-of-type { border-top: 0; }
+.dc-page .dc-eh-lane:hover { background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)); }
+.dc-page .dc-eh-id { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.dc-page .dc-eh-name { font-size: 12.5px; font-weight: 600; color: var(--mo-color-text); overflow-wrap: anywhere; }
+.dc-page .dc-eh-group { color: var(--mo-color-text-muted); font-size: 11.5px; }
+.dc-page .dc-eh-track-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dc-page .dc-eh-track {
+    flex: 1;
+    display: flex;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.dc-page .dc-eh-track.is-life { background: transparent; box-shadow: inset 0 0 0 1px var(--mo-color-divider); }
+.dc-page .dc-eh-fill { height: 100%; background: var(--mo-vl-role); }
+.dc-page .dc-eh-fill.is-evicted {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mo-color-text-muted) 46%, transparent) 0 1px, transparent 1px 4px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-warning) 52%, transparent);
+}
+.dc-page .dc-eh-num { font-size: 12px; white-space: nowrap; min-width: 54px; text-align: right; color: var(--mo-color-text); }
+.dc-page .dc-eh-num.is-error { color: color-mix(in srgb, var(--mo-color-error) 74%, var(--mo-color-text)); font-weight: 600; }
+.dc-page .dc-eh-num.is-muted { color: var(--mo-color-text-muted); }
+.dc-page .dc-eh-evicted { margin-left: 3px; color: var(--mo-color-text-muted); font-size: 11px; }
+.dc-page .dc-eh-latest { font-size: 12px; color: var(--mo-color-text-muted); text-align: right; white-space: nowrap; }
+
+@container datachannel-workspace (max-width: 880px) {
+    .dc-page .dc-eh { padding: 14px; }
+    .dc-page .dc-eh-colheads { display: none; }
+    .dc-page .dc-eh-lane { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; }
+    .dc-page .dc-eh-latest { text-align: left; }
+}
+.dc-page .dc-swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; background-color: var(--mo-vl-role, transparent); }
+.dc-page .dc-swatch.hatch { background-color: transparent; border: 1px solid color-mix(in srgb, var(--mo-color-text-muted) 45%, transparent); }
+.dc-page .dc-eh-lane { color: inherit; text-align: start; }

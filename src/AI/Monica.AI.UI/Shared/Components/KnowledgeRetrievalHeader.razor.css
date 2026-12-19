@@ -4,3 +4,9 @@
 .kr-header-captured small { font-size: 10px; color: var(--mo-color-text-muted); }
 .kr-header-captured time { font: 600 11px/1.4 var(--mo-font-family-mono); }
 .kr-header-separator { color: var(--mo-color-text-muted); padding-inline: 2px; }
+
+.kr-page .kr-header-count {
+    width: auto; min-width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0 4px; border: 0;
+    border-radius: 999px; background: color-mix(in srgb,var(--mo-vl-role) 14%,var(--mo-color-surface));
+    color: color-mix(in srgb,var(--mo-vl-role) 80%,var(--mo-color-text)); font: 550 11px/1 var(--mo-font-family-mono);
+}

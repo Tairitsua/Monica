@@ -38,8 +38,8 @@
     }
 }
 .tm-page ::deep .tm-mh .mo-vl-actions { gap: 6px; }
-.tm-page ::deep .tm-mh .mo-button { min-height: 32px; padding-inline: 10px; }
-.tm-page ::deep .tm-mh .mo-button[data-variant="outlined"] {
+.tm-page .tm-mh .mo-button { min-height: 32px; padding-inline: 10px; }
+.tm-page .tm-mh .mo-button[data-variant="outlined"] {
     border-color: var(--mo-color-input-border);
     background: var(--mo-color-surface);
 }

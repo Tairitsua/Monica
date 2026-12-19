@@ -1,0 +1,102 @@
+.k8-page .k8-receipt-main h2 { font-size: 14px; font-weight: 600; }
+.k8-page .k8-receipt-prov { overflow-wrap: anywhere; }
+.k8-page .k8-receipt-detail { border-top: 1px solid color-mix(in srgb, var(--mo-vl-role) 20%, var(--mo-color-divider)); }
+
+.k8-page .k8-receipt {
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--mo-vl-role) 7%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 26%, transparent);
+    overflow: hidden;
+}
+
+.k8-page .k8-receipt-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 18px;
+}
+
+.k8-page .k8-receipt-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.k8-page .k8-receipt-prov {
+    font-size: 11.5px;
+    color: var(--mo-color-text-muted);
+}
+
+.k8-page .k8-receipt-main p {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--mo-color-text-muted);
+}
+
+.k8-page .k8-receipt-detail {
+    border-top: 1px solid color-mix(in srgb, var(--mo-vl-role) 18%, var(--mo-color-divider));
+}
+
+.k8-page .k8-receipt-detail summary {
+    padding: 9px 18px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--mo-color-text);
+    cursor: pointer;
+}
+
+.k8-page .k8-receipt-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 18px 16px;
+    background: var(--mo-color-surface);
+}
+
+.k8-page .k8-receipt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.k8-page .k8-receipt-body h3 {
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mo-color-text);
+}
+
+.k8-page .k8-receipt-body ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+}
+
+.k8-page .k8-receipt-body ul li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--mo-color-background);
+}
+
+.k8-page .k8-receipt-command-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.k8-page .k8-code {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+    color: var(--mo-color-text);
+    font: 12px/1.65 var(--mo-font-family-mono);
+    overflow-x: auto;
+    white-space: pre;
+}

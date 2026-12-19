@@ -64,11 +64,12 @@
 .user-message .message-footer { justify-content: flex-end; }
 .message-footer time { font-family: var(--mo-font-family-mono, monospace); }
 .message-actions { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; }
-.message-actions ::deep .mo-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mo-color-text-muted); }
+.message-actions > .mo-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mo-color-text-muted); }
 .message-actions ::deep svg { width: 14px; height: 14px; }
 .edit-area { width: min(100%, 760px); }
-.edit-area .mo-input { margin: 0; border-radius: 8px; }
-.edit-area textarea.mo-input {
+.edit-area > textarea.mo-input {
+    margin: 0;
+    border-radius: 8px;
     padding: 9px 12px;
     font-family: inherit;
     font-size: 13.5px;

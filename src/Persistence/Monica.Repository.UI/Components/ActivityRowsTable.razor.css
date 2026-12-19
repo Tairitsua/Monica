@@ -56,3 +56,9 @@
     .rp-query-age > span { grid-column: 2; }
     .rp-sort-controls { margin-inline-start: 0; }
 }
+
+.rp-page .rp-groups { display: grid; gap: 12px; }
+.rp-page .rp-group-head { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; font-size: 13px; }
+@container repository-workbench (max-width: 520px) {
+    .rp-page .rp-sort-controls { margin-inline-start: 0; }
+}

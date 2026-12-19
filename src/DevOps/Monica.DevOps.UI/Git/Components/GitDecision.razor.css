@@ -1,0 +1,38 @@
+.git-workspace .git-decision {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: end;
+    gap: 18px 48px;
+    padding: 26px 28px 20px;
+}
+.git-workspace .git-decision-value { min-width: 0; }
+.git-workspace .git-decision-label { margin: 0 0 9px; color: var(--mo-color-text-muted); font-size: 13px; font-weight: 500; }
+.git-workspace .git-finding {
+    justify-self: end;
+    max-width: 68ch;
+    margin: 0 0 4px;
+    color: var(--mo-color-text-muted);
+    font-size: .875rem;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+.git-workspace .git-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 14px;
+    color: var(--mo-color-text-muted);
+    font-size: 12.5px;
+}
+.git-workspace .git-reasons > span { display: inline-flex; align-items: center; gap: 7px; }
+.git-workspace .git-reasons b {
+    color: var(--mo-color-text);
+    font-family: var(--mo-font-family-mono);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+@container page (max-width: 880px) {
+    .git-workspace .git-decision { grid-template-columns: 1fr; align-items: start; gap: 12px; }
+    .git-workspace .git-finding { justify-self: start; max-width: 74ch; }
+}

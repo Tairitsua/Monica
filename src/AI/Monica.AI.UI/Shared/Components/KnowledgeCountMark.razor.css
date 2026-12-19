@@ -1,0 +1,4 @@
+.kr-page .kr-reason { display: inline-flex; align-items: center; gap: 6px; color: var(--mo-color-text-muted); font-size: 12.5px; white-space: nowrap; }
+.kr-page .kr-reason b { color: var(--mo-color-text); font-weight: 550; }
+.kr-page .kr-reason.is-zero, .kr-page .kr-reason.is-zero b { color: var(--mo-color-text-muted); }
+.kr-page .kr-reason.is-zero ::deep .mo-vl-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }

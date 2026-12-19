@@ -1,0 +1,1 @@
+.eb-overlay .eb-kv-row { display: grid; grid-template-columns: minmax(92px, .35fr) minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-block-end: 1px dashed var(--mo-color-divider); font-size: 12.5px; }

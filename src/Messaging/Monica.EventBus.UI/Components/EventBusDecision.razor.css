@@ -1,0 +1,19 @@
+:is(.eb-page, .eb-overlay) .display-label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--mo-color-text-muted); font-size: 12.5px; font-weight: 500; }
+:is(.eb-page, .eb-overlay) .lede { max-width: 60ch; color: var(--mo-color-text-muted); font-size: 14px; line-height: 1.8; }
+:is(.eb-page, .eb-overlay) .eb-decision {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: end;
+    gap: 16px 36px;
+    padding: 20px 24px 16px;
+}
+:is(.eb-page, .eb-overlay) .eb-decision-val { min-width: 0; }
+:is(.eb-page, .eb-overlay) .eb-decision .lede { justify-self: end; max-width: 66ch; margin-bottom: 4px; }
+:is(.eb-page, .eb-overlay) .eb-reasons { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--mo-color-text-muted); font-size: 12.5px; }
+@container page (max-width: 760px) {
+    :is(.eb-page, .eb-overlay) .eb-decision { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px 18px; }
+    :is(.eb-page, .eb-overlay) .eb-decision .lede { justify-self: start; }
+}
+@container page (max-width: 680px) {
+    :is(.eb-page, .eb-overlay) .eb-decision { padding: 18px 16px 16px; }
+}

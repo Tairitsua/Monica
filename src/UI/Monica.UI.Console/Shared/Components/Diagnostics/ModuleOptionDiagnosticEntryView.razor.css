@@ -27,12 +27,12 @@ details.option-entry { display: block; padding: 0; }
 .option-entry__summary { display: flex; flex: 1 1 45%; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .option-entry__summary code { max-width: 100%; overflow-wrap: anywhere; color: var(--mo-color-text); font-family: var(--mo-font-family-mono); font-size: 12px; line-height: 1.8; text-align: end; white-space: normal; }
 .option-entry__summary .option-entry__value--revealed { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); font-weight: 600; }
-.option-entry__summary ::deep .mo-chip { white-space: normal; height: auto; min-height: 24px; margin: 0; border-radius: 4px; font-size: 12px; }
-.option-entry__summary ::deep .mo-chip[data-tone="secondary"] { color: color-mix(in srgb, var(--mo-color-secondary) 60%, var(--mo-color-text)); }
-.option-entry__summary ::deep .mo-chip[data-tone="info"] { color: color-mix(in srgb, var(--mo-color-info) 70%, var(--mo-color-text)); }
-.option-entry__summary ::deep .mo-chip[data-tone="primary"] { color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text)); }
-.option-entry__summary ::deep .mo-chip[data-tone="warning"] { color: color-mix(in srgb, var(--mo-color-warning) 70%, var(--mo-color-text)); }
-.option-entry__summary ::deep .mo-chip[data-tone="error"] { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); }
+.option-entry__summary > .mo-chip { white-space: normal; height: auto; min-height: 24px; margin: 0; border-radius: 4px; font-size: 12px; }
+.option-entry__summary > .mo-chip[data-tone="secondary"] { color: color-mix(in srgb, var(--mo-color-secondary) 60%, var(--mo-color-text)); }
+.option-entry__summary > .mo-chip[data-tone="info"] { color: color-mix(in srgb, var(--mo-color-info) 70%, var(--mo-color-text)); }
+.option-entry__summary > .mo-chip[data-tone="primary"] { color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text)); }
+.option-entry__summary > .mo-chip[data-tone="warning"] { color: color-mix(in srgb, var(--mo-color-warning) 70%, var(--mo-color-text)); }
+.option-entry__summary > .mo-chip[data-tone="error"] { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); }
 .option-entry__chevron { flex: 0 0 auto; color: var(--module-workbench-muted-text, var(--mo-color-text)); }
 details[open] > summary .option-entry__chevron { transform: rotate(180deg); }
 .option-entry__children { display: grid; min-width: 0; margin: 0 0 8px 10px; padding-inline-start: 14px; border-inline-start: 1px solid var(--mo-color-border); }

@@ -76,10 +76,10 @@
     background: color-mix(in srgb, var(--mo-color-error) 11%, var(--mo-color-surface));
     color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text));
 }
-.runtime-test ::deep .is-starting { background: color-mix(in srgb, var(--mo-color-info) 12%, var(--mo-color-surface)); }
-.runtime-test ::deep .is-starting:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-info) 19%, var(--mo-color-surface)); }
-.runtime-test ::deep .is-stopping { background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface)); }
-.runtime-test ::deep .is-stopping:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-warning) 19%, var(--mo-color-surface)); }
+.runtime-test-listener-actions > .is-starting { background: color-mix(in srgb, var(--mo-color-info) 12%, var(--mo-color-surface)); }
+.runtime-test-listener-actions > .is-starting:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-info) 19%, var(--mo-color-surface)); }
+.runtime-test-listener-actions > .is-stopping { background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface)); }
+.runtime-test-listener-actions > .is-stopping:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-warning) 19%, var(--mo-color-surface)); }
 .runtime-test-empty {
     display: grid;
     place-content: center;

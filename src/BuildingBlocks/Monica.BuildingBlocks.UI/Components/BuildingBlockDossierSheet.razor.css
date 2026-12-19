@@ -224,3 +224,5 @@
     .bb-sheet-relation { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 16px; gap: 8px; }
     .bb-sheet-relation ::deep .bb-kind-badge { max-width: min(130px, 32vw); }
 }
+
+.bb-frame .bb-sheet-hint { color: var(--mo-color-text-muted); font-size: 12px; }

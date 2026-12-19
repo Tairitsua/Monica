@@ -1,0 +1,43 @@
+.k8-page .k8-display-label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--mo-color-text-muted); font-size: 13px; }
+.k8-page .k8-lede { max-width: 66ch; color: var(--mo-color-text-muted); font-size: 14px; line-height: 1.8; }
+
+.k8-page .k8-decision {
+    --mo-vl-display-size: clamp(48px, 6vw, 72px);
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.12fr);
+    align-items: center;
+    gap: 18px 40px;
+    padding: 22px 26px 20px;
+}
+
+.k8-page .k8-decision.is-wash-primary {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)), var(--mo-color-surface));
+}
+
+.k8-page .k8-decision.is-wash-warning {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-warning) 6%, var(--mo-color-surface)), var(--mo-color-surface));
+}
+
+.k8-page .k8-decision.is-wash-error {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-error) 6%, var(--mo-color-surface)), var(--mo-color-surface));
+}
+
+.k8-page .k8-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 14px;
+    color: var(--mo-color-text-muted);
+    font-size: 12.5px;
+}
+
+@container k8-page (max-width: 980px) {
+    .k8-page .k8-decision {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+    }
+}
+
+@container k8-page (max-width: 540px) {
+    .k8-page .k8-lede { justify-self: start; }
+}

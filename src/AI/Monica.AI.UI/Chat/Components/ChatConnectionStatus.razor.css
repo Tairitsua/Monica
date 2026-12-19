@@ -2,7 +2,7 @@
     padding: 8px 16px;
 }
 
-.connection-status-wrapper ::deep .connection-status-alert {
+.connection-status-wrapper > .connection-status-alert {
     border-radius: 8px;
 }
 
@@ -13,6 +13,6 @@
     width: 100%;
 }
 
-.status-content ::deep .reconnect-button {
+.status-content > .reconnect-button {
     margin-left: auto;
 }

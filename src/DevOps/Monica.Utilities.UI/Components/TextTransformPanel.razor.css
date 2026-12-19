@@ -128,7 +128,7 @@
 }
 @container utilities (max-width: 560px) {
     .ut-tx-ops { width: 100%; }
-    .ut-tx-ops ::deep .mo-vl-button, .ut-tx-decode { flex: 1 1 auto; }
+    .ut-tx-ops > .mo-vl-button, .ut-tx-decode { flex: 1 1 auto; }
     .ut-pane-head, .ut-pane-body, .ut-pane-foot { padding-inline: 12px; }
     .ut-pane-foot-meta { white-space: normal; overflow-wrap: anywhere; }
     .ut-pane-head.is-output .ut-pane-actions { margin-inline-start: 0; width: 100%; }

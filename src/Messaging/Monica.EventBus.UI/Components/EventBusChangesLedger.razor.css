@@ -1,0 +1,16 @@
+:is(.eb-page, .eb-overlay) .eb-ch-notices { display: flex; flex-direction: column; gap: 10px; padding: 0 26px 18px; }
+
+@container page (max-width: 900px) {
+    :is(.eb-page, .eb-overlay) .eb-ch-notices { padding-inline: 18px; }
+}
+@container page (max-width: 680px) {
+    .eb-page .eb-ch-table thead { display: none; }
+    .eb-page .eb-ch-table,
+    .eb-page .eb-ch-table tbody,
+    .eb-page .eb-ch-table tr,
+    .eb-page .eb-ch-table td { display: block; width: 100%; }
+    .eb-page .eb-ch-table tr:not(.eb-empty-row) { padding: 12px 16px; border-bottom: 1px solid var(--mo-color-divider); }
+    .eb-page .eb-ch-table tr:last-child { border-bottom: 0; }
+    .eb-page .eb-ch-table td .eb-cell-stack { align-items: flex-end; text-align: right; }
+    .eb-page .eb-ch-table td .eb-link-btn { text-align: right; }
+}

@@ -61,3 +61,6 @@
 .ss-raw-pre { flex: 1; min-height: 0; overflow: auto; background: var(--mo-color-surface-muted); }
 .ss-raw-pre.is-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ss-field-scalar { color: color-mix(in srgb, var(--mo-vl-role) 70%, var(--mo-color-text)); }
+
+.ss-page .ss-fields-table th:first-child,
+.ss-page .ss-fields-table th:last-child { border-radius: 0; }

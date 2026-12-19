@@ -41,4 +41,4 @@
     width: 100%;
 }
 
-.history-confirmation-actions ::deep .mo-button { text-transform: none; }
+.history-confirmation-actions > .mo-button { text-transform: none; }

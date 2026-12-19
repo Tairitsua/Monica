@@ -20,31 +20,7 @@
     box-shadow: var(--mo-shadow-rest);
     overflow: hidden;
 }
-.kr-page ::deep .kr-decision {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    align-items: end;
-    gap: 18px 44px;
-    padding: 24px 28px 20px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-accent) 3.5%, var(--mo-color-surface)), var(--mo-color-surface));
-    --mo-vl-display-size: clamp(48px, 6vw, 72px);
-}
-.kr-page ::deep .kr-display-label { margin: 0 0 12px; color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; }
-.kr-page ::deep .kr-finding {
-    justify-self: end;
-    max-width: 68ch;
-    margin: 0 0 4px;
-    color: var(--mo-color-text-muted);
-    font-size: 14px;
-    line-height: 1.8;
-    overflow-wrap: anywhere;
-}
 .kr-page ::deep .kr-finding > p { margin: 0; }
-.kr-page ::deep .kr-reasons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; }
-.kr-page ::deep .kr-reason { display: inline-flex; align-items: center; gap: 6px; color: var(--mo-color-text-muted); font-size: 12.5px; white-space: nowrap; }
-.kr-page ::deep .kr-reason b { color: var(--mo-color-text); font-weight: 550; }
-.kr-page ::deep .kr-reason.is-zero, .kr-page ::deep .kr-reason.is-zero b { color: var(--mo-color-text-muted); }
-.kr-page ::deep .kr-reason.is-zero .mo-vl-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }
 .kr-page ::deep .kr-hatch {
     --mo-vl-role: var(--mo-color-text-muted);
     background: var(--mo-pattern-unobserved, repeating-linear-gradient(135deg, var(--mo-color-input-border) 0 1px, transparent 1px 3px));
@@ -60,7 +36,7 @@
 .kr-page ::deep :is(.kr-section-head, .kr-two-copy) p { margin: 3px 0 0; max-width: 72ch; color: var(--mo-color-text-muted); font-size: 12.5px; }
 .kr-page ::deep .kr-mono { font-family: var(--mo-font-family-mono); font-size: 12px; overflow-wrap: anywhere; }
 .kr-page ::deep .kr-muted { color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
-.kr-page ::deep .kr-error-detail { display: block; margin-block-start: 4px; overflow-wrap: anywhere; }
+.kr-page .kr-error-detail { display: block; margin-block-start: 4px; overflow-wrap: anywhere; }
 .kr-page ::deep .kr-inline { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 6px 9px; }
 .kr-page ::deep .kr-inline > :is(.mo-field, .mo-input) { flex: 1 1 160px; min-width: min(140px, 100%); }
 .kr-page ::deep .kr-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
@@ -75,12 +51,6 @@
 }
 .kr-page ::deep .kr-field:focus-within { outline: 2px solid var(--mo-color-accent); outline-offset: -1px; }
 .kr-page ::deep .kr-field.kr-search { flex: 0 1 260px; width: min(100%,260px); }
-.kr-page ::deep .kr-track {
-    display: flex; align-items: stretch; min-width: 0; width: 100%; height: 9px; overflow: hidden;
-    border-radius: 3px; background: var(--mo-color-surface-muted);
-}
-.kr-page ::deep .kr-track-population { display: flex; gap: 2px; min-width: 4px; height: 100%; overflow: hidden; border-radius: 3px; }
-.kr-page ::deep .kr-track-population i { min-width: 3px; background: var(--mo-vl-role); }
 .kr-page ::deep .kr-two-column { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-top: 1px solid var(--mo-color-divider); }
 .kr-page ::deep .kr-two-pane { display: grid; align-content: start; gap: 12px; padding: 18px 28px 22px; min-width: 0; }
 .kr-page ::deep .kr-two-pane + .kr-two-pane { border-inline-start: 1px solid var(--mo-color-divider); }
@@ -93,7 +63,6 @@
 .kr-page ::deep .kr-table :is(th,td) { padding: 9px 10px; text-align: start; vertical-align: middle; border-bottom: 1px solid var(--mo-color-divider); overflow-wrap: anywhere; }
 .kr-page ::deep .kr-table th { color: var(--mo-color-text-muted); background: var(--mo-color-background); font-size: 11.5px; font-weight: 550; }
 .kr-page ::deep .kr-main-cell { max-width: 260px; }
-.kr-page ::deep .kr-select-cell { width: 42px; text-align: center; }
 .kr-page ::deep .kr-table td:last-child, .kr-page ::deep .kr-table th:last-child { padding-inline-end: 16px; }
 .kr-page ::deep .kr-table tr:last-child td { border-bottom: 0; }
 .kr-page ::deep .kr-table tbody tr:hover { background: color-mix(in srgb, var(--mo-color-text) 2.5%, var(--mo-color-surface)); }
@@ -103,7 +72,6 @@
 .kr-page ::deep .kr-record b { font-weight: 600; }
 .kr-page ::deep .kr-record-link { border: 0; padding: 0; background: transparent; color: var(--mo-color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .kr-page ::deep .kr-record-link:is(:hover,:focus-visible) { color: var(--mo-color-accent); text-decoration: underline; text-underline-offset: 2px; }
-.kr-page ::deep .kr-record-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 240px; color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.45; }
 .kr-page ::deep :is(.kr-visible-count,.kr-data-tag,.kr-outline-tag) { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; border-radius: 999px; }
 .kr-page ::deep .kr-visible-count { padding: 2px 8px; background: var(--mo-color-surface-muted); font: 500 11px/1.35 var(--mo-font-family-mono); color: var(--mo-color-text-muted); }
 .kr-page ::deep .kr-data-tag { padding: 4px 9px; background: color-mix(in srgb,var(--mo-vl-role) 11%,var(--mo-color-surface)); color: color-mix(in srgb,var(--mo-vl-role) 55%,var(--mo-color-text)); font-size: var(--kr-tag-font-size,12px); font-weight: 500; line-height: 1.35; }
@@ -122,16 +90,9 @@
 .kr-page ::deep .kr-toolbar > .kr-button-row { gap: 6px 8px; min-width: 0; }
 .kr-page ::deep input[type="checkbox"] { accent-color: var(--mo-color-accent); width: 15px; height: 15px; flex: none; }
 .kr-page ::deep code { overflow-wrap: anywhere; }
-.kr-page ::deep .kr-batch-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 9px 20px;
-    border-block: 1px solid var(--mo-color-divider);
-    background: color-mix(in srgb,var(--mo-color-text) 2%,var(--mo-color-surface));
-}
-.kr-page ::deep .kr-concurrency { display: flex; align-items: center; gap: 6px; color: var(--mo-color-text-muted); }
 .kr-page ::deep .kr-concurrency input { width: 56px; height: 28px; padding: 3px 7px; font: 500 12.5px var(--mo-font-family-mono); text-align: end; border: 1px solid var(--mo-color-input-border); border-radius: 5px; background: var(--mo-color-surface); color: var(--mo-color-text); }
 
 @container knowledge (max-width: 940px) {
-    .kr-page ::deep .kr-decision { grid-template-columns: 1fr; gap: 12px; }
-    .kr-page ::deep .kr-finding { justify-self: start; }
     .kr-page ::deep :is(.kr-decision, .kr-band, .kr-two-pane) { padding-inline: 20px; }
 }
 @container knowledge (max-width: 940px) {
@@ -149,7 +110,6 @@
     .kr-page ::deep .kr-table tbody td:is([data-label],:first-child,:last-child) { padding: 0; border: 0; text-align: start; }
     .kr-page ::deep .kr-table tbody td[data-label]:not([data-label=""]) { display: grid; grid-template-columns: minmax(76px,.55fr) minmax(0,1fr); gap: 10px; align-items: center; }
     .kr-page ::deep .kr-table tbody td.kr-main-cell { max-width: none; grid-template-columns: 1fr; gap: 4px; }
-    .kr-page ::deep .kr-table tbody td.kr-select-cell { width: auto; }
     .kr-page ::deep .kr-table .kr-row-actions { min-width: 0; }
     .kr-page ::deep .kr-table tbody td[data-label]:not([data-label=""])::before { content: attr(data-label); color: var(--mo-color-text-muted); font-size: 11px; }
 }
@@ -159,11 +119,6 @@
     .kr-page ::deep .mo-vl-masthead--sealed .mo-vl-title { font-size: 24px; }
 }
 .kr-page ::deep .kr-header-nav { margin-top: -7px; }
-.kr-page ::deep .kr-header-count {
-    width: auto; min-width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0 4px; border: 0;
-    border-radius: 999px; background: color-mix(in srgb,var(--mo-vl-role) 14%,var(--mo-color-surface));
-    color: color-mix(in srgb,var(--mo-vl-role) 80%,var(--mo-color-text)); font: 550 11px/1 var(--mo-font-family-mono);
-}
 .kr-page ::deep .mo-button { min-height: 28px; font-size: 12.5px; line-height: 1.35; }
 
 .kr-page ::deep .mo-button > .mo-icon { width: 14px; height: 14px; flex: none; }

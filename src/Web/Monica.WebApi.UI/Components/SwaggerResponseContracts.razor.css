@@ -1,0 +1,27 @@
+.sw-root .sw-param-group-label--top { border-top: 1px solid var(--mo-color-divider-light); }
+.sw-root .sw-media-select--inline { width: 158px; min-width: 132px; max-width: 170px; flex: 0 0 auto; }
+
+/* ---------- Prototype-Matched Response Contracts ---------- */
+.sw-root .sw-response-head { align-items: center; gap: 8px 12px; }
+.sw-root .sw-response-statuses {
+    padding: 8px 16px; border-bottom: 1px solid var(--mo-color-divider-light);
+    background: var(--mo-color-surface);
+}
+.sw-root .sw-status-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sw-root .sw-status-tab {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+    border: 1px solid var(--mo-color-divider); border-radius: 6px;
+    background: var(--mo-color-surface); color: var(--mo-color-text-muted);
+    font: 500 11.5px/1 var(--mo-font-family-mono, monospace);
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.sw-root .sw-status-tab:hover { border-color: color-mix(in srgb, var(--method-role) 42%, var(--mo-color-divider)); color: var(--mo-color-text); }
+.sw-root .sw-status-tab__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--method-role); flex-shrink: 0; }
+.sw-root .sw-status-tab.is-active {
+    background: color-mix(in srgb, var(--method-role) 11%, var(--mo-color-surface));
+    border-color: color-mix(in srgb, var(--method-role) 65%, var(--mo-color-divider));
+    color: color-mix(in srgb, var(--method-role) 82%, var(--mo-color-text));
+    font-weight: 600;
+}
+.sw-root .sw-response-meta__tags { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; max-width: 100%; }
+.sw-root .sw-response-headers { padding: 4px 16px 12px; }

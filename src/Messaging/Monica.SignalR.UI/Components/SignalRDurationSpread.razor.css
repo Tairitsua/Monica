@@ -1,0 +1,108 @@
+.signalr-family .sr-sw-ring {
+    display: inline-block;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 2.5px var(--mo-vl-role);
+}
+.signalr-family .sr-spread-axis,
+.signalr-family .sr-lane-btn {
+    display: grid;
+    grid-template-columns: minmax(185px, 264px) minmax(0, 1fr) 112px;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+.signalr-family .sr-spread-axis {
+    padding: 4px 10px 6px;
+    border-bottom: 1px solid var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
+    font-size: 11.5px;
+}
+.signalr-family .sr-spread-axis-meta { text-align: right; }
+.signalr-family .sr-spread-ticks { position: relative; height: 18px; min-width: 0; }
+.signalr-family .sr-spread-ticks span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 11px;
+    white-space: nowrap;
+}
+.signalr-family .sr-spread-ticks span:first-child { transform: translateX(0); }
+.signalr-family .sr-spread-ticks span:last-child { transform: translateX(-100%); }
+.signalr-family .sr-lane { border-bottom: 1px solid color-mix(in srgb, var(--mo-color-divider) 72%, transparent); }
+.signalr-family .sr-lane:last-of-type { border-bottom: 0; }
+.signalr-family .sr-lane-btn:hover,
+.signalr-family .sr-lane-btn.is-focused { background: color-mix(in srgb, var(--mo-color-text) 3.5%, var(--mo-color-surface)); }
+.signalr-family .sr-lane-name { display: flex; flex-direction: column; min-width: 0; }
+.signalr-family .sr-lane-name strong { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signalr-family .sr-lane-name small { font-size: 11.5px; color: var(--mo-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signalr-family .sr-lane-track {
+    position: relative;
+    height: 24px;
+    min-width: 0;
+}
+.signalr-family .sr-threshold {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 0;
+    border-left: 1.5px dashed color-mix(in srgb, var(--mo-color-warning) 75%, transparent);
+}
+.signalr-family .sr-range-bar {
+    position: absolute;
+    top: 50%;
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--mo-vl-role) 42%, var(--mo-color-surface));
+    transform: translateY(-50%);
+}
+.signalr-family .sr-dot-avg {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 2.5px var(--mo-vl-role);
+    transform: translate(-50%, -50%);
+}
+.signalr-family .sr-cap-max {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--mo-vl-role);
+    transform: translate(-50%, -50%);
+}
+.signalr-family .sr-diamond-last {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 1.5px;
+    background: var(--mo-color-accent);
+    box-shadow: 0 0 0 1.5px var(--mo-color-surface);
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.signalr-family .sr-unobs-bar {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 44%;
+    height: 10px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-info) 45%, transparent);
+    transform: translateY(-50%);
+}
+.signalr-family .sr-lane-meta { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; }
+.signalr-family .sr-lane-meta b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.signalr-family .sr-lane-meta small { font-size: 11px; color: var(--mo-color-text-muted); white-space: nowrap; }
+@container page (max-width: 720px) {
+    .signalr-family .sr-spread-axis { display: none; }
+    .signalr-family .sr-lane-btn { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .signalr-family .sr-lane-track { grid-column: 1 / -1; order: 3; } }
+.signalr-family .sr-hatch { background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--mo-color-text-muted) 46%, transparent) 0 1.5px, transparent 1.5px 5px), color-mix(in srgb, var(--mo-color-text-muted) 8%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mo-color-text-muted) 36%,transparent); }

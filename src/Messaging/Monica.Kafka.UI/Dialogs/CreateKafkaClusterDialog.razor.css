@@ -2,7 +2,7 @@
     min-width: 0;
 }
 
-.cluster-editor-section ::deep .cluster-section-surface {
+.cluster-editor-section > .cluster-section-surface {
     width: 100%;
     min-width: 0;
     padding: 14px 16px;
@@ -40,7 +40,7 @@
 .cluster-wide { grid-column: 1 / -1; }
 
 @media (max-width: 599.98px) {
-    .cluster-editor-section ::deep .cluster-section-surface {
+    .cluster-editor-section > .cluster-section-surface {
         padding: 1rem;
     }
     .cluster-section-header {

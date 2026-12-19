@@ -10,8 +10,6 @@
 .rh-inspect { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:6px; color:var(--mo-color-text-muted); }
 .rh-inspect:hover,.rh-inspect:focus-visible { background:var(--mo-color-hover); color:var(--mo-color-accent); }
 .rh-inspect:active { background:var(--mo-color-hover); }
-.rh-registry ::deep .is-faulted { background:color-mix(in srgb,var(--mo-color-error) 3%,var(--mo-color-surface)); }
-.rh-registry ::deep .is-selected { background:color-mix(in srgb,var(--mo-color-accent) 7%,var(--mo-color-surface)); }
 .rh-row-title { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .rh-row-title .mo-vl-capsule,.rh-code { font:500 11px var(--mo-font-family-mono); }
 .rh-code { padding-inline-start:5px; border-inline-start:1px solid currentColor; }

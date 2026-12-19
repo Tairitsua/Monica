@@ -1,0 +1,14 @@
+.git-workspace .git-observation {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    margin-inline-end: 4px;
+    color: var(--mo-color-text-muted);
+    font-size: 12px;
+    line-height: 1.25;
+}
+.git-workspace .git-observation time,
+.git-workspace .git-observation b { color: var(--mo-color-text); font-size: 13px; font-weight: 600; }
+@container page (max-width: 720px) {
+    .git-workspace .git-observation { justify-items: start; }
+}

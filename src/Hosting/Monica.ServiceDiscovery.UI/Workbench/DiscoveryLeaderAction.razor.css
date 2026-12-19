@@ -1,0 +1,5 @@
+.sv-inspector-scope .sv-sheet-danger { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 10px; background: color-mix(in srgb, var(--mo-color-error) 5%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-error) 22%, transparent); }
+.sv-inspector-scope .sv-sheet-danger-copy h4 { font-size: 13.5px; font-weight: 600; color: var(--mo-color-text); }
+.sv-inspector-scope .sv-sheet-danger-copy p { margin-top: 4px; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.55; }
+.sv-inspector-scope .sv-sheet-danger-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sv-inspector-scope .sv-sheet-hint { color: var(--mo-color-text-muted); font-size: 12px; }

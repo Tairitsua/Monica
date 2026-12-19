@@ -11,8 +11,8 @@
 .runtime-workers__hint ::deep .mo-icon { flex: none; width: 25px; height: 25px; color: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text)) !important; }
 .runtime-workers__failure { --registry-alert-tone: var(--mo-color-error); min-width: 0; padding: 0 20px 20px; }
 .runtime-workers__failure[data-retained="true"] { --registry-alert-tone: var(--mo-color-warning); }
-.runtime-workers__failure ::deep .mo-alert { border-color: color-mix(in srgb, var(--registry-alert-tone) 45%, var(--mo-color-text)); color: color-mix(in srgb, var(--registry-alert-tone) 25%, var(--mo-color-text)) !important; background: color-mix(in srgb, var(--registry-alert-tone) 5%, var(--mo-color-surface)); }
-.runtime-workers__failure ::deep .mo-alert .mo-icon { color: color-mix(in srgb, var(--registry-alert-tone) 45%, var(--mo-color-text)) !important; }
+.runtime-workers__failure > .mo-alert { border-color: color-mix(in srgb, var(--registry-alert-tone) 45%, var(--mo-color-text)); color: color-mix(in srgb, var(--registry-alert-tone) 25%, var(--mo-color-text)); background: color-mix(in srgb, var(--registry-alert-tone) 5%, var(--mo-color-surface)); }
+.runtime-workers__failure > .mo-alert ::deep > .mo-icon { color: color-mix(in srgb, var(--registry-alert-tone) 45%, var(--mo-color-text)) !important; }
 .runtime-workers__failure p {
     color: inherit;
     white-space: pre-wrap;

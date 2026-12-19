@@ -1,0 +1,13 @@
+.rp-page .rp-facts {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0;
+    border-block-start: 1px solid var(--mo-color-divider); background: var(--mo-color-divider);
+}
+.rp-page .rp-facts > div { min-width: 0; padding: 13px 22px 15px; background: var(--mo-color-surface); }
+.rp-page .rp-facts dt { display: flex; align-items: center; gap: 7px; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.35; }
+.rp-page .rp-facts dd { margin: 4px 0 0; font-size: 25px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rp-page .rp-facts .rp-fact-sub { margin: 5px 0 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.4; }
+.rp-page .rp-mig-detail .rp-facts { border: 1px solid var(--mo-color-divider); border-radius: 8px; overflow: hidden; }
+@container repository-workbench (max-width: 520px) {
+    .rp-page .rp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-page .rp-facts > div { padding: 10px 14px; }
+}
