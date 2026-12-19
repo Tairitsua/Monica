@@ -8,6 +8,8 @@ Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless memb
 
 ## Workspaces and routes
 
+Build host shortcuts from `Monica.ServiceDiscovery.UI.Pages`. For the full registry use `ServiceDiscoveryPage.SERVICE_DISCOVERY_DEBUG_URL`. For an endpoint-only registration use `ServiceDiscoveryEndpointsPage.PAGE_URL` so the shortcut targets a registered page.
+
 | Route | Purpose |
 | --- | --- |
 | `/service-discovery-manage` | Registry roster, heartbeat horizon, and `?view=atlas` Deployment & roles view. |

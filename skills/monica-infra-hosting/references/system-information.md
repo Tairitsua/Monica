@@ -4,6 +4,8 @@ Grant `SystemInfo.View` for the workbench and ordinary system summary. The scope
 
 Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` in Console. `monica.AddUIShell()` is optional. Secure this workbench at the host boundary (`$monica-infra-ui`, `references/shell-and-access.md`).
 
+To make the workbench the landing page, import `Monica.Core.UI.Pages` and call `monica.AddUIHost().AddRouteRedirect("/", SystemInfoPage.PAGE_URL)`. The redirect works independently of Shell. Reserve `/` for this redirect only if the host has no home page there.
+
 ## Configure links and optional self-restart
 
 - For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. Each shortcut selects a Console navigation item by its concrete route, so use the intended item's route when a page has multiple aliases. The page shows authorized items in the configured order and reuses their localized labels and icons. It checks access on load and refresh.

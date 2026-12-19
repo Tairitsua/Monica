@@ -2,6 +2,8 @@
 
 Register the [application's context and provider](repositories.md) through `AddRepositoryDbContext<TContext>()`. In the same web host reference `Monica.Repository.UI` and call `monica.AddRepositoryUI()` inside `AddMonica`. Only Repository registrations appear here. The module requires Repository, module-local localization and Console. Use `AddUIShell()` for the default Shell.
 
+Use `Monica.Repository.UI.Pages` for host links. `RepositoryDashboardPage.PAGE_URL` opens the overview. `RepositoryActivityPage.PAGE_URL` and `RepositoryMigrationsPage.PAGE_URL` lead directly to the corresponding evidence for authorized operators.
+
 Grant `Repository.View` for connection, activity and migration evidence. Treat revealed connection strings and captured SQL as sensitive. The scoped `RepositoryDiagnosticsFacade` requires `Repository.Migrate` to apply migrations. Configure host access with `$monica-infra-ui` → `references/shell-and-access.md`.
 
 ## Inspect an explicitly selected entity design model
