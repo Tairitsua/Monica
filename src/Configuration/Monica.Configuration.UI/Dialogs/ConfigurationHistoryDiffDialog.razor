@@ -40,7 +40,7 @@
                 @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
                 @if (_focused is { } focused)
                 {
-                    <ConfigurationHistoryDiffPreview Rows="@(new[] { focused })" Definitions="_schemas" />
+                    <ConfigurationHistoryDiffPreview @key="focused.HistoryId" Rows="@(new[] { focused })" Definitions="_schemas" />
                 }
                 else if (!_loading)
                 {

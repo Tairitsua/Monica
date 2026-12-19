@@ -19,7 +19,8 @@
     }
     else
     {
-        <DiffViewer OriginText="@_comparison.Original" NewText="@_comparison.Updated"
+        @* Retire the reader, including accepted cleartext, before comparing a different projection. *@
+        <DiffViewer @key="_comparison" OriginText="@_comparison.Original" NewText="@_comparison.Updated"
                     Options="@EffectiveOptions" ViewMode="@ViewMode" Embedded="true" Flush="@Flush" MaxBodyHeight="@MaxBodyHeight"
                     OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel" PathTargets="@(ShowPaths ? _targets : [])" SelectedPath="@_selectedPath" />
     }
