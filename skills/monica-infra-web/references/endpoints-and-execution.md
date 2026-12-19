@@ -31,6 +31,8 @@ The generator derives a public binding from implementation parameters. A typed h
 
 `UpdateAsync(Guid id, RenameOrder input, CancellationToken ct)` on `PUT orders/{id:guid}` reads only `input` from JSON. Omit empty DTOs. Trailing cancellation receives `RequestAborted`.
 
+For `orders/{id}`, use a key that round-trips as one URL segment. A business number such as `AC/42` can be accepted in JSON yet fail a later lookup even when the slash is escaped. Keep arbitrary business numbers in the body or query and use a stable route key. If clients supply that key, validate it before reserving stock or writing data.
+
 Simple types include strings, primitive numbers, booleans, characters, enums, `Guid`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` and nullable equivalents. Converters only parse values. Query and form fields accept wire or CLR names. Repeat keys for simple collections.
 
 Constraint misses return 404. Invalid bound values produce a 400 envelope before pipeline authorization and validation. For cookie-authenticated forms, require antiforgery metadata and configure antiforgery middleware.

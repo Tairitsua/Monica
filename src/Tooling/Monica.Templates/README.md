@@ -2,6 +2,8 @@
 
 Official `dotnet new` templates for the shortest path from an empty directory to a running Monica application.
 
+Both templates restore packages on creation. For a local feed or another Monica build, pass `--framework-version <VERSION>` to `dotnet new` to select that version before restore.
+
 ## Create an order API
 
 ```bash
@@ -26,8 +28,6 @@ Open the URL printed by ASP.NET Core and visit the built-in endpoints.
 - `/` for the starter discovery document
 - `/health` for readiness and `/alive` for process liveness
 - `/metrics` for the Prometheus scrape endpoint
-
-Use `--framework-version <VERSION>` when the application must target a Monica version other than the template default.
 
 ## Maintain the embedded version
 

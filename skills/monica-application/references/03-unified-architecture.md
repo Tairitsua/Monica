@@ -4,7 +4,7 @@ Use one development model for combined and split deployments. The [everyday boun
 
 ## Start with one HTTP role
 
-With .NET 10 and the matching `Monica.Templates` package installed, run `dotnet new monica-orders --name Acme.Orders`, then `dotnet run --project Acme.Orders/Acme.Orders.Api`. Follow its README to create an order and query it by ID.
+With .NET 10 and the matching `Monica.Templates` package installed, run `dotnet new monica-orders --name Acme.Orders`, then `dotnet run --project Acme.Orders/Acme.Orders.Api`. If a local feed carries a different build, pass `--framework-version <exact-version>` to `dotnet new` before its first restore. Follow the generated README to create an order and query it by ID.
 
 | Project | First responsibility |
 | --- | --- |
