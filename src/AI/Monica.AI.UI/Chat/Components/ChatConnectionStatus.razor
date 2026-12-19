@@ -15,7 +15,7 @@
                 {
                     <MoIcon Icon="@MoIcons.CloudOff" Size="1.25rem" />
                 }
-                <p class="mo-text mo-body2">@GetStatusMessage()</p>
+                <p class="mo-text">@GetStatusMessage()</p>
                 @if (Status == ConnectionStatus.Disconnected && ShowReconnect)
                 {
                     <button type="button" class="mo-button reconnect-button" data-variant="text" data-size="small"

@@ -4,14 +4,14 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="message-wrapper error-message">
-    <div class="mo-stack mo-row mo-gap-2 message-content-stack">
+    <div class="message-content-stack">
         <div class="error-bubble" role="status">
             <div class="error-heading">
-                <p class="mo-text mo-subtitle2">@L["Chat:Error:Title"]</p>
+                <p class="mo-text mo-text--label">@L["Chat:Error:Title"]</p>
             </div>
-            <p class="mo-text mo-body2 error-text">@Message.Content</p>
+            <p class="mo-text error-text">@Message.Content</p>
             <div class="error-meta">
-                <span class="mo-text mo-caption error-time">
+                <span class="mo-text mo-text--caption error-time">
                     @UiTime.FormatTime(Message.CreatedAt)
                 </span>
                 <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small"

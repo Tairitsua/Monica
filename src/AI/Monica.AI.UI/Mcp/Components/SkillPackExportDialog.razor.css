@@ -2,7 +2,7 @@
 .export-dialog-heading { padding: 24px 64px 20px 24px; border-bottom: 1px solid var(--mo-color-border); }
 .export-dialog-heading ::deep .mo-dialog-heading { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
 .export-form { display: grid; gap: 18px; padding: 24px; width: 100%; }
-.export-form .mo-body2 { font-size: .8125rem; line-height: 1.5; }
+.export-form p.mo-text { font-size: .8125rem; line-height: 1.5; }
 .export-form .mo-field { min-width: 0; }
 .export-form .mo-input { font-size: .875rem; }
 .export-form .mo-field > small { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }

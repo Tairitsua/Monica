@@ -5,7 +5,9 @@
     padding: 0;
 }
 
-.message-wrapper ::deep .message-content-stack {
+.message-content-stack {
+    display: flex;
+    gap: .5rem;
     width: 100%;
     min-width: 0;
     align-items: flex-start;

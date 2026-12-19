@@ -9,7 +9,7 @@
             ? ConfigurationHistoryDiffSnapshotBuilder.Compare(row, schema, L, revealed)
             : ConfigurationHistoryDiffSnapshotBuilder.CompareRollback(row, RollbackPreview.CurrentValuesByHistoryId.GetValueOrDefault(row.HistoryId), schema, L, revealed);
         <div class="mo-card pa-2 mb-2" @key="row.HistoryId">
-            <div class="mo-stack mo-row mo-wrap mo-align-center">
+            <div class="mo-vl-actions">
                 <strong>@row.DefinitionKey</strong>
                 <code>@row.LogicalPath</code>
                 <ConfigurationBadge>@row.TargetSourceKey</ConfigurationBadge>

@@ -24,3 +24,5 @@
 .configuration-source-inline-controls { display: grid; justify-items: start; gap: 8px; min-width: 0; }
 .configuration-source-inline-controls ::deep .configuration-source-inline-edit { justify-self: stretch; }
 .configuration-source-inline-controls ::deep .mo-button[data-variant="outlined"] { min-height: 28px; border-color: var(--mo-color-input-border); }
+
+.cfg-source-details { display: flex; flex-direction: column; min-width: 0; gap: .25rem; }

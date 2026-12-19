@@ -11,7 +11,7 @@
     <div class="panel-header">
         <div class="panel-title-group">
             <MoIcon Icon="@MoIcons.Database" Size="1.25rem" Class="panel-title-icon" />
-            <p class="mo-text mo-subtitle1 panel-title">@L["RAG:KnowledgeBase:Title"]</p>
+            <p class="mo-text mo-text--label mo-text--lead panel-title">@L["RAG:KnowledgeBase:Title"]</p>
         </div>
     </div>
 
@@ -45,8 +45,8 @@
                 <span class="mo-chip loading-phase-chip" data-tone="primary" data-variant="outlined" data-size="small">
                     @Shared["Common:Initializing"]
                 </span>
-                <h6 class="mo-text mo-h6 loading-title">@L["KnowledgeBase:Navigation:Manage"]</h6>
-                <p class="mo-text mo-body2 loading-phase-text" data-tone="secondary">
+                <h6 class="mo-text loading-title">@L["KnowledgeBase:Navigation:Manage"]</h6>
+                <p class="mo-text loading-phase-text" data-tone="secondary">
                     @PageState.LoadingPhaseText
                 </p>
             </div>
@@ -68,7 +68,7 @@
                      @onclick="@(() => PageState.SelectKnowledgeBaseAsync(knowledgeBase))">
                     <div class="kb-card-content">
                         <div class="kb-card-heading">
-                            <p class="mo-text mo-body1 kb-name">@knowledgeBase.Name</p>
+                            <p class="mo-text mo-text--lead kb-name">@knowledgeBase.Name</p>
                             @if (KnowledgeBaseManagePageState.IsRagEnabled(knowledgeBase))
                             {
                                 <span class="mo-chip" data-tone="info" data-variant="outlined" data-size="small">
@@ -78,16 +78,16 @@
                         </div>
                         @if (!string.IsNullOrEmpty(knowledgeBase.Description))
                         {
-                            <span class="mo-text mo-caption kb-description" data-tone="secondary">
+                            <span class="mo-text mo-text--caption kb-description" data-tone="secondary">
                                 @knowledgeBase.Description
                             </span>
                         }
-                        <span class="mo-text mo-caption kb-stats">
+                        <span class="mo-text mo-text--caption kb-stats">
                             @PageState.GetKnowledgeBaseStatsDisplay(knowledgeBase)
                         </span>
                         @if (KnowledgeBaseManagePageState.IsRagEnabled(knowledgeBase))
                         {
-                            <span class="mo-text mo-caption kb-embedding-model">
+                            <span class="mo-text mo-text--caption kb-embedding-model">
                                 @PageState.GetKnowledgeBaseModelDisplay(knowledgeBase)
                             </span>
                         }
@@ -100,7 +100,7 @@
         {
             <div class="kb-empty-state">
                 <MoIcon Icon="@MoIcons.FolderOpen" Size="2.25rem" Style="color:var(--mo-color-secondary)" />
-                <p class="mo-text mo-body2" data-tone="secondary">
+                <p class="mo-text" data-tone="secondary">
                     @L["RAG:KnowledgeBase:EmptyHint"]
                 </p>
             </div>

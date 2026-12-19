@@ -24,7 +24,7 @@ For abbreviated values, supply a complete localized reading once in `<span class
 
 ## Filter and page results
 
-- `MoFilterChip` takes `Label`, `Selected` and optional `Count` (zero remains operable), `ShowDot` and `Pill`. Use `SelectedChanged` for local state. For URL state supply `data-mo-query-key` and `value`, optionally `data-mo-toggle`, and omit the callback.
+- `MoFilterChip` takes `Label`, `Selected` and optional `Count` (zero remains operable unless the caller passes `disabled`), `ShowDot` and `Pill`. Use `SelectedChanged` for local state. For URL state supply `data-mo-query-key` and `value`, optionally `data-mo-toggle`, and omit the callback.
 - `Monica.UI.Shared.Components.Navigation.MoQuerySearch` takes `Label` and the applied `Query`. `QueryKey` defaults to `q`, `Placeholder` to the label. `ClearLabel` adds a clear button that refocuses `InputElement`. See `$monica-ui-development` → `references/native-controls.md#compose-url-filters` for browser bindings, resets and history.
 - For server-driven changes, keep one `Monica.UI.Shared.Services.MoQueryNavigation` per workbench. Call `Set` with query deltas or compose a URL from `Target`. Subscribe to location changes, skip intermediate acknowledgements when `Observe` returns false and unsubscribe on disposal. Resolve any navigation veto first. Only use this for same-page filters.
 - `MoCompactPager` takes 1-based `Page`, positive `PageSize`, filtered `Total` and `PageChanged`. It hides empty and single-page results by default. `ShowSinglePage` keeps a single page visible. `ShowBoundaryButtons` adds first and last controls. Give each register its own localized `Label`.
@@ -35,6 +35,16 @@ For abbreviated values, supply a complete localized reading once in `<span class
 - Add `mo-vl-button` to `mo-button` for a 34px action or use `data-size="small"` for 28px. Combine `mo-icon-button mo-vl-icon-button` for 24px or add `mo-vl-icon-button--regular` for 30px. A `mo-menu` with a direct button trigger can carry the density class.
 - Apply `mo-select-compact` to `select.mo-input` or its field, `mo-vl-number-compact` to numeric inputs, `mo-vl-soft-action` to inline actions and `mo-vl-search-clearable` with `mo-vl-search-clear` to clearable search.
 - A `MoDialog` with `mo-vl-dialog` accepts `mo-vl-dialog--compact` or `mo-vl-dialog--wide`. An explicit `Width` takes precedence.
+
+### Native workbench markup
+
+The combinations below are supported Console markup. Treat other descendants and feature-specific selectors as implementation details. Use theme tokens for colors. Keep custom values and selectors scoped to the owning feature.
+
+- Apply `mo-table mo-table--compact` to a native table, and keep narrow-screen reflow or scrolling with the page that owns its columns.
+- Use `mo-vl-badge--count mo-vl-badge--muted` for a quiet count. Use `mo-vl-inspector-heading mo-vl-inspector-heading--compact` on a sheet heading. Keep its `tabindex="-1"` and focus selector together.
+- For a row of facts with detail, use `dl.mo-vl-facts.mo-vl-facts--strip` with a `div.mo-vl-fact` per metric, a `dt.mo-vl-fact-role`, the value in a `dd` and optional context in `dd.mo-vl-fact-detail`. For labeled inspector rows, use `dl.mo-vl-facts--sheet` with each `dt` and `dd` inside `div.mo-vl-fact-row`.
+- Group toggle buttons with `mo-vl-segment` and set `aria-pressed` on each button. For dense status filters pass `Pill ShowDot Class="mo-vl-chip--instrument"` to `MoFilterChip`. For a read-only status combine `mo-vl-status` with a semantic role class and an optional `mo-vl-status-dot` beside the label.
+- Use `mo-form` on a group of form fields and `mo-chip-list` for wrapping status chips. For secondary text, `mo-text` supports `mo-text--lead`, `mo-text--label` and `mo-text--caption`. Use isolated CSS for field grids and feature-specific layouts.
 
 ## Console dialogs and announcements
 

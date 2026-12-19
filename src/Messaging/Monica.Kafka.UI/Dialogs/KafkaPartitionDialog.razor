@@ -3,24 +3,22 @@
 <MoDialog Class="mo-vl-dialog mo-vl-dialog--compact" FocusSelector="input:not([readonly])">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:PartitionsTitle"]" /></TitleContent>
     <ChildContent>
-        <form id="@_formId" class="kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
-            <div class="mo-stack mo-gap-3">
-                <KafkaDialogContext ClusterId="@ClusterId" TopicName="@Topic.TopicName" />
-                @if (!string.IsNullOrWhiteSpace(_errorMessage))
-                {
-                    <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
-                        @_errorMessage
-                    </div></div>
-                }
+        <form id="@_formId" class="mo-form kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <KafkaDialogContext ClusterId="@ClusterId" TopicName="@Topic.TopicName" />
+            @if (!string.IsNullOrWhiteSpace(_errorMessage))
+            {
+                <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
+                    @_errorMessage
+                </div></div>
+            }
 
-                <p class="mo-text mo-body2" data-tone="secondary">
-                    @L["Topics:Dialog:PartitionsMessage", Topic.TopicName, Topic.Partitions]
-                </p>
-                <label class="mo-field">
-                    <span>@L["Topics:Fields:IncreaseTo"]</span>
-                    <input class="mo-input" type="text" inputmode="numeric" @bind="_increaseTo" @bind:event="oninput" required />
-                </label>
-            </div>
+            <p class="mo-text" data-tone="secondary">
+                @L["Topics:Dialog:PartitionsMessage", Topic.TopicName, Topic.Partitions]
+            </p>
+            <label class="mo-field">
+                <span>@L["Topics:Fields:IncreaseTo"]</span>
+                <input class="mo-input" type="text" inputmode="numeric" @bind="_increaseTo" @bind:event="oninput" required />
+            </label>
         </form>
     </ChildContent>
     <FooterContent>

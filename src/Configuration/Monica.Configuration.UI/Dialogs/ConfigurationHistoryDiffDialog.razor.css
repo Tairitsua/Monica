@@ -3,3 +3,11 @@
 .cfg-history-select:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }
 .cfg-history-select[aria-pressed="true"] { color: var(--mo-color-accent); background: color-mix(in srgb, var(--mo-color-accent) 7%, var(--mo-color-surface)); }
 .cfg-history-select :is(code, small) { color: var(--mo-color-text-muted); font-size: 11.5px; }
+
+.cfg-history-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.cfg-history-preview { min-width: 0; }
+.cfg-history-list { display: flex; flex-direction: column; min-width: 0; gap: .25rem; }
+.cfg-history-action { display: flex; align-items: center; min-width: 0; gap: .25rem; }
+@media (min-width: 60rem) {
+    .cfg-history-comparison { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}

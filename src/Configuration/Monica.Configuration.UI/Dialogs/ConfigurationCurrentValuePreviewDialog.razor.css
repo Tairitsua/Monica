@@ -31,3 +31,5 @@
 .configuration-current-value-diff ::deep .diff-content {
     max-height: min(52vh, 620px);
 }
+
+.cfg-current-value { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }

@@ -4,7 +4,7 @@
 
 @if (Subscription is { State: not EventSubscriptionState.Disposed })
 {
-    <div class="mo-stack mo-row mo-gap-0">
+    <div class="subscription-actions">
         <button type="button" class="mo-icon-button" data-tone="@(IsTestListening ? "success" : "info")" data-size="small" @onclick="() => DispatchAsync(OnTest)" aria-label="@L["SubscriptionLifecycle:Actions:Test"]" title="@L["SubscriptionLifecycle:Actions:Test"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.Flask" /></button>
         @if (Subscription.State == EventSubscriptionState.Active)
         {

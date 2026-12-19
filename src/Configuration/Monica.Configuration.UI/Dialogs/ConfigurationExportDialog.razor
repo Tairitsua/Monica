@@ -16,33 +16,27 @@
 <MoDialog Width="58rem">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
     <ChildContent>
-        <div class="mo-stack mo-gap-3">
-            <p class="mo-text mo-body2" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
+        <div class="mo-form">
+            <p class="mo-text" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
 
             <label class="mo-check">
                 <input type="checkbox" role="switch" @bind="_includeSensitive" disabled="@_exporting" />
                 <span>@L["ImportExport:Export:IncludeSensitive"]</span>
             </label>
 
-            <div class="mo-grid mo-gap-2">
-                <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <label class="mo-field">
-                        <span>@L["ImportExport:Export:ExportedBy"]</span>
-                        <input class="mo-input" type="text" @bind="_exportedBy" @bind:event="oninput" disabled="@(_downloadInteropSession is null || _exporting)" />
-                    </label>
-                </div>
-                <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <label class="mo-field">
-                        <span>@L["ImportExport:Export:EnvironmentName"]</span>
-                        <input class="mo-input" type="text" @bind="_environmentName" @bind:event="oninput" disabled="@_exporting" />
-                    </label>
-                </div>
-                <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <label class="mo-field">
-                        <span>@L["ImportExport:Export:SystemVersion"]</span>
-                        <input class="mo-input" type="text" @bind="_systemVersion" @bind:event="oninput" disabled="@_exporting" />
-                    </label>
-                </div>
+            <div class="cfg-export-metadata">
+                <label class="mo-field">
+                    <span>@L["ImportExport:Export:ExportedBy"]</span>
+                    <input class="mo-input" type="text" @bind="_exportedBy" @bind:event="oninput" disabled="@(_downloadInteropSession is null || _exporting)" />
+                </label>
+                <label class="mo-field">
+                    <span>@L["ImportExport:Export:EnvironmentName"]</span>
+                    <input class="mo-input" type="text" @bind="_environmentName" @bind:event="oninput" disabled="@_exporting" />
+                </label>
+                <label class="mo-field">
+                    <span>@L["ImportExport:Export:SystemVersion"]</span>
+                    <input class="mo-input" type="text" @bind="_systemVersion" @bind:event="oninput" disabled="@_exporting" />
+                </label>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(_error))

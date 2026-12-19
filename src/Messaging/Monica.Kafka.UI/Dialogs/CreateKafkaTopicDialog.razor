@@ -3,38 +3,36 @@
 <MoDialog Class="mo-vl-dialog mo-vl-dialog--compact" FocusSelector="input:not([readonly])">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:CreateTitle"]" /></TitleContent>
     <ChildContent>
-        <form id="@_formId" class="kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
-            <div class="mo-stack mo-gap-3">
-                <KafkaDialogContext ClusterId="@ClusterId" />
-                <p class="mo-text mo-body2">@L["Topics:Dialog:CreateHint"]</p>
-                @if (!string.IsNullOrWhiteSpace(_errorMessage))
-                {
-                    <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
-                        @_errorMessage
-                    </div></div>
-                }
+        <form id="@_formId" class="mo-form kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <KafkaDialogContext ClusterId="@ClusterId" />
+            <p class="mo-text">@L["Topics:Dialog:CreateHint"]</p>
+            @if (!string.IsNullOrWhiteSpace(_errorMessage))
+            {
+                <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
+                    @_errorMessage
+                </div></div>
+            }
 
-                <div class="kafka-topic-fields">
-                    <div class="kafka-topic-wide">
-                        <label class="mo-field"><span>@L["Topics:Fields:TopicName"]</span><input class="mo-input" type="text" @bind="_topicName" @bind:event="oninput" required /></label>
-                    </div>
-                    <label class="mo-field">
-                        <span>@L["Topics:Fields:Partitions"]</span>
-                        <input class="mo-input" type="text" inputmode="numeric" @bind="_partitions" @bind:event="oninput" required />
-                    </label>
-                    <label class="mo-field">
-                        <span>@L["Topics:Fields:ReplicationFactor"]</span>
-                        <input class="mo-input" type="text" inputmode="numeric" @bind="_replicationFactor" @bind:event="oninput" required />
-                    </label>
-                    <div class="kafka-topic-wide">
-                        <label class="mo-field">
-                            <span>@L["Topics:Fields:RetentionMs"]</span>
-                            <input class="mo-input" type="text" inputmode="numeric" @bind="_retentionMs" @bind:event="oninput" />
-                        </label>
-                    </div>
+            <div class="kafka-topic-fields">
+                <div class="kafka-topic-wide">
+                    <label class="mo-field"><span>@L["Topics:Fields:TopicName"]</span><input class="mo-input" type="text" @bind="_topicName" @bind:event="oninput" required /></label>
                 </div>
-                <KafkaRetentionPresets ValueChanged="SelectRetention" />
+                <label class="mo-field">
+                    <span>@L["Topics:Fields:Partitions"]</span>
+                    <input class="mo-input" type="text" inputmode="numeric" @bind="_partitions" @bind:event="oninput" required />
+                </label>
+                <label class="mo-field">
+                    <span>@L["Topics:Fields:ReplicationFactor"]</span>
+                    <input class="mo-input" type="text" inputmode="numeric" @bind="_replicationFactor" @bind:event="oninput" required />
+                </label>
+                <div class="kafka-topic-wide">
+                    <label class="mo-field">
+                        <span>@L["Topics:Fields:RetentionMs"]</span>
+                        <input class="mo-input" type="text" inputmode="numeric" @bind="_retentionMs" @bind:event="oninput" />
+                    </label>
+                </div>
             </div>
+            <KafkaRetentionPresets ValueChanged="SelectRetention" />
         </form>
     </ChildContent>
     <FooterContent>

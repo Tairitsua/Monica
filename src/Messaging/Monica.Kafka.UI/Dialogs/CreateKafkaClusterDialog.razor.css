@@ -35,9 +35,9 @@
     overflow-wrap: anywhere;
 }
 
-.cluster-section-content {
-    margin-top: 10px;
-}
+.cluster-section-content { margin-top: 10px; container-type: inline-size; }
+.cluster-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.cluster-wide { grid-column: 1 / -1; }
 
 @media (max-width: 599.98px) {
     .cluster-editor-section ::deep .cluster-section-surface {
@@ -48,12 +48,8 @@
     }
 }
 
-.cluster-section-content {
-    container-type: inline-size;
-}
-
-@container (max-width: 520px) {
-    .cluster-section-content .mo-md-6 {
-        grid-column: 1 / -1;
+@media (min-width: 60rem) {
+    @container (width > 520px) {
+        .cluster-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 }

@@ -86,7 +86,7 @@
                 }
                 @if (_headers.Count == 0)
                 {
-                    <p class="mo-text mo-body2">
+                    <p class="mo-text">
                         @L["Capabilities:Mcp:Dialog:NoHeaders"]
                     </p>
                 }
@@ -138,10 +138,10 @@
             {
                 <div class="mo-alert" data-tone="@(_lastTestResult.Success ? "success" : "error")" role="status"><MoIcon Icon="@(_lastTestResult.Success ? MoIcons.Success : MoIcons.Error)" /><div>
                     <div class="test-result">
-                        <p class="mo-text mo-body2">@FormatConnectivityMessage(_lastTestResult)</p>
+                        <p class="mo-text">@FormatConnectivityMessage(_lastTestResult)</p>
                         @if (_lastTestResult.Success)
                         {
-                            <span class="mo-text mo-caption">
+                            <span class="mo-text mo-text--caption">
                                 @L["Capabilities:Mcp:Dialog:DiscoveredTools", _lastTestResult.ToolCount]
                             </span>
                             @if (_lastTestResult.ToolNames?.Count > 0)

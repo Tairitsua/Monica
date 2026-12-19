@@ -16,15 +16,15 @@
     {
         <div class="health-page-state" role="status">
             <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
-            <p class="mo-text mo-body1">@L["Access:Checking"]</p>
+            <p class="mo-text mo-text--lead">@L["Access:Checking"]</p>
         </div>
     }
     else if (!_isAuthorized || _session?.IsAccessDenied == true)
     {
         <div class="health-page-state" role="alert">
             <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mo-color-warning);" />
-            <h5 class="mo-text mo-h5">@L["Access:DeniedTitle"]</h5>
-            <p class="mo-text mo-body1" data-tone="secondary">@L["Access:DeniedDescription"]</p>
+            <h5 class="mo-text">@L["Access:DeniedTitle"]</h5>
+            <p class="mo-text mo-text--lead" data-tone="secondary">@L["Access:DeniedDescription"]</p>
         </div>
     }
     else if (_session is { } session)
@@ -56,15 +56,15 @@
                 case HealthCheckPageLoadState.InitialLoading:
                     <div class="health-page-state" role="status">
                         <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
-                        <h6 class="mo-text mo-h6">@L["State:Loading"]</h6>
-                        <p class="mo-text mo-body2" data-tone="secondary">@L["State:LoadingDescription"]</p>
+                        <h6 class="mo-text">@L["State:Loading"]</h6>
+                        <p class="mo-text" data-tone="secondary">@L["State:LoadingDescription"]</p>
                     </div>
                     break;
                 case HealthCheckPageLoadState.Failed:
                     <div class="health-page-state" role="alert">
                         <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mo-color-error);" />
-                        <h6 class="mo-text mo-h6">@L["State:LoadFailed"]</h6>
-                        <p class="mo-text mo-body2" data-tone="secondary">@session.LoadError</p>
+                        <h6 class="mo-text">@L["State:LoadFailed"]</h6>
+                        <p class="mo-text" data-tone="secondary">@session.LoadError</p>
                         <button type="button" class="mo-button" data-tone="primary" data-variant="outlined" @onclick="@(() => RefreshAsync(session))"><MoIcon Icon="@MoIcons.Refresh" />
                             @L["Actions:Retry"]
                         </button>

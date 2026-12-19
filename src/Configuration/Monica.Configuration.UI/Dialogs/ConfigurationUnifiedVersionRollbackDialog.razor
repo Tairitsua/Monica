@@ -5,7 +5,7 @@
 <MoDialog Class="configuration-unified-version-rollback-dialog" Width="1000px" Dismissible="@(!_saving)">
     <TitleContent><MoDialogHeading Text="@L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)]" /></TitleContent>
     <ChildContent>
-        <div class="mo-stack mo-gap-2">
+        <div class="cfg-rollback-preview">
             @if (_loading) { <progress class="mo-progress"></progress> }
             @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
             @if (_preview is { } preview)

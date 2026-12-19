@@ -5,7 +5,7 @@
 <MoDialog Class="configuration-current-value-dialog" Width="900px">
     <TitleContent><MoDialogHeading Text="@L["State:Actions:PreviewValue"]" /></TitleContent>
     <ChildContent>
-        <div class="mo-stack mo-gap-2">
+        <div class="cfg-current-value">
             <div><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
             @if (ConfigurationNodes.ContainsSensitiveValue(Schema))
             {
@@ -13,9 +13,9 @@
                     <button type="button" class="mo-button" data-variant="outlined" @onclick="() => _reveal = !_reveal"><MoIcon Icon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)" />@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</button>
                 </MoAuthorize>
             }
-            <p class="mo-text mo-subtitle2">@L["State:Target:CurrentEffective"]</p>
+            <p class="mo-text mo-text--label">@L["State:Target:CurrentEffective"]</p>
             <MoJson Value="@DisplayEffective" ReadOnly="true" MaxHeight="240px" />
-            <p class="mo-text mo-subtitle2">@L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey</p>
+            <p class="mo-text mo-text--label">@L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey</p>
             <ConfigurationJsonDiff OriginText="@Pair.OriginText" NewText="@Pair.TargetText"
                                    OriginalLabel="@L["Console:Diff:Before"]" UpdatedLabel="@L["Console:Diff:After"]" MaxBodyHeight="300px" />
         </div>

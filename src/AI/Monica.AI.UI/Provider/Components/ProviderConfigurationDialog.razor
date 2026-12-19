@@ -145,10 +145,10 @@
                                         <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
                                     </div>
                                 </Virtualize>
-                                @if (_discovered.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoDiscoveredModels"]</p></MoContentState> }
-                                else if (visible.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoModelMatches"]</p></MoContentState> }
+                                @if (_discovered.Count == 0) { <MoContentState Compact="true"><p class="mo-text">@L["Settings:NoDiscoveredModels"]</p></MoContentState> }
+                                else if (visible.Count == 0) { <MoContentState Compact="true"><p class="mo-text">@L["Settings:NoModelMatches"]</p></MoContentState> }
                             </div>
-                            <div class="models-heading"><span class="mo-text mo-caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button"
+                            <div class="models-heading"><span class="mo-text mo-text--caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button"
                                     class="mo-button" data-variant="outlined" data-size="small"
                                     @onclick="@(() => ImportSelected(discovery, selection))"
                                     aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</button></div>

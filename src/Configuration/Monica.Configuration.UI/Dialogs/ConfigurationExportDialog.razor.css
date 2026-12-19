@@ -1,0 +1,4 @@
+.cfg-export-metadata { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+@media (min-width: 60rem) {
+    .cfg-export-metadata { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

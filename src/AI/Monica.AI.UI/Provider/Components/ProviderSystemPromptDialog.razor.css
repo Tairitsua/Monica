@@ -5,7 +5,7 @@
 .prompt-form { display: grid; gap: 18px; width: 100%; padding: 24px; }
 .prompt-form .mo-field { min-width: 0; }
 .prompt-form .mo-input { font-family: var(--mo-font-family-body); font-size: .875rem; }
-.prompt-form .mo-body2 { font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); }
+.prompt-form p.mo-text { font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); }
 .prompt-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 24px; border-top: 1px solid var(--mo-color-border); }
 
 @media (max-width: 600px) { .prompt-dialog-heading { padding: 16px 56px 16px 16px; } .prompt-form, .prompt-dialog-actions { padding: 16px; } }

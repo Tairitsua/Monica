@@ -11,6 +11,7 @@
     font-variant-numeric: tabular-nums;
 }
 .mo-pager-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
+.mo-pager-controls ::deep > label { display: flex; align-items: center; gap: .25rem; min-width: 0; }
 .mo-pager-controls > button {
     display: grid;
     place-items: center;

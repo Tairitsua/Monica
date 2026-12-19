@@ -22,10 +22,10 @@
                                 <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
                             </span>
                             <div class="kb-popover-copy">
-                                <p class="mo-text mo-subtitle2 kb-popover-title">
+                                <p class="mo-text mo-text--label kb-popover-title">
                                     @L["RAG:KnowledgeBase:Title"]
                                 </p>
-                                <span class="mo-text mo-caption kb-popover-subtitle">
+                                <span class="mo-text mo-text--caption kb-popover-subtitle">
                                     @GetSelectedSummaryText()
                                 </span>
                             </div>
@@ -56,7 +56,7 @@
                                 <MoIcon Icon="@MoIcons.SearchOff"
                                          Size="1.5rem"
                                          Class="kb-empty-icon" />
-                                <p class="mo-text mo-body2 kb-empty-text">
+                                <p class="mo-text kb-empty-text">
                                     @L["Chat:KnowledgeBaseSelector:NoMatching"]
                                 </p>
                             </MoContentState>
@@ -75,7 +75,7 @@
                                     </span>
                                     <span class="kb-item-info">
                                         <span class="kb-item-title-row">
-                                            <span class="mo-text mo-body2 kb-item-title">@kb.Name</span>
+                                            <span class="mo-text kb-item-title">@kb.Name</span>
                                             @if (IsRagEnabled(kb))
                                             {
                                                 <span class="mo-chip kb-rag-chip" data-tone="info" data-variant="outlined" data-size="small">
@@ -83,12 +83,12 @@
                                                 </span>
                                             }
                                         </span>
-                                        <span class="mo-text mo-caption kb-item-meta">
+                                        <span class="mo-text mo-text--caption kb-item-meta">
                                             @GetStatsText(kb)
                                         </span>
                                         @if (!string.IsNullOrWhiteSpace(kb.Description))
                                         {
-                                            <span class="mo-text mo-caption kb-item-description">
+                                            <span class="mo-text mo-text--caption kb-item-description">
                                                 @kb.Description
                                             </span>
                                         }

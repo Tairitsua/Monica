@@ -9,10 +9,10 @@
 
             <div class="configuration-definition-purge-identity">
                 <div>
-                    <p class="mo-text mo-subtitle1">@Preview.DisplayName</p>
-                    <span class="mo-text mo-caption" data-tone="secondary">@Preview.DefinitionKey</span>
+                    <p class="mo-text mo-text--label mo-text--lead">@Preview.DisplayName</p>
+                    <span class="mo-text mo-text--caption" data-tone="secondary">@Preview.DefinitionKey</span>
                 </div>
-                <div class="mo-stack mo-row mo-wrap mo-align-center mo-gap-1">
+                <div class="mo-chip-list">
                     <span class="mo-chip" data-tone="warning" data-variant="filled" data-size="small"><MoIcon Icon="@MoIcons.Package" />
                         @L["State:Definitions:Retired"]
                     </span>
@@ -33,21 +33,21 @@
                 <div class="mo-card pa-3 configuration-definition-purge-impact-panel">
                     <div class="configuration-definition-purge-section-title">
                         <MoIcon Icon="@MoIcons.Delete" Style="color:var(--mo-color-error)" Size="1.5rem" />
-                        <p class="mo-text mo-subtitle2">@L["DefinitionPurge:Deleted:Title"]</p>
+                        <p class="mo-text mo-text--label">@L["DefinitionPurge:Deleted:Title"]</p>
                     </div>
                     <div class="configuration-definition-purge-impact-list">
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@L["DefinitionPurge:Deleted:DefinitionMetadata"]</p>
+                            <p class="mo-text">@L["DefinitionPurge:Deleted:DefinitionMetadata"]</p>
                             <span class="mo-chip" data-tone="error" data-variant="outlined" data-size="small">1</span>
                         </div>
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@L["DefinitionPurge:Deleted:PublicationHistory"]</p>
+                            <p class="mo-text">@L["DefinitionPurge:Deleted:PublicationHistory"]</p>
                             <span class="mo-chip" data-tone="error" data-variant="outlined" data-size="small">
                                 @Preview.PublicationHistoryCount
                             </span>
                         </div>
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@EffectiveValueLabel</p>
+                            <p class="mo-text">@EffectiveValueLabel</p>
                             <span class="mo-chip" data-tone="error" data-variant="outlined" data-size="small">
                                 @(Preview.HasEffectiveValue ? 1 : 0)
                             </span>
@@ -58,23 +58,23 @@
                 <div class="mo-card pa-3 configuration-definition-purge-impact-panel">
                     <div class="configuration-definition-purge-section-title">
                         <MoIcon Icon="@MoIcons.ShieldCheck" Style="color:var(--mo-color-info)" Size="1.5rem" />
-                        <p class="mo-text mo-subtitle2">@L["DefinitionPurge:Retained:Title"]</p>
+                        <p class="mo-text mo-text--label">@L["DefinitionPurge:Retained:Title"]</p>
                     </div>
                     <div class="configuration-definition-purge-impact-list">
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@L["DefinitionPurge:Retained:ValueHistory"]</p>
+                            <p class="mo-text">@L["DefinitionPurge:Retained:ValueHistory"]</p>
                             <span class="mo-chip" data-tone="info" data-variant="outlined" data-size="small">
                                 @Preview.RetainedValueHistoryCount
                             </span>
                         </div>
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@L["DefinitionPurge:Retained:MutationGroups"]</p>
+                            <p class="mo-text">@L["DefinitionPurge:Retained:MutationGroups"]</p>
                             <span class="mo-chip" data-tone="info" data-variant="outlined" data-size="small">
                                 @Preview.RetainedMutationGroupCount
                             </span>
                         </div>
                         <div class="configuration-definition-purge-impact-row">
-                            <p class="mo-text mo-body2">@L["DefinitionPurge:Retained:UnifiedVersions"]</p>
+                            <p class="mo-text">@L["DefinitionPurge:Retained:UnifiedVersions"]</p>
                             <span class="mo-chip" data-tone="info" data-variant="outlined" data-size="small">
                                 @Preview.RetainedUnifiedVersionCount
                             </span>
