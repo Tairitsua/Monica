@@ -192,10 +192,13 @@ async function verifyDocuments(browser, url, entryStyles) {
         await workbench.waitFor();
         assert.deepEqual(documents, ['/orders', '/swagger/v1', '/orders', '/swagger/v1']);
 
-        // Leave each document during startup, before its interactive circuit is ready.
+        // A history traversal first changes the URL in the current document. Wait for the
+        // replacement document's DOM, then leave it before its interactive circuit is ready.
         for (let i = 0; i < 2; i++) {
-            await page.goBack({ waitUntil: 'domcontentloaded' });
-            await page.goForward({ waitUntil: 'domcontentloaded' });
+            await Promise.all([page.waitForEvent('domcontentloaded'), page.goBack({ waitUntil: 'commit' })]);
+            assert.equal(new URL(page.url()).pathname, prefix + '/orders');
+            await Promise.all([page.waitForEvent('domcontentloaded'), page.goForward({ waitUntil: 'commit' })]);
+            assert.equal(new URL(page.url()).pathname, prefix + '/swagger/v1');
         }
         await workbench.waitFor();
         await page.locator('.sw-rail-op').first().click();
@@ -210,8 +213,10 @@ async function verifyDocuments(browser, url, entryStyles) {
         }
         if (entryStyles) {
             await page.goto(url + '/banner');
-            const banner = page.locator('[data-banner]');
-            assert.equal(await banner.evaluate(node => getComputedStyle(node).getPropertyValue('--storefront-banner').trim()), '1');
+            await page.waitForFunction(() => {
+                const banner = document.querySelector('[data-banner]');
+                return banner && getComputedStyle(banner).getPropertyValue('--storefront-banner').trim() === '1';
+            });
         }
         assert.deepEqual(failures, []);
     } finally {
@@ -264,6 +269,7 @@ async function main() {
         try {
             await withHost(process.argv[3], true, async url => {
                 for (const engine of [browser, second]) {
+                    console.log('Checking mixed documents in ' + engine.browserType().name());
                     await verifyStartupRecovery(engine, url + '/store');
                     await verifyDocuments(engine, url + '/store', true);
                 }

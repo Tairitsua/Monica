@@ -192,6 +192,12 @@ def publish_application(work: Path, feed: Path) -> None:
                       f"            options.AddPageAssembly(typeof({HOST}.Banner).Assembly);")
         return project
 
+    # Web SDK test hosts can exercise server composition without shipping a browser entry point.
+    test_host = variant("test", explicit=False)
+    restore(test_host, "-p:IsTestProject=true")
+    run("dotnet", "build", test_host, "--no-restore", "-c", "Release", "-p:IsTestProject=true",
+        "-warnaserror", "-v:q", cwd=work)
+
     for invalid, props in [("missing", []), ("disabled", ["-p:RequiresAspNetWebAssets=false"])]:
         project = variant(invalid, entry=invalid == "disabled", explicit=False)
         restore(project, *props)

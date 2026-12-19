@@ -3,7 +3,7 @@
        detection of local Razor components. Use resolved references for both NuGet and source builds. -->
   <Target Name="MonicaValidateUIHostWebAssets" AfterTargets="ResolveAssemblyReferences"
           Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true' and '$(DesignTimeBuild)' != 'true' and
-                     ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
+                     '$(IsTestProject)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
                      '$(RequiresAspNetWebAssets)' != 'true' and
                      @(ReferencePath->AnyHaveMetadataValue('Filename', 'Monica.UI.Host'))">
     <Error Code="MONICAUI001"
