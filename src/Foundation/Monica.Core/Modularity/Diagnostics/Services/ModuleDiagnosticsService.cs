@@ -387,9 +387,7 @@ internal sealed class ModuleDiagnosticsService
         var blockingChain = CreateBlockingChain(source.Performance, traceSpans);
         var summary = CreateSummary(source, typeDiscovery);
         var findings = CreateFindings(source, summary, traceSpans);
-        var startupWorkTerminal = source.Performance.StartupWorkItems.All(static work =>
-            work.Status is ModuleStartupWorkStatus.Succeeded or ModuleStartupWorkStatus.Failed);
-        var isFinal = source.Composition.IsTerminal && startupWorkTerminal;
+        var isFinal = source.Composition.IsTerminal;
         var hasFailures = source.Composition.IsFailed
                           || source.Errors.Length != 0
                           || source.Performance.StartupWorkItems.Any(static work =>

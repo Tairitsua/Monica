@@ -3,12 +3,12 @@ using Microsoft.Extensions.Options;
 namespace Monica.Core.Modularity.Services.Support;
 
 /// <summary>
-/// Marker options used to validate composition and required startup work before hosted services start.
+/// Marker options used to validate composition before hosted services start.
 /// </summary>
 internal sealed class ModuleStartupValidationOptions;
 
 /// <summary>
-/// Validates Web composition and releases the required host-lifecycle startup-work barrier.
+/// Validates Web composition before hosted services start.
 /// </summary>
 internal sealed class ModuleStartupValidator(MonicaApplication application)
     : IValidateOptions<ModuleStartupValidationOptions>

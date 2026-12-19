@@ -219,11 +219,9 @@
       "LongestStartupQueue": "Longest startup queue"
     },
     "Barrier": {
-      "BeforeTypeDiscovery": "Before type discovery",
+      "BeforeTypeDiscovery": "Before committing type discovery results",
       "BeforePostConfigureServices": "Before post-configuration",
-      "BeforeServiceRegistrationCompletion": "Before service registration completes",
-      "BeforeHostLifecycle": "Before host lifecycle",
-      "NoBarrier": "Non-blocking"
+      "BeforeServiceRegistrationCompletion": "Before service registration completes"
     },
     "TraceKind": {
       "SystemStage": "System stage",

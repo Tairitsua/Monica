@@ -27,7 +27,7 @@ public sealed record ModuleDiagnosticsSnapshot
     public DateTimeOffset CapturedAtUtc { get; init; }
 
     /// <summary>
-    /// Gets whether composition and every scheduled startup work item have reached a terminal state.
+    /// Gets whether composition has completed or failed. All registration work is terminal by this point.
     /// </summary>
     public bool IsFinal { get; init; }
 

@@ -68,10 +68,8 @@ public sealed class MonicaModuleSystemOptions : IMonicaModuleSystemOptions
 
     /// <summary>
     /// Gets or sets the maximum number of scheduled module startup work items that may run concurrently.
-    /// Defaults to the current processor count. Set this to <c>1</c> to serialize startup work while preserving its
-    /// barrier contracts. While modules can still submit required work, non-blocking work uses at most one fewer lane
-    /// than this limit so required work always has execution capacity. Consequently, a value of <c>1</c> defers
-    /// non-blocking work until submissions close. This limit does not change the serial ordering of module callbacks.
+    /// Defaults to the processor count. A limit of one serializes workers with each other. They can still
+    /// overlap the composition thread, which always runs module callbacks and commits serially.
     /// </summary>
     public int MaxConcurrentStartupWorkItems { get; set; } = Math.Max(
         MIN_CONCURRENT_STARTUP_WORK_ITEMS,

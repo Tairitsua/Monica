@@ -123,8 +123,12 @@ public abstract class MonicaModule : IModule
     }
 
     /// <summary>
-    /// Schedules isolated synchronous work on Monica's bounded startup scheduler.
+    /// Schedules isolated synchronous work during builder or service configuration, a type-discovery commit,
+    /// or post-configuration. Work may overlap other callbacks and must not mutate shared registrations.
     /// </summary>
+    /// <param name="name">Unique work name within this module.</param>
+    /// <param name="work">Independent synchronous computation. A failure aborts registration.</param>
+    /// <param name="barrier">A remaining boundary, by default before service registration completes.</param>
     protected void ScheduleStartupWork(
         string name,
         Action work,
@@ -134,8 +138,13 @@ public abstract class MonicaModule : IModule
     }
 
     /// <summary>
-    /// Schedules isolated synchronous work followed by a deterministic serial commit.
+    /// Schedules isolated synchronous work and publishes its result on the composition thread.
     /// </summary>
+    /// <param name="name">Unique work name within this module.</param>
+    /// <param name="work">Independent synchronous computation that must not mutate shared registrations.</param>
+    /// <param name="commit">Synchronous publication in module and submission order after every worker at
+    /// the boundary succeeds. A commit failure stops subsequent commits without undoing earlier ones.</param>
+    /// <param name="barrier">A remaining boundary, by default before service registration completes.</param>
     protected void ScheduleStartupWork(
         string name,
         Action work,

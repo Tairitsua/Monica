@@ -67,6 +67,8 @@ Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` for Console pages. A
 
 Filter by `ModuleOrigin` to locate custom modules alongside Framework (`Monica.*` assembly with namespace `Monica.Modules`) and Ecosystem (for example `Acme.Monica.Reports` with namespace `Acme.Monica.Reports.Modules`). Other combinations are Custom. Naming confers no trust or privileges.
 
+On `/performance`, compare registration time with worker execution and barrier wait. Only boundaries with scheduled work appear. A zero wait means the work had completed when registration reached the boundary. Worker execution can overlap serial callbacks, so adding the durations overstates elapsed time. `MaxConcurrentStartupWorkItems` limits workers independently of the registration thread.
+
 Refresh reads existing composition and current activation records without rescanning. The default view shows Manual and Disabled resources. Choose All for Automatic. Baseline import accepts up to 10 MiB of JSON for timing comparison. Exports omit option values, assembly paths, stack traces and discovery criteria.
 
 ## Shared host services

@@ -4,7 +4,7 @@ Startup and Managed options share annotations, schema, and shape-aware binding. 
 
 ## Declare options and rules
 
-Register a plan from [bootstrap and stores](bootstrap-and-stores.md). A concrete options class has a public parameterless constructor and uses `[Configuration]`.
+Register a plan from [bootstrap and stores](bootstrap-and-stores.md). A concrete options class has a public parameterless constructor and uses `[Configuration]`. Discovery analyzes the selected types as one batch. A scan failure or rejected definition conflict prevents publication of the batch. Module authors can rely on the definitions and Managed bindings being registered before the first `PostConfigureServices` callback.
 
 ```csharp
 using System.ComponentModel.DataAnnotations;

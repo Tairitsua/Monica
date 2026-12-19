@@ -31,9 +31,7 @@ public sealed class BlockingConcurrencyCollectionTests
             typeof(ExecutionPipelineCatalogTests),
             typeof(ModuleDiagnosticsFacadeTests),
             typeof(ModuleDiagnosticsSnapshotConcurrencyTests),
-            typeof(ModuleDiagnosticsSnapshotLifecycleTests),
             typeof(ModuleDiagnosticsBlockingChainTests),
-            typeof(ModuleInitMetricsTests),
             typeof(ModuleStartupWorkTests)
         ];
 

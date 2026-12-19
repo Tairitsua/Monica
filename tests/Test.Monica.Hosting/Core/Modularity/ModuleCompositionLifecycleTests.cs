@@ -92,7 +92,7 @@ public sealed class ModuleCompositionLifecycleTests
         composition.SystemPhases.Should().Contain(phase =>
             phase.PhaseName == $"{nameof(ModulePhase.ConfigureBuilder)} / {nameof(ModulePhase.ConfigureServices)}");
         composition.StartupWorkItems.Should().BeEmpty();
-        composition.StartupWorkBarriers.Should().OnlyContain(static checkpoint => checkpoint.PendingWorkItemCount == 0);
+        composition.StartupWorkBarriers.Should().BeEmpty();
         composition.AggregateBarrierWaitDurationMs.Should().Be(0);
         composition.CriticalBarrier.Should().BeNull();
         composition.CriticalWorkItem.Should().BeNull();

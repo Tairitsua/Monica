@@ -23,27 +23,16 @@ internal sealed class ModuleCompositionPerformance
     public DateTimeOffset StartedAtUtc { get; init; }
 
     /// <summary>
-    /// Gets the end-to-end composition duration. Once composition completes, this value remains frozen even while
-    /// non-blocking startup work continues.
+    /// Gets the end-to-end duration frozen when composition completes.
     /// </summary>
     public double ElapsedDurationMs { get; init; }
 
-    /// <summary>
-    /// Gets the UTC time when this diagnostic snapshot was observed.
-    /// </summary>
-    /// <remarks>
-    /// Non-blocking startup work can continue after composition completes, so this boundary can be later than the
-    /// composition interval represented by <see cref="ElapsedDurationMs"/>.
-    /// </remarks>
+    /// <summary>Gets the UTC time of this observation.</summary>
     public DateTimeOffset ObservedAtUtc { get; init; }
 
     /// <summary>
     /// Gets the monotonic observation offset from composition origin, in milliseconds.
     /// </summary>
-    /// <remarks>
-    /// Every offset in this snapshot is bounded by this value. Do not extend or reinterpret
-    /// <see cref="ElapsedDurationMs"/> when background startup work completes after composition.
-    /// </remarks>
     public double ObservedDurationMs { get; init; }
 
     /// <summary>

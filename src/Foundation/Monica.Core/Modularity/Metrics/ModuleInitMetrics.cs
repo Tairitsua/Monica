@@ -134,8 +134,6 @@ internal sealed class ModuleInitMetrics
                     snapshot.CompositionId,
                     StringComparison.Ordinal))
             {
-                // ApplicationStarted is emitted only after every hosted-service start callback succeeds. This
-                // result is therefore factual even while non-blocking module work keeps its own outcome live.
                 _applicationStartupDuration.Record(durationMs / 1000d, applicationResultTag);
                 Volatile.Write(ref _recordedApplicationStartupCompositionId, snapshot.CompositionId);
             }

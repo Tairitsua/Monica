@@ -9,7 +9,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core;
-using Monica.Core.Extensions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services.Support;
@@ -46,7 +45,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private ModuleRegistrationState? _activeCompositionCallback;
     private int _activeCompositionCallbackThreadId;
     private ModuleStartupWorkScheduler? _startupWork;
-    private TaskCompletionSource<string?>? _startupValidation;
     private bool _hasStarted;
     private bool _hasMutatedHost;
     private bool _isSealed;
@@ -444,11 +442,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
             _composition.Initialize(builder);
             RecordDiagnosticsMutationUnderLock();
         }
-        _startupWork = new ModuleStartupWorkScheduler(
-            application.ModuleSystem.MaxConcurrentStartupWorkItems,
-            OnStartupWorkCompleted,
-            application.Profiling.RecordExternalMutation);
-        application.Profiling.AttachStartupWorkDiagnostics(_startupWork.GetSnapshot);
+
         var services = builder.Services;
         CompiledTypeDiscovery? typeDiscovery = null;
 
@@ -491,7 +485,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
             ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforePostConfigureServices);
 
             ExecutePostConfigureServices(builder, services, snapshots);
-            _startupWork.CloseSubmissions();
             ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
             application.Composition.FinalizeServices(services, () => ApplyHostedServiceActivation(services));
             ValidateServiceRequirements(services, registrations);
@@ -517,6 +510,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         {
             _registrationWriter = null;
             typeDiscovery?.Release();
+            _startupWork = null;
         }
     }
 
@@ -1098,8 +1092,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
     /// </summary>
     internal void Clear()
     {
-        DisposeStartupWork();
-        _startupValidation = null;
         lock (_compositionCallbackGate)
         {
             _activeCompositionCallback = null;
@@ -1185,14 +1177,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
             throw new ArgumentOutOfRangeException(nameof(barrier), barrier, "Unknown startup work barrier.");
         }
 
-        if (commit is not null
-            && barrier is ModuleStartupWorkBarrier.BeforeHostLifecycle or ModuleStartupWorkBarrier.NoBarrier)
-        {
-            throw new InvalidOperationException(
-                $"Startup work targeting {barrier} cannot have a serial commit because service registration " +
-                "is sealed before that barrier.");
-        }
-
         var moduleType = owner.GetType();
         if (!TryGetRegistration(moduleType, out var info)
             || !ReferenceEquals(info.ModuleSingleton, owner))
@@ -1216,22 +1200,28 @@ public sealed class ModuleRegistry(MonicaApplication application)
                     "callback is executing.");
             }
 
-            if (info.ModulePhase == ModulePhase.DeclareTypeDiscovery
-                && barrier == ModuleStartupWorkBarrier.BeforeTypeDiscovery)
+            var earliest = info.ModulePhase switch
+            {
+                ModulePhase.DeclareTypeDiscovery => ModuleStartupWorkBarrier.BeforePostConfigureServices,
+                ModulePhase.PostConfigureServices => ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion,
+                _ => ModuleStartupWorkBarrier.BeforeTypeDiscovery
+            };
+            if (barrier < earliest)
             {
                 throw new InvalidOperationException(
-                    $"Module {moduleType.Name} cannot schedule startup work for " +
-                    $"{ModuleStartupWorkBarrier.BeforeTypeDiscovery} during type discovery. " +
-                    $"Use any later barrier: {ModuleStartupWorkBarrier.BeforePostConfigureServices}, " +
-                    $"{ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion}, " +
-                    $"{ModuleStartupWorkBarrier.BeforeHostLifecycle}, or {ModuleStartupWorkBarrier.NoBarrier}.");
+                    $"Module {moduleType.Name} cannot schedule work during {info.ModulePhase} because " +
+                    $"startup work barrier {barrier} has already passed. The earliest remaining barrier is {earliest}.");
             }
         }
 
-        var scheduler = _startupWork
-            ?? throw new InvalidOperationException("Module startup work is no longer available for this host.");
+        if (_startupWork is null)
+        {
+            _startupWork = new ModuleStartupWorkScheduler(application.ModuleSystem.MaxConcurrentStartupWorkItems);
+            application.Profiling.AttachStartupWorkDiagnostics(_startupWork);
+        }
+
         var registrationOwner = application.Composition.RegistrationOwner;
-        scheduler.Schedule(
+        _startupWork.Schedule(
             moduleType,
             application.Dependencies.ResolveModuleKey(moduleType),
             info.Order,
@@ -1239,7 +1229,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
             info.ModulePhase,
             barrier,
             () => application.Composition.RunOwned(registrationOwner, work, captureServices: false),
-            commit is null ? null : () => application.Composition.RunOwned(registrationOwner, commit));
+            commit is null ? null : result => CommitStartupWork(info, result, registrationOwner, commit));
     }
 
     private static void ValidateSynchronousCompositionDelegate(
@@ -1314,103 +1304,50 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
     private void ReachStartupWorkBarrier(ModuleStartupWorkBarrier barrier)
     {
-        var scheduler = _startupWork
-            ?? throw new InvalidOperationException("Module startup work is unavailable for this host.");
-        var release = scheduler.ReachBarrier(barrier);
-        if (release.HasFailures)
-        {
-            var failures = release.WorkItems.Where(static result => !result.IsSucceeded).ToArray();
-            foreach (var failure in failures)
-            {
-                application.Errors.RecordStartupWorkError(failure);
-            }
+        if (_startupWork?.ReachBarrier(barrier) is not { HasFailures: true } release)
+            return;
 
-            throw new ModuleStartupWorkFailureException(barrier, failures);
-        }
+        foreach (var result in release.WorkItems.Where(item => item.Failure is not null))
+            application.Errors.RecordStartupWorkError(result);
 
-        CommitStartupWork(release.WorkItems);
+        application.Errors.RaiseModuleErrors();
     }
 
-    private void CommitStartupWork(IReadOnlyList<ModuleStartupWorkResult> workItems)
+    private void CommitStartupWork(
+        ModuleRegistrationState registration,
+        ModuleStartupWorkResult result,
+        Type? registrationOwner,
+        Action commit)
     {
-        foreach (var result in workItems)
+        registration.StartModulePhase(result.OriginPhase, ModuleCallbackKind.StartupWorkCommit, result.WorkItemId);
+        try
         {
-            if (result.Commit?.Take() is not { } commit)
-            {
-                continue;
-            }
-
-            if (!TryGetRegistration(result.ModuleType, out var registration))
-            {
-                throw new InvalidOperationException(
-                    $"Startup work '{result.Name}' cannot commit because module {result.ModuleType.FullName} " +
-                    "is no longer registered.");
-            }
-
-            registration.StartModulePhase(
-                result.OriginPhase,
-                ModuleCallbackKind.StartupWorkCommit,
-                result.WorkItemId);
-            try
-            {
-                // The worker barrier is already released. This serial publication is intentionally profiled as a
-                // repeated callback of the phase that scheduled the work rather than as worker wait time.
-                commit();
-            }
-            catch (Exception exception)
-            {
-                application.Errors.RecordStartupWorkCommitError(result, exception);
-                application.Errors.RaiseModuleErrors();
-                throw;
-            }
-            finally
-            {
-                registration.EndModulePhase(result.OriginPhase);
-            }
+            application.Composition.RunOwned(registrationOwner, commit);
+        }
+        catch (Exception exception)
+        {
+            application.Errors.RecordStartupWorkCommitError(result, exception);
+            application.Errors.RaiseModuleErrors();
+            throw;
+        }
+        finally
+        {
+            registration.EndModulePhase(result.OriginPhase);
         }
     }
 
     private void HandleRegistrationFailure(Exception primaryFailure)
     {
-        var scheduler = _startupWork;
-        ModuleStartupWorkSnapshot snapshot = new(0, [], []);
-        try
-        {
-            if (scheduler is not null)
-            {
-                scheduler.Drain();
-                scheduler.ReleaseUncommittedCommits();
-                snapshot = scheduler.GetSnapshot();
-            }
-        }
-        catch (Exception drainFailure)
-        {
-            scheduler?.ReleaseUncommittedCommits();
-            FailComposition(primaryFailure, ModuleCompositionFailureKind.ServiceRegistration);
-            throw new AggregateException(
-                "Monica composition failed and scheduled startup work could not be drained cleanly.",
-                primaryFailure,
-                drainFailure);
-        }
-
+        _startupWork?.Drain();
         FailComposition(primaryFailure, ModuleCompositionFailureKind.ServiceRegistration);
-        var workFailures = snapshot.WorkItems
-            .Where(static result => result.Barrier != ModuleStartupWorkBarrier.NoBarrier && !result.IsSucceeded)
-            .Select(static result => result.Failure!)
-            .ToArray();
-        if (workFailures.Length == 0)
-        {
+        if (_startupWork is null || primaryFailure is ModuleRegistrationException)
             return;
-        }
 
-        if (primaryFailure is ModuleStartupWorkFailureException or ModuleRegistrationException)
-        {
-            application.Errors.RaiseModuleErrors();
-        }
-
-        throw new AggregateException(
-            "Monica composition and required scheduled startup work both failed.",
-            [primaryFailure, .. workFailures]);
+        var failures = _startupWork.GetSnapshot().WorkItems
+            .Select(item => item.Failure).OfType<Exception>().ToArray();
+        if (failures.Length > 0)
+            throw new AggregateException("Monica composition and scheduled startup work both failed.",
+                [primaryFailure, .. failures]);
     }
 
     /// <summary>
@@ -1506,54 +1443,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
             return compositionFailure;
         }
 
-        var candidate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var validation = Interlocked.CompareExchange(ref _startupValidation, candidate, null);
-        if (validation is not null)
-        {
-            return validation.Task.GetAwaiter().GetResult();
-        }
-
-        try
-        {
-            ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforeHostLifecycle);
-            candidate.TrySetResult(null);
-        }
-        catch (Exception exception)
-        {
-            candidate.TrySetResult(exception.GetMessageRecursively());
-        }
-
-        return candidate.Task.GetAwaiter().GetResult();
-    }
-
-    /// <summary>
-    /// Drains host-owned non-blocking work after the Generic Host has stopped.
-    /// </summary>
-    internal void DrainStartupWork()
-    {
-        _startupWork?.Drain();
-    }
-
-    /// <summary>
-    /// Drains and releases the startup-work scheduler during application disposal.
-    /// </summary>
-    internal void DisposeStartupWork()
-    {
-        var scheduler = Interlocked.Exchange(ref _startupWork, null);
-        scheduler?.Dispose();
-    }
-
-    private void OnStartupWorkCompleted(ModuleStartupWorkResult result)
-    {
-        if (result.Barrier == ModuleStartupWorkBarrier.NoBarrier && !result.IsSucceeded)
-        {
-            Logger.LogError(
-                result.Failure,
-                "Non-blocking startup work {WorkName} owned by module {ModuleType} failed. " +
-                "Host startup is unaffected; inspect module-system diagnostics for details.",
-                result.Name,
-                result.ModuleType.FullName);
-        }
+        return null;
     }
 
     private ModuleRegistrationState GetRegistration(Type moduleType)

@@ -4,7 +4,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
-using Monica.Core.Modularity.Diagnostics.Facades;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Metrics;
@@ -14,11 +13,8 @@ using Xunit;
 
 namespace Test.Monica.Core.Modularity;
 
-[Collection(BlockingConcurrencyCollection.Name)]
 public sealed class ModuleInitMetricsTests
 {
-    private static readonly TimeSpan HANG_GUARD = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task ApplicationStartup_WhenTrackedHostStopsImmediately_ShouldStillPublishTheTerminalDuration()
     {
@@ -63,48 +59,6 @@ public sealed class ModuleInitMetricsTests
         await activationService.StopAsync(TestContext.Current.CancellationToken);
 
         measurements.Should().ContainSingle().Which.Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public async Task ApplicationStartup_WhenNoBarrierWorkIsStillRunning_ShouldPublishBeforeModuleFinality()
-    {
-        using var gate = new ControlledWorkGate();
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(MonicaStartup.Start(), monica =>
-        {
-            monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
-            monica.AddModuleSystem();
-            monica.AddModule<StartupWorkProbeModuleOne, StartupWorkProbeModuleOneOption>(options =>
-                options.AddConfigureServicesWork(
-                    "live-application-metric-work",
-                    gate.Run,
-                    ModuleStartupWorkBarrier.NoBarrier));
-        });
-        using var host = builder.Build();
-        var measurements = new ConcurrentQueue<double>();
-        using var listener = ListenForApplicationStartup(host, measurements);
-
-        try
-        {
-            gate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
-            await host.StartAsync(TestContext.Current.CancellationToken);
-            using var diagnosticsScope = host.Services.CreateScope();
-            var snapshot = (await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Data!;
-
-            snapshot.IsFinal.Should().BeFalse();
-            snapshot.Summary.ApplicationStartupDurationMs.Should().NotBeNull();
-            await WaitUntilAsync(() => measurements.Count == 1);
-            measurements.Should().ContainSingle().Which.Should().BeGreaterThan(0);
-        }
-        finally
-        {
-            gate.Release();
-            await host.StopAsync(TestContext.Current.CancellationToken);
-        }
-
-        measurements.Should().ContainSingle();
     }
 
     [Fact]
@@ -393,46 +347,6 @@ public sealed class ModuleInitMetricsTests
         listener.SetMeasurementEventCallback<double>((_, value, _, _) => measurements.Enqueue(value));
         listener.Start();
         return listener;
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var timeout = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition() && DateTime.UtcNow < timeout)
-        {
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-        }
-
-        condition().Should().BeTrue();
-    }
-
-    private sealed class ControlledWorkGate : IDisposable
-    {
-        private readonly ManualResetEventSlim _entered = new(initialState: false);
-        private readonly ManualResetEventSlim _release = new(initialState: false);
-
-        internal void WaitUntilEntered(TimeSpan timeout, CancellationToken cancellationToken)
-        {
-            if (!_entered.Wait(timeout, cancellationToken))
-            {
-                throw new TimeoutException("The controlled metrics work did not start.");
-            }
-        }
-
-        internal void Run()
-        {
-            _entered.Set();
-            _release.Wait();
-        }
-
-        internal void Release() => _release.Set();
-
-        public void Dispose()
-        {
-            _release.Set();
-            _entered.Dispose();
-            _release.Dispose();
-        }
     }
 
     private sealed class MetricsProbe : IDisposable

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
@@ -6,7 +5,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services;
@@ -27,14 +25,28 @@ public sealed class ModuleStartupWorkTests
     private static readonly TimeSpan HANG_GUARD = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public void BarrierContract_ShouldContainRequiredAndNonBlockingStartupPolicies()
+    public void AddMonica_WhenOneWorkerServesDifferentBarriers_ShouldPublishEachResultOnceAtItsOwnBoundary()
     {
-        Enum.GetNames<ModuleStartupWorkBarrier>().Should().Equal(
-            nameof(ModuleStartupWorkBarrier.BeforeTypeDiscovery),
-            nameof(ModuleStartupWorkBarrier.BeforePostConfigureServices),
-            nameof(ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion),
-            nameof(ModuleStartupWorkBarrier.BeforeHostLifecycle),
-            nameof(ModuleStartupWorkBarrier.NoBarrier));
+        var publications = new List<string>();
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 1);
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            AddProbeOne(monica, options =>
+            {
+                options.ConfigureServicesWork.Add(new("last", static () => { },
+                    ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion, () => publications.Add("final")));
+                options.ConfigureServicesWork.Add(new("first", static () => { },
+                    ModuleStartupWorkBarrier.BeforeTypeDiscovery, () => publications.Add("early")));
+                options.TypeDiscoveryReached = () => publications.Add("discovery");
+                options.AddTypeDiscoveryWork("middle", static () => { }, () => publications.Add("middle"),
+                    ModuleStartupWorkBarrier.BeforePostConfigureServices);
+                options.PostConfigureReached = () => publications.Add("post");
+            });
+        });
+
+        publications.Should().Equal("early", "discovery", "middle", "post", "final");
     }
 
     [Fact]
@@ -60,8 +72,6 @@ public sealed class ModuleStartupWorkTests
         var work = composition.StartupWorkItems.Should().ContainSingle().Subject;
 
         composition.StartupWorkBarriers.Select(static checkpoint => checkpoint.Barrier).Should().Equal(
-            ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-            ModuleStartupWorkBarrier.BeforePostConfigureServices,
             ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
         module.SerialCallbackDurationMs.Should().Be(executions.Sum(static execution => execution.DurationMs));
         module.StartupWorkDurationMs.Should().Be(work.ExecutionDurationMs);
@@ -110,7 +120,7 @@ public sealed class ModuleStartupWorkTests
     {
         var profiler = new ModuleInitializationProfiler();
         profiler.StartModuleSystem();
-        using var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
+        var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
         scheduler.Schedule(
             typeof(StartupWorkProbeModuleOne),
             ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne)),
@@ -122,9 +132,8 @@ public sealed class ModuleStartupWorkTests
 
         var checkpoint = scheduler.ReachBarrier(
             ModuleStartupWorkBarrier.BeforeTypeDiscovery);
-        checkpoint.HasFailures.Should().BeTrue();
-        scheduler.Drain();
-        profiler.AttachStartupWorkDiagnostics(scheduler.GetSnapshot);
+        checkpoint!.HasFailures.Should().BeTrue();
+        profiler.AttachStartupWorkDiagnostics(scheduler);
         profiler.StopModuleSystem();
 
         var composition = profiler.GetCompositionPerformance();
@@ -147,7 +156,7 @@ public sealed class ModuleStartupWorkTests
         using var blocker = new WorkGate(expectedEntrants: 1);
         var profiler = new ModuleInitializationProfiler();
         profiler.StartModuleSystem();
-        using var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
+        var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
         var moduleKey = ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne));
         scheduler.Schedule(
             typeof(StartupWorkProbeModuleOne),
@@ -165,7 +174,7 @@ public sealed class ModuleStartupWorkTests
             ModulePhase.ConfigureServices,
             ModuleStartupWorkBarrier.BeforeTypeDiscovery,
             blocker.Run);
-        Task<ModuleStartupWorkBarrierResult>? checkpoint = null;
+        Task<ModuleStartupWorkBarrierResult?>? checkpoint = null;
 
         try
         {
@@ -173,14 +182,14 @@ public sealed class ModuleStartupWorkTests
             checkpoint = Task.Run(
                 () => scheduler.ReachBarrier(
                     ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-                    _ => checkpointEntered.TrySetResult()),
+                    () => checkpointEntered.TrySetResult()),
                 TestContext.Current.CancellationToken);
             await checkpointEntered.Task.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
             completedBeforeCheckpoint.Task.IsCompleted.Should().BeTrue();
 
             blocker.Release();
             var result = await checkpoint.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            var completed = result.WorkItems.Single(item => item.Name == "completed-before-checkpoint");
+            var completed = result!.WorkItems.Single(item => item.Name == "completed-before-checkpoint");
             var releaser = result.WorkItems.Single(item => item.Name == "checkpoint-releaser");
 
             result.WorkItems.Select(static item => item.WorkItemId)
@@ -190,7 +199,7 @@ public sealed class ModuleStartupWorkTests
             result.ReleasingWorkItemId.Should().Be(releaser.WorkItemId);
             result.PendingWorkItems[0].RemainingDuration.Should().BeGreaterThan(TimeSpan.Zero);
 
-            profiler.AttachStartupWorkDiagnostics(scheduler.GetSnapshot);
+            profiler.AttachStartupWorkDiagnostics(scheduler);
             profiler.StopModuleSystem();
             var composition = profiler.GetCompositionPerformance();
             var completedPerformance = composition.StartupWorkItems.Single(item =>
@@ -217,86 +226,6 @@ public sealed class ModuleStartupWorkTests
     }
 
     [Fact]
-    public async Task Diagnostics_WhenCompletionObserversReorderSignals_ShouldIdentifyTheActualBarrierReleaser()
-    {
-        using var firstObserverGate = new WorkGate(expectedEntrants: 1);
-        using var secondWorkGate = new WorkGate(expectedEntrants: 1);
-        var barrierEntered = NewSignal();
-        using var scheduler = new ModuleStartupWorkScheduler(
-            maxConcurrency: 2,
-            itemCompleted: result =>
-            {
-                if (result.Name == "first-work")
-                {
-                    firstObserverGate.Run();
-                }
-            });
-        var moduleKey = ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne));
-        scheduler.Schedule(
-            typeof(StartupWorkProbeModuleOne),
-            moduleKey,
-            1,
-            "first-work",
-            ModulePhase.ConfigureServices,
-            ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-            static () => { });
-        scheduler.Schedule(
-            typeof(StartupWorkProbeModuleOne),
-            moduleKey,
-            1,
-            "second-work",
-            ModulePhase.ConfigureServices,
-            ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-            secondWorkGate.Run);
-        Task<ModuleStartupWorkBarrierResult>? barrier = null;
-
-        try
-        {
-            firstObserverGate.WaitUntilExpectedEntrantsReached(
-                HANG_GUARD,
-                TestContext.Current.CancellationToken);
-            secondWorkGate.WaitUntilExpectedEntrantsReached(
-                HANG_GUARD,
-                TestContext.Current.CancellationToken);
-            barrier = Task.Run(
-                () => scheduler.ReachBarrier(
-                    ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-                    _ => barrierEntered.TrySetResult()),
-                TestContext.Current.CancellationToken);
-            await barrierEntered.Task.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-
-            secondWorkGate.Release();
-            SpinWait.SpinUntil(
-                    () => scheduler.GetSnapshot().WorkItems.Single(item => item.Name == "second-work")
-                        .CompletionSignalSequence.HasValue,
-                    HANG_GUARD)
-                .Should().BeTrue();
-            firstObserverGate.Release();
-
-            var result = await barrier.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            var first = result.WorkItems.Single(item => item.Name == "first-work");
-            var second = result.WorkItems.Single(item => item.Name == "second-work");
-
-            first.CompletedTimestamp.Should().NotBeNull();
-            second.CompletedTimestamp.Should().NotBeNull();
-            first.CompletionSignalSequence.Should().NotBeNull();
-            second.CompletionSignalSequence.Should().NotBeNull();
-            first.CompletedTimestamp!.Value.Should().BeLessThan(second.CompletedTimestamp!.Value);
-            first.CompletionSignalSequence!.Value.Should().BeGreaterThan(second.CompletionSignalSequence!.Value);
-            result.ReleasingWorkItemId.Should().Be(first.WorkItemId);
-        }
-        finally
-        {
-            secondWorkGate.Release();
-            firstObserverGate.Release();
-            if (barrier is not null)
-            {
-                await ObserveCleanupCompletionAsync(barrier);
-            }
-        }
-    }
-
-    [Fact]
     public void Diagnostics_WhenRegistrationHasNoRuntimeSnapshot_ShouldPreserveItsCallbackSpans()
     {
         var profiler = new ModuleInitializationProfiler();
@@ -318,239 +247,14 @@ public sealed class ModuleStartupWorkTests
             && execution.Phase == ModulePhase.Describe);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StartAsync_WhenWorkTargetsHostLifecycleBarrier_ShouldWaitBeforeLifecycleParticipants(
-        bool useWebHost)
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var lifecycle = new StartupTrackingLifecycleService();
-        var builder = CreateBuilder(useWebHost);
-        builder.Services.Configure<HostOptions>(static options => options.ServicesStartConcurrently = true);
-        builder.Services.AddSingleton<IHostedService>(lifecycle);
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "host-lifecycle-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.BeforeHostLifecycle));
-        });
-        using var host = BuildHost(builder, useWebHost);
-        Task? start = null;
-
-        try
-        {
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-            start = Task.Run(
-                () => host.StartAsync(TestContext.Current.CancellationToken),
-                TestContext.Current.CancellationToken);
-            start.IsCompleted.Should().BeFalse();
-            lifecycle.StartingCount.Should().Be(0);
-            lifecycle.StartCount.Should().Be(0);
-
-            gate.Release();
-            await start.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            lifecycle.StartingCount.Should().Be(1);
-            lifecycle.StartCount.Should().Be(1);
-            await host.StopAsync(TestContext.Current.CancellationToken);
-        }
-        finally
-        {
-            gate.Release();
-            if (start is not null)
-            {
-                await ObserveCleanupCompletionAsync(start);
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StartAsync_WhenHostLifecycleWorkFails_ShouldExposeWorkNameAndUnderlyingFailure(
-        bool useWebHost)
-    {
-        var lifecycle = new StartupTrackingLifecycleService();
-        var builder = CreateBuilder(useWebHost);
-        builder.Services.Configure<HostOptions>(static options => options.ServicesStartConcurrently = true);
-        builder.Services.AddSingleton<IHostedService>(lifecycle);
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "strict-host-work",
-                static () => throw new InvalidOperationException("strict-host-work-failure"),
-                ModuleStartupWorkBarrier.BeforeHostLifecycle));
-        });
-        using var host = BuildHost(builder, useWebHost);
-
-        Func<Task> start = () => host.StartAsync(TestContext.Current.CancellationToken);
-
-        await start.Should().ThrowAsync<OptionsValidationException>()
-            .WithMessage("*strict-host-work*strict-host-work-failure*");
-        lifecycle.StartingCount.Should().Be(0);
-        lifecycle.StartCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task StartupValidation_WhenCalledConcurrently_ShouldReleaseHostBarrierOnce()
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "coalesced-host-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.BeforeHostLifecycle));
-        });
-        using var host = builder.Build();
-        var application = host.Services.GetRequiredService<global::Monica.Core.MonicaApplication>();
-        var firstValidator = new ModuleStartupValidator(application);
-        var secondValidator = new ModuleStartupValidator(application);
-        var options = new ModuleStartupValidationOptions();
-        Task<ValidateOptionsResult>? first = null;
-        Task<ValidateOptionsResult>? second = null;
-
-        try
-        {
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-            first = Task.Run(() => firstValidator.Validate(null, options), TestContext.Current.CancellationToken);
-            second = Task.Run(() => secondValidator.Validate(null, options), TestContext.Current.CancellationToken);
-            first.IsCompleted.Should().BeFalse();
-            second.IsCompleted.Should().BeFalse();
-
-            gate.Release();
-            (await first.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken)).Succeeded.Should().BeTrue();
-            (await second.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken)).Succeeded.Should().BeTrue();
-            application.Profiling.GetCompositionPerformance().StartupWorkBarriers
-                .Should().ContainSingle(barrier => barrier.Barrier == ModuleStartupWorkBarrier.BeforeHostLifecycle);
-            gate.InvocationCount.Should().Be(1);
-        }
-        finally
-        {
-            gate.Release();
-            if (first is not null)
-            {
-                await ObserveCleanupCompletionAsync(first);
-            }
-
-            if (second is not null)
-            {
-                await ObserveCleanupCompletionAsync(second);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task NoBarrierWork_WhenStillRunning_ShouldNotDelayCompositionBuildOrHostStart()
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var builder = Host.CreateApplicationBuilder();
-        var composition = Task.Run(() => builder.AddMonica(monica =>
-        {
-            monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 2);
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "non-blocking-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.NoBarrier));
-        }), TestContext.Current.CancellationToken);
-        IHost? host = null;
-
-        try
-        {
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-            await composition.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            host = builder.Build();
-            await host.StartAsync(TestContext.Current.CancellationToken)
-                .WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-
-            var application = host.Services.GetRequiredService<global::Monica.Core.MonicaApplication>();
-            var performance = application.Profiling.GetCompositionPerformance();
-            performance.StartupWorkItems
-                .Should().ContainSingle(work =>
-                    work.Name == "non-blocking-work" && work.Status == ModuleStartupWorkStatus.Running);
-            performance.StartupWorkBarriers.Should().NotContain(barrier =>
-                barrier.Barrier == ModuleStartupWorkBarrier.NoBarrier);
-            performance.AggregateBarrierWaitDurationMs.Should().Be(0);
-        }
-        finally
-        {
-            gate.Release();
-            await ObserveCleanupCompletionAsync(composition);
-            if (host is not null)
-            {
-                await host.StopAsync(TestContext.Current.CancellationToken);
-                host.Dispose();
-            }
-        }
-    }
-
-    [Fact]
-    public async Task AddMonica_WithOneLane_ShouldReserveItForRequiredWorkSubmittedAfterNoBarrierWork()
-    {
-        using var noBarrierGate = new WorkGate(expectedEntrants: 1);
-        var requiredCompleted = NewSignal();
-        var builder = Host.CreateApplicationBuilder();
-        var composition = Task.Run(() => builder.AddMonica(monica =>
-        {
-            monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 1);
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options =>
-            {
-                options.AddConfigureServicesWork(
-                    "submitted-first-non-blocking-work",
-                    noBarrierGate.Run,
-                    ModuleStartupWorkBarrier.NoBarrier);
-                options.AddConfigureServicesWork(
-                    "submitted-later-required-work",
-                    () => requiredCompleted.TrySetResult(),
-                    ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
-            });
-        }), TestContext.Current.CancellationToken);
-
-        try
-        {
-            await requiredCompleted.Task.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            noBarrierGate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-            await composition.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-
-            var host = builder.Build();
-            try
-            {
-                var performance = host.Services
-                    .GetRequiredService<global::Monica.Core.MonicaApplication>()
-                    .Profiling.GetCompositionPerformance();
-                performance.StartupWorkItems.Single(work => work.Name == "submitted-later-required-work")
-                    .Status.Should().Be(ModuleStartupWorkStatus.Succeeded);
-                performance.StartupWorkItems.Single(work => work.Name == "submitted-first-non-blocking-work")
-                    .Status.Should().Be(ModuleStartupWorkStatus.Running);
-            }
-            finally
-            {
-                noBarrierGate.Release();
-                host.Dispose();
-            }
-        }
-        finally
-        {
-            noBarrierGate.Release();
-            await ObserveCleanupCompletionAsync(composition);
-        }
-    }
-
     [Fact]
     public void Diagnostics_WhenWorkIsRunningAndQueued_ShouldPublishLiveThenTerminalStates()
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var profiler = new ModuleInitializationProfiler();
         profiler.StartModuleSystem();
-        using var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 2);
-        profiler.AttachStartupWorkDiagnostics(scheduler.GetSnapshot);
+        var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
+        profiler.AttachStartupWorkDiagnostics(scheduler);
         var moduleKey = ModuleKey.FromModuleType(typeof(StartupWorkProbeModuleOne));
         scheduler.Schedule(
             typeof(StartupWorkProbeModuleOne),
@@ -558,7 +262,7 @@ public sealed class ModuleStartupWorkTests
             1,
             "running-work",
             ModulePhase.ConfigureServices,
-            ModuleStartupWorkBarrier.NoBarrier,
+            ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion,
             gate.Run);
         scheduler.Schedule(
             typeof(StartupWorkProbeModuleOne),
@@ -566,7 +270,7 @@ public sealed class ModuleStartupWorkTests
             1,
             "queued-work",
             ModulePhase.ConfigureServices,
-            ModuleStartupWorkBarrier.NoBarrier,
+            ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion,
             static () => throw new InvalidOperationException("queued-work-failure"));
 
         try
@@ -579,7 +283,7 @@ public sealed class ModuleStartupWorkTests
             live.Single(work => work.Name == "queued-work").CompletedAtUtc.Should().BeNull();
 
             gate.Release();
-            scheduler.Drain();
+            scheduler.ReachBarrier(ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
             profiler.StopModuleSystem();
             var terminal = profiler.GetCompositionPerformance().StartupWorkItems;
             terminal.Single(work => work.Name == "running-work").Status.Should().Be(ModuleStartupWorkStatus.Succeeded);
@@ -589,170 +293,6 @@ public sealed class ModuleStartupWorkTests
         finally
         {
             gate.Release();
-        }
-    }
-
-    [Fact]
-    public async Task Diagnostics_WhenNoBarrierWorkCompletesAfterComposition_ShouldUseObservationBoundary()
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 2);
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "late-diagnostic-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.NoBarrier));
-        });
-        using var host = builder.Build();
-        var application = host.Services.GetRequiredService<global::Monica.Core.MonicaApplication>();
-
-        try
-        {
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-            var duringComposition = application.Profiling.GetCompositionPerformance();
-            duringComposition.StartupWorkItems.Should().ContainSingle(work =>
-                work.Name == "late-diagnostic-work" && work.Status == ModuleStartupWorkStatus.Running);
-
-            gate.Release();
-            var completed = await WaitForStartupWorkStatusAsync(
-                application,
-                "late-diagnostic-work",
-                ModuleStartupWorkStatus.Succeeded);
-            var observed = application.Profiling.GetCompositionPerformance();
-
-            completed.CompletedOffsetMs.Should().NotBeNull();
-            completed.CompletedOffsetMs!.Value.Should().BeGreaterThan(observed.ElapsedDurationMs);
-            completed.CompletedOffsetMs.Value.Should().BeLessThanOrEqualTo(observed.ObservedDurationMs);
-            completed.CompletedAtUtc.Should().NotBeNull();
-            completed.CompletedAtUtc!.Value.Should().BeOnOrBefore(observed.ObservedAtUtc);
-            observed.ObservedDurationMs.Should().BeGreaterThanOrEqualTo(observed.ElapsedDurationMs);
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
-
-    [Fact]
-    public async Task NoBarrierFailure_WhenHostStarts_ShouldRemainDiagnosticOnly()
-    {
-        var attempted = NewSignal();
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "nonfatal-work",
-                () =>
-                {
-                    attempted.TrySetResult();
-                    throw new InvalidOperationException("nonfatal-work-failure");
-                },
-                ModuleStartupWorkBarrier.NoBarrier));
-        });
-        using var host = builder.Build();
-
-        await host.StartAsync(TestContext.Current.CancellationToken);
-        await attempted.Task.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-        var application = host.Services.GetRequiredService<global::Monica.Core.MonicaApplication>();
-        var failed = await WaitForStartupWorkStatusAsync(
-            application,
-            "nonfatal-work",
-            ModuleStartupWorkStatus.Failed);
-        failed.ErrorMessage.Should().Contain("nonfatal-work-failure");
-        application.Modules.RegistrationErrors.Should().NotContain(error =>
-            error.ErrorType == global::Monica.Core.Modularity.Models.Internal.ModuleRegistrationErrorType.StartupWorkError);
-        await host.StopAsync(TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task StopAsync_WhenNoBarrierWorkIsRunning_ShouldDrainItExactlyOnce()
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "stop-drain-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.NoBarrier));
-        });
-        using var host = builder.Build();
-        Task? stop = null;
-
-        try
-        {
-            await host.StartAsync(TestContext.Current.CancellationToken);
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-
-            stop = Task.Factory.StartNew(
-                    () => host.StopAsync(TestContext.Current.CancellationToken),
-                    CancellationToken.None,
-                    TaskCreationOptions.LongRunning,
-                    TaskScheduler.Default)
-                .Unwrap();
-            stop.IsCompleted.Should().BeFalse();
-            gate.Release();
-            await stop.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            gate.InvocationCount.Should().Be(1);
-            gate.CompletedCount.Should().Be(1);
-        }
-        finally
-        {
-            gate.Release();
-            if (stop is not null)
-            {
-                await ObserveCleanupCompletionAsync(stop);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task Dispose_WhenHostNeverStarted_ShouldDrainNoBarrierWorkExactlyOnce()
-    {
-        using var gate = new WorkGate(expectedEntrants: 1);
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddConfigureServicesWork(
-                "dispose-drain-work",
-                gate.Run,
-                ModuleStartupWorkBarrier.NoBarrier));
-        });
-        var host = builder.Build();
-        Task? dispose = null;
-
-        Task StartDisposal() => Task.Factory.StartNew(
-            host.Dispose,
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning,
-            TaskScheduler.Default);
-
-        try
-        {
-            gate.WaitUntilExpectedEntrantsReached(HANG_GUARD, TestContext.Current.CancellationToken);
-
-            dispose = StartDisposal();
-            dispose.IsCompleted.Should().BeFalse();
-            gate.Release();
-            await dispose.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
-            gate.InvocationCount.Should().Be(1);
-            gate.CompletedCount.Should().Be(1);
-        }
-        finally
-        {
-            gate.Release();
-            if (dispose is null)
-            {
-                dispose = StartDisposal();
-            }
-
-            await ObserveCleanupCompletionAsync(dispose);
         }
     }
 
@@ -774,31 +314,6 @@ public sealed class ModuleStartupWorkTests
 
         Action createLogger = () => application.CreateLogger<ModuleStartupWorkTests>();
         createLogger.Should().Throw<ObjectDisposedException>();
-    }
-
-    [Theory]
-    [InlineData(ModuleStartupWorkBarrier.BeforeHostLifecycle)]
-    [InlineData(ModuleStartupWorkBarrier.NoBarrier)]
-    public void AddMonica_WhenLateBarrierHasSerialCommit_ShouldRejectIt(ModuleStartupWorkBarrier barrier)
-    {
-        var builder = Host.CreateApplicationBuilder();
-
-        Action add = () => builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            AddProbeOne(monica, options => options.AddTypeDiscoveryWork(
-                "invalid-late-commit",
-                static () => { },
-                static () => { },
-                barrier));
-        });
-
-        var failure = add.Should().Throw<Exception>()
-            .WithMessage("*Type-discovery commit failed during Monica module registration*")
-            .Which;
-        failure.InnerException.Should().BeOfType<InvalidOperationException>()
-            .Which.Message.Should().Match(
-                $"*{barrier}*cannot have a serial commit*service registration is sealed*");
     }
 
     [Fact]
@@ -1073,6 +588,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 2);
         var discoveryReached = NewSignal();
+        var publishedAfterFailure = false;
         var builder = Host.CreateApplicationBuilder();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
@@ -1085,7 +601,8 @@ public sealed class ModuleStartupWorkTests
                         "early-failure",
                         () => gate.Run(new InvalidOperationException("early-barrier-failure")),
                         ModuleStartupWorkBarrier.BeforeTypeDiscovery);
-                    options.AddConfigureServicesWork("later-success", gate.Run);
+                    options.ConfigureServicesWork.Add(new("later-success", gate.Run,
+                        ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion, () => publishedAfterFailure = true));
                     options.TypeDiscoveryReached = () => discoveryReached.TrySetResult();
                 });
             }),
@@ -1102,6 +619,7 @@ public sealed class ModuleStartupWorkTests
             });
 
             exception.Message.Should().Contain("early-barrier-failure");
+            publishedAfterFailure.Should().BeFalse();
             gate.InvocationCount.Should().Be(2);
             gate.CompletedCount.Should().Be(2);
             discoveryReached.Task.IsCompleted.Should().BeFalse();
@@ -1363,10 +881,7 @@ public sealed class ModuleStartupWorkTests
         });
 
         var exception = compose.Should().Throw<Exception>().Which;
-        exception.ToString().Should()
-            .Contain("cannot schedule startup work for BeforeTypeDiscovery during type discovery")
-            .And.Contain("Use any later barrier: BeforePostConfigureServices, " +
-                         "BeforeServiceRegistrationCompletion, BeforeHostLifecycle, or NoBarrier");
+        exception.ToString().Should().Contain("startup work barrier BeforeTypeDiscovery has already passed");
     }
 
     [Fact]
@@ -1513,19 +1028,6 @@ public sealed class ModuleStartupWorkTests
         return builder;
     }
 
-    private static IHost BuildHost(IHostApplicationBuilder builder, bool useWebHost)
-    {
-        if (!useWebHost)
-        {
-            return ((HostApplicationBuilder)builder).Build();
-        }
-
-        var app = ((WebApplicationBuilder)builder).Build();
-        app.UseMonica();
-        app.MapMonica();
-        return app;
-    }
-
     private static async Task ExerciseHostBoundaryAsync(IHostApplicationBuilder builder, bool useWebHost)
     {
         if (useWebHost)
@@ -1558,27 +1060,6 @@ public sealed class ModuleStartupWorkTests
     private static TaskCompletionSource NewSignal()
     {
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    private static async Task<ModuleStartupWorkPerformanceInfo> WaitForStartupWorkStatusAsync(
-        global::Monica.Core.MonicaApplication application,
-        string name,
-        ModuleStartupWorkStatus status)
-    {
-        var started = Stopwatch.StartNew();
-        while (started.Elapsed < HANG_GUARD)
-        {
-            var work = application.Profiling.GetCompositionPerformance().StartupWorkItems
-                .Single(item => item.Name == name);
-            if (work.Status == status)
-            {
-                return work;
-            }
-
-            await Task.Yield();
-        }
-
-        throw new TimeoutException($"Startup work '{name}' did not reach {status} within the test guard.");
     }
 
     private static int IndexOf(string value, string expected)
@@ -1684,36 +1165,6 @@ public sealed class ModuleStartupWorkTests
                 }
             }
         }
-    }
-
-    private sealed class StartupTrackingLifecycleService : IHostedLifecycleService
-    {
-        private int _startCount;
-        private int _startingCount;
-
-        internal int StartingCount => Volatile.Read(ref _startingCount);
-
-        internal int StartCount => Volatile.Read(ref _startCount);
-
-        public Task StartingAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _startingCount);
-            return Task.CompletedTask;
-        }
-
-        public Task StartAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _startCount);
-            return Task.CompletedTask;
-        }
-
-        public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
 

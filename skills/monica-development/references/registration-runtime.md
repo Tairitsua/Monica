@@ -31,7 +31,15 @@ One `IApplicationCompositionModule` owns application composition. After the user
 
 `Composition.RunRegistration(declarationType, callback)` captures `Composition.RegistrationOwner`. Option and profile callbacks, service and Web contributions, startup work, serial commits and finalizers restore that owner. During option and profile callbacks `CurrentContributorModuleType` identifies the immediate contributor, or null for host contributions. Read the origin from `ModuleCompositionContext.RegistrationOwner`. Shared modules have unowned lifecycles, so retain ownership per declaration. Core records descriptor ownership without invoking factories, including hosted services added during finalization. Passive services remain available.
 
-Module phases are serial. Schedule isolated synchronous work with `ScheduleStartupWork(...)` from `ConfigureBuilder`, `ConfigureServices`, discovery commits or `PostConfigureServices`. Discovery commits are past `BeforeTypeDiscovery`. Neither `BeforeHostLifecycle` nor `NoBarrier` accepts a serial service-registration commit. Use Generic Host lifecycle hooks for asynchronous work.
+Module callbacks run serially. Use `ScheduleStartupWork(name, work, commit, barrier)` for independent synchronous computation. Keep registration changes in the optional serial commit. Choose a remaining boundary before the first reader.
+
+| Submit from | Earliest barrier |
+| --- | --- |
+| `ConfigureBuilder` or `ConfigureServices` | `BeforeTypeDiscovery` (before discovery commits, after query evaluation) |
+| Discovery commit | `BeforePostConfigureServices` |
+| `PostConfigureServices` | `BeforeServiceRegistrationCompletion` (default) |
+
+For example, `ModuleConfiguration` analyzes matched types while discovery continues and publishes definitions before post-configuration. A worker failure skips that boundary’s commits. Successful batches commit in module and submission order. All workers finish before `AddMonica` returns or throws. Use Generic Host lifecycle hooks for asynchronous work or initialization requiring DI.
 
 ## Coordinate state and service finalization
 

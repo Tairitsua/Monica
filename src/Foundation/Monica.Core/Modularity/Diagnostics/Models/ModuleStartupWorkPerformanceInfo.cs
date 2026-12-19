@@ -88,6 +88,6 @@ internal enum ModuleStartupWorkStatus
     /// <summary>The work completed successfully.</summary>
     Succeeded,
 
-    /// <summary>The work failed. Required barriers fail startup; non-blocking work remains diagnostic-only.</summary>
+    /// <summary>The work failed and registration cannot proceed.</summary>
     Failed
 }

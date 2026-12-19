@@ -32,34 +32,10 @@ public sealed class ModuleDiagnosticsBlockingChainTests
         var profiler = application.Profiling;
         profiler.Clear();
         profiler.StartModuleSystem();
-        var firstCompleted = new TaskCompletionSource<ModuleStartupWorkResult>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var firstCompletionSignaled = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        ModuleStartupWorkScheduler? schedulerReference = null;
         using var firstGate = new BarrierWorkGate();
         using var secondGate = new BarrierWorkGate();
-        using var scheduler = new ModuleStartupWorkScheduler(
-            maxConcurrency: 2,
-            itemCompleted: result =>
-            {
-                if (result.Name == "first-blocker")
-                {
-                    firstCompleted.TrySetResult(result);
-                }
-            },
-            stateChanged: () =>
-            {
-                profiler.RecordExternalMutation();
-                var first = schedulerReference?.GetSnapshot().WorkItems.FirstOrDefault(static work =>
-                    work.Name == "first-blocker");
-                if (first?.CompletionSignalSequence.HasValue == true)
-                {
-                    firstCompletionSignaled.TrySetResult();
-                }
-            });
-        schedulerReference = scheduler;
-        profiler.AttachStartupWorkDiagnostics(scheduler.GetSnapshot);
+        var scheduler = new ModuleStartupWorkScheduler(maxConcurrency: 1);
+        profiler.AttachStartupWorkDiagnostics(scheduler);
         var barrierEntered = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsProviderModule));
@@ -79,49 +55,32 @@ public sealed class ModuleDiagnosticsBlockingChainTests
             ModulePhase.ConfigureServices,
             ModuleStartupWorkBarrier.BeforeTypeDiscovery,
             secondGate.Run,
-            static () => { });
-        Task<ModuleStartupWorkBarrierResult>? barrierTask = null;
+            result =>
+            {
+                profiler.StartModulePhase(typeof(DiagnosticsProviderModule), moduleKey, 1,
+                    ModulePhase.ConfigureServices, ModuleCallbackKind.StartupWorkCommit, result.WorkItemId);
+                profiler.StopModulePhase(typeof(DiagnosticsProviderModule), ModulePhase.ConfigureServices);
+            });
+        Task<ModuleStartupWorkBarrierResult?>? barrierTask = null;
 
         try
         {
             firstGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
-            secondGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
             barrierTask = Task.Run(
                 () => scheduler.ReachBarrier(
                     ModuleStartupWorkBarrier.BeforeTypeDiscovery,
-                    _ => barrierEntered.TrySetResult()),
+                    () => barrierEntered.TrySetResult()),
                 TestContext.Current.CancellationToken);
             await barrierEntered.Task.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
 
             firstGate.Release();
-            var firstResult = await firstCompleted.Task.WaitAsync(
-                HANG_GUARD,
-                TestContext.Current.CancellationToken);
-            await firstCompletionSignaled.Task.WaitAsync(
-                HANG_GUARD,
-                TestContext.Current.CancellationToken);
+            // The single slot guarantees that the queued item starts only after the first completion is published.
+            secondGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
             secondGate.Release();
             var barrier = await barrierTask.WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
+            var firstResult = barrier!.WorkItems.Single(work => work.Name == "first-blocker");
             var releasingWork = barrier.WorkItems.Single(work => work.Name == "barrier-releaser");
-            var commit = releasingWork.Commit?.Take()
-                ?? throw new InvalidOperationException("The barrier releaser did not retain its commit callback.");
-            profiler.StartModulePhase(
-                typeof(DiagnosticsProviderModule),
-                moduleKey,
-                registrationOrder: 1,
-                ModulePhase.ConfigureServices,
-                ModuleCallbackKind.StartupWorkCommit,
-                releasingWork.WorkItemId);
-            try
-            {
-                commit();
-            }
-            finally
-            {
-                profiler.StopModulePhase(typeof(DiagnosticsProviderModule), ModulePhase.ConfigureServices);
-            }
 
-            scheduler.Drain();
             profiler.RecordMilestone(ModuleCompositionMilestone.ServiceRegistrationCompleted);
             profiler.RecordMilestone(ModuleCompositionMilestone.CompositionCompleted);
             profiler.StopModuleSystem();

@@ -19,8 +19,8 @@ internal sealed class ModuleInitializationProfiler
     private readonly TaskCompletionSource? _applicationReadySignal;
     private readonly long? _applicationStartupTimestamp;
     private MonicaStartupTiming? _applicationStartup;
-    private Func<ModuleStartupWorkSnapshot>? _startupWorkSnapshotProvider;
-    private long _lastStartupWorkRevision = -1;
+    private ModuleStartupWorkScheduler? _startupWork;
+    private ModuleStartupWorkSnapshot? _completedWork;
     private long _revision;
 
     internal ModuleInitializationProfiler(MonicaStartupOrigin? startupOrigin = null)
@@ -59,8 +59,8 @@ internal sealed class ModuleInitializationProfiler
     {
         lock (_gate)
         {
-            _startupWorkSnapshotProvider = null;
-            _lastStartupWorkRevision = -1;
+            _startupWork = null;
+            _completedWork = null;
             _state.Clear();
             _revision++;
         }
@@ -149,6 +149,8 @@ internal sealed class ModuleInitializationProfiler
                 return;
             }
 
+            _completedWork = _startupWork?.GetSnapshot();
+            _startupWork = null;
             _state.TerminalTimestamp = Stopwatch.GetTimestamp();
             _state.IsStarted = false;
             _revision++;
@@ -371,26 +373,18 @@ internal sealed class ModuleInitializationProfiler
     }
 
     /// <summary>
-    /// Attaches the host-owned live startup-work diagnostic source.
+    /// Records live worker observations until the composition timeline freezes.
     /// </summary>
-    internal void AttachStartupWorkDiagnostics(Func<ModuleStartupWorkSnapshot> snapshotProvider)
+    internal void AttachStartupWorkDiagnostics(ModuleStartupWorkScheduler scheduler)
     {
         lock (_gate)
         {
-            ArgumentNullException.ThrowIfNull(snapshotProvider);
-            if (_startupWorkSnapshotProvider is not null)
-            {
-                throw new InvalidOperationException("Startup-work diagnostics are already attached to this host.");
-            }
-
-            _startupWorkSnapshotProvider = snapshotProvider;
+            _startupWork = scheduler;
             _revision++;
         }
     }
 
-    /// <summary>
-    /// Advances the diagnostic revision after the attached startup scheduler changes visible state.
-    /// </summary>
+    /// <summary>Advances the revision after a registry change.</summary>
     internal void RecordExternalMutation()
     {
         lock (_gate)
@@ -404,72 +398,34 @@ internal sealed class ModuleInitializationProfiler
     /// </summary>
     internal ModuleProfilingDiagnosticsCapture CaptureDiagnostics()
     {
-        while (true)
+        ModuleProfilerStateCapture state;
+        lock (_gate)
         {
-            ModuleProfilerStateCapture state;
-            lock (_gate)
-            {
-                if (_state.IsStarted)
-                {
-                    // Live durations advance between lifecycle mutations, so every live observation gets a revision.
-                    _revision++;
-                }
+            // Live durations advance between lifecycle mutations, so each live observation gets a revision.
+            if (_state.IsStarted)
+                _revision++;
 
-                state = new ModuleProfilerStateCapture(
-                    _revision,
-                    _state.OriginUtc,
-                    _state.OriginTimestamp,
-                    _state.TerminalTimestamp,
-                    _state.IsStarted,
-                    _state.Milestones.ToImmutableArray(),
-                    _state.SystemPhases.ToImmutableArray(),
-                    _state.ModuleProfiles.Values
-                        .Select(static profile => profile.CreateDiagnosticsCapture())
-                        .ToImmutableArray(),
-                    _state.TypeDiscoveryStatistics,
-                    _state.TypeDiscoveryQueries.ToImmutableArray(),
-                    _applicationStartup,
-                    _startupWorkSnapshotProvider);
-            }
-
-            // Never invoke the scheduler while holding the profiler lock. The scheduler reports mutations back into
-            // the profiler, so keeping this call outside also removes the former lock-order inversion.
-            var startupWork = state.StartupWorkSnapshotProvider?.Invoke()
-                              ?? new ModuleStartupWorkSnapshot(0, [], []);
-            lock (_gate)
-            {
-                if (_revision != state.Revision)
-                {
-                    continue;
-                }
-
-                if (_lastStartupWorkRevision != startupWork.Revision)
-                {
-                    _lastStartupWorkRevision = startupWork.Revision;
-                    _revision++;
-                    state = state with { Revision = _revision };
-                }
-
-                if (!state.IsStarted && startupWork.WorkItems.Any(static work => !work.IsTerminal))
-                {
-                    _revision++;
-                    state = state with { Revision = _revision };
-                }
-            }
-
-            var observedTimestamp = Stopwatch.GetTimestamp();
-            var observedAtUtc = DateTimeOffset.UtcNow;
-            var performance = CreateCompositionPerformance(
-                state,
-                startupWork,
-                observedTimestamp,
-                observedAtUtc);
-            return new ModuleProfilingDiagnosticsCapture(
-                state.Revision,
-                performance,
-                state.TypeDiscoveryStatistics,
-                state.TypeDiscoveryQueries);
+            state = new ModuleProfilerStateCapture(
+                _revision,
+                _state.OriginUtc,
+                _state.OriginTimestamp,
+                _state.TerminalTimestamp,
+                _state.Milestones.ToImmutableArray(),
+                _state.SystemPhases.ToImmutableArray(),
+                _state.ModuleProfiles.Values
+                    .Select(static profile => profile.CreateDiagnosticsCapture())
+                    .ToImmutableArray(),
+                _state.TypeDiscoveryStatistics,
+                _state.TypeDiscoveryQueries.ToImmutableArray(),
+                _applicationStartup,
+                _completedWork ?? _startupWork?.GetSnapshot());
         }
+
+        return new ModuleProfilingDiagnosticsCapture(
+            state.Revision,
+            CreateCompositionPerformance(state, Stopwatch.GetTimestamp(), DateTimeOffset.UtcNow),
+            state.TypeDiscoveryStatistics,
+            state.TypeDiscoveryQueries);
     }
 
     /// <summary>Gets the current revision without projecting diagnostic state.</summary>
@@ -491,7 +447,6 @@ internal sealed class ModuleInitializationProfiler
 
     private static ModuleCompositionPerformance CreateCompositionPerformance(
         ModuleProfilerStateCapture state,
-        ModuleStartupWorkSnapshot startupWorkSnapshot,
         long observedTimestamp,
         DateTimeOffset observedAtUtc)
     {
@@ -501,7 +456,7 @@ internal sealed class ModuleInitializationProfiler
             .SelectMany(profile => profile.CreateExecutions(GetCapturedOffsetMs))
             .OrderBy(static execution => execution.Sequence)
             .ToArray();
-        var startupWork = CreateStartupWorkDiagnostics(startupWorkSnapshot, state.OriginTimestamp);
+        var startupWork = CreateStartupWorkDiagnostics(state.StartupWork, state.OriginTimestamp, observedTimestamp);
 
         return new ModuleCompositionPerformance
         {
@@ -581,9 +536,13 @@ internal sealed class ModuleInitializationProfiler
     }
 
     private static StartupWorkDiagnostics CreateStartupWorkDiagnostics(
-        ModuleStartupWorkSnapshot snapshot,
-        long? originTimestamp)
+        ModuleStartupWorkSnapshot? snapshot,
+        long? originTimestamp,
+        long observedTimestamp)
     {
+        if (snapshot is null)
+            return new StartupWorkDiagnostics([], []);
+
         var barriers = snapshot.Barriers.Select(barrier =>
             new ModuleStartupWorkBarrierPerformanceInfo
             {
@@ -621,14 +580,7 @@ internal sealed class ModuleInitializationProfiler
                 Name = result.Name,
                 OriginPhase = result.OriginPhase,
                 Barrier = result.Barrier,
-                Status = result.Status switch
-                {
-                    ModuleStartupWorkExecutionStatus.Queued => ModuleStartupWorkStatus.Queued,
-                    ModuleStartupWorkExecutionStatus.Running => ModuleStartupWorkStatus.Running,
-                    ModuleStartupWorkExecutionStatus.Succeeded => ModuleStartupWorkStatus.Succeeded,
-                    ModuleStartupWorkExecutionStatus.Failed => ModuleStartupWorkStatus.Failed,
-                    _ => throw new ArgumentOutOfRangeException(nameof(result.Status), result.Status, null)
-                },
+                Status = result.Status,
                 SubmittedAtUtc = result.SubmittedAtUtc,
                 StartedAtUtc = result.StartedAtUtc,
                 CompletedAtUtc = result.CompletedAtUtc,
@@ -645,8 +597,11 @@ internal sealed class ModuleInitializationProfiler
                     barrier?.ReleasingWorkItemId,
                     result.WorkItemId,
                     StringComparison.Ordinal),
-                QueueDurationMs = result.QueueDuration.TotalMilliseconds,
-                ExecutionDurationMs = result.ExecutionDuration.TotalMilliseconds,
+                QueueDurationMs = Stopwatch.GetElapsedTime(
+                    result.SubmittedTimestamp, result.StartedTimestamp ?? observedTimestamp).TotalMilliseconds,
+                ExecutionDurationMs = result.StartedTimestamp is { } start
+                    ? Stopwatch.GetElapsedTime(start, result.CompletedTimestamp ?? observedTimestamp).TotalMilliseconds
+                    : 0,
                 ErrorMessage = result.Failure?.GetMessageRecursively()
             };
         }).ToArray();
@@ -724,7 +679,7 @@ internal sealed class ModuleInitializationProfiler
     private static TaskCompletionSource CreateApplicationReadySignal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private sealed record StartupWorkDiagnostics(
+    private readonly record struct StartupWorkDiagnostics(
         IReadOnlyList<ModuleStartupWorkPerformanceInfo> WorkItems,
         IReadOnlyList<ModuleStartupWorkBarrierPerformanceInfo> Barriers);
 
@@ -733,14 +688,13 @@ internal sealed class ModuleInitializationProfiler
         DateTimeOffset OriginUtc,
         long? OriginTimestamp,
         long? TerminalTimestamp,
-        bool IsStarted,
         ImmutableArray<ModuleCompositionMilestonePerformanceInfo> Milestones,
         ImmutableArray<ModuleSystemPhasePerformanceInfo> SystemPhases,
         ImmutableArray<ModuleProfileState.ModuleProfileDiagnosticsCapture> ModuleProfiles,
         TypeDiscoveryStatistics TypeDiscoveryStatistics,
         ImmutableArray<TypeDiscoveryQuerySummary> TypeDiscoveryQueries,
         MonicaStartupTiming? ApplicationStartup,
-        Func<ModuleStartupWorkSnapshot>? StartupWorkSnapshotProvider);
+        ModuleStartupWorkSnapshot? StartupWork);
 }
 
 /// <summary>

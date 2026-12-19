@@ -119,9 +119,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
     private readonly ConfigurationLocalDefinitionRegistry _localDefinitionRegistry = new();
     private readonly ConfigurationRuntimeContext _runtimeContext = new();
     private readonly ConfigurationSchemaHasher _schemaHasher = new();
-    private ConfigurationDefinitionScanner? _definitionScanner;
     private readonly MonicaConfigurationProviderAccessor _providerAccessor = new();
-    private ConfigurationDefinitionAnalysis _definitionAnalysis = ConfigurationDefinitionAnalysis.Empty;
     private IServiceCollection? _services;
 
     /// <inheritdoc />
@@ -141,9 +139,6 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         var builder = context.HostApplicationBuilder;
         _runtimeContext.StartupOptions = ConfigurationStartupOptionsReader.For(context.Composition);
         ShapeAwareJsonConfigurationExtensions.PreserveJsonShapes(builder.Configuration);
-        _definitionScanner = new ConfigurationDefinitionScanner(
-            _schemaHasher,
-            Option.DefaultSectionPathConvention);
         _runtimeContext.Capture(builder.Configuration);
         builder.Configuration.Add(new MonicaConfigurationSource(_providerAccessor));
     }
@@ -249,20 +244,26 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
                 }
 
                 var typesToAnalyze = matches.Select(static match => match.Type).ToArray();
+                ConfigurationDefinitionAnalysis analysis = null!;
                 ScheduleStartupWork(
                     "build-configuration-definitions",
-                    () => BuildDefinitions(typesToAnalyze),
-                    CommitDefinitions,
+                    () => analysis = BuildDefinitions(typesToAnalyze),
+                    () => CommitDefinitions(analysis),
                     ModuleStartupWorkBarrier.BeforePostConfigureServices);
             });
     }
 
-    private void BuildDefinitions(IReadOnlyList<Type> optionsTypes)
+    private ConfigurationDefinitionAnalysis BuildDefinitions(IReadOnlyList<Type> optionsTypes)
     {
-        var scanner = _definitionScanner
-            ?? throw new InvalidOperationException("Configuration definition discovery ran before host-builder configuration.");
-        var analysis = ConfigurationDefinitionAnalysis.Create(scanner, optionsTypes);
-        foreach (var registration in analysis.Registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
+        var scanner = new ConfigurationDefinitionScanner(_schemaHasher, Option.DefaultSectionPathConvention);
+        var registrations = optionsTypes
+            .OrderBy(static type => type.FullName, StringComparer.Ordinal)
+            .Select(type => new ConfigurationDefinitionRegistration(type, scanner.Scan(type)))
+            .OrderBy(static registration => registration.Definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(static registration => registration.OptionsType.FullName, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var registration in registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
         {
             var section = registration.Definition.SectionPath;
             if (string.Equals(section, "Application", StringComparison.OrdinalIgnoreCase)
@@ -270,15 +271,14 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
                 || section.StartsWith("Application:DebugMode:", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Managed configuration cannot own the Core startup policy 'Application:DebugMode'.");
         }
-        var conflicts = ValidateDefinitions(analysis.Registrations);
-        Volatile.Write(ref _definitionAnalysis, analysis.WithSectionPathConflicts(conflicts));
+
+        return new ConfigurationDefinitionAnalysis(registrations, ValidateDefinitions(registrations));
     }
 
-    private void CommitDefinitions()
+    private void CommitDefinitions(ConfigurationDefinitionAnalysis analysis)
     {
         var services = _services
             ?? throw new InvalidOperationException($"{nameof(ModuleConfiguration)} services have not been configured.");
-        var analysis = Volatile.Read(ref _definitionAnalysis);
 
         _runtimeContext.StartupOptions!.RegisterDefinitions(analysis.Registrations);
 

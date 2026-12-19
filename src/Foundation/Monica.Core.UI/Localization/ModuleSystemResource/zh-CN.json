@@ -219,11 +219,9 @@
       "LongestStartupQueue": "最长启动排队"
     },
     "Barrier": {
-      "BeforeTypeDiscovery": "类型发现之前",
+      "BeforeTypeDiscovery": "提交类型发现结果之前",
       "BeforePostConfigureServices": "服务后配置之前",
-      "BeforeServiceRegistrationCompletion": "服务注册完成之前",
-      "BeforeHostLifecycle": "宿主生命周期之前",
-      "NoBarrier": "不阻塞"
+      "BeforeServiceRegistrationCompletion": "服务注册完成之前"
     },
     "TraceKind": {
       "SystemStage": "系统阶段",

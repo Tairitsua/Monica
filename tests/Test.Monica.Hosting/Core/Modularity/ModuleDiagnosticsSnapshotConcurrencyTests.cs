@@ -1,13 +1,12 @@
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Facades;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
 using Monica.Modules;
 using Xunit;
@@ -61,16 +60,15 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
     [Fact]
     public async Task GetSnapshot_WhenLiveProjectionCompletesAfterTerminalPublication_ShouldReturnTerminalInstance()
     {
-        using var gate = new SnapshotConcurrencyWorkGate();
         using var projectionGate = new SnapshotProjectionGate();
-        using var host = CreateHost(gate);
-        var application = host.Services.GetRequiredService<MonicaApplication>();
+        var builder = WebApplication.CreateBuilder();
+        builder.AddMonica(ConfigureModules);
+        await using var host = builder.Build();
         using var diagnosticsScope = host.Services.CreateScope();
         var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsService>();
         try
         {
-            gate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
             var initial = (await facade.GetSnapshotAsync()).Data!;
             diagnostics.SetSnapshotProjectionObserver(projectionGate.WaitForRelease);
             var inFlightLiveProjection = Task.Factory.StartNew(
@@ -80,8 +78,8 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
                 TaskScheduler.Default).Unwrap();
             projectionGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
 
-            gate.Release();
-            application.Modules.DrainStartupWork();
+            host.UseMonica();
+            host.MapMonica();
             var terminal = (await facade.GetSnapshotAsync()).Data!;
             projectionGate.Release();
             var lateProjectionResult = await inFlightLiveProjection.WaitAsync(
@@ -91,16 +89,9 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
 
             initial.IsFinal.Should().BeFalse();
             initial.Outcome.Should().BeNull();
-            initial.Summary.ActiveStartupWorkCount.Should().Be(1);
-            initial.TraceSpans.Should().ContainSingle(span =>
-                span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork && !span.IsComplete);
-
             terminal.IsFinal.Should().BeTrue();
             terminal.Outcome.Should().Be(ModuleCompositionOutcome.Succeeded);
             terminal.Revision.Should().BeGreaterThan(initial.Revision);
-            terminal.Summary.ActiveStartupWorkCount.Should().Be(0);
-            terminal.TraceSpans.Should().ContainSingle(span =>
-                span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork && span.IsComplete);
             terminal.CompositionId.Should().Be(initial.CompositionId);
             terminal.CapturedAtUtc.Should().BeOnOrAfter(initial.CapturedAtUtc);
             lateProjectionResult.Should().BeSameAs(terminal);
@@ -108,28 +99,23 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
         }
         finally
         {
-            gate.Release();
             projectionGate.Release();
             diagnostics.SetSnapshotProjectionObserver(null);
         }
     }
 
-    private static IHost CreateHost(SnapshotConcurrencyWorkGate? gate = null)
+    private static IHost CreateHost()
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
-            monica.AddModuleSystem();
-            if (gate is not null)
-            {
-                monica.AddModule<SnapshotConcurrencyProbeModule, SnapshotConcurrencyProbeOption>(options =>
-                    options.Gate = gate);
-            }
-        });
+        builder.AddMonica(ConfigureModules);
         return builder.Build();
+    }
+
+    private static void ConfigureModules(IMonicaBuilder monica)
+    {
+        monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+        monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
+        monica.AddModuleSystem();
     }
 }
 
@@ -154,50 +140,6 @@ internal sealed class SnapshotProjectionGate : IDisposable
             return;
         }
 
-        _entered.Set();
-        _release.Wait();
-    }
-
-    internal void Release() => _release.Set();
-
-    public void Dispose()
-    {
-        _entered.Dispose();
-        _release.Dispose();
-    }
-}
-
-internal sealed class SnapshotConcurrencyProbeModule : MonicaModule<SnapshotConcurrencyProbeOption>
-{
-    public override void ConfigureServices(ModuleContext<SnapshotConcurrencyProbeOption> context)
-    {
-        ScheduleStartupWork(
-            "snapshot-concurrency-probe",
-            Option.Gate.Run,
-            ModuleStartupWorkBarrier.NoBarrier);
-    }
-}
-
-internal sealed class SnapshotConcurrencyProbeOption : ModuleOptions<SnapshotConcurrencyProbeModule>
-{
-    internal SnapshotConcurrencyWorkGate Gate { get; set; } = null!;
-}
-
-internal sealed class SnapshotConcurrencyWorkGate : IDisposable
-{
-    private readonly ManualResetEventSlim _entered = new(initialState: false);
-    private readonly ManualResetEventSlim _release = new(initialState: false);
-
-    internal void WaitUntilEntered(TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        if (!_entered.Wait(timeout, cancellationToken))
-        {
-            throw new TimeoutException("The controlled snapshot-concurrency work did not start.");
-        }
-    }
-
-    internal void Run()
-    {
         _entered.Set();
         _release.Wait();
     }
