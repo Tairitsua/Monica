@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Localization;
 using Monica.BuildingBlocks.Models;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
+using Monica.BuildingBlocks.UI.Models;
 using Monica.UI.Icons;
 
 namespace Monica.BuildingBlocks.UI.Localization;

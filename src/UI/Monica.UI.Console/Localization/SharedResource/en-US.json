@@ -182,6 +182,7 @@
     "OriginalContent": "Original content",
     "NewContent": "Updated content",
     "NoDifferences": "No changes under these rules.",
+    "TooLarge": "The comparison exceeds the input or work limit. Compare smaller excerpts.",
     "ComparisonFailed": "Comparison failed",
     "Title": "Accepted comparison",
     "Scope": "Counts describe the complete comparison.",
@@ -223,7 +224,7 @@
     "ScopeSide": "Showing {0}. Counts cover the complete comparison.",
     "SideLines": "{0} lines",
     "NormalizedLine": "Normalized match",
-    "CharacterFallback": "> character limit"
+    "CharacterFallback": "Line detail only"
   },
   "DiffHighlightPage": {
     "CompareMode": "Compare by",

@@ -1,0 +1,102 @@
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using Microsoft.Extensions.Localization
+@using Monica.Markdown.UI.Localization
+@using Monica.Markdown.Models
+@using Monica.Markdown.UI.Support
+@inject IStringLocalizer<MarkdownResource> L
+
+<header class="reader-toolbar">
+    @if (ShowLibrarySwitcher)
+    {
+        <DocumentLibrarySwitcher CurrentGroup="CurrentGroup" CurrentCulture="@CurrentCulture" OnOpen="OnOpenGroupSwitcher" />
+    }
+    @if (ShowSidebarToggle)
+    {
+        <button type="button" class="mo-icon-button" data-size="small" data-variant="outlined"
+                @onclick="OnToggleSidebar" data-markdown-pane="tree"
+                aria-label="@(IsSidebarVisible ? L["MarkdownViewer:Navbar:HideSidebar"] : L["MarkdownViewer:Navbar:ShowSidebar"])"
+                aria-expanded="@IsSidebarVisible.ToString().ToLowerInvariant()">
+            <MoIcon Icon="@MoIcons.FolderOpen" Size="16px" />
+        </button>
+    }
+    <button type="button" class="mo-button reader-search-button" data-variant="outlined" data-size="small"
+            @onclick="OnOpenDocumentSearch" aria-haspopup="dialog" data-markdown-search-trigger="true"
+            aria-keyshortcuts="Control+K Meta+K /">
+        <MoIcon Icon="@MoIcons.Search" Size="16px" />
+        <span class="reader-search-text">@L["MarkdownViewer:Toolbar:SearchPlaceholder"]</span><kbd class="reader-shortcut">Ctrl K</kbd>
+    </button>
+    @if (ShowLanguageSwitcher)
+    {
+        <label class="reader-language" title="@LanguageLabel">
+            <MoIcon Icon="@MoIcons.Globe" Size="15px" />
+            <select class="mo-input" value="@(CurrentLanguage?.Culture ?? CurrentCulture)" aria-label="@L["MarkdownViewer:Toolbar:SwitchLanguage"]"
+                    @onchange="e => OnLanguageChanged.InvokeAsync(e.Value?.ToString())">
+                @foreach (var language in Languages)
+                {
+                    <option value="@language.Culture">@MarkdownLanguageLabels.GetLabel(language, L)</option>
+                }
+            </select>
+        </label>
+    }
+    @if (Document is not null)
+    {
+        <span class="reader-last-edited" title="@UiTime.Format(Document.LastModifiedUtc)">
+            <span>@L["MarkdownViewer:Metadata:Modified"]</span>
+            <time datetime="@Document.LastModifiedUtc.ToString("O")">@UiTime.FormatDate(Document.LastModifiedUtc)</time>
+        </span>
+    }
+    @if (ShowOutlineToggle)
+    {
+        <button type="button" class="mo-button" data-size="small" @onclick="OnToggleOutline" disabled="@(!HasOutline)"
+                data-variant="@(IsOutlineVisible ? "text" : "outlined")" data-tone="@(IsOutlineVisible ? "primary" : null)"
+                data-markdown-pane="outline"
+                aria-label="@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])"
+                aria-expanded="@IsOutlineVisible.ToString().ToLowerInvariant()">
+            <MoIcon Icon="@MoIcons.ListTree" Size="16px" />
+            <span class="reader-outline-label">@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])</span>
+        </button>
+    }
+</header>
+
+@code {
+    /// <summary>Whether the library visibility control is needed. Defaults to true; a visible persistent sidebar may supply its own collapse control.</summary>
+    [Parameter] public bool ShowSidebarToggle { get; set; } = true;
+
+    /// <summary>Whether the toolbar includes a library chooser. Defaults to true; hide it when the sidebar owns that control.</summary>
+    [Parameter] public bool ShowLibrarySwitcher { get; set; } = true;
+    /// <summary>The accepted document whose actual last-modified date is displayed, or null when no document is selected.</summary>
+    [Parameter] public MarkdownDocument? Document { get; set; }
+
+    /// <summary>The selected library whose identity and registered count are displayed.</summary>
+    [Parameter] public MarkdownDocumentGroup? CurrentGroup { get; set; }
+    /// <summary>The selected document culture, independent of the shell language.</summary>
+    [Parameter] public string? CurrentCulture { get; set; }
+    /// <summary>The selected language descriptor used for the language label.</summary>
+    [Parameter] public MarkdownDocumentLanguage? CurrentLanguage { get; set; }
+    /// <summary>The actual registered languages available in the selected library.</summary>
+    [Parameter] public IReadOnlyList<MarkdownDocumentLanguage> Languages { get; set; } = [];
+    /// <summary>Whether this library permits switching document languages.</summary>
+    [Parameter] public bool ShowLanguageSwitcher { get; set; }
+    /// <summary>Whether the persistent or temporary document index is open.</summary>
+    [Parameter] public bool IsSidebarVisible { get; set; }
+    /// <summary>Whether the persistent or temporary heading outline is open.</summary>
+    [Parameter] public bool IsOutlineVisible { get; set; }
+    /// <summary>Whether the accepted document has actual rendered headings.</summary>
+    [Parameter] public bool HasOutline { get; set; }
+    /// <summary>Requests document-index visibility through the owning page state.</summary>
+    [Parameter] public EventCallback OnToggleSidebar { get; set; }
+    /// <summary>Requests the page-owned native library chooser.</summary>
+    [Parameter] public EventCallback OnOpenGroupSwitcher { get; set; }
+    /// <summary>Requests the page-owned native search dialog.</summary>
+    [Parameter] public EventCallback OnOpenDocumentSearch { get; set; }
+    /// <summary>Requests a registered document culture through the owning location state.</summary>
+    [Parameter] public EventCallback<string> OnLanguageChanged { get; set; }
+    /// <summary>Requests heading-outline visibility through the owning page state.</summary>
+    [Parameter] public EventCallback OnToggleOutline { get; set; }
+    /// <summary>Whether the article outline control belongs in the current view. Defaults to true.</summary>
+    [Parameter] public bool ShowOutlineToggle { get; set; } = true;
+
+    private string LanguageLabel => CurrentLanguage is { } language
+        ? MarkdownLanguageLabels.GetLabel(language, L)
+        : CurrentCulture ?? L["MarkdownViewer:Toolbar:SwitchLanguage"].Value;
+}

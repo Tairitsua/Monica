@@ -1,11 +1,11 @@
-using Monica.Core.UI.UIDependencyInjection.State;
+using Monica.Core.UI.DependencyInjection.State;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -44,7 +44,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 
-                registry.AddPage<UIDependencyInjectionPage>(new()
+                registry.AddPage<DependencyInjectionPage>(new()
                 {
                     Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Title"),
                     Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Description"),
@@ -52,7 +52,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     Navigation = [new(category, MoIcons.Workflow, 10)]
                 });
 
-                registry.AddPage<UIDependencyInjectionServicesPage>(new()
+                registry.AddPage<DependencyInjectionServicesPage>(new()
                 {
                     Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Title"),
                     Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Description"),

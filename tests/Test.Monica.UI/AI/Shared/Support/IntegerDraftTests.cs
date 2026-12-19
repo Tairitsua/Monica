@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Monica.AI.UI.Shared.Support;
-using Monica.AI.UI.UIChat.Support;
+using Monica.AI.UI.Chat.Support;
 using Xunit;
 
 namespace Test.Monica.AI.UI.Shared.Support;

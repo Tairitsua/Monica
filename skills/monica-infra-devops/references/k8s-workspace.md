@@ -21,7 +21,7 @@ Complete the web host with `app.UseMonica()` and `app.MapMonica()`. Shared navig
 
 ## Inventory and runtime configuration
 
-`UIK8SPage` owns `/ui/k8s`, `/ui/k8s/pods` and `/ui/k8s/runtime-config`. All three require `K8S.View`. The scoped `K8SFacade` enforces permissions even without the UI.
+`K8SPage` owns `/ui/k8s`, `/ui/k8s/pods` and `/ui/k8s/runtime-config`. All three require `K8S.View`. The scoped `K8SFacade` enforces permissions even without the UI.
 
 | Permission | Operations |
 | --- | --- |

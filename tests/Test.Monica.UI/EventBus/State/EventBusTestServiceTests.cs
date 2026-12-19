@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
-using Monica.EventBus.UI.UIEventBus.Models;
-using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.Models;
+using Monica.EventBus.UI.State;
 using Monica.Testing.Hosting;
 using Test.Monica.UI.EventBus.State.Support;
 using Xunit;

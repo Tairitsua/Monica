@@ -1,0 +1,112 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
+@inject PermissionViewState Permissions
+@using Monica.Core.Results
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Facades
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
+@inject StateStoreFacade Service
+@using Monica.UI.Hosting
+@inject IStringLocalizer<StateStoreResource> L
+@implements IAsyncDisposable
+
+<MoPageModule Asset="_content/Monica.StateStore.UI/StateStore/state-workspace.js" />
+<div class="mo-workbench-container">
+<mo-state-workspace class="ss-page mo-page-shell mo-page-shell--workbench">
+    @Header(this)
+    @if (_error is not null)
+    {
+        <MoSemanticCallout Severity="@(Snapshot is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                          Title="@L[Snapshot is null ? "Evidence:DiscoveryFailed" : "Evidence:Stale"]">
+            <span>@_error</span>
+            <button type="button" class="ss-inline-btn" @onclick="RefreshAsync">@L["Dashboard:Actions:Retry"]</button>
+        </MoSemanticCallout>
+    }
+    @if (Snapshot?.FailedRegistrations > 0)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:PartialTitle"]">@L["Evidence:Partial", Snapshot.FailedRegistrations]</MoSemanticCallout>
+    }
+    @if (Snapshot is null && _error is null)
+    {
+        <MoContentState Loading="true">
+            <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
+            <p>@L["Evidence:Discovering"]</p>
+        </MoContentState>
+    }
+    else if (Snapshot is not null && Inventory.Providers.Count == 0)
+    {
+        <section class="mo-vl-surface ss-empty">
+            <MoContentState>
+                <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="18px" /></span>
+                <h2>@L["Dashboard:Messages:NoProviders"]</h2>
+                <p>@L["Dashboard:Messages:NoProvidersDescription"]</p>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@_loading" @onclick="RefreshAsync">@L["KeyExplorer:Actions:RefreshProviders"]</button>
+            </MoContentState>
+        </section>
+    }
+    else if (Snapshot is not null)
+    {
+        @ChildContent(this)
+    }
+</mo-state-workspace>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment<StateStoreWorkspace> Header { get; set; } = null!;
+    [Parameter, EditorRequired] public RenderFragment<StateStoreWorkspace> ChildContent { get; set; } = null!;
+    internal StateStoreProviderSnapshot? Snapshot { get; private set; }
+    internal StateStoreInventory Inventory { get; private set; } = new([]);
+    internal bool IsLoading => _loading;
+    private string? _error;
+    private bool _loading;
+    private bool _disposed;
+    private Task? _refresh;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => firstRender ? RefreshAsync() : Task.CompletedTask;
+
+    internal Task RefreshAsync()
+    {
+        if (_disposed) return Task.CompletedTask;
+        if (_loading) return _refresh ?? Task.CompletedTask;
+        _loading = true;
+        StateHasChanged();
+        return _refresh = RefreshCoreAsync();
+    }
+
+    private async Task RefreshCoreAsync()
+    {
+        try
+        {
+            var access = await Permissions.EvaluateBatchAsync([StateStorePermissions.Write, StateStorePermissions.Delete]);
+            var result = await Service.GetProviderSnapshotAsync();
+            if (_disposed) return;
+            if (result.IsFailure() || result.Data is not { } snapshot)
+            {
+                _error = L["Evidence:DiscoveryFailedBody"];
+                return;
+            }
+
+            Snapshot = snapshot;
+            Inventory = new(snapshot.Providers)
+            {
+                CanWrite = access[StateStorePermissions.Write].IsAllowed,
+                CanDelete = access[StateStorePermissions.Delete].IsAllowed
+            };
+            _error = null;
+        }
+        finally
+        {
+            _loading = false;
+            if (!_disposed) StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_refresh is not null) await _refresh;
+    }
+}

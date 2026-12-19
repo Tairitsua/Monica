@@ -78,7 +78,7 @@
         }
     </ChildContent>
     <FooterContent>
-        <div class="mo-stack mo-row mo-wrap">
+        <div class="mo-vl-actions">
             <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
             <a href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-variant="outlined">@L["Console:QuickView:OpenHistory"]</a>
         </div>
@@ -149,7 +149,7 @@
                     → <ConfigurationSensitiveText Value="@(row.MutationKind == ConfigurationMutationKind.Remove ? null : row.NewValue.Json)" IsSensitive="@ConfigurationNodes.ContainsSensitiveValue(node)" ResetKey="@row.HistoryId" /></div>
             </div>
         }
-        @if (_history.Count == 0) { <p class="mo-text mo-body1">@L["History:Table:Empty"]</p> }
+        @if (_history.Count == 0) { <p class="mo-text mo-text--lead">@L["History:Table:Empty"]</p> }
     </div>;
 
     private void Dismiss() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>

@@ -8,8 +8,7 @@ using Monica.Locker.UI.Localization;
 using Monica.Locker.UI.Pages;
 using Monica.Locker.UI.State;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Modules;
 
@@ -37,13 +36,13 @@ public sealed class ModuleLockerUI : MonicaModule<ModuleLockerUIOption>, IUIModu
         {
             var category = registry.RegisterLocalizedCategory<LockerResource>("Monica.Locker", "Navigation:Category", 15,
                 parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Key);
-            registry.AddPage<UILeasesPage>(new()
+            registry.AddPage<LeasesPage>(new()
             {
                 Title = UIRegistryText.Localized<LockerResource>("Navigation:Leases"),
                 RequiredPermissions = [LockerPermissions.View],
                 Navigation = [new(category, MoIcons.Network, 10)]
             });
-            registry.AddPage<UILocksPage>(new()
+            registry.AddPage<LocksPage>(new()
             {
                 Title = UIRegistryText.Localized<LockerResource>("Navigation:Locks"),
                 RequiredPermissions = [LockerPermissions.View]

@@ -9,6 +9,7 @@ export async function prepareModules() {
 }
 
 export function resolveModule(path) {
-    const url = new URL(path, document.baseURI).href;
+    // Resolve document-relative interop paths through the same import map as nested imports.
+    const url = import.meta.resolve(new URL(path, document.baseURI).href);
     return modules.get(url) ?? import(url);
 }

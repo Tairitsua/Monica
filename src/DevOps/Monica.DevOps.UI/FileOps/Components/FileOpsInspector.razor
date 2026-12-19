@@ -147,7 +147,7 @@
                     <p>@UnavailableDescription</p>
                     @if (Entry?.TextPreview == FileOpsTextPreviewKind.Oversized && PolicyAvailable)
                     {
-                        <a href="@UIFileOpsPolicyPage.Href" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Sliders" />@L["Design:InspAdjustTextLimit"]</a>
+                        <a href="@FileOpsPolicyPage.Href" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Sliders" />@L["Design:InspAdjustTextLimit"]</a>
                     }
                     @if (Controller.InspectedFile is { } retained && !SamePath(retained.FullPath, InspectedPath))
                     {

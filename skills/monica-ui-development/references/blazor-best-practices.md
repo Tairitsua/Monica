@@ -23,7 +23,7 @@ For a Monica component or session that owns asynchronous work, use `Monica.UI.Ho
 
 ```razor
 @using Monica.UI.Hosting
-@using Monica.Repository.UI.UIRepository.State
+@using Monica.Repository.UI.State
 @inject RepositoryDashboardState State
 @implements IAsyncDisposable
 
@@ -51,11 +51,15 @@ Fingerprint collocated modules in their RCL using `StaticWebAssetFingerprintPatt
 | --- | --- |
 | Self-contained custom element in Console | Render `<MoPageModule Asset="_content/YourLibrary/js/chart.js" />` from `Monica.UI.Hosting` under Console providers. Keep the asset stable per instance. The document deduplicates URLs across prerender and interactive visits. Keep native controls usable if import fails. |
 | Element effects that may overlap | Use [`MoElementModule`](../../monica-ui-components/references/primitives.md#retire-element-effects) and serialize updates if their order matters. |
-| Serialized calls in a Monica Server circuit | Use `new JsModuleSession(js, path, lifetime)` from `Monica.UI.Shell.Support` with scoped `Monica.UI.Hosting.UIBrowserLifetime`. Dispose the session on retirement. |
+| Serialized calls in a Monica Server circuit | Use `new JsModuleSession(js, path, lifetime)` from `Monica.UI.Hosting` with scoped `Monica.UI.Hosting.UIBrowserLifetime`. Dispose the session on retirement. |
 
 If the **first interactive render** needs exports, the Host with `DocumentRecovery` can preload the module. Emit `<script type="module" data-mo-module src="@path"></script>` only during prerender, in the initial response before streaming updates. Use the same resolved URL with `new JsModuleSession(js, path, lifetime, JsModuleSession.DocumentResolver)` or `new MoElementModule(js, path, lifetime.Closed, JsModuleSession.DocumentResolver)`. Startup waits for marked scripts. The resolver reuses the namespace on cold entry and imports missing modules on later visits. Keep optional features lazy and use ordinary imports outside this host.
 
 For direct circuit calls that disposal must drain, create `using var call = lifetime.StartCall();` per invocation and pass `call.Token` to the runtime. This preserves the configured timeout and signals permanent circuit closure. A temporary disconnect leaves the circuit alive. Component retirement can happen earlier and needs its own tracking.
+
+Use a single logical asset key such as `_content/YourLibrary/js/panel.js`. In the HTML document, place `<ImportMap />` after the base element and before module scripts. Use `Assets[key]` in script sources. `JsModuleSession.DocumentResolver` maps document-relative paths to those same URLs and returns prepared namespaces synchronously. A module Worker needs its own entry resolution and cannot use the document map for its internal imports.
+
+Console modules can use `downloadBlob(blob, fileName)` from `Monica.UI.Console/js/mo-download.js` for a finished Blob and `MoClipboard.copyText(text)` for text. The feature owns authorization, network streams and preview URL disposal. For linear keyboard navigation, `rovingIndex(key, current, count)` from `js/roving-index.js` clamps movement and returns -1 for an unrelated key or empty list. The control owns allowed keys, focus, tab stops, selection and activation.
 
 ### 2.4 Release a directly imported reference
 

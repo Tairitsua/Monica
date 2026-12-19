@@ -35,9 +35,9 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
 
     internal static string PathFor(GitWorkspacePageKind page) => page switch
     {
-        GitWorkspacePageKind.History => UIGitSyncHistoryPage.PAGE_URL,
-        GitWorkspacePageKind.Credentials => UIGitCredentialsPage.PAGE_URL,
-        _ => UIGitRepositoriesPage.PAGE_URL
+        GitWorkspacePageKind.History => GitSyncHistoryPage.PAGE_URL,
+        GitWorkspacePageKind.Credentials => GitCredentialsPage.PAGE_URL,
+        _ => GitRepositoriesPage.PAGE_URL
     };
 
     internal static string Href(GitWorkspacePageKind page) => PathFor(page).TrimStart('/');

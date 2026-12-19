@@ -1,12 +1,11 @@
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Support;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Components;
 using Monica.JobScheduler.UI.Pages;
-using Monica.JobScheduler.UI.UIJobScheduler.Components;
-using Monica.JobScheduler.UI.UIJobScheduler.State;
+using Monica.JobScheduler.UI.State;
 using Monica.Modules;
 using Monica.UI.Shared.Components.Dialogs;
 using Test.Monica.JobScheduler.UI.Infrastructure;

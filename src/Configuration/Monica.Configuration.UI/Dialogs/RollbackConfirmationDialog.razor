@@ -5,7 +5,7 @@
 <MoDialog Width="1000px" Dismissible="@(!_saving)">
     <TitleContent><MoDialogHeading Text="@L[Group is not null ? "Rollback:GroupTitle" : Rows.Count == 1 ? "Rollback:SingleTitle" : "Rollback:SelectionTitle"]" /></TitleContent>
     <ChildContent>
-        <div class="mo-stack mo-gap-2">
+        <div class="cfg-rollback-confirmation">
             @if (_loading)
             {
                 <progress class="mo-progress"></progress>

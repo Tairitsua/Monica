@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 using Monica.Modules;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 

@@ -1,0 +1,109 @@
+import { rovingIndex } from "../../Monica.UI.Console/js/roving-index.js";
+
+// These listeners belong to their rendered elements. No window-level handlers or callback
+// references survive when an explorer or provider page is removed.
+customElements.define("mo-state-workspace", class extends HTMLElement {
+    constructor() {
+        super();
+        connectNavigation(this);
+    }
+});
+
+function connectNavigation(root) {
+    const move = event => {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+        const group = event.target.closest('[data-ss-roving]');
+        if (!group || !event.target.matches('[data-ss-roving-item]')) return;
+        const items = [...group.querySelectorAll('[data-ss-roving-item]')];
+        const next = rovingIndex(event.key, items.indexOf(event.target), items.length);
+        if (next < 0) return;
+        event.preventDefault();
+        items[next].focus();
+    };
+    const remember = event => {
+        const group = event.target.closest('[data-ss-roving]');
+        if (!group || !event.target.matches('[data-ss-roving-item]')) return;
+        for (const item of group.querySelectorAll('[data-ss-roving-item]')) {
+            item.tabIndex = item === event.target ? 0 : -1;
+        }
+    };
+    root.addEventListener('keydown', move);
+    root.addEventListener('focusin', remember);
+}
+
+customElements.define("mo-state-browser", class extends HTMLElement {
+    constructor() {
+        super();
+        connectResizer(this);
+    }
+});
+
+function connectResizer(root) {
+    let drag = null;
+
+    const setWidth = (handle, value) => {
+        const width = Math.max(30, Math.min(65, value));
+        root.style.setProperty('--ss-list-w', width + '%');
+        handle.setAttribute('aria-valuenow', String(Math.round(width)));
+    };
+    const down = event => {
+        const handle = event.target.closest('.pane-resizer');
+        if (!handle || event.button !== 0) return;
+        event.preventDefault();
+        handle.focus({ preventScroll: true });
+        handle.setPointerCapture(event.pointerId);
+        drag = { handle, id: event.pointerId };
+    };
+    const move = event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const rect = drag.handle.parentElement.getBoundingClientRect();
+        setWidth(drag.handle, (event.clientX - rect.left) / rect.width * 100);
+    };
+    const up = event => { if (event.pointerId === drag?.id) drag = null; };
+    const keydown = event => {
+        const handle = event.target.closest('.pane-resizer');
+        if (!handle) return;
+        const current = Number(handle.getAttribute('aria-valuenow')) || 39;
+        const destinations = { ArrowLeft: current - 2, ArrowRight: current + 2, Home: 39, End: 65 };
+        if (!Object.hasOwn(destinations, event.key)) return;
+        event.preventDefault();
+        setWidth(handle, destinations[event.key]);
+    };
+    const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up, lostpointercapture: up, keydown };
+    for (const [name, listener] of Object.entries(events)) root.addEventListener(name, listener);
+}
+
+customElements.define("mo-state-check", class extends HTMLElement {
+    static observedAttributes = ["data-mixed"];
+
+    attributeChangedCallback() {
+        queueMicrotask(() => {
+            if (this.isConnected) this.querySelector("input").indeterminate = this.dataset.mixed === "true";
+        });
+    }
+});
+
+function focusElement(element) {
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+customElements.define("mo-state-focus", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (!this.isConnected) return;
+            const root = this.closest("mo-state-browser");
+            if (root.dataset.detailOpen === "true") {
+                const back = root.querySelector(".ss-back-btn");
+                if (back?.getClientRects().length) focusElement(root.querySelector(".ss-detail-head h2"));
+                return;
+            }
+
+            const button = [...root.querySelectorAll(".ss-key-btn")].find(item => item.dataset.key === this.dataset.key);
+            const group = button?.closest("details");
+            if (group) group.open = true;
+            focusElement(button ?? root.querySelector(".ss-inv-title h2"));
+        });
+    }
+});

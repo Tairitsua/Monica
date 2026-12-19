@@ -1,5 +1,5 @@
 using Monica.JobScheduler.Models;
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Support;
 using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 

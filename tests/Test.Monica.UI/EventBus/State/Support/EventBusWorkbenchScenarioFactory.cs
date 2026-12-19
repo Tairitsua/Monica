@@ -1,5 +1,5 @@
 using Monica.Core.Modularity.Abstractions;
-using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.State;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 

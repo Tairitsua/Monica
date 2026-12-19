@@ -1,0 +1,289 @@
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Chat.Support
+@using Monica.UI.Shared.Components.Markdown
+@using Monica.AI.UI.Shared.Support
+@implements IAsyncDisposable
+@inject MoDialogs Dialogs
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
+@inject MoNotifications Notices
+@inject IStringLocalizer<AIResource> L
+
+<article class="message-wrapper @(IsUser ? "user-message" : "assistant-message")">
+    @if (_isEditing)
+    {
+        <div class="edit-area">
+            <textarea class="mo-input" aria-label="@L["Chat:Actions:Edit"]"
+                      @bind="_editContent" @bind:event="oninput" rows="3"></textarea>
+            <div class="edit-actions">
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        @onclick="HandleCancelEdit">@L["Common:Actions:Cancel"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                        @onclick="HandleSaveEdit">@L["Workbench:EditAndResend"]</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        @if (!IsUser) { <span class="assistant-avatar mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Bot" Size="16px" /></span> }
+        <div class="message-content">
+            @if (Message.Parts.Any(part => part.Attachment is not null))
+            {
+                <ChatAttachments Attachments="@Message.Parts.Where(part => part.Attachment is not null).Select(part => part.Attachment!).ToArray()" SessionId="@SessionId" />
+            }
+            @if (!IsUser)
+            {
+                <ChatExecutionProcess Steps="@Steps" Running="@Running" FinalAnswerStepId="@FinalAnswerStepId" EnableMarkdown="@EnableMarkdown" OnInspect="@OnInspect" SystemChanges="@SystemChanges" OnInspectSystem="@OnInspectSystem" />
+            }
+            @if (IsUser)
+            {
+                <div class="user-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div>
+            }
+            else if (!string.IsNullOrEmpty(DisplayContent))
+            {
+                @if (EnableMarkdown)
+                {
+                    <div class="message-prose">
+                        <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" OnLinkClick="HandleMarkdownLinkClickAsync" />
+                    </div>
+                }
+                else { <div class="plain-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div> }
+            }
+            @if (Running && string.IsNullOrEmpty(DisplayContent) && Steps.Count == 0)
+            {
+                <span class="waiting-label"><span class="mo-spinner" data-size="small" aria-hidden="true"></span>@L["Workbench:Waiting"]</span>
+            }
+            @if (!IsUser) { @MessageFooter() }
+        </div>
+        @if (IsUser) { @MessageFooter() }
+    }
+</article>
+
+@code {
+    private RenderFragment MessageFooter() => @<footer class="message-footer">
+        @if (IsUser) { <time datetime="@Message.CreatedAt.ToString("O")">@UiTime.FormatTime(Message.CreatedAt)</time> }
+        @if (Status is ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted or ChatExecutionStatus.AwaitingApproval)
+        {
+            <span class="mo-text mo-text--caption" data-tone="@ChatExecutionPresentation.StatusTone(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</span>
+        }
+        @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
+        <div class="message-actions">
+            <button type="button" class="mo-icon-button" data-size="small"
+                    @onclick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")"
+                    aria-label="@L["Chat:Actions:Copy"]"><MoIcon Icon="@MoIcons.Copy" /></button>
+            @if (IsUser) { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]"><MoIcon Icon="@MoIcons.Edit" /></button> }
+            else { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]"><MoIcon Icon="@MoIcons.Refresh" /></button> }
+        </div>
+    </footer>;
+
+    [Parameter] public required AIChatMessage Message { get; set; }
+    [Parameter] public bool EnableMarkdown { get; set; } = true;
+    [Parameter] public IReadOnlyList<ChatExecutionStep> Steps { get; set; } = [];
+    [Parameter] public bool Running { get; set; }
+    [Parameter] public ChatExecutionStatus? Status { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? SessionId { get; set; }
+    [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, TrajectorySystemEvidence>? SystemChanges { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
+    private ChatExecutionStep? FinalRequest => Steps.LastOrDefault(step => step.Request is { Output.Count: > 0 });
+    private string? FinalAnswerStepId => FinalRequest?.Request?.Output.Any(part => part.Kind == ChatContentKind.ToolCall) == false ? FinalRequest.Id : null;
+    private string DisplayContent => IsUser || Steps.Count == 0 ? Message.Content
+        : FinalAnswerStepId is not null ? string.Concat(FinalRequest!.Request!.Output.Where(part => part.Kind == ChatContentKind.Text).Select(part => part.Text)) : string.Empty;
+    [Parameter] public EventCallback<(AIChatMessage Message, string NewContent)> OnEdit { get; set; }
+    [Parameter] public EventCallback<AIChatMessage> OnRetry { get; set; }
+
+    private bool IsUser => Message.Role == AIChatRole.User;
+    private bool _isEditing;
+    private string _editContent = string.Empty;
+
+    private readonly OperationLifetime _operations = new();
+    private AIAdministrationDialogSession _dialogs = null!;
+    private string? _originSessionId;
+    private string? _originMessageId;
+    private int _generation;
+    private bool _copying;
+    private bool _openingLink;
+    private Task? _retirement;
+
+    protected override void OnInitialized()
+    {
+        _dialogs = CreateDialogOwner();
+    }
+
+    private AIAdministrationDialogSession CreateDialogOwner() => new(Dialogs);
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_originSessionId == SessionId && _originMessageId == Message.Id) return Task.CompletedTask;
+        var firstIdentity = _originMessageId is null;
+        _originSessionId = SessionId;
+        _originMessageId = Message.Id;
+        _generation++;
+        _isEditing = false;
+        _editContent = string.Empty;
+        if (firstIdentity || _operations.IsRetired) return Task.CompletedTask;
+        var previous = _dialogs;
+        _dialogs = CreateDialogOwner();
+        return _operations.RunAsync(_ => previous.DisposeAsync().AsTask());
+    }
+
+    private bool CanPublish(int generation) => !_operations.IsRetired && generation == _generation;
+    private Task PublishAsync(int generation, Action action) => CanPublish(generation)
+        ? InvokeAsync(() => { if (CanPublish(generation)) action(); }) : Task.CompletedTask;
+
+    private async Task HandleCopy()
+    {
+        if (_operations.IsRetired || _copying) return;
+        _copying = true;
+        var content = DisplayContent;
+        var generation = _generation;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    // The browser clipboard producer has no cancellation contract. Drain its real result.
+                    var success = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", content);
+                    await PublishAsync(generation, () => Notices.Publish(success ? L["Chat:Clipboard:Copied"] : L["Chat:Clipboard:CopyFailed"],
+                        success ? MoNoticeKind.Success : MoNoticeKind.Error));
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception) { await PublishAsync(generation, () => Notices.Publish(L["Chat:Clipboard:CopyFailed"], MoNoticeKind.Error)); }
+                finally
+                {
+                    _copying = false;
+                    await PublishAsync(_generation, StateHasChanged);
+                }
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
+
+    private void HandleStartEdit()
+    {
+        if (_operations.IsRetired || Disabled) return;
+        _editContent = Message.Content;
+        _isEditing = true;
+    }
+
+    private void HandleCancelEdit()
+    {
+        _isEditing = false;
+        _editContent = string.Empty;
+    }
+
+    private async Task HandleSaveEdit()
+    {
+        if (_operations.IsRetired || Disabled) return;
+        if (string.IsNullOrWhiteSpace(_editContent))
+        {
+            Notices.Publish(L["Chat:Validation:MessageRequired"], MoNoticeKind.Warning);
+            return;
+        }
+
+        var generation = _generation;
+        var message = Message;
+        var content = _editContent;
+        _isEditing = false;
+        // The parent owns generation; its callback can remove this message while awaiting the stream.
+        await OnEdit.InvokeAsync((message, content));
+        if (CanPublish(generation)) _editContent = string.Empty;
+    }
+
+    private async Task HandleRetry()
+    {
+        if (_operations.IsRetired || Disabled) return;
+        await OnRetry.InvokeAsync(Message);
+    }
+
+    private async Task HandleMarkdownLinkClickAsync(string targetUrl)
+    {
+        if (_operations.IsRetired || _openingLink || string.IsNullOrWhiteSpace(targetUrl)) return;
+        if (ChatMarkdownCapabilityLinks.Read(targetUrl) is { } capability)
+        {
+            await OnInspectReference.InvokeAsync(capability);
+            return;
+        }
+        _openingLink = true;
+        var generation = _generation;
+        var dialogs = _dialogs;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (IsExternalUrl(targetUrl))
+                    {
+                        await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank", "noopener,noreferrer");
+                        return;
+                    }
+                    if (TryResolveMarkdownSourcePath(targetUrl, out var sourcePath))
+                    {
+                        await dialogs.ShowAsync<ChatSourcePreviewDialog>(L["Chat:SourcePreview:Title"],
+                            new() { [nameof(ChatSourcePreviewDialog.SourcePath)] = sourcePath },
+                            new() { Width = "600px" });
+                        return;
+                    }
+                    if (CanPublish(generation)) NavigationManager.NavigateTo(targetUrl);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception exception)
+                {
+                    await PublishAsync(generation, () => Notices.Publish($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", MoNoticeKind.Error));
+                }
+                finally { _openingLink = false; }
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
+
+    private static bool TryResolveMarkdownSourcePath(string rawUrl, out string sourcePath)
+    {
+        sourcePath = string.Empty;
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return false;
+        }
+
+        var trimmedUrl = rawUrl.Trim();
+        if (trimmedUrl.StartsWith('#') || trimmedUrl.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // HTTP(S) has already been routed externally. Only local catalog paths reach preview.
+        if (!trimmedUrl.StartsWith('/') && Uri.TryCreate(trimmedUrl, UriKind.Absolute, out _)) return false;
+
+        var withoutFragment = trimmedUrl.Split(['#', '?'], 2)[0];
+        if (!withoutFragment.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        sourcePath = NormalizeSourcePath(withoutFragment);
+        return !string.IsNullOrWhiteSpace(sourcePath);
+    }
+
+    private static bool IsExternalUrl(string targetUrl)
+        => Uri.TryCreate(targetUrl, UriKind.Absolute, out var absoluteUri)
+           && (string.Equals(absoluteUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(absoluteUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+
+    private static string NormalizeSourcePath(string value)
+        => Uri.UnescapeDataString(value.Replace('\\', '/')).Trim().TrimStart('/');
+
+    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
+    private async Task RetireAsync() => await Task.WhenAll(_operations.RetireAsync().AsTask(), _dialogs.DisposeAsync().AsTask());
+
+}

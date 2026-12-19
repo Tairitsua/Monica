@@ -3,10 +3,9 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
-using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
+using Monica.BuildingBlocks.UI.Components;
+using Monica.ServiceDiscovery.UI.Workbench;
 using Monica.UI.Hosting;
-using Monica.UI.Shell.Support;
 using NSubstitute;
 using Xunit;
 

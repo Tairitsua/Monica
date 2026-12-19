@@ -10,7 +10,7 @@ using Monica.DevOps.UI.FileOps.Pages;
 using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
 using Monica.DevOps.UI.Localization;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.FileOps.Components;
@@ -24,7 +24,7 @@ public partial class FileOpsWorkspace
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private IStringLocalizer<FileOpsUIResource> L { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
-    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
+    [Inject] private IPageAccess PageAccess { get; set; } = null!;
 
     /// <summary>Shows the sibling runtime-policy page in the shared Files visit.</summary>
     [Parameter] public bool IsPolicy { get; set; }
@@ -70,7 +70,7 @@ public partial class FileOpsWorkspace
 
         await Track(async () =>
         {
-            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
+            _accessDenied = !await CanAccessAsync<FileOpsPolicyPage>();
             if (_retired) return;
             if (IsPolicy)
             {
@@ -78,7 +78,7 @@ public partial class FileOpsWorkspace
                 {
                     await ReadPolicyAsync();
                     if (!_retired && _browse is null && _config is { } current &&
-                        await CanAccessAsync<UIFileOpsPage>())
+                        await CanAccessAsync<FileOpsPage>())
                     {
                         await _controller.NavigateAsync(current.StartupPath);
                     }
@@ -102,7 +102,7 @@ public partial class FileOpsWorkspace
         if (!_retired && !_initializing && _legacyRedirect)
         {
             _legacyRedirect = false;
-            Navigation.NavigateTo(UIFileOpsPolicyPage.Href, replace: true);
+            Navigation.NavigateTo(FileOpsPolicyPage.Href, replace: true);
         }
         return Task.CompletedTask;
     }
@@ -121,7 +121,7 @@ public partial class FileOpsWorkspace
             if (!_retired && string.Equals(Navigation.Uri, args.Location, StringComparison.Ordinal))
             {
                 if (_query.LegacyPolicy && !_accessDenied)
-                    Navigation.NavigateTo(UIFileOpsPolicyPage.Href, replace: true);
+                    Navigation.NavigateTo(FileOpsPolicyPage.Href, replace: true);
                 StateHasChanged();
             }
         }));
@@ -385,7 +385,7 @@ public partial class FileOpsWorkspace
         _policyWorking = true;
         try
         {
-            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
+            _accessDenied = !await CanAccessAsync<FileOpsPolicyPage>();
             if (_retired || _accessDenied) return;
             var revision = PolicyDraft?.Revision;
             if (PolicyDraft?.IsDirty == true && !await ConfirmPolicyDiscardAsync()) return;
@@ -402,7 +402,7 @@ public partial class FileOpsWorkspace
         var candidate = form.Draft.Clone();
         try
         {
-            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
+            _accessDenied = !await CanAccessAsync<FileOpsPolicyPage>();
             if (_retired || _accessDenied || form.Revision != revision) return;
             var prior = _controller.LastCommand;
             await _controller.SavePolicyAsync(candidate, ConfirmDiscardAsync);
@@ -476,8 +476,8 @@ public partial class FileOpsWorkspace
         }
     }
 
-    private bool IsFilesRoute(string uri) => IsRoute(uri, UIFileOpsPage.PAGE_URL);
-    private bool IsFamilyRoute(string uri) => IsFilesRoute(uri) || IsRoute(uri, UIFileOpsPolicyPage.PAGE_URL);
+    private bool IsFilesRoute(string uri) => IsRoute(uri, FileOpsPage.PAGE_URL);
+    private bool IsFamilyRoute(string uri) => IsFilesRoute(uri) || IsRoute(uri, FileOpsPolicyPage.PAGE_URL);
     private bool IsRoute(string uri, string route) => string.Equals(Navigation.ToAbsoluteUri(uri).AbsolutePath.TrimEnd('/'),
         Navigation.ToAbsoluteUri(route.TrimStart('/')).AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
     private static bool SamePath(string? left, string? right) => string.Equals(left, right,

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.UI.Shell.Models;
+using Monica.UI.Authorization;
+using Monica.UI.Hosting;
+using Monica.UI.Routing;
 
 namespace Monica.UI.Shell.Support;
 
@@ -9,7 +11,7 @@ namespace Monica.UI.Shell.Support;
 public sealed class ShellHomeResolver(
     IOptions<ModuleShellUIOption> options,
     IPageCatalog catalog,
-    PageAccessEvaluator access,
+    IPageAccess access,
     IEnumerable<EndpointDataSource> endpointSources)
 {
     /// <summary>Returns the brand's home href, independent of the active route, or null when the host has no home.</summary>
@@ -61,7 +63,7 @@ public sealed class ShellHomeResolver(
                     !methods.HttpMethods.Contains("GET", StringComparer.OrdinalIgnoreCase))
                     continue;
 
-                if (endpoint.Metadata.GetMetadata<ShellRouteRedirect>() is not { } redirect)
+                if (endpoint.Metadata.GetMetadata<RouteRedirect>() is not { } redirect)
                     return "/";
 
                 // An opted-in root endpoint resolves a destination with root excluded.

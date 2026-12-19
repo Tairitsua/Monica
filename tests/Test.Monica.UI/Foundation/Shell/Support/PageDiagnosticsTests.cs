@@ -10,8 +10,8 @@ using Monica.Testing.Hosting;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.Support;
@@ -90,7 +90,7 @@ public sealed class PageDiagnosticsTests
         Assert.Equal(["explain/reports", "explain/reports/charts", "explain/reports/{id}"], result.DeclaredRoutes);
         Assert.True(diagnostics.ExplainPage(typeof(HostPage)).IsEnabled);
         await using var scope = app.CreateScope(Token);
-        var access = await scope.Resolve<PageAccessEvaluator>().EvaluatePageAsync(typeof(ReportsPage), Token);
+        var access = await scope.Resolve<IPageAccess>().EvaluatePageAsync(typeof(ReportsPage), Token);
         Assert.Equal(PageAccessStatus.NotFound, access.Status);
     }
 
@@ -135,7 +135,7 @@ public sealed class PageDiagnosticsTests
             builder.AddUIHost(options => options.AddPageAssembly(typeof(RestrictedPage).Assembly))).CreateAsync(cancellationToken: Token);
         var diagnostics = app.Services.GetRequiredService<PageDiagnostics>();
         await using var scope = app.CreateScope(Token);
-        var evaluator = scope.Resolve<PageAccessEvaluator>();
+        var evaluator = scope.Resolve<IPageAccess>();
 
         var restricted = diagnostics.ExplainPage(typeof(RestrictedPage));
         Assert.False(restricted.AllowsAnonymous);

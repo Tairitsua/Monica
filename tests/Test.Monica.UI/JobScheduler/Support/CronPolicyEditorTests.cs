@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Support;
 using Monica.JobScheduler.Utils;
 using Xunit;
 

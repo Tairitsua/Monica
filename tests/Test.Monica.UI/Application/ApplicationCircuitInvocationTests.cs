@@ -172,7 +172,7 @@ internal sealed class CircuitInvocationTestApplicationFactory : InvocationTestAp
             auth.For("Item.Change").AllowAnonymous();
             auth.For("Item.Delete").Deny("ReadOnly");
         });
-        builder.AddApplicationUI();
+        builder.AddUIHost();
     }
 
     protected override void ConfigureServices(IServiceCollection services)

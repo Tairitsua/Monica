@@ -2,6 +2,8 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Models;
 
 namespace Monica.UI.Shell.Support;
@@ -9,7 +11,7 @@ namespace Monica.UI.Shell.Support;
 /// <summary>Builds a localized search snapshot from the current circuit's authorized navigation.</summary>
 internal sealed class NavigationSearchCatalog(
     IPageCatalog pageCatalog,
-    PageAccessEvaluator pageAccess,
+    IPageAccess pageAccess,
     ILocalizationCatalog localizationCatalog,
     IStringLocalizer<NavigationSearchResource> localizer)
 {

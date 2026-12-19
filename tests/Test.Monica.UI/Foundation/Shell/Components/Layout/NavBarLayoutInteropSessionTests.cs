@@ -5,7 +5,7 @@ using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.UI.Shell.Components.Layout;
-using Test.Monica.UI.UIModuleSystem;
+using Test.Monica.UI.ModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.Components.Layout;

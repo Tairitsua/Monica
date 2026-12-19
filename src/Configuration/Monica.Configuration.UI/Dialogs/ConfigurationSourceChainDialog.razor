@@ -29,8 +29,8 @@
                 @foreach (var value in chain.Kind == ConfigurationKind.Startup ? chain.StartupValues.Concat(chain.Values) : chain.Values)
                 {
                     <div class="mo-card pa-3 mb-2">
-                        <div class="mo-stack mo-gap-1">
-                            <div class="mo-stack mo-row mo-wrap mo-align-center">
+                        <div class="cfg-source-details">
+                            <div class="mo-vl-actions">
                                 <strong>@value.Source.DisplayName</strong>
                                 <code>@value.Source.SourceKey</code>
                                 <ConfigurationBadge>@value.Source.PriorityIndex</ConfigurationBadge>
@@ -41,13 +41,13 @@
                             </div>
                             <ConfigurationSensitiveText Value="@value.DisplayValue" IsSensitive="@(value.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(Node))"
                                                         EmptyText="@L["Value:States:Empty"]" ResetKey="@value.Source.SourceKey" />
-                            @if (value.Source.ReadOnlyReason is { } reason) { <span class="mo-text mo-caption">@reason</span> }
+                            @if (value.Source.ReadOnlyReason is { } reason) { <span class="mo-text mo-text--caption">@reason</span> }
                         </div>
                     </div>
                 }
                 @if (chain.Values.Count + chain.StartupValues.Count == 0)
                 {
-                    <p class="mo-text mo-body1">@L["Sources:Chain:Empty"]</p>
+                    <p class="mo-text mo-text--lead">@L["Sources:Chain:Empty"]</p>
                 }
             }
         </div>

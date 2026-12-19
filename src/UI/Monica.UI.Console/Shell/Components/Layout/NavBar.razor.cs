@@ -11,6 +11,8 @@ using Monica.Modules;
 using Monica.UI.Hosting;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.UI.Shell.State;
@@ -26,7 +28,7 @@ public partial class NavBar : IAsyncDisposable
     [Inject] private IStringLocalizer<SharedResource> L { get; set; } = default!;
     [Inject] private ILocalizationCatalog LocalizationCatalog { get; set; } = default!;
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
-    [Inject] private PageAccessEvaluator PageAccess { get; set; } = default!;
+    [Inject] private IPageAccess PageAccess { get; set; } = default!;
     [Inject] private ShellHomeResolver HomeResolver { get; set; } = default!;
     [Inject] private UIBrowserLifetime BrowserLifetime { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;

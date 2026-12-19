@@ -1068,7 +1068,7 @@ def validate_project(
             navigation_errors = localized_navigation_contract_errors(
                 module_text,
                 category_id,
-                f"UI{base_name}Page",
+                f"{base_name}Page",
             )
             if navigation_errors:
                 add(

@@ -7,7 +7,7 @@ using Monica.StateStore.UI.Pages;
 using Monica.StateStore.UI.Localization;
 using Monica.StateStore.UI.Facades;
 using Monica.StateStore.UI.Services.Browser;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Localization;
 using Monica.UI.Icons;
 
@@ -58,13 +58,13 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Database);
 
-                registry.AddPage<UIStateStoreDashboardPage>(new()
+                registry.AddPage<StateStoreDashboardPage>(new()
                 {
                     Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
                     RequiredPermissions = [StateStorePermissions.View],
                     Navigation = [new(category, MoIcons.Database, 20)]
                 });
-                registry.AddPage<UIStateStoreProvidersPage>(new()
+                registry.AddPage<StateStoreProvidersPage>(new()
                 {
                     Title = UIRegistryText.Localized<StateStoreResource>("Workbench:Providers"),
                     RequiredPermissions = [StateStorePermissions.View],

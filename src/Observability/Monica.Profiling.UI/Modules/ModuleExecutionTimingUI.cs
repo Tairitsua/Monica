@@ -4,8 +4,8 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Profiling.UI.Localization;
 using Monica.Profiling.UI.Pages;
-using Monica.Profiling.UI.UIExecutionTiming.State;
-using Monica.UI.Shell.Models;
+using Monica.Profiling.UI.ExecutionTiming.State;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -48,7 +48,7 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Timer);
 
-                registry.AddPage<UIExecutionTimingPage>(new()
+                registry.AddPage<ExecutionTimingPage>(new()
                 {
                     Title = UIRegistryText.Localized<ExecutionTimingResource>("Pages:ExecutionTiming:Title"),
                     Description = UIRegistryText.Localized<ExecutionTimingResource>("Page:Subtitle"),

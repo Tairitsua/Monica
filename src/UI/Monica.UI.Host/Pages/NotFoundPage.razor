@@ -2,12 +2,11 @@
 @using Microsoft.Extensions.Localization
 @using Monica.UI.Localization
 @inject IStringLocalizer<HostResource> L
-@using Monica.UI.Shell.Support
 @inject NavigationManager Navigation
 
 <PageTitle>@L["PageNotFound:PageTitle"]</PageTitle>
 
-<ShellPageState HeadingId="not-found-page-title"
+<HostPageState HeadingId="not-found-page-title"
                 Title="@L["PageNotFound:Title"]"
                 Description="@L["PageNotFound:Message"]"
                 RecoveryHint="@L["PageNotFound:Recovery"]"

@@ -1,0 +1,94 @@
+@page "/swagger"
+@page "/swagger/{DocumentName}"
+@implements IAsyncDisposable
+
+<PageTitle>@L["Page:Title"]</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" data-mo-module src="@Assets[MODULE_ASSET]"></script>
+}
+<CascadingValue Value="@this">
+    <div class="sw-root" @ref="_root" data-drawer-open="@DrawerOpen.ToString().ToLowerInvariant()">
+        <SwaggerTopBar />
+        <div class="sw-body">
+            <aside class="sw-rail @(Session.RailCollapsed ? "is-collapsed" : null) @(DrawerOpen ? "is-drawer-open" : null)" aria-label="@L["Rail:Title"]">
+                <SwaggerNavRail />
+            </aside>
+            <div class="sw-rail-resizer" aria-hidden="true"></div>
+            @if (DrawerOpen)
+            {
+                <button type="button" class="sw-rail-backdrop" aria-label="@L["Common:Close"]" @onclick="CloseRailAsync"></button>
+            }
+            <section class="sw-stage">
+                @if (Index.DocumentNames.Count == 0)
+                {
+                    <MoContentState><p>@L["Page:NoDocuments"]</p></MoContentState>
+                }
+                else if (Session.View == SwaggerWorkbenchView.AllDocs)
+                {
+                    <SwaggerAllDocsOverview />
+                }
+                else if (ActiveDocument is { } document)
+                {
+                    @switch (Session.View)
+                    {
+                        case SwaggerWorkbenchView.Operation when SelectedOperation is { IsDocumentationOnly: true } hub:
+                            <SwaggerSignalRView @key="(document.Name, hub.OperationKey)" Document="@document" Operation="@hub" />
+                            break;
+                        case SwaggerWorkbenchView.Operation when SelectedOperation is { } operation:
+                            <SwaggerOperationView @key="(document.Name, operation.OperationKey)" Document="@document" Operation="@operation" />
+                            break;
+                        case SwaggerWorkbenchView.Schema when Session.SelectedKey is { } schema && document.Schemas.ContainsKey(schema):
+                            <SwaggerSchemaView @key="(document.Name, schema)" Document="@document" SchemaName="@schema" />
+                            break;
+                        default:
+                            <SwaggerDocumentOverview Document="@document" />
+                            break;
+                    }
+                }
+                else if (ActiveSnapshot is { Status: SwaggerDocumentStatus.Failed } failed)
+                {
+                    <div class="sw-overview">
+                        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Page:LoadFailed"]">@failed.ErrorMessage</MoSemanticCallout>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => RetryAsync(failed.Name))">@L["Common:Retry"]</button>
+                    </div>
+                }
+                else
+                {
+                    <MoContentState Loading="true"><span class="mo-spinner" aria-hidden="true"></span><p>@L["Page:Loading"]</p></MoContentState>
+                }
+            </section>
+        </div>
+    </div>
+    <SwaggerAuthSheet @bind-Open="_authOpen" DocumentName="@_authDocument" DefaultBatchMode="@_authBatchMode" />
+    <SwaggerSchemaInspectorSheet @ref="_schemaSheet" />
+    <MoSideSheet @bind-Open="_jsonOpen" Width="680px" Compact="true" InsetHeader="true" Class="sw-side-sheet">
+        <TitleContent>
+            @if (_jsonDocument is { } jsonHead)
+            {
+                <div class="sw-sheet-title-row">
+                    <div class="sw-sheet-title-copy">
+                        <h2 class="sw-sheet-title sw-mono">/swagger/@jsonHead.Name/swagger.json</h2>
+                        <div class="sw-sheet-subtitle">OpenAPI 3.0 · @jsonHead.Title</div>
+                    </div>
+                    <a class="sw-sheet-link" href="@RawJsonHref(jsonHead)" target="_blank" rel="noopener noreferrer">
+                        <span>@L["Top:OpenJson"]</span>
+                        <MoIcon Icon="@MoIcons.ExternalLink" Size="13px" />
+                    </a>
+                </div>
+            }
+            else
+            {
+                <h2 class="sw-sheet-title">@L["Top:RawJson"]</h2>
+            }
+        </TitleContent>
+        <ChildContent>
+            @if (_jsonDocument is { } json)
+            {
+                <div class="sw-raw-sheet">
+                    <MoJson Value="@json.RawJson" Label="application/json" ReadOnly="true" MaxHeight="calc(100dvh - 156px)" />
+                </div>
+            }
+        </ChildContent>
+    </MoSideSheet>
+</CascadingValue>

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.BuildingBlocks.Models;
 using Monica.Core.Results;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
+using Monica.BuildingBlocks.UI.Components;
 using Xunit;
 
 namespace Test.Monica.UI.BuildingBlocks;

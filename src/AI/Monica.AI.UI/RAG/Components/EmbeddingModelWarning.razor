@@ -1,0 +1,59 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@inject IStringLocalizer<AIResource> L
+
+@if (ShouldShow)
+{
+    <div class="embedding-warning-wrapper">
+        <div class="mo-alert warning-alert" data-tone="warning" data-variant="filled" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
+            <div class="warning-content">
+                <div class="warning-header">
+                    <p class="mo-text warning-title">@L["RAG:EmbeddingModel:Warning:Title"]</p>
+                </div>
+                <div class="warning-details">
+                    <span class="mo-text mo-text--caption">
+                        @L["RAG:EmbeddingModel:Warning:CurrentModel", CurrentModelId]
+                    </span>
+                    <span class="mo-text mo-text--caption">
+                        @L["RAG:EmbeddingModel:Warning:KBModel", KnowledgeBaseModelId]
+                    </span>
+                    @if (!string.IsNullOrEmpty(AdditionalMessage))
+                    {
+                        <span class="mo-text mo-text--caption warning-message">
+                            @AdditionalMessage
+                        </span>
+                    }
+                </div>
+            </div>
+        </div></div>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// Current selected embedding model ID.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string CurrentModelId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Knowledge base's locked embedding model ID.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string KnowledgeBaseModelId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Additional warning message (optional).
+    /// </summary>
+    [Parameter]
+    public string? AdditionalMessage { get; set; }
+
+    /// <summary>
+    /// Whether to show the warning.
+    /// Only shows if models are different.
+    /// </summary>
+    [Parameter]
+    public bool Show { get; set; } = true;
+
+    private bool ShouldShow => Show && CurrentModelId != KnowledgeBaseModelId;
+}

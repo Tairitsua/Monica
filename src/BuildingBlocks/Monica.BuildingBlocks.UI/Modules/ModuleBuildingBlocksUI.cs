@@ -4,8 +4,8 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.BuildingBlocks.UI.Localization;
 using Monica.BuildingBlocks.UI.Pages;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
-using Monica.UI.Shell.Models;
+using Monica.BuildingBlocks.UI.Services;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -48,28 +48,28 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
                     icon: MoIcons.Workflow,
                     descriptionKey: "Pages:BuildingBlocks:Description");
 
-                registry.AddPage<UIBuildingBlocksPage>(new()
+                registry.AddPage<BuildingBlocksPage>(new()
                 {
                     Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Overview:Title"),
                     Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Overview:Description"),
                     RequiredPermissions = [BuildingBlocksPermissions.View],
                     Navigation = [new(category, MoIcons.Dashboard, 0)]
                 });
-                registry.AddPage<UIBuildingBlocksCatalogPage>(new()
+                registry.AddPage<BuildingBlocksCatalogPage>(new()
                 {
                     Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Catalog:Title"),
                     Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Catalog:Description"),
                     RequiredPermissions = [BuildingBlocksPermissions.View],
                     Navigation = [new(category, MoIcons.Workflow, 10)]
                 });
-                registry.AddPage<UIBuildingBlocksGraphPage>(new()
+                registry.AddPage<BuildingBlocksGraphPage>(new()
                 {
                     Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Graph:Title"),
                     Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Graph:Description"),
                     RequiredPermissions = [BuildingBlocksPermissions.View],
                     Navigation = [new(category, MoIcons.Network, 20)]
                 });
-                registry.AddPage<UIBuildingBlocksEnumsPage>(new()
+                registry.AddPage<BuildingBlocksEnumsPage>(new()
                 {
                     Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Title"),
                     Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Description"),

@@ -17,7 +17,7 @@
         var pair = ConfigurationJsonDisplayFormatter.Compare(target.CurrentRawJson, target.TargetRawJson,
             Definitions.GetValueOrDefault(target.DefinitionKey)?.Root, L, reveal);
         <div class="mo-card pa-3 mb-2" @key="target.DefinitionKey">
-            <div class="mo-stack mo-row mo-wrap mo-align-center">
+            <div class="mo-vl-actions">
                 <strong>@target.DisplayName</strong><code>@target.TargetSourceKey</code>
                 @if (pair.HasSensitiveFields)
                 {

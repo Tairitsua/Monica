@@ -4,8 +4,8 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.DataChannel.UI.Localization;
 using Monica.DataChannel.UI.Pages;
-using Monica.DataChannel.UI.UIDataChannel.State;
-using Monica.UI.Shell.Models;
+using Monica.DataChannel.UI.State;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -32,14 +32,14 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Route);
 
-                registry.AddPage<UIDataChannelPage>(new()
+                registry.AddPage<DataChannelPage>(new()
                 {
                     Title = UIRegistryText.Localized<DataChannelResource>("Pages:DataChannelManage:Title"),
                     Description = UIRegistryText.Localized<DataChannelResource>("Workbench:DirectoryDescription"),
                     RequiredPermissions = [DataChannelPermissions.View],
                     Navigation = [new(category, MoIcons.Route, 30)]
                 });
-                registry.AddPage<UIDataChannelExceptionsPage>(new()
+                registry.AddPage<DataChannelExceptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<DataChannelResource>("Pages:DataChannelExceptions:Title"),
                     Description = UIRegistryText.Localized<DataChannelResource>("Workbench:ExceptionsDescription"),

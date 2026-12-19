@@ -6,8 +6,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.HealthCheck.UI.Localization;
 using Monica.HealthCheck.UI.Pages;
 using Monica.HealthCheck.UI.State;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -52,13 +51,13 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.HeartPulse);
 
-                registry.AddPage<UIHealthCheckPage>(new()
+                registry.AddPage<HealthCheckPage>(new()
                 {
                     Title = UIRegistryText.Localized<HealthCheckResource>("Navigation:Title"),
                     RequiredPermissions = [HealthCheckPermissions.View],
                     Navigation = [new(category, MoIcons.HeartPulse, 10)]
                 });
-                registry.AddPage<UIRoleHealthPage>(new()
+                registry.AddPage<RoleHealthPage>(new()
                 {
                     Title = UIRegistryText.Localized<HealthCheckResource>("Roles:Title"),
                     RequiredPermissions = [HealthCheckPermissions.View],

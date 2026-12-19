@@ -1,0 +1,39 @@
+@using Monica.AI.AgentCapabilities.Models
+@using Monica.AI.UI.Chat.Support
+
+<span class="capability-reference-text">
+    @foreach (var segment in Segments)
+    {
+        if (segment is { IsReference: true, Kind: not null })
+        {
+            <button type="button" data-aiw-opener class="capability-reference-token mo-vl-badge @(segment.Kind == AgentCapabilityKind.Skill ? "mo-vl-role--primary" : "mo-vl-role--info")"
+                    disabled="@(!OnInspect.HasDelegate)" @onclick="@(() => OnInspect.InvokeAsync(AgentCapabilityKey.Create(segment.Kind.Value, segment.Text)))">
+                <MoIcon Icon="@GetReferenceIcon(segment.Kind.Value)" Size="13px" />@GetReferenceLabel(segment.Kind.Value, segment.Text)
+            </button>
+        }
+        else
+        {
+            @segment.Text
+        }
+    }
+</span>
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public EventCallback<string> OnInspect { get; set; }
+
+    private IReadOnlyList<AgentCapabilityReferenceTextSegment> Segments
+        => AgentCapabilityReferenceTokenSyntax.Parse(Text);
+
+    private static string GetReferenceIcon(AgentCapabilityKind kind)
+    {
+        return kind == AgentCapabilityKind.Skill
+            ? MoIcons.Puzzle
+            : MoIcons.Workflow;
+    }
+
+    private static string GetReferenceLabel(AgentCapabilityKind kind, string name)
+    {
+        return kind == AgentCapabilityKind.Skill ? $"skills:{name}" : $"mcp:{name}";
+    }
+}

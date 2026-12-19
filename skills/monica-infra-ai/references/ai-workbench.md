@@ -27,6 +27,8 @@ Model discovery also preserves selections across filters. Updating the model lis
 
 ## Operational caveats
 
+The system record inspector compares prompts that the user can already view. It needs no extra `DiffHighlight.View` grant. When the comparison exceeds the text or work limit, the inspector reports the prompt change without inline detail and still compares the tool schemas.
+
 - Chat replies and execution text display raw HTML as text. Catalog previews and chunk views allow HTML for host-authored Markdown. Register only trusted sources in the catalog.
 - `AIConfigurationFacade.TestProviderAsync` lists metadata. Confirm a live `TestModelAsync` inference probe only when its usage charges are acceptable.
 - The picker and clipboard share upload limits and validation. Text drafts last for the current visit. Uploaded attachments persist until discarded.

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.Options;
 using Monica.UI.Hosting;
 using Microsoft.JSInterop;
-using Monica.UI.Shell.Support;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.Support;

@@ -13,7 +13,6 @@
       "promise": "The supported Monica 1.0 application path.",
       "packages": [
         "Monica.Application",
-        "Monica.Application.UI",
         "Monica.ApplicationModel",
         "Monica.Authority",
         "Monica.BlobStorage",
@@ -52,7 +51,6 @@
         "Monica.Templates",
         "Monica.Testing",
         "Monica.Testing.Persistence",
-        "Monica.Testing.UI",
         "Monica.UI.Console",
         "Monica.UI.Content",
         "Monica.UI.Host",

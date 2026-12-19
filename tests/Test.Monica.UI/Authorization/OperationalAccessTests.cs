@@ -13,7 +13,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Facades;
 using Monica.Core.ObservableInstance.Facades;
 using Monica.Core.Results;
-using Monica.Core.UI.UISystemInfo.Facades;
+using Monica.Core.UI.SystemInfo.Facades;
 using Monica.DevOps.FileOps.Facades;
 using Monica.DevOps.Git.Facades;
 using Monica.DevOps.Git.Models;

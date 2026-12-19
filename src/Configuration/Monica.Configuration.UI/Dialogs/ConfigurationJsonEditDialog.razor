@@ -8,7 +8,7 @@
     <ChildContent>
         <div class="configuration-json-edit-dialog">
             <div class="configuration-json-identity"><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
-            <p class="mo-text mo-body2">@L["ImportExport:JsonEditor:Subtitle"]</p>
+            <p class="mo-text">@L["ImportExport:JsonEditor:Subtitle"]</p>
             @if (Sensitive && !_revealed)
             {
                 <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Sensitive:MaskBanner:JsonDescription"]</div></div>
@@ -34,7 +34,7 @@
                     }
                     else if (draft.ValidationIssues.Count == 0)
                     {
-                        <span class="mo-text mo-caption">@L["ImportExport:JsonEditor:NoState"]</span>
+                        <span class="mo-text mo-text--caption">@L["ImportExport:JsonEditor:NoState"]</span>
                     }
                 }
             }

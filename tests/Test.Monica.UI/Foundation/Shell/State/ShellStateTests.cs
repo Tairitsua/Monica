@@ -3,8 +3,8 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.UI.Shell.Models;
-using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
+using Monica.UI.Shell.State;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.State;

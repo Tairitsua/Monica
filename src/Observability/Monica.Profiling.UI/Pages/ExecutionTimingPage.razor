@@ -1,0 +1,151 @@
+@using Monica.UI.Hosting
+@using Monica.UI.Shared.Components.States
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@attribute [Route(PAGE_URL)]
+@using Monica.Profiling.ExecutionTiming.Models
+@using Monica.Profiling.UI.ExecutionTiming.Components
+@inject ExecutionTimingPageStateFactory PageStateFactory
+@using Monica.UI.Shared.Components.Visual
+@using Microsoft.JSInterop
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoNotifications Notifications
+@inject IStringLocalizer<ExecutionTimingResource> L
+@inject ILogger<ExecutionTimingPage> Logger
+@implements IAsyncDisposable
+
+<PageTitle>@L["Pages:ExecutionTiming:Title"]</PageTitle>
+<div class="mo-workbench-container">
+<monica-profiling-workbench class="execution-timing-page mo-page-shell mo-page-shell--workbench">
+    <MoPageMasthead Icon="@MoIcons.Timer" Class="et-masthead" SealAccent Title="@L["Design:Title"]">
+        <Meta>
+            <span class="mo-vl-capsule mo-vl-role--@PollingRole"><i class="mo-vl-swatch"></i>@PollingLabel</span>
+            <button type="button" class="mo-vl-id-chip timing-host" title="@Environment.MachineName" aria-label="@L["Design:CopyHost", Environment.MachineName]" @onclick="CopyHostAsync">
+                <span>@Environment.MachineName</span><MoIcon Icon="@MoIcons.Copy" Size=".8rem" />
+            </button>
+            <span>@L["Design:ScopeHost"]</span><span class="timing-zone">@UiTime.FormatZoneLabel(PageState.SnapshotCapturedAt)</span>
+        </Meta>
+        <Actions>
+            <div class="timing-actions">
+                @if (PageState.SnapshotCapturedAt is { } at)
+                {
+                    <div class="timing-stamp"><span>@L["Page:Captured"]</span><time datetime="@at.ToString("O")" title="@UiTime.Format(at)">@UiTime.FormatTime(at)</time></div>
+                }
+                <label class="timing-switch mo-check">
+                    <input type="checkbox" role="switch" disabled="@(!PageState.CanAutoRefresh)"
+                           @bind:get="PageState.AutoRefresh" @bind:set="SetAutoRefresh" />
+                    @L["Page:Actions:AutoRefresh"]
+                </label>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@PageState.IsLoading" @onclick="RefreshDataAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Design:Refresh"]</button>
+            </div>
+        </Actions>
+    </MoPageMasthead>
+    @if (PageState.CanAutoRefresh && !PageState.AutoRefresh && PageState.LoadError is null && PageState.SnapshotCapturedAt is { } pausedAt)
+    {
+        <div class="timing-pause" role="status"><MoIcon Icon="@MoIcons.Pause" Size="1rem" />@L["Design:PauseNotice", UiTime.FormatTime(pausedAt)]</div>
+    }
+    @if (PageState.LoadError is not null)
+    {
+        <div class="timing-error" role="status">
+            <MoIcon Icon="@MoIcons.Info" Size="1.25rem" />
+            <div><strong>@L["Page:Messages:RefreshFailed"]</strong><p>@(PageState.HasSnapshot ? L["Page:Messages:Retained"] : L["Page:Messages:NoSnapshot"])</p>
+                @if (!string.IsNullOrEmpty(PageState.LoadError)) { <p>@PageState.LoadError</p> }
+            </div>
+        </div>
+    }
+    @if (PageState.HasSnapshot && PageState.SnapshotCapturedAt is { } snapshotAt)
+    {
+        @if (PageState.Statistics.Count == 0 && PageState.RunningOperations.Count == 0)
+        { <MoContentState><h2>@L["Design:EmptyTitle"]</h2><p>@L["Design:EmptyBody"]</p></MoContentState> }
+        else
+        {
+            <MoPageModule Asset="_content/Monica.Profiling.UI/js/profiling-lanes.js" />
+            <TimingLatencyBench Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" />
+            <TimingStatisticsPanel Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" OnInspect="InspectCompletedAsync" Search="@Search" Point="@Point" Signal="@Signal" Sort="@Sort" PageNumber="@LedgerPage" />
+            <TimingRunningPanel Operations="@PageState.RunningOperations" Statistics="@PageState.Statistics" CapturedAt="@snapshotAt" OnInspect="InspectRunningAsync" Search="@RunningSearch" PageNumber="@RunningPage" />
+        }
+        @if (Operation is not null || Invocation is not null) { <TimingEvidenceSheet @key="(Operation,Invocation)" State="@PageState" Operation="@Operation" Invocation="@Invocation" /> }
+    }
+    else if (PageState.LoadError is null)
+    {
+        <div class="timing-awaiting"><MoContentState Loading="true">@L["Page:Loading"]</MoContentState></div>
+    }
+</monica-profiling-workbench>
+</div>
+
+@code {
+    public const string PAGE_URL = "/execution-timing";
+    private ExecutionTimingPageState PageState { get; set; } = null!;
+    private readonly HashSet<Task> _renderTasks = [];
+    private readonly object _renderLock = new();
+    [SupplyParameterFromQuery(Name = "op")] public string? Operation { get; set; }
+    [SupplyParameterFromQuery(Name = "inv")] public string? Invocation { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "point")] public string? Point { get; set; }
+    [SupplyParameterFromQuery(Name = "signal")] public string? Signal { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? LedgerPage { get; set; }
+    [SupplyParameterFromQuery(Name = "rq")] public string? RunningSearch { get; set; }
+    [SupplyParameterFromQuery(Name = "rpage")] public string? RunningPage { get; set; }
+    private bool _disposed;
+
+    private string PollingRole => PageState.LoadError is not null ? (PageState.HasSnapshot ? "warning" : "error")
+        : PageState.AutoRefresh ? "info" : "neutral";
+
+    private string PollingLabel => PageState.LoadError is not null
+        ? L[PageState.HasSnapshot ? "Design:StatusStale" : "Design:StatusFailed"]
+        : !PageState.CanAutoRefresh ? L["Page:Status:Manual"]
+        : PageState.AutoRefresh ? L["Page:Status:Live", PageState.RefreshIntervalMs / 1000d] : L["Page:Status:Paused"];
+
+    private Task CopyHostAsync() => JS.InvokeVoidAsync("navigator.clipboard.writeText", Environment.MachineName).AsTask();
+
+    protected override async Task OnInitializedAsync()
+    {
+        PageState = PageStateFactory.Create();
+        PageState.StateChanged += HandleStateChanged;
+        await PageState.InitializeAsync();
+    }
+    private async Task RefreshDataAsync()
+    {
+        var result = await PageState.RefreshAsync();
+        if (!_disposed && result.Status != ResultStatus.Conflict && result.IsFailure())
+            Notifications.Publish(L["Page:Messages:RefreshFailed"], MoNoticeKind.Error);
+    }
+    private Task SetAutoRefresh(bool value) => PageState.SetAutoRefreshAsync(value);
+    private void InspectCompletedAsync(TimingCompletedEvidence evidence) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(
+        new Dictionary<string,object?> { ["op"] = evidence.Statistics.OperationKey, ["inv"] = null }));
+    private void InspectRunningAsync(TimingRunningEvidence evidence) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(
+        new Dictionary<string,object?> { ["inv"] = evidence.Operation.InvocationId, ["op"] = null }));
+    private void HandleStateChanged()
+    {
+        // Keep the retained snapshot and focused controls intact until both reads finish.
+        if (_disposed || (PageState.IsLoading && PageState.HasSnapshot)) return;
+        var render = ObserveRenderAsync(InvokeAsync(() => { if (!_disposed) StateHasChanged(); }));
+        lock (_renderLock) _renderTasks.Add(render);
+        _ = RemoveRenderAsync(render);
+    }
+    private async Task ObserveRenderAsync(Task render)
+    {
+        try { await render; }
+        catch (Exception exception) { Logger.LogError(exception, "Execution timing page rendering failed."); }
+    }
+    private async Task RemoveRenderAsync(Task render)
+    {
+        await render;
+        lock (_renderLock) _renderTasks.Remove(render);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        PageState.StateChanged -= HandleStateChanged;
+        try { await PageState.DisposeAsync(); }
+        finally
+        {
+            Task[] renders;
+            lock (_renderLock) renders = _renderTasks.ToArray();
+            await Task.WhenAll(renders);
+        }
+    }
+}

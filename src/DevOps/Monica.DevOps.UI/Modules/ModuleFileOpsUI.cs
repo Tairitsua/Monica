@@ -6,9 +6,8 @@ using Monica.Core.Modularity.Models;
 using Monica.DevOps.UI.FileOps.Pages;
 using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.DevOps.UI.Localization;
-using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -39,13 +38,13 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Folder);
 
-                registry.AddPage<UIFileOpsPage>(new()
+                registry.AddPage<FileOpsPage>(new()
                 {
                     Title = UIRegistryText.Localized<FileOpsUIResource>("Pages:FileOps:Title"),
                     RequiredPermissions = [FileOpsPermissions.View],
                     Navigation = [new(category, MoIcons.Folder, 36)]
                 });
-                registry.AddPage<UIFileOpsPolicyPage>(new()
+                registry.AddPage<FileOpsPolicyPage>(new()
                 {
                     Title = UIRegistryText.Localized<FileOpsUIResource>("Pages:FileOpsPolicy:Title"),
                     RequiredPermissions = [FileOpsPermissions.ManagePolicy],

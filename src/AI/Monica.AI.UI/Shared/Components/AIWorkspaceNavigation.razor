@@ -8,16 +8,16 @@
 @using Monica.Core.Results
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.Visual
-@using Monica.UI.Shell.Support
+@using Monica.UI.Authorization
 @inject IStringLocalizer<AIResource> L
 @inject AIConfigurationFacade Configuration
 @inject ProviderFacade ProviderCatalog
-@inject PageAccessEvaluator PageAccess
+@inject IPageAccess PageAccess
 @inject AgentCapabilityFacade Capabilities
 @inject ChatHistoryFacade History
 @implements IAsyncDisposable
 
-<link rel="stylesheet" href="_content/Monica.AI.UI/css/ai-workspace-evidence.css" />
+<link rel="stylesheet" href="@Assets["_content/Monica.AI.UI/css/ai-workspace-evidence.css"]" />
 <div class="ai-workspace-navigation">
     <MoWorkbenchNavigation Compact="true" Label="@L["Administration:Navigation"]">
         @NavLink(ChatPage.PAGE_URL, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)

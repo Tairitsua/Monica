@@ -1,0 +1,139 @@
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@attribute [Route(PAGE_URL)]
+@using Monica.Logging.UI.Models
+@using Monica.Logging.UI.Support
+@using Monica.Logging.UI.State
+@using Monica.Logging.UI.Components
+@using Monica.Logging.Services.Support
+@using Monica.Modules
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Components.States
+@inject Microsoft.Extensions.Options.IOptions<ModuleLoggingOption> LoggingOptions
+@inject LoggingWorkspaceSession Workspace
+@inject LogFileQueryService FileQuery
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@inject IStringLocalizer<LoggingResource> L
+@implements IAsyncDisposable
+
+<PageTitle>@L["Workbench:FilesTitle"]</PageTitle>
+
+<div class="mo-workbench-container">
+<div class="logging-files-workbench mo-page-shell mo-page-shell--workbench">
+    <LoggingWorkspaceHeader Files="true" Count="@(_readAt.HasValue ? _files.Count : null)" FolderCount="@_files.Select(LogFootprint.FolderOf).Distinct().Count()"
+                            FilesUrl="@CatalogUrl" ReaderUrl="@ReaderUrl" Identity="@FileQuery.LogDirectory"
+                            IdentityLabel="@DirectoryLabel" ReadAt="@_readAt" Following="@(_reader?.IsRunning == true)" Failed="@(_error is not null)">
+        <Commands>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Design:RefreshFiles"]</button>
+        </Commands>
+    </LoggingWorkspaceHeader>
+    @if (_error is not null)
+    {
+        <MoSemanticCallout Severity="@(_readAt is null ? MoVisualRole.Error : MoVisualRole.Warning)" Title="@L["Workbench:FilesFailed"]">@_error</MoSemanticCallout>
+    }
+    <LogFootprint Files="@_files" Available="@_readAt.HasValue" DirectoryName="@FileQuery.LogDirectory" OpenUrl="OpenUrl" Current="@_reader?.Source?.RelativePath"
+                  Following="@(_reader?.IsRunning == true)" Folder="@FolderKey" SelectFolder="SetFolder" DefaultSink="@DefaultSink" DefaultSinkRelative="@DefaultSinkRelative" ModifiedAge="ModifiedAge" SizeLimit="@SizeLimit" />
+    <section class="files-registry mo-vl-surface" aria-label="@L["Workbench:FilesTitle"]">
+        <div class="files-controls">
+            <div class="files-search mo-vl-search-clearable">
+                <MoIcon Icon="@MoIcons.Search" Size="15px" />
+                <input type="search" spellcheck="false" autocomplete="off" placeholder="@L["Workbench:FilesSearch"]" aria-label="@L["Workbench:FilesSearch"]" value="@_keyword" @oninput="SearchChanged" />
+                @if (!string.IsNullOrEmpty(_keyword))
+                {
+                    <button type="button" class="mo-vl-search-clear" aria-label="@L["Design:ClearFilter"]" @onclick="@(() => SetSearch(null))">
+                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    </button>
+                }
+            </div>
+            <div class="files-sort">
+                <span>@L["Workbench:Order"]</span>
+                <div class="mo-vl-segment" role="group" aria-label="@L["Workbench:Order"]">
+                    @foreach (var (id, label) in Orders)
+                    {
+                        <button type="button" aria-pressed="@(_order == id ? "true" : "false")" @onclick="@(() => SetOrder(id))">@L[label]</button>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="files-results-summary">
+            <span class="mo-vl-mono" aria-live="polite">@L["Workbench:FileResults", MatchingFiles.Count, _files.Count]</span>
+            <span>@L["LogChart:CatalogScope"]</span>
+        </div>
+        @if (_busy && _files.Count == 0)
+        {
+            <MoContentState Loading="true" role="status"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span><p>@L["Workbench:LoadingFiles"]</p></MoContentState>
+        }
+        else if (MatchingFiles.Count == 0)
+        {
+            <MoContentState role="status">
+                <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FolderOpen" Size="18px" /></span>
+                <h2>@L[_error is not null && _readAt is null ? "Workbench:DirectoryUnavailable" : _files.Count == 0 ? "Workbench:NoArtifacts" : "Workbench:NoFileMatches"]</h2>
+                <p>@L[_error is not null && _readAt is null ? "Workbench:DirectoryRetry" : _files.Count == 0 ? "Workbench:NoArtifactsHelp" : "Workbench:NoFileMatchesHelp"]</p>
+                @if (_files.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" />@L["Design:ClearFilter"]</button> }
+            </MoContentState>
+        }
+        else
+        {
+            <div class="lm-ftable-wrap">
+                <table class="lm-ftable">
+                    <thead><tr><th scope="col">@L["Workbench:Artifact"]</th><th scope="col" class="is-num">@L["LogChart:SizeAndShare"]</th><th scope="col">@L["Workbench:Modified"]</th><th scope="col" class="is-end">@L["Workbench:Actions"]</th></tr></thead>
+                    <tbody>
+                    @foreach (var file in PageFiles)
+                    {
+                        var current = string.Equals(_reader?.Source?.RelativePath, file.RelativePath, StringComparison.Ordinal);
+                        var writer = IsDefaultSink(file);
+                        var role = LogFootprint.RoleFor(file, SizeLimit);
+                        var ratio = _total > 0 ? file.Size * 100d / _total : 0;
+                        var near = LogFootprint.NearLimit(file, SizeLimit);
+                        <tr @key="file.RelativePath" data-relative-path="@file.RelativePath" class="@(current ? "is-current" : null)">
+                            <td class="lm-f-name"><div class="lm-f-ident">
+                                <div class="lm-f-copy">
+                                    <div class="lm-f-title-line">
+                                        <span class="lm-f-title">
+                                            <i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-swatch--label @(file.Size == 0 ? "mo-vl-role--neutral" : role.ToCssClass())" aria-hidden="true"></i>
+                                            <a class="lm-f-link" href="@OpenUrl(file.RelativePath)">@file.FileName</a>
+                                        </span>
+                                        @if (current) { <span class="mo-vl-capsule mo-vl-role--primary">@L["Workbench:LastSource"]</span> }
+                                        @if (writer) { <span class="mo-vl-capsule mo-vl-role--info">@L["LogChart:DefaultSinkTag"]</span> }
+                                        @if (near) { <span class="mo-vl-capsule @role.ToCssClass()">@L["LogChart:LimitTag", (file.Size / (double)SizeLimit!.Value).ToString("P0")]</span> }
+                                        @if (file.Size == 0) { <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@L["LogChart:EmptyFileTag"]</span> }
+                                    </div>
+                                    <div class="lm-f-path">
+                                        @if (LogFootprint.FolderOf(file).Length == 0) { @L["LogChart:RootFile"] }
+                                        else { <code>@file.RelativePath</code> }
+                                    </div>
+                                </div>
+                            </div></td>
+                            <td class="lm-f-size is-num" data-label="@L["LogChart:SizeAndShare"]" data-bytes="@file.Size">
+                                <div class="lm-f-size-top"><span>@FormatSize(file.Size)</span><small>@ratio.ToString("0.0")%</small></div>
+                                <div class="lm-f-bar" aria-hidden="true"><span class="@role.ToCssClass()" style="@FormattableString.Invariant($"width:{(ratio > 0 ? Math.Max(1.5, ratio) : 0):0.##}%")"></span></div>
+                                <small class="lm-f-bytes">@L["Workbench:ExactBytes", file.Size.ToString("N0")]</small>
+                            </td>
+                            <td class="lm-f-mod" data-label="@L["Workbench:Modified"]"><time datetime="@file.LastModified.ToString("O")">@UiTime.Format(file.LastModified)</time><small>@ModifiedAge(file)</small></td>
+                            <td class="lm-f-act">
+                                <div class="lm-f-act-wrap">
+                                    <a class="file-open mo-vl-soft-action mo-vl-role--primary" href="@OpenUrl(file.RelativePath)" aria-label="@L["Workbench:OpenFile", file.FileName]">@L["Workbench:Open"]<MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
+                                    <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+                                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@_busy" @onclick="@(() => DownloadAsync(file.RelativePath))" aria-label="@L["Workbench:DownloadFile", file.FileName]"><MoIcon Icon="@MoIcons.Download" />@L["Workbench:Download"]</button>
+                                    </MoAuthorize>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <footer class="files-footer">
+            <div class="files-pager">
+                <span>@L["Workbench:FilePage", _page + 1, PageCount]</span>
+                <div>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 0)" @onclick="PreviousPage" aria-label="@L["Workbench:PreviousPage"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page + 1 >= PageCount)" @onclick="NextPage" aria-label="@L["Workbench:NextPage"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
+                </div>
+            </div>
+            <p class="files-download-scope">@L["Workbench:DownloadScope"]</p>
+        </footer>
+    </section>
+</div>
+</div>

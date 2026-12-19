@@ -3,8 +3,8 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Extensions;
-using Monica.Markdown.UI.UIMarkdown.Interop;
-using Monica.Markdown.UI.UIMarkdown.State;
+using Monica.Markdown.UI.Interop;
+using Monica.Markdown.UI.State;
 using Monica.Modules;
 
 namespace Test.Monica.Markdown.Modules;

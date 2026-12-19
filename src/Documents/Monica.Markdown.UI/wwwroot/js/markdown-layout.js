@@ -115,13 +115,7 @@ class MarkdownViewerSession {
         const content = button.closest("[data-markdown-content-root]");
         const url = new URL(content.dataset.markdownDocumentUrl, content.baseURI);
         url.hash = button.dataset.anchorId;
-        let copied = false;
-        try {
-            await this.window.navigator.clipboard.writeText(url.href);
-            copied = true;
-        } catch {
-            // Clipboard availability and permission are browser decisions.
-        }
+        const copied = await this.window.MoClipboard.copyText(url.href);
 
         if (this.disposed || !button.isConnected) return;
         const feedback = copied ? content.dataset.markdownCopySuccess : content.dataset.markdownCopyError;

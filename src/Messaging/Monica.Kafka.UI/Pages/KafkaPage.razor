@@ -1,0 +1,11 @@
+@page "/eventbus-kafka"
+@using Monica.Kafka.UI.Workspaces
+
+<KafkaWorkbench @key="ClusterId" Workspace="KafkaWorkspace.Overview" ClusterId="@ClusterId" />
+
+@code {
+    /// <summary>Provides the existing integration overview route.</summary>
+    public const string PAGE_URL = "/eventbus-kafka";
+    /// <summary>Gets or sets the exact broker context carried through workspace navigation.</summary>
+    [SupplyParameterFromQuery(Name = "cluster")] public string? ClusterId { get; set; }
+}

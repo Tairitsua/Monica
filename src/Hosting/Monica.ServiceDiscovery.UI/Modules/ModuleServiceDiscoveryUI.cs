@@ -4,10 +4,10 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.ServiceDiscovery.UI.Localization;
 using Monica.ServiceDiscovery.UI.Pages;
-using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
-using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
+using Monica.ServiceDiscovery.UI.State;
+using Monica.ServiceDiscovery.UI.Support;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -39,34 +39,34 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
             option.ConfigureNavigation(static navigation =>
             {
                 var category = ModuleServiceEndpointDiscoveryUI.NavigationCategory;
-                navigation.AddPage<UIServiceDiscoveryPage>(new()
+                navigation.AddPage<ServiceDiscoveryPage>(new()
                 {
                     Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Pages:ServiceDiscovery:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Registry:Description"),
                     RequiredPermissions = [ServiceDiscoveryPermissions.View],
                     Navigation = [new(category, MoIcons.Cloud, 40)]
                 });
-                navigation.AddPage<UIServiceDiscoveryAtlasPage>(new()
+                navigation.AddPage<ServiceDiscoveryAtlasPage>(new()
                 {
                     Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Atlas:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Atlas:Description"),
                     RequiredPermissions = [ServiceDiscoveryPermissions.View]
                 });
-                navigation.AddPage<UIServiceDiscoveryDependenciesPage>(new()
+                navigation.AddPage<ServiceDiscoveryDependenciesPage>(new()
                 {
                     Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Dependencies:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Dependencies:Description"),
                     RequiredPermissions = [ServiceDiscoveryPermissions.View],
                     Navigation = [new(category, MoIcons.Workflow, 42)]
                 });
-                navigation.AddPage<UIServiceDiscoveryDomainsPage>(new()
+                navigation.AddPage<ServiceDiscoveryDomainsPage>(new()
                 {
                     Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Domains:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Domains:Description"),
                     RequiredPermissions = [ServiceDiscoveryPermissions.View],
                     Navigation = [new(category, MoIcons.Building, 43)]
                 });
-                navigation.AddPage<UIServiceDiscoveryHostPage>(new()
+                navigation.AddPage<ServiceDiscoveryHostPage>(new()
                 {
                     Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Host:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Host:Description"),

@@ -7,8 +7,8 @@ using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 using Monica.EventBus.Services;
 using Monica.EventBus.UI.Localization;
-using Monica.EventBus.UI.UIEventBus.Models;
-using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.Models;
+using Monica.EventBus.UI.State;
 using Xunit;
 
 namespace Test.Monica.UI.EventBus.State;

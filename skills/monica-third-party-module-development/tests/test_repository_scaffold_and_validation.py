@@ -327,9 +327,9 @@ class RepositorySkillTests(unittest.TestCase):
             self.assertIn("option.AddResource<OcrResource>()", ui_text)
             self.assertIn("option.ConfigureNavigation(static registry =>", ui_text)
             self.assertNotIn("registration.Require", ui_text)
-            self.assertIn("AddPage<UIOcrPage>(new()", ui_text)
+            self.assertIn("AddPage<OcrPage>(new()", ui_text)
             self.assertIn('Title = UIRegistryText.Localized<OcrResource>("Navigation:Title")', ui_text)
-            self.assertIn('@page "/ai-ocr"', (ui_project / "Pages/UIOcrPage.razor").read_text(encoding="utf-8"))
+            self.assertIn('@page "/ai-ocr"', (ui_project / "Pages/OcrPage.razor").read_text(encoding="utf-8"))
             ui_tests = output / "tests/Test.Acme.Monica.AI.OCR.UI/Modules/ModuleRegistrationTests.cs"
             self.assertIn('.Single(item => item.Href == "/ai-ocr");', ui_tests.read_text(encoding="utf-8"))
             self.assertIn('target "paddleocr-cpu-amd64"', bake)
@@ -695,7 +695,7 @@ class RepositorySkillTests(unittest.TestCase):
     def test_validator_checks_every_registered_ui_route(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output = self.scaffold(Path(temporary), ocr_repository_manifest())
-            page = output / "src/Acme.Monica.AI.OCR.UI/Pages/UIOcrPage.razor"
+            page = output / "src/Acme.Monica.AI.OCR.UI/Pages/OcrPage.razor"
             page.write_text(
                 '@page "/settings/{Section}"\n' + page.read_text(encoding="utf-8"),
                 encoding="utf-8",
@@ -814,13 +814,13 @@ class RepositorySkillTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             project_root = Path(temporary) / "src/Acme.Monica.GachaPool"
             module_source = project_root / "Modules/ModuleGachaPoolUI.cs"
-            page_source = project_root / "Pages/UIGachaPoolPage.razor"
+            page_source = project_root / "Pages/GachaPoolPage.razor"
             module_source.parent.mkdir(parents=True)
             page_source.parent.mkdir(parents=True)
             project = project_root / "Acme.Monica.GachaPool.csproj"
             project.write_text("<Project />", encoding="utf-8")
             module_source.write_text(
-                "registry.AddPage<UIGachaPoolPage>(new()\n"
+                "registry.AddPage<GachaPoolPage>(new()\n"
                 "{\n"
                 '    Title = UIRegistryText.Localized<GachaPoolResource>("Navigation:Title")\n'
                 "});\n",
@@ -853,7 +853,7 @@ shellOption.ConfigureNavigation(registry =>
         categoryId: "Acme.Monica.Toolkit.Audit",
         displayNameKey: "Navigation:Category",
         order: 4_00);
-    registry.AddPage<UIAuditPage>(new()
+    registry.AddPage<AuditPage>(new()
     {
         Title = UIRegistryText.Localized<AuditResource>(key: "Navigation:Title"),
         PrimaryRoute = "/toolkit-audit",
@@ -866,7 +866,7 @@ shellOption.ConfigureNavigation(registry =>
             }
         ]
     });
-    registry.AddPage<UIAuditDetailsPage>(new PageRegistration
+    registry.AddPage<AuditDetailsPage>(new PageRegistration
     {
         Title = UIRegistryText.Localized<AuditResource>("Navigation:Details")
     });
@@ -877,12 +877,12 @@ shellOption.ConfigureNavigation(registry =>
             validator.localized_navigation_contract_errors(
                 module_text,
                 "Acme.Monica.Toolkit.Audit",
-                "UIAuditPage",
+                "AuditPage",
             ),
         )
         invalid = module_text.replace("(category, null, 81)", "(otherCategory, null, fallbackOrder)")
         errors = validator.localized_navigation_contract_errors(
-            invalid, "Acme.Monica.Toolkit.Audit", "UIAuditPage",
+            invalid, "Acme.Monica.Toolkit.Audit", "AuditPage",
         )
         self.assertIn("pass the registered category variable to each navigation entry", errors)
         self.assertIn("set an explicit integer order for each navigation entry", errors)
@@ -918,14 +918,14 @@ shellOption.ConfigureNavigation(registry =>
             audit = (output / "src/Acme.Monica.Toolkit/Modules/ModuleAuditUI.cs").read_text(encoding="utf-8")
             reports = (output / "src/Acme.Monica.Toolkit/Modules/ModuleReportsUI.cs").read_text(encoding="utf-8")
             self.assertIn('"Acme.Monica.Toolkit.Audit"', audit)
-            self.assertIn("AddPage<UIAuditPage>(new()", audit)
+            self.assertIn("AddPage<AuditPage>(new()", audit)
             self.assertIn("order: 450", audit)
             self.assertIn('"Acme.Monica.Toolkit.Reports"', reports)
-            self.assertIn("AddPage<UIReportsPage>(new()", reports)
+            self.assertIn("AddPage<ReportsPage>(new()", reports)
             self.assertIn("order: 451", reports)
             pages = output / "src/Acme.Monica.Toolkit/Pages"
-            self.assertIn('@page "/toolkit-audit"', (pages / "UIAuditPage.razor").read_text(encoding="utf-8"))
-            self.assertIn('@page "/toolkit-reports"', (pages / "UIReportsPage.razor").read_text(encoding="utf-8"))
+            self.assertIn('@page "/toolkit-audit"', (pages / "AuditPage.razor").read_text(encoding="utf-8"))
+            self.assertIn('@page "/toolkit-reports"', (pages / "ReportsPage.razor").read_text(encoding="utf-8"))
             findings = validator.validate_project(
                 output,
                 output / "src/Acme.Monica.Toolkit/Acme.Monica.Toolkit.csproj",
@@ -1050,13 +1050,13 @@ shellOption.ConfigureNavigation(registry =>
             module = output / "src/Acme.Monica.AI.OCR.UI/Modules/ModuleOcrUI.cs"
             source = module.read_text(encoding="utf-8")
             for method, type_arguments in (
-                ("RegisterLocalizedComponent", "UIOcrPage, OcrResource"),
-                ("RegisterLocalizedPage", "UIOcrPage, OcrResource"),
-                ("RegisterPage", "UIOcrPage"),
+                ("RegisterLocalizedComponent", "OcrPage, OcrResource"),
+                ("RegisterLocalizedPage", "OcrPage, OcrResource"),
+                ("RegisterPage", "OcrPage"),
             ):
                 with self.subTest(method=method):
                     module.write_text(
-                        source.replace("AddPage<UIOcrPage>", f"{method}<{type_arguments}>"),
+                        source.replace("AddPage<OcrPage>", f"{method}<{type_arguments}>"),
                         encoding="utf-8",
                     )
                     findings = validator.validate_project(

@@ -10,7 +10,7 @@ using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Support;
-using Monica.UI.UIDiffHighlight.Abstractions;
+using Monica.UI.Diff;
 using Monica.Utilities.UI.Pages;
 using ShellOnly.UI;
 using Xunit;
@@ -53,7 +53,7 @@ public sealed class WorkbenchCompositionTests
             builder.AddSystemInfoUI();
         }).CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);
-        Assert.Equal(UISystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
+        Assert.Equal(SystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
     }
 
     [Fact]

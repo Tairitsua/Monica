@@ -18,8 +18,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Modules;
 
@@ -107,7 +106,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<ICircuitPrincipalAccessor>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<PermissionViewState>();
-        context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         context.Services.AddScoped<DraftNavigationGuard>();
     }
 
@@ -153,7 +152,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         foreach (var (from, to) in Option.RouteRedirects)
         {
             app.MapGet(from, () => Results.LocalRedirect(to.StartsWith("/", StringComparison.Ordinal) && !to.StartsWith("//", StringComparison.Ordinal) ? "~" + to : to))
-                .WithMetadata(new ShellRouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
+                .WithMetadata(new RouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
         }
 
         if (Option.ConsoleDocument is null && registry.GetRegisteredPages().Count != 0)
@@ -163,7 +162,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
 
     private static void MapRoot(WebApplication app, PageRegistry registry)
     {
-        var endpoints = app.MapRazorComponents<AppShell>()
+        var endpoints = app.MapRazorComponents<DocumentRoot>()
             .AddInteractiveServerRenderMode()
             .AddAdditionalAssemblies(registry.GetAdditionalAssemblies())
             .WithMonicaEndpoint(MonicaEndpointKind.Ui);
@@ -207,11 +206,20 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
     public void UseConsoleDocument<TDocument>() where TDocument : IComponent
         => ConsoleDocument = typeof(TDocument);
 
+    /// <summary>Identifies the document that owns the Web executable's isolated CSS bundle.</summary>
+    /// <remarks>
+    /// Leave this unset for a single document or when the entry assembly contributes pages, a root or
+    /// the default layout to one document. Set it in a mixed host when the entry assembly contains only shared components.
+    /// A conflicting declaration or ownership by both documents fails at startup. Split such styles
+    /// into separate Razor libraries.
+    /// </remarks>
+    public UISurface? EntryStyleSheetSurface { get; set; }
+
     /// <summary>Adds a logical static asset to the selected document, once and in registration order.</summary>
     /// <remarks>
     /// Page libraries with Host build metadata contribute their isolated styles automatically.
     /// Register other component libraries by their actual bundle paths, including the package ID and any custom base path.
-    /// A single document receives the Web project's own isolated styles. Mixed hosts require separate page libraries.
+    /// The Web project's own isolated styles are assigned automatically. See <see cref="EntryStyleSheetSurface"/>.
     /// The SDK's aggregate *.styles.css can import inactive features and is rejected in mixed hosts.
     /// </remarks>
     public void AddStyleSheet(UISurface surface, string path)

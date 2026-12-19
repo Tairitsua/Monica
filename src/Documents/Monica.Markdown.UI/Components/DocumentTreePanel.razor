@@ -1,0 +1,123 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Markdown.UI.Localization
+@using Monica.Markdown.Models
+@using Monica.Markdown.UI.Support
+@inject IStringLocalizer<MarkdownResource> L
+
+<div class="tree-container">
+    <div class="tree-header">
+        <DocumentQueryField Label="@L["MarkdownViewer:Placeholders:SearchFiles"]"
+                            Value="@FilterText" ValueChanged="ChangeFilterAsync" />
+    </div>
+
+    <div class="tree-content @(IsTreeEmpty ? "tree-content--empty" : null)">
+        @if (IsTreeEmpty)
+        {
+            <MoContentState Compact="true" Class="tree-empty-state">
+                <MoIcon Icon="@MoIcons.SearchOff"
+                         Size="2.25rem"
+                         Class="tree-empty-icon" />
+                <span class="tree-empty-text">
+                    @(HasSearchText
+                        ? L["MarkdownViewer:States:NoMatchingDocuments"]
+                        : L["MarkdownViewer:States:NoDocumentsFound"])
+                </span>
+            </MoContentState>
+        }
+        else
+        {
+            <nav aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
+                @TreeItems(_treeItems!, nested: false)
+            </nav>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MarkdownDocumentNode? TreeRoot { get; set; }
+
+    [Parameter]
+    public MarkdownDocument? SelectedDocument { get; set; }
+
+    [Parameter]
+    public EventCallback<MarkdownDocument?> SelectedDocumentChanged { get; set; }
+
+    private readonly HashSet<string> _expandedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private MarkdownDocumentNode? _lastTreeRoot;
+    [Parameter] public string? TreeFilter { get; set; }
+    [Parameter] public EventCallback<string?> TreeFilterChanged { get; set; }
+    private MarkdownDocumentNodeData? _selectedValue;
+    private List<DocumentTreeItemBuilder.DocumentTreeItem>? _treeItems;
+    private string? _localFilter;
+    private string? FilterText => TreeFilterChanged.HasDelegate ? TreeFilter : TreeFilter ?? _localFilter;
+    private bool HasSearchText => !string.IsNullOrWhiteSpace(FilterText);
+
+    private Task ChangeFilterAsync(string? value)
+    {
+        if (TreeFilterChanged.HasDelegate) return TreeFilterChanged.InvokeAsync(value);
+        _localFilter = value;
+        ApplyTreeFilter();
+        return Task.CompletedTask;
+    }
+
+    private bool IsTreeEmpty => _treeItems is null || _treeItems.Count == 0;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_lastTreeRoot, TreeRoot))
+        {
+            _lastTreeRoot = TreeRoot;
+            DocumentTreeItemBuilder.ResetExpandedPaths(_expandedPaths, TreeRoot);
+        }
+
+        _selectedValue = DocumentTreeItemBuilder.FindSelectedValue(TreeRoot, SelectedDocument);
+        ApplyTreeFilter();
+    }
+
+    private void ApplyTreeFilter()
+    {
+        _treeItems = DocumentTreeItemBuilder.BuildTreeItems(TreeRoot, FilterText?.Trim(), _expandedPaths);
+    }
+
+    private RenderFragment TreeItems(IEnumerable<DocumentTreeItemBuilder.DocumentTreeItem> items, bool nested) =>
+        @<ul class="@(nested ? "doc-tree-items is-nested" : "doc-tree-items")">
+            @foreach (var item in items)
+            {
+                <li @key="item.Path">
+                    @if (item.Value.Document is { } document)
+                    {
+                        var selected = ReferenceEquals(item.Value, _selectedValue);
+                        <button type="button" class="@(selected ? "doc-tree-button is-current" : "doc-tree-button")"
+                                aria-current="@(selected ? "page" : null)" title="@item.Text"
+                                @onclick="@(() => SelectedDocumentChanged.InvokeAsync(document))">
+                            <MoIcon Icon="@MoIcons.FileText" Size="13px" />
+                            <span class="doc-tree-label">@item.Text</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="doc-tree-button doc-tree-folder" disabled="@(!item.HasChildren)"
+                                aria-expanded="@item.Expanded.ToString().ToLowerInvariant()" title="@item.Text"
+                                @onclick="@(() => ToggleFolder(item))">
+                            <MoIcon Icon="@(item.Expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="12px" />
+                            <MoIcon Icon="@(item.Expanded ? MoIcons.FolderOpen : MoIcons.Folder)" Size="14px" Class="doc-tree-folder-icon" />
+                            <span class="doc-tree-label">@item.Text</span>
+                            <span class="tree-count">@item.DocumentCount</span>
+                        </button>
+                        @if (item.Expanded && item.Children is { } children)
+                        {
+                            @TreeItems(children, nested: true)
+                        }
+                    }
+                </li>
+            }
+        </ul>;
+
+    private void ToggleFolder(DocumentTreeItemBuilder.DocumentTreeItem item)
+    {
+        item.Expanded = !item.Expanded;
+        if (item.Expanded) _expandedPaths.Add(item.Path);
+        else _expandedPaths.Remove(item.Path);
+    }
+}

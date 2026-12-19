@@ -6,7 +6,7 @@ using Monica.Core.Modularity.Models;
 using Monica.DevOps.UI.K8S.Pages;
 using Monica.DevOps.UI.K8S.State;
 using Monica.DevOps.UI.Localization;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -36,24 +36,24 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Server);
 
-                registry.AddPage<UIK8SPage>(new()
+                registry.AddPage<K8SPage>(new()
                 {
                     Title = UIRegistryText.Localized<K8SUIResource>("Pages:K8S:Title"),
                     Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Inventory:Subtitle"),
-                    PrimaryRoute = UIK8SPage.PAGE_URL,
+                    PrimaryRoute = K8SPage.PAGE_URL,
                     RequiredPermissions = [K8SPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Server, 35),
                         new(category, MoIcons.Layers, 36)
                         {
-                            Route = UIK8SPage.PODS_URL,
+                            Route = K8SPage.PODS_URL,
                             Title = UIRegistryText.Localized<K8SUIResource>("Workspace:Titles:Pods"),
                             Description = UIRegistryText.Localized<K8SUIResource>("Workspace:PlacementDesc")
                         },
                         new(category, MoIcons.Sliders, 37)
                         {
-                            Route = UIK8SRuntimeConfigPage.PAGE_URL,
+                            Route = K8SRuntimeConfigPage.PAGE_URL,
                             Title = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Title"),
                             Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Subtitle")
                         }

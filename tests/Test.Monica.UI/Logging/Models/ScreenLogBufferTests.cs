@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
-using Monica.Logging.UI.UILogging.Models;
+using Monica.Logging.UI.Models;
 using Monica.Modules;
 using Xunit;
 

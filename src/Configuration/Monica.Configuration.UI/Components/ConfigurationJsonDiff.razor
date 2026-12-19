@@ -1,4 +1,4 @@
-@using Monica.UI.UIDiffHighlight.Models
+@using Monica.UI.Diff
 @using Monica.Configuration.UI.Support
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -19,7 +19,8 @@
     }
     else
     {
-        <DiffViewer OriginText="@_comparison.Original" NewText="@_comparison.Updated"
+        @* Retire the reader, including accepted cleartext, before comparing a different projection. *@
+        <DiffViewer @key="_comparison" OriginText="@_comparison.Original" NewText="@_comparison.Updated"
                     Options="@EffectiveOptions" ViewMode="@ViewMode" Embedded="true" Flush="@Flush" MaxBodyHeight="@MaxBodyHeight"
                     OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel" PathTargets="@(ShowPaths ? _targets : [])" SelectedPath="@_selectedPath" />
     }
@@ -31,7 +32,7 @@
     /// <summary>Updated document after the owning configuration workflow has applied its redaction policy.</summary>
     [Parameter, EditorRequired] public string NewText { get; set; } = string.Empty;
     /// <summary>Optional accepted comparison rules. Embedded comparisons start with character detail.</summary>
-    [Parameter] public DiffHighlightOptions? Options { get; set; }
+    [Parameter] public DiffOptions? Options { get; set; }
     /// <summary>Initial reader layout; defaults to Split.</summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Split;
     /// <summary>Optional original source identity, such as a snapshot version number.</summary>
@@ -54,7 +55,7 @@
     private DiffPathTarget[] _targets = [];
     private string? _selectedPath;
 
-    private DiffHighlightOptions EffectiveOptions => new()
+    private DiffOptions EffectiveOptions => new()
     {
         Mode = EDiffHighlightMode.Character,
         ContextLines = Options?.ContextLines ?? 3,

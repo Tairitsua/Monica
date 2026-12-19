@@ -19,3 +19,5 @@
 .configuration-validation-report ::deep .configuration-validation-report__revision {
     white-space: pre-wrap;
 }
+
+.cfg-validation-report { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }

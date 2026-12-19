@@ -1,0 +1,64 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@inject IStringLocalizer<AIResource> L
+
+@if (IsVisible && Status != ConnectionStatus.Connected)
+{
+    <div class="connection-status-wrapper">
+        <div class="mo-alert connection-status-alert" data-tone="@Tone" data-variant="filled" role="status"><div>
+            <div class="status-content">
+                @if (Status == ConnectionStatus.Connecting)
+                {
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <MoIcon Icon="@MoIcons.CloudOff" Size="1.25rem" />
+                }
+                <p class="mo-text">@GetStatusMessage()</p>
+                @if (Status == ConnectionStatus.Disconnected && ShowReconnect)
+                {
+                    <button type="button" class="mo-button reconnect-button" data-variant="text" data-size="small"
+                            @onclick="@HandleReconnect"><MoIcon Icon="@MoIcons.Refresh" />
+                        @L["Chat:Connection:Reconnect"]
+                    </button>
+                }
+            </div>
+        </div></div>
+    </div>
+}
+
+@code {
+    [Parameter] public ConnectionStatus Status { get; set; } = ConnectionStatus.Connected;
+    [Parameter] public bool IsVisible { get; set; } = true;
+    [Parameter] public bool ShowReconnect { get; set; } = true;
+    [Parameter] public EventCallback OnReconnect { get; set; }
+
+    private string Tone => Status switch
+    {
+        ConnectionStatus.Error => "error",
+        ConnectionStatus.Disconnected => "warning",
+        _ => "info"
+    };
+
+    private string GetStatusMessage() => Status switch
+    {
+        ConnectionStatus.Connecting => L["Chat:Connection:Connecting"],
+        ConnectionStatus.Disconnected => L["Chat:Connection:Lost"],
+        ConnectionStatus.Error => L["Chat:Connection:Failed"],
+        _ => string.Empty
+    };
+
+    private async Task HandleReconnect()
+    {
+        await OnReconnect.InvokeAsync();
+    }
+
+    public enum ConnectionStatus
+    {
+        Connected,
+        Connecting,
+        Disconnected,
+        Error
+    }
+}

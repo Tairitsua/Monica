@@ -131,3 +131,5 @@
     .configuration-rollback-dialog { padding: 16px; }
     .configuration-rollback-actions { padding: 16px; }
 }
+
+.cfg-rollback-confirmation { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }

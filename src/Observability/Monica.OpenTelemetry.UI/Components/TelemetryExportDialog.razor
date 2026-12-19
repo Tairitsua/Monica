@@ -1,0 +1,129 @@
+@using Monica.OpenTelemetry.InProcessCollector.Facades
+@using Monica.OpenTelemetry.UI.State
+@using Monica.UI.Shared.Components.Json
+@inject OpenTelemetryFacade Facade
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
+@implements IDisposable
+
+<MoDialog Open="@(Tab is not null)" DismissRequested="CloseAsync" Class="mo-vl-dialog mo-vl-dialog--wide">
+    <TitleContent>
+        <div class="telemetry-export-heading">
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Download" Size="16px" /></span>
+            <div>
+                <MoDialogHeading Text="@L["Export:Title"]" />
+                <p>@L["Export:Description"]</p>
+            </div>
+        </div>
+    </TitleContent>
+    <ChildContent>
+        <div class="telemetry-export">
+            <div class="telemetry-export-options">
+                <div class="mo-vl-segment" role="group" aria-label="@L["Export:Format"]">
+                    <button type="button" aria-pressed="@(!_prometheus ? "true" : "false")" @onclick="@(() => TabChanged.InvokeAsync("json"))">
+                        <MoIcon Icon="@MoIcons.Braces" Size="1rem" />@L["Export:Json"]
+                    </button>
+                    <button type="button" aria-pressed="@(_prometheus ? "true" : "false")" @onclick="@(() => TabChanged.InvokeAsync("prometheus"))">
+                        <MoIcon Icon="@MoIcons.FileText" Size="1rem" />@L["Export:Prometheus"]
+                    </button>
+                </div>
+                @if (_snapshot is { } snapshot)
+                {
+                    <span class="mo-vl-mono">@L["Export:Stats", snapshot.Instruments.Count,
+                        snapshot.Instruments.Sum(instrument => (long)instrument.TagSets.Count), UiTime.FormatTime(snapshot.TimestampUtc)]</span>
+                }
+            </div>
+            <p>@L[_prometheus ? "Export:PrometheusNote" : "Export:JsonNote"]</p>
+            @if (_error is not null)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Export:Failed"]">@_error</MoSemanticCallout>
+            }
+            @if (_busy)
+            {
+                <progress class="mo-progress" aria-label="@L["Workbench:Loading"]"></progress>
+            }
+            @if (_snapshot is not null)
+            {
+                var preview = _payload[..Math.Min(_payload.Length, PREVIEW_LIMIT)];
+                @if (_prometheus)
+                {
+                    <pre class="telemetry-export-text" tabindex="0" aria-label="@L["Export:Prometheus"]"><code>@preview</code></pre>
+                }
+                else
+                {
+                    <MoJson Value="@preview" Label="@L["Export:Json"]" ShowToolbar="false" ShowStatus="false" FormatOnDisplay="false"
+                            AllowPlainText="@(_payload.Length > PREVIEW_LIMIT)" ShowLineNumbers="false" MaxHeight="320px" />
+                }
+                @if (_payload.Length > PREVIEW_LIMIT) { <small>@L["Export:PreviewLimit", _payload.Length]</small> }
+            }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@_busy" @onclick="ReadAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Export:Read"]</button>
+        <button type="button" class="mo-button mo-vl-button" data-variant="text" @onclick="CloseAsync">@L["Action:Close"]</button>
+        <MoCopyButton AsCommand="true" CommandVariant="filled" CommandTone="primary" Value="@_payload" Label="@L["Export:Copy"]" />
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [Parameter] public string? Tab { get; set; }
+    [Parameter] public EventCallback<string?> TabChanged { get; set; }
+
+    private const int PREVIEW_LIMIT = 6400;
+    private bool _prometheus, _wasOpen, _busy, _disposed;
+    private OpenTelemetrySnapshot? _snapshot;
+    private string? _error;
+    private string _payload = string.Empty;
+    private int _revision;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var open = Tab is not null;
+        var opening = open && !_wasOpen;
+        var formatChanged = _prometheus != (Tab == "prometheus");
+        _prometheus = Tab == "prometheus";
+        _wasOpen = open;
+        if (!open)
+        {
+            _revision++;
+            _snapshot = null;
+            _payload = string.Empty;
+            _error = null;
+            _busy = false;
+        }
+        else if (opening) await ReadAsync();
+        else if (formatChanged) UpdatePayload();
+    }
+
+    private Task CloseAsync() => TabChanged.InvokeAsync(null);
+
+    private async Task ReadAsync()
+    {
+        var revision = ++_revision;
+        _busy = true;
+        try
+        {
+            // An explicit export reads each bounded retained window once. Exporters omit the raw arrays.
+            var result = await Facade.GetSnapshotAsync();
+            if (_disposed || revision != _revision) return;
+            if (result.IsFailure() || result.Data is null)
+            {
+                _error = result.Message ?? L["Status:LoadFailed"];
+                return;
+            }
+            _snapshot = result.Data;
+            _error = null;
+            UpdatePayload();
+        }
+        finally
+        {
+            if (!_disposed && revision == _revision) _busy = false;
+        }
+    }
+
+    private void UpdatePayload() => _payload = _snapshot is null ? string.Empty : _prometheus
+        ? PrometheusTextExporter.Export(_snapshot)
+        : OpenTelemetryJsonSummaryExporter.Export(_snapshot);
+
+    public void Dispose() => _disposed = true;
+}

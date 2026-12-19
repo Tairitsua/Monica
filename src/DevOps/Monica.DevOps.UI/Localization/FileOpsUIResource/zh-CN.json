@@ -240,7 +240,7 @@
     "PolAllowedRoots": "允许的根目录",
     "PolAllowedRootsHelper": "每行一个精确路径。允许根目录本身永远不可被删除。",
     "PolApply": "应用运行时策略",
-    "PolDeniedBody": "当前主机的页面访问配置拒绝了 /ui/file-ops/policy 权限（PageAccessEvaluator 快速失败关闭）。文件工作台仍可按当前生效策略只读或受限使用。",
+    "PolDeniedBody": "当前主机不允许访问 /ui/file-ops/policy。文件工作台仍按当前主机策略控制可用操作。",
     "PolDeniedTitle": "此主机已禁止访问运行时策略",
     "PolDiscard": "还原草稿",
     "PolDiscardedReadOnly": "超出允许根目录的只读路径将被忽略：{0}。",

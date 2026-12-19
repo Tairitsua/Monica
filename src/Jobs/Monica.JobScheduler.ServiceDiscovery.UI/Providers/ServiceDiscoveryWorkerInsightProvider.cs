@@ -1,5 +1,5 @@
 using Monica.Core.Results;
-using Monica.JobScheduler.UI.UIJobScheduler.Abstractions;
+using Monica.JobScheduler.UI.Abstractions;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;

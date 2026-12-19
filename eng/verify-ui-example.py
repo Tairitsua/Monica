@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+from shutil import copytree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -95,7 +96,7 @@ def copy_application(work: Path) -> list[Path]:
         if name == "Platform.Protocol":
             ET.SubElement(props, "GenerateDocumentationFile").text = "true"
         if folder.name == HOST:
-            ET.SubElement(props, "RequiresAspNetWebAssets").text = "true"
+            props.append(template.find("PropertyGroup/RequiresAspNetWebAssets"))
             # The standalone build defaults to Product. Opt into the same diagnostics code as the reference host.
             props.append(template.find("PropertyGroup/DefineConstants"))
         for group in template.findall("ItemGroup"):
@@ -125,21 +126,38 @@ def copy_application(work: Path) -> list[Path]:
     customize(layout, '<a href="module-system-dashboard">',
               '<button type="button" data-api @onclick="OpenApi">API</button><a href="module-system-dashboard">')
     customize(layout, "@code {", '@code {\n    private void OpenApi() => Navigation.NavigateTo("swagger/v1?trip=orders#api");')
+    customize(work / HOST / "Program.cs", "app.UseMonica();", 'app.UsePathBase("/store");\napp.UseMonica();')
     return projects
+
+
+def verify_boot_script(output: Path) -> None:
+    manifest = json.loads((output / f"{HOST}.staticwebassets.endpoints.json").read_bytes())
+    scripts = [item for item in manifest["Endpoints"]
+               if item["Route"].startswith("_framework/blazor.web.") and item["Route"].endswith(".js")
+               and item["AssetFile"].endswith(".js")]
+    if not scripts or not all((output / "wwwroot" / item["AssetFile"]).stat().st_size for item in scripts):
+        raise RuntimeError(f"Missing Blazor startup script in {output.name}")
 
 
 def publish_application(work: Path, feed: Path) -> None:
     cache = subprocess.check_output(
         ["dotnet", "nuget", "locals", "global-packages", "--list", "--force-english-output"], text=True
     ).strip().split(": ", 1)[1]
-    projects = copy_application(work)
-    host_project = next(p for p in projects if p.stem == HOST)
-    profiles = [(project, False) for project in projects]
-    profiles.append((host_project, True))
-    for project, mixed in profiles:
-        host = project == host_project
-        props = ["-p:IncludeDiagnostics=true"] if mixed else []
-        run("dotnet", "restore", project, "--source", feed, "--source", cache, *props,
+    *libraries, host = copy_application(work)
+    sdk = json.loads(subprocess.check_output(
+        ["dotnet", "msbuild", host, "-nologo", "-getProperty:NETCoreSdkRuntimeIdentifier,BundledNETCoreAppPackageVersion"],
+        cwd=work
+    ))["Properties"]
+    rid = sdk["NETCoreSdkRuntimeIdentifier"]
+    runtime_packs = [Path(cache) / f"microsoft.{pack}.app.runtime.{rid}" / sdk["BundledNETCoreAppPackageVersion"]
+                     for pack in ("netcore", "aspnetcore")]
+
+    def restore(project: Path, *props: str, mixed: bool = False) -> None:
+        sources = ["--source", feed, "--source", cache]
+        if "-r" in props and not all(pack.is_dir() for pack in runtime_packs):
+            # A framework-dependent solution build need not have cached the RID runtime packs.
+            sources.extend(["--source", "https://api.nuget.org/v3/index.json"])
+        run("dotnet", "restore", project, *sources, *props,
             "--packages", work / "packages", "-warnaserror", "-v:q", cwd=work)
         assets = json.loads((project.parent / "obj/project.assets.json").read_bytes())
         for library, details in assets["libraries"].items():
@@ -153,19 +171,55 @@ def publish_application(work: Path, feed: Path) -> None:
                 digest = base64.b64encode(hashlib.sha512(package.read_bytes()).digest()).decode("ascii")
                 if details["sha512"] != digest:
                     raise RuntimeError(f"Different build of {library} restored from the machine cache")
-        output = feed
-        if host:
-            output = work / ("mixed" if mixed else "published")
-        run("dotnet", "publish" if host else "pack", project, "--no-restore", "-c", "Release", *props,
-            "-o", output, "-warnaserror", "-v:q", cwd=work)
-        print(f"Verified {project.name} ({output.name})", flush=True)
 
-    # Leave diagnostics in the published graph but disable them at startup. The Web project's
-    # isolated CSS must load without importing any of the inactive workbench bundles.
-    (host_project.parent / "Banner.razor").write_text("<aside>Storefront</aside>", encoding="utf-8")
-    (host_project.parent / "Banner.razor.css").write_text("aside { --storefront-banner: 1; }", encoding="utf-8")
-    run("dotnet", "publish", host_project, "--no-restore", "-c", "Release", "-p:IncludeDiagnostics=true",
-        "-o", work / "diagnostics-off", "-warnaserror", "-v:q", cwd=work)
+    for library in libraries:
+        restore(library)
+        run("dotnet", "pack", library, "--no-restore", "-c", "Release", "-o", feed,
+            "-warnaserror", "-v:q", cwd=work)
+
+    # Give every variant a fresh project directory, including obj and the NuGet-generated imports.
+    def variant(name: str, *, entry: bool = False, explicit: bool = True) -> Path:
+        folder = copytree(host.parent, work / f"source-{name}")
+        project = folder / host.name
+        if not explicit:
+            customize(project, "<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>", "")
+        if entry:
+            (folder / "Banner.razor").write_text('@page "/banner"\n<aside data-banner>Storefront</aside>', encoding="utf-8")
+            (folder / "Banner.razor.css").write_text("aside { --storefront-banner: 1; }", encoding="utf-8")
+            customize(folder / "Composition/ReferenceApplicationComposition.cs",
+                      "options.AddPageAssembly(typeof(OrderingLayout).Assembly);",
+                      "options.AddPageAssembly(typeof(OrderingLayout).Assembly);\n"
+                      f"            options.AddPageAssembly(typeof({HOST}.Banner).Assembly);")
+        return project
+
+    # Web SDK test hosts can exercise server composition without shipping a browser entry point.
+    test_host = variant("test", explicit=False)
+    restore(test_host, "-p:IsTestProject=true")
+    run("dotnet", "build", test_host, "--no-restore", "-c", "Release", "-p:IsTestProject=true",
+        "-warnaserror", "-v:q", cwd=work)
+
+    for invalid, props in [("missing", []), ("disabled", ["-p:RequiresAspNetWebAssets=false"])]:
+        project = variant(invalid, entry=invalid == "disabled", explicit=False)
+        restore(project, *props)
+        result = subprocess.run(["dotnet", "build", project, "--no-restore", "-c", "Release", *props, "-v:q"],
+                                cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if result.returncode == 0 or "MONICAUI001" not in result.stdout or "RequiresAspNetWebAssets" not in result.stdout:
+            raise RuntimeError(f"Expected a Web asset diagnostic for {invalid}: {result.stdout}")
+        print(f"Verified Web asset diagnostic ({invalid}).", flush=True)
+
+    for name in ("published", "mixed", "self-contained"):
+        mixed = name != "published"
+        # With local Razor content the SDK enables the assets itself. RCL-only hosts opt in explicitly.
+        project = variant(name, entry=name == "mixed", explicit=name != "mixed")
+        props = ["-p:IncludeDiagnostics=true"] if mixed else []
+        if name == "self-contained":
+            props.extend(["-r", rid, "-p:SelfContained=true"])
+        restore(project, *props, mixed=mixed)
+        output = work / name
+        run("dotnet", "publish", project, "--no-restore", "-c", "Release", *props,
+            "-o", output, "-warnaserror", "-v:q", cwd=work)
+        verify_boot_script(output)
+        print(f"Verified {project.name} ({name} {' '.join(props)})", flush=True)
 
 
 def main() -> None:
@@ -177,7 +231,7 @@ def main() -> None:
         pack_framework(work, feed)
         publish_application(work, feed)
         run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", work / "mixed",
-            work / "diagnostics-off", cwd=work)
+            work / "self-contained", cwd=work)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Monica.WebApi.Swagger.Abstractions;
-using Monica.WebApi.UI.UISwagger.Services;
+using Monica.WebApi.UI.Services;
 using NSubstitute;
 using Xunit;
 

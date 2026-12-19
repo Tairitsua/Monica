@@ -74,11 +74,10 @@ The UI package references the capability package. A terminal workbench used excl
 <UiPackageId>/
 ├── Modules/Module{Name}UI.cs
 ├── Pages/
-│   └── UI{Name}Page.razor
-├── UI{Name}/
-│   ├── Components/
-│   ├── State/
-│   └── Support/
+│   └── {Name}Page.razor
+├── Components/
+├── State/
+├── Support/
 ├── Localization/
 │   ├── {Name}Resource.cs
 │   └── {Name}Resource/
@@ -95,10 +94,10 @@ Rules:
 - Register navigation with the UI module's own localization resource type. Derive its category ID from that UI module's key by removing only the final `.UI`; do not derive it from the package ID when a package contains multiple UI modules.
 - Derive every public UI route from the package family after removing `<Publisher>.Monica.` and a distribution-only final `.UI` segment. Convert the remaining PascalCase segments to readable kebab-case words: `Tairitsua.Monica.GachaPool` owns `/gacha-pool` and subroutes such as `/gacha-pool-history`. The host route namespace is shared, and Monica rejects duplicate normalized routes, so use distinct package families or package-family subroutes for extensions that must coexist. Never claim an unrelated generic route such as `/dashboard`.
 - Pages inject Facades directly. Do not add a UI service wrapper around a Facade.
-- Keep page code thin and move state/orchestration to `UI{Name}/State` or `Support`.
+- Keep page code thin and move state/orchestration to `State` or `Support`. In a composite package, group these parts by feature without a UI prefix.
 - Reference `Monica.UI.Console`, use native HTML and isolated `.razor.css` with `--mo-*` theme tokens, and import `Monica.UI.Icons` for `MoIcons`.
 
-Declare `@page "/toolkit-audit"` on `UIAuditPage`. Contribute localization and Console pages from the UI module’s `Describe` method with `Monica.UI.Shell.Models` in scope.
+Declare `@page "/toolkit-audit"` on `AuditPage`. Contribute localization and Console pages from the UI module’s `Describe` method with `Monica.UI.Routing` in scope.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -110,7 +109,7 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
         "Acme.Monica.Toolkit.Audit",
         "Navigation:Category",
         order: 450);
-    registry.AddPage<UIAuditPage>(new()
+    registry.AddPage<AuditPage>(new()
     {
         Title = UIRegistryText.Localized<AuditResource>("Navigation:Title"),
         Navigation = [new(category, MoIcons.Puzzle, 80)]

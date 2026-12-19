@@ -240,7 +240,7 @@
     "PolAllowedRoots": "Allowed roots",
     "PolAllowedRootsHelper": "One exact path per line. Allowed roots themselves can never be deleted.",
     "PolApply": "Apply runtime policy",
-    "PolDeniedBody": "This host's page access configuration denies /ui/file-ops/policy (fail-closed via PageAccessEvaluator). File operations remain governed by the active host policy.",
+    "PolDeniedBody": "This host denies access to /ui/file-ops/policy. The file workbench follows the active host policy.",
     "PolDeniedTitle": "Runtime policy access is unavailable",
     "PolDiscard": "Revert draft",
     "PolDiscardedReadOnly": "Read-only paths outside the allowed roots are discarded: {0}.",

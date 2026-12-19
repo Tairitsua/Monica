@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.JobScheduler.Models;
-using Monica.JobScheduler.UI.UIJobScheduler.Shared;
+using Monica.JobScheduler.UI.Shared;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Support;

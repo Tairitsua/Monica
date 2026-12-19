@@ -9,8 +9,8 @@ using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Providers.NoOp;
 using Monica.EventBus.Services;
-using Monica.EventBus.UI.UIEventBus.State;
-using Monica.EventBus.UI.UIEventBus.Support;
+using Monica.EventBus.UI.State;
+using Monica.EventBus.UI.Support;
 using Monica.Modules;
 using Xunit;
 

@@ -1,0 +1,98 @@
+@attribute [Route(PAGE_URL)]
+@attribute [Route(SERIES_URL)]
+@using Monica.OpenTelemetry.UI.Components
+@using Monica.UI.Shared.Components.Navigation
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
+
+@{
+    var view = _state?.ReadView() ?? default;
+    var snapshot = view.Snapshot;
+    var title = _seriesPage ? L["Pages:SeriesWorkbench:Title"] : L["Pages:OpenTelemetryMetrics:Title"];
+}
+<PageTitle>@title</PageTitle>
+
+<div class="mo-workbench-container">
+    <div class="mo-page-shell mo-page-shell--workbench telemetry-workspace">
+        <TelemetryMasthead Title="@title" SeriesPage="_seriesPage" Snapshot="snapshot" CapturedAt="view.CapturedAt"
+                           Stale="@(snapshot is not null && view.Error is not null)" Busy="view.Loading"
+                           Available="@(_state is not null)" Interval="_state?.AutoRefreshInterval"
+                           OnRefresh="RefreshAsync" OnInterval="SetIntervalAsync" OnExport="@(() => ChangeQuery(("export", "json")))" />
+
+        <div class="telemetry-nav">
+            <MoWorkbenchNavigation Joined="true" Compact="true" Label="@L["Navigation:Category"]">
+                <a href="@_overviewUrl" aria-current="@(!_seriesPage ? "page" : null)">
+                    <MoIcon Icon="@MoIcons.Radio" Size="1rem" />@L["Pages:OpenTelemetryMetrics:Title"]
+                    @if (snapshot is not null)
+                    {
+                        <span class="mo-vl-badge--count @(_seriesPage ? "mo-vl-role--neutral" : "mo-vl-role--primary")">@snapshot.Instruments.Count</span>
+                    }
+                </a>
+                <a href="@SeriesHref" aria-current="@(_seriesPage ? "page" : null)">
+                    <MoIcon Icon="@MoIcons.ChartLine" Size="1rem" />@L["Pages:SeriesWorkbench:Title"]
+                </a>
+            </MoWorkbenchNavigation>
+            <span class="telemetry-boundary"><MoIcon Icon="@MoIcons.Info" Size=".875rem" />@L["Workbench:Scope"]</span>
+        </div>
+
+        @if (snapshot is not null && view.Error is not null)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:StaleTitle"]">
+                @L["Workbench:StaleBody", UiTime.FormatTime(snapshot.TimestampUtc), UiTime.FormatTime(view.CapturedAt)]
+                @if (view.Error.Length > 0)
+                {
+                    <p class="telemetry-read-error">@view.Error</p>
+                }
+            </MoSemanticCallout>
+        }
+
+        @if (_state is null || snapshot is null || snapshot.Instruments.Count == 0)
+        {
+            <section class="mo-vl-surface telemetry-gate" aria-busy="@((view.Loading || _state is not null && snapshot is null && view.Error is null) ? "true" : null)">
+                <MoContentState role="status">
+                    @if (_state is null)
+                    {
+                        <MoIcon Icon="@MoIcons.Radio" Size="1.5rem" />
+                        <h2>@L["Workbench:UnavailableTitle"]</h2>
+                        <p>@L["Workbench:UnavailableBody"]</p>
+                    }
+                    else if (snapshot is null && view.Error is not null)
+                    {
+                        <MoIcon Icon="@MoIcons.Error" Size="1.5rem" />
+                        <h2>@L["Status:LoadFailed"]</h2>
+                        <p>@L["Workbench:FirstFailure"]</p>
+                        @if (view.Error.Length > 0) { <p class="telemetry-read-error">@view.Error</p> }
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@view.Loading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Action:Retry"]</button>
+                    }
+                    else if (snapshot is null)
+                    {
+                        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
+                        <h2>@L["Workbench:Loading"]</h2>
+                    }
+                    else
+                    {
+                        <MoIcon Icon="@MoIcons.Inbox" Size="1.5rem" />
+                        <h2>@L["Workbench:EmptyTitle"]</h2>
+                        <p>@L["Workbench:EmptyBody"]</p>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@view.Loading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Action:Refresh"]</button>
+                    }
+                </MoContentState>
+            </section>
+        }
+        else if (_seriesPage)
+        {
+            <TelemetryInstrumentDossier Snapshot="snapshot" CapturedAt="view.CapturedAt!.Value" Loading="@(view.Loading || _routing)"
+                                        InstrumentId="@_instrumentId" EncodedSeries="@_encodedSeries" BackHref="@_overviewUrl"
+                                        Query="Query" QueryChanged="ApplyQueryChanges" />
+        }
+        else
+        {
+            <TelemetryInstrumentRegistry Snapshot="snapshot" Query="Query" BackHref="@_overviewUrl" QueryChanged="ApplyQueryChanges" />
+        }
+
+        @if (_state is not null)
+        {
+            <TelemetryExportDialog Tab="@Query.GetValueOrDefault("export")" TabChanged="SetExportTab" />
+        }
+    </div>
+</div>

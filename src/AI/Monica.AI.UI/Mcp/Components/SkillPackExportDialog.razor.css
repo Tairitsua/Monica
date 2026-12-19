@@ -1,0 +1,13 @@
+.export-dialog-heading, .export-form, .export-dialog-actions { box-sizing: border-box; min-width: 0; color: var(--mo-color-text); }
+.export-dialog-heading { padding: 24px 64px 20px 24px; border-bottom: 1px solid var(--mo-color-border); }
+.export-dialog-heading ::deep .mo-dialog-heading { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
+.export-form { display: grid; gap: 18px; padding: 24px; width: 100%; }
+.export-form p.mo-text { font-size: .8125rem; line-height: 1.5; }
+.export-form .mo-field { min-width: 0; }
+.export-form .mo-input { font-size: .875rem; }
+.export-form .mo-field > small { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
+
+.export-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 24px; border-top: 1px solid var(--mo-color-border); }
+.export-dialog-actions .mo-button[aria-disabled="true"] { color: var(--mo-color-disabled); }
+
+@media (max-width: 600px) { .export-dialog-heading { padding: 16px 56px 16px 16px; } .export-form, .export-dialog-actions { padding: 16px; } }

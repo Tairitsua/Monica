@@ -2,7 +2,7 @@ using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.AI.UI.UIChat.State;
+using Monica.AI.UI.Chat.State;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 

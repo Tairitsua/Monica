@@ -5,13 +5,14 @@ using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
+using Monica.UI.Diff;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Services;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.State;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
+using Monica.UI.Shell.State;
 using Monica.UI.Theming;
 
 namespace Monica.Modules;
@@ -47,6 +48,7 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
     {
         var services = context.Services;
         services.AddSingleton<MoTimeFormatter>();
+        services.AddSingleton<IDiffHighlight, DiffHighlightService>();
         services.AddScoped<MoDialogs>();
         services.AddScoped<MoNotifications>();
         services.AddScoped<IBrowserStorage, BrowserStorage>();

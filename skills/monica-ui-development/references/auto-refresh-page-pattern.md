@@ -48,7 +48,7 @@ This standalone Blazor fragment assumes a fixed target, a single polling owner a
 }
 ```
 
-Represent recoverable read failures in the page state. Keep the last good readings, their timestamp and controls mounted, and mark the data stale. Unexpected exceptions above end the loop and reach Blazor's error handling. See `UIExecutionTimingPage` for a workbench with a separate polling state owner.
+Represent recoverable read failures in the page state. Keep the last good readings, their timestamp and controls mounted, and mark the data stale. Unexpected exceptions above end the loop and reach Blazor's error handling. See `ExecutionTimingPage` for a workbench with a separate polling state owner.
 
 ## Coordinate other work
 

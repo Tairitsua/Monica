@@ -64,12 +64,14 @@ For resource queries, reference `Monica.ModelQuery` and use `AddRepository().Add
 
 **Upgrading from the retired `Monica.UI` package?** Remove the old package reference and select the layers below. The `Monica.UI` namespace remains in use. Replace `AddUI(...)` with the registrations for your pages. Move workbench navigation configuration to `AddUIConsole(options => options.ConfigureNavigation(...))`. Rebuild all consumers against one Monica version and publish into a clean directory.
 
+Replace `Monica.Application.UI` and `AddApplicationUI()` with `Monica.UI.Host`, `AddUIHost()` and the application registration your pages need. Register redirects with `AddUIHost().AddRouteRedirect(...)`. Import `Monica.UI.Routing` for the page catalog and inject `Monica.UI.Authorization.IPageAccess` for live page checks. Keep test-only theme setup in your UI suite.
+
 For a Web executable that gets its pages from Razor class libraries, set `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in the executable project. Publish the host and its static assets together. The scheduler example contributes Console pages. Configure authentication and grant `JobScheduler.View` to the intended operators through the host’s authorization policy.
 
 | Need | Select |
 | --- | --- |
 | Product pages with application-owned HTML and CSS | `Monica.UI.Host` and `AddUIHost(options => options.AddPageAssembly(typeof(ProductPage).Assembly))` |
-| Local application operations from an Interactive Server page | `Monica.Application.UI` and `AddApplicationUI()` alongside the page registration |
+| Local application operations from an Interactive Server page | `AddUIHost()` and `AddApplication()` for local execution, or `AddApplicationInvocation()` for generated clients |
 | Optional local keyboard, popup and dialog behavior | `Monica.UI.Primitives` |
 | Operational workbenches | The feature’s `.UI` package and module registration. These compose `Monica.UI.Console`. Add `AddUIShell()` for shared navigation. |
 | Markdown with on-demand diagrams | `Monica.UI.Content` and the renderer’s styles in the owning document |

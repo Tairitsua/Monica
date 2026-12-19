@@ -5,7 +5,7 @@
 | `AddUIHost()` | Interactive Server documents, static assets, page discovery and access to the current circuit principal from `Monica.UI.Host` |
 | `AddUIConsole()` | Enables the Console document on the shared host, with page contributions, time display, browser preferences and theme services |
 | `AddUIShell()` | Requires Console and adds navigation, search, home resolution and Shell state |
-| `AddApplicationUI()` from `Monica.Application.UI` | Composes `ModuleUIHost` and `ModuleApplication` for server-side application execution |
+| `AddApplication()` | Adds local application execution independently of `AddUIHost()` |
 | `AddApplicationInvocation()` | Registers the invoker used by generated application clients for local and remote calls |
 
 A module such as `AddSwaggerUI()` composes Console automatically. Authorization and page admission apply equally with or without Shell. Call `AddUIConsole(...)` to configure workbench defaults. Register `AddUIShell()` explicitly for shared navigation.
@@ -44,7 +44,7 @@ builder.AddMonica(monica =>
 
 Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Complete the host with `app.UseMonica()` and `app.MapMonica()`. Configure authentication and policies in the host.
 
-For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. `AddApplicationUI()` alone does not register the invoker. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
+For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. This includes application execution. Pages that only need local execution can register `monica.AddApplication()` alongside the host. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
 
 Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 
@@ -70,13 +70,13 @@ Recovery first tries to reconnect to the original circuit. If the circuit expire
 
 ## Register document styles
 
-Package the isolated styles of each document with its Razor libraries. The Host build target records the bundle path for each participating page library, including custom package IDs and base paths. NuGet supplies it through `buildTransitive` to projects consuming Host. When referencing Monica source projects from another repository, [import the target in the consuming Web and Razor projects](troubleshooting/static-assets.md#verify-scoped-style-registration). A single document can also load the Web project's own isolated styles. In a mixed host, move those styles into the owning page libraries.
+Package the isolated styles of each document with its Razor libraries. The Host build target records the bundle path for each participating page library, including custom package IDs and base paths. NuGet supplies it through `buildTransitive` to projects consuming Host. When referencing Monica source projects from another repository, [import the target in the consuming Web and Razor projects](troubleshooting/static-assets.md#verify-scoped-style-registration). The Web executable's isolated bundle belongs to its single document. In a mixed host, an entry-owned Product page assembly or default Product layout claims the bundle for Product. An entry-owned Console document or registered Console workbench claims it for Console. If neither claims it, set `options.EntryStyleSheetSurface` to `UISurface.Product` or `UISurface.Console`. If both claim it, move the styles into separate page libraries. A contradictory declaration fails at startup.
 
 Register standalone component libraries and libraries built without that metadata explicitly, for example `options.AddStyleSheet(UISurface.Product, "_content/Acme.Parts/Acme.Parts.bundle.scp.css")`. Use the actual logical path. The SDK's aggregate `*.styles.css` also imports inactive workbenches, even with diagnostics switched off. Mixed hosts reject that aggregate.
 
 ## Start a custom document
 
-A custom `AddUIHost<TRoot>()` includes the root assembly as product pages. In that document use a base URL from `NavigationManager.BaseUri`, `<DocumentStyles Surface="UISurface.Product" />`, interactive `HeadOutlet` and `AppRouter`, `<DocumentRecovery />` and the boot scripts below. The document components are in `Monica.UI.Hosting` and the router is in `Monica.UI.Shell.Components`.
+A custom `AddUIHost<TRoot>()` includes the root assembly as product pages. In the head put `<ImportMap />` immediately after `<base href="@Navigation.BaseUri" />` and before any module script. For a strict Content Security Policy, supply the authorized nonce on the inline import map. Resolve module script sources with `@Assets[assetKey]`. Include `<DocumentStyles Surface="UISurface.Product" />`, interactive `HeadOutlet` and `AppRouter`, `<DocumentRecovery />` and the boot scripts below. The document components are in `Monica.UI.Hosting` and the router is in `Monica.UI.Routing`.
 
 The interactive router owns navigation. A history move during startup must not start a competing fetch. In a custom root, place these scripts in the server-rendered body immediately after `<DocumentRecovery />`. Keep the second script parser-blocking. Its `data-mo-pending-start` marker lets the recovery module offer a reload if the startup script fails to load. If the application owns startup, omit the second script and call `Blazor.start` once at `DOMContentLoaded`, after the modules have registered. Await `MoHost.prepareModules()` before starting when the root includes `data-mo-module` scripts. Pass both [`ssr.disableDomPreservation`](https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/startup?view=aspnetcore-10.0#disable-enhanced-navigation-and-form-handling) set to `true` and `circuit.reconnectionHandler` set to `MoHost.reconnectionHandler`.
 

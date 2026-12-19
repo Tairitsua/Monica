@@ -77,3 +77,5 @@
 .unified-version-rollback-dialog ::deep .mo-alert[data-tone="error"] {
     color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
 }
+
+.cfg-rollback-preview { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }

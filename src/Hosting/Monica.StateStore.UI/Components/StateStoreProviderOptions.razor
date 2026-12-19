@@ -1,0 +1,100 @@
+@using Microsoft.Extensions.DependencyInjection
+@using Monica.Core.Modularity.Diagnostics.Facades
+@using Monica.Core.Modularity.Diagnostics.Models
+@using Monica.Core.Results
+@using Monica.StateStore.UI.Models
+@using Monica.UI.Shared.Components.Visual
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.States
+@inject IServiceProvider Services
+@inject Monica.Core.Authorization.IPermissionAuthorizer Access
+@inject IStringLocalizer<StateStoreResource> L
+@implements IDisposable
+
+<div class="provider-options">
+    @if (Provider.OptionDiagnosticsTarget is null)
+    {
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["ProviderDetail:Messages:ConfigurationShared"]</div></div>
+    }
+    else if (_denied)
+    {
+        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ProviderDetail:Messages:ConfigurationAccessDenied"]</div></div>
+    }
+    else if (_failed)
+    {
+        <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["ProviderDetail:Messages:ConfigurationLoadFailed"]<button type="button" class="mo-button" data-variant="text" @onclick="LoadAsync">@L["ProviderDetail:Actions:RetryConfiguration"]</button></div></div>
+    }
+    else if (_diagnostics is { } diagnostics)
+    {
+        @if (diagnostics.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback)
+        {
+            <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ProviderDetail:Messages:ConfigurationDefaultProfileFallback", diagnostics.RequestedProfileName ?? Provider.ServiceKey ?? string.Empty]</div></div>
+        }
+        <div class="ss-option-meta">
+            <code class="mo-vl-mono">@diagnostics.OptionTypeName</code>
+            <span class="mo-vl-capsule @StateStoreInventory.ProfileRole(Provider, true).ToCssClass()">@L[StateStoreInventory.ProfileLabel(Provider, true)]</span>
+        </div>
+        @if (diagnostics.IsTruncated)
+        {
+            <span class="mo-vl-capsule mo-vl-role--warning">@L["Evidence:OptionTruncated"]</span>
+        }
+        <div class="ss-option-tree"><StateStoreOptionEntries Entries="diagnostics.Entries" /></div>
+    }
+    else
+    {
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span></MoContentState>
+    }
+</div>
+
+@code {
+    /// <summary>Gets or sets the registration whose authorized module diagnostics are inspected.</summary>
+    [Parameter, EditorRequired] public StateStoreProviderInfo Provider { get; set; } = null!;
+    private ModuleOptionDiagnostics? _diagnostics;
+    private string? _identity;
+    private bool _failed, _denied, _disposed;
+    private int _version;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_identity == Provider.UniqueId) return;
+        _identity = Provider.UniqueId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var version = ++_version;
+        var identity = Provider.UniqueId;
+        var target = Provider.OptionDiagnosticsTarget;
+        _diagnostics = null; _failed = false; _denied = false;
+        if (target is null) return;
+        var authorized = (await Access.AuthorizeAsync(Monica.Modules.ModuleSystemPermissions.View)).IsAllowed;
+        if (_disposed || version != _version || identity != _identity) return;
+        if (!authorized) { _denied = true; return; }
+        var facade = Services.GetService<ModuleDiagnosticsFacade>();
+        if (facade is null) { _failed = true; return; }
+        var result = await facade.GetModuleOptionsAsync(target.ModuleKey, target.ProfileSelector);
+        var diagnostics = result.Data;
+        if (result.IsFailure() || diagnostics is null) _failed = true;
+        else
+        {
+            _diagnostics = diagnostics with
+            {
+                ExposureMode = ModuleOptionDiagnosticsExposureMode.Redacted,
+                ContainsRevealedSensitiveValues = false,
+                Entries = [..diagnostics.Entries.Select(Mask)]
+            };
+        }
+    }
+
+    private static ModuleOptionDiagnosticEntry Mask(ModuleOptionDiagnosticEntry entry) =>
+        entry.IsSensitive ? entry with
+        {
+            Kind = ModuleOptionDiagnosticValueKind.Presence,
+            IsPresent = entry.IsPresent ?? !entry.IsNull,
+            Value = null,
+            Children = []
+        } : entry with { Children = [..entry.Children.Select(Mask)] };
+
+    public void Dispose() { _disposed = true; _version++; }
+}

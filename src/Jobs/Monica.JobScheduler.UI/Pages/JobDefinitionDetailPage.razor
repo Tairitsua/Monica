@@ -4,8 +4,8 @@
 @attribute [Route("/job-scheduler/catalog/{OwnerKey}/{JobKey}")]
 
 @using Monica.JobScheduler.UI.Localization
-@using Monica.JobScheduler.UI.UIJobScheduler.Components
-@using Monica.JobScheduler.UI.UIJobScheduler.State
+@using Monica.JobScheduler.UI.Components
+@using Monica.JobScheduler.UI.State
 
 <PageTitle>@PageTitleText</PageTitle>
 <SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:JobDetail:Title"]" Description="@L["Workspace:Pages:JobDetail:Description"]" ActivePanelIndex="1">

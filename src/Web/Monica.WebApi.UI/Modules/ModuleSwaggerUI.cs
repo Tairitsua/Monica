@@ -9,16 +9,15 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.WebApi.UI.Localization;
-using Monica.WebApi.UI.UISwagger.Models;
-using Monica.WebApi.UI.UISwagger.Support;
+using Monica.WebApi.UI.Models;
+using Monica.WebApi.UI.Support;
 using Monica.UI.Icons;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.WebApi.Swagger;
 using Monica.WebApi.UI.Pages;
-using Monica.WebApi.UI.UISwagger.Services;
+using Monica.WebApi.UI.Services;
 using Monica.WebApi.Swagger.Abstractions;
 
 // ReSharper disable once CheckNamespace
@@ -103,7 +102,7 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
-            registry.AddPage<UISwaggerPage>(new()
+            registry.AddPage<SwaggerPage>(new()
             {
                 Title = UIRegistryText.Localized<SwaggerUiResource>("Page:Title"),
                 RequiredPermissions = [SwaggerPermissions.View],

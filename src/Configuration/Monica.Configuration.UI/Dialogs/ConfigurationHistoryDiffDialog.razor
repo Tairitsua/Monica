@@ -6,45 +6,43 @@
 <MoDialog Class="configuration-history-dialog" Width="1200px">
     <TitleContent><MoDialogHeading Text="@(Title ?? L["History:Dialog:Title"].Value)" /></TitleContent>
     <ChildContent>
-        <div class="mo-grid mo-gap-2">
-            <div class="mo-grid-item mo-xs-12 mo-md-4">
-                <div class="mo-stack mo-gap-1">
-                    @if (Group is { } group)
-                    {
-                        <p class="mo-text mo-subtitle2">@group.Label</p>
-                        <span class="mo-text mo-caption">@group.Reason</span>
-                    }
-                    @foreach (var row in _rows)
-                    {
-                        <div class="mo-card pa-2" @key="row.HistoryId">
-                            <div class="mo-stack mo-row mo-align-center mo-gap-1">
-                                @if (AllowRollback)
-                                {
-                                    <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)" aria-label="@row.LogicalPath.ToCanonicalString()" />
-                                }
-                                <button type="button" class="cfg-history-select" aria-pressed="@(_focused?.HistoryId == row.HistoryId ? "true" : "false")" @onclick="() => _focused = row">
-                                    <strong>@DefinitionName(row.DefinitionKey)</strong><br /><code>@row.LogicalPath</code><br />
-                                    <small>@TimeDisplay.Format(row.ModifiedTime)</small>
-                                </button>
-                            </div>
+        <div class="cfg-history-comparison">
+            <div class="cfg-history-list">
+                @if (Group is { } group)
+                {
+                    <p class="mo-text mo-text--label">@group.Label</p>
+                    <span class="mo-text mo-text--caption">@group.Reason</span>
+                }
+                @foreach (var row in _rows)
+                {
+                    <div class="mo-card pa-2" @key="row.HistoryId">
+                        <div class="cfg-history-action">
+                            @if (AllowRollback)
+                            {
+                                <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)" aria-label="@row.LogicalPath.ToCanonicalString()" />
+                            }
+                            <button type="button" class="cfg-history-select" aria-pressed="@(_focused?.HistoryId == row.HistoryId ? "true" : "false")" @onclick="() => _focused = row">
+                                <strong>@DefinitionName(row.DefinitionKey)</strong><br /><code>@row.LogicalPath</code><br />
+                                <small>@TimeDisplay.Format(row.ModifiedTime)</small>
+                            </button>
                         </div>
-                    }
-                    @if (_nextCursor is not null)
-                    {
-                        <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="LoadMoreAsync">@L["History:Actions:LoadMore"]</button>
-                    }
-                    @if (_loading) { <progress class="mo-progress"></progress> }
-                </div>
+                    </div>
+                }
+                @if (_nextCursor is not null)
+                {
+                    <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="LoadMoreAsync">@L["History:Actions:LoadMore"]</button>
+                }
+                @if (_loading) { <progress class="mo-progress"></progress> }
             </div>
-            <div class="mo-grid-item mo-xs-12 mo-md-8">
+            <div class="cfg-history-preview">
                 @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
                 @if (_focused is { } focused)
                 {
-                    <ConfigurationHistoryDiffPreview Rows="@(new[] { focused })" Definitions="_schemas" />
+                    <ConfigurationHistoryDiffPreview @key="focused.HistoryId" Rows="@(new[] { focused })" Definitions="_schemas" />
                 }
                 else if (!_loading)
                 {
-                    <p class="mo-text mo-body1">@L["History:Dialog:NoPreview"]</p>
+                    <p class="mo-text mo-text--lead">@L["History:Dialog:NoPreview"]</p>
                 }
             </div>
         </div>

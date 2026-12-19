@@ -7,9 +7,10 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.Models;
-using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
+using Monica.UI.Shell.State;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -34,20 +35,6 @@ public static class ModuleShellUIBuilderExtensions
         /// <remarks>Root routing belongs to the host by default.</remarks>
         public ModuleRegistration<ModuleShellUI, ModuleShellUIOption> MapRootToHome()
             => registration.Configure(options => options.RedirectRootToHome = true);
-
-        /// <summary>
-        /// Adds a route redirect emitted by the shell during endpoint mapping.
-        /// </summary>
-        /// <param name="fromPath">The source route.</param>
-        /// <param name="toPath">The redirect target.</param>
-        /// <returns>The same host-bound shell registration.</returns>
-        public ModuleRegistration<ModuleShellUI, ModuleShellUIOption> AddRouteRedirect(
-            string fromPath,
-            string toPath)
-        {
-            return registration.Require<ModuleUIHost, ModuleUIHostOption>(host =>
-                host.AddRouteRedirect(fromPath, toPath));
-        }
     }
 }
 
@@ -85,7 +72,7 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
         {
             var href = await resolver.ResolveHrefAsync("/", http.RequestAborted);
             return href is null ? Results.NotFound() : Results.LocalRedirect(http.Request.PathBase + href);
-        }).WithMetadata(new ShellRouteRedirect(null)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
+        }).WithMetadata(new RouteRedirect(null)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
     }
 }
 

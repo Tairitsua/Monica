@@ -8,11 +8,11 @@ using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
-using Monica.JobScheduler.UI.UIJobScheduler.Components;
-using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
-using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
-using Monica.JobScheduler.UI.UIJobScheduler.Shared;
-using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.UI.Components;
+using Monica.JobScheduler.UI.Executions.State;
+using Monica.JobScheduler.UI.Executions.Support;
+using Monica.JobScheduler.UI.Shared;
+using Monica.JobScheduler.UI.Support;
 using Monica.Modules;
 using Monica.UI.Shared.Components.Dialogs;
 

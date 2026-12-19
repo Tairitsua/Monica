@@ -1,6 +1,6 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<div class="mo-stack mo-gap-2">
+<div class="cfg-startup-status">
     <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:ReadOnly"]</div></div>
     @if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.NotRequiredOnHost)
     {
@@ -20,7 +20,7 @@
     }
     else if (Candidate is not null)
     {
-        <div class="mo-stack mo-row mo-wrap mo-align-center mo-gap-1">
+        <div class="mo-chip-list">
             @if (Candidate.RequiresRestart)
             {
                 <span class="mo-chip" data-tone="warning" data-variant="outlined" data-size="small">@L["Startup:RestartRequired"]</span>

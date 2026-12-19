@@ -43,7 +43,7 @@ Mirror production features and follow the [test naming rules](standards.md). Kee
 
 ## Shared test support
 
-Move genuinely shared support to a library such as `Platform.Testing`. Reuse `Monica.Testing`, `Monica.Testing.Persistence` or `Monica.Testing.UI` as appropriate. Production projects never reference test support. Runnable test projects never reference one another.
+Move genuinely shared support to a library such as `Platform.Testing`. Reuse `Monica.Testing` or `Monica.Testing.Persistence` as appropriate. Keep component fixtures in the UI suite. Production projects never reference test support. Runnable test projects never reference one another.
 
 ## Migrate existing projects
 

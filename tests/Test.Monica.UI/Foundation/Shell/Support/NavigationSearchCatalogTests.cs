@@ -6,7 +6,7 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
-using Monica.UI.Shell.Models;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Xunit;
 

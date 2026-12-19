@@ -4,8 +4,8 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Repository.UI.Localization;
 using Monica.Repository.UI.Pages;
-using Monica.Repository.UI.UIRepository.State;
-using Monica.UI.Shell.Models;
+using Monica.Repository.UI.State;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -50,25 +50,25 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Database);
 
-                registry.AddPage<UIRepositoryDashboardPage>(new()
+                registry.AddPage<RepositoryDashboardPage>(new()
                 {
                     Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Overview:Label"),
                     RequiredPermissions = [RepositoryPermissions.View],
                     Navigation = [new(category, MoIcons.Database, 35)]
                 });
-                registry.AddPage<UIRepositoryActivityPage>(new()
+                registry.AddPage<RepositoryActivityPage>(new()
                 {
                     Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Activity:Label"),
                     RequiredPermissions = [RepositoryPermissions.View],
                     Navigation = [new(category, MoIcons.ChartTrend, 36)]
                 });
-                registry.AddPage<UIRepositoryMigrationsPage>(new()
+                registry.AddPage<RepositoryMigrationsPage>(new()
                 {
                     Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Migrations:Label"),
                     RequiredPermissions = [RepositoryPermissions.View],
                     Navigation = [new(category, MoIcons.Workflow, 37)]
                 });
-                registry.AddPage<UIRepositoryOptionsPage>(new()
+                registry.AddPage<RepositoryOptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Options:Label"),
                     RequiredPermissions = [RepositoryPermissions.View]

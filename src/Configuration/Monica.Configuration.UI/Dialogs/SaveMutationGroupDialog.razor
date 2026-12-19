@@ -35,7 +35,7 @@
                 }
             </section>
             <section class="configuration-save-group-preview">
-                <p class="mo-text mo-subtitle2">@L["Workbench:PendingCount", Changes.Count]</p>
+                <p class="mo-text mo-text--label">@L["Workbench:PendingCount", Changes.Count]</p>
                 <ConfigurationPendingReviewList Changes="Changes" ActionsDisabled="@_saving" JumpChange="Jump" />
                 <ConfigurationValidationIssueList Issues="@Issues" ActionsDisabled="@_saving" JumpRequested="JumpIssue" />
                 @if (UIOptions.Value.EnableAffectedServiceConfirmation && (_impact is not null || _impactError is not null))

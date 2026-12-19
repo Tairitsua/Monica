@@ -8,3 +8,9 @@
 .configuration-import-upload small { display: block; margin-top: 6px; color: var(--mo-color-text-muted); font-size: 11px; }
 .configuration-import-dialog-content ::deep .mo-tabs, .configuration-import-dialog-content ::deep .mo-tabs-panels { min-width: 0; }
 .configuration-import-dialog-content ::deep .mo-table-cell { white-space: normal; overflow-wrap: anywhere; }
+
+.cfg-import-diagnostics { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+.cfg-import-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: start; gap: .5rem; }
+@media (min-width: 60rem) {
+    .cfg-import-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

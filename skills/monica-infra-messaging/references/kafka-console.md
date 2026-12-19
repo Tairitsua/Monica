@@ -2,7 +2,7 @@
 
 The scoped `KafkaConsoleFacade` and console require `Kafka.View` for sensitive cluster, consumer and message reads. Grant `Kafka.Probe` to test a configured broker from the host. `Kafka.Manage` controls cluster edits, topic creation and deletion, partition and retention changes, and clearing topic data. These permissions apply to the console independently of application producers and consumers.
 
-Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host to inspect clusters, topics, consumer groups, and offset performance on the Console surface under `/eventbus-kafka`. Shared Shell navigation is optional.
+Install `Monica.Kafka.UI` and register `monica.AddKafkaUI()` in an ASP.NET Core web host to inspect clusters, topics, consumer groups, and offset performance on the Console surface under `/eventbus-kafka`. Shared Shell navigation is optional.
 
 Topic creation accepts positive whole numbers for partition count, replication factor and retention in milliseconds. Leave retention empty to use the broker default. When editing an existing cluster, leaving its redacted SASL password empty preserves the stored secret.
 

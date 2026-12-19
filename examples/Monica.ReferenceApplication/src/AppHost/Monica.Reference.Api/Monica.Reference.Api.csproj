@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <ProjectReference Include="../../../../../src/UI/Monica.UI.Host/Monica.UI.Host.csproj" />
     <ProjectReference Include="../../../../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core/Monica.Core.csproj" />

@@ -1,3 +1,5 @@
+import { downloadBlob } from "../../Monica.UI.Console/js/mo-download.js";
+
 const scrollListenerMap = new WeakMap();
 const downloadOwners = new Map();
 const retiredDownloadOwners = new Set();
@@ -16,47 +18,6 @@ export async function scrollToBottom(element) {
         }));
     } catch (error) {
         console.error("Failed to scroll log viewer", error);
-    }
-}
-
-export async function copyToClipboard(text) {
-    if (text === null || text === undefined) {
-        return false;
-    }
-
-    try {
-        if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(text);
-            return true;
-        }
-
-        const host = document.body ?? document.documentElement;
-        if (!host) {
-            return false;
-        }
-
-        const textArea = document.createElement("textarea");
-        textArea.value = text;
-        textArea.style.position = "fixed";
-        textArea.style.left = "-999999px";
-        textArea.style.top = "-999999px";
-        host.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-
-        try {
-            return document.execCommand("copy");
-        } catch (error) {
-            console.error("Failed to copy text using fallback method", error);
-            return false;
-        } finally {
-            if (textArea.isConnected) {
-                textArea.remove();
-            }
-        }
-    } catch (error) {
-        console.error("Failed to copy text to clipboard", error);
-        return false;
     }
 }
 
@@ -296,28 +257,6 @@ export function downloadContent(name, contentType, bytes) {
     const host = document.body ?? document.documentElement;
     if (!host) return false;
     return downloadBlob(new Blob([bytes], { type: contentType }), name, host);
-}
-
-function downloadBlob(blob, name, host) {
-    const anchor = document.createElement("a");
-    anchor.download = name;
-    anchor.rel = "noopener";
-    anchor.style.display = "none";
-    const objectUrl = URL.createObjectURL(blob);
-    anchor.href = objectUrl;
-
-    try {
-        host.appendChild(anchor);
-        anchor.click();
-        return true;
-    } finally {
-        if (anchor.isConnected) {
-            anchor.remove();
-        }
-
-        // Allow the browser to consume the URL before releasing the attachment.
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    }
 }
 
 function getDownloadFileName(contentDisposition) {

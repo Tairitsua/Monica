@@ -11,10 +11,10 @@ using Monica.Modules;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.State;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
+using Monica.UI.Shell.State;
 using Monica.UI.Hosting;
 using NSubstitute;
 using Test.Monica.UI.Shell.Components.Support;
@@ -237,7 +237,7 @@ public sealed class PageRouteViewTests
         context.Services.AddSingleton(tracker);
         context.Services.AddCallerIdentity();
         context.Services.AddAuthorizationCore();
-        context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         context.Services.AddScoped<UIBrowserLifetime>();
         if (includeShellState)
         {

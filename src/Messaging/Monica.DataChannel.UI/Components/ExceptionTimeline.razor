@@ -1,0 +1,264 @@
+@using Monica.UI.Shared.Services
+@using Monica.UI.Hosting
+@inject IStringLocalizer<DataChannelResource> L
+@inject MoTimeFormatter UiTime
+@inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
+@implements IAsyncDisposable
+
+@if (!RendererInfo.IsInteractive && (Query.Compare || _window.Channels.Length > 0))
+{
+    <script type="module" data-mo-module src="@Assets[DataChannelBindings.ModuleAsset]"></script>
+}
+<section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" id="@_timelineId">
+    <header class="dk-head">
+        <div class="mo-vl-segment" role="group" aria-label="@L["Design:ExLedgerTitle"]">
+            <button type="button" aria-pressed="@Pressed(!Query.Compare)" data-mo-query-key="panel" data-mo-replace>
+                <MoIcon Icon="@MoIcons.Clock" Size="15px" />@L["Timeline:Title"]
+            </button>
+            <button type="button" aria-pressed="@Pressed(Query.Compare)" data-mo-query-key="panel" value="pool" data-mo-replace>
+                <MoIcon Icon="@MoIcons.Layers" Size="15px" />@L["Timeline:Compare"]
+            </button>
+        </div>
+        @if (!Query.Compare)
+        {
+            <div class="dk-ranges" role="group" aria-label="@L["Timeline:Period"]">
+                @foreach (var minutes in Windows)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm" aria-pressed="@Pressed(Query.Minutes == minutes)"
+                            @onclick="() => SetMinutes(minutes)">@(minutes == 0 ? L["Timeline:All"] : L["Timeline:Minutes", minutes])</button>
+                }
+            </div>
+        }
+    </header>
+    @if (Query.Compare)
+    {
+        <ExceptionHorizon View="View" Query="Query" OnQuery="OnQuery" />
+    }
+    else
+    {
+        var window = _window;
+        var selected = window.Selected;
+        <div class="dk-stats">
+            <div class="dk-sum"><strong>@window.Entries.Length.ToString("N0")</strong><span>@L["Timeline:Visible"]<br />@L["Timeline:Records"]</span></div>
+            <div class="dk-history">
+                <div class="dk-history-ratio @(window.Lifetime == 0 ? "is-empty" : null)"
+                     style="--retain:@ChannelEvidence.BarWidth(window.Retained, window.Lifetime, 0)"><i></i></div>
+                <div>
+                    <span>@L["Timeline:Retained"] <b>@window.Retained.ToString("N0")</b></span>
+                    <span>@L["Timeline:Removed"] <b>@((window.Lifetime - window.Retained).ToString("N0"))</b></span>
+                    <span>@L["Timeline:Lifetime"] <b>@window.Lifetime.ToString("N0")</b></span>
+                </div>
+            </div>
+        </div>
+        @if (window.Channels.Length > 0)
+        {
+            <div class="dk-plot" style="--divisions:@window.Divisions;--bins:@window.Bins">
+                <div class="dk-ticks">
+                    <div class="dk-magnitude">
+                        <span><b>@L["Timeline:Step", Duration(window.Step)]</b> · @L["Timeline:Adaptive"]</span>
+                        <span>@L["Timeline:Visible"] / @L["Timeline:Retained"]</span>
+                    </div>
+                    <div class="mono">
+                        @for (var index = 0; index <= window.Divisions; index++)
+                        {
+                            var tick = window.Tick(index * window.Bins / window.Divisions);
+                            <span title="@UiTime.Format(tick)">@UiTime.FormatTime(tick)</span>
+                        }
+                    </div>
+                </div>
+                @foreach (var channel in window.Channels)
+                {
+                    <div class="dk-lane @(selected?.Channel == channel ? "is-current" : null)" @key="channel.Id">
+                        <button type="button" class="dk-lane-name" title="@channel.Id" @onclick="() => Open(channel)">
+                            <span class="mono">@channel.Id</span>
+                            <span class="mono">@channel.RetainedErrors.Count(entry => entry.Timestamp >= window.Start) / @channel.Retained</span>
+                        </button>
+                        <div class="dk-grid @(channel.Retained == 0 ? "is-past" : null)">
+                            @if (channel.Retained == 0)
+                            {
+                                <span class="dk-historical">@L["Timeline:Lifetime"] @channel.Lifetime · @L["Timeline:Removed"] @channel.Trimmed</span>
+                            }
+                            @if (selected is not null)
+                            {
+                                <i class="dk-cross" style="left:@ChannelEvidence.BarWidth(window.Bin(selected), window.Bins, 0)"></i>
+                            }
+                            @for (var bin = 0; bin < window.Bins; bin++)
+                            {
+                                var group = window.Groups[(channel, bin)];
+                                var count = group.Count();
+                                if (count == 0) continue;
+                                var current = selected?.Channel == channel && window.Bin(selected) == bin;
+                                var next = current ? group.SkipWhile(entry => entry != selected).Skip(1).FirstOrDefault() ?? group.First() : group.Last();
+                                var hint = L["Timeline:Bucket", Range(bin), count];
+                                <button type="button" class="dk-event" title="@hint" aria-label="@channel.Id · @hint" aria-pressed="@Pressed(current)"
+                                        style="grid-column:@(bin + 1);--level:@(15 + 66 * count / window.Peak)%" @onclick="() => Pick(next)"
+                                        @onkeydown="args => Move(args.Key, current ? selected! : group.Last())">
+                                    <i>@if (count > 1) { <b>@count</b> }</i>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (selected is not null)
+                {
+                    var selectedBin = window.Bin(selected);
+                    var batch = window.Groups[(selected.Channel, selectedBin)].ToArray();
+                    <div class="dk-record">
+                        <div class="dk-detail">
+                            <div class="dk-interval">
+                                <strong class="mono">@selected.Channel.Id</strong>
+                                <span class="mono">@Range(selectedBin)</span><span>@L["Timeline:Batch", batch.Length]</span>
+                            </div>
+                            <div class="dk-sequences" role="group" aria-label="@L["Timeline:Band"]">
+                                @for (var index = 0; index < batch.Length; index++)
+                                {
+                                    var entry = batch[index];
+                                    @if (index > 0)
+                                    {
+                                        <span class="dk-delta mono">+@((entry.Timestamp - batch[index - 1].Timestamp).TotalSeconds.ToString("0.###")) s</span>
+                                    }
+                                    <button type="button" class="mono" aria-pressed="@Pressed(entry == selected)" title="@UiTime.Format(entry.Timestamp)" @onclick="() => Pick(entry)">
+                                        <b>#@entry.Sequence</b><time>@UiTime.FormatTime(entry.Timestamp)</time>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                        <div class="dk-record-top">
+                            <div class="dk-description" aria-live="polite" aria-atomic="true">
+                                <span class="dc-event-accessible">@selected.Channel.Id #@selected.Sequence · @UiTime.Format(selected.Timestamp)</span>
+                                <code class="mono">@selected.Type</code>
+                                <p>@selected.Message</p>
+                            </div>
+                            <div class="dk-buttons">
+                                <button type="button" class="icon-btn" disabled="@(window.Position == 0)" aria-label="@L["Timeline:Older"]"
+                                        @onclick="() => Pick(window.Entries[window.Position - 1])"><MoIcon Icon="@MoIcons.ArrowLeft" /></button>
+                                <span class="mono"><span class="dk-window">@L["Timeline:Visible"] </span>@(window.Position + 1) / @window.Entries.Length</span>
+                                <button type="button" class="icon-btn" disabled="@(window.Position == window.Entries.Length - 1)" aria-label="@L["Timeline:Newer"]"
+                                        @onclick="() => Pick(window.Entries[window.Position + 1])"><MoIcon Icon="@MoIcons.ArrowRight" /></button>
+                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => Open(selected.Channel, selected.Sequence)">
+                                    @L["Timeline:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        @if (selected is null)
+        {
+            <div class="dk-blank" role="status">
+                @if (Query.Cursor is null)
+                {
+                    @L["Timeline:Empty"]
+                }
+                else
+                {
+                    <span>@L[window.Outside ? "Timeline:Outside" : "Timeline:Missing"]</span>
+                    <button type="button" class="btn btn-outline btn-sm" data-mo-query-key="@(window.Outside ? "minutes" : "cursor")" data-mo-replace>
+                        @L[window.Outside ? "Timeline:All" : "Timeline:Reset"]
+                    </button>
+                }
+            </div>
+        }
+        <footer class="dk-foot"><span>@L["Timeline:Note"]</span><span>@L["Workbench:Captured"] · @UiTime.FormatTime(window.End)</span></footer>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DataChannelView View { get; set; } = null!;
+    [Parameter, EditorRequired] public ChannelEvidence[] Rows { get; set; } = [];
+    [Parameter, EditorRequired] public DataChannelQuery Query { get; set; } = null!;
+    [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
+
+    private static readonly int[] Windows = [0, 30, 5];
+    private readonly string _timelineId = $"dc-timeline-{Guid.NewGuid():N}";
+    private DotNetObjectReference<ExceptionTimeline>? _reference;
+    private JsModuleSession? _module;
+    private bool _retired;
+    private int _bins = 30;
+    private string? _focusKey;
+    private ExceptionWindow _window = null!;
+
+    protected override void OnParametersSet() => Rebuild();
+
+    private void Rebuild()
+    {
+        if (!Query.Compare) _window = new ExceptionWindow(Rows, View.CapturedAt, Query, _bins);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (_module is null && !Query.Compare && _window.Channels.Length > 0)
+            {
+                _reference = DotNetObjectReference.Create(this);
+                _module = new JsModuleSession(JS, $"./{DataChannelBindings.ModuleAsset}", BrowserLifetime, JsModuleSession.DocumentResolver);
+                await _module.InvokeVoidAsync("observeTimeline", _timelineId, _reference);
+            }
+            else if (_focusKey is not null && _focusKey == Query.Cursor && _module is not null)
+            {
+                _focusKey = null;
+                await _module.InvokeVoidAsync("focusSelection", _timelineId);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_retired) { }
+        catch (OperationCanceledException) when (_retired) { }
+    }
+
+    /// <summary>Regroups retained events when the timeline crosses a width threshold.</summary>
+    [JSInvokable]
+    public void Resize(int bins)
+    {
+        if (_retired || _bins == bins) return;
+        _bins = bins;
+        Rebuild();
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _retired = true;
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        finally { _reference?.Dispose(); }
+    }
+
+    private string Range(int bin) => $"{UiTime.FormatTime(_window.Tick(bin))}–{UiTime.FormatTime(_window.Tick(bin + 1))}";
+    private string Duration(TimeSpan duration)
+    {
+        var minutes = (int)duration.TotalMinutes;
+        if (minutes == 0) return L["Timeline:SecondStep", duration.TotalSeconds];
+        var whole = L["Timeline:MinuteStep", minutes].Value;
+        return duration.Seconds == 0 ? whole : $"{whole} {L["Timeline:SecondStep", duration.Seconds]}";
+    }
+    private static string Pressed(bool value) => value ? "true" : "false";
+    private Task SetMinutes(int minutes) => OnQuery.InvokeAsync(Query with
+    {
+        Minutes = minutes,
+        Cursor = _window.Selected is { } entry && (minutes == 0 || entry.Timestamp >= _window.End.AddMinutes(-minutes)) ? entry.Key : null
+    });
+    private Task Open(ChannelEvidence channel, long? sequence = null) =>
+        OnQuery.InvokeAsync(Query.Open(channel.Id, "exceptions") with { Sequence = sequence });
+    private Task Pick(TimelineEntry entry) => OnQuery.InvokeAsync(Query with { Cursor = entry.Key });
+
+    private Task Move(string key, TimelineEntry from)
+    {
+        var entries = _window.Entries;
+        var index = key switch
+        {
+            "ArrowLeft" => Array.IndexOf(entries, from) - 1,
+            "ArrowRight" => Array.IndexOf(entries, from) + 1,
+            "Home" => 0,
+            "End" => entries.Length - 1,
+            _ => -1
+        };
+        if ((uint)index >= (uint)entries.Length) return Task.CompletedTask;
+        _focusKey = entries[index].Key;
+        return Pick(entries[index]);
+    }
+}

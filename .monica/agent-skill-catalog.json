@@ -676,12 +676,12 @@
           "src/Observability/Monica.Profiling.UI",
           "src/Foundation/Monica.Core/ObservableInstance",
           "src/Foundation/Monica.Core/Modules/ModuleObservableInstance.cs",
-          "src/Foundation/Monica.Core.UI/UIObservableInstance",
+          "src/Foundation/Monica.Core.UI/ObservableInstance",
           "src/Foundation/Monica.Core.UI/Modules/ModuleObservableInstanceUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceExceptionsPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceGroupsPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceMonitorPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceRegistryPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ObservableInstanceExceptionsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ObservableInstanceGroupsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ObservableInstanceMonitorPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ObservableInstanceRegistryPage.razor",
           "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource.cs",
           "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource",
           "src/Foundation/Monica.Core.UI/wwwroot/js/observable-instance.js",
@@ -778,8 +778,7 @@
         "sourcePaths": [
           "src/UI/Monica.UI.Console",
           "src/UI/Monica.UI.Host",
-          "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css",
-          "src/Application/Monica.Application.UI"
+          "src/UI/Monica.UI.Console/wwwroot/css/components/mo-navigation-search.css"
         ]
       }
     },
@@ -824,9 +823,8 @@
           "src/UI/Monica.UI.Primitives",
           "src/UI/Monica.UI.Console/Shared",
           "src/UI/Monica.UI.Console/Icons",
-          "src/UI/Monica.UI.Console/UIDiffHighlight",
-          "src/UI/Monica.UI.Console/UIStackTrace",
-          "src/UI/Monica.UI.Console/Modules/ModuleDiffHighlight.cs",
+          "src/UI/Monica.UI.Console/Diff",
+          "src/UI/Monica.UI.Console/StackTrace",
           "src/UI/Monica.UI.Console/Modules/ModuleStackTraceUI.cs",
           "src/Documents/Monica.Markdown",
           "src/Documents/Monica.Markdown.UI",
@@ -859,7 +857,7 @@
         "sourcePaths": [
           "src/DevOps/Monica.DevOps",
           "src/DevOps/Monica.DevOps.UI",
-          "src/UI/Monica.Utilities.UI",
+          "src/DevOps/Monica.Utilities.UI",
           "src/Web/Monica.WebApi.UI"
         ]
       }
@@ -902,10 +900,10 @@
           "src/Foundation/Monica.Core/Modules/ModuleExecutionPipeline.cs",
           "src/Foundation/Monica.Core/Modules/ModuleExceptionHandling.cs",
           "src/Foundation/Monica.Core/Modules/ModuleResultEnvelope.cs",
-          "src/Foundation/Monica.Core.UI/UIExecutionPipeline",
+          "src/Foundation/Monica.Core.UI/ExecutionPipeline",
           "src/Foundation/Monica.Core.UI/Modules/ModuleExecutionPipelineUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor.css",
+          "src/Foundation/Monica.Core.UI/Pages/ExecutionPipelinePage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ExecutionPipelinePage.razor.css",
           "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource.cs",
           "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource",
           "src/Foundation/Monica.Core.UI/wwwroot/js/execution-pipeline.js"

@@ -1,0 +1,13 @@
+@using Monica.DevOps.UI.FileOps.Components
+@using Monica.DevOps.UI.Localization
+@using Monica.UI.Routing
+@attribute [Route(PAGE_URL)]
+@attribute [RouteAccessReturn(FileOpsPage.PAGE_URL)]
+@inject IStringLocalizer<FileOpsUIResource> L
+<PageTitle>@L["Policy:Title"]</PageTitle>
+<FileOpsWorkspace IsPolicy="true" />
+@code {
+    /// <summary>The independent runtime-policy route in the Files workbench.</summary>
+    public const string PAGE_URL = "/ui/file-ops/policy";
+    internal static string Href => PAGE_URL.TrimStart('/');
+}

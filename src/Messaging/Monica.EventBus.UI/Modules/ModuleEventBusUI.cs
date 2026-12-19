@@ -8,9 +8,9 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.EventBus.UI.Localization;
 using Monica.EventBus.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.EventBus.UI.UIEventBus.State;
-using Monica.EventBus.UI.UIEventBus.Support;
+using Monica.UI.Routing;
+using Monica.EventBus.UI.State;
+using Monica.EventBus.UI.Support;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -55,35 +55,35 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Network);
 
-                registry.AddPage<UIEventBusMonitorPage>(new()
+                registry.AddPage<EventBusMonitorPage>(new()
                 {
                     Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusMonitor:Title"),
                     Description = UIRegistryText.Localized<EventBusResource>("Workbench:OverviewDescription"),
                     RequiredPermissions = [EventBusPermissions.View],
                     Navigation = [new(category, MoIcons.Network, 40)]
                 });
-                registry.AddPage<UIEventBusProvidersPage>(new()
+                registry.AddPage<EventBusProvidersPage>(new()
                 {
                     Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusProviders:Title"),
                     Description = UIRegistryText.Localized<EventBusResource>("Workbench:ProvidersDescription"),
                     RequiredPermissions = [EventBusPermissions.View],
                     Navigation = [new(category, MoIcons.Cloud, 41)]
                 });
-                registry.AddPage<UIEventBusSubscriptionsPage>(new()
+                registry.AddPage<EventBusSubscriptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusSubscriptions:Title"),
                     Description = UIRegistryText.Localized<EventBusResource>("Workbench:SubscriptionsDescription"),
                     RequiredPermissions = [EventBusPermissions.View],
                     Navigation = [new(category, MoIcons.Route, 42)]
                 });
-                registry.AddPage<UIEventBusChangesPage>(new()
+                registry.AddPage<EventBusChangesPage>(new()
                 {
                     Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusChanges:Title"),
                     Description = UIRegistryText.Localized<EventBusResource>("Workbench:ChangesDescription"),
                     RequiredPermissions = [EventBusPermissions.View],
                     Navigation = [new(category, MoIcons.History, 43)]
                 });
-                registry.AddPage<UIEventBusTestToolsPage>(new()
+                registry.AddPage<EventBusTestToolsPage>(new()
                 {
                     Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusTestTools:Title"),
                     Description = UIRegistryText.Localized<EventBusResource>("Workbench:TestToolsDescription"),

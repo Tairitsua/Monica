@@ -1,0 +1,70 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@inject IStringLocalizer<AIResource> L
+
+<MoDialog Class="aiw-compact-dialog">
+    <TitleContent>
+        <div class="prompt-dialog-heading">
+            <MoDialogHeading Text="@L["Provider:Settings:SystemPrompt"]" />
+            <p>@ProviderName</p>
+        </div>
+    </TitleContent>
+    <ChildContent>
+        <div class="prompt-form">
+
+        <label class="mo-field">
+            <span>@L["Provider:Settings:SystemPrompt"]</span>
+            <textarea class="mo-input prompt-input" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                      @bind="_prompt" rows="6" readonly="@IsReadOnly"></textarea>
+        </label>
+
+        @if (IsReadOnly)
+        {
+            <p class="mo-text">
+                @L["Provider:Settings:ReadOnlyMessage"]
+            </p>
+        }
+        else
+        {
+            <p class="mo-text">
+                @L["Provider:Settings:NewSessionMessage"]
+            </p>
+        }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <div class="prompt-dialog-actions">
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Close"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@IsReadOnly" @onclick="Save">
+            @L["Common:Actions:Save"]
+        </button>
+        </div>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+    [Parameter] public string ProviderName { get; set; } = string.Empty;
+    [Parameter] public string? SystemPrompt { get; set; }
+    [Parameter] public bool IsReadOnly { get; set; }
+
+    private string _prompt = string.Empty;
+    private bool _initialized;
+
+    protected override void OnParametersSet()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        _prompt = SystemPrompt ?? string.Empty;
+    }
+
+    private void Save()
+    {
+        if (!IsReadOnly) Dialog.Accept(_prompt);
+    }
+
+    private void Cancel()
+    {
+        Dialog.Cancel();
+    }
+}

@@ -24,7 +24,7 @@ Use `curl.exe` on Windows PowerShell to select the native client. Inspect the sa
 
 ## Published host has no Blazor startup script
 
-This branch applies to a .NET 10 Web executable whose Razor components all come from referenced libraries, including Monica's shared document. An executable with no `.razor` file needs `RequiresAspNetWebAssets=true` in its own project file so publish includes the Blazor startup script. Follow the project setup in [application hosting](../application-hosting.md); adding the property only to the presentation library does not configure the executable.
+If the build reports `MONICAUI001`, set the property below in the executable, restore, and republish. The diagnostic checks Web executables after resolving references and skips design-time builds and test projects. An executable with no `.razor` file needs `RequiresAspNetWebAssets=true` in its own project file so publish includes the Blazor startup script. Follow the project setup in [application hosting](../application-hosting.md); adding the property only to the presentation library does not configure the executable.
 
 Check the published `_framework/blazor.web*.js` assets and `<HostAssembly>.staticwebassets.endpoints.json`. Republish after correcting the executable, deploy the matching output together, and verify the actual rendered script URL. If the script is present in that output but the request still fails, compare the serving process, document URL/base path, and proxy route with the deployed asset location before changing project properties again.
 
@@ -53,7 +53,7 @@ NuGet consumers can check for `Monica.UI.Host.targets` in each project's generat
         Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true'" />
 ```
 
-Apply the import once in each affected project, including the Web executable. Check nested build files if a project misses it. For an independent page library built without the target, register its actual isolated bundle path with `AddStyleSheet` on the owning surface. Republish and check that each page links to its own styles. Test a mixed host with an entry-level `.razor.css` file as a negative control. The host should reject it.
+Apply the import once in each affected project, including the Web executable. Check nested build files if a project misses it. For an independent page library built without the target, register its actual isolated bundle path with `AddStyleSheet` on the owning surface. Republish and check that each page links to its own styles. For an entry-level `.razor.css` file, verify that only the owning document receives the executable bundle. Resolve ambiguous ownership with `EntryStyleSheetSurface` or split pages between libraries.
 
 ## Assets load but controls remain inactive
 
@@ -61,4 +61,4 @@ Verify the Interactive Server connection and the first browser/server circuit er
 
 Finish by reloading the original URL, confirming nonempty JS/CSS responses and no startup failure, and performing a UI action that requires the interactive circuit. Verify the deployment form that failed; a successful local development run does not validate published output.
 
-Source evidence: `src/UI/Monica.UI.Host/Modules/ModuleUIHost.cs`, `src/UI/Monica.UI.Host/Shell/Components/AppShell.razor`, and [ASP.NET Core's Blazor script inclusion rule](https://learn.microsoft.com/aspnet/core/blazor/project-structure?view=aspnetcore-10.0#location-of-the-blazor-script). [Static-asset URL resolution](https://learn.microsoft.com/aspnet/core/blazor/fundamentals/static-files?view=aspnetcore-10.0#deliver-assets-with-map-static-assets-routing-endpoint-conventions) explains fingerprinted resource URLs.
+Source evidence: `src/UI/Monica.UI.Host/Modules/ModuleUIHost.cs`, `src/UI/Monica.UI.Host/Hosting/DocumentRoot.razor`, and [ASP.NET Core's Blazor script inclusion rule](https://learn.microsoft.com/aspnet/core/blazor/project-structure?view=aspnetcore-10.0#location-of-the-blazor-script). [Static-asset URL resolution](https://learn.microsoft.com/aspnet/core/blazor/fundamentals/static-files?view=aspnetcore-10.0#deliver-assets-with-map-static-assets-routing-endpoint-conventions) explains fingerprinted resource URLs.

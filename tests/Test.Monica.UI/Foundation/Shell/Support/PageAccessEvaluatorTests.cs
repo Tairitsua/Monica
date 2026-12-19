@@ -2,13 +2,15 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Monica.Core.Identity;
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Models;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using NSubstitute;
 using Xunit;
@@ -136,7 +138,7 @@ public sealed class PageAccessEvaluatorTests
         var ct = TestContext.Current.CancellationToken;
         foreach (var page in new[] { typeof(TestPage), typeof(ErrorPage), typeof(NotFoundPage) })
             Assert.Equal(PageAccessStatus.Allowed, (await evaluator.EvaluatePageAsync(page, ct)).Status);
-        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluatePageAsync(typeof(UISystemInfoPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluatePageAsync(typeof(SystemInfoPage), ct)).Status);
     }
 
     [Theory]
@@ -147,7 +149,7 @@ public sealed class PageAccessEvaluatorTests
         string? role, PageAccessStatus expected)
     {
         using var services = CreateHost(role);
-        var access = services.GetRequiredService<PageAccessEvaluator>();
+        var access = services.GetRequiredService<IPageAccess>();
         var ct = TestContext.Current.CancellationToken;
 
         var result = await access.EvaluateRouteAsync(Route(7), ct);
@@ -163,7 +165,7 @@ public sealed class PageAccessEvaluatorTests
     {
         using var services = CreateHost(null);
         var caller = services.GetRequiredService<ICallerPrincipalResolver>();
-        var access = services.GetRequiredService<PageAccessEvaluator>();
+        var access = services.GetRequiredService<IPageAccess>();
         var ct = TestContext.Current.CancellationToken;
         Assert.Equal(PageAccessStatus.Unauthenticated, (await access.EvaluatePageAsync(typeof(TestPage), ct)).Status);
         Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluatePageAsync(typeof(PublicPage), ct)).Status);
@@ -179,7 +181,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluatePageAsync_DoesNotLetAnonymousMetadataCancelAnExplicitCatalogPermission()
     {
         using var services = CreateHost("editor", product: false);
-        var access = services.GetRequiredService<PageAccessEvaluator>();
+        var access = services.GetRequiredService<IPageAccess>();
         var ct = TestContext.Current.CancellationToken;
         Assert.False(await access.IsAuthorizedAsync<PublicPage>(ct));
         Assert.Equal(PageAccessStatus.Forbidden, (await access.EvaluatePageAsync(typeof(PublicPage), ct)).Status);
@@ -191,7 +193,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluatePageAsync_FailsClosedForUnavailablePoliciesOrHttpSchemes(Type page)
     {
         using var services = CreateHost("editor");
-        var access = services.GetRequiredService<PageAccessEvaluator>();
+        var access = services.GetRequiredService<IPageAccess>();
         var result = await access.EvaluatePageAsync(page, TestContext.Current.CancellationToken);
         Assert.Equal(PageAccessStatus.Forbidden, result.Status);
     }
@@ -214,7 +216,73 @@ public sealed class PageAccessEvaluatorTests
             access.IsRegisteredRouteAuthorizedAsync("/missing", new CancellationToken(true)));
     }
 
-    private static ServiceProvider CreateHost(string? role, bool product = true)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EvaluateRouteAsync_FailingProvidersLogOnlyStaticMetadataAndDeny(bool permissionFailure)
+    {
+        const string sensitive = "private-route-value";
+        var logger = new AccessLogger();
+        var failure = new InvalidOperationException(sensitive);
+        using var services = CreateHost("editor", product: !permissionFailure, configure: collection =>
+        {
+            collection.AddSingleton<ILogger<PageAccessEvaluator>>(logger);
+            if (permissionFailure)
+            {
+                collection.AddSingleton(TestPagePermissions.Create((_, _) => throw failure));
+                return;
+            }
+
+            var handler = Substitute.For<IAuthorizationService>();
+            handler.AuthorizeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<object?>(),
+                    Arg.Any<IEnumerable<IAuthorizationRequirement>>())
+                .Returns(Task.FromException<AuthorizationResult>(failure));
+            collection.AddSingleton(handler);
+        });
+
+        var page = permissionFailure ? typeof(PublicPage) : typeof(TestPage);
+        var route = new RouteData(page, new Dictionary<string, object?> { ["id"] = sensitive });
+        var result = await services.GetRequiredService<IPageAccess>()
+            .EvaluateRouteAsync(route, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new PageAccessResult(PageAccessStatus.Forbidden), result);
+        var entry = Assert.Single(logger.Warnings);
+        Assert.Null(entry.Exception);
+        Assert.Contains(page.Name, entry.Message);
+        Assert.Contains(nameof(InvalidOperationException), entry.Message);
+        Assert.DoesNotContain(sensitive, entry.Message);
+        if (permissionFailure) Assert.Contains("Catalog.Read", entry.Message);
+    }
+
+    [Fact]
+    public async Task EvaluatePageAsync_AfterCancellationNeverPublishesALateGrant()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var services = CreateHost("editor", product: false, configure: collection =>
+            collection.AddSingleton(TestPagePermissions.Create((_, _) =>
+            {
+                cancellation.Cancel();
+                return Task.FromResult(true);
+            })));
+
+        var access = services.GetRequiredService<IPageAccess>();
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            access.EvaluatePageAsync(typeof(PublicPage), cancellation.Token));
+    }
+
+    private sealed class AccessLogger : ILogger<PageAccessEvaluator>
+    {
+        public List<(string Message, Exception? Exception)> Warnings { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning) Warnings.Add((formatter(state, exception), exception));
+        }
+    }
+
+    private static ServiceProvider CreateHost(string? role, bool product = true, Action<IServiceCollection>? configure = null)
     {
         var pages = TestPagePermissions.Registry(["Catalog.Read"]);
         if (product) pages.AddHostPageAssembly(typeof(TestPage).Assembly);
@@ -233,7 +301,8 @@ public sealed class PageAccessEvaluatorTests
         services.AddSingleton(caller);
         services.AddSingleton<IPageCatalog>(pages);
         services.AddSingleton(TestPagePermissions.Create(false));
-        services.AddScoped<PageAccessEvaluator>();
+        services.AddScoped<IPageAccess, PageAccessEvaluator>();
+        configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 

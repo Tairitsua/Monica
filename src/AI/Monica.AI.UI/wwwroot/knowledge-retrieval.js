@@ -1,3 +1,5 @@
+import { rovingIndex } from "../Monica.UI.Console/js/roving-index.js";
+
 const workspaceFocus = new WeakMap();
 
 export function bindRoving(root) {
@@ -18,13 +20,9 @@ export function bindRoving(root) {
             return;
         }
 
-        const directions = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
-        if (!(event.key in directions) && event.key !== "Home" && event.key !== "End") return;
         const rows = [...group.querySelectorAll("[data-kr-item]")].filter(row => !row.disabled);
-        const index = rows.indexOf(active);
-        const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1
-            : Math.max(0, Math.min(rows.length - 1, index + directions[event.key]));
-        if (!rows[next]) return;
+        const next = rovingIndex(event.key, rows.indexOf(active), rows.length);
+        if (next < 0) return;
         event.preventDefault();
         rows.forEach((row, i) => row.tabIndex = i === next ? 0 : -1);
         rows[next].focus();

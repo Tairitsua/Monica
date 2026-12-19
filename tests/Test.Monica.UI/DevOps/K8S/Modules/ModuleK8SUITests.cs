@@ -6,7 +6,8 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.DevOps.UI.K8S.Pages;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.DevOps.K8S.Modules;
@@ -19,22 +20,22 @@ public sealed class ModuleK8SUITests
         await using var application = await new K8SUIApplicationFactory().CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
-        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(UIK8SPage));
+        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(K8SPage));
         Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
-        Assert.Equal(UIK8SPage.PAGE_URL, page.Href);
+        Assert.Equal(K8SPage.PAGE_URL, page.Href);
 
-        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { K8SPage.PAGE_URL, K8SPage.PODS_URL, K8SRuntimeConfigPage.PAGE_URL })
         {
             Assert.True(catalog.TryGetRegisteredPage(route, out var alias));
             Assert.Same(page, alias);
 
-            var routedOwner = Assert.Single(typeof(UIK8SPage).Assembly.GetTypes(), type =>
+            var routedOwner = Assert.Single(typeof(K8SPage).Assembly.GetTypes(), type =>
                 type.GetCustomAttributes<RouteAttribute>(inherit: false)
                     .Any(attribute => attribute.Template == route));
             Assert.Equal(page.ComponentType, routedOwner);
         }
 
-        Assert.Empty(typeof(UIK8SRuntimeConfigPage).GetCustomAttributes<RouteAttribute>(inherit: false));
+        Assert.Empty(typeof(K8SRuntimeConfigPage).GetCustomAttributes<RouteAttribute>(inherit: false));
     }
 
     [Fact]
@@ -44,9 +45,9 @@ public sealed class ModuleK8SUITests
         await using var application = await new K8SUIApplicationFactory(requireAuthentication: true).CreateAsync(cancellationToken: ct);
         await using var scope = application.CreateScope(ct);
         var catalog = scope.Resolve<IPageCatalog>();
-        var evaluator = scope.Resolve<PageAccessEvaluator>();
+        var evaluator = scope.Resolve<IPageAccess>();
 
-        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { K8SPage.PAGE_URL, K8SPage.PODS_URL, K8SRuntimeConfigPage.PAGE_URL })
         {
             Assert.True(catalog.TryGetRegisteredPage(route, out var page));
             Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
@@ -66,7 +67,7 @@ public sealed class ModuleK8SUITests
         string uri,
         bool expected)
     {
-        Assert.Equal(expected, UIK8SPage.IsRuntimeConfigurationRoute(new TestNavigationManager(baseUri, uri)));
+        Assert.Equal(expected, K8SPage.IsRuntimeConfigurationRoute(new TestNavigationManager(baseUri, uri)));
     }
 
     [Fact]
@@ -76,13 +77,13 @@ public sealed class ModuleK8SUITests
             "https://localhost/host/",
             "https://localhost/host/ui/k8s?ns=alpha&kind=deployment&q=api");
 
-        Assert.False(UIK8SPage.IsRuntimeConfigurationRoute(navigation));
+        Assert.False(K8SPage.IsRuntimeConfigurationRoute(navigation));
         navigation.Adopt("ui/k8s/runtime-config?ns=alpha&kind=deployment&q=api");
-        Assert.True(UIK8SPage.IsRuntimeConfigurationRoute(navigation));
+        Assert.True(K8SPage.IsRuntimeConfigurationRoute(navigation));
         navigation.Adopt("ui/k8s?ns=alpha&kind=deployment&q=api");
-        Assert.False(UIK8SPage.IsRuntimeConfigurationRoute(navigation));
+        Assert.False(K8SPage.IsRuntimeConfigurationRoute(navigation));
         navigation.Adopt("ui/k8s/runtime-config?ns=alpha&kind=deployment&q=api");
-        Assert.True(UIK8SPage.IsRuntimeConfigurationRoute(navigation));
+        Assert.True(K8SPage.IsRuntimeConfigurationRoute(navigation));
     }
 
     private sealed class K8SUIApplicationFactory(bool requireAuthentication = false)

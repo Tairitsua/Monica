@@ -1,6 +1,6 @@
 using Xunit;
 using Monica.Configuration.UI.Support;
-using Monica.UI.UIDiffHighlight.Models;
+using Monica.UI.Diff;
 
 namespace Test.Monica.Configuration.UI.Components;
 

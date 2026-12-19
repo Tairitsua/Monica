@@ -1,0 +1,47 @@
+.message-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0;
+}
+
+.message-content-stack {
+    display: flex;
+    gap: .5rem;
+    width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+}
+
+.error-bubble {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--mo-color-error);
+    border-left-width: 3px;
+    border-radius: 12px;
+    background-color: var(--mo-color-error-hover);
+}
+
+.error-heading {
+    color: var(--mo-color-error);
+    margin-bottom: 4px;
+}
+
+.error-bubble ::deep .error-text {
+    color: var(--mo-color-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.error-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.error-bubble ::deep .error-time {
+    color: var(--mo-color-text-muted);
+}

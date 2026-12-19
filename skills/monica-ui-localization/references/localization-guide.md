@@ -60,7 +60,7 @@ Inject `IStringLocalizer<TResource>` into DI-created services as well. For a hel
 
 ## Localize Console navigation
 
-Contribute page text inside the module's `ModuleUIConsoleOption.ConfigureNavigation` callback. The following excerpt assumes the module has registered `StateStoreResource` and declared `StateStorePermissions.View`. Import `Monica.Modules`, `Monica.UI.Shell.Models`, `Monica.UI.Icons` and the module's page and resource namespaces.
+Contribute page text inside the module's `ModuleUIConsoleOption.ConfigureNavigation` callback. The following excerpt assumes the module has registered `StateStoreResource` and declared `StateStorePermissions.View`. Import `Monica.Modules`, `Monica.UI.Routing`, `Monica.UI.Icons` and the module's page and resource namespaces.
 
 ```csharp
 var category = registry.RegisterLocalizedCategory<StateStoreResource>(
@@ -68,7 +68,7 @@ var category = registry.RegisterLocalizedCategory<StateStoreResource>(
     parentId: BuiltInNavigationCategoryIds.Debug,
     icon: MoIcons.Database);
 
-registry.AddPage<UIStateStoreDashboardPage>(new()
+registry.AddPage<StateStoreDashboardPage>(new()
 {
     Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
     RequiredPermissions = [StateStorePermissions.View],

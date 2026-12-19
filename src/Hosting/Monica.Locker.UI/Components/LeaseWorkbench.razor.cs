@@ -6,7 +6,7 @@ using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
 using Monica.UI.Primitives;
 using Monica.UI.Shared.Services;
-using Monica.UI.Shell.Support;
+using Monica.UI.Hosting;
 
 namespace Monica.Locker.UI.Components;
 

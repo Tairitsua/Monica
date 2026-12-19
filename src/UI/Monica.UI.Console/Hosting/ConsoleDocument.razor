@@ -11,6 +11,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="@Navigation.BaseUri" />
+    <ImportMap />
     <ThemeStartup />
     @* Resolve first-render imports before Blazor starts. A closing socket cannot acknowledge a pending import. *@
     <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Console/js/console-document.js"]"></script>
@@ -18,7 +19,7 @@
     {
         <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Console/js/shell-document.js"]"></script>
     }
-    <script type="module" data-mo-module src="_content/Monica.UI.Primitives/popover.js"></script>
+    <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Primitives/popover.js"]"></script>
     <link rel="stylesheet" href="@Assets["_content/Monica.UI.Console/css/mo-theme-main.css"]" />
     <DocumentStyles Surface="UISurface.Console" />
     <link rel="icon" type="image/ico" href="@Assets["_content/Monica.UI.Console/favicon.ico"]" />

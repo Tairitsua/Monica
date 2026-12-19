@@ -2,6 +2,8 @@
 
 Reference `Monica.JobScheduler.UI`. Select a [scheduler store and scope](scheduler.md), then call `monica.AddJobSchedulerUI()` for Console. Add `AddUIShell()` for shared navigation if needed. Configure any path base before `app.UseMonica()`, then call `app.MapMonica()`. Executables without local Razor files need `RequiresAspNetWebAssets=true`.
 
+When configuring Console shortcuts, import `Monica.JobScheduler.UI.Pages`. Use `SchedulerOverviewPage.PAGE_URL` for the scheduler overview and `JobExecutionsPage.PAGE_URL` to open the execution register directly.
+
 ## Verify a local job
 
 See `examples/JobSchedulerMinimal` for `UseInMemoryStore()` with a distinct scope and read-only access. Check `/job-scheduler/executions` for the heartbeat. Restart clears in-memory history. If the page is unresponsive, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.

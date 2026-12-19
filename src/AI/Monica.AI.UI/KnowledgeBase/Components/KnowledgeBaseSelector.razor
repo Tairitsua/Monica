@@ -1,0 +1,188 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.AI.UI.Localization
+@inject IStringLocalizer<AIResource> L
+
+@if (KnowledgeBases is { Count: > 0 })
+{
+    <MoPopover Context="picker" @key="Disabled" Dismissed="ResetSearch">
+        <div @attributes="picker.Root">
+            <button type="button" @attributes="picker.Trigger" class="kb-selector-button @(SelectedIds.Count > 0 ? "active" : null)" disabled="@Disabled"
+                    aria-haspopup="dialog" aria-label="@GetTooltipText()" title="@GetTooltipText()">
+                <MoIcon Icon="@MoIcons.Book" Size="14px" />
+                <span>@L["Workspace:ComposerKnowledge"]</span>
+                @if (SelectedIds.Count > 0) { <span class="kb-selected-count">@SelectedIds.Count</span> }
+            </button>
+            <div @attributes="picker.Popup" popover="manual" class="mo-ai-kb-popover" role="dialog"
+                 aria-label="@L["RAG:KnowledgeBase:Title"]">
+                <div class="kb-popover-content">
+                    <div class="kb-popover-header">
+                        <div class="kb-popover-heading">
+                            <span class="kb-popover-icon">
+                                <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
+                            </span>
+                            <div class="kb-popover-copy">
+                                <p class="mo-text mo-text--label kb-popover-title">
+                                    @L["RAG:KnowledgeBase:Title"]
+                                </p>
+                                <span class="mo-text mo-text--caption kb-popover-subtitle">
+                                    @GetSelectedSummaryText()
+                                </span>
+                            </div>
+                        </div>
+                        <div class="kb-popover-actions">
+                            @if (SelectedIds.Count > 0)
+                            {
+                                <button type="button" class="mo-button kb-clear-button" data-variant="text"
+                                        data-size="small" disabled="@Disabled" @onclick="@ClearSelectionAsync">
+                                    @L["Chat:KnowledgeBaseSelector:Clear"]
+                                </button>
+                            }
+                            <button type="button" class="mo-icon-button kb-close-button" data-size="small"
+                                    data-mo-popover-close aria-label="@L["Common:Actions:Close"]"
+                                    title="@L["Common:Actions:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
+                        </div>
+                    </div>
+
+                    <input class="mo-input kb-search" aria-label="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
+                           type="text" @bind="_searchText" @bind:event="oninput"
+                           placeholder="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
+                           disabled="@Disabled" autofocus />
+
+                    <div class="kb-list">
+                        @if (FilteredKnowledgeBases.Count == 0)
+                        {
+                            <MoContentState Compact="true">
+                                <MoIcon Icon="@MoIcons.SearchOff"
+                                         Size="1.5rem"
+                                         Class="kb-empty-icon" />
+                                <p class="mo-text kb-empty-text">
+                                    @L["Chat:KnowledgeBaseSelector:NoMatching"]
+                                </p>
+                            </MoContentState>
+                        }
+                        else
+                        {
+                            @foreach (var kb in FilteredKnowledgeBases)
+                            {
+                                var isSelected = SelectedIds.Contains(kb.Id);
+                                <button type="button"
+                                        class="kb-item @(isSelected ? "selected" : "")"
+                                        disabled="@Disabled" aria-pressed="@isSelected.ToString().ToLowerInvariant()"
+                                        @onclick="() => ToggleKbAsync(kb.Id)">
+                                    <span class="kb-item-leading">
+                                        <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
+                                    </span>
+                                    <span class="kb-item-info">
+                                        <span class="kb-item-title-row">
+                                            <span class="mo-text kb-item-title">@kb.Name</span>
+                                            @if (IsRagEnabled(kb))
+                                            {
+                                                <span class="mo-chip kb-rag-chip" data-tone="info" data-variant="outlined" data-size="small">
+                                                    RAG
+                                                </span>
+                                            }
+                                        </span>
+                                        <span class="mo-text mo-text--caption kb-item-meta">
+                                            @GetStatsText(kb)
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(kb.Description))
+                                        {
+                                            <span class="mo-text mo-text--caption kb-item-description">
+                                                @kb.Description
+                                            </span>
+                                        }
+                                    </span>
+                                    <span class="kb-item-trailing">
+                                        <MoIcon Icon="@(isSelected
+                                                          ? MoIcons.Success
+                                                          : MoIcons.Circle)"
+                                                 Size="1.25rem" />
+                                    </span>
+                                </button>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </MoPopover>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<KnowledgeBase> KnowledgeBases { get; set; } = [];
+    [Parameter] public List<string> SelectedIds { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> SelectedIdsChanged { get; set; }
+    /// <summary>Prevents selection changes and closes the selector while true. Defaults to false.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    private string? _searchText;
+
+    private IReadOnlyList<KnowledgeBase> FilteredKnowledgeBases =>
+        KnowledgeBases.Where(MatchesSearch).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (Disabled) ResetSearch();
+    }
+
+    private void ResetSearch() => _searchText = null;
+
+    private async Task ToggleKbAsync(string kbId)
+    {
+        if (Disabled) return;
+        var newList = new List<string>(SelectedIds);
+        if (newList.Contains(kbId))
+        {
+            newList.Remove(kbId);
+        }
+        else
+        {
+            newList.Add(kbId);
+        }
+
+        SelectedIds = newList;
+        await SelectedIdsChanged.InvokeAsync(newList);
+    }
+
+    private async Task ClearSelectionAsync()
+    {
+        if (Disabled) return;
+        var newList = new List<string>();
+        SelectedIds = newList;
+        await SelectedIdsChanged.InvokeAsync(newList);
+    }
+
+    private bool MatchesSearch(KnowledgeBase kb)
+    {
+        if (string.IsNullOrWhiteSpace(_searchText))
+        {
+            return true;
+        }
+
+        var searchText = _searchText.Trim();
+        return kb.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+               || kb.Id.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+               || (!string.IsNullOrWhiteSpace(kb.Description)
+                   && kb.Description.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string GetTooltipText()
+        => SelectedIds.Count > 0
+            ? L["Chat:KnowledgeBaseSelector:SelectedCount", SelectedIds.Count]
+            : L["Chat:KnowledgeBaseSelector:Tooltip"];
+
+    private string GetSelectedSummaryText()
+        => SelectedIds.Count > 0
+            ? L["Chat:KnowledgeBaseSelector:SelectedCount", SelectedIds.Count]
+            : L["Chat:KnowledgeBaseSelector:NoneSelected"];
+
+    private string GetStatsText(KnowledgeBase kb)
+        => IsRagEnabled(kb)
+            ? $"{L["RAG:KnowledgeBase:DocsCount", kb.DocumentCount]} · {L["RAG:KnowledgeBase:ChunksCount", kb.ChunkCount]}"
+            : L["RAG:KnowledgeBase:DocsCount", kb.DocumentCount];
+
+    private static bool IsRagEnabled(KnowledgeBase kb)
+        => !string.IsNullOrWhiteSpace(kb.EmbeddingProviderId)
+           && !string.IsNullOrWhiteSpace(kb.EmbeddingModelName);
+}

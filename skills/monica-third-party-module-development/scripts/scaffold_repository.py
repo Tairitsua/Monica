@@ -1021,7 +1021,7 @@ def create_module(
     elif module.is_ui:
         module_interfaces.append("IUIModule")
         resource_name = f"{module.base_name}Resource"
-        page_name = f"UI{module.base_name}Page"
+        page_name = f"{module.base_name}Page"
         route = ui_route(package, module)
         dependencies.extend(
             [
@@ -1050,7 +1050,7 @@ def create_module(
                 f"using {package.package_id}.Pages;",
                 "using Monica.Modules;",
                 "using Monica.UI.Icons;",
-                "using Monica.UI.Shell.Models;",
+                "using Monica.UI.Routing;",
             ]
         )
         create_ui_files(project_dir, package, module, route)
@@ -1158,7 +1158,7 @@ public sealed class Module{module.name}Option : ModuleOptions<Module{module.name
 
 def create_ui_files(project_dir: Path, package: PackageSpec, module: ModuleSpec, route: str) -> None:
     resource_name = f"{module.base_name}Resource"
-    page_name = f"UI{module.base_name}Page"
+    page_name = f"{module.base_name}Page"
     write(
         project_dir / "Localization" / f"{resource_name}.cs",
         f"""
@@ -1291,12 +1291,7 @@ def create_tests(
         f"    <RootNamespace>{test_name}</RootNamespace>",
     ]
     if package.has_ui:
-        project_lines.extend(
-            [
-                "    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>",
-                "    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>",
-            ]
-        )
+        project_lines.append("    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>")
     project_lines.extend(
         [
             "  </PropertyGroup>",
@@ -1348,8 +1343,7 @@ def create_tests(
         ui_usings = f"""using {package.package_id}.Localization;
 using {package.package_id}.Pages;
 using Monica.Core.Localization.Abstractions;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 """
         ui_setup = """
         var pageCatalog = scope.Resolve<IPageCatalog>();
@@ -1361,7 +1355,7 @@ using Monica.UI.Shell.Support;
             blocks.append(
                 f"""        var categoryId{index} = NavigationCategoryId.Create("{csharp_escape(module.navigation_category_id)}");
         var page{index} = pageCatalog.GetRegisteredPages()
-            .Single(page => page.ComponentType == typeof(UI{module.base_name}Page));
+            .Single(page => page.ComponentType == typeof({module.base_name}Page));
         var category{index} = pageCatalog.GetNavigationCategories()
             .Single(category => category.Id == categoryId{index});
         var navigationItem{index} = pageCatalog.GetNavItems()

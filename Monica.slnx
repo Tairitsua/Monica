@@ -51,7 +51,6 @@
   </Folder>
   <Folder Name="/src/Application/">
     <Project Path="src/Application/Monica.Application/Monica.Application.csproj" />
-    <Project Path="src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
     <Project Path="src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <Project Path="src/Application/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <Project Path="src/Application/Monica.Authority/Monica.Authority.csproj" />
@@ -133,18 +132,17 @@
   <Folder Name="/src/DevOps/">
     <Project Path="src/DevOps/Monica.DevOps/Monica.DevOps.csproj" />
     <Project Path="src/DevOps/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
+    <Project Path="src/DevOps/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
   </Folder>
   <Folder Name="/src/UI/">
     <Project Path="src/UI/Monica.UI.Console/Monica.UI.Console.csproj" />
     <Project Path="src/UI/Monica.UI.Content/Monica.UI.Content.csproj" />
     <Project Path="src/UI/Monica.UI.Host/Monica.UI.Host.csproj" />
     <Project Path="src/UI/Monica.UI.Primitives/Monica.UI.Primitives.csproj" />
-    <Project Path="src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
   </Folder>
   <Folder Name="/src/Testing/">
     <Project Path="src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <Project Path="src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
-    <Project Path="src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj" />
   </Folder>
   <Folder Name="/src/Tooling/">
     <Project Path="src/Tooling/Monica.Generators/Monica.Generators.csproj" />

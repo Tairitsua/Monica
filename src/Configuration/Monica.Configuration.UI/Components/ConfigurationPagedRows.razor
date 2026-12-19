@@ -7,7 +7,7 @@
     <MoCompactPager Total="@Items.Count" PageSize="@_size" @bind-Page="_page"
                     ShowSinglePage="true" ShowBoundaryButtons="true">
         <PageSizeContent>
-            <label class="mo-stack mo-row mo-align-center mo-gap-1">
+            <label>
                 <span>@PageSizeLabel</span>
                 <select class="mo-input mo-select-compact" @bind="_size" @bind:after="ResetPage">
                     @foreach (var size in PageSizes)

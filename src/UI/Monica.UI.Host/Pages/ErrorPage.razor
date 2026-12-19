@@ -5,13 +5,12 @@
 @using Microsoft.Extensions.Localization
 @using Monica.UI.Localization
 @inject IStringLocalizer<HostResource> L
-@using Monica.UI.Shell.Support
 @inject NavigationManager Navigation
 @inject IHostEnvironment HostEnvironment
 
 <PageTitle>@L["Error:PageTitle"]</PageTitle>
 
-<ShellPageState HeadingId="error-page-title"
+<HostPageState HeadingId="error-page-title"
                 Title="@L["Error:Title"]"
                 Description="@L["Error:Message"]"
                 Tone="error"
@@ -27,7 +26,7 @@
             </div>
         </aside>
     }
-</ShellPageState>
+</HostPageState>
 
 @code {
     [CascadingParameter] private PagePresentation? Presentation { get; set; }

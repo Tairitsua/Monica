@@ -7,10 +7,9 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
-using Monica.JobScheduler.UI.UISeeder.State;
+using Monica.JobScheduler.UI.Seeder.State;
 using Monica.Modules;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Seeder;
@@ -70,11 +69,11 @@ public sealed class ModuleSeederUITests
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = UISeederPage.PAGE_URL;
+        var route = SeederPage.PAGE_URL;
         var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
-        page.ComponentType.Should().Be(typeof(UISeederPage));
+        page.ComponentType.Should().Be(typeof(SeederPage));
         page.DisplayName.ResourceType.Should().Be(typeof(SeederResource));
         page.DisplayName.Key.Should().Be("Navigation:Title");
         page.RequiredPermissions.Should().Equal(SeederPermissions.View);

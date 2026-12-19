@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Monica.UI.UIDiffHighlight.Models;
+using Monica.UI.Diff;
 
 namespace Monica.Configuration.UI.Support;
 

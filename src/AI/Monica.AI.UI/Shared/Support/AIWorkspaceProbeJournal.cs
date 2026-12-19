@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using Monica.AI.UI.UIAgentCapabilities.State;
-using Monica.AI.UI.UIProvider.State;
+using Monica.AI.UI.AgentCapabilities.State;
+using Monica.AI.UI.Provider.State;
 
 namespace Monica.AI.UI.Shared.Support;
 

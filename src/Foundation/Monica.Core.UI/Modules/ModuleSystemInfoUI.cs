@@ -1,4 +1,4 @@
-using Monica.Core.UI.UISystemInfo.Services;
+using Monica.Core.UI.SystemInfo.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Authorization;
@@ -13,10 +13,10 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.Core.UI.UISystemInfo.Facades;
-using Monica.Core.UI.UISystemInfo.Models;
-using Monica.Core.UI.UISystemInfo.State;
+using Monica.UI.Routing;
+using Monica.Core.UI.SystemInfo.Facades;
+using Monica.Core.UI.SystemInfo.Models;
+using Monica.Core.UI.SystemInfo.State;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -165,7 +165,7 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IUIMod
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Info);
 
-                registry.AddPage<UISystemInfoPage>(new()
+                registry.AddPage<SystemInfoPage>(new()
                 {
                     Title = UIRegistryText.Localized<SystemInfoResource>("Pages:SystemInfo:Title"),
                     Description = UIRegistryText.Localized<SystemInfoResource>("Page:Summary"),

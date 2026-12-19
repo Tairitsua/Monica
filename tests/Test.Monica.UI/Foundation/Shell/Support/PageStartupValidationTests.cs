@@ -6,8 +6,8 @@ using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.Support;
@@ -194,7 +194,7 @@ public sealed class PageStartupValidationTests
         Assert.True(localization.IsRegistered(typeof(ExplicitResource)));
         Assert.False(localization.IsRegistered(typeof(MissingResource)));
         await using var scope = host.CreateScope(ct);
-        var decision = await scope.Resolve<PageAccessEvaluator>().EvaluatePageAsync(typeof(ReportsPage), ct);
+        var decision = await scope.Resolve<IPageAccess>().EvaluatePageAsync(typeof(ReportsPage), ct);
         Assert.NotEqual(PageAccessStatus.Allowed, decision.Status);
         Assert.True(decision.IsUnconfigured);
         Assert.Equal("Reports.Read", decision.Permission);

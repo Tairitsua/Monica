@@ -1,0 +1,480 @@
+@using Monica.JobScheduler.UI.Localization
+
+@inject JobCatalogPageStateFactory PageStateFactory
+@inject IOptions<ModuleJobSchedulerUIOption> UiOptions
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
+@inject IStringLocalizer<JobSchedulerResource> L
+@inject NavigationManager Navigation
+@using Monica.JobScheduler.UI.Executions.State
+@using Monica.JobScheduler.UI.Executions.Support
+
+@implements IAsyncDisposable
+
+    @if (_state is not null)
+    {
+        <SchedulerAccessBoundary AccessChecked="@_state.AccessChecked" IsAuthorized="@_state.IsAuthorized">
+            <SchedulerSnapshotActions CapturedAtUtc="@_state.ObservedAtUtc" IsLoading="@(_state.IsLoading || _state.IsMutating)" RefreshRequested="RefreshCatalogAsync" />
+            <div class="catalog-page">
+                @if (_state.Error is not null)
+                {
+                    <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@_state.Error</div>
+                }
+                @if (_state.FacetsError is not null)
+                {
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Catalog:FacetLoadFailed", _state.FacetsError]</div>
+                }
+                @if (_state.PresentFilter == false)
+                {
+                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
+                }
+                @if (_state.HasLoadedFacets)
+                {
+                    <SchedulerCatalogComposition Definitions="@_state.Definitions" Tones="@_state.Evidence.ToDictionary(pair => pair.Key, pair => pair.Value.Tone)" Catalog="@_state.Catalog" Truncated="@_state.IsCatalogTruncated" Standing="@_state.Standing" Cadence="@_state.Cadence" ObservedAtUtc="@_state.ObservedAtUtc.GetValueOrDefault()" />
+                }
+                @if (_state.StandingCounts.GetValueOrDefault("unknown") > 0)
+                {
+                    <div class="catalog-evidence-notice"><MoIcon Icon="@MoIcons.Info" Size="17px" /><div><b>@L["Architecture:EvidenceTitle"]</b><p>@L["Architecture:EvidenceBody", _state.StandingCounts.GetValueOrDefault("unknown")]</p><a href="job-scheduler/catalog?standing=unknown">@L["Architecture:InspectUnknown"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a></div></div>
+                }
+                <JobCatalogOperationalTable @ref="_catalogTable"
+                                            ServerData="@_state.LoadTableAsync"
+                                            SelectedJobIds="@_state.SelectedJobIds" CanEdit="@_state.CanEdit"
+                                            TotalCount="@_state.TotalCount"
+                                            PageSize="@_state.PageSize" StandingResolver="@_state.StandingOf"
+                                            StandingDetailResolver="@_state.StandingDetailOf" StandingToneResolver="@_state.StandingToneOf"
+                                            PageSizeOptions="@_state.PageSizeOptions"
+                                            IsMutating="@_state.IsMutating"
+                                            IsQueryFailed="@(_state.Error is not null)"
+                                            EmptyText="@(_state.HasLoadedFacets && _state.JobTypeCounts.Values.Sum() == 0 ? L["Catalog:NoDefinitions"].Value : null)"
+                                            SelectionContent="@(_state.HasSelection ? RenderSelectionToolbar(_state) : null)"
+                                            AllRecurringSelectionChanged="SetAllRecurringSelection"
+                                            SelectionToggled="ToggleSelection"
+                                            DisabledStateToggled="ToggleDisabledAsync"
+                                            RunRequested="RunJobAsync" ExecutionSelected="OpenExecution">
+                    <FilterContent>
+                        <CatalogFilterBar SearchText="@_state.SearchText"
+                                          SearchTextChanged="@(value => _state.SearchText = value)"
+                                          OwnerId="@_state.OwnerId"
+                                          OwnerIdChanged="@(value => _state.OwnerId = value)"
+                                          OwnerFacets="@_state.OwnerFacets"
+                                          SelectedJobType="@_state.SelectedJobType"
+                                          JobTypeCounts="@_state.JobTypeCounts"
+                                          HasFacetEvidence="@_state.HasLoadedFacets"
+                                          JobTypeSelected="SelectJobTypeAsync"
+                                          Standing="@_state.Standing" StandingCounts="@_state.StandingCounts" StandingSelected="SelectStandingAsync" Sort="@_state.CatalogSort" SortSelected="SelectSortAsync" Cadence="@_state.Cadence" SelectedDisabledState="@_state.SelectedDisabledState"
+                                          DisabledStateSelected="SelectDisabledStateAsync"
+                                          IsLoading="@(_state.IsLoading || _state.IsMutating)"
+                                          SearchRequested="SearchAsync"
+                                          ResetRequested="ResetAsync" />
+                    </FilterContent>
+                </JobCatalogOperationalTable>
+            </div>
+        </SchedulerAccessBoundary>
+    }
+@code {
+    /// <summary>
+    /// Gets or sets the optional presence deep-link filter. The catalog includes published and retained definitions;
+    /// <c>?present=false</c> initially lists all job types whose owners no longer publish them,
+    /// as linked from the overview attention panel.
+    /// </summary>
+    [Parameter]
+    public bool? Present { get; set; }
+
+    /// <summary>
+    /// Gets or sets the optional owner deep-link filter, as linked from the runtime owner table.
+    /// </summary>
+    [Parameter]
+    public string? Owner { get; set; }
+
+    /// <summary>Gets the initial route-held job type.</summary>
+    [Parameter] public string? InitialType { get; set; }
+    /// <summary>Gets the initial route-held effective disabled state.</summary>
+    [Parameter] public bool? InitialDisabled { get; set; }
+    /// <summary>Gets the initial route-held definition search.</summary>
+    [Parameter] public string? InitialSearch { get; set; }
+    /// <summary>Gets the route-owned exact execution selection; changing it preserves the current catalog state.</summary>
+    [Parameter] public string? InitialInstanceId { get; set; }
+
+    /// <summary>Gets route-held operational standing.</summary>
+    [Parameter] public string? InitialStanding { get; set; }
+    /// <summary>Gets route-held cadence.</summary>
+    [Parameter] public string? InitialCadence { get; set; }
+    /// <summary>Gets route-held inventory ordering.</summary>
+    [Parameter] public string? InitialSort { get; set; }
+    private (bool?, string?, string?, bool?, string?, string?, string?, string?) _filters;
+    private void ApplyRoute()
+    {
+        if (_state is not { } state) return;
+        state.ApplyInitialQuery(Present, Owner);
+        state.OwnerId = Owner;
+        state.SearchText = InitialSearch;
+        state.SelectedJobType = Enum.TryParse<JobType>(InitialType, true, out var type) && Enum.IsDefined(type) ? type : null;
+        state.SelectedDisabledState = InitialDisabled;
+        state.Standing = InitialStanding;
+        state.Cadence = InitialCadence;
+        state.CatalogSort = InitialSort ?? "attention";
+        _filters = (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort);
+    }
+    private JobCatalogPageState? _state;
+    private JobCatalogOperationalTable? _catalogTable;
+    private readonly object _lifetimeGate = new();
+    private TaskCompletionSource? _retirement;
+    private volatile bool _disposed;
+    private SchedulerDialogSession<CatalogBatchRequest>? _batchDialogs;
+    private SchedulerDialogSession<CatalogTriggerRequest>? _triggerDialogs;
+    private ExecutionDialogSession? _inspectors;
+    private string? _requestedInstanceId;
+    private int _inspectorVersion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _batchDialogs = new(OpenBatchConfirmation, CompleteBatchAsync);
+        _triggerDialogs = new(OpenTriggerDialog, CompleteTriggerAsync);
+        _state = PageStateFactory.Create(UiOptions.Value.DefaultPageSize);
+        _state.Changed += OnStateChangedAsync;
+        _state.ApplyInitialQuery(Present, Owner);
+        _state.SelectedJobType = Enum.TryParse<JobType>(InitialType, true, out var type) && Enum.IsDefined(type) ? type : null;
+        _state.SelectedDisabledState = InitialDisabled;
+        _state.SearchText = InitialSearch;
+        ApplyRoute();
+        await _state.InitializeAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_disposed || _state is not { } state) return;
+        if (_filters != (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort))
+        {
+            ApplyRoute(); state.Search(); await ReloadFromFirstPageAsync();
+        }
+        if (_requestedInstanceId == InitialInstanceId) return;
+        var id = InitialInstanceId;
+        _requestedInstanceId = id;
+        var version = ++_inspectorVersion;
+        var previous = _inspectors;
+        _inspectors = null;
+        if (previous is not null) await previous.DisposeAsync();
+        if (_disposed || version != _inspectorVersion || string.IsNullOrWhiteSpace(id)) return;
+        var inspectors = new ExecutionDialogSession(exactId => ExecutionDetailDialogLauncher.Open(Dialogs, L, exactId),
+            () => InspectorClosedAsync(id, version));
+        _inspectors = inspectors;
+        try
+        {
+            if (await state.ReauthorizeAsync() && !_disposed && version == _inspectorVersion) await inspectors.OpenAsync(id);
+        }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
+    }
+
+    private void OpenExecution(string id) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("instanceId", id));
+
+    private async Task InspectorClosedAsync(string id, int version)
+    {
+        if (_disposed || version != _inspectorVersion || _requestedInstanceId != id) return;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("instanceId", (string?)null), replace: true);
+        await ReloadTableAsync();
+    }
+
+    private Task OnStateChangedAsync() => _disposed ? Task.CompletedTask : InvokeAsync(() =>
+    {
+        if (!_disposed) StateHasChanged();
+    });
+
+    private RenderFragment RenderSelectionToolbar(JobCatalogPageState state) => @<section class="catalog-selection" role="region" aria-label="@L["Catalog:Selection:ToolbarLabel"]">
+        @{ var selection = state.CaptureSelection(); }
+        <div class="catalog-selection__copy">
+            <MoIcon Icon="@MoIcons.ListChecks" Size="1.5rem" />
+            <div>
+                <p class="catalog-selection__title">@L["Catalog:Selection:Count", selection.Jobs.Count]</p>
+                <p>@L["Catalog:Selection:Description"]</p>
+                @if (state.HasManualOnlySuppressedSelection)
+                {
+                    <p class="catalog-selection__notice">@L["Catalog:Selection:ManualPauseUnavailable"]</p>
+                }
+            </div>
+        </div>
+        <div class="catalog-selection__actions">
+            <button type="button" class="mo-button" data-variant="text" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => { if (state.IsCurrent(selection)) state.SelectAllRecurring(false); })">@L["Catalog:Selection:Clear"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
+        </div>
+    </section>;
+
+    private async Task SearchAsync()
+    {
+        _state?.Search();
+        if (_state is { } state)
+        {
+            var url = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+            {
+                ["owner"] = state.OwnerId, ["type"] = state.SelectedJobType?.ToString(), ["paused"] = state.SelectedDisabledState,
+                ["q"] = string.IsNullOrEmpty(state.SearchText) ? null : state.SearchText,
+                ["standing"] = state.Standing, ["cadence"] = state.Cadence, ["sort"] = state.CatalogSort == "attention" ? null : state.CatalogSort
+            });
+            if (url != Navigation.Uri) { Navigation.NavigateTo(url); return; }
+        }
+        await ReloadFromFirstPageAsync();
+    }
+
+    private async Task RefreshCatalogAsync()
+    {
+        if (_state is not { } state || _disposed) return;
+        try { await state.RefreshCompositionAsync(); await ReloadTableAsync(); }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
+    }
+
+    private async Task ResetAsync()
+    {
+        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobCatalogPage.PAGE_URL.TrimStart('/')); return; }
+        _state?.Reset();
+        await ReloadFromFirstPageAsync();
+    }
+
+    private async Task SelectStandingAsync(string? standing) { if (_state is { } state) state.Standing = standing; await SearchAsync(); }
+    private async Task SelectSortAsync(string sort) { if (_state is { } state) state.CatalogSort = sort; await SearchAsync(); }
+    private async Task SelectJobTypeAsync(JobType? jobType)
+    {
+        _state?.SelectJobType(jobType);
+        await SearchAsync();
+    }
+
+    private async Task SelectDisabledStateAsync(bool? disabled)
+    {
+        _state?.SelectDisabledState(disabled);
+        await SearchAsync();
+    }
+
+    private Task ReloadFromFirstPageAsync() =>
+        _catalogTable is null || _disposed
+            ? Task.CompletedTask
+            : _catalogTable.ReloadFromFirstPageAsync();
+
+    private Task ReloadTableAsync() =>
+        _catalogTable is null || _disposed
+            ? Task.CompletedTask
+            : _catalogTable.ReloadAsync();
+
+    private void ToggleSelection(JobOperationalSummary summary)
+    {
+        _state?.ToggleSelection(summary);
+    }
+
+    private void SetAllRecurringSelection(bool selected)
+    {
+        _state?.SelectAllRecurring(selected);
+    }
+
+    private async Task ToggleDisabledAsync(JobOperationalSummary summary)
+    {
+        var state = _state;
+        if (state is null || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            var operatorPaused = JobSchedulerUiPresentation.IsOperatorPaused(summary);
+            var manualSuppressed = JobSchedulerUiPresentation.IsManualSuppressed(summary);
+            if (!operatorPaused && manualSuppressed)
+            {
+                Notifications.Publish(L["Catalog:Messages:PauseUnavailableManual"], MoNoticeKind.Info);
+                return;
+            }
+
+            var disabled = !operatorPaused;
+            var result = await state.SetDisabledAsync(summary, disabled);
+            if (_disposed || _state != state)
+            {
+                return;
+            }
+
+            var error = result;
+            if (result.IsFailure())
+            {
+                Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], MoNoticeKind.Error);
+                return;
+            }
+
+            var message = !disabled && manualSuppressed
+                ? L["Catalog:Messages:ResumedManualRemains"]
+                : disabled
+                    ? L["Catalog:Messages:Paused"]
+                    : L["Catalog:Messages:Resumed"];
+            Notifications.Publish(message, !disabled && manualSuppressed ? MoNoticeKind.Info : MoNoticeKind.Success);
+            await ReloadTableAsync();
+        }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed)
+        {
+        }
+    }
+
+    private async Task ApplyBatchDisabledAsync(JobCatalogPageState.CatalogSelection selection, bool disabled)
+    {
+        var state = _state;
+        if (state is null || _disposed || _batchDialogs is null || !state.IsCurrent(selection)) return;
+        var selected = selection.Jobs;
+        if (selected.Count == 0) return;
+        if (disabled && selected.Any(JobSchedulerUiPresentation.IsManualOnlySuppressed))
+        {
+            Notifications.Publish(L["Catalog:Batch:PauseUnavailableManual"], MoNoticeKind.Info);
+            return;
+        }
+        try { await _batchDialogs.OpenAsync(new(state, selected, disabled)); }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
+    }
+
+    private MoDialogSession OpenBatchConfirmation(CatalogBatchRequest request) =>
+        Dialogs.OpenConfirmation(
+            L[request.Disabled ? "Catalog:Batch:PauseTitle" : "Catalog:Batch:ResumeTitle"],
+            L[request.Disabled ? "Catalog:Batch:PauseMessage" : "Catalog:Batch:ResumeMessage", request.Summaries.Count],
+            L[request.Disabled ? "Catalog:Actions:PauseSelected" : "Catalog:Actions:ResumeSelected"],
+            L["Common:Cancel"], danger: request.Disabled);
+
+    private async Task CompleteBatchAsync(CatalogBatchRequest request, MoDialogOutcome confirmation)
+    {
+        var state = request.State;
+        if (_disposed || _state != state || !confirmation.Accepted) return;
+        try
+        {
+            // Apply exactly the targets that were named in the native confirmation, not a later selection.
+            var result = await state.SetSelectedDisabledAsync(request.Disabled, request.Summaries);
+            if (_disposed || _state != state) return;
+            var error = result.WithoutData();
+            var batch = result.Data;
+            if (result.IsFailure() || batch is null)
+            {
+                Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], MoNoticeKind.Error);
+                return;
+            }
+            var manualRemains = !request.Disabled && request.Summaries.Any(JobSchedulerUiPresentation.IsManualSuppressed);
+            var severity = batch.FailedCount > 0 ? MoNoticeKind.Warning : manualRemains ? MoNoticeKind.Info : MoNoticeKind.Success;
+            var message = manualRemains
+                ? L["Catalog:Batch:ResultManualRemains", batch.SucceededCount, batch.FailedCount]
+                : L["Catalog:Batch:Result", batch.SucceededCount, batch.FailedCount];
+            Notifications.Publish(message, severity);
+            await ReloadTableAsync();
+        }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
+    }
+
+    private async Task RunJobAsync(JobOperationalSummary summary)
+    {
+        var state = _state;
+        if (state is null || _disposed)
+        {
+            return;
+        }
+
+        if (summary.Definition.Declaration.JobType == JobType.Triggered)
+        {
+            await OpenTriggerAsync(summary);
+            return;
+        }
+
+        try
+        {
+            var result = await state.RunRecurringNowAsync(summary);
+            if (_disposed || _state != state)
+            {
+                return;
+            }
+
+            var error = result.WithoutData();
+            var execution = result.Data;
+            if (result.IsFailure() || execution is null)
+            {
+                Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:RunFailed"], MoNoticeKind.Error);
+                return;
+            }
+
+            Notifications.Publish(L["Catalog:Messages:Queued", execution.InstanceId], MoNoticeKind.Success);
+            await ReloadTableAsync();
+        }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed)
+        {
+        }
+    }
+
+    private async Task OpenTriggerAsync(JobOperationalSummary summary)
+    {
+        var state = _state;
+        if (state is null || _triggerDialogs is null || !await CanMutateAsync(state)) return;
+        try { await _triggerDialogs.OpenAsync(new(state, summary.Definition)); }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
+    }
+
+    private MoDialogSession OpenTriggerDialog(CatalogTriggerRequest request)
+    {
+        var parameters = new Dictionary<string, object?> {
+            [nameof(JobTriggerDialog.Definition)] = request.Definition
+        };
+        return Dialogs.Open<JobTriggerDialog>(L["Trigger:Title"], parameters);
+    }
+
+    private async Task CompleteTriggerAsync(CatalogTriggerRequest request, MoDialogOutcome result)
+    {
+        if (_disposed || _state != request.State) return;
+        if (result is { Accepted: true, Value: JobExecutionSummary execution })
+        {
+            Notifications.Publish(L["Trigger:Queued", execution.InstanceId], MoNoticeKind.Success);
+            await ReloadTableAsync();
+        }
+    }
+
+    private async Task<bool> CanMutateAsync(JobCatalogPageState state)
+    {
+        if (_disposed || _state != state)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await state.ReauthorizeAsync() && !_disposed && _state == state;
+        }
+        catch (OperationCanceledException) when (_disposed || state.IsDisposed)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        TaskCompletionSource completion;
+        JobCatalogPageState? state;
+        lock (_lifetimeGate)
+        {
+            if (_retirement is not null) return new(_retirement.Task);
+            _disposed = true;
+            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _retirement = completion;
+            state = _state;
+            _state = null;
+        }
+        var batchRetirement = _batchDialogs?.DisposeAsync() ?? ValueTask.CompletedTask;
+        var triggerRetirement = _triggerDialogs?.DisposeAsync() ?? ValueTask.CompletedTask;
+        var inspectorRetirement = _inspectors?.DisposeAsync() ?? ValueTask.CompletedTask;
+        _ = CompleteRetirementAsync(state, batchRetirement, triggerRetirement, inspectorRetirement, completion);
+        return new(completion.Task);
+    }
+
+    private async Task CompleteRetirementAsync(JobCatalogPageState? state, ValueTask batches,
+        ValueTask triggers, ValueTask inspectors, TaskCompletionSource completion)
+    {
+        var failures = new List<Exception>();
+        // Start state retirement before joining native results so admitted authorization and mutation can cancel.
+        if (state is not null) state.Changed -= OnStateChangedAsync;
+        var stateRetirement = state?.DisposeAsync() ?? ValueTask.CompletedTask;
+        try { await batches; } catch (Exception exception) { failures.Add(exception); }
+        try { await triggers; } catch (Exception exception) { failures.Add(exception); }
+        try { await inspectors; } catch (Exception exception) { failures.Add(exception); }
+        try { await stateRetirement; } catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count == 0) completion.TrySetResult();
+        else completion.TrySetException(new AggregateException("Catalog page retirement failed.", failures));
+    }
+
+    private sealed record CatalogBatchRequest(JobCatalogPageState State,
+        IReadOnlyList<JobOperationalSummary> Summaries, bool Disabled);
+    private sealed record CatalogTriggerRequest(JobCatalogPageState State, JobDefinition Definition);
+}

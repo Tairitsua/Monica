@@ -6,8 +6,8 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
-using Monica.UI.Shell.Models;
-using Monica.Core.UI.UIObservableInstance.Support;
+using Monica.UI.Routing;
+using Monica.Core.UI.ObservableInstance.Support;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -48,23 +48,23 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Pulse);
 
-                registry.AddPage<UIObservableInstanceMonitorPage>(new()
+                registry.AddPage<ObservableInstanceMonitorPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:MonitorTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],
                     Navigation = [new(category, MoIcons.Package, 50)]
                 });
-                registry.AddPage<UIObservableInstanceRegistryPage>(new()
+                registry.AddPage<ObservableInstanceRegistryPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:InstancesTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View]
                 });
-                registry.AddPage<UIObservableInstanceGroupsPage>(new()
+                registry.AddPage<ObservableInstanceGroupsPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:GroupsTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View]
                 });
-                registry.AddPage<UIObservableInstanceExceptionsPage>(new()
+                registry.AddPage<ObservableInstanceExceptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:ExceptionsTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.JobScheduler.UI.UIJobScheduler.Abstractions;
+using Monica.JobScheduler.UI.Abstractions;
 using Monica.JobScheduler.ServiceDiscovery.UI.Providers;
 
 // ReSharper disable once CheckNamespace

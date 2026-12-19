@@ -1,0 +1,169 @@
+@inject IStringLocalizer<EventBusKafkaResource> L
+
+<MoDialog Class="mo-vl-dialog mo-vl-dialog--wide" FocusSelector="input:not([readonly])">
+    <TitleContent><MoDialogHeading Text="@(Cluster is null ? L["Clusters:Dialog:CreateTitle"] : L["Clusters:Dialog:EditTitle"])" /></TitleContent>
+    <ChildContent>
+        <form id="@_formId" class="mo-form cluster-editor" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            @if (Cluster is not null) { <KafkaDialogContext ClusterId="@Cluster.ClusterId" /> }
+            @if (!string.IsNullOrWhiteSpace(_errorMessage))
+            {
+                <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
+                    @_errorMessage
+                </div></div>
+            }
+
+            <section class="cluster-editor-section cluster-identity-section"
+                     aria-labelledby="cluster-identity-heading">
+                <div class="mo-card cluster-section-surface">
+                    <div class="cluster-section-header">
+                        <div class="cluster-section-copy">
+                            <h2 id="cluster-identity-heading" class="cluster-section-title">
+                                @L["Clusters:Dialog:Sections:Identity:Title"]
+                            </h2>
+                            <p class="cluster-section-description">
+                                @L["Clusters:Dialog:Sections:Identity:Description"]
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cluster-section-content">
+                        <div class="cluster-fields">
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:DisplayName"]</span>
+                                <input class="mo-input" type="text" @bind="_model.DisplayName" @bind:event="oninput" required />
+                            </label>
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:ClusterId"]</span>
+                                <input class="mo-input" type="text" @bind="_model.ClusterId" @bind:event="oninput" readonly="@(Cluster is not null)" />
+                            </label>
+                            <label class="mo-field cluster-wide">
+                                <span>@L["Clusters:Fields:ClientId"]</span>
+                                <input class="mo-input" type="text" @bind="_model.ClientId" @bind:event="oninput" />
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="cluster-editor-section cluster-connection-section"
+                     aria-labelledby="cluster-connection-heading">
+                <div class="mo-card cluster-section-surface">
+                    <div class="cluster-section-header">
+                        <div class="cluster-section-copy">
+                            <h2 id="cluster-connection-heading" class="cluster-section-title">
+                                @L["Clusters:Dialog:Sections:ConnectionOwnership:Title"]
+                            </h2>
+                            <p class="cluster-section-description">
+                                @L["Clusters:Dialog:Sections:ConnectionOwnership:Description"]
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cluster-section-content">
+                        <div class="cluster-fields">
+                            <label class="mo-field cluster-wide">
+                                <span>@L["Clusters:Fields:BootstrapServers"]</span>
+                                <input class="mo-input" type="text" @bind="_model.BootstrapServers" @bind:event="oninput" />
+                            </label>
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:JmxEndpoint"]</span>
+                                <input class="mo-input" type="text" @bind="_model.JmxEndpoint" @bind:event="oninput" />
+                                <small>@L["Clusters:Fields:JmxHint"]</small>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="cluster-editor-section cluster-security-section"
+                     aria-labelledby="cluster-security-heading">
+                <div class="mo-card cluster-section-surface">
+                    <div class="cluster-section-header">
+                        <div class="cluster-section-copy">
+                            <h2 id="cluster-security-heading" class="cluster-section-title">
+                                @L["Clusters:Dialog:Sections:Security:Title"]
+                            </h2>
+                            <p class="cluster-section-description">
+                                @L["Clusters:Dialog:Sections:Security:Description"]
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cluster-section-content">
+                        <div class="cluster-fields">
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:SecurityProtocol"]</span>
+                                <input class="mo-input" type="text" @bind="_model.SecurityProtocol" @bind:event="oninput" />
+                            </label>
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:SaslMechanism"]</span>
+                                <input class="mo-input" type="text" @bind="_model.SaslMechanism" @bind:event="oninput" />
+                            </label>
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:SaslUsername"]</span>
+                                <input class="mo-input" type="text" @bind="_model.SaslUsername" @bind:event="oninput" />
+                            </label>
+                            <label class="mo-field">
+                                <span>@L["Clusters:Fields:SaslPassword"]</span>
+                                <input class="mo-input" type="password" autocomplete="new-password" @bind="_model.SaslPassword" @bind:event="oninput" />
+                                @if (Cluster is not null)
+                                {
+                                    <small>@L["Clusters:Fields:KeepSaslPassword"]</small>
+                                }
+                            </label>
+                            <label class="mo-field cluster-wide">
+                                <span>@L["Clusters:Fields:SslCaLocation"]</span>
+                                <input class="mo-input" type="text" @bind="_model.SslCaLocation" @bind:event="oninput" />
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </form>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Actions:Cancel"]</button>
+        <KafkaPrimaryButton StartIcon="@MoIcons.Save" Form="@_formId">@L["Common:Actions:Save"]</KafkaPrimaryButton>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    private readonly string _formId = $"kf-form-{Guid.NewGuid():N}";
+
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
+    /// <summary>Existing cluster summary, or null to create a cluster. Stored passwords are never rendered.</summary>
+    [Parameter] public KafkaClusterConfig? Cluster { get; set; }
+
+    private KafkaClusterConfig _model = new();
+
+    private string? _errorMessage;
+
+    protected override void OnInitialized()
+    {
+        _model = Cluster?.Clone() ?? new KafkaClusterConfig
+        {
+            CredentialsManagedExternally = false
+        };
+        _model.SaslPassword = null;
+    }
+
+    private void Save()
+    {
+        _errorMessage = null;
+        if (string.IsNullOrWhiteSpace(_model.DisplayName))
+        {
+            _errorMessage = L["Clusters:Validation:DisplayNameRequired"];
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.BootstrapServers) && !_model.CredentialsManagedExternally)
+        {
+            _errorMessage = L["Clusters:Validation:BootstrapRequired"];
+            return;
+        }
+
+        Dialog.Accept(_model.Clone().Normalize());
+    }
+}

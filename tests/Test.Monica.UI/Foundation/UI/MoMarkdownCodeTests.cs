@@ -9,10 +9,10 @@ using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.Localization;
-using Monica.AI.UI.UIRAG.Components;
+using Monica.AI.UI.RAG.Components;
 using Monica.Testing.Localization;
 using Monica.UI.Shared.Components.Markdown;
-using Test.Monica.UI.UIModuleSystem;
+using Test.Monica.UI.ModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI;

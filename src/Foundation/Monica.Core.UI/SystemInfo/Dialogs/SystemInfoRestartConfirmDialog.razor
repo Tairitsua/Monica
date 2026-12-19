@@ -1,0 +1,46 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Core.UI.Localization
+@using Monica.Core.UI.SystemInfo.Models
+@using Monica.Core.UI.SystemInfo.Components
+@inject IStringLocalizer<SystemInfoResource> L
+
+<MoDialog FocusSelector=".system-info-restart-cancel">
+    <TitleContent>
+        <SystemInfoDialogHeading Text="@L["Page:Dialogs:Restart:Title"]" Tone="MoVisualRole.Error" Icon="@MoIcons.Power" />
+    </TitleContent>
+    <ChildContent>
+        <div class="system-info-restart-dialog">
+            <p>@L["Page:Dialogs:Restart:Summary"]</p>
+            @if (Deployment is { } deployment)
+            {
+                <section class="system-info-dialog-impact"><h3>@L["Page:Recovery:Impact"]</h3>
+                    <SystemInfoRestartImpact Deployment="@deployment" Compact="true" />
+                </section>
+            }
+            <div class="system-info-restart-dialog__delay">
+                <MoIcon Icon="@MoIcons.Clock" Size="1.25rem" />
+                @L["Page:Dialogs:Restart:DelayNotice", DelaySeconds]
+            </div>
+            <div class="system-info-restart-dialog__fact">
+                <MoIcon Icon="@MoIcons.Info" Size="1.25rem" />
+                <div><p>@L["Page:Dialogs:Restart:SupervisorNote"]</p><p>@L["Page:Dialogs:Restart:Fact"]</p></div>
+            </div>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button system-info-restart-cancel" data-variant="text" @onclick="Session.Cancel">
+            @L["Page:Dialogs:Restart:Cancel"]
+        </button>
+        <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
+            <button type="button" class="mo-button" data-variant="filled" data-tone="error" @onclick="() => Session.Accept()">
+                <MoIcon Icon="@MoIcons.Power" /> @L["Page:Dialogs:Restart:Confirm"]
+            </button>
+        </MoAuthorize>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+    [Parameter] public double DelaySeconds { get; set; }
+    [Parameter] public SystemInfoRoleDeployment? Deployment { get; set; }
+}

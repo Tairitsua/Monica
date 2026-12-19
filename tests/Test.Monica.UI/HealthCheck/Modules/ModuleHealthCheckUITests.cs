@@ -8,8 +8,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.HealthCheck.UI.Localization;
 using Monica.HealthCheck.UI.Pages;
 using Monica.Modules;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.UI.Modules;
@@ -26,11 +25,11 @@ public sealed class ModuleHealthCheckUITests
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = UIHealthCheckPage.PAGE_URL;
+        var route = HealthCheckPage.PAGE_URL;
         var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
-        page.ComponentType.Should().Be(typeof(UIHealthCheckPage));
+        page.ComponentType.Should().Be(typeof(HealthCheckPage));
         page.DisplayName.ResourceType.Should().Be(typeof(HealthCheckResource));
         page.RequiredPermissions.Should().Equal(HealthCheckPermissions.View);
         navigation.Page.Should().BeSameAs(page);

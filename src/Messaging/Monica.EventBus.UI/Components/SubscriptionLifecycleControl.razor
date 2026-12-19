@@ -1,0 +1,31 @@
+@using Monica.EventBus.UI.Models
+@using Monica.EventBus.Models
+@inject IStringLocalizer<EventBusResource> L
+
+@if (Subscription is { State: not EventSubscriptionState.Disposed })
+{
+    <div class="subscription-actions">
+        <button type="button" class="mo-icon-button" data-tone="@(IsTestListening ? "success" : "info")" data-size="small" @onclick="() => DispatchAsync(OnTest)" aria-label="@L["SubscriptionLifecycle:Actions:Test"]" title="@L["SubscriptionLifecycle:Actions:Test"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.Flask" /></button>
+        @if (Subscription.State == EventSubscriptionState.Active)
+        {
+            <button type="button" class="mo-icon-button" data-tone="warning" data-size="small" @onclick="() => DispatchAsync(OnDeactivate)" aria-label="@L["SubscriptionLifecycle:Actions:Deactivate"]" title="@L["SubscriptionLifecycle:Actions:Deactivate"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.PauseCircle" /></button>
+        }
+        else if (Subscription.CanActivate)
+        {
+            <button type="button" class="mo-icon-button" data-tone="success" data-size="small" @onclick="() => DispatchAsync(OnActivate)" aria-label="@L["SubscriptionLifecycle:Actions:Activate"]" title="@L["SubscriptionLifecycle:Actions:Activate"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.PlayCircle" /></button>
+        }
+        <button type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="() => DispatchAsync(OnUnsubscribe)" aria-label="@L["SubscriptionLifecycle:Actions:Remove"]" title="@L["SubscriptionLifecycle:Actions:Remove"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.Delete" /></button>
+    </div>
+}
+
+@code {
+    [Parameter] public SubscriptionViewModel? Subscription { get; set; }
+    [Parameter] public EventCallback OnActivate { get; set; }
+    [Parameter] public EventCallback OnDeactivate { get; set; }
+    [Parameter] public EventCallback OnUnsubscribe { get; set; }
+    [Parameter] public EventCallback OnTest { get; set; }
+    [Parameter] public bool IsTestListening { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+
+    private Task DispatchAsync(EventCallback callback) => IsBusy ? Task.CompletedTask : callback.InvokeAsync();
+}

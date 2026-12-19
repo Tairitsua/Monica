@@ -58,9 +58,9 @@ Console registrations can also set `PageRegistration.RequiredPermissions`. Every
 
 Listing an undeclared permission or one that requires a resource in `RequiredPermissions` fails startup. A declared permission without a host rule denies access in every environment. A denied interactive visit shows a sign-in prompt or a forbidden message. Development can also identify an unconfigured permission. Debug mode never grants access.
 
-After `app.MapMonica()`, resolve `PageDiagnostics` from `Monica.UI.Shell.Support` and call `ExplainPage(typeof(ReportsPage))`. This shows the document, enablement, declared templates, navigation, compiled permissions and inherited authorization attributes. Only module-owned registrations carry an `OwnerModuleId`. For the current caller's decision, use the scoped `PageAccessEvaluator`. Both services work without the Shell.
+After `app.MapMonica()`, resolve `PageDiagnostics` from `Monica.UI.Routing` and call `ExplainPage(typeof(ReportsPage))`. This shows the document, enablement, declared templates, navigation, compiled permissions and inherited authorization attributes. Only module-owned registrations carry an `OwnerModuleId`. For the current caller's decision, inject the scoped `IPageAccess` from `Monica.UI.Authorization`. A failed policy or permission check denies access. Provider exceptions produce a warning with the component and exception type, without route values or exception messages. Both services work without the Shell.
 
-| Access check | `PageAccessEvaluator` method |
+| Access check | `IPageAccess` method |
 | --- | --- |
 | Known component | `IsAuthorizedAsync<TPage>()` or `EvaluatePageAsync(Type, …)` for preflight status |
 | Optional Console link | `IsRegisteredRouteAuthorizedAsync` with an exact registered template. Missing templates return `false`. |
@@ -81,7 +81,7 @@ On success, `Authorized` takes precedence over the default child fragment. The c
 
 ## Contribute module navigation and routes
 
-Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Shell.Models` and `Monica.UI.Icons`. This component declares `@page "/example-diagnostics"` and its module declares the operational permission `Example.View`.
+Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Routing` and `Monica.UI.Icons`. This component declares `@page "/example-diagnostics"` and its module declares the operational permission `Example.View`.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(

@@ -182,6 +182,7 @@
     "OriginalContent": "原始内容",
     "NewContent": "更新内容",
     "NoDifferences": "在这些规则下没有变化。",
+    "TooLarge": "文本或计算量超出限制，请缩小比较范围。",
     "ComparisonFailed": "差异对比失败",
     "Title": "已接受的比较",
     "Scope": "计数涵盖完整比较。",
@@ -223,7 +224,7 @@
     "ScopeSide": "当前视图：{0}。计数涵盖完整比较范围。",
     "SideLines": "{0} 行",
     "NormalizedLine": "规则归并",
-    "CharacterFallback": "> 字符上限"
+    "CharacterFallback": "仅显示行级差异"
   },
   "DiffHighlightPage": {
     "CompareMode": "比较方式",

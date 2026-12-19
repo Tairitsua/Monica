@@ -1,37 +1,50 @@
 # Text comparison and embedded Diff viewers
 
-For embedded comparisons, reference `Monica.UI.Console` and call `AddDiffHighlight()` inside `builder.AddMonica(...)`. This registers the service and facade only. Comparisons run in process.
+Reference `Monica.UI.Console` and register `monica.AddUIConsole()` inside `builder.AddMonica(...)`. A Console workbench already includes it. The service compares the text supplied by the caller in process. Authorize and redact the source documents before passing them to the comparison. Only the standalone workbench (`$monica-infra-devops` → `references/diff-workbench.md`) requires `DiffHighlight.View`.
 
-For the standalone workbench, use `$monica-infra-devops` → `references/diff-workbench.md`.
+## Compare documents
 
-## Compare through the real service contract
+Inject `IDiffHighlight` from `Monica.UI.Diff`. Pass the owning operation's cancellation token to skip obsolete work.
 
-Grant `DiffHighlight.View` for the scoped facade and the computing viewer. Await comparisons, statistics and identity checks. `DiffHighlightFacade.HighlightAsync(original, updated, options)` returns a `Result<DiffHighlightResult>`. Check failure before reading its data. A successful result contains the full line models, side-specific numbers and character ranges, logical statistics, serialized output, options and processing duration. Statistics describe the complete comparison, including when a reader shows only one side.
+```csharp
+var result = await diff.HighlightAsync(before, after, new DiffOptions
+{
+    Mode = EDiffHighlightMode.Character
+}, cancellationToken);
+
+if (result is DiffResult.Completed comparison)
+{
+    ShowComparison(comparison.Lines, comparison.Statistics);
+}
+else
+{
+    ShowSizeLimit();
+}
+```
+
+`DiffResult.TooLarge` means the pair exceeded 2,000,000 UTF-16 code units, 40,000 logical lines, or the line matching budget. It has no statistics or export. Cancellation throws `OperationCanceledException`. Use `Highlight` for a bounded synchronous call. Share the immutable completed result across readers. Reading `HighlightedContent` first generates and caches the requested HTML, Markdown source or plain text.
 
 | Setting | Built-in behavior |
 | --- | --- |
-| Module defaults | Line mode, HTML output, context request 3, character-detail maximum 1000, both ignore flags false. |
-| Line | Separate added/deleted lines and matched unchanged lines. |
-| Character / Mixed | Both currently use adjacent changed-line pairing with character details when eligible. Mixed does not imply a separate matching strategy. |
-| Ignore whitespace | Trims leading and trailing whitespace for line equality; it does not remove or collapse internal whitespace. Returned source text remains raw. |
-| Ignore case | Uses invariant case normalization for line equality. Returned text and character-range content remain raw. |
-| Character limit | The configured maximum gates line pairing. The selected SimpleMyers algorithm additionally caps matching at 1000 UTF-16 code units per nonempty side. Raising the configured maximum does not lift that fixed cap. Longer changed lines retain line-level added/deleted evidence. |
-| ContextLines | Algorithms and service renderers return all lines. The interactive HTML reader uses this value for its own reversible unchanged-line folding. |
-| Output | HTML, Markdown source and plain text. Serialized Markdown/plain text are strings, not a request to execute embedded markup. |
+| Defaults | Exact line mode, HTML output, three context lines, inline detail up to 1,000 UTF-16 code units per side. |
+| Line | Separate added and deleted lines and unchanged matches. |
+| Character / Mixed | Pair replacements within each edit. Long lines or an exhausted detail budget retain complete line evidence. |
+| IgnoreWhitespace | Trim leading and trailing whitespace only for line matching. |
+| IgnoreCase | Use ordinal case-insensitive line matching. Both sides retain their original text. |
+| ContextLines | Control folding in the reader. Statistics and export cover every row. |
 
-Deleted character ranges use UTF-16 positions in the original text; added ranges use positions in the updated text. A final inserted/deleted suffix is part of the returned ranges. Positions do not describe grapheme clusters, and repeated characters can admit more than one valid LCS alignment. Do not assume a particular prefix match when the original string occurs more than once.
-
-The selected algorithm uses quadratic LCS matching. `HighlightAsync` schedules real work without a computation-cancellation contract. Do not advertise a Cancel action or progress percentage. The module's custom-renderer registration is not consumed by the current service renderer factory; do not rely on that option to replace built-in output.
+Deleted ranges use UTF-16 offsets into the original side and added ranges use the updated side. Matching preserves whole Unicode scalars. Repeated characters may have several equally short alignments.
 
 ## Embed a computing viewer
 
-Use the normal Monica UI host and register `AddDiffHighlight()`. An owning card, dialog, or drawer supplies the comparison's purpose and uses `Embedded="true"` to render the compact deck:
+Key the viewer by source identity and redaction state when either can change. Ordinary edits retain the last complete result during recomputation and after failures. A new key retires that reader immediately.
 
 ```razor
-@using Monica.UI.UIDiffHighlight.Components
-@using Monica.UI.UIDiffHighlight.Models
+@using Monica.UI.Diff.Components
+@using Monica.UI.Diff
 
-<DiffViewer OriginText="@original"
+<DiffViewer @key="(originalLabel, updatedLabel)"
+            OriginText="@original"
             NewText="@updated"
             Options="@options"
             ViewMode="EDiffViewMode.Split"
@@ -45,7 +58,7 @@ Use the normal Monica UI host and register `AddDiffHighlight()`. An owning card,
     private readonly string updated = "{\n  \"BatchSize\": 60\n}";
     private readonly string originalLabel = "v4";
     private readonly string updatedLabel = "v5";
-    private readonly DiffHighlightOptions options = new() { Mode = EDiffHighlightMode.Character };
+    private readonly DiffOptions options = new() { Mode = EDiffHighlightMode.Character };
     private readonly DiffPathTarget[] targets =
     [
         new("BatchSize", "BatchSize", EDiffLineType.Modified, new DiffSourceLines(2, 2), new DiffSourceLines(2, 2))
@@ -55,14 +68,6 @@ Use the normal Monica UI host and register `AddDiffHighlight()`. An owning card,
 
 Path targets use one-based inclusive source line intervals in the exact admitted documents. Use null for an absent side and `SelectedPath` to reveal a target from a structured list. Each path jumps into the complete accepted comparison. Callers own document normalization, redaction, and rollback direction. Building ranges before formatting the final strings can target the wrong line, especially for nested properties or escaped names.
 
-The compact deck shares the HTML line renderer with standalone results. Split, Unified, Updated only, and Original only are reader choices. Character and Line in the compact computing viewer request a new comparison through its existing controller. The hunk strip represents contiguous changed lines, and kind toggles emphasize their portions without removing source rows. Dense strips scroll horizontally to keep each hunk reachable. Selecting a hunk reveals it in the strip and the reader. The reader folds unchanged gaps locally using `ContextLines` and exposes individual expanded gaps. Search accesses the displayed sides and reveals matches inside folded spans. Wrap and whitespace markers preserve the source text, and the copy action exports the accepted comparison. The serialized formats remain encoded literal output with their own copy action.
+`AutoRefresh` defaults to true. With manual comparison, update the inputs and await `RefreshDiffAsync()`. Each visit runs one comparison at a time. Changing the draft cancels stale work and retains only the latest pending request. Emptying both inputs clears earlier results. Dispose the reader with its owning view.
 
-Embedded Split remains side by side above 620 px of reader width and shows unchanged lines once when stacked. Unified and single-side modes retain their unchanged rows at narrow widths when those rows are outside a folded gap. The embedded code viewport defaults to 26rem and accepts `MaxBodyHeight`. `Flush` lets an enclosing card own the border. Non-embedded readers default to a 38rem bound and stack below 760 px. Standalone results can opt into continuous shell scrolling.
-
-Changed draft text or settings and re-enabling `AutoRefresh` request comparison. With `AutoRefresh = false`, changes mark retained evidence as belonging to earlier supplied inputs; call and await `RefreshDiffAsync()` to compare deliberately. Each request captures text, options and styles by value. Actual work runs serially, with the latest pending draft replacing older pending requests. An obsolete completion cannot replace current evidence. A failed attempt retains the previous whole result and reports the failure separately. Both-empty inputs clear retained evidence without invoking the facade. With embedded chrome the reader shows an explicit both-empty notice.
-
-`ViewMode` defaults to Unified. Changing the parent value resets the reader layout. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults.
-
-Select the result-only reader's `Workbench` presentation for provenance, change summary and inline search. When this presentation receives `CompareRequested`, the stale-result action delegates to the owner of the drafts. Selecting a change block, changing the layout or filtering the reader does not run the comparison again.
-
-The scoped facade is borrowed; do not dispose it from the reader. For comparison UI design, use `$monica-ui-development` → `references/monica-workbench-design-language.md`.
+For an existing `DiffResult.Completed`, use `DiffResultPresentation` with `Result`. Its `Workbench` presentation adds provenance, summary and search. `CompareRequested` delegates a refresh to the draft owner. Filtering, folding and changing layout reuse the same comparison. The default layout is Unified. Set `Embedded` for a compact reader or `Flush` when a surrounding card owns the border. `MaxBodyHeight` defaults to 26rem embedded and 38rem otherwise.

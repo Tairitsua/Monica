@@ -1,0 +1,78 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Markdown
+@inject IStringLocalizer<AIResource> L
+
+<MoSideSheet Title="@DocumentName" Width="640px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
+        <div class="kb-document-preview-root">
+            <div class="kb-document-preview-header">
+                <div class="kb-document-preview-title-block">
+                    <h6 class="mo-text">@DocumentName</h6>
+                    <p class="mo-text" data-tone="secondary">
+                        @L["KnowledgeBase:Documents:Preview:Path", DocumentPath]
+                    </p>
+                    <span class="mo-text mo-text--caption" data-tone="secondary">
+                        @L["KnowledgeBase:Documents:Preview:Source", GetSourceDisplay()]
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(SourceGroupKey))
+                    {
+                        <p class="source-group">@L["KnowledgeDialogs:SourceGroup", SourceGroupKey]</p>
+                    }
+                </div>
+            </div>
+
+            <div class="kb-document-preview-content">
+                @if (string.IsNullOrWhiteSpace(Content))
+                {
+                    <div class="empty-state">
+                        <p class="mo-text" data-tone="secondary">
+                            @L["KnowledgeBase:Documents:Preview:NoContent"]
+                        </p>
+                    </div>
+                }
+                else if (UseMarkdownRendering)
+                {
+                    <MoMarkdown Value="@Content"
+                                DisableHtml="false"
+                                ScopeKey="@SourceGroupKey"
+                                DocumentRelativePath="@DocumentPath" />
+                }
+                else
+                {
+                    <div class="original-text">@Content</div>
+                }
+            </div>
+        </div>
+        </ChildContent>
+</MoSideSheet>
+
+@code {
+
+
+    [Parameter]
+    public string DocumentName { get; set; } = string.Empty;
+
+    [Parameter]
+    public string DocumentPath { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Content { get; set; } = string.Empty;
+
+    [Parameter]
+    public string SourceKind { get; set; } = KnowledgeDocumentSourceKinds.Unknown;
+
+    [Parameter]
+    public string? SourceGroupKey { get; set; }
+
+    private bool UseMarkdownRendering =>
+        string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase);
+
+    private string GetSourceDisplay()
+        => string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
+            ? L["KnowledgeBase:Documents:Source:Markdown"].Value
+            : string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Uploaded, StringComparison.OrdinalIgnoreCase)
+                ? L["KnowledgeBase:Documents:Source:Uploaded"].Value
+                : L["KnowledgeBase:Documents:Source:Unknown"].Value;
+}

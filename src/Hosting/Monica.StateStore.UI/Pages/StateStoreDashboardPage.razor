@@ -1,0 +1,43 @@
+@attribute [Route(PAGE_URL)]
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Components
+@inject IOptions<ModuleStateStoreUIOption> Options
+@inject IStringLocalizer<StateStoreResource> L
+
+<PageTitle>@L["Workbench:Browser"]</PageTitle>
+<StateStoreWorkspace>
+    <Header Context="work">
+        @{ var active = work.Inventory.Resolve(ProviderIdentity); }
+        <StateStoreWorkbenchHeader Workspace="work" ProviderIdentity="@(active?.UniqueId ?? ProviderIdentity)">
+            <PrimaryAction>
+                @if (active?.SupportsKeyCreation == true && work.Inventory.CanWrite)
+                {
+                    <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" @onclick="CreateAsync"><MoIcon Icon="@MoIcons.Add" />
+                        @L["KeyExplorer:Actions:Create"]
+                    </button>
+                }
+            </PrimaryAction>
+        </StateStoreWorkbenchHeader>
+    </Header>
+    <ChildContent Context="work">
+        <StateStoreKeyExplorer @ref="_explorer" Inventory="work.Inventory" Options="Options.Value"
+                               Route="@(new StateStoreBrowserRoute(ProviderIdentity, Query, Mode, KeyName, Namespace, LocalFilter, View, Inspect, Tab))" />
+    </ChildContent>
+</StateStoreWorkspace>
+
+@code {
+    public const string PAGE_URL = "/state-store-dashboard";
+    [SupplyParameterFromQuery(Name = "provider")] public string? ProviderIdentity { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "mode")] public string? Mode { get; set; }
+    [SupplyParameterFromQuery(Name = "key")] public string? KeyName { get; set; }
+    [SupplyParameterFromQuery(Name = "ns")] public string? Namespace { get; set; }
+    [SupplyParameterFromQuery(Name = "filter")] public string? LocalFilter { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "inspect")] public string? Inspect { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    private StateStoreKeyExplorer? _explorer;
+    private Task CreateAsync() => _explorer?.OpenCreateKeyDialog() ?? Task.CompletedTask;
+}

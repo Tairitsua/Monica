@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Monica.UI.Hosting;
 using Monica.UI.Pages;
-using Monica.UI.Shell.Support;
 using Xunit;
 
 namespace Test.Monica.UI.Hosting;
@@ -46,7 +45,7 @@ public sealed class DocumentRoutingTests
             new RouteEndpoint(_ => Task.CompletedTask, root, 0,
                 new EndpointMetadataCollection(new ComponentTypeMetadata(typeof(ErrorPage))), "Orders"),
             new RouteEndpoint(_ => Task.CompletedTask, root, 0,
-                new EndpointMetadataCollection(new ShellRouteRedirect(null)), "Shell")));
+                new EndpointMetadataCollection(new RouteRedirect(null)), "Shell")));
         var error = Assert.Throws<InvalidOperationException>(() => endpoints.ValidateRoutes());
         Assert.Contains("Orders", error.Message);
         Assert.Contains("Shell", error.Message);

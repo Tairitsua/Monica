@@ -3,7 +3,7 @@ using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
+using Monica.BuildingBlocks.UI.Components;
 using Monica.Core.Results;
 using Xunit;
 using static Test.Monica.UI.BuildingBlocks.BuildingBlockDashboardTests;
@@ -24,7 +24,7 @@ public sealed class BuildingBlockGraphCanvasTests
         await using var context = new BuildingBlocksUiTestContext(
             new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
         var module = context.JSInterop.SetupModule("MoHost.module",
-            ["./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js"]);
+            ["./_content/Monica.BuildingBlocks.UI/BuildingBlocks/buildingBlockGraph.js"]);
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
         await cut.WaitForAssertionAsync(() =>
@@ -63,7 +63,7 @@ public sealed class BuildingBlockGraphCanvasTests
         await using var context = new BuildingBlocksUiTestContext(
             new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
         var module = context.JSInterop.SetupModule("MoHost.module",
-            ["./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js"]);
+            ["./_content/Monica.BuildingBlocks.UI/BuildingBlocks/buildingBlockGraph.js"]);
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
         await cut.WaitForAssertionAsync(() => module.Invocations["setView"].Should().ContainSingle(), ObservationTimeout);

@@ -1,0 +1,63 @@
+@using Monica.UI.Pages
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@inject IPageCatalog PageCatalog
+@inject IOptions<ModuleUIHostOption> Options
+@inject INavigationInterception NavigationInterception
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject UIBrowserLifetime BrowserLifetime
+
+<Router AppAssembly="@typeof(AppRouter).Assembly"
+        AdditionalAssemblies="@PageCatalog.GetAdditionalAssemblies()"
+        NotFoundPage="@typeof(NotFoundPage)">
+    <Found Context="routeData">
+        <DocumentBoundary Surface="Surface" Page="routeData.PageType">
+            <PageRouteView RouteData="routeData" DefaultLayout="@(DefaultLayout ?? Options.Value.DefaultLayout)" />
+        </DocumentBoundary>
+    </Found>
+</Router>
+
+@if (_missed is not null && _sampled == Navigation.Uri)
+{
+    <mo-document-reload hidden data-location="@_missed"></mo-document-reload>
+}
+
+@code {
+    private string? _sampled;
+    private string? _missed;
+
+    /// <summary>The current document. Defaults to Product.</summary>
+    [Parameter] public UISurface Surface { get; set; }
+
+    /// <summary>Overrides the host layout in this document only. Explicit page layouts take precedence.</summary>
+    [Parameter] public Type? DefaultLayout { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            // A history traversal can land between StartCircuit sampling the URL and the router attaching.
+            await NavigationInterception.EnableNavigationInterceptionAsync();
+            _sampled = Navigation.Uri;
+            using var call = BrowserLifetime.StartCall();
+            _missed = await JS.InvokeAsync<string?>("MoHost.findMissedLocation", call.Token, _sampled);
+            // A normal in-app navigation can arrive while the browser is comparing the two URLs.
+            if (_missed is not null && _sampled == Navigation.Uri)
+                StateHasChanged();
+        }
+        catch (OperationCanceledException) when (BrowserLifetime.Closed.IsCancellationRequested)
+        {
+            // The outgoing circuit can retire before the browser replies.
+        }
+        catch (JSDisconnectedException)
+        {
+            // The document can leave while the initial render is being acknowledged.
+        }
+    }
+}

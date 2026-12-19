@@ -8,7 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.UI.Shell.State;
 using Monica.UI.Shared.Services;
 using Monica.WebApi.UI.Pages;
@@ -34,7 +34,7 @@ public sealed class SwaggerWorkbenchCompositionTests
         Assert.Null(scope.ServiceProvider.GetService<ShellState>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MoTimeFormatter>());
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
-        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(UISwaggerPage));
+        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(SwaggerPage));
         Assert.Equal(["swagger", "swagger/{DocumentName}"], page.RouteTemplates);
         Assert.True(page.DefaultFocusMode);
         Assert.Equal([SwaggerPermissions.View], page.RequiredPermissions);
@@ -55,7 +55,7 @@ public sealed class SwaggerWorkbenchCompositionTests
         var ct = TestContext.Current.CancellationToken;
         await using var application = await new Factory("Development", "anonymous", null, root: true, chrome: SwaggerUiChromeMode.Shell).CreateAsync(cancellationToken: ct);
         var pages = application.Services.GetRequiredService<IPageCatalog>().GetRegisteredPages();
-        var page = Assert.Single(pages, definition => definition.ComponentType == typeof(UISwaggerPage));
+        var page = Assert.Single(pages, definition => definition.ComponentType == typeof(SwaggerPage));
         Assert.False(page.DefaultFocusMode);
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
         var response = await server.SendAsync(context =>

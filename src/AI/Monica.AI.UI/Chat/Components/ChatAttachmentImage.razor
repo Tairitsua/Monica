@@ -1,0 +1,126 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Chat.Facades
+@using Monica.AI.UI.Localization
+@using Monica.Core.Results
+@implements IAsyncDisposable
+@inject ChatAttachmentFacade AttachmentFacade
+@inject IJSRuntime JSRuntime
+@inject IStringLocalizer<AIResource> L
+
+<div class="image-attachment" @ref="_root">
+    <button type="button" class="mo-button image-preview-button" data-variant="text"
+            disabled="@Disabled" @onclick="OnPreview" aria-label="@L["Workbench:PreviewImage", Attachment.FileName]"
+            title="@Attachment.FileName">
+        <span class="image-preview">
+            @if (_source is not null) { <img src="@_source" alt="@Attachment.FileName" loading="lazy" decoding="async" /> }
+            else if (_loading) { <span class="mo-spinner" data-size="small" aria-hidden="true"></span> }
+            else { <MoIcon Icon="@MoIcons.ImageOff" Size="1.5rem" /> }
+        </span>
+        <span class="image-name">@Attachment.FileName</span>
+    </button>
+    @if (Removable)
+    {
+        <span class="image-remove"><button type="button" class="mo-icon-button" data-size="small"
+                disabled="@Disabled" @onclick="OnRemove"
+                aria-label="@L["Workbench:RemoveAttachment", Attachment.FileName]"><MoIcon Icon="@MoIcons.Close" /></button></span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required ChatAttachmentReference Attachment { get; set; }
+    [Parameter, EditorRequired] public required string SessionId { get; set; }
+    [Parameter] public bool Removable { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnPreview { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _controller;
+    private DotNetObjectReference<ChatAttachmentImage>? _callback;
+    private Task? _initialization;
+    private Task? _load;
+    private Task? _disposal;
+    private bool _disposed;
+    private bool _loading = true;
+    private string? _source;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender && !_disposed ? _initialization = InitializeAsync() : Task.CompletedTask;
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/Chat/Components/ChatAttachmentImage.razor.js");
+            if (_disposed) return;
+            _callback = DotNetObjectReference.Create(this);
+            _controller = await _module.InvokeAsync<IJSObjectReference>("observeThumbnail", _root, _callback);
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
+    }
+
+    /// <summary>Reads the authorized image once when its thumbnail approaches the visible scroll region.</summary>
+    [JSInvokable]
+    public Task LoadPreviewAsync() => _disposed ? Task.CompletedTask : _load ??= LoadCoreAsync();
+
+    private async Task LoadCoreAsync()
+    {
+        try
+        {
+            // The parent keys this component by session and attachment, so streaming rerenders retain this read.
+            var result = await AttachmentFacade.ReadAsync(SessionId, Attachment.Id, _lifetime.Token);
+            if (_disposed) return;
+            var data = result.Data;
+            if (result.IsSuccess() && data is not null && data.Reference.Kind == ChatAttachmentKind.Image)
+            {
+                if (_initialization is not null) await _initialization;
+                if (_disposed || _controller is null) return;
+                using var stream = new DotNetStreamReference(new MemoryStream(data.Data, writable: false));
+                var source = await _controller.InvokeAsync<string?>("createSource", stream, data.Reference.MediaType);
+                if (!_disposed) _source = source;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (JSException) { }
+        finally
+        {
+            if (!_disposed) { _loading = false; await InvokeAsync(StateHasChanged); }
+        }
+    }
+
+    public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
+
+    private async Task DisposeCoreAsync()
+    {
+        _disposed = true;
+        _source = null;
+        await _lifetime.CancelAsync();
+        try
+        {
+            if (_initialization is not null) await _initialization;
+            if (_controller is not null) await _controller.InvokeVoidAsync("shutdown");
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (_load is not null) await _load;
+            _callback?.Dispose();
+            await DisposeReferenceAsync(_controller);
+            await DisposeReferenceAsync(_module);
+            _controller = null;
+            _module = null;
+            _lifetime.Dispose();
+        }
+    }
+
+    private static async ValueTask DisposeReferenceAsync(IJSObjectReference? reference)
+    {
+        if (reference is null) return;
+        try { await reference.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+    }
+}

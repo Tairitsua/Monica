@@ -73,8 +73,6 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         resource.write_text('{"title": "\\u2603"}', encoding="utf-8")
         excluded = self.repository / "src/Testing/Monica.Testing/Localization"
         excluded.mkdir(parents=True)
-        excluded_ui = self.repository / "src/Testing/Monica.Testing.UI/Localization"
-        excluded_ui.mkdir(parents=True)
         for location in LOCATIONS:
             with self.subTest(location=location):
                 scripts = self.scripts_at(location)

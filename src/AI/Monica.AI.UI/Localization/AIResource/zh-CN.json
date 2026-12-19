@@ -849,6 +849,7 @@
     "AddedToolGroup": "新增工具（+{0}）",
     "RemovedToolGroup": "移除工具（−{0}）",
     "ChangedToolGroup": "修改定义（{0}）",
+    "PromptTooLarge": "系统提示词已变化，完整比较超出限制。",
     "PromptUnchanged": "系统提示词正文未变化。",
     "PromptAndToolsChanged": "本次请求同时变更了生效的系统提示词和工具定义。",
     "PromptOnlyChanged": "本次请求变更了生效的系统提示词。",

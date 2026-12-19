@@ -24,7 +24,6 @@ DEFAULT_TARGET_FONT = (
 )
 EXCLUDED_DEFAULT_LOCALIZATION_PROJECTS = {
     "Monica.Testing",
-    "Monica.Testing.UI",
 }
 
 COMMON_UI_TEXT = (

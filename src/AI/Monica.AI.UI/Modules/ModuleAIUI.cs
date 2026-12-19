@@ -5,13 +5,12 @@ using Monica.UI.Shared.Components.Markdown;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
-using Monica.AI.UI.UIChat.State;
-using Monica.AI.UI.UIChat.Support;
+using Monica.AI.UI.Chat.State;
+using Monica.AI.UI.Chat.Support;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.UI.Shell.Models;
-using Monica.UI.Shell.Support;
+using Monica.UI.Routing;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -45,7 +44,6 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAI>();
-        module.Require<ModuleDiffHighlight>();
         module.Require<ModuleKnowledgeBase>();
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMcp>();

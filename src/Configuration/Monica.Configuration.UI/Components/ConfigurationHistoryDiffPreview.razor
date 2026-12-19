@@ -9,7 +9,7 @@
             ? ConfigurationHistoryDiffSnapshotBuilder.Compare(row, schema, L, revealed)
             : ConfigurationHistoryDiffSnapshotBuilder.CompareRollback(row, RollbackPreview.CurrentValuesByHistoryId.GetValueOrDefault(row.HistoryId), schema, L, revealed);
         <div class="mo-card pa-2 mb-2" @key="row.HistoryId">
-            <div class="mo-stack mo-row mo-wrap mo-align-center">
+            <div class="mo-vl-actions">
                 <strong>@row.DefinitionKey</strong>
                 <code>@row.LogicalPath</code>
                 <ConfigurationBadge>@row.TargetSourceKey</ConfigurationBadge>
@@ -24,7 +24,7 @@
             {
                 <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["State:Target:SensitiveMasked"]</div></div>
             }
-            <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" MaxBodyHeight="280px"
+            <ConfigurationJsonDiff @key="(revealed, RollbackPreview is not null)" OriginText="@pair.OriginText" NewText="@pair.TargetText" MaxBodyHeight="280px"
                                    OriginalLabel="@L[RollbackPreview is null ? "Console:Diff:Before" : "State:Target:CurrentTarget"]"
                                    UpdatedLabel="@L[RollbackPreview is null ? "Console:Diff:After" : "Rollback:TargetLabel"]" />
         </div>

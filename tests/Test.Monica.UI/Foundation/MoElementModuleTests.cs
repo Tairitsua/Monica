@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.JSInterop;
 using Monica.UI.Primitives;
-using Test.Monica.UI.UIModuleSystem;
+using Test.Monica.UI.ModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI;
