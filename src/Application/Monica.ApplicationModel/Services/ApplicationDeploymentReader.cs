@@ -43,8 +43,10 @@ internal static class ApplicationDeploymentReader
                 var roleIds = new List<string>();
                 foreach (var role in roles.GetChildren())
                 {
-                    if (role.Key != roleIds.Count.ToString(CultureInfo.InvariantCulture))
-                        throw Invalid(roles.Path, "must contain contiguous zero-based role indexes");
+                    var expectedIndex = roleIds.Count.ToString(CultureInfo.InvariantCulture);
+                    if (role.Key != expectedIndex)
+                        throw Invalid(roles.Path, $"must contain contiguous zero-based role indexes. Expected '{roles.Path}:{expectedIndex}'. " +
+                            $"Supply the complete '{SECTION_PATH}' map in this provider. Lower-priority providers cannot fill gaps");
                     RequireShape(role, ConfigurationValueShape.Scalar);
                     if (string.IsNullOrWhiteSpace(role.Value)) throw Invalid(role.Path, "must contain a nonempty role identifier");
                     roleIds.Add(role.Value);

@@ -40,6 +40,20 @@ public sealed class ApplicationDeploymentCompositionTests
     }
 
     [Fact]
+    public async Task Configuration_WhenAnOverrideAppendsOneRole_ShouldIdentifyTheGapAndWholeMapRequirement()
+    {
+        var overrides = new Dictionary<string, string?> { ["Deployment:Applications:api:Roles:1"] = "ordering.worker" };
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => new DeploymentFactory([SPLIT], overrides: overrides)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+        var failure = Assert.Single(FailureChain(error).OfType<InvalidOperationException>(),
+            candidate => candidate.Message.Contains("MemoryConfigurationProvider", StringComparison.Ordinal));
+        var cause = Assert.IsType<InvalidOperationException>(failure.InnerException);
+        Assert.Contains("Deployment:Applications:api:Roles:0", cause.Message);
+        Assert.Contains("complete 'Deployment:Applications' map", cause.Message);
+    }
+
+    [Fact]
     public async Task Configuration_WhenSelectedProviderIsIncomplete_ShouldFailWithoutMergingLowerEntries()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => new DeploymentFactory([SPLIT,
@@ -201,7 +215,7 @@ public sealed class ApplicationDeploymentCompositionTests
     private sealed class DeploymentFactory(string[] json,
         IReadOnlyDictionary<string, ApplicationPlacement>? typed = null, string? directName = null,
         Action<ModuleApplicationModelOption>? configure = null, bool useDependencyDefaults = false,
-        string? jsonFile = null)
+        string? jsonFile = null, Dictionary<string, string?>? overrides = null)
         : MonicaTestApplicationFactory<ApiQuery>
     {
         public string? SelectedProviderPath { get; private set; }
@@ -219,6 +233,7 @@ public sealed class ApplicationDeploymentCompositionTests
             }
             if (jsonFile is not null) builder.Configuration.AddShapeAwareJsonFile(jsonFile, optional: false, reloadOnChange: false);
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Application:AppId"] = "api" });
+            if (overrides is not null) builder.Configuration.AddInMemoryCollection(overrides);
         }
 
         protected override void ConfigureMonica(IMonicaBuilder builder)

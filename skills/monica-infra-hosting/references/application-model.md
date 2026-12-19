@@ -38,7 +38,7 @@ Statically resolved calls on `[ApplicationContract]` interfaces appear in `IAppl
 
 For host-selected integrations such as optional workbenches, set `ModuleApplicationModelOption.ConfigureActiveRole`. The host receives the exact role ID and an `ApplicationRegistrationContext` once for each locally active role admitted by startup preflight. It can add modules and service descriptors after the roles finish registering, including in manual mode. Keep runtime resources in the owning role.
 
-Supply one complete `Deployment:Applications` map in startup configuration (or code via `ModuleApplicationModelOption.Applications`, never both):
+Supply the complete `Deployment:Applications` map in **one provider** or set `ModuleApplicationModelOption.Applications` in code. The highest-priority provider defining the map replaces it entirely. Setting only `Deployment:Applications:orders-api:Roles:1` loses index 0 and every other application. For a split, put the full map in `appsettings.Split.json` and select the process with `Application__AppId`.
 
 ```json
 {
@@ -59,7 +59,7 @@ builder.AddMonica(monica => monica.AddApplicationModel());
 
 Use [`AddApplicationInvocation()`](../../monica-infra-execution/references/invocation.md) for typed callers or [`AddApplicationEndpoints()`](../../monica-infra-web/references/endpoints-and-execution.md) for receivers. Both include the model.
 
-- `Deployment:Applications` is read atomically from the highest-priority provider supplying it (no merging with lower providers). Every known product role must be assigned to exactly one `AppId`, and every role assigned to the current `AppId` must have a local implementation in this artifact (empty `Roles: []` is valid).
+- Every known product role needs exactly one owner. Roles assigned to the current `AppId` need local implementations. A pure caller can declare `Roles: []`.
 - The current `Application:AppId` selects an entry. Its `AppName` defaults to the AppId. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment. Configuration changes require restart.
 - **Assembly registrations:** attach `Registration = typeof(ReportingRegistration)` (`ApplicationRegistration`) on `ApplicationRole` or `ApplicationDomain(..., BackgroundRole = "...")` (a domain core with `ConfigureActive` or autonomous resources requires `BackgroundRole` naming a role in the same domain):
 
