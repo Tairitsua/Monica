@@ -1,19 +1,20 @@
 using Microsoft.EntityFrameworkCore;
-using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Entity.Abstractions.Auditing;
+using Monica.Repository.Entity.Abstractions;
+using Monica.Repository.Persistence.Models;
 using Monica.Repository.Persistence.Services;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Test.Monica.Repository.Persistence;
 
 /// <summary>
 /// Fully audited soft-delete entity used by repository concept tests.
 /// </summary>
-public sealed class SoftDeleteAuditRow : FullAuditedEntity<Guid>, IHasConcurrencyStamp, IHasEntityVersion
+public sealed class SoftDeleteAuditRow : FullAuditedEntity<Guid>, IHasConcurrencyStamp
 {
     public SoftDeleteAuditRow() => Id = Guid.CreateVersion7();
     public string Title { get; set; } = string.Empty;
     public string ConcurrencyStamp { get; set; } = string.Empty;
-    public int EntityVersion { get; set; }
     public int TenantId { get; set; } = 1;
     public RowDetail? Detail { get; set; }
 }
@@ -21,12 +22,23 @@ public sealed class SoftDeleteAuditRow : FullAuditedEntity<Guid>, IHasConcurrenc
 /// <summary>
 /// Entity without the soft-delete contract, used to verify hard deletes keep hard semantics.
 /// </summary>
-public sealed class HardDeleteRow : Entity<Guid>, IHasCreationTime
+public sealed class HardDeleteRow : Entity<Guid>, IHasCreationTime, IAuditedEntity
 {
     public HardDeleteRow() => Id = Guid.CreateVersion7();
     public string Title { get; set; } = string.Empty;
 
-    public DateTime CreationTime { get; set; }
+    public DateTime CreationTime { get; private set; }
+    public DateTime? EditedAt { get; private set; }
+
+    [NotMapped] public Action<PersistenceChangeKind>? OnAudit { get; set; }
+
+    public void ApplyAudit(PersistenceChangeKind kind, in AuditStamp stamp)
+    {
+        OnAudit?.Invoke(kind);
+        if (kind == PersistenceChangeKind.Created) CreationTime = stamp.Time;
+        else EditedAt = stamp.Time;
+    }
+
     public List<RequiredChildRow> Children { get; set; } = [];
 }
 
@@ -91,4 +103,11 @@ public sealed class PropertyBagRow : Entity, IHasExtraProperties
     public long Number { get; set; }
     public ExtraPropertyDictionary ExtraProperties { get; set; } = [];
     public override object?[] GetKeys() => [Area, Number];
+}
+
+/// <summary>Moves forward on each read to distinguish a shared batch timestamp from per-row timestamps.</summary>
+internal sealed class AdvancingAuditClock : TimeProvider
+{
+    private int _seconds;
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddSeconds(++_seconds);
 }

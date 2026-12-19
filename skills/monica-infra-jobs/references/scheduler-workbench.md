@@ -10,16 +10,11 @@ See `examples/JobSchedulerMinimal` for `UseInMemoryStore()` with a distinct scop
 
 Supply `builder`, the Npgsql connection string, authentication and both named ASP.NET Core policies. Apply scheduler migrations before startup.
 
-`CurrentUser` lives in `Monica.ApplicationModel` under the `Monica.Authority.Identity` namespaces. Omit the explicit audit identity if `AddApplication()`, Monica authentication or the host already supplies `ICurrentUser`, or if your `IAuditPropertySetter` uses another policy.
-
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Monica.Authority.Identity.Abstractions;
-using Monica.Authority.Identity.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.AddMonica(monica =>
 {
     monica.AddJobScheduler()

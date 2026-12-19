@@ -1,18 +1,13 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
-using Monica.Repository.Entity.Abstractions.Auditing;
-using Monica.Repository.Entity.Services;
-using Monica.Repository.Entity.Utils;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Exceptions;
 using Monica.Repository.Persistence.Extensions;
-using Monica.Repository.Persistence.Services;
+using Monica.Repository.Persistence.Models;
 using Monica.Repository.Persistence.Services.Support;
-using Monica.Testing.Doubles;
+using Monica.Repository.Persistence.Services;
+using System.Text.Json;
 using Test.Monica.Repository.Hosting;
 using Xunit;
 
@@ -78,38 +73,23 @@ public sealed class RepositoryConventionTests
     }
 
     [Fact]
-    public void Setters_RespectPrivateAndReadOnlyPropertiesAndEvaluateFactoriesLazily()
+    public void StandardAudit_PreservesImportedCreationAndDeletionAndRefreshesModification()
     {
-        IHasEntityVersion version = new PrivateRow();
-        ObjectHelper.TrySetProperty(version, x => x.EntityVersion, () => 2);
-        ObjectHelper.TrySetProperty(version, x => x.EntityVersion, x => x.EntityVersion + 1);
-        Assert.Equal(3, version.EntityVersion);
-        version = new ReadOnlyRow();
-        ObjectHelper.TrySetProperty(version, x => x.EntityVersion, () => throw new InvalidOperationException());
-        Assert.Equal(4, version.EntityVersion);
-    }
-
-    [Fact]
-    public void Audit_PreservesImportedPairsAndRefreshesModificationIdentity()
-    {
-        var setter = new AuditPropertySetter(new TestCurrentUser("current", "Operator"),
-            TimeProvider.System, Options.Create(new ModuleClockOption()));
         var imported = new DateTime(2021, 2, 1, 0, 0, 0, DateTimeKind.Utc);
-        var row = new NamedRow
+        var stamp = new AuditStamp(imported.AddDays(1), "current", "Operator");
+        var row = new SoftDeleteAuditRow
         {
-            CreatorId = "source", Creator = "Author", CreationTime = imported,
-            DeleterId = "source", Deleter = "Remover", DeletionTime = imported,
-            LastModifierId = "earlier", LastModifier = "Editor"
+            CreatorId = "source", CreationTime = imported,
+            DeleterId = "remover", DeletionTime = imported,
+            LastModifierId = "earlier"
         };
 
-        setter.SetCreationProperties(row);
-        setter.SetDeletionProperties(row);
-        setter.SetModificationProperties(row);
-
-        Assert.Equal(("source", "Author", imported), (row.CreatorId, row.Creator, row.CreationTime));
-        Assert.Equal(("source", "Remover", (DateTime?)imported), (row.DeleterId, row.Deleter, row.DeletionTime));
-        Assert.Equal(("current", "Operator"), (row.LastModifierId, row.LastModifier));
-        Assert.NotNull(row.LastModificationTime);
+        row.ApplyAudit(PersistenceChangeKind.Created, stamp);
+        Assert.Equal(("source", imported), (row.CreatorId, row.CreationTime));
+        Assert.Equal("earlier", row.LastModifierId);
+        row.ApplyAudit(PersistenceChangeKind.Deleted, stamp);
+        Assert.Equal(("remover", (DateTime?)imported), (row.DeleterId, row.DeletionTime));
+        Assert.Equal(("current", (DateTime?)stamp.Time), (row.LastModifierId, row.LastModificationTime));
     }
 
     [Fact]
@@ -171,24 +151,5 @@ public sealed class RepositoryConventionTests
             Assert.Equal(typeof(SoftDeleteAuditRow), error.EntityType);
             Assert.Equal(key, error.Id);
         }, cancellationToken: Token);
-    }
-
-    private class PrivateBase : IHasEntityVersion
-    {
-        public int EntityVersion { get; private set; }
-    }
-
-    private sealed class PrivateRow : PrivateBase;
-
-    private sealed class ReadOnlyRow : IHasEntityVersion
-    {
-        public int EntityVersion => 4;
-    }
-
-    private sealed class NamedRow : FullAuditedEntity<Guid>, IHasCreatorName, IHasLastModifierName, IHasDeleterName
-    {
-        public string? Creator { get; set; }
-        public string? LastModifier { get; set; }
-        public string? Deleter { get; set; }
     }
 }

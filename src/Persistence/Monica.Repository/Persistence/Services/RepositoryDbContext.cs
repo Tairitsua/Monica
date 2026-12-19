@@ -56,8 +56,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     private UnitOfWorkManager RequiredUnitOfWork => _unitOfWork
         ?? throw new InvalidOperationException("This operation requires a registered UnitOfWork manager.");
 
-    protected IAuditPropertySetter AuditPropertySetter => Services.GetRequiredService<IAuditPropertySetter>();
-
     protected ILogger<RepositoryDbContext<TDbContext>> Logger => Services.GetService<ILogger<RepositoryDbContext<TDbContext>>>() ?? NullLogger<RepositoryDbContext<TDbContext>>.Instance;
 
     protected ModuleRepositoryOption Options => Services.GetRequiredService<IOptions<ModuleRepositoryOption>>().Value;
@@ -446,7 +444,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             // Sharding coordinators delegate their EF save to physical RepositoryDbContexts. Policies
             // belong to those actual saves, never to both the aggregate tracker and its physical trackers.
             IReadOnlyList<PersistenceChange> changes = this is IRepositoryContextAdapter { CoordinatesSave: true }
-                ? [] : PersistencePolicies.Apply(this, AuditPropertySetter, Services.GetServices<IPersistencePolicy>());
+                ? [] : PersistencePolicies.Apply(this, Services, Services.GetServices<IPersistencePolicy>());
             CaptureSnapshotChanges(changes.Select(change => change.Entry.Metadata.ClrType));
             ChangeTracker.AutoDetectChangesEnabled = false;
             var outbox = Services.GetService<OutboxRegistration<TDbContext>>();

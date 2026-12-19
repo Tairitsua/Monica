@@ -19,7 +19,7 @@ public sealed class BulkInsertOperation<TRow> where TRow : class
 
     /// <summary>
     /// Returns an operation that applies the context's creation-audit field conventions before insertion.
-    /// Existing creation metadata is preserved according to IAuditPropertySetter. This does not enable audit logs,
+    /// Each IAuditedEntity receives Created with a stamp shared by the batch. This does not enable audit logs,
     /// concurrency policies, synchronization metadata, soft deletion, or entity events.
     /// </summary>
     public BulkInsertOperation<TRow> WithAuditProperties() => new(_context, _rows, true);

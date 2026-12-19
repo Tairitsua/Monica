@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Extensions;
+using Monica.Repository.Persistence.Models;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Doubles;
 using Test.Monica.Repository.Hosting;
@@ -38,14 +39,13 @@ public sealed class PersistencePolicyTests
             db.Entry(row).Property(x => x.Title).CurrentValue = "first edit";
             db.Entry(row).Property(x => x.Title).IsModified = true;
             await db.SaveChangesAsync(Token);
-            Assert.Equal(1, row.EntityVersion);
             Assert.NotEqual(originalStamp, row.ConcurrencyStamp);
             Assert.Equal(row.ConcurrencyStamp, db.Entry(row).Property(x => x.ConcurrencyStamp).OriginalValue);
             Assert.Equal(now.UtcDateTime, row.LastModificationTime);
             db.Entry(row).Property(x => x.Title).CurrentValue = "second edit";
             db.Entry(row).Property(x => x.Title).IsModified = true;
             await db.SaveChangesAsync(Token);
-            Assert.Equal(2, row.EntityVersion);
+            Assert.Equal("actor", row.LastModifierId);
             Assert.False(db.ChangeTracker.AutoDetectChangesEnabled);
         }, cancellationToken: Token);
     }
@@ -179,6 +179,40 @@ public sealed class PersistencePolicyTests
         }, cancellationToken: Token));
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
             Assert.Empty(await db.HardDeleteRows.ToListAsync(ct)), Token);
+    }
+
+    [Fact]
+    public async Task SaveChanges_SharesOneStampPerSaveAndPersistsPrivateFieldsWithoutAutoDetection()
+    {
+        var clock = new AdvancingAuditClock();
+        await using var app = await new RepositoryScenarioFactory(configure: services =>
+            services.AddSingleton<TimeProvider>(clock)).CreateAsync(cancellationToken: Token);
+        await app.ExecuteAsync(async scope =>
+        {
+            var db = scope.Resolve<TestRepositoryDbContext>();
+            db.ChangeTracker.AutoDetectChangesEnabled = false;
+            var calls = new List<PersistenceChangeKind>();
+            var row = new HardDeleteRow { OnAudit = calls.Add };
+            var other = new SoftDeleteAuditRow();
+            db.AddRange(row, other);
+            db.SaveChanges();
+            Assert.NotEqual(default, row.CreationTime);
+            Assert.Equal(row.CreationTime, other.CreationTime);
+
+            row.Title = "changed";
+            db.Entry(row).Property(x => x.Title).IsModified = true;
+            db.Remove(other);
+            await db.SaveChangesAsync(Token);
+            var persisted = await db.HardDeleteRows.AsNoTracking().SingleAsync(Token);
+            Assert.True(persisted.EditedAt > row.CreationTime);
+            Assert.Equal(persisted.EditedAt, other.LastModificationTime);
+            Assert.Equal(persisted.EditedAt, other.DeletionTime);
+            Assert.Equal(other.LastModifierId, other.DeleterId);
+
+            db.Remove(row);
+            await db.SaveChangesAsync(Token);
+            Assert.Equal([PersistenceChangeKind.Created, PersistenceChangeKind.Updated], calls);
+        }, cancellationToken: Token);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

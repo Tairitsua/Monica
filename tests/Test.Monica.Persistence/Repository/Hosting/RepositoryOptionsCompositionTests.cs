@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
-using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -56,9 +55,9 @@ public sealed class RepositoryOptionsCompositionTests
         var factory = scope.Resolve<IDbContextFactory<OptionsContext>>();
         await using var owned = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
 
-        Assert.Same(scope.Resolve<IAuditPropertySetter>(), scoped.Audit);
-        Assert.NotSame(scoped.Audit, owned.Audit);
-        Assert.Same(owned.Audit, owned.Audit);
+        Assert.Same(scope.Resolve<Session>(), scoped.ScopedSession);
+        Assert.NotSame(scoped.ScopedSession, owned.ScopedSession);
+        Assert.Same(owned.Session, owned.ScopedSession);
         Assert.NotSame(scoped.CreateProbe(), scoped.CreateProbe());
         Assert.NotSame(owned.CreateProbe(), owned.CreateProbe());
     }
@@ -85,7 +84,7 @@ public sealed class RepositoryOptionsCompositionTests
         : RepositoryDbContext<OptionsContext>(options, services)
     {
         public Session Session { get; } = session;
-        public IAuditPropertySetter Audit => AuditPropertySetter;
+        public Session ScopedSession => Services.GetRequiredService<Session>();
         public object CreateProbe() => Services.GetRequiredService<Probe>();
     }
 

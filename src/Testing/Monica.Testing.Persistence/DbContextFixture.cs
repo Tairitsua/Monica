@@ -201,7 +201,6 @@ public sealed class DbContextFixture<TDbContext> : IDisposable, IAsyncDisposable
         services.AddSingleton<IOptions<ModuleClockOption>>(Options.Create(new ModuleClockOption()));
         services.AddSingleton<ICurrentUser, TestCurrentUser>();
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<IAuditPropertySetter, Monica.Repository.Entity.Services.AuditPropertySetter>();
         configureServices?.Invoke(services);
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions

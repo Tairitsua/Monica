@@ -5,6 +5,8 @@ using Monica.Repository.Bulk.Abstractions;
 using Monica.Repository.Bulk.Models;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
+using Monica.Repository.Persistence.Models;
+using Monica.Repository.Persistence.Services;
 using Monica.Repository.Persistence.Services.Support;
 
 namespace Monica.Repository.Bulk.Services;
@@ -36,11 +38,12 @@ internal sealed class BulkWriter : IBulkWriter
         lifetime.PrepareNativeWrite([typeof(TRow)], allowDuringFlushing);
         if (audit)
         {
-            var setter = lifetime.Services.GetRequiredService<IAuditPropertySetter>();
+            AuditStamp? stamp = null;
             foreach (var row in rows)
             {
                 token.ThrowIfCancellationRequested();
-                setter.SetCreationProperties(row);
+                if (row is IAuditedEntity audited)
+                    audited.ApplyAudit(PersistenceChangeKind.Created, stamp ??= PersistencePolicies.CaptureAudit(lifetime.Services));
             }
         }
         // Audit can fill a previously missing generated/default-valued property. Validate the final row shape.
