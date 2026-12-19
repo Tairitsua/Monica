@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution;
 using Monica.JobScheduler;
@@ -29,10 +30,29 @@ public sealed class JobExecutorExecutionPipelineTests
         });
 
         pipeline.Invocations.Should().Be(1);
-        pipeline.Point.Should().Be(JobSchedulerExecutionPoints.RecurringAttempt);
-        pipeline.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+        pipeline.Descriptor.Point.Should().Be(JobSchedulerExecutionPoints.RecurringAttempt);
+        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
         pipeline.Feature.Should().Be(new JobExecutionFeature("recurring-1", JobType.Recurring));
         scope.ServiceProvider.GetRequiredService<RecordingRecurringJob>().Invocations.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ExecuteRecurringJobAsync_ShouldHonorTransactionDeclaredOnExecuteMethod()
+    {
+        var pipeline = new RecordingPipeline();
+        await using var provider = CreateProvider(pipeline, services => services.AddScoped<ExpiringOrdersJob>());
+        await using var scope = provider.CreateAsyncScope();
+
+        await new JobExecutor().ExecuteRecurringJobAsync(new JobExecutionContext
+        {
+            InstanceId = "expire-orders",
+            ServiceProvider = scope.ServiceProvider,
+            JobType = typeof(ExpiringOrdersJob),
+            CancellationToken = TestContext.Current.CancellationToken
+        });
+
+        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Automatic);
+        pipeline.Descriptor.TransactionDbContextTypes.Should().Equal(typeof(OrdersDbContext));
     }
 
     [Fact]
@@ -86,8 +106,8 @@ public sealed class JobExecutorExecutionPipelineTests
         var assertion = await execute.Should().ThrowAsync<TestJobException>();
         assertion.Which.Should().BeSameAs(expected);
         pipeline.Invocations.Should().Be(1);
-        pipeline.Point.Should().Be(JobSchedulerExecutionPoints.TriggeredAttempt);
-        pipeline.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+        pipeline.Descriptor.Point.Should().Be(JobSchedulerExecutionPoints.TriggeredAttempt);
+        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
         pipeline.Feature.Should().Be(new JobExecutionFeature("triggered-1", JobType.Triggered));
     }
 
@@ -105,9 +125,7 @@ public sealed class JobExecutorExecutionPipelineTests
     {
         public int Invocations { get; private set; }
 
-        public ExecutionPoint? Point { get; private set; }
-
-        public ExecutionTransactionMode TransactionMode { get; private set; }
+        public ExecutionDescriptor Descriptor { get; private set; } = null!;
 
         public JobExecutionFeature? Feature { get; private set; }
 
@@ -138,8 +156,7 @@ public sealed class JobExecutorExecutionPipelineTests
         private void Record(ExecutionDescriptor descriptor, ExecutionFeatureCollection? features)
         {
             Invocations++;
-            Point = descriptor.Point;
-            TransactionMode = descriptor.TransactionMode;
+            Descriptor = descriptor;
             Feature = features?.GetRequired<JobExecutionFeature>();
         }
     }
@@ -153,6 +170,14 @@ public sealed class JobExecutorExecutionPipelineTests
             Invocations++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class OrdersDbContext : DbContext;
+
+    private sealed class ExpiringOrdersJob : RecurringJob
+    {
+        [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OrdersDbContext)])]
+        public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed record TestArguments(string Value);

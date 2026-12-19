@@ -2,6 +2,8 @@
 
 Register `AddJobScheduler()`, select a store, and provide a scope key inside `builder.AddMonica(...)`. The module automatically registers its HostedService and HealthCheck dependencies and discovers concrete `RecurringJob` and `TriggeredJob<TArgs>` types in the host's type-discovery scope.
 
+For a worker without HTTP, use a [Generic Host](../../monica-infra-hosting/references/host-composition.md#start-with-the-host-boundary). Start with `Host.CreateApplicationBuilder(args)`, register the scheduler and the job's dependencies, then call `await builder.Build().RunAsync()`. A job with an explicit write context needs no web server or application model.
+
 ## Add one job to an existing Web host
 
 For a local demo with the workbench, reference only `Monica.JobScheduler.UI` directly. A Web executable without Razor files needs `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in its project. For scheduling alone use `Monica.JobScheduler` and omit the authorization and UI calls.
@@ -100,6 +102,26 @@ Key execution defaults and traps:
 - At capacity, triggered work waits durably, while recurring occurrences record `Skipped` to prevent unbounded backlogs.
 - Jobs default to **no automatic application UnitOfWork**. Default Shared Local API calls own fresh scopes per call; see [Shared and Independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) when an atomic outer boundary is needed.
 - New framework-created instance IDs use UUIDv7 (`D` format); reuse an accepted instance ID on retries rather than generating a new one.
+
+### Commit application writes in one attempt
+
+Register `OrdersDbContext` with `AddRepositoryDbContext`. If the scoped `OrderHolds` service stages writes, declare the [transaction](../../monica-infra-persistence/references/transactions.md) on `ExecuteAsync`.
+
+```csharp
+using Monica.Core.Execution;
+using Monica.JobScheduler.Abstractions;
+using Monica.JobScheduler.Annotations;
+
+[JobConfig(JobName = "Expire order holds", CronSchedule = "0 * * * * *")]
+public sealed class ExpireOrderHolds(OrderHolds holds) : RecurringJob
+{
+    [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OrdersDbContext)])]
+    public override Task ExecuteAsync(CancellationToken cancellationToken)
+        => holds.ExpireDueAsync(cancellationToken);
+}
+```
+
+Normal return commits. An escaping exception rolls back. Keep writes idempotent because the scheduler records completion separately.
 
 ## Ownership, manifests, and execution modes
 
