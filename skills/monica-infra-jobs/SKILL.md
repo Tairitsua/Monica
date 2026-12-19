@@ -9,6 +9,7 @@ Choose JobScheduler for recurring or on-demand work with managed execution histo
 
 | Task | Read |
 | --- | --- |
+| Add one recurring job to an existing ASP.NET Core host | [Standalone job](references/scheduler.md#add-one-job-to-an-existing-web-host) |
 | Register recurring or typed triggered jobs, choose store and scope, or tune lease and worker options | [Scheduler](references/scheduler.md) |
 | Enqueue, trigger, or cancel work, inspect history or analytics, update policies, or retire definitions via API | [Scheduler operations](references/scheduler-operations.md) |
 | Expose the JobScheduler operator UI or interpret runtime, overview, and analytics panels | [Scheduler workbench](references/scheduler-workbench.md) |

@@ -4,6 +4,8 @@
 
 Give work a job when it needs its own scheduled or triggered execution, history or operator control. Choose `RecurringJob` for a schedule or `TriggeredJob<TArgs>` for a separate run with typed arguments. A retry requirement alone does not imply a job; first identify [who owns execution](../scenarios/composition-by-semantics.md#who-owns-execution).
 
+For one job in an existing ASP.NET Core executable, use `$monica-infra-jobs` → `references/scheduler.md#add-one-job-to-an-existing-web-host`. The role and metadata conventions below apply to application building blocks.
+
 ## Placement and naming
 
 Put `Worker{Purpose}` or `Job{Purpose}` in the owning role's `Jobs/` folder. `$ApplicationNamespace$` is the role namespace. Keep argument types small and serializable, with no scoped services or tracked entities. Resolve [metadata placeholders](../model/metadata-and-requirements.md) on the concrete jobs.

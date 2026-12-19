@@ -13,6 +13,45 @@ builder.AddMonica(monica =>
 
 Both `UseInMemoryStore()` and `UseEfCoreStore(...)` return the scheduler registration, so chain `UseSchedulerScope(scopeKey)` after either selection. The required scope key defaults to `Deployment:Scope`. All automatic replicas sharing one logical scheduler must use the same scope key, while unrelated environments must use distinct keys.
 
+## Add one job to an existing Web host
+
+For a local demo with the workbench, reference only `Monica.JobScheduler.UI` directly. A Web executable without Razor files needs `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in its project. For scheduling alone use `Monica.JobScheduler` and omit the authorization and UI calls.
+
+Merge the registration into the existing `AddMonica` callback. Keep existing routes, call `app.UseMonica()` once after building and `app.MapMonica()` once before running. Restrict this example to a local Development host. The environment name alone does not restrict network access.
+
+```csharp
+using Monica.Core.Modularity.Extensions;
+using Monica.JobScheduler.Abstractions;
+using Monica.JobScheduler.Annotations;
+using Monica.Modules;
+
+builder.AddMonica(monica =>
+{
+    if (builder.Environment.IsDevelopment())
+    {
+        monica.AddJobScheduler().UseInMemoryStore().UseSchedulerScope("orders-dev");
+        monica.AddAuthorization(auth => auth.For(JobSchedulerPermissions.View).AllowAnonymous());
+        monica.AddJobSchedulerUI();
+    }
+});
+```
+
+Declare the job in the executable using the job namespaces above. Entry assembly discovery and `[JobConfig]` suffice. Leave the application model, role declarations and building block metadata out of this standalone setup.
+
+```csharp
+[JobConfig(JobName = "Heartbeat", CronSchedule = "*/30 * * * * *")]
+public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : RecurringJob
+{
+    public override Task ExecuteAsync(CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Heartbeat at {UtcTime:O}", DateTimeOffset.UtcNow);
+        return Task.CompletedTask;
+    }
+}
+```
+
+Check two successful runs at `/job-scheduler/executions` against the log. Keep operator actions protected. See the [workbench](scheduler-workbench.md) for authenticated access.
+
 ## Store selection and relational layout
 
 - **`UseInMemoryStore()`** loses state on restart and cannot coordinate multiple hosts.

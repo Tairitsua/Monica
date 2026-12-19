@@ -19,12 +19,9 @@ namespace Monica.JobScheduler.Annotations;
 ///     StartTime = "2025-01-01T00:00:00",
 ///     EndTime = "2025-12-31T23:59:59"
 /// )]
-/// public class DailyReportJob : RecurringTask
+/// public class DailyReportJob : RecurringJob
 /// {
-///     public override async Task ExecuteAsync(CancellationToken cancellationToken)
-///     {
-///         // Implementation
-///     }
+///     public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 /// }
 /// </code>
 /// </example>
