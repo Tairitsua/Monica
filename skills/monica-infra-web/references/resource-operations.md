@@ -24,10 +24,8 @@ internal sealed class ResourceStockItem(
     public async Task<Result<Page<StockItemRow>>> ListAsync(
         CrudPageRequestDto input, CancellationToken cancellationToken)
     {
-        var page = await pages.PageAsync(repository.Query, input,
-            (window, _) => MapperStockItem.ProjectRows(window).AsAsyncEnumerable(),
-            cancellationToken);
-        return Result.Success(page);
+        var rows = pages.From(repository.Query, input, MapperStockItem.ProjectRows);
+        return Result.Success(await rows.PageAsync(cancellationToken));
     }
 
     [CommandOperation]
@@ -43,27 +41,28 @@ internal sealed class ResourceStockItem(
 
 ## Shape reads
 
-For a fixed response, pass a filtered `IQueryable<TEntity>` to `PageAsync<TRow>` as above. It always reads full rows and ignores field selection. Preserve order and cardinality in the reader. A row implementing `IEntityDto<TKey>` supplies the cursor. Enrich the result after the reader closes.
-
-For HTTP clients that can choose columns, supply a query factory and a full-row reader. Use `[CollectionResponse(typeof(StockItemRow))]` to document the full row. Keep published domain APIs strongly typed.
+Pass a filtered `IQueryable<TEntity>` or a factory to `From`. Apply user and tenant restrictions in the source. A projection or asynchronous reader `(window, ct) => IAsyncEnumerable<TRow>` must preserve order and cardinality.
 
 ```csharp
-Task<IQueryable<StockItem>> CreateQuery(CancellationToken ct) => Task.FromResult<IQueryable<StockItem>>(repository.Query);
-IAsyncEnumerable<StockItemRow> ReadRows(IQueryable<StockItem> window, CancellationToken ct) =>
-    MapperStockItem.ProjectRows(window).AsAsyncEnumerable();
+var rows = pages.From(ct => CreateFilteredQueryAsync(input, ct), input, MapperStockItem.ProjectRows);
+Page<StockItemRow> page = await rows.PageAsync(ct);
+IAsyncEnumerable<StockItemRow> stream = rows.StreamAsync(ct);
 
-var page = await pages.PageAsync(CreateQuery, input, ReadRows, cancellationToken);
+var fields = rows.WithRequestedFields();
+Page<object> selected = await fields.PageAsync(ct);
+IAsyncEnumerable<object> selectedStream = fields.StreamAsync(ct);
 ```
 
-- Both the factory overload and `pages.StreamAsync(CreateQuery, input, ReadRows, cancellationToken)` validate `IFieldSelectionRequest` before opening the query. A selection bypasses the full-row reader. A selected page returns count and items only. An empty page with zero total also omits navigation metadata.
-- Streaming opens the query on enumeration, applies `MaxResultCount` and preserves repeated rows. Return the stream from an `IAsyncEnumerable<T>` operation in the request scope.
-- When full rows need different sources or enrichment, prepare a [field projection](model-query.md) once for the selected branch. Pass it to `SelectedPageAsync(filtered, input, projection, cancellationToken)`.
+- Fixed reads ignore field selection, including DTO-only export headers. An `IEntityDto<TKey>` supplies the cursor. Enrich results after the reader closes.
+- For HTTP operations exposing model fields, declare `[CollectionResponse(typeof(StockItemRow))]`. `WithRequestedFields()` validates fields before opening the factory. When `HasSelection` is true, the projection bypasses the DTO reader. Expose only permitted fields. Otherwise it reads full rows. Selected and zero-total pages omit navigation metadata.
+- Streams open on enumeration and apply ordering, cursor and `MaxResultCount` even when paging is disabled. They preserve repeats and skip count and offset. Finish enumeration within the repository scope before reusing its context.
+- For custom reads, use `rows.GetPageWindow()` or reuse a [prepared projection](model-query.md) across sources with `SelectedPageAsync(filtered, input, projection, ct)`.
 
-Use `CrudPageRequestDto` or include the request interfaces the operation supports. Configure limits under `AddModelQuery(options => ...)` with `options.Pagination`. The default page size is 10. The maximum is 100,000 for `CrudPageRequestDto` and 1,000 for `LimitedResultRequestDto`. The executor applies the omitted default. A numbered page starts at 1 and takes precedence over `SkipCount`. The row offset must fit in a nonnegative `Int32`.
+Use `CrudPageRequestDto` or implement `IHasRequestLimitedResult` and the applicable request interfaces. `From` captures pagination, sorting and features without changing the request. Keep inputs captured by the factory stable. Configure limits under `AddModelQuery(options => ...)` with `options.Pagination`. The default page size is 10. The maximum is 100,000 for `CrudPageRequestDto` and 1,000 for `LimitedResultRequestDto`. The executor applies the omitted default. A numbered page starts at 1 and takes precedence over `SkipCount`. The row offset must fit in a nonnegative `Int32`.
 
 `Sorting` accepts comma-separated ModelQuery field names or CLR property paths with optional `asc` or `desc` directions. Registered names take precedence. A bounded page uses the entity key to break explicit sort ties. A cursor replaces the offset and resumes after the visible anchor in the effective order. An absent composite anchor yields an empty continuation.
 
-Distinct selected pages sort and count unique tuples before applying the offset. Explicit sort fields must be selected, and the remaining selected members break ties. Distinct pages use offset paging. For sharded stores with provider-specific projected ordering, pass `sharded: true` to the factory overload, selected page or stream. A specialized query can apply the same entity ordering through `ResourceQueryOrdering<TEntity>`.
+`Features=Distinct` applies only to selected pages. They sort and count unique tuples before applying the offset. Full rows use the entity count. Explicit sort fields must be selected, and the remaining selected members break ties. Distinct pages use offset paging. For sharded stores with provider-specific projected ordering, pass `sharded: true` to `From` or `SelectedPageAsync`. A specialized query can apply the same entity ordering through `ResourceQueryOrdering<TEntity>`.
 
 ## Stage writes and downloads
 

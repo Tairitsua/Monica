@@ -17,16 +17,22 @@ public sealed class ResourceQueryOrdering<TEntity>(IModelQuerySnapshot<TEntity> 
     /// <param name="input">The applicable sorting and paging request interfaces.</param>
     /// <param name="defaultOrder">An optional leading order for requests without explicit sorting.</param>
     /// <param name="skipDefaultKeyOrder">Skips default order terms for sharded field projections without a cursor.</param>
-    public IQueryable<TEntity> Apply(IQueryable<TEntity> query, object input,
+    public IQueryable<TEntity> Apply(IQueryable<TEntity> query, IHasRequestLimitedResult input,
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder = null, bool skipDefaultKeyOrder = false)
     {
-        var cursor = (input as IHasRequestKeysetPage)?.Cursor;
+        return Apply(query, (input as IHasRequestSorting)?.Sorting, (input as IHasRequestKeysetPage)?.Cursor,
+            input is IHasRequestPage { DisablePage: true }, defaultOrder, skipDefaultKeyOrder);
+    }
+
+    internal IQueryable<TEntity> Apply(IQueryable<TEntity> query, string? sorting, string? cursor, bool disabled,
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? defaultOrder, bool skipDefaultKeyOrder)
+    {
         var hasCursor = !string.IsNullOrWhiteSpace(cursor);
-        if (input is IHasRequestSorting { Sorting: { } sorting })
+        if (sorting is not null)
         {
             var clauses = QueryableSorting.Resolve(sorting, snapshot).ToArray();
             query = QueryableSorting.ApplySorting(query, clauses);
-            if (input is IHasRequestLimitedResult and not IHasRequestPage { DisablePage: true }
+            if (!disabled
                 && !clauses.Any(clause => clause.Path.Equals(nameof(IEntity<Guid>.Id), StringComparison.OrdinalIgnoreCase))
                 && query.HasBeenOrdered(out var ordered))
                 query = _key.ThenByKey(ordered);
@@ -34,11 +40,10 @@ public sealed class ResourceQueryOrdering<TEntity>(IModelQuerySnapshot<TEntity> 
         else
         {
             if (defaultOrder is not null) query = defaultOrder(query);
-            if (input is IHasRequestLimitedResult && (!skipDefaultKeyOrder || hasCursor))
+            if (!skipDefaultKeyOrder || hasCursor)
                 query = _key.ApplyDefaultSorting(query);
         }
 
         return hasCursor ? _key.FilterByKeyset(query, cursor!) : query;
     }
-
 }

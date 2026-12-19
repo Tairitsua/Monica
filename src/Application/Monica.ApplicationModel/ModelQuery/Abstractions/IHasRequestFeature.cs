@@ -4,7 +4,7 @@ public interface IHasRequestFeature
 {
     /// <summary>
     /// Additional request features.
-    /// Currently supports <c>Distinct</c>, which removes duplicates after <c>Select</c> is applied.
+    /// Use <c>Distinct</c> to deduplicate projected tuples on selected pages. Typed reads and streams ignore it.
     /// </summary>
     public string? Features { get; set; }
 
@@ -29,15 +29,8 @@ public class FeatureSetting
     /// Parsed feature flags.
     /// </summary>
     public ERequestFeature? FeatureFlags { get; set; }
-    /// <summary>
-    /// Determines whether the selected features invalidate the initial count query and require counting the final result instead.
-    /// </summary>
-    /// <returns><see langword="true"/> when the final result set must be counted; otherwise, <see langword="false"/>.</returns>
-    public bool ShouldJumpCount()
-    {
-        return FeatureFlags?.HasFlag(ERequestFeature.Distinct) is true;
-    }
 }
+
 [Flags]
 public enum ERequestFeature
 {

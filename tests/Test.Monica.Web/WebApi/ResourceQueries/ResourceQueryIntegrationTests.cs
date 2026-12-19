@@ -59,11 +59,10 @@ public sealed class ResourceQueryIntegrationTests
         Assert.Empty(request.Validate(new ValidationContext(request, host.Services, null)));
         Assert.Equal(ModelQueryPaginationDefaults.DefaultResultCount, request.MaxResultCount);
         var pagination = host.Services.GetRequiredService<IOptions<ModelQueryPaginationOptions>>().Value;
-        request.ApplyDefaults(pagination);
-        Assert.Equal(17, request.MaxResultCount);
+        Assert.Equal(17, request.GetMaxResultCount(pagination));
+        Assert.Equal(ModelQueryPaginationDefaults.DefaultResultCount, request.MaxResultCount);
         request.MaxResultCount = 3;
-        request.ApplyDefaults(pagination);
-        Assert.Equal(3, request.MaxResultCount);
+        Assert.Equal(3, request.GetMaxResultCount(pagination));
     }
 
     private sealed class CompositionFactory(bool enableQueries) : MonicaTestApplicationFactory<ResourceQueryIntegrationTests>
@@ -106,15 +105,80 @@ public sealed class ResourceQueryIntegrationTests
             => throw new InvalidOperationException("A field projection must bypass the row reader.");
 
         var input = new CrudPageRequestDto { IncludeFields = ["missing"] };
-        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.PageAsync(Open, input, UnexpectedReader, token));
-        Assert.Throws<ModelQueryNormalizationException>(() => pages.StreamAsync(Open, input, UnexpectedReader, token));
+        var invalid = pages.From(Open, input, UnexpectedReader);
+        Assert.Throws<ModelQueryNormalizationException>(() => invalid.WithRequestedFields());
         input.IncludeFields = ["code"];
-        var stream = pages.StreamAsync(Open, input, UnexpectedReader, token);
+        var stream = pages.From(Open, input, UnexpectedReader).WithRequestedFields().StreamAsync(token);
         Assert.Equal(0, opened);
         input.IncludeFields = ["missing"];
         var row = Assert.Single(await stream.ToListAsync(token));
         Assert.Equal("A", row.GetType().GetProperty(nameof(ResourceQueryRow.Number))!.GetValue(row));
         Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    public async Task PreparedSelection_ShouldRejectDistinctCursorBeforeOpeningTheSource()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await new ResourceQueryFactory().CreateAsync(cancellationToken: ct);
+        await using var scope = host.CreateScope(ct);
+        var pages = scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>();
+        var input = new CrudPageRequestDto { IncludeFields = ["code"], Cursor = "1", Features = "Distinct" };
+        var rows = pages.From(_ => throw new InvalidOperationException("Unexpected source access."), input,
+            query => query.Select(row => new ResourceQueryDto { Id = row.Id }));
+        var selected = rows.WithRequestedFields();
+        Assert.True(selected.HasSelection);
+        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => selected.PageAsync(ct));
+        Assert.Null(input.SkipCount);
+    }
+
+    [Fact]
+    public async Task TypedRows_ShouldIgnoreRequestedFieldsAndCountAllMatchesEvenWithDistinct()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await new ResourceQueryFactory().CreateAsync(cancellationToken: ct);
+        await host.SeedAsync<ResourceQueryContext, int>(async (db, token) =>
+        {
+            db.Rows.AddRange(new ResourceQueryRow { Id = 1, Number = "A" }, new ResourceQueryRow { Id = 2, Number = "A" },
+                new ResourceQueryRow { Id = 3, Number = "B" });
+            return await db.SaveChangesAsync(token);
+        }, ct);
+        await using var scope = host.CreateScope(ct);
+        var pages = scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>();
+        var repository = scope.Resolve<ResourceQueryRepository>();
+        var input = new CrudPageRequestDto { IncludeFields = ["code"], Features = "Distinct", MaxResultCount = 1, Sorting = "Id" };
+        static IQueryable<ResourceQueryDto> Project(IQueryable<ResourceQueryRow> rows)
+            => rows.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number });
+
+        var rows = pages.From(_ => Task.FromResult(repository.Query), input, Project);
+        var stream = rows.StreamAsync(ct);
+        var first = await rows.PageAsync(ct);
+        Assert.Equal(3, first.TotalCount);
+        Assert.True(first.HasNext);
+        Assert.Equal(1, Assert.Single(first.Items).Id);
+        Assert.Null(input.Page);
+        Assert.Null(input.SkipCount);
+
+        input.Sorting = "code";
+        input.Page = 4;
+        input.MaxResultCount = 2;
+        Assert.Equal(1, Assert.Single(await stream.ToListAsync(ct)).Id);
+        Assert.Equal(1, (await rows.PageAsync(ct)).PageSize);
+        input.MaxResultCount = 1;
+        var empty = await pages.From(repository.Query, input, Project).PageAsync(ct);
+        Assert.Empty(empty.Items);
+        Assert.Equal(3, empty.TotalCount);
+        Assert.Null(input.SkipCount);
+
+        input.Page = 1;
+        var selected = await pages.From(repository.Query, input, Project).WithRequestedFields().PageAsync(ct);
+        Assert.Equal(2, selected.TotalCount);
+        Assert.Null(selected.CurrentPage);
+        Assert.IsNotType<ResourceQueryDto>(Assert.Single(selected.Items));
+        input.IncludeFields = null;
+        var full = await pages.From(repository.Query, input, Project).WithRequestedFields().PageAsync(ct);
+        Assert.Equal(3, full.TotalCount);
+        Assert.IsType<ResourceQueryDto>(Assert.Single(full.Items));
     }
 
     [Fact]
@@ -133,14 +197,15 @@ public sealed class ResourceQueryIntegrationTests
         var input = new CrudPageRequestDto { Page = 2, MaxResultCount = 1, Sorting = "id" };
         static IAsyncEnumerable<ResourceQueryDto> Read(IQueryable<ResourceQueryRow> window, CancellationToken _)
             => window.Select(row => new ResourceQueryDto { Id = row.Id }).AsAsyncEnumerable();
-        var page = await pages.PageAsync(_ => Task.FromResult(repository.Query), input, Read, token);
+        var page = await pages.From(_ => Task.FromResult(repository.Query), input, Read).WithRequestedFields().PageAsync(token);
         Assert.Equal(2, page.TotalCount);
         Assert.Equal(2, page.CurrentPage);
         Assert.Equal(1, page.PageSize);
         Assert.Equal("2", page.Cursor);
         Assert.Equal(2, Assert.IsType<ResourceQueryDto>(Assert.Single(page.Items)).Num);
 
-        var empty = await pages.PageAsync(_ => Task.FromResult(repository.Query.Where(row => false)), input, Read, token);
+        var empty = await pages.From(_ => Task.FromResult(repository.Query.Where(row => false)), input, Read)
+            .WithRequestedFields().PageAsync(token);
         Assert.Empty(empty.Items);
         Assert.Equal(0, empty.TotalCount);
         Assert.Null(empty.CurrentPage);
@@ -421,8 +486,8 @@ public sealed class ResourceQueryIntegrationTests
         var repository = scope.Resolve<ResourceQueryRepository>();
         var pages = scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>();
         var input = new CrudPageRequestDto { Sorting = sorting };
-        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.PageAsync(
-            repository.Query, input, (window, _) => window.AsAsyncEnumerable(), ct));
+        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.From(
+            repository.Query, input, window => window).PageAsync(ct));
         input.Features = "Distinct";
         await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => pages.SelectedPageAsync(
             repository.Query, input, scope.Resolve<IModelQuery<ResourceQueryRow>>().CreateProjection(FieldSelection.Include("Id")), ct));
@@ -706,8 +771,8 @@ public sealed class ResourceQueryIntegrationTests
         await using var scope = host.CreateScope(ct);
         var input = new CrudPageRequestDto { IncludeFields = ["code"], MaxResultCount = 1, Page = 2 };
         var repository = scope.Resolve<ResourceQueryRepository>();
-        var page = await scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>().PageAsync(
-            repository.Query, input, (window, _) => window.Select(row => new CatalogExportRow(row.Number)).AsAsyncEnumerable(), ct);
+        var page = await scope.Resolve<IResourceQueryExecutor<ResourceQueryRow>>().From(
+            repository.Query, input, window => window.Select(row => new CatalogExportRow(row.Number))).PageAsync(ct);
 
         Assert.Equal("A", Assert.Single(page.Items).Number);
         Assert.Equal("code", Assert.Single(input.IncludeFields));

@@ -83,7 +83,7 @@ public sealed class ResourceResourceQueryFixture(
             return Result.Success(await pages.SelectedPageAsync(Filter(input), input, projection, ct));
         }
 
-        var page = await pages.PageAsync(Filter(input), input, ReadRows, ct);
+        var page = await pages.From(Filter(input), input, ProjectRows).PageAsync(ct);
         if (page.TotalCount == 0) return Result.Success(new Page<object>(0, []));
         var enriched = await EnrichPageAsync(input, page.Items, ct);
         return enriched.IsFailure() ? Result.FromFailure<Page<object>>(enriched)
@@ -94,7 +94,7 @@ public sealed class ResourceResourceQueryFixture(
     [PublicHttp(ApiHttpMethod.Post, "model-query-crud/model-query-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
-        => pages.StreamAsync(_ => Task.FromResult(Filter(input)), input, ReadRows, ct);
+        => pages.From(_ => Task.FromResult(Filter(input)), input, ProjectRows).WithRequestedFields().StreamAsync(ct);
 
     private IQueryable<ResourceQueryRow> Filter(CrudPageRequestDto input)
     {
@@ -111,8 +111,8 @@ public sealed class ResourceResourceQueryFixture(
         return query;
     }
 
-    private static IAsyncEnumerable<ResourceQueryDto> ReadRows(IQueryable<ResourceQueryRow> window, CancellationToken ct)
-        => window.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number }).AsAsyncEnumerable();
+    private static IQueryable<ResourceQueryDto> ProjectRows(IQueryable<ResourceQueryRow> window)
+        => window.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number });
 
     private static Task<Result<IReadOnlyList<ResourceQueryDto>>> EnrichPageAsync(CrudPageRequestDto input,
         IReadOnlyList<ResourceQueryDto> rows, CancellationToken ct)
@@ -142,8 +142,8 @@ public sealed class ResourceUuidCursorFixture(UuidCursorRepository repository, I
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "uuid-cursor/records")]
     public async Task<Result<Page<UuidCursorDto>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
-        => Result.Success(await pages.PageAsync(repository.Query, input,
-            (window, _) => window.Select(row => new UuidCursorDto { Id = row.Id }).AsAsyncEnumerable(), ct));
+        => Result.Success(await pages.From(repository.Query, input,
+            window => window.Select(row => new UuidCursorDto { Id = row.Id })).PageAsync(ct));
 }
 
 public sealed record CatalogCreateInput(string Number, string Region, string Carrier, bool RollBack = false);
@@ -223,20 +223,23 @@ public sealed class ResourceCatalogFixture(ResourceQueryRepository repository,
     [PublicHttp(ApiHttpMethod.Post, "api/catalog-fixture/list-stream")]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public IAsyncEnumerable<object> ListStreamAsync(CrudPageRequestDto input, CancellationToken ct)
-        => pages.StreamAsync(_ => Task.FromResult(repository.Query), input, ReadRows, ct);
+        => Rows(input).WithRequestedFields().StreamAsync(ct);
 
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "api/catalog-fixture/alternate")]
     [CollectionResponse(typeof(CatalogExportRow))]
     public async Task<Result<Page<object>>> GetAlternateAsync(CrudPageRequestDto input, CancellationToken ct)
-        => Result.Success(await pages.PageAsync(_ => Task.FromResult(repository.Query), input,
-            (window, _) => ProjectExport(window).AsAsyncEnumerable(), ct));
+        => Result.Success(await pages.From(_ => Task.FromResult(repository.Query), input, ProjectExport)
+            .WithRequestedFields().PageAsync(ct));
 
     private async Task<Result<Page<object>>> ReadListAsync(CrudPageRequestDto input, CancellationToken ct)
-        => Result.Success(await pages.PageAsync(_ => Task.FromResult(repository.Query), input, ReadRows, ct));
+        => Result.Success(await Rows(input).WithRequestedFields().PageAsync(ct));
 
-    private static IAsyncEnumerable<ResourceQueryDto> ReadRows(IQueryable<ResourceQueryRow> window, CancellationToken ct)
-        => window.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number }).AsAsyncEnumerable();
+    private ResourceQuery<ResourceQueryRow, ResourceQueryDto> Rows(CrudPageRequestDto input)
+        => pages.From(_ => Task.FromResult(repository.Query), input, ProjectRows);
+
+    private static IQueryable<ResourceQueryDto> ProjectRows(IQueryable<ResourceQueryRow> window)
+        => window.Select(row => new ResourceQueryDto { Id = row.Id, Number = row.Number });
 
     private static IQueryable<CatalogExportRow> ProjectExport(IQueryable<ResourceQueryRow> query)
         => query.Select(row => new CatalogExportRow(row.Number));

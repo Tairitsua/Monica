@@ -49,10 +49,7 @@ public class LimitedResultRequestDto : IHasRequestLimitedResult, IValidatableObj
         return pagination.MaximumResultCount;
     }
 
-    /// <summary>Applies the host's default page size only when the caller has not supplied a limit.</summary>
-    /// <remarks>Call before deriving the query window. Repeated calls preserve the first limit.</remarks>
-    public void ApplyDefaults(ModelQueryPaginationOptions pagination)
-    {
-        _maxResultCount ??= pagination.DefaultResultCount;
-    }
+    /// <summary>Returns the explicit limit or the host default without changing the request.</summary>
+    public int GetMaxResultCount(ModelQueryPaginationOptions pagination)
+        => _maxResultCount ?? pagination.DefaultResultCount;
 }
