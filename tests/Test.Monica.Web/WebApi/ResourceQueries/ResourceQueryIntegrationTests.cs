@@ -13,7 +13,6 @@ using Microsoft.OpenApi;
 using Monica.WebApi.Swagger.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.ModelQuery.Abstractions;
 using Monica.ApplicationModel.ModelQuery.Annotations;
 using Monica.ModelQuery.Exceptions;
@@ -848,7 +847,6 @@ public sealed class ResourceQueryIntegrationTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddDependencyInjection();
             builder.AddResultEnvelope(options => options.FieldNames.Data = payloadName);
             builder.ConfigureApplication(options => options.AppId = "resource-test");
             builder.AddApplicationModel(options =>

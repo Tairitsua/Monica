@@ -189,7 +189,6 @@ public sealed class ApplicationModelTests
                 options.Applications = placements ?? Placements();
             });
             builder.AddTestRouting();
-            builder.AddDependencyInjection();
         }
     }
 }

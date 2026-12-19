@@ -12,8 +12,6 @@ using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
 using Monica.Configuration.Serialization;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Xunit;
@@ -284,7 +282,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
             monica.AddConfiguration(inputPlan);
         });
-        builder.Services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
         builder.Services.Replace(ServiceDescriptor.Singleton<IAuditPropertySetter, NoOpAuditPropertySetter>());
         return builder.Services.BuildServiceProvider();
     }

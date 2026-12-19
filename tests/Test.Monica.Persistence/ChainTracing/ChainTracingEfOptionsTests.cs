@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Extensions;
 using Monica.Repository.ChainTracing.Extensions;
@@ -147,6 +146,6 @@ public sealed class ChainTracingEfOptionsTests
     }
 
     public sealed class OptionsContext(DbContextOptions<OptionsContext> options) : DbContext(options);
-    public sealed class RepositoryContext(DbContextOptions<RepositoryContext> options, ICachedServiceProvider services)
+    public sealed class RepositoryContext(DbContextOptions<RepositoryContext> options, IServiceProvider services)
         : RepositoryDbContext<RepositoryContext>(options, services);
 }

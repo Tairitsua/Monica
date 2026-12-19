@@ -7,8 +7,6 @@ using Monica.Configuration.EfCore.DbContext;
 using Monica.Configuration.EfCore.Stores;
 using Monica.Configuration.EfCore.Stores.Support;
 using Monica.Configuration.Models;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.Repository;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Core.Modularity;

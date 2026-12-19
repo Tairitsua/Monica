@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.EfCore.DbContext;
-using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
 
 namespace Test.Monica.Configuration.EfCore;
@@ -24,7 +23,7 @@ public sealed class ConfigurationStoreTestContextFactory : IDesignTimeDbContextF
         var serviceProvider = services.BuildServiceProvider();
         var options = new DbContextOptionsBuilder<ConfigurationDbContext>();
         ConfigureOptions(options, "Data Source=:memory:");
-        return new ConfigurationDbContext(options.Options, new CachedServiceProvider(serviceProvider));
+        return new ConfigurationDbContext(options.Options, serviceProvider);
     }
 
     internal static void ConfigureOptions(DbContextOptionsBuilder options, string connectionString)

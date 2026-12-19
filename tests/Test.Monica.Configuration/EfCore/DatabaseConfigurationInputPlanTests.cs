@@ -10,8 +10,6 @@ using Monica.Configuration.Abstractions;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Bootstrap;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Testing.Hosting;
@@ -44,7 +42,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             startup = monica.GetStartupOptions<DeploymentInputPlanOptions>();
             monica.AddConfiguration(inputPlan);
         });
-        builder.Services.AddScoped<ICachedServiceProvider, CachedServiceProvider>();
         builder.Services.Replace(ServiceDescriptor.Singleton<IAuditPropertySetter, NoOpAuditPropertySetter>());
         using var runtimeHost = builder.Build();
         builder.Configuration["DeploymentInputPlan:Endpoint"] = "https://candidate.test";

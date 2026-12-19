@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.DependencyInjection.Models;
-using Monica.Core.DependencyInjection.Models.Internal;
 using Monica.Core.Diagnostics;
 
 namespace Monica.Core.DependencyInjection.Services;
@@ -13,11 +12,11 @@ internal sealed class DependencyInjectionDiagnosticsService(IServiceCollection s
     private static DependencyInjectionDiagnosticsSnapshot Capture(IServiceCollection services)
     {
         var descriptors = new DependencyInjectionDescriptorInfo[services.Count];
-        var identities = new Dictionary<ServiceIdentifier, int>();
+        var identities = new Dictionary<(Type Type, object? Key), int>();
         for (var index = 0; index < services.Count; index++)
         {
             var descriptor = services[index];
-            var identity = new ServiceIdentifier(descriptor.ServiceKey, descriptor.ServiceType);
+            var identity = (descriptor.ServiceType, descriptor.ServiceKey);
             identities.TryAdd(identity, index);
             descriptors[index] = Describe(descriptor, index, identities[identity]);
         }

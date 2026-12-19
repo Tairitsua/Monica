@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 
 namespace Monica.Kafka.EfCore.Providers.EfCore;
@@ -10,7 +9,7 @@ namespace Monica.Kafka.EfCore.Providers.EfCore;
 /// </summary>
 public sealed class KafkaConsoleDbContext(
     DbContextOptions<KafkaConsoleDbContext> options,
-    ICachedServiceProvider serviceProvider)
+    IServiceProvider serviceProvider)
     : RepositoryDbContext<KafkaConsoleDbContext>(options, serviceProvider)
 {
     /// <summary>

@@ -370,7 +370,6 @@ public sealed class RoleStartupPreflightTests
             if (earlyScopedRead) builder.GetStartupOptions<WorkerStartupOptions>();
             if (configure is not null) builder.AddHostedService();
             builder.AddTestRouting();
-            builder.AddDependencyInjection();
         }
     }
 }

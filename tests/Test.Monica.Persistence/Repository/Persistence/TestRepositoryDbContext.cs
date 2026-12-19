@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Entity.Abstractions.Auditing;
 using Monica.Repository.Persistence.Services;
@@ -45,7 +44,7 @@ public sealed class RequiredChildRow : Entity<Guid>
 /// </summary>
 public sealed class TestRepositoryDbContext(
     DbContextOptions<TestRepositoryDbContext> options,
-    ICachedServiceProvider serviceProvider)
+    IServiceProvider serviceProvider)
     : RepositoryDbContext<TestRepositoryDbContext>(options, serviceProvider)
 {
     public DbSet<SoftDeleteAuditRow> SoftDeleteRows => Set<SoftDeleteAuditRow>();

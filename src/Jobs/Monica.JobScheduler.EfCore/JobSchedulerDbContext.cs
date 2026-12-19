@@ -4,7 +4,6 @@ using Monica.Modules;
 using Monica.Locker.EfCore;
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
@@ -17,7 +16,7 @@ namespace Monica.JobScheduler.EfCore;
 /// </summary>
 public sealed class JobSchedulerDbContext(
     DbContextOptions<JobSchedulerDbContext> options,
-    ICachedServiceProvider serviceProvider)
+    IServiceProvider serviceProvider)
     : RepositoryDbContext<JobSchedulerDbContext>(options, serviceProvider)
 {
     internal DbSet<JobDefinitionEntity> Definitions => Set<JobDefinitionEntity>();
@@ -29,12 +28,12 @@ public sealed class JobSchedulerDbContext(
 
     /// <inheritdoc />
     protected override object ModelCacheKey => (base.ModelCacheKey,
-        CachedServiceProvider.GetService<IOptions<ModuleJobSchedulerEfCoreOption>>()?.Value.LeaseTable.ExcludeFromMigrations == true);
+        Services.GetService<IOptions<ModuleJobSchedulerEfCoreOption>>()?.Value.LeaseTable.ExcludeFromMigrations == true);
 
     protected override void OnModelCreatingExtend(ModelBuilder modelBuilder)
     {
         base.OnModelCreatingExtend(modelBuilder);
-        modelBuilder.ConfigureMonicaLeases(CachedServiceProvider.GetService<IOptions<ModuleJobSchedulerEfCoreOption>>()?.Value.LeaseTable);
+        modelBuilder.ConfigureMonicaLeases(Services.GetService<IOptions<ModuleJobSchedulerEfCoreOption>>()?.Value.LeaseTable);
         ConfigureDefinitions(modelBuilder);
         ConfigureExecution(modelBuilder);
         RemoveInheritedStringDefaults(modelBuilder);

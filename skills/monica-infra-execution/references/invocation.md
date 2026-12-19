@@ -1,6 +1,6 @@
 # Call a domain API
 
-Inject the scoped domain interface for every typed call, including calls within one role. `AddApplicationInvocation()` requires the application model, execution and API client modules. Configure the HTTP client provider if a call can require remote delivery. A receiver selects [application endpoints](../../monica-infra-web/references/endpoints-and-execution.md) separately.
+Inject the scoped domain interface for every typed call, including calls within one role. `AddApplicationInvocation()` requires the application model, execution and API client modules. Configure the HTTP client provider if a call can require remote delivery. Application and client registration use native DI lifetimes. Enable [descriptor inspection](../../monica-infra-hosting/references/dependency-injection.md#diagnostics-and-workbench) separately when needed. A receiver selects [application endpoints](../../monica-infra-web/references/endpoints-and-execution.md) separately.
 
 ## Contract and generation ownership
 

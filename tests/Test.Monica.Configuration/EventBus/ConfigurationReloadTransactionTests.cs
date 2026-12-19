@@ -12,7 +12,6 @@ using Monica.Configuration.EventBus.Services;
 using Monica.Configuration.Models;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
@@ -173,10 +172,10 @@ public sealed class ConfigurationReloadTransactionTests
         }
     }
 
-    public sealed class FirstWriteContext(DbContextOptions<FirstWriteContext> options, ICachedServiceProvider services)
+    public sealed class FirstWriteContext(DbContextOptions<FirstWriteContext> options, IServiceProvider services)
         : RepositoryDbContext<FirstWriteContext>(options, services);
 
-    public sealed class SecondWriteContext(DbContextOptions<SecondWriteContext> options, ICachedServiceProvider services)
+    public sealed class SecondWriteContext(DbContextOptions<SecondWriteContext> options, IServiceProvider services)
         : RepositoryDbContext<SecondWriteContext>(options, services);
 
     public sealed class LoopbackConfigurationBus(

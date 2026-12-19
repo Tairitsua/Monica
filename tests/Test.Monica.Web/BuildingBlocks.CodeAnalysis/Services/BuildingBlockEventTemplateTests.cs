@@ -5,7 +5,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
 using Monica.EventBus.Events;
@@ -123,8 +122,7 @@ public sealed class BuildingBlockEventTemplateTests
         {
             typeof(BusinessTypeShape).Assembly.Location,
             typeof(IDomainEvent).Assembly.Location,
-            typeof(BuildingBlockMetadataAttribute).Assembly.Location,
-            typeof(ICachedServiceProvider).Assembly.Location
+            typeof(BuildingBlockMetadataAttribute).Assembly.Location
         };
         var references = trustedAssemblies.Concat(projectAssemblies)
             .Distinct(StringComparer.OrdinalIgnoreCase)

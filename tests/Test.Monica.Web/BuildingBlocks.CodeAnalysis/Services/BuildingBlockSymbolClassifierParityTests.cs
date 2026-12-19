@@ -15,7 +15,6 @@ using Monica.Core.HostedService.Abstractions;
 using Monica.Core.Modularity.Annotations;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
@@ -197,7 +196,6 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             typeof(MoHostedService).Assembly.Location,
             typeof(ExcludeFromBusinessTypeDiscoveryAttribute).Assembly.Location,
             typeof(IObservableInstanceRegistry).Assembly.Location,
-            typeof(ICachedServiceProvider).Assembly.Location,
             typeof(IDomainEvent).Assembly.Location,
             typeof(ISeeder).Assembly.Location,
             typeof(RecurringJob).Assembly.Location,
@@ -267,7 +265,6 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using Monica.Core.HostedService.Abstractions;
         using Monica.Core.Modularity.Annotations;
         using Monica.Core.ObservableInstance.Abstractions;
-        using Monica.Core.DependencyInjection.Abstractions;
         using Monica.EventBus.Abstractions.Handlers;
         using Monica.EventBus.Events;
         using Monica.JobScheduler.Seeder.Abstractions;
@@ -390,7 +387,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         public sealed class SampleEntity : Entity<int> { }
         public sealed class SampleDbContext(
             DbContextOptions<SampleDbContext> options,
-            ICachedServiceProvider services)
+            IServiceProvider services)
             : RepositoryDbContext<SampleDbContext>(options, services) { }
         public interface ISampleStore : IRepository<SampleEntity> { }
         public sealed class RepositorySampleEntity(SampleDbContext context)

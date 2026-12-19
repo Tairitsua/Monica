@@ -22,7 +22,6 @@ using Monica.Modules;
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.AddMonica(monica =>
 {
-    monica.AddDependencyInjection();
     monica.AddJobScheduler()
         .UseEfCoreStore((_, db) => db.UseNpgsql(connectionString))
         .UseSchedulerScope("orders-prod");

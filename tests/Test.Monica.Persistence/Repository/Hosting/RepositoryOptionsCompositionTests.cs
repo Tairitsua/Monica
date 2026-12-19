@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
+using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -47,6 +47,24 @@ public sealed class RepositoryOptionsCompositionTests
         Assert.False(scoped.Session.Disposed);
     }
 
+    [Fact]
+    public async Task Resolve_WhenContextsHaveSeparateScopes_ShouldShareOnlyTheirOwnScopedCollaborators()
+    {
+        await using var app = await new Factory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
+        var scoped = scope.Resolve<OptionsContext>();
+        var factory = scope.Resolve<IDbContextFactory<OptionsContext>>();
+        await using var owned = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+
+        Assert.Same(scope.Resolve<IAuditPropertySetter>(), scoped.Audit);
+        Assert.NotSame(scoped.Audit, owned.Audit);
+        Assert.Same(owned.Audit, owned.Audit);
+        Assert.NotSame(scoped.CreateProbe(), scoped.CreateProbe());
+        Assert.NotSame(owned.CreateProbe(), owned.CreateProbe());
+    }
+
+    private sealed class Probe;
+
     private sealed class Factory : MonicaTestApplicationFactory<ModuleRepository>
     {
         protected override void ConfigureMonica(IMonicaBuilder monica)
@@ -57,15 +75,18 @@ public sealed class RepositoryOptionsCompositionTests
         {
             base.ConfigureServices(services);
             services.AddScoped<Session>();
+            services.AddTransient<Probe>();
             services.ConfigureDbContext<OptionsContext>(options =>
                 options.EnableDetailedErrors().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         }
     }
 
-    public sealed class OptionsContext(DbContextOptions<OptionsContext> options, ICachedServiceProvider services, Session session)
+    public sealed class OptionsContext(DbContextOptions<OptionsContext> options, IServiceProvider services, Session session)
         : RepositoryDbContext<OptionsContext>(options, services)
     {
         public Session Session { get; } = session;
+        public IAuditPropertySetter Audit => AuditPropertySetter;
+        public object CreateProbe() => Services.GetRequiredService<Probe>();
     }
 
     public sealed class Session : IDisposable

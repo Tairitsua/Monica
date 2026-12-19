@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Application.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.DependencyInjection.Facades;
 using Monica.Core.DependencyInjection.Models;
 using Monica.Core.Diagnostics;
@@ -53,7 +52,7 @@ public sealed class DependencyInjectionModuleTests
     }
 
     [Fact]
-    public void Resolve_WhenOnlyCacheIsEnabled_ShouldCachePerScopeAndLeaveBusinessRegistrationToModules()
+    public void Inspect_WhenEnabledAlone_ShouldLeaveLifetimesAndBusinessRegistrationToTheirOwners()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddTransient<FirstStore>();
@@ -64,12 +63,8 @@ public sealed class DependencyInjectionModuleTests
         });
         using var host = builder.Build();
         using var first = host.Services.CreateScope();
-        using var second = host.Services.CreateScope();
-        var cache = first.ServiceProvider.GetRequiredService<ICachedServiceProvider>();
-        var store = cache.GetRequiredService<FirstStore>();
-        Assert.Same(first.ServiceProvider, cache.UnderlyingProvider);
-        Assert.Same(store, cache.GetRequiredService<FirstStore>());
-        Assert.NotSame(store, second.ServiceProvider.GetRequiredService<ICachedServiceProvider>().GetRequiredService<FirstStore>());
+        var services = first.ServiceProvider;
+        Assert.NotSame(services.GetRequiredService<FirstStore>(), services.GetRequiredService<FirstStore>());
         Assert.Null(first.ServiceProvider.GetService<PriceService>());
     }
 
@@ -85,6 +80,7 @@ public sealed class DependencyInjectionModuleTests
         using var host = builder.Build();
         using var scope = host.Services.CreateScope();
         var provider = scope.ServiceProvider;
+        Assert.Null(provider.GetService<DependencyInjectionDiagnosticsFacade>());
         Assert.IsType<PriceService>(provider.GetRequiredService<IPricing>());
         Assert.NotSame(provider.GetRequiredService<IPricing>(), provider.GetRequiredService<IPricing>());
         Assert.NotSame(provider.GetRequiredService<PriceService>(), provider.GetRequiredService<PriceService>());

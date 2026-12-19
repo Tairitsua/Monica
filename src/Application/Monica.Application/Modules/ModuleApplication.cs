@@ -34,7 +34,6 @@ public class ModuleApplication : MonicaModule<ModuleApplicationOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleExecutionPipeline>();
-        module.Require<ModuleDependencyInjection>();
         module.Require<ModuleAuthorization>();
         module.Require<ModuleExceptionHandling, ModuleExceptionHandlingOption>(
             options => options.AddExceptionMapper<ValidationExceptionMapper>());

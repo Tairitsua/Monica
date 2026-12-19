@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Outbox.Models;
@@ -161,15 +160,15 @@ public sealed class DeclaredOutboxTests
         }
     }
 
-    public sealed class Writer(DbContextOptions<Writer> options, ICachedServiceProvider services)
+    public sealed class Writer(DbContextOptions<Writer> options, IServiceProvider services)
         : RepositoryDbContext<Writer>(options, services)
     {
         public DbSet<GeneratedKeyRow> Rows => Set<GeneratedKeyRow>();
     }
 
-    public sealed class OtherWriter(DbContextOptions<OtherWriter> options, ICachedServiceProvider services)
+    public sealed class OtherWriter(DbContextOptions<OtherWriter> options, IServiceProvider services)
         : RepositoryDbContext<OtherWriter>(options, services);
 
-    public sealed class Store(DbContextOptions<Store> options, ICachedServiceProvider services)
+    public sealed class Store(DbContextOptions<Store> options, IServiceProvider services)
         : RepositoryDbContext<Store>(options, services);
 }

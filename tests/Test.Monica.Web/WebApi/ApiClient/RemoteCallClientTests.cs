@@ -16,7 +16,6 @@ using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.Execution.Abstractions;
 using Monica.Core.Execution;
 using Monica.ChainTracing.Abstractions;

@@ -11,7 +11,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
@@ -40,38 +39,47 @@ namespace Monica.Repository.Persistence.Services;
 /// <see cref="SaveChangesAsync(bool, CancellationToken)"/>. Storage policies apply on every save path;
 /// durable notification capture requires a managed UnitOfWork transaction. External delivery runs after commit.
 /// </summary>
-public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContext> options, ICachedServiceProvider serviceProvider)
+/// <param name="options">The configured options for this context.</param>
+/// <param name="serviceProvider">The application scope that owns this context's collaborators.</param>
+public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContext> options, IServiceProvider serviceProvider)
     : DbContext(options), IRepositoryModelFeatures, IRepositoryContextLifetime, IOutboxStoreContext, IInboxStoreContext
     where TDbContext : DbContext
 {
     private IServiceScope? _factoryScope;
 
-    public ICachedServiceProvider CachedServiceProvider { get; } = serviceProvider;
+    private readonly UnitOfWorkManager? _unitOfWork = serviceProvider.GetService<UnitOfWorkManager>();
 
-    protected IAuditPropertySetter AuditPropertySetter => CachedServiceProvider.GetRequiredService<IAuditPropertySetter>();
+    /// <summary>Resolves optional persistence infrastructure from the context's owning scope.</summary>
+    /// <remarks>Use constructor injection for repository dependencies. Never dispose this provider.</remarks>
+    protected IServiceProvider Services { get; } = serviceProvider;
 
-    protected ILogger<RepositoryDbContext<TDbContext>> Logger => CachedServiceProvider.GetService<ILogger<RepositoryDbContext<TDbContext>>>() ?? NullLogger<RepositoryDbContext<TDbContext>>.Instance;
+    private UnitOfWorkManager RequiredUnitOfWork => _unitOfWork
+        ?? throw new InvalidOperationException("This operation requires a registered UnitOfWork manager.");
 
-    protected ModuleRepositoryOption Options => CachedServiceProvider.GetRequiredService<IOptions<ModuleRepositoryOption>>().Value;
+    protected IAuditPropertySetter AuditPropertySetter => Services.GetRequiredService<IAuditPropertySetter>();
+
+    protected ILogger<RepositoryDbContext<TDbContext>> Logger => Services.GetService<ILogger<RepositoryDbContext<TDbContext>>>() ?? NullLogger<RepositoryDbContext<TDbContext>>.Instance;
+
+    protected ModuleRepositoryOption Options => Services.GetRequiredService<IOptions<ModuleRepositoryOption>>().Value;
 
     private Exception? _saveFailure;
     private bool _saving;
     Type IRepositoryContextLifetime.RegistrationType => typeof(TDbContext);
-    IServiceProvider IRepositoryContextLifetime.Services => CachedServiceProvider.UnderlyingProvider;
+    IServiceProvider IRepositoryContextLifetime.Services => Services;
     private readonly List<OutboxMessage> _pendingMessages = [];
-    private RepositoryOutboxOptions? OutboxOptions => CachedServiceProvider.GetService<OutboxRegistration<TDbContext>>()?.Options;
-    private RepositoryEntityEventOptions? EntityEventOptions => CachedServiceProvider.GetService<RepositoryEntityEventOptionsRegistration<TDbContext>>()?.Options;
+    private RepositoryOutboxOptions? OutboxOptions => Services.GetService<OutboxRegistration<TDbContext>>()?.Options;
+    private RepositoryEntityEventOptions? EntityEventOptions => Services.GetService<RepositoryEntityEventOptionsRegistration<TDbContext>>()?.Options;
     bool IRepositoryModelFeatures.HasOutbox => OutboxOptions is not null;
-    bool IRepositoryModelFeatures.HasInbox => CachedServiceProvider.GetService<InboxRegistration<TDbContext>>() is not null;
+    bool IRepositoryModelFeatures.HasInbox => Services.GetService<InboxRegistration<TDbContext>>() is not null;
     bool IRepositoryModelFeatures.ExcludeOutboxFromMigrations => OutboxOptions?.ExcludeFromMigrations == true;
-    bool IRepositoryModelFeatures.ExcludeInboxFromMigrations => CachedServiceProvider.GetService<InboxRegistration<TDbContext>>()?.Options.ExcludeFromMigrations == true;
+    bool IRepositoryModelFeatures.ExcludeInboxFromMigrations => Services.GetService<InboxRegistration<TDbContext>>()?.Options.ExcludeFromMigrations == true;
     bool IRepositoryModelFeatures.ExcludeLeasesFromMigrations => OutboxOptions?.LeaseTable.ExcludeFromMigrations == true;
-    bool IRepositoryModelFeatures.HasSnapshots => CachedServiceProvider.GetService<SnapshotTableRegistration<TDbContext>>() is not null;
-    bool IRepositoryModelFeatures.ExcludeSnapshotsFromMigrations => CachedServiceProvider.GetService<SnapshotTableRegistration<TDbContext>>()?.ExcludeFromMigrations == true;
+    bool IRepositoryModelFeatures.HasSnapshots => Services.GetService<SnapshotTableRegistration<TDbContext>>() is not null;
+    bool IRepositoryModelFeatures.ExcludeSnapshotsFromMigrations => Services.GetService<SnapshotTableRegistration<TDbContext>>()?.ExcludeFromMigrations == true;
     bool IOutboxStoreContext.HasOutbox => OutboxOptions is not null;
     bool IOutboxStoreContext.HasPendingOutboxMessages => _pendingMessages.Count != 0;
     bool IOutboxStoreContext.IsSaving => _saving;
-    bool IInboxStoreContext.HasInbox => CachedServiceProvider.GetService<InboxRegistration<TDbContext>>() is not null;
+    bool IInboxStoreContext.HasInbox => Services.GetService<InboxRegistration<TDbContext>>() is not null;
     object IRepositoryModelFeatures.ModelCacheKey => ModelCacheKey;
 
     /// <summary>
@@ -142,7 +150,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         ConfigureRepositoryModel(optionsBuilder);
         optionsBuilder.AddInterceptors(RepositoryOperationInterceptor.Instance);
         var enableSensitiveDataLogging = Options.EnableSensitiveDataLogging
-            ?? CachedServiceProvider.GetService<IHostEnvironment>()?.IsDevelopment()
+            ?? Services.GetService<IHostEnvironment>()?.IsDevelopment()
             ?? false;
 
         if (enableSensitiveDataLogging)
@@ -243,7 +251,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         builder.ApplyEntitySeparateConfigurations(Options, Logger);
 
         OnModelCreatingExtend(builder);
-        if (CachedServiceProvider.GetService<SnapshotTableRegistration<TDbContext>>() is { } snapshotTable)
+        if (Services.GetService<SnapshotTableRegistration<TDbContext>>() is { } snapshotTable)
         {
             var versions = builder.Entity<RepositorySnapshotVersion>();
             versions.ToMonicaInfrastructureTable("MonicaSnapshotVersions", table =>
@@ -284,7 +292,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             outbox.Property(x => x.LeaseUntilUtc).HasConversion<UtcTimestampValueConverter>();
             outbox.Property(x => x.NextAttemptAtUtc).HasConversion<UtcTimestampValueConverter>();
         }
-        var inboxRegistration = CachedServiceProvider.GetService<InboxRegistration<TDbContext>>();
+        var inboxRegistration = Services.GetService<InboxRegistration<TDbContext>>();
         if (inboxRegistration is not null)
         {
             var inbox = builder.Entity<InboxReceipt>();
@@ -330,9 +338,9 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     {
         if (_saveFailure is not null) throw new InvalidOperationException("This context's save failed. Retry in a fresh operation scope.", _saveFailure);
         if (OutboxOptions is null) throw new InvalidOperationException("The selected transaction owner must enable AddOutbox.");
-        var captured = OutboxMessage.Capture(message, CachedServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System);
+        var captured = OutboxMessage.Capture(message, Services.GetService<TimeProvider>() ?? TimeProvider.System);
         if (OutboxOptions.SharedStoreKey is not null)
-            captured.DeliveryTarget = CachedServiceProvider.GetRequiredService<OutboxDeliveryCapabilities>().Capture(message);
+            captured.DeliveryTarget = Services.GetRequiredService<OutboxDeliveryCapabilities>().Capture(message);
         _pendingMessages.Add(captured);
     }
 
@@ -357,9 +365,18 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     public void ValidateDatabaseAccess()
     {
         // Commands within a save still obey the operation lifetime and participant selection.
-        var managedTransaction = CachedServiceProvider.GetService<UnitOfWorkManager>()?.ValidateParticipantAccess(this) == true;
+        var managedTransaction = _unitOfWork?.ValidateParticipantAccess(this) == true;
         ValidateContextState(managedTransaction, allowSaving: true);
     }
+
+    /// <summary>Reports a failed provider operation to the active UnitOfWork in this context's scope.</summary>
+    /// <param name="source">The name of the provider operation that failed.</param>
+    /// <param name="exception">The original failure.</param>
+    /// <remarks>Without an active UnitOfWork this returns to the caller, which must rethrow the original exception.</remarks>
+    /// <exception cref="TransactionRollbackOnlyException">The active operation must roll back.</exception>
+    public void AbortCurrentUnitOfWork(string source, Exception exception)
+        => _unitOfWork?.Current?.Abort(ExecutionTransactionFailure.FromException(source, exception)
+            with { DbContextType = GetType().FullName });
 
     /// <summary>Executes a controlled set-based/native write and declares its complete snapshot dependency effects before I/O.</summary>
     /// <remarks>Call from a named repository method inside an active writable managed UnitOfWork. Declarations are conservative even if no row changes.
@@ -381,7 +398,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     private void ValidateNativeWriteAccess(bool allowDuringFlushing)
     {
-        CachedServiceProvider.GetRequiredService<UnitOfWorkManager>()
+        RequiredUnitOfWork
             .EnsureWritableTransaction("execute a native write", this, allowDuringFlushing);
         ValidateContextState(managedTransaction: true, allowSaving: true);
     }
@@ -397,8 +414,8 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     private void CaptureSnapshotChanges(IEnumerable<Type> entityTypes)
     {
-        if (CachedServiceProvider.GetService<SnapshotRegistration<TDbContext>>() is { } registration)
-            CachedServiceProvider.GetRequiredService<SnapshotTransaction>().Capture(this, registration, entityTypes);
+        if (Services.GetService<SnapshotRegistration<TDbContext>>() is { } registration)
+            Services.GetRequiredService<SnapshotTransaction>().Capture(this, registration, entityTypes);
     }
 
     /// <summary>Checks staged and already-flushed changes affecting a registered dataset in this operation.</summary>
@@ -406,17 +423,16 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     public bool HasUncommittedSnapshotChanges(string datasetKey)
     {
         ValidateDatabaseAccess();
-        var registration = CachedServiceProvider.GetService<SnapshotRegistration<TDbContext>>()
+        var registration = Services.GetService<SnapshotRegistration<TDbContext>>()
             ?? throw new InvalidOperationException("This context has no registered snapshot datasets.");
         var dataset = registration.Datasets.SingleOrDefault(x => x.Key == datasetKey)
             ?? throw new ArgumentException("Unknown snapshot dataset.", nameof(datasetKey));
-        return CachedServiceProvider.GetRequiredService<SnapshotTransaction>().HasChanges(this, registration.SourceId, dataset);
+        return Services.GetRequiredService<SnapshotTransaction>().HasChanges(this, registration.SourceId, dataset);
     }
 
     private async Task<int> SaveCoreAsync(bool useAsync, bool acceptAll, CancellationToken token)
     {
-        var unitOfWork = CachedServiceProvider.GetService<UnitOfWorkManager>();
-        var managedTransaction = unitOfWork?.ValidateManagedSave(this) == true;
+        var managedTransaction = _unitOfWork?.ValidateManagedSave(this) == true;
         ValidateContextState(managedTransaction);
         if (!acceptAll) throw new NotSupportedException("RepositoryDbContext requires acceptAllChangesOnSuccess=true. Retry failures in a fresh scope.");
         _saving = true;
@@ -430,13 +446,14 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             // Sharding coordinators delegate their EF save to physical RepositoryDbContexts. Policies
             // belong to those actual saves, never to both the aggregate tracker and its physical trackers.
             IReadOnlyList<PersistenceChange> changes = this is IRepositoryContextAdapter { CoordinatesSave: true }
-                ? [] : PersistencePolicies.Apply(this, AuditPropertySetter, CachedServiceProvider.GetServices<IPersistencePolicy>());
+                ? [] : PersistencePolicies.Apply(this, AuditPropertySetter, Services.GetServices<IPersistencePolicy>());
             CaptureSnapshotChanges(changes.Select(change => change.Entry.Metadata.ClrType));
             ChangeTracker.AutoDetectChangesEnabled = false;
-            var outbox = CachedServiceProvider.GetService<OutboxRegistration<TDbContext>>();
-            var switches = CachedServiceProvider.GetServices<IEntityEventPublishSwitch>().ToArray();
+            var outbox = Services.GetService<OutboxRegistration<TDbContext>>();
+            IEntityEventPublishSwitch[] switches = [];
             if (EntityEventOptions is { } entityEvents)
             {
+                switches = Services.GetServices<IEntityEventPublishSwitch>().ToArray();
                 var projectedChanges = changes.Where(change =>
                     entityEvents.Projections.ContainsKey(change.Entry.Metadata.ClrType)
                     && switches.All(x => x.CanPublish(change.Entry.Entity))).ToArray();
@@ -444,13 +461,13 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                         entityEvents.AsyncEntityTypes.Contains(change.Entry.Metadata.ClrType)))
                     throw new NotSupportedException("An enabled asynchronous entity-event projection requires SaveChangesAsync.");
                 if (projectedChanges.Length != 0)
-                    CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
+                    RequiredUnitOfWork.RequireOutboxOwner(allowDuringFlushing: true);
             }
             if (outbox is not null && !Database.IsRelational())
                 throw new NotSupportedException("Transactional outbox requires a relational provider.");
 
             var affected = useAsync ? await base.SaveChangesAsync(true, token) : base.SaveChanges(true);
-            unitOfWork?.ThrowIfRollbackOnly("complete saving changes");
+            _unitOfWork?.ThrowIfRollbackOnly("complete saving changes");
             if (useAsync) await CaptureEntityEventsAsync(changes, switches, token);
             else CaptureEntityEvents(changes, switches);
             if (outbox is not null && _pendingMessages.Count != 0)
@@ -471,7 +488,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                 if (useAsync) await base.SaveChangesAsync(true, token);
                 else base.SaveChanges(true);
             }
-            unitOfWork?.ThrowIfRollbackOnly("complete saving changes");
+            _unitOfWork?.ThrowIfRollbackOnly("complete saving changes");
             _pendingMessages.Clear();
             return affected;
         }
@@ -495,8 +512,8 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         if (projections is null || changes.Count == 0) return;
         if (!changes.Any(change => projections.ContainsKey(change.Entry.Metadata.ClrType)
                 && switches.All(x => x.CanPublish(change.Entry.Entity)))) return;
-        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
-        var factory = CachedServiceProvider.GetRequiredService<IEventMessageFactory>();
+        var owner = RequiredUnitOfWork.RequireOutboxOwner(allowDuringFlushing: true);
+        var factory = Services.GetRequiredService<IEventMessageFactory>();
         foreach (var change in changes)
         {
             if (!projections.TryGetValue(change.Entry.Metadata.ClrType, out var callbacks)
@@ -504,8 +521,8 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             foreach (var project in callbacks)
             {
                 var payload = project.Async is { } asyncProject
-                    ? await asyncProject(CachedServiceProvider.UnderlyingProvider, change, token)
-                    : project.Sync!(CachedServiceProvider.UnderlyingProvider, change);
+                    ? await asyncProject(Services, change, token)
+                    : project.Sync!(Services, change);
                 if (payload is not null) StageProjectedEvent(payload, owner, factory);
             }
         }
@@ -518,15 +535,15 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         if (projections is null || changes.Count == 0) return;
         if (!changes.Any(change => projections.ContainsKey(change.Entry.Metadata.ClrType)
                 && switches.All(x => x.CanPublish(change.Entry.Entity)))) return;
-        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
-        var factory = CachedServiceProvider.GetRequiredService<IEventMessageFactory>();
+        var owner = RequiredUnitOfWork.RequireOutboxOwner(allowDuringFlushing: true);
+        var factory = Services.GetRequiredService<IEventMessageFactory>();
         foreach (var change in changes)
         {
             if (!projections.TryGetValue(change.Entry.Metadata.ClrType, out var callbacks)
                 || switches.Any(x => !x.CanPublish(change.Entry.Entity))) continue;
             foreach (var project in callbacks)
             {
-                var payload = project.Sync!(CachedServiceProvider.UnderlyingProvider, change);
+                var payload = project.Sync!(Services, change);
                 if (payload is not null) StageProjectedEvent(payload, owner, factory);
             }
         }

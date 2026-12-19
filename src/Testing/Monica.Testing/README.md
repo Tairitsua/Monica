@@ -76,7 +76,7 @@ See [the repository migration guide](https://monica.dpdns.org/docs/guides/reposi
 
 ## Raw Building Block Fast Path
 
-`Monica.Testing.BuildingBlocks.BuildingBlockFixture<TBuildingBlock>` is a raw collaboration harness. It builds a small Microsoft DI provider, activates the target with `ActivatorUtilities`, and assigns Monica's cached service provider when supported. The activated instance is available through `fixture.BuildingBlock`.
+`Monica.Testing.BuildingBlocks.BuildingBlockFixture<TBuildingBlock>` is a raw collaboration harness. It uses `ActivatorUtilities` to construct the target from a native Microsoft DI scope. The activated instance is available through `fixture.BuildingBlock`.
 
 Use it only when every collaborator is explicit and the test does not depend on module composition, type discovery, module-owned registration, dynamic proxies, interceptors, options binding, hosted lifecycle, or host isolation.
 

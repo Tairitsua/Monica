@@ -93,7 +93,6 @@ public sealed class SelectiveApplicationModelTests
             if (competingClient)
                 builder.AddApplication().ConfigureServices(context =>
                     context.Services.AddScoped<IOrderingQueryApi>(_ => throw new InvalidOperationException("Should not activate.")));
-            builder.AddDependencyInjection();
         }
     }
 }

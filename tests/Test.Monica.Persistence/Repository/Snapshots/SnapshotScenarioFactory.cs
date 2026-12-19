@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Monica.Repository.Snapshots.Abstractions;
@@ -55,9 +54,10 @@ internal sealed class SnapshotScenarioFactory(ProjectionProbe? probe = null, Sna
     }
 }
 
-public sealed class SnapshotTestDbContext(DbContextOptions<SnapshotTestDbContext> options, ICachedServiceProvider services)
+public sealed class SnapshotTestDbContext(DbContextOptions<SnapshotTestDbContext> options, IServiceProvider services, ProjectionProbe probe)
     : RepositoryDbContext<SnapshotTestDbContext>(options, services)
 {
+    internal ProjectionProbe Probe => probe;
     public DbSet<MaterialRow> Rows => Set<MaterialRow>();
     public DbSet<MaterialPoint> Points => Set<MaterialPoint>();
 }
@@ -97,7 +97,7 @@ public sealed class CatalogDefinition : RepositorySnapshotDefinition<SnapshotTes
     public override async Task<Catalog> LoadAsync(SnapshotTestDbContext context, CancellationToken cancellationToken)
     {
         var rows = await context.Rows.AsNoTracking().OrderBy(x => x.Id).Select(x => x.Name).ToListAsync(cancellationToken);
-        await context.CachedServiceProvider.GetRequiredService<ProjectionProbe>().LoadedAsync(cancellationToken);
+        await context.Probe.LoadedAsync(cancellationToken);
         return new(rows.ToImmutableArray());
     }
 }
@@ -112,7 +112,7 @@ public sealed class MapDefinition : RepositorySnapshotDefinition<SnapshotTestDbC
     }
 }
 
-internal sealed class ProjectionProbe
+public sealed class ProjectionProbe
 {
     private int _count;
     public int Count => Volatile.Read(ref _count);
