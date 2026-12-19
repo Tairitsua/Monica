@@ -137,7 +137,7 @@ git push origin v1.0.0-rc.12
 
 Before tagging, align `Directory.Build.props` with `python eng/sync-template-version.py --version <version>` and run `python eng/sync-template-version.py --check --version <version>`. Check the two top-level READMEs, the changelog and the matching documentation checkout against that version.
 
-The release workflow builds, tests, packs, uploads package artifacts, publishes to NuGet when configured, generates release notes from commit prefixes with `git-cliff` and creates a GitHub pre-release for `*-rc.*` tags. It validates the canonical Agent Skills and publishes the versioned catalog, verified index, manifest, skill archive, platform-specific Framework bundles, `monica-knowledge.json` and `SHA256SUMS`. The standalone Guide client has its own release process.
+The release workflow builds, tests, packs, uploads package artifacts, publishes to NuGet when configured, generates release notes from commit prefixes with `git-cliff` and creates a GitHub pre-release for `*-rc.*` tags. It validates the canonical Agent Skills and publishes the versioned catalog, verified index, manifest, skill archive, platform-specific Framework bundles, `monica-knowledge.json` and `SHA256SUMS`. The launcher, Guide engine and Guide Web have separate release processes.
 
 The checked-in index cannot contain the commit of the tag that contains it. After the release assets are published, roll the verified index forward in a follow-up commit before advertising the tag or preparing the next release:
 

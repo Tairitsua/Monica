@@ -1,41 +1,22 @@
 ---
 name: monica-guide
-description: Locate and use Monica Guide for workspace setup, skill installation, diagnostics, updates, source lookup and routing to Monica development skills.
+description: Set up a Monica project, review skill and instruction changes, diagnose the launcher and local releases, or locate verified Framework source.
 ---
 
 # Monica Guide
 
-Use the standalone `Monica.Guide` executable for installation and workspace state. Read [toolbox intents](references/toolbox.md) when the user has not chosen a workspace or development path.
-
-## Locate the engine
-
-1. Read `executablePath` from `installation.json` under `MONICA_GUIDE_DATA_ROOT` or the platform default. Windows uses `%LOCALAPPDATA%\Monica.Guide`, Linux uses `~/.local/share/Monica.Guide` and macOS uses `~/Library/Application Support/Monica.Guide`. In the examples `$monica-guide` denotes this executable.
-2. In an authorized standalone Guide checkout, use `dotnet run --project Monica.Guide.App --framework net10.0 -- <command> …`.
-3. If needed, obtain the [complete client](https://monica.dpdns.org/downloads) with its bundled Framework skills. Initial setup works offline.
+Use the `monica` launcher. `$monica-guide` names this skill. Start with [Monica Guide](https://monica.dpdns.org/guide) for a profile preview, or run `monica guide` to open the local editor. If the launcher is missing, use the [official download](https://monica.dpdns.org/downloads) or the distribution designated by the project. The launcher fetches signed releases on demand. A new product version does not require a new launcher.
 
 ## Choose the task
 
-| Intent | First action |
-| --- | --- |
-| Explore the installation | `$monica-guide overview --json` and `$monica-guide workspaces --json` |
-| Diagnose installation or projection drift | [`status` or `doctor`](references/cli.md#read-only-commands), optionally with `--workspace <path>` |
-| Initialize a repository | Confirm its [profile and capabilities](references/profiles.md) before previewing `init --workspace <path> --profile <profile>` |
-| Install, refresh or remove skills | Review the [mutating commands](references/cli.md#mutating-commands) and [discovery and offline rules](references/safety.md) |
-| Update a release | Check [versions and skill revisions](references/versioning.md) and verify checksums before activation |
-| Inspect framework source | `$monica-guide source resolve --repository monica --json`. Report dirty or moved checkout warnings. The location grants lookup only. |
-| Work on the Guide engine | [Framework and engine ownership](references/framework-development.md) |
-
-Install skills into the confirmed workspace by default. Global installation needs an explicit request. The optional `GlobalGuideSkill` preference keeps the Guide skill global across workspace updates. Each product has one active release. Use the [canonical bootstrap prompts](assets/bootstrap-prompts.json).
-
-For workspace and installation changes, review the preview and apply only the unchanged approved digest. For an initialized workspace, use the following sequence.
-
-```bash
-$monica-guide configure --workspace <path> --json
-$monica-guide configure --workspace <path> --apply --plan-digest <digest>
-```
+1. Use `monica guide workspaces --json` to list the channel, available releases and registered workspaces. For an explicit path, use `monica guide inspect --workspace <path> --json`. Opening Guide or exploring a profile does not configure a project.
+2. For normal work in an existing project, follow the checked-out instructions and skills. Git supplies the exact versions in `.monica/guide.json`. A cold cache alone is no reason to run setup.
+3. For setup, confirm the project, [profile and capabilities](references/profiles.md), products, versions and skill targets. Preview `monica guide setup --input <request.json> --json`. Review the affected paths and rules, then apply the same request with the approved plan digest. See [Preview and apply](references/cli.md#preview-and-apply) for an example. Keep project skills local unless the user explicitly requests a global installation.
+4. Verify with `monica guide doctor --workspace <path> --json`. Review the diff and commit the pins, managed instructions and project skills together where the repository tracks them. [Release selection](references/versioning.md) explains upgrades and offline use.
 
 ## Development routes
 
-- Applications use `$monica-application` and the project spec, then the relevant template. Use `$monica-infra-execution` for calls and `$monica-infra-coordination` for shared resources.
-- Framework and extension work starts with `$monica-framework`. Use `$monica-docs-authoring` for guidance and `$monica-troubleshooting` for runtime failures.
-- Before preparing an upstream issue, check `issue status` and follow `$monica-contribution`. Honor the reporting mode. Remote actions require current-session approval.
+- Before guessing a source path, cloning, or using a moving branch, run `monica guide source resolve --repository monica --json`. Report missing bindings, changed commits and dirty checkouts. A lookup grants no write access.
+- Before preparing an upstream issue, check `monica guide issue status --json` and follow [safety and discovery](references/safety.md) and `$monica-contribution`.
+- For application work, load `$monica-application`, the repository-designated project specification and the matching building block template. Use `$monica-infra-execution` for operations and results, and `$monica-infra-coordination` for shared state. Route runtime failures to `$monica-troubleshooting`, extension and framework work to `$monica-framework`, and documentation to `$monica-docs-authoring`.
+- See [toolbox intents](references/toolbox.md) for narrower tasks and [development boundaries](references/framework-development.md) when changing Guide. Publish bootstrap prompts only from [the bilingual manifest](assets/bootstrap-prompts.json).

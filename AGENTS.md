@@ -59,4 +59,4 @@ Keep this file limited to stable repository-wide rules and task routing. Put imp
 
 ## Standalone Guide ownership
 
-The Guide engine and client live in the sibling private `../Monica.Guide` repository. This repository publishes Framework code and skills-only bundles with `scripts/build_framework_bundle.py`; it does not build or distribute a Guide executable. Guide implementation fixes belong in its repository.
+The launcher and Guide engine live in the sibling private `../Monica.Guide` repository. Monica.Docs owns Guide Web and the download pages. This repository publishes Framework code and skills-only bundles with `scripts/build_framework_bundle.py`; it does not build or distribute a Guide executable. Keep changes to the launcher, engine and frontend in their owning repositories.

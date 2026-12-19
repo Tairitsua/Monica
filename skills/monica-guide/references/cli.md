@@ -1,48 +1,66 @@
-# CLI and state contract
+# CLI and project state
 
-The engine is the `Monica.Guide` executable (`Monica.Guide.exe` on Windows, `Monica.Guide` on Linux and macOS), exposed as `$monica-guide` once located. See the skill front page for how to locate it (installed executable or `dotnet run --project Monica.Guide.App --framework net10.0` inside the standalone Guide checkout). Every command accepts `--json` for the stable machine envelope; this page describes the human-facing surface.
+Run `monica --help` and `monica guide --help` for the installed command surfaces. The Windows download requires .NET 10. Install the .NET 10 SDK or ASP.NET Core runtime to run Guide. `monica install` copies the launcher to the user's bin directory and on Windows registers PATH and the `monica://` handler. Then open a new terminal. On other platforms add the reported directory to PATH and use `monica guide`.
 
-Select a product with `--product <id-or-name>` and an optional catalog with `--catalog <catalog.json>`. The client carries its default module bundles; first-time setup does not require `--bundle`. Use `--bundle <directory>` only to explicitly select a different validated release. Product selectors are machine-facing CLI scope, not separate UI workspaces.
+## Read a workspace
 
 ```bash
-$monica-guide <command> [options]
+monica products
+monica guide workspaces --json
+monica guide inspect --workspace . --json
+monica guide doctor --workspace . --json
 ```
 
-## Read-only commands
+`products --refresh` checks the signed channel catalog. `inspect` reads an existing project's `setup` object or suggests a profile. A missing or incompatible pin requires investigation. `doctor` checks local availability, release integrity and workspace health. `monica ensure framework --workspace . --json` can fetch a declared Framework release without changing project files.
 
-| Command | Behavior |
+## Preview and apply
+
+For an existing project, start with the entire `setup` object from `inspect`. Preserve all selected products, targets, capabilities and disabled rules. Omitting a product requests its removal. Edit only the requested choices.
+
+For a new project substitute the absolute path and confirmed profile in this example. An omitted product version selects the channel offer for a new product and retains an existing pin. Supply an exact version without a leading `v` when installing from a specific Framework release.
+
+```json
+{
+  "workspace": "/absolute/path/to/project",
+  "modules": ["Tairitsua.Monica"],
+  "profile": "application",
+  "capabilities": [],
+  "claude": false,
+  "manageInstructions": true,
+  "disabledRules": { "Tairitsua.Monica": [] },
+  "versions": { "Tairitsua.Monica": "1.2.3" }
+}
+```
+
+Use a temporary request file outside the repository or pass JSON on standard input with `--input -`. Treat `1.2.3` as an example. Verify the intended release exists in the selected channel.
+
+```bash
+monica guide instructions --input request.json --json
+monica guide setup --input request.json --json
+monica guide setup --input request.json --apply --plan-digest <approved-digest> --json
+monica guide doctor --workspace . --json
+```
+
+`instructions` shows effective rules, skill names and managed text. The setup preview may fill the local cache. It leaves the project unchanged. Inspect `checks`, `plan.actions` and `plan.planDigest`. Apply recalculates the plan under the mutation lock. Verify `plan.applied`. A changed digest requires a fresh review. A deliberate downgrade may require `"allowDowngrade": true` in the reviewed request.
+
+`setup` can also accept `"instructions": {"issueMode": "ask"}` to change the shared policy. Keep that field absent unless a policy change was requested. `monica guide forget --workspace <path>` previews removal of managed workspace files and the local registration. Inspect its exact targets before applying.
+
+## Source and global preferences
+
+| Command after `monica guide` | Purpose |
 | --- | --- |
-| `overview` | Installed products, versions, detected agent hosts, and next actions. Never requires a workspace. |
-| `workspaces` | Every registered workspace with live health: profile, directory presence, installed-versus-profile skill counts, and instruction currency. |
-| `status` | Installed skill projections per environment and target, recorded release identity, and host detection. Every recorded tree digest is compared against the configured release catalog, so partially updated or locally modified projections surface as release-drift warnings. Add `--workspace <path>` for repository detection and managed-instruction health. |
-| `doctor` | Everything `status` checks (including the release-drift comparison) plus the live loopback runtime probes for products that serve one. Workspace and source-binding checks are appended like every other check. |
-| `source list` | Summary check for the Monica framework repository. |
-| `source resolve --repository monica` | Observe the stored binding: canonical identity, stored and observed commits, exact ref, provenance, absolute path, dirty/path health, and warnings. |
-| `issue status` | The machine-global issue-reporting mode (`prepare`, `ask`, `never`) with its meaning; read it before preparing any issue artifact. |
+| `source list` | Inspect shared bindings. |
+| `source resolve --repository monica` | Observe the canonical checkout, provenance, stored and observed commits, path and warnings. |
+| `source bind --repository monica --source-path <checkout>` | Preview a binding. Optionally require `--source-ref <tag-or-commit>`. |
+| `source unbind --repository monica` | Preview removal of the binding. |
+| `issue status` | Read the shared preparation policy. |
+| `configure --environment windows --target shared` | Preview a global Framework projection only when explicitly requested. |
+| `unconfigure --environment windows --target shared` | Preview removal from that global target. |
 
-## Mutating commands
+Add `--json` for machine output. Workspace, source binding and global skill changes use the same `--apply --plan-digest <digest>` approval pair. Project commands return 0 on success including warnings, 2 on usage or operational failure and 3 on blockers. Source and global reports may also return 1 for a warning. Read the diagnostics even on success.
 
-| Command | Behavior |
-| --- | --- |
-| `configure --workspace <path>` | **The default skill flow**: install the workspace profile's closure into the workspace's project directories (`skillTargets` in `.monica/guide.json`, default `.agents/skills`). `--profile` overrides the closure for this run without rewriting the configuration. Requires a prior `init`; native environments only. Also converges the managed `AGENTS.md` block with the current catalog template and machine state (bound source locators and the issue-reporting policy while their Framework per-workspace managed rules are enabled). |
-| `configure` (global) | Explicit machine-wide install into selected environments and targets (`--environment` × `--target shared\|claude`), optionally narrowed by `--profile <name>` or repeated `--skill <name>`. Without environments it refreshes every recorded installation from the selected or recorded product bundle — the release update path, which replays project installations too. Products with a serve port accept `--port`. |
-| `unconfigure` | Remove recorded skill projections: `--workspace <path>` for one workspace's installations, `--target`/`--environment` for global ones, or everything when unscoped. A full unconfigure removes the product's ledger entry, locator, and desktop integration. |
-| `init --workspace <path>` | Write `.monica/guide.json` (profile, capabilities, optional `skillTargets`) and the managed `AGENTS.md` instruction block, and register the workspace in the engine registry. Requires an explicit `--profile`. Application uses the unified domain/role architecture; add `--capability ui` for business UI. |
-| `forget --workspace <path>` | Remove exactly the guide-owned workspace artifacts: the managed block, the Guide-owned `@AGENTS.md` import, `.monica/guide.json`, the project skill installations recorded for that workspace, and its registry entry. |
-| `source bind --repository <repo>` | Add or replace one global binding from `--source-path <checkout> [--source-ref <tag\|commit>]`, verified against the local canonical Git checkout. |
-| `source unbind --repository <repo>` | Remove that repository's global binding. |
-| `issue set --mode <prepare\|ask\|never>` | Set the machine-global issue-reporting mode. An immediate preference save like the wizard's toggle: it is not governed state, takes no plan digest, and never authorizes a remote action. |
+## Portable and local data
 
-Workspace, installation and source-binding changes are previews until both `--apply` and `--plan-digest <sha256>` are present. Apply rebuilds the plan from current state under the engine mutation lock and rejects any drift through the digest gate. Exit codes: `0` ready, `1` warnings, `3` errors or blockers, `2` usage or operational failure.
+`.monica/guide.json` uses schema 3. Each `products[id]` holds the exact `version`, `profile`, `capabilities` and `disabledRules`. Shared fields include `skillTargets`, `manageInstructions` and `managedClaudeImport`. Keep machine paths, timestamps and cache state out of this file.
 
-## State model
-
-- **Unified guide ledger** — `<engine root>/state/guide.json` holds one entry per installed product: executable, bundle root, release manifest digest, and every skill installation with per-skill tree digests. Installation identity is the environment plus the normalized target root, so project directories and global catalogs coexist and refresh together. The engine root is `%LOCALAPPDATA%\Monica.Guide` on Windows, `~/.local/share/Monica.Guide` on Linux, `~/Library/Application Support/Monica.Guide` on macOS; `MONICA_GUIDE_DATA_ROOT` overrides it.
-- **Workspace registry** — `<engine root>/state/workspaces.json` registers every initialized workspace (path, product, profile, capabilities) so listing surfaces can find them all; the portable truth stays in each workspace's `.monica/guide.json`.
-- **Source binding** — `<engine root>/state/source-bindings.json` records the `Tairitsua/Monica` checkout (repository, ref, commit, source path, resolution kind, provenance). It stores no access, dirtiness, or permission state; observations happen at lookup time.
-- **Issue-reporting preference** — `<engine root>/state/issue-preferences.json` stores the machine-global mode (`prepare`, `ask`, `never`) shared by every product guide. The mode bounds issue preparation only; a persisted value never authorizes creating an issue, branch, or push.
-- **Managed context rules** — Framework catalog rules own `source-bindings` and `issue-policy` context. The same `disabledRules` entry in workspace `.monica/guide.json` controls each rule and its projected machine context. There are no separate machine-global enablement switches. Source bindings and the issue-reporting mode remain shared machine values; confirmed workspace synchronization projects their current values only where the owning rule is enabled.
-- **Workspace configuration** — `.monica/guide.json` in the repository is shareable and portable: schema version 2, a `products` map containing each product's profile/capabilities/rule switches, the shared `manageInstructions` preference and Claude-import ownership flag, and the optional `skillTargets` list of workspace-relative skill directories. It never contains absolute paths or timestamps.
-- **Release manifest and skill catalog** — the installed bundle root keeps `release-manifest.json` and `skills/catalog.json`; the catalog is the sole authority for which skill directories exist, their digests, profile memberships, managed instruction templates, source repositories, and retired aliases.
-
-Any guide output that includes source bindings or local paths can expose private absolute paths. Keep it local; do not commit or share it by default. Never expose the guide executable or any product's loopback surface beyond localhost.
+`MONICA_HOME` defaults to `~/.monica`. Channel-specific Guide state under `guide/<channel>` contains the local registry, ownership ledger, source bindings and issue preference. `MONICA_GUIDE_DATA_ROOT` overrides that state directory. The local registry helps the editor find projects. It never overrides a Git pin.
