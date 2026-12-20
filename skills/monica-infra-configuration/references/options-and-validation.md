@@ -37,6 +37,10 @@ public sealed class OptionsOrders : IValidatableObject
 
 `SectionPath` identifies the binding section. `DefinitionKey` identifies Facade operations and defaults to the CLR full name. Logical property paths follow configuration-key aliases; `ValidationResult.MemberNames` use CLR property names. Rules are synchronous, value-only operations.
 
+Section paths must be unique per host. Managed definitions own disjoint subtrees. Use nested properties under `Kafka` or sibling definitions `Kafka:Consumer` and `Kafka:Producer`. Registering `Kafka` alongside `kafka:Consumer` fails. `KafkaBackup` is independent. This parent-child rule excludes Startup definitions and [file mappings](bootstrap-and-stores.md).
+
+Partial reload replaces all values and shapes under the declared path, even for missing or empty documents.
+
 `[OptionSetting]` supplies editor labels, description, sensitivity, text semantics, editor hints, reload behavior, and collection semantics. Use `IsListItemKey` on a stable, public scalar property for individually addressable list items. The definition scanner and binder share one scalar rule covering CLR primitives, enums, `string`, `decimal`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Uri` and `Guid` after unwrapping nullable values. Scalar lists disallow duplicates by default; set `AllowDuplicateListItems` on the collection when repetitions are valid.
 
 ## Validate a specific instance

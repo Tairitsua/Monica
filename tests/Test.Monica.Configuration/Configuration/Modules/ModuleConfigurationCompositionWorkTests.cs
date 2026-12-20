@@ -182,19 +182,45 @@ public sealed class ModuleConfigurationCompositionWorkTests
         GetRegisteredDefinitionRegistry(builder.Services).GetAll().Should().BeEmpty();
     }
 
-    [Fact]
-    public void Composition_WhenDuplicateSectionsAreExplicitlyAllowed_ShouldPublishAndBindEveryDefinition()
+    [Theory]
+    [InlineData("Messaging", "messaging:Kafka:Consumer")]
+    [InlineData("Messaging:Kafka", "MESSAGING")]
+    public void Composition_WhenManagedSectionsOverlap_ShouldRejectBeforeBindingEitherDefinition(
+        string alphaPath, string betaPath)
     {
         var assembly = DynamicConfigurationAssembly.Create(
-            ConfigurationTypeDefinition.Create("BetaOptions", "Shared", "test.beta"),
-            ConfigurationTypeDefinition.Create("AlphaOptions", "Shared", "test.alpha"));
+            ConfigurationTypeDefinition.Create("AlphaOptions", alphaPath, "test.alpha"),
+            ConfigurationTypeDefinition.Create("BetaOptions", betaPath, "test.beta"));
+        var builder = Host.CreateApplicationBuilder();
+
+        Action compose = () => builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(options => options.ExcludeDefault().Add(assembly));
+            monica.AddConfiguration();
+        });
+
+        var message = compose.Should().Throw<ModuleRegistrationException>().Which.Message;
+        message.Should().Contain("test.alpha").And.Contain("test.beta").And.Contain(alphaPath).And.Contain(betaPath);
+        GetRegisteredDefinitionRegistry(builder.Services).GetAll().Should().BeEmpty();
+        foreach (var type in assembly.GetTypes())
+            builder.Services.Should().NotContain(d => d.ServiceType == typeof(IConfigureOptions<>).MakeGenericType(type));
+    }
+
+    [Theory]
+    [InlineData("Messaging:Kafka", "Messaging:Redis")]
+    [InlineData("Messaging:Kafka", "Messaging:KafkaBackup")]
+    public void Composition_WhenManagedSectionsAreIndependent_ShouldPublishAndBindEveryDefinition(
+        string alphaPath, string betaPath)
+    {
+        var assembly = DynamicConfigurationAssembly.Create(
+            ConfigurationTypeDefinition.Create("BetaOptions", betaPath, "test.beta"),
+            ConfigurationTypeDefinition.Create("AlphaOptions", alphaPath, "test.alpha"));
         var builder = Host.CreateApplicationBuilder();
 
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault().Add(assembly));
-            monica.AddConfiguration(options =>
-                options.DuplicateSectionPathBehavior = ConfigurationDuplicateSectionPathBehavior.Warning);
+            monica.AddConfiguration();
         });
 
         using var host = builder.Build();

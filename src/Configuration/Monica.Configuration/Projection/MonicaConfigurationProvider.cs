@@ -21,9 +21,7 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
 {
     private readonly Lock _projectionLock = new();
     private readonly ConfigurationChildKeyIndex _childKeys = new();
-    private readonly Dictionary<string, IReadOnlyCollection<string>> _projectedKeysByDefinitionKey = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, long?> _loadedVersionsByDefinitionKey = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, IReadOnlyCollection<string>> _projectedShapesByDefinitionKey = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, long?> _loadedVersionsByDefinitionKey = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, ConfigurationValueShape> _shapes = new Dictionary<string, ConfigurationValueShape>(StringComparer.OrdinalIgnoreCase);
     private long _reloadCount;
     private long _failedReloadCount;
@@ -65,44 +63,20 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
                 && ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, definition) is null).ToArray();
             var documents = await ReadProjectionValuesAsync(definitions, effectiveValueStore, cancellationToken);
 
-            var projectedKeysByDefinitionKey = new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase);
-            var loadedVersionsByDefinitionKey = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
-            var projectedShapesByDefinitionKey = new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase);
+            var loadedVersions = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
             foreach (var (definition, document) in definitions.Zip(documents))
             {
-                var definitionKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var projection = ConfigurationTargetReader.ProjectTarget(definition, document.Json, store: true);
-                foreach (var (key, value) in projection.Values)
-                {
-                    projected[key] = value;
-                    definitionKeys.Add(key);
-                }
-
-                foreach (var (key, shape) in projection.Shapes) shapes[key] = shape;
-                projectedShapesByDefinitionKey[definition.DefinitionKey] = projection.Shapes.Keys.ToArray();
-
-                projectedKeysByDefinitionKey[definition.DefinitionKey] = definitionKeys;
-                loadedVersionsByDefinitionKey[definition.DefinitionKey] = document.Version;
+                foreach (var (key, value) in projection.Values) projected.Add(key, value);
+                foreach (var (key, shape) in projection.Shapes) shapes.Add(key, shape);
+                loadedVersions.Add(definition.DefinitionKey, document.Version);
             }
 
             lock (_projectionLock)
             {
                 Data = projected;
                 _shapes = shapes;
-                _projectedShapesByDefinitionKey.Clear();
-                foreach (var (key, keys) in projectedShapesByDefinitionKey) _projectedShapesByDefinitionKey[key] = keys;
-                _projectedKeysByDefinitionKey.Clear();
-                foreach (var (definitionKey, keys) in projectedKeysByDefinitionKey)
-                {
-                    _projectedKeysByDefinitionKey[definitionKey] = keys;
-                }
-
-                _loadedVersionsByDefinitionKey.Clear();
-                foreach (var (definitionKey, version) in loadedVersionsByDefinitionKey)
-                {
-                    _loadedVersionsByDefinitionKey[definitionKey] = version;
-                }
-
+                _loadedVersionsByDefinitionKey = loadedVersions;
             }
 
             stateTracker.RecordSuccess(effectiveValueStore.Descriptor.StoreKey);
@@ -154,28 +128,9 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
             var projected = ConfigurationTargetReader.ProjectTarget(resolvedDefinition, document.Json, store: true);
             lock (_projectionLock)
             {
-                var nextData = new Dictionary<string, string?>(Data, StringComparer.OrdinalIgnoreCase);
-                var nextShapes = new Dictionary<string, ConfigurationValueShape>(_shapes, StringComparer.OrdinalIgnoreCase);
-                if (_projectedShapesByDefinitionKey.TryGetValue(resolvedDefinition.DefinitionKey, out var oldShapes))
-                    foreach (var key in oldShapes) nextShapes.Remove(key);
-                if (_projectedKeysByDefinitionKey.TryGetValue(resolvedDefinition.DefinitionKey, out var oldKeys))
-                {
-                    foreach (var key in oldKeys)
-                    {
-                        nextData.Remove(key);
-                    }
-                }
-
-                foreach (var (key, value) in projected.Values)
-                {
-                    nextData[key] = value;
-                }
-
-                Data = nextData;
-                foreach (var (key, shape) in projected.Shapes) nextShapes[key] = shape;
-                _shapes = nextShapes;
-                _projectedShapesByDefinitionKey[resolvedDefinition.DefinitionKey] = projected.Shapes.Keys.ToArray();
-                _projectedKeysByDefinitionKey[resolvedDefinition.DefinitionKey] = projected.Values.Keys.ToArray();
+                var section = resolvedDefinition.SectionPath;
+                Data = ReplaceSection(Data, section, projected.Values);
+                _shapes = ReplaceSection(_shapes, section, projected.Shapes);
                 _loadedVersionsByDefinitionKey[resolvedDefinition.DefinitionKey] = document.Version;
             }
 
@@ -212,19 +167,23 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
             var next = ConfigurationValueProjectionFactory.Set(new Dictionary<string, string?>(Data, StringComparer.OrdinalIgnoreCase), _shapes, key, value);
             _shapes = next.Shapes;
             Data = new Dictionary<string, string?>(next.Values, StringComparer.OrdinalIgnoreCase);
-            foreach (var definitionKey in _projectedShapesByDefinitionKey.Keys.ToArray())
-            {
-                var section = _projectedShapesByDefinitionKey[definitionKey].MinBy(path => path.Length);
-                if (section is null || !(string.Equals(key, section, StringComparison.OrdinalIgnoreCase)
-                    || key.StartsWith($"{section}:", StringComparison.OrdinalIgnoreCase))) continue;
-                _projectedKeysByDefinitionKey[definitionKey] = next.Values.Keys.Where(path =>
-                    string.Equals(path, section, StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith($"{section}:", StringComparison.OrdinalIgnoreCase)).ToArray();
-                _projectedShapesByDefinitionKey[definitionKey] = next.Shapes.Keys.Where(path =>
-                    string.Equals(path, section, StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith($"{section}:", StringComparison.OrdinalIgnoreCase)).ToArray();
-            }
         }
+    }
+
+    // The declared section owns even values introduced by Set after an empty or missing document.
+    private static Dictionary<string, T> ReplaceSection<T>(
+        IEnumerable<KeyValuePair<string, T>> current, string section, IReadOnlyDictionary<string, T> replacement)
+    {
+        current.TryGetNonEnumeratedCount(out var count);
+        var next = new Dictionary<string, T>(count, StringComparer.OrdinalIgnoreCase);
+        var prefix = section + ":";
+        foreach (var (key, value) in current)
+        {
+            if (!key.Equals(section, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                next.Add(key, value);
+        }
+        foreach (var (key, value) in replacement) next.Add(key, value);
+        return next;
     }
 
     private static async Task<IReadOnlyList<ProjectionValue>> ReadProjectionValuesAsync(

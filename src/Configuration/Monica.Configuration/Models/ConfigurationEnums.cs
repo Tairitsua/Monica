@@ -123,22 +123,6 @@ public enum ConfigurationSectionPathConvention
 }
 
 /// <summary>
-/// Defines how Monica reacts when two managed configuration definitions resolve to the same section path.
-/// </summary>
-public enum ConfigurationDuplicateSectionPathBehavior
-{
-    /// <summary>
-    /// Throws during module startup so ambiguous configuration binding is fixed before the host runs.
-    /// </summary>
-    FailFast,
-
-    /// <summary>
-    /// Logs a warning and allows both definitions to be registered.
-    /// </summary>
-    Warning
-}
-
-/// <summary>
 /// Defines whether runtime validation findings are exposed as diagnostics or enforced as application failures.
 /// </summary>
 public enum ConfigurationRuntimeValidationBehavior

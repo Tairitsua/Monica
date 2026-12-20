@@ -101,6 +101,45 @@ public sealed class ModuleJobSchedulerCompositionTests
     }
 
     [Theory]
+    [InlineData(30)]
+    [InlineData(42)]
+    public void ValidateOptions_WhenLeaseCannotFitAFullRenewalRetry_ShouldFail(int seconds)
+    {
+        var options = CreateValidOptions();
+        options.ExecutionLeaseDuration = TimeSpan.FromSeconds(seconds);
+
+        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
+
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should()
+            .Contain(nameof(options.ExecutionLeaseDuration)).And.Contain(nameof(options.StoreOperationTimeout));
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenLeaseExceedsTheRetryBudgetByOneTick_ShouldSucceed()
+    {
+        var options = CreateValidOptions();
+        options.StoreOperationTimeout = options.ExecutionLeaseRenewInterval;
+        options.ExecutionLeaseDuration = TimeSpan.FromSeconds(47) + TimeSpan.FromTicks(1);
+
+        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenRequestTimeoutExceedsRenewalInterval_ShouldFailEvenWithALongLease()
+    {
+        var options = CreateValidOptions();
+        options.StoreOperationTimeout = options.ExecutionLeaseRenewInterval + TimeSpan.FromTicks(1);
+        options.ExecutionLeaseDuration = TimeSpan.FromMinutes(2);
+
+        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
+
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should()
+            .Contain(nameof(options.StoreOperationTimeout)).And.Contain(nameof(options.ExecutionLeaseRenewInterval));
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

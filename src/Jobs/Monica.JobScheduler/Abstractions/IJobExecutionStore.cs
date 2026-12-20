@@ -116,7 +116,10 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Renews a current execution lease and reports persisted cancellation requests.
+    /// Renews a current execution lease and reports persisted cancellation requests. Each grant must include
+    /// the store's grant and expiry times. Report a lost lease when the key no longer owns an unexpired attempt.
+    /// Honor cancellation promptly. The worker waits for this operation and its cancellation callbacks to exit
+    /// before sending another renewal for the same attempt.
     /// </summary>
     Task<JobLeaseRenewalResult> RenewLeaseAsync(
         JobLeaseKey leaseKey,

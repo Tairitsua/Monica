@@ -8,7 +8,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Abstractions;
@@ -244,16 +243,16 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
                 }
 
                 var typesToAnalyze = matches.Select(static match => match.Type).ToArray();
-                ConfigurationDefinitionAnalysis analysis = null!;
+                ConfigurationDefinitionRegistration[] registrations = null!;
                 ScheduleStartupWork(
                     "build-configuration-definitions",
-                    () => analysis = BuildDefinitions(typesToAnalyze),
-                    () => CommitDefinitions(analysis),
+                    () => registrations = BuildDefinitions(typesToAnalyze),
+                    () => CommitDefinitions(registrations),
                     ModuleStartupWorkBarrier.BeforePostConfigureServices);
             });
     }
 
-    private ConfigurationDefinitionAnalysis BuildDefinitions(IReadOnlyList<Type> optionsTypes)
+    private ConfigurationDefinitionRegistration[] BuildDefinitions(IReadOnlyList<Type> optionsTypes)
     {
         var scanner = new ConfigurationDefinitionScanner(_schemaHasher, Option.DefaultSectionPathConvention);
         var registrations = optionsTypes
@@ -272,42 +271,6 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
                 throw new InvalidOperationException("Managed configuration cannot own the Core startup policy 'Application:DebugMode'.");
         }
 
-        return new ConfigurationDefinitionAnalysis(registrations, ValidateDefinitions(registrations));
-    }
-
-    private void CommitDefinitions(ConfigurationDefinitionAnalysis analysis)
-    {
-        var services = _services
-            ?? throw new InvalidOperationException($"{nameof(ModuleConfiguration)} services have not been configured.");
-
-        _runtimeContext.StartupOptions!.RegisterDefinitions(analysis.Registrations);
-
-        foreach (var registration in analysis.Registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
-        {
-            RegisterOptionsBinding(
-                services,
-                registration.OptionsType,
-                registration.Definition.SectionPath,
-                registration.Definition.DefinitionKey);
-        }
-
-        _definitionRegistry.RegisterRange(
-            analysis.Registrations.Select(static registration => registration.Definition));
-        _localDefinitionRegistry.RegisterRange(analysis.Registrations);
-
-        foreach (var conflict in analysis.SectionPathConflicts)
-        {
-            Logger.LogWarning(
-                "Duplicate Monica configuration section path '{SectionPath}' is used by definitions '{ExistingDefinitionKey}' and '{NewDefinitionKey}'.",
-                conflict.Existing.SectionPath,
-                conflict.Existing.DefinitionKey,
-                conflict.Duplicate.DefinitionKey);
-        }
-    }
-
-    private IReadOnlyList<ConfigurationSectionPathConflict> ValidateDefinitions(
-        IReadOnlyList<ConfigurationDefinitionRegistration> registrations)
-    {
         var duplicateKey = registrations
             .GroupBy(static registration => registration.Definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(static group => group.Skip(1).Any());
@@ -321,46 +284,26 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
                 $"Configuration definition key '{duplicateKey.Key}' is declared by multiple options types: {types}.");
         }
 
-        var definitions = _definitionRegistry.GetAll()
-            .Concat(registrations.Select(static registration => registration.Definition))
-            .OrderBy(static definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var conflicts = new List<ConfigurationSectionPathConflict>();
-        foreach (var sectionGroup in definitions.GroupBy(
-                     static definition => definition.SectionPath,
-                     StringComparer.OrdinalIgnoreCase))
-        {
-            var distinctDefinitions = sectionGroup
-                .GroupBy(static definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
-                .Select(static group => group.First())
-                .OrderBy(static definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            if (distinctDefinitions.Length < 2)
-            {
-                continue;
-            }
-
-            foreach (var duplicate in distinctDefinitions.Skip(1))
-            {
-                var conflict = new ConfigurationSectionPathConflict(distinctDefinitions[0], duplicate);
-                if (Option.DuplicateSectionPathBehavior == ConfigurationDuplicateSectionPathBehavior.FailFast)
-                {
-                    throw new InvalidOperationException(BuildDuplicateSectionPathMessage(conflict));
-                }
-
-                conflicts.Add(conflict);
-            }
-        }
-
-        return conflicts;
+        return registrations;
     }
 
-    private static string BuildDuplicateSectionPathMessage(ConfigurationSectionPathConflict conflict)
+    private void CommitDefinitions(IReadOnlyList<ConfigurationDefinitionRegistration> registrations)
     {
-        return
-            $"Configuration section path '{conflict.Existing.SectionPath}' is used by both '{conflict.Existing.DefinitionKey}' and '{conflict.Duplicate.DefinitionKey}'. " +
-            $"Set an explicit {nameof(ConfigurationAttribute.SectionPath)}, change {nameof(ModuleConfigurationOption.DefaultSectionPathConvention)}, " +
-            $"or set {nameof(ModuleConfigurationOption.DuplicateSectionPathBehavior)} to {nameof(ConfigurationDuplicateSectionPathBehavior.Warning)}.";
+        var services = _services
+            ?? throw new InvalidOperationException($"{nameof(ModuleConfiguration)} services have not been configured.");
+
+        _runtimeContext.StartupOptions!.RegisterDefinitions(registrations);
+        _definitionRegistry.RegisterRange(registrations.Select(static registration => registration.Definition));
+        _localDefinitionRegistry.RegisterRange(registrations);
+
+        foreach (var registration in registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
+        {
+            RegisterOptionsBinding(
+                services,
+                registration.OptionsType,
+                registration.Definition.SectionPath,
+                registration.Definition.DefinitionKey);
+        }
     }
 
     private void RegisterOptionsBinding(
@@ -560,17 +503,6 @@ public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguratio
     /// </remarks>
     public ConfigurationSectionPathConvention DefaultSectionPathConvention { get; set; } =
         ConfigurationSectionPathConvention.ShortTypeName;
-
-    /// <summary>
-    /// Gets or sets how Monica handles duplicate resolved section paths across managed configuration definitions.
-    /// </summary>
-    /// <remarks>
-    /// The default is <see cref="ConfigurationDuplicateSectionPathBehavior.FailFast"/> because two definitions bound to the
-    /// same section make source inspection, mutation, and bootstrap behavior ambiguous. Use
-    /// <see cref="ConfigurationDuplicateSectionPathBehavior.Warning"/> only when a host intentionally accepts the overlap.
-    /// </remarks>
-    public ConfigurationDuplicateSectionPathBehavior DuplicateSectionPathBehavior { get; set; } =
-        ConfigurationDuplicateSectionPathBehavior.FailFast;
 
     /// <summary>
     /// Gets or sets whether invalid effective Monica-managed values are reported as diagnostics or enforced as

@@ -41,6 +41,8 @@ public sealed class ConfigurationAttribute : Attribute
     /// </summary>
     /// <remarks>
     /// When set, this value is the highest-priority binding path for Monica scanning and bootstrap binding.
+    /// Each Managed definition owns its section and all descendants. Use sibling sections for independently
+    /// editable settings. Paths are compared case-insensitively at colon-separated segment boundaries.
     /// When omitted, Monica uses the module's section path convention; bootstrap binding uses the short CLR type name.
     /// </remarks>
     public string? SectionPath
