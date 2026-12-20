@@ -1,8 +1,5 @@
 using Monica.Core.Execution;
-using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -33,7 +30,9 @@ public static class ModuleOpenTelemetryBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers Monica's out-of-the-box OpenTelemetry SDK wiring for metrics exporters and instrumentations.
+        /// Registers OpenTelemetry metrics and instrumentation without enabling an exporter by default.
+        /// Hosts can configure additional exporters on the same provider with
+        /// <c>builder.Services.ConfigureOpenTelemetryMeterProvider(...)</c>.
         /// </summary>
         /// <param name="action">Optional module option configuration delegate.</param>
         /// <returns>The host-bound OpenTelemetry module registration.</returns>
@@ -49,7 +48,7 @@ public static class ModuleOpenTelemetryBuilderExtensions
 /// <summary>
 /// OpenTelemetry integration module that wires metrics exporters, instrumentations, and optional in-process snapshots.
 /// </summary>
-public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWebModule
+public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
 {
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
@@ -125,16 +124,6 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
         services.AddScoped<OpenTelemetryFacade>();
     }
 
-    /// <inheritdoc />
-    public override void ConfigureEndpoints(WebModuleContext<ModuleOpenTelemetryOption> context)
-    {
-        if (Option.PrometheusEndpointPath is { } path)
-        {
-            UseEndpoints(context, endpoints => endpoints.MapPrometheusScrapingEndpoint(path)
-                .RequirePermission(OpenTelemetryPermissions.View));
-        }
-    }
-
     private static void ConfigureResource(ResourceBuilder resource, ModuleOpenTelemetryOption option)
     {
         resource.AddService(option.GetResourceServiceName(), serviceVersion: option.GetResourceServiceVersion());
@@ -173,11 +162,6 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
         if (option.UseOtlpExporter && !option.UseOtlpEnvironmentDefaults)
         {
             metrics.AddOtlpExporter(exporter => ConfigureOtlp(exporter, option));
-        }
-
-        if (option.PrometheusEndpointPath is not null)
-        {
-            metrics.AddPrometheusExporter();
         }
 
         if (option.UseConsoleExporter)
@@ -291,19 +275,6 @@ public static class ModuleOpenTelemetryRegistrationExtensions
             options.OtlpProtocol = protocol;
         });
         return module;
-    }
-
-    /// <summary>
-    /// Registers the Prometheus exporter and maps its scrape endpoint on an ASP.NET Core host.
-    /// Scraping requires the OpenTelemetry view permission.
-    /// </summary>
-    /// <param name="module">The OpenTelemetry registration being configured.</param>
-    /// <param name="path">Endpoint path used by Prometheus scrapers. Defaults to <c>/metrics</c>.</param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> UsePrometheusEndpoint(this ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> module, string path = "/metrics")
-    {
-        return module.RequireWebHost("Prometheus scraping requires an ASP.NET Core host.")
-            .Configure(options => options.PrometheusEndpointPath = path);
     }
 
     /// <summary>
@@ -468,11 +439,6 @@ public class ModuleOpenTelemetryOption : ModuleOptions<ModuleOpenTelemetry>
     /// Gets or sets the OTLP transport protocol. Defaults to gRPC.
     /// </summary>
     public OtlpExportProtocol OtlpProtocol { get; set; } = OtlpExportProtocol.Grpc;
-
-    /// <summary>
-    /// Gets the scrape path selected by <c>UsePrometheusEndpoint()</c>, or null when disabled.
-    /// </summary>
-    public string? PrometheusEndpointPath { get; internal set; }
 
     /// <summary>
     /// Gets or sets whether to enable console export for metrics and any explicitly enabled tracing or logging.

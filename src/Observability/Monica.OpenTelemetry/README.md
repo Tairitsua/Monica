@@ -8,8 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddMonica(monica =>
 {
     monica.AddOpenTelemetry(options => options.ResourceServiceName = "MyApp")
-        .UseOtlpExporter()
-        .UsePrometheusEndpoint();
+        .UseOtlpExporter();
 });
 
 var app = builder.Build();
@@ -18,7 +17,7 @@ app.MapMonica();
 app.Run();
 ```
 
-Grant `OpenTelemetry.View` to the scraper through host authorization. The scrape route defaults to `/metrics`.
+Exporters are opt-in. For [Prometheus scraping](../../../skills/monica-infra-observability/references/opentelemetry-metrics.md#prometheus-scraping), the web host supplies the exporter package, adds it to the existing meter provider and maps a protected endpoint.
 
 The module subscribes to `Monica.*` meters by default and can also expose a bounded in-process metric snapshot through:
 

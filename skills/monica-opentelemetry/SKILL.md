@@ -155,15 +155,4 @@ Keep app-owned fields only when an `ObservableGauge`, snapshot model, or Monica 
 
 ## Host Configuration Boundary
 
-Monica modules should document the meter name and emit metrics. A host can subscribe with OpenTelemetry:
-
-```csharp
-builder.Services.AddOpenTelemetry()
-    .WithMetrics(metrics =>
-    {
-        metrics.AddMeter(RepositoryPersistenceMetricNames.MeterName);
-        metrics.AddPrometheusExporter();
-    });
-```
-
-The host maps scraping/export endpoints and configures storage/UI. Monica infrastructure modules do not.
+Monica modules document their meter names and emit metrics. The host selects exporters, supplies any additional packages and secures scrape endpoints. For a Prometheus example using the existing meter provider, see `$monica-infra-observability` → `references/opentelemetry-metrics.md`.

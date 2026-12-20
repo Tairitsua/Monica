@@ -40,7 +40,7 @@ For workbench links, `Monica.WebApi.UI.Pages.SwaggerPage` serves `/swagger` and 
 
 Management routes are opt-in for each module. Inside `builder.AddMonica(...)`, select only the groups the host needs with `monica.AddBuildingBlocks().UseManagementApi()`, `monica.AddDataChannel().UseManagementApi()` or `monica.AddServiceDiscovery().AsStandalone().UseMemoryStorage().UseManagementApi()`. Each group is read-only. The corresponding workbench calls its facade without selecting the HTTP group. [Access control](access-control.md) governs the individual permissions.
 
-Model metadata, Prometheus scraping, Git webhooks and Markdown image serving follow their feature registrations. Health probes use their own endpoint switches. `MonicaEndpointPort` checks the local connection port for marked routes, including management groups, Swagger documents, UI resources and health probes. Other listeners return 404 for these routes. Application operations retain their own admission rules and may still match on that port. Disable `AutoAddMonicaHttpListener` when the deployment owns listener binding.
+Model metadata, Git webhooks and Markdown image serving follow their feature registrations. The host maps and protects any Prometheus scrape route. Health probes use their own endpoint switches. `MonicaEndpointPort` checks the local connection port for marked routes, including management groups, Swagger documents, UI resources and health probes. Other listeners return 404 for these routes. Application operations retain their own admission rules and may still match on that port. Disable `AutoAddMonicaHttpListener` when the deployment owns listener binding.
 
 ## Collection responses
 

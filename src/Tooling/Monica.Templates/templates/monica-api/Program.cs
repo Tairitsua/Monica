@@ -17,8 +17,7 @@ builder.AddMonica(monica =>
     });
 
     monica.AddHealthCheck();
-    monica.AddOpenTelemetry()
-        .UsePrometheusEndpoint();
+    monica.AddOpenTelemetry();
 });
 
 var app = builder.Build();
@@ -32,8 +31,7 @@ app.MapGet("/", () => Results.Ok(new
     endpoints = new
     {
         readiness = "/health",
-        liveness = "/alive",
-        metrics = "/metrics"
+        liveness = "/alive"
     }
 }));
 

@@ -27,7 +27,8 @@ Open the URL printed by ASP.NET Core and visit the built-in endpoints.
 
 - `/` for the starter discovery document
 - `/health` for readiness and `/alive` for process liveness
-- `/metrics` for the Prometheus scrape endpoint
+
+The host collects OpenTelemetry metrics without exposing a scrape endpoint. Use `monica.AddOpenTelemetry().UseConsoleExporter()` in the existing registration to inspect them locally.
 
 ## Maintain the embedded version
 

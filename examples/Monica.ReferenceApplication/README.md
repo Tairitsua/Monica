@@ -134,4 +134,4 @@ The reporting job uses the native `JobSchedulerFacade.RunRecurringNowAsync` oper
 dotnet test tests/Test.Monica.Reference.Api -c Release
 ```
 
-Diagnostics include [Swagger](http://localhost:5275/swagger), [metrics](http://localhost:5275/metrics), [readiness](http://localhost:5275/health) and [liveness](http://localhost:5275/alive). See the [unified application specification](../../skills/monica-application/references/03-unified-architecture.md) for project boundaries and the shared local-development contract.
+Check [readiness](http://localhost:5275/health) and [liveness](http://localhost:5275/alive), or open [Swagger](http://localhost:5275/swagger) with diagnostics enabled. The reference host registers [OpenTelemetry](../../skills/monica-infra-observability/references/opentelemetry-metrics.md) without a metrics exporter. See the [unified application specification](../../skills/monica-application/references/03-unified-architecture.md) for project boundaries and the shared local-development contract.

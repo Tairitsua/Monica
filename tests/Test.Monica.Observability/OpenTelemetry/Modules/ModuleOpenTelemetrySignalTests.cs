@@ -62,8 +62,8 @@ public sealed class ModuleOpenTelemetrySignalTests
         var factory = new SignalFactory(configure: registration =>
         {
             registration.Configure(options => options.IncludeRuntimeInstrumentation = true);
-            registration.ConfigureServices(context => context.Services.AddOpenTelemetry()
-                .WithMetrics(metrics => metrics.AddReader(new BaseExportingMetricReader(exporter))));
+            registration.ConfigureServices(context => context.Services.ConfigureOpenTelemetryMeterProvider(
+                metrics => metrics.AddReader(new BaseExportingMetricReader(exporter))));
         });
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -260,18 +260,9 @@ public sealed class ModuleOpenTelemetrySignalTests
                 options.MeterPatterns = [SourceName];
             });
             if (serilogFirst == false) AddSerilogProvider();
-            registration.ConfigureEndpoints(context => context.ApplicationBuilder.UseEndpoints(endpoints =>
-            {
-                endpoints.MapPost("/sample", async (HttpContext http) =>
-                {
-                    await http.Request.Body.CopyToAsync(Stream.Null, http.RequestAborted);
-                    http.Response.Headers["X-Secret"] = "header-secret";
-                    return "response-secret";
-                });
-                endpoints.MapGet("/excluded", () => "ok").WithHttpLogging(HttpLoggingFields.None);
-            }));
             if (enableSignals)
             {
+                builder.AddModule<HttpProbeModule, HttpProbeOptions>();
                 registration.UseTracing(SourceName).UseLogging();
                 builder.AddOpenTelemetry().UseTracing(SourceName).UseLogging();
             }
@@ -296,6 +287,25 @@ public sealed class ModuleOpenTelemetrySignalTests
                     options.Protocol = OtlpExportProtocol.HttpProtobuf;
                     options.HttpClientFactory = () => new HttpClient(new CollectorBoundary());
                 });
+        }
+    }
+
+    private sealed class HttpProbeOptions : ModuleOptions<HttpProbeModule>;
+
+    private sealed class HttpProbeModule : MonicaModule<HttpProbeOptions>, IWebModule
+    {
+        public override void ConfigureEndpoints(WebModuleContext<HttpProbeOptions> context)
+        {
+            context.ApplicationBuilder.UseEndpoints(endpoints =>
+            {
+                endpoints.MapPost("/sample", async (HttpContext http) =>
+                {
+                    await http.Request.Body.CopyToAsync(Stream.Null, http.RequestAborted);
+                    http.Response.Headers["X-Secret"] = "header-secret";
+                    return "response-secret";
+                });
+                endpoints.MapGet("/excluded", () => "ok").WithHttpLogging(HttpLoggingFields.None);
+            });
         }
     }
 

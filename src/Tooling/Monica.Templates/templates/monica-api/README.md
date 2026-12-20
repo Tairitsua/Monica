@@ -13,7 +13,8 @@ Use the URL printed by ASP.NET Core:
 
 - `/` describes the running starter
 - `/health` reports readiness and `/alive` reports process liveness
-- `/metrics` exposes Prometheus metrics
+
+The host collects OpenTelemetry metrics without exposing a scrape endpoint. To inspect them locally, change the existing registration to `monica.AddOpenTelemetry().UseConsoleExporter()`.
 
 ## Grow deliberately
 

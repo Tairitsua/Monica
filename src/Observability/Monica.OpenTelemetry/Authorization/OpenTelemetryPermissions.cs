@@ -6,6 +6,6 @@ public static class OpenTelemetryPermissions
     /// <summary>Group used by host authorization selectors.</summary>
     public const string Group = "OpenTelemetry";
 
-    /// <summary>Inspect metric snapshots, series tags and Prometheus samples.</summary>
+    /// <summary>Inspect metric snapshots, series tags and samples.</summary>
     public const string View = "OpenTelemetry.View";
 }

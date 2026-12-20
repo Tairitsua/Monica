@@ -84,7 +84,7 @@ public static class ReferenceApplicationComposition
             options.Naming.Enabled = true;
             options.Naming.Mode = BuildingBlockNamingMode.Strict;
         });
-        monica.AddOpenTelemetry().UsePrometheusEndpoint();
+        monica.AddOpenTelemetry();
     }
 
     /// <summary>Maps the executable's informational endpoint after native middleware configuration.</summary>
@@ -100,7 +100,6 @@ public static class ReferenceApplicationComposition
                 orders = "/api/v1/Ordering/queries/GetOrders",
                 approveOrder = "/api/v1/Ordering/commands/ApproveOrder",
                 swagger = diagnostics.Value.EnableDiagnostics ? "/swagger" : null,
-                metrics = "/metrics",
                 readiness = "/health",
                 liveness = "/alive"
             },

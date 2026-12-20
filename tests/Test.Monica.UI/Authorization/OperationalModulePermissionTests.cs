@@ -96,12 +96,12 @@ public sealed class OperationalModulePermissionTests
 
         foreach (var path in new[] { "/framework/building-blocks", "/registry/election-config", "/registry/release-leader",
                      "/eventbus-ui/subscriptions", "/eventbus-kafka/integration", "/execution-timing/statistics",
-                     "/opentelemetry/snapshot", "/diff-highlight" })
+                     "/opentelemetry/snapshot", "/metrics", "/diff-highlight" })
         {
             Assert.DoesNotContain(routes, route => route.RoutePattern.RawText == path);
         }
 
-        foreach (var path in new[] { "/framework/enum", "/registry/leader-status", "/registry/services", "/metrics" })
+        foreach (var path in new[] { "/framework/enum", "/registry/leader-status", "/registry/services" })
         {
             var route = Assert.Single(routes, e => e.RoutePattern.RawText == path);
             Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>());
@@ -139,7 +139,7 @@ public sealed class OperationalModulePermissionTests
             builder.AddKafkaManagement().UseInMemoryStore();
             builder.AddKafkaUI();
             builder.AddHealthCheckUI();
-            builder.AddOpenTelemetry().UseInProcessCollector().UsePrometheusEndpoint();
+            builder.AddOpenTelemetry().UseInProcessCollector();
             builder.AddOpenTelemetryUI();
             builder.AddExecutionTiming();
             builder.AddExecutionTimingUI();

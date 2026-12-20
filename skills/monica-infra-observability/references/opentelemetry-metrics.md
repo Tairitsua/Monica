@@ -18,11 +18,36 @@ builder.AddMonica(monica =>
 ```
 
 - **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (gRPC by default, for enabled signals), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
-- `UsePrometheusEndpoint(path: "/metrics")` registers the Prometheus exporter and its scrape route. It requires an ASP.NET Core host and `app.MapMonica()`. Grant `OpenTelemetry.View` to the scraper.
 - **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. The host logger factory supplies formatted messages and native scopes by default. Optional [Serilog logging](logging.md) can be registered in either order. Configure shared category levels with `Logging:LogLevel`. Serilog sink filters do not affect OpenTelemetry export.
 - `UseTracing()` includes `Monica.Application.Invocation`. Find a business action by `monica.operation.id` across local execution, public HTTP and internal RPC. Filter by `monica.role.id` and `monica.transport`. A client span names the target AppId, the execution span identifies the receiving app and binding. Keep invocation IDs on traces only. Use the W3C trace context to follow individual requests across hosts.
-- **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. It leaves in-process collection, console output, and Prometheus settings unchanged.
+- **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. In-process collection, console output and host-configured exporters remain available.
 - **Resource defaults:** `ResourceServiceName` / `ResourceServiceVersion` default to the application assembly, and `DeploymentEnvironment` defaults to `Deployment:Scope`.
+
+## Prometheus scraping
+
+Reference `OpenTelemetry.Exporter.Prometheus.AspNetCore` in the web host. Add the exporter to the meter provider configured by Monica and map the scrape route in the host. For a host that already authenticates its scraper, grant the scraper's identity `OpenTelemetry.View` through [access control](../../monica-infra-web/references/access-control.md).
+
+```csharp
+using Monica.Core.Authorization;
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
+using OpenTelemetry.Metrics;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddMonica(monica => monica.AddOpenTelemetry());
+builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddPrometheusExporter());
+
+var app = builder.Build();
+app.UseMonica();
+app.MapMonica();
+app.MapPrometheusScrapingEndpoint("/metrics")
+    .WithMonicaEndpoint()
+    .WithMetadata(new OperationalAccessContract())
+    .RequirePermission(OpenTelemetryPermissions.View);
+app.Run();
+```
+
+The example denies access until the host grants the permission. `WithMonicaEndpoint()` applies the configured Monica port policy. The scrape endpoint works independently of the dashboard and its in-process collector.
 
 ## Application role isolation
 
@@ -37,7 +62,7 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 ## In-process collector and dashboard
 
-Grant `OpenTelemetry.View` for the dashboard, scoped facade and Prometheus scrape endpoint. Instrument dimensions and raw tag values can expose host or application details. Configure the scraper identity for this sensitive permission. The exporter alone grants no access.
+Grant `OpenTelemetry.View` for the dashboard and scoped facade. Instrument dimensions and raw tag values can expose host or application details.
 
 `monica.AddOpenTelemetryUI()` enables the in-process collector. `OpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
 
