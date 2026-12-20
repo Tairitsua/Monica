@@ -39,3 +39,5 @@ Reads require `Configuration.View` and throw `UnauthorizedAccessException` on de
 ## Let a module own its settings
 
 The editor, registration extension and configuration attributes ship in `Monica.Core`. The attributes retain their `Monica.Configuration.Annotations` namespace. Declare a concrete `[Configuration]` type with a stable definition key and `[ExcludeFromBusinessTypeDiscovery]` for opt-in activation. Call `context.DeclareManagedSettings<T>()` from the module's `ConfigureServices` only when editing is enabled. The host supplies the managed configuration provider or its own matching editor and runtime options binding. An active declaration without an editor fails at startup. A discovered and explicitly declared type registers once.
+
+A host can group module-owned settings for export or versioning at registration time. For example, `monica.AddConfiguration(plan, options => options.SetCategory<OptionsKafkaClusters>("SYS"))` assigns a category when Kafka editing is active. The mapping does not enable a module, change the definition key or move stored data. Use the module's concrete type directly.

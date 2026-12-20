@@ -147,13 +147,19 @@ internal static class MonicaConfigurationBinder
                 for (var i = 0; i < items.Length; i++) array.SetValue(items[i], i);
                 return array;
             }
+            // An interface property can start with an array or a read-only collection expression.
+            var mutable = typeof(ICollection<>).MakeGenericType(itemType);
+            if (actual.IsInterface && current is not null &&
+                (!mutable.IsInstanceOfType(current) ||
+                 (bool)mutable.GetProperty(nameof(ICollection<object>.IsReadOnly))!.GetValue(current)!))
+                current = null;
             var concrete = current?.GetType() ?? (actual.IsInterface || actual.IsAbstract
                 ? ConfigurationLocalDefinitionDescriptor.FindGeneric(actual, typeof(ISet<>)) is not null
                     ? typeof(HashSet<>).MakeGenericType(itemType) : typeof(List<>).MakeGenericType(itemType)
                 : actual);
             var value = current ?? Create(concrete);
-            var mutable = ConfigurationLocalDefinitionDescriptor.FindGeneric(concrete, typeof(ICollection<>))
-                ?? throw new InvalidOperationException("Configured collections must support collection binding.");
+            if (!mutable.IsInstanceOfType(value))
+                throw new InvalidOperationException("Configured collections must support collection binding.");
             var add = mutable.GetMethod(nameof(ICollection<object>.Add))!;
             mutable.GetMethod(nameof(ICollection<object>.Clear))!.Invoke(value, null);
             foreach (var item in items) add.Invoke(value, [item]);

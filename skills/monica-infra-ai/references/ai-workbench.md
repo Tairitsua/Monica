@@ -23,6 +23,8 @@ When embedding an editor in a custom interactive root, include the Console dialo
 
 Archive selection survives search changes. **Select visible** targets the displayed results. Restore is immediate. Before permanent deletion, review every selected title and archive time, including filtered-out conversations. If a command arrives after a selection change, verify the refreshed targets and retry.
 
+The provider page stays read-only until the host [enables provider editing](chat-and-providers.md#runtime-provider-configuration-and-probes). Saving uses the shared editor and records the current operator. Review any reload warning before making another edit.
+
 Model discovery also preserves selections across filters. Updating the model list saves directly. In a provider draft, import first, review the updated list, then save the provider.
 
 ## Operational caveats

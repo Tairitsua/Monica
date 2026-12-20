@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
-using Monica.AI.Configuration.Abstractions;
+using Monica.Core.Configuration;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Providers;
 using Monica.AI.Services;
@@ -12,30 +12,34 @@ namespace Monica.AI.Configuration.Services;
 
 /// <summary>Owns settings precedence, credential protection, validation, and revision-checked mutations.</summary>
 internal sealed class AIConfigurationService(
-    IAIConfigurationStore store,
+    IOptionsMonitor<OptionsAIProviders> monitor,
     IEnumerable<AIProviderDefinition> definitions,
     AIModelCatalog catalog,
     IDataProtectionProvider dataProtection,
     IOptions<ModuleAIOption> moduleOptions,
-    IEnumerable<IAIProvider>? customProviders = null,
-    IServiceProvider? services = null)
+    IEnumerable<IAIProvider>? customProviders = null)
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> NO_VALIDATION_ERRORS =
-        new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-
-    private readonly SemaphoreSlim _writeGate = new(1, 1);
-    private readonly AIConfigurationValidationMode _validationMode = moduleOptions.Value.ConfigurationValidationMode;
-    private readonly ValidatedDefaults _defaults = LoadDefaults(
-        definitions.Concat(ResolveHostProviders(moduleOptions.Value, services)), catalog, moduleOptions.Value.ConfigurationValidationMode);
+    private readonly ValidatedDefaults _defaults = LoadDefaults(definitions, catalog, moduleOptions.Value.ConfigurationValidationMode);
     private readonly IReadOnlyList<IAIProvider> _customProviders = customProviders?.ToArray() ?? [];
-    private ValidatedSettings _settings = LoadSettings(store, moduleOptions.Value.ConfigurationValidationMode);
+    private readonly Lock _gate = new();
+    private ValidatedSettings _current = ValidateSettings(
+        moduleOptions.Value.EnableProviderEditing ? monitor.CurrentValue : new(), moduleOptions.Value.ConfigurationValidationMode, 0);
 
-    private static IEnumerable<AIProviderDefinition> ResolveHostProviders(ModuleAIOption options, IServiceProvider? services)
-        => services is not null && options.ResolveHostOpenAiProviders is { } resolve
-            ? resolve(services).Select(provider => new AIProviderDefinition(EAIProviderType.OpenAI, provider))
-            : [];
+    // Keep in-flight generations alive in the registry. A monitor change only affects subsequent acquisitions.
+    private ValidatedSettings Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (moduleOptions.Value.EnableProviderEditing && monitor.CurrentValue is { } next && !ReferenceEquals(next, _current.Source))
+                    _current = ValidateSettings(next, moduleOptions.Value.ConfigurationValidationMode, _current.Generation + 1);
+                return _current;
+            }
+        }
+    }
 
-    public long CurrentRevision => Volatile.Read(ref _settings).Document.Revision;
+    public long CurrentRevision => Current.Generation;
 
     public string Redact(string message)
     {
@@ -47,41 +51,38 @@ internal sealed class AIConfigurationService(
         return message;
     }
 
-    public AIConfigurationSnapshot GetSnapshot() => ProjectSnapshot(Volatile.Read(ref _settings));
-
-    public async Task<AIConfigurationSnapshot> RefreshAsync(CancellationToken ct)
+    public AIConfigurationSnapshot GetSnapshot()
     {
-        await _writeGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            var latest = LoadSettings(store, _validationMode);
-            Volatile.Write(ref _settings, latest);
-            return ProjectSnapshot(latest);
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+        var active = Current;
+        return ProjectSnapshot(active, active);
+    }
+
+    public async Task<AIConfigurationSnapshot> ReadAsync(IOptionsEditor<OptionsAIProviders> editor, CancellationToken ct)
+    {
+        var draft = await editor.ReadAsync(ct).ConfigureAwait(false);
+        var active = Current;
+        var settings = ValidateSettings(draft.Value, moduleOptions.Value.ConfigurationValidationMode, active.Generation);
+        return ProjectSnapshot(settings, active) with { EditRevision = draft.Revision };
     }
 
     public EffectiveAIConfiguration Resolve()
     {
-        var settings = Volatile.Read(ref _settings);
-        var overrides = settings.Document.Providers.ToDictionary(static entry => entry.Configuration.ProviderId, StringComparer.OrdinalIgnoreCase);
+        var settings = Current;
+        var overrides = settings.Providers;
         var ids = _defaults.Providers.Keys.Concat(overrides.Keys).Distinct(StringComparer.OrdinalIgnoreCase);
         var providers = new List<ResolvedAIProvider>();
         foreach (var id in ids)
         {
             _defaults.Providers.TryGetValue(id, out var baseline);
             overrides.TryGetValue(id, out var persisted);
-            var configuration = persisted?.Configuration ?? baseline!.Configuration;
+            var configuration = persisted ?? baseline!.Configuration;
             string? apiKey;
             string? credentialError = null;
             try
             {
-                apiKey = persisted?.ProtectedApiKey is { } protectedKey
-                    ? GetProtector(id).Unprotect(protectedKey)
-                    : persisted is null || persisted.UseCodeApiKey ? baseline?.ApiKey : null;
+                apiKey = settings.Keys.TryGetValue(id, out var credential)
+                    ? credential.ProtectedApiKey is { } key ? GetProtector(id).Unprotect(key) : null
+                    : baseline?.ApiKey;
             }
             catch (CryptographicException)
             {
@@ -96,7 +97,7 @@ internal sealed class AIConfigurationService(
             providers.Add(new ResolvedAIProvider(configuration, apiKey, credentialError, validationErrors));
         }
 
-        return new EffectiveAIConfiguration(settings.Document.Revision, providers);
+        return new EffectiveAIConfiguration(settings.Generation, providers);
     }
 
     internal ResolvedAIProvider ResolveDraft(AIProviderConfiguration draft, string? apiKey, bool useSavedApiKey)
@@ -118,10 +119,11 @@ internal sealed class AIConfigurationService(
     }
 
     public Task<AIConfigurationSnapshot> UpsertAsync(
+        IOptionsEditor<OptionsAIProviders> editor,
         AIProviderConfiguration configuration,
         string? apiKey,
         bool clearApiKey,
-        long expectedRevision,
+        OptionsRevision expectedRevision,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -141,139 +143,96 @@ internal sealed class AIConfigurationService(
             throw new ArgumentException("An API key cannot be supplied and cleared in the same operation.");
         }
 
-        return MutateAsync(expectedRevision, entries =>
+        return CommitAsync(editor, expectedRevision, edit =>
         {
-            var existing = entries.FirstOrDefault(entry => SameId(entry.Configuration.ProviderId, normalized.ProviderId));
-            var replacement = new AIPersistedProvider
-            {
-                Configuration = normalized,
-                ProtectedApiKey = clearApiKey ? null : !string.IsNullOrEmpty(apiKey)
-                    ? GetProtector(normalized.ProviderId).Protect(apiKey)
-                    : existing?.ProtectedApiKey,
-                UseCodeApiKey = !clearApiKey && string.IsNullOrEmpty(apiKey)
-                    && (existing?.UseCodeApiKey ?? _defaults.Providers.ContainsKey(normalized.ProviderId))
-            };
-            entries.RemoveAll(entry => SameId(entry.Configuration.ProviderId, normalized.ProviderId));
             if (normalized.IsDefault)
             {
-                // Choosing a new default is one atomic settings mutation, including inherited code defaults.
-                foreach (var current in ProjectSnapshot(new ValidatedSettings(new AIConfigurationDocument { Providers = entries.ToArray() }, NO_VALIDATION_ERRORS)).Providers)
+                // Changing the default also demotes an inherited or persisted default in the same commit.
+                var overrides = edit.Value.Providers.ToDictionary(provider => provider.ProviderId, StringComparer.OrdinalIgnoreCase);
+                var inherited = _defaults.Providers.Values.Select(provider => provider.Configuration)
+                    .Where(provider => !overrides.ContainsKey(provider.ProviderId));
+                foreach (var previous in overrides.Values.Concat(inherited).Where(provider =>
+                    provider.IsDefault && !SameId(provider.ProviderId, normalized.ProviderId)))
                 {
-                    if (!current.Configuration.IsDefault || SameId(current.Configuration.ProviderId, normalized.ProviderId))
-                    {
-                        continue;
-                    }
-
-                    var old = entries.FirstOrDefault(entry => SameId(entry.Configuration.ProviderId, current.Configuration.ProviderId));
-                    entries.RemoveAll(entry => SameId(entry.Configuration.ProviderId, current.Configuration.ProviderId));
-                    entries.Add((old ?? new AIPersistedProvider
-                    {
-                        Configuration = current.Configuration, UseCodeApiKey = current.IsCodeDefined
-                    }) with { Configuration = current.Configuration with { IsDefault = false } });
+                    if (overrides.ContainsKey(previous.ProviderId))
+                        edit.UpdateItem(o => o.Providers, previous.ProviderId, item => item.Set(p => p.IsDefault, false));
+                    else
+                        edit.AddIfMissing(o => o.Providers, previous with { IsDefault = false });
                 }
             }
 
-            entries.Add(replacement);
-        }, ct);
+            edit.UpsertItem(o => o.Providers, normalized);
+            if (clearApiKey || !string.IsNullOrEmpty(apiKey))
+                edit.UpsertItem(o => o.KeyOverrides, new AIProviderCredential
+                {
+                    ProviderId = normalized.ProviderId,
+                    ProtectedApiKey = clearApiKey ? null : GetProtector(normalized.ProviderId).Protect(apiKey!)
+                });
+        }, $"Save AI provider {normalized.ProviderId}", ct);
     }
 
-    public Task<AIConfigurationSnapshot> RemoveAsync(string providerId, long expectedRevision, CancellationToken ct)
+    public Task<AIConfigurationSnapshot> RemoveAsync(IOptionsEditor<OptionsAIProviders> editor,
+        string providerId, OptionsRevision expectedRevision, bool reset, CancellationToken ct)
     {
-        if (_defaults.Providers.ContainsKey(providerId))
-        {
-            throw new InvalidOperationException("Code-defined providers cannot be deleted. Disable the provider or reset its override.");
-        }
+        var codeDefined = _defaults.Providers.TryGetValue(providerId, out var baseline);
+        if (reset != codeDefined)
+            throw new AIConfigurationValidationException(reset
+                ? "Only code-defined providers have a baseline to restore."
+                : "Code-defined providers cannot be deleted. Disable the provider or reset its override.");
 
-        return MutateAsync(expectedRevision, entries =>
+        return CommitAsync(editor, expectedRevision, edit =>
         {
-            if (entries.RemoveAll(entry => SameId(entry.Configuration.ProviderId, providerId)) == 0)
-            {
+            if (!reset && !edit.Value.Providers.Any(provider => SameId(provider.ProviderId, providerId)))
                 throw new KeyNotFoundException($"Provider '{providerId}' does not exist.");
-            }
-        }, ct);
+            if (baseline?.Configuration is { Enabled: true, IsDefault: true }
+                && edit.Value.Providers.Any(provider => provider.Enabled && provider.IsDefault && !SameId(provider.ProviderId, providerId)))
+                throw new AIConfigurationValidationException("Clear the current default before resetting this provider.");
+            edit.RemoveItem(o => o.Providers, providerId);
+            edit.RemoveItem(o => o.KeyOverrides, providerId);
+        }, reset ? $"Reset AI provider {providerId}" : $"Remove AI provider {providerId}", ct);
     }
 
-    public Task<AIConfigurationSnapshot> ResetAsync(string providerId, long expectedRevision, CancellationToken ct)
+    private async Task<AIConfigurationSnapshot> CommitAsync(IOptionsEditor<OptionsAIProviders> editor,
+        OptionsRevision expected, Action<IOptionsEdit<OptionsAIProviders>> edit, string reason, CancellationToken ct)
     {
-        if (!_defaults.Providers.ContainsKey(providerId))
-        {
-            throw new InvalidOperationException("Only code-defined providers have a baseline to restore.");
-        }
-
-        return MutateAsync(expectedRevision, entries =>
-        {
-            entries.RemoveAll(entry => SameId(entry.Configuration.ProviderId, providerId));
-            EnsureOneDefault(entries);
-        }, ct);
-    }
-
-    private async Task<AIConfigurationSnapshot> MutateAsync(
-        long expectedRevision,
-        Action<List<AIPersistedProvider>> mutation,
-        CancellationToken ct)
-    {
-        await _writeGate.WaitAsync(ct).ConfigureAwait(false);
+        var result = await editor.UpdateAsync(expected, edit, reason, ct).ConfigureAwait(false);
+        if (!result.IsSuccess) throw new AIConfigurationWriteException(result);
         try
         {
-            var current = Volatile.Read(ref _settings).Document;
-            if (current.Revision != expectedRevision)
-            {
-                throw new AIConfigurationConflictException(expectedRevision, current.Revision);
-            }
-
-            var entries = current.Providers.ToList();
-            mutation(entries);
-            var committed = await store.WriteAsync(new AIConfigurationDocument { Providers = entries.ToArray() }, expectedRevision, ct)
-                .ConfigureAwait(false);
-            var validated = ValidateSettings(committed, _validationMode);
-            Volatile.Write(ref _settings, validated);
-            return ProjectSnapshot(validated);
+            return await ReadAsync(editor, ct).ConfigureAwait(false) with { Warnings = result.Warnings };
         }
-        catch (AIConfigurationConflictException)
+        catch (Exception)
         {
-            Volatile.Write(ref _settings, LoadSettings(store, _validationMode));
-            throw;
-        }
-        finally
-        {
-            _writeGate.Release();
+            // A failed follow-up read cannot undo a committed edit. Require a fresh form before another edit.
+            return GetSnapshot() with { Warnings = [.. result.Warnings, "AI settings saved. Reload to see the latest settings."] };
         }
     }
 
-    private AIConfigurationSnapshot ProjectSnapshot(ValidatedSettings settings)
+    private AIConfigurationSnapshot ProjectSnapshot(ValidatedSettings settings, ValidatedSettings active)
     {
         var providers = _defaults.Providers.ToDictionary(static entry => entry.Key, entry => new AIProviderSettings
         {
             Configuration = Clone(entry.Value.Configuration), HasApiKey = !string.IsNullOrWhiteSpace(entry.Value.ApiKey), IsCodeDefined = true,
             ValidationErrors = _defaults.ValidationErrors.GetValueOrDefault(entry.Key, [])
         }, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in settings.Document.Providers)
+        foreach (var (id, configuration) in settings.Providers)
         {
-            _defaults.Providers.TryGetValue(entry.Configuration.ProviderId, out var baseline);
-            providers[entry.Configuration.ProviderId] = new AIProviderSettings
+            _defaults.Providers.TryGetValue(id, out var baseline);
+            providers[id] = new AIProviderSettings
             {
-                Configuration = Clone(entry.Configuration), IsCodeDefined = baseline is not null, HasOverride = true,
-                HasApiKey = !string.IsNullOrWhiteSpace(entry.ProtectedApiKey)
-                    || entry.UseCodeApiKey && !string.IsNullOrWhiteSpace(baseline?.ApiKey),
-                ValidationErrors = settings.ValidationErrors.GetValueOrDefault(entry.Configuration.ProviderId, [])
+                Configuration = Clone(configuration), IsCodeDefined = baseline is not null, HasOverride = true,
+                // Only report active credential availability. Editor drafts may have their ciphertext redacted.
+                HasApiKey = active.Keys.TryGetValue(id, out var credential)
+                    ? !string.IsNullOrWhiteSpace(credential.ProtectedApiKey) : !string.IsNullOrWhiteSpace(baseline?.ApiKey),
+                ValidationErrors = settings.ValidationErrors.GetValueOrDefault(id, [])
             };
         }
 
         return new AIConfigurationSnapshot
         {
-            Revision = settings.Document.Revision,
+            Revision = settings.Generation,
             Providers = providers.Values.OrderBy(static entry => entry.Configuration.DisplayName ?? entry.Configuration.ProviderId, StringComparer.OrdinalIgnoreCase).ToArray()
         };
-    }
-
-    private void EnsureOneDefault(List<AIPersistedProvider> entries)
-    {
-        var defaults = ProjectSnapshot(new ValidatedSettings(new AIConfigurationDocument { Providers = entries.ToArray() }, NO_VALIDATION_ERRORS)).Providers
-            .Where(static entry => entry.Configuration.Enabled && entry.Configuration.IsDefault).ToArray();
-        if (defaults.Length > 1)
-        {
-            throw new InvalidOperationException("Reset would restore more than one default provider. Clear the current default before resetting this provider.");
-        }
     }
 
     private IDataProtector GetProtector(string providerId) => dataProtection.CreateProtector(
@@ -299,39 +258,24 @@ internal sealed class AIConfigurationService(
         }).ToArray()
     };
 
-    private static ValidatedSettings LoadSettings(IAIConfigurationStore store, AIConfigurationValidationMode mode) =>
-        ValidateSettings(store.Read(), mode);
-
-    private static ValidatedSettings ValidateSettings(AIConfigurationDocument document, AIConfigurationValidationMode mode)
+    private static ValidatedSettings ValidateSettings(OptionsAIProviders document, AIConfigurationValidationMode mode, long generation)
     {
-        if (document.Revision < 0 || document.Providers.Select(static entry => entry.Configuration.ProviderId)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Count() != document.Providers.Count)
-        {
-            throw new InvalidDataException("The AI configuration document has an invalid revision or duplicate provider identifiers.");
-        }
-
-        var validationErrors = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-        var entries = new List<AIPersistedProvider>();
+        var errors = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        var providers = new Dictionary<string, AIProviderConfiguration>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in document.Providers)
         {
-            var configuration = entry.Configuration;
-            var findings = CollectConfigurationErrors(configuration);
+            var findings = CollectConfigurationErrors(entry);
             if (findings.Count > 0)
             {
                 if (mode == AIConfigurationValidationMode.Throw)
-                {
                     throw new ArgumentException(string.Join(" ", findings));
-                }
-
-                configuration = configuration with { Enabled = false };
-                validationErrors[configuration.ProviderId] = findings;
+                errors[entry.ProviderId] = findings;
             }
-
-            entries.Add(entry with { Configuration = Clone(configuration) });
+            providers.Add(entry.ProviderId, findings.Count > 0 ? entry with { Enabled = false } : entry);
         }
 
-        return new ValidatedSettings(
-            new AIConfigurationDocument { Revision = document.Revision, Providers = [.. entries] }, validationErrors);
+        return new ValidatedSettings(document, generation, providers,
+            (document.KeyOverrides ?? []).ToDictionary(entry => entry.ProviderId, StringComparer.OrdinalIgnoreCase), errors);
     }
 
     private static ValidatedDefaults LoadDefaults(IEnumerable<AIProviderDefinition> definitions, AIModelCatalog catalog, AIConfigurationValidationMode mode)
@@ -376,7 +320,7 @@ internal sealed class AIConfigurationService(
         }
     }
 
-    private static IReadOnlyList<string> CollectConfigurationErrors(AIProviderConfiguration configuration)
+    internal static IReadOnlyList<string> CollectConfigurationErrors(AIProviderConfiguration configuration)
     {
         var findings = new List<string>();
         if (string.IsNullOrWhiteSpace(configuration.ProviderId))
@@ -492,7 +436,9 @@ internal sealed class AIConfigurationService(
         IReadOnlyDictionary<string, CodeProvider> Providers,
         IReadOnlyDictionary<string, IReadOnlyList<string>> ValidationErrors);
     private sealed record ValidatedSettings(
-        AIConfigurationDocument Document,
+        OptionsAIProviders Source, long Generation,
+        IReadOnlyDictionary<string, AIProviderConfiguration> Providers,
+        IReadOnlyDictionary<string, AIProviderCredential> Keys,
         IReadOnlyDictionary<string, IReadOnlyList<string>> ValidationErrors);
 }
 
@@ -505,3 +451,8 @@ internal sealed record ResolvedAIProvider(
 
 /// <summary>Contains only findings from the provider settings validator.</summary>
 internal sealed class AIConfigurationValidationException(string message) : ArgumentException(message);
+
+internal sealed class AIConfigurationWriteException(OptionsWriteResult result) : Exception($"Managed provider edit failed with status {result.Status}.")
+{
+    public OptionsWriteStatus Status => result.Status;
+}

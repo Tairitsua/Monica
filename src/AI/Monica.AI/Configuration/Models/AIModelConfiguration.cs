@@ -1,3 +1,4 @@
+using Monica.Configuration.Annotations;
 using Monica.AI.Models;
 
 namespace Monica.AI.Configuration.Models;
@@ -17,6 +18,7 @@ public enum AIModelKind
 public sealed record AIReasoningLevel
 {
     /// <summary>Stable identifier selected by conversations, such as <c>high</c>.</summary>
+    [OptionSetting(IsListItemKey = true)]
     public required string Id { get; init; }
 
     /// <summary>Optional human-readable label; consumers fall back to <see cref="Id"/>.</summary>
@@ -35,6 +37,7 @@ public sealed record AIReasoningLevel
 public sealed record AIModelConfiguration
 {
     /// <summary>Exact model identifier sent to this provider.</summary>
+    [OptionSetting(IsListItemKey = true)]
     public required string ModelName { get; init; }
     /// <summary>Optional presentation name; defaults to the model identifier.</summary>
     public string? DisplayName { get; init; }

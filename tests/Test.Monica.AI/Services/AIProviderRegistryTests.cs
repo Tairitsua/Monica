@@ -47,15 +47,15 @@ public sealed class AIProviderRegistryTests
     [Fact]
     public async Task AcquireProvider_WhenSettingsChange_ShouldRetainOldGenerationUntilFinalLeaseEnds()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var configuration = workspace.CreateService();
-        await configuration.UpsertAsync(AIConfigurationFacadeTests.Provider("provider"), "key", false, 0, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, AIConfigurationFacadeTests.Provider("provider"), "key", false, workspace.Revision(0), TestContext.Current.CancellationToken);
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
         var first = registry.AcquireProvider("provider")!;
         var retained = registry.AcquireProvider("provider")!;
         var oldProvider = first.Provider;
 
-        await configuration.UpsertAsync(AIConfigurationFacadeTests.Provider("provider") with { DisplayName = "Changed" }, null, false, 1, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, AIConfigurationFacadeTests.Provider("provider") with { DisplayName = "Changed" }, null, false, workspace.Revision(1), TestContext.Current.CancellationToken);
         using var latest = registry.AcquireProvider("provider")!;
 
         latest.Provider.Should().NotBeSameAs(oldProvider);
@@ -72,14 +72,14 @@ public sealed class AIProviderRegistryTests
     [Fact]
     public async Task AcquireProvider_WhenProviderIsDisabled_ShouldKeepRunningLeaseAndRejectNewClient()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var configuration = workspace.CreateService();
         var provider = AIConfigurationFacadeTests.Provider("provider");
-        await configuration.UpsertAsync(provider, "key", false, 0, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, provider, "key", false, workspace.Revision(0), TestContext.Current.CancellationToken);
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
         using var running = registry.AcquireProvider("provider")!;
 
-        await configuration.UpsertAsync(provider with { Enabled = false }, null, false, 1, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, provider with { Enabled = false }, null, false, workspace.Revision(1), TestContext.Current.CancellationToken);
         using var disabled = registry.AcquireProvider("provider")!;
 
         running.Provider.GetChatClient().Should().NotBeNull();
@@ -92,13 +92,13 @@ public sealed class AIProviderRegistryTests
     [Fact]
     public async Task RedactDiagnostic_WhenKeyRotates_ShouldUseTheCapturedGenerationKey()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var configuration = workspace.CreateService();
         var provider = AIConfigurationFacadeTests.Provider("provider");
-        await configuration.UpsertAsync(provider, "old-sensitive-key", false, 0, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, provider, "old-sensitive-key", false, workspace.Revision(0), TestContext.Current.CancellationToken);
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
         using var running = registry.AcquireProvider("provider")!;
-        await configuration.UpsertAsync(provider, "new-sensitive-key", false, 1, TestContext.Current.CancellationToken);
+        await configuration.UpsertAsync(workspace.Editor, provider, "new-sensitive-key", false, workspace.Revision(1), TestContext.Current.CancellationToken);
 
         running.RedactDiagnostic("Provider rejected old-sensitive-key").Should().Be("Provider rejected [redacted]");
         using var latest = registry.AcquireProvider("provider")!;

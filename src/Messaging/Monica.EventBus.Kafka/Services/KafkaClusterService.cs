@@ -105,9 +105,9 @@ public sealed class KafkaClusterService(
         }
     }
 
-    private IManagedKafkaClusters? Managed => services?.GetService<IManagedKafkaClusters>();
+    private ManagedKafkaClusters? Managed => services?.GetService<ManagedKafkaClusters>();
 
-    private IManagedKafkaClusters Editor(string? id)
+    private ManagedKafkaClusters Editor(string? id)
     {
         if (id is not null && (string.Equals(RuntimeCluster?.Clone().Normalize().ClusterId, id, StringComparison.OrdinalIgnoreCase) ||
             HostClusters().Any(cluster => string.Equals(cluster.Clone().Normalize().ClusterId, id, StringComparison.OrdinalIgnoreCase))))

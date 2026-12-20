@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Configuration;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Kafka.Abstractions;
+using Monica.EventBus.Kafka.Configurations;
 using Monica.EventBus.Kafka.Facades;
 using Monica.Kafka.UI.Localization;
 using Monica.EventBus.Kafka.Models;
@@ -308,23 +310,36 @@ public sealed class KafkaPageStateTests
         CredentialsManagedExternally = true
     };
 
-    private sealed class EditableCluster(KafkaClusterConfig cluster) : IManagedKafkaClusters
+    private sealed class EditableCluster
     {
         public OptionsRevision Revision { get; } = new("test", "test", 3, null);
         public bool Conflict { get; set; }
-        public IEnumerable<KafkaClusterConfig> GetConnections() => [cluster];
+        public ManagedKafkaClusters Service { get; }
 
-        public Task<OptionsWriteResult> SaveAsync(KafkaClusterUpsertRequest request, CancellationToken ct)
+        public EditableCluster(KafkaClusterConfig cluster)
         {
-            Assert.Equal(Revision, request.Revision);
-            if (Conflict) return Task.FromResult(new OptionsWriteResult(OptionsWriteStatus.Conflict));
-            cluster.SaslPassword = request.Cluster.SaslPassword;
-            cluster.UpdatedAt = DateTimeOffset.UtcNow;
-            return Task.FromResult(new OptionsWriteResult(OptionsWriteStatus.Applied) { Warnings = ["Notification failed"] });
+            var monitor = Substitute.For<IOptionsMonitor<OptionsKafkaClusters>>();
+            var editor = Substitute.For<IOptionsEditor<OptionsKafkaClusters>>();
+            var active = new OptionsKafkaClusters { KafkaClusterConfigs = [KafkaClusterSettings.FromConnection(cluster)] };
+            monitor.CurrentValue.Returns(_ => active);
+            editor.UpdateAsync(Revision, Arg.Any<Action<IOptionsEdit<OptionsKafkaClusters>>>(), Arg.Any<string>(),
+                Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                if (Conflict) return new OptionsWriteResult(OptionsWriteStatus.Conflict);
+                var edit = Substitute.For<IOptionsEdit<OptionsKafkaClusters>>();
+                var item = Substitute.For<IOptionsEdit<KafkaClusterSettings>>();
+                item.Value.Returns(active.KafkaClusterConfigs.Single());
+                edit.WhenForAnyArgs(x => x.UpdateItem<KafkaClusterSettings>(null!, null!, null!))
+                    .Do(change => change.Arg<Action<IOptionsEdit<KafkaClusterSettings>>>()(item));
+                item.When(x => x.Set(Arg.Is<Expression<Func<KafkaClusterSettings, string?>>>(path =>
+                        ((MemberExpression)path.Body).Member.Name == nameof(KafkaClusterSettings.SaslPassword)), Arg.Any<string?>()))
+                    .Do(change => cluster.SaslPassword = change.ArgAt<string>(1));
+                call.Arg<Action<IOptionsEdit<OptionsKafkaClusters>>>()(edit);
+                active = new OptionsKafkaClusters { KafkaClusterConfigs = [KafkaClusterSettings.FromConnection(cluster)] };
+                return new OptionsWriteResult(OptionsWriteStatus.Applied) { Warnings = ["Notification failed"] };
+            });
+            Service = new ManagedKafkaClusters(monitor, editor, new KafkaPerformanceCache());
         }
-
-        public Task<KafkaClusterDraft> OpenAsync(string? id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<OptionsWriteResult> DeleteAsync(string id, OptionsRevision revision, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StateFixture : IAsyncDisposable
@@ -332,11 +347,11 @@ public sealed class KafkaPageStateTests
         private readonly ServiceProvider _services;
         private readonly KafkaPerformancePollingState _polling;
 
-        public StateFixture(KafkaClusterConfig? cluster = null, IManagedKafkaClusters? managed = null,
+        public StateFixture(KafkaClusterConfig? cluster = null, EditableCluster? managed = null,
             IPermissionAuthorizer? authorizer = null)
         {
             var services = new ServiceCollection();
-            if (managed is not null) services.AddSingleton(managed);
+            if (managed is not null) services.AddSingleton(managed.Service);
             _services = services.BuildServiceProvider();
             var kafkaOptions = new ModuleKafkaManagementOption { EnableClusterEditing = managed is not null };
             if (cluster is not null) kafkaOptions.ConfiguredClusters.Add(cluster);

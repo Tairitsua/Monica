@@ -255,7 +255,13 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         var scanner = new ConfigurationDefinitionScanner(_schemaHasher, Option.DefaultSectionPathConvention);
         var registrations = optionsTypes
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
-            .Select(type => new ConfigurationDefinitionRegistration(type, scanner.Scan(type)))
+            .Select(type =>
+            {
+                var definition = scanner.Scan(type);
+                if (Option.Categories.TryGetValue(type, out var category))
+                    definition = definition with { Category = category };
+                return new ConfigurationDefinitionRegistration(type, definition);
+            })
             .OrderBy(static registration => registration.Definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static registration => registration.OptionsType.FullName, StringComparer.Ordinal)
             .ToArray();
@@ -487,6 +493,18 @@ public static class ModuleConfigurationRegistrationExtensions
 /// </summary>
 public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguration>
 {
+    internal Dictionary<Type, string> Categories { get; } = [];
+
+    /// <summary>
+    /// Assigns a host-specific category to a configuration type for grouping, exports and unified versions.
+    /// The module still owns its definition key and section path. This does not activate the type.
+    /// </summary>
+    public void SetCategory<T>(string category) where T : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(category);
+        Categories[typeof(T)] = category;
+    }
+
     internal bool InputPlanApplied { get; set; }
 
     internal ConfigurationSectionPathConvention? InputPlanSectionPathConvention { get; set; }

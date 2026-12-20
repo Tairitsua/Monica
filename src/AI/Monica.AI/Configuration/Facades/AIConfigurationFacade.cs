@@ -1,4 +1,5 @@
 using Monica.Core.Authorization;
+using Monica.Core.Configuration;
 using Monica.Modules;
 using Monica.AI.Abstractions;
 using Monica.AI.Configuration.Models;
@@ -16,6 +17,7 @@ namespace Monica.AI.Configuration.Facades;
 public sealed class AIConfigurationFacade
 {
     private readonly AIConfigurationService _configuration;
+    private readonly IOptionsEditor<OptionsAIProviders>? _editor;
     private readonly IAIProviderFactory _providers;
     private readonly AIModelCatalog _catalog;
 
@@ -23,10 +25,12 @@ public sealed class AIConfigurationFacade
 
     internal AIConfigurationFacade(
         IPermissionAuthorizer authorizer,
-        AIConfigurationService configuration, IAIProviderFactory providers, AIModelCatalog catalog)
+        AIConfigurationService configuration, IAIProviderFactory providers, AIModelCatalog catalog,
+        IOptionsEditor<OptionsAIProviders>? editor = null)
     {
         this.authorizer = authorizer;
         _configuration = configuration;
+        _editor = editor;
         _providers = providers;
         _catalog = catalog;
     }
@@ -39,8 +43,14 @@ public sealed class AIConfigurationFacade
         var canManage = (await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct)).IsAllowed;
         return await ExecuteAsync(async () =>
         {
-            var snapshot = await _configuration.RefreshAsync(ct);
-            if (canManage) return snapshot;
+            if (canManage && _editor is not null)
+            {
+                try { return await _configuration.ReadAsync(_editor, ct); }
+                catch (UnauthorizedAccessException) { /* AI.View still permits the public provider catalog. */ }
+            }
+
+            var snapshot = _configuration.GetSnapshot();
+            if (canManage && _editor is null) return snapshot;
 
             return snapshot with
             {
@@ -64,28 +74,28 @@ public sealed class AIConfigurationFacade
         AIProviderConfiguration configuration,
         string? apiKey,
         bool clearApiKey,
-        long expectedRevision,
+        OptionsRevision expectedRevision,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
-        return await ExecuteAsync(() => _configuration.UpsertAsync(configuration, apiKey, clearApiKey, expectedRevision, ct));
+        return await EditAsync(editor => _configuration.UpsertAsync(editor, configuration, apiKey, clearApiKey, expectedRevision, ct));
     }
 
     /// <summary>Deletes a runtime-created provider. Code-defined providers can be disabled but not deleted.</summary>
-    public async Task<Result<AIConfigurationSnapshot>> RemoveProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default)
+    public async Task<Result<AIConfigurationSnapshot>> RemoveProviderAsync(string providerId, OptionsRevision expectedRevision, CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
-        return await ExecuteAsync(() => _configuration.RemoveAsync(providerId, expectedRevision, ct));
+        return await EditAsync(editor => _configuration.RemoveAsync(editor, providerId, expectedRevision, reset: false, ct));
     }
 
     /// <summary>Removes a persisted override and restores all code-defined values, including the code credential.</summary>
-    public async Task<Result<AIConfigurationSnapshot>> ResetProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default)
+    public async Task<Result<AIConfigurationSnapshot>> ResetProviderAsync(string providerId, OptionsRevision expectedRevision, CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
-        return await ExecuteAsync(() => _configuration.ResetAsync(providerId, expectedRevision, ct));
+        return await EditAsync(editor => _configuration.RemoveAsync(editor, providerId, expectedRevision, reset: true, ct));
     }
 
     /// <summary>
@@ -205,11 +215,27 @@ public sealed class AIConfigurationFacade
         finally { lease?.Dispose(); }
     }
 
+    private Task<Result<AIConfigurationSnapshot>> EditAsync(
+        Func<IOptionsEditor<OptionsAIProviders>, Task<AIConfigurationSnapshot>> operation) =>
+        _editor is null
+            ? Task.FromResult(Result.Failure<AIConfigurationSnapshot>("Provider editing is disabled.", ResultStatus.Forbidden))
+            : ExecuteAsync(() => operation(_editor));
+
     private async Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> operation)
     {
         try { return Result.Success(await operation().ConfigureAwait(false)); }
         catch (OperationCanceledException) { throw; }
-        catch (AIConfigurationConflictException ex) { return Result.Failure<T>(ex.Message, ResultStatus.Conflict); }
+        catch (UnauthorizedAccessException) { return Result.Failure<T>("Configuration access denied.", ResultStatus.Forbidden); }
+        catch (AIConfigurationWriteException ex)
+        {
+            return ex.Status switch
+            {
+                OptionsWriteStatus.Conflict => Result.Failure<T>("AI settings changed. Reload settings before saving.", ResultStatus.Conflict),
+                OptionsWriteStatus.Forbidden => Result.Failure<T>("Configuration access denied.", ResultStatus.Forbidden),
+                OptionsWriteStatus.ValidationFailed => Result.Failure<T>("Invalid AI provider settings.", ResultStatus.BadRequest),
+                _ => Result.Failure<T>("Could not save AI provider settings.")
+            };
+        }
         catch (AIConfigurationValidationException ex) { return Result.Failure<T>(ex.Message, ResultStatus.BadRequest); }
         catch (Exception) { return Result.Failure<T>("AI configuration operation failed."); }
     }

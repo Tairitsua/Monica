@@ -10,9 +10,9 @@ using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Providers;
 using Monica.AI.Storage.Providers;
 using Monica.AI.Configuration;
-using Monica.AI.Configuration.Abstractions;
+using Monica.AI.Configuration.Models;
 using Monica.AI.Configuration.Facades;
-using Monica.AI.Configuration.Providers;
+using Monica.Core.Configuration;
 using Monica.AI.Configuration.Services;
 using Monica.AI.Facades;
 using Monica.AI.Models;
@@ -72,21 +72,22 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
     {
         var services = context.Services;
         services.AddDataProtection();
-        services.TryAddSingleton<IAIConfigurationStore, FileAIConfigurationStore>();
+        if (context.Options.EnableProviderEditing)
+            context.DeclareManagedSettings<OptionsAIProviders>();
         services.TryAddSingleton<AIConfigurationService>();
         services.AddScoped(sp => new AIConfigurationFacade(
             sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<AIConfigurationService>(),
             sp.GetRequiredService<IAIProviderFactory>(),
-            sp.GetRequiredService<AIModelCatalog>()));
+            sp.GetRequiredService<AIModelCatalog>(),
+            context.Options.EnableProviderEditing ? sp.GetRequiredService<IOptionsEditor<OptionsAIProviders>>() : null));
         // Register model directory
         services.AddSingleton(sp =>
         {
             var catalog = new AIModelCatalog();
             catalog.AddReservedModels(ModuleAIOption.GetReservedModels());
 
-            var hostModels = Option.ResolveHostModels?.Invoke(sp) ?? [];
-            foreach (var model in Option.ModelRegistrations.Concat(hostModels))
+            foreach (var model in Option.ModelRegistrations)
             {
                 catalog.AddModel(model);
             }
@@ -139,26 +140,6 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
 /// </summary>
 public static class ModuleAIRegistrationExtensions
 {
-    /// <summary>
-    /// Replaces host-wide provider/model settings persistence. The singleton store must support revision-checked
-    /// atomic writes; credentials reaching it have already been protected by the host's data-protection provider.
-    /// Register the host data-protection key ring consistently across instances that share this store.
-    /// </summary>
-    /// <typeparam name="TStore">Thread-safe configuration storage implementation.</typeparam>
-    /// <param name="module">The AI module registration to configure.</param>
-    /// <returns>The current module registration.</returns>
-    public static ModuleRegistration<ModuleAI, ModuleAIOption> UseConfigurationStore<TStore>(
-        this ModuleRegistration<ModuleAI, ModuleAIOption> module)
-        where TStore : class, IAIConfigurationStore
-    {
-        module.ConfigureServices(context =>
-        {
-            context.Services.RemoveAll<IAIConfigurationStore>();
-            context.Services.AddSingleton<IAIConfigurationStore, TStore>();
-        });
-        return module;
-    }
-
     /// <summary>
     /// Replaces conversation attachment storage. The singleton store must isolate attachments by the supplied
     /// trusted partition and session, enforce upload limits, and publish complete data before returning a reference.
@@ -368,11 +349,12 @@ public class ModuleAIOption : ModuleOptions<ModuleAI>
     /// </summary>
     public int MaxExtractedDocumentCharacters { get; set; } = 200_000;
 
-    /// <summary>Supplies host-owned model registrations when the model catalog is first resolved.</summary>
-    public Func<IServiceProvider, IEnumerable<AIModelInfo>>? ResolveHostModels { get; set; }
-
-    /// <summary>Supplies host-owned OpenAI-compatible provider defaults after host services are available.</summary>
-    public Func<IServiceProvider, IEnumerable<OpenAIProviderOptions>>? ResolveHostOpenAiProviders { get; set; }
+    /// <summary>
+    /// Enables managed provider and model overrides. Defaults to false for code-only registrations.
+    /// Requires a managed write target or a host editor and runtime options binding. Hosts sharing
+    /// protected keys must use the same durable Data Protection key ring and application name.
+    /// </summary>
+    public bool EnableProviderEditing { get; set; }
 
     internal List<AIModelInfo> ModelRegistrations { get; } = [];
 

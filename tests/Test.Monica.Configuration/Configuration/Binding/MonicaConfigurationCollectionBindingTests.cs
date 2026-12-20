@@ -28,6 +28,19 @@ public class MonicaConfigurationCollectionBindingTests
     }
 
     [Fact]
+    public void StartupBinding_WhenInterfaceDefaultIsImmutable_ShouldReplaceItThroughInitSetter()
+    {
+        var configuration = BuildConfiguration(new Dictionary<string, string?>
+        {
+            ["Bootstrap:ReadOnlyItems:0"] = "replacement"
+        });
+
+        var options = ReadStartupOptions<BootstrapListOptions>(configuration);
+
+        options.ReadOnlyItems.Should().Equal("replacement");
+    }
+
+    [Fact]
     public void StartupBinding_WhenListSectionIsMissing_ShouldPreserveDefaultItems()
     {
         var configuration = BuildConfiguration(new Dictionary<string, string?>
@@ -144,6 +157,8 @@ public class MonicaConfigurationCollectionBindingTests
     [Configuration("Bootstrap", Kind = ConfigurationKind.Startup)]
     private sealed class BootstrapListOptions
     {
+        public IReadOnlyList<string> ReadOnlyItems { get; init; } = ["default"];
+
         public List<string> Items { get; set; } = ["default"];
     }
 

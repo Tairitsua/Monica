@@ -6,18 +6,9 @@ using Monica.Kafka;
 
 namespace Monica.EventBus.Kafka.Services;
 
-/// <summary>Connects the selected options type to the workbench while keeping runtime lookups on the monitor.</summary>
-internal interface IManagedKafkaClusters
-{
-    IEnumerable<KafkaClusterConfig> GetConnections();
-    Task<KafkaClusterDraft> OpenAsync(string? id, CancellationToken ct);
-    Task<OptionsWriteResult> SaveAsync(KafkaClusterUpsertRequest request, CancellationToken ct);
-    Task<OptionsWriteResult> DeleteAsync(string id, OptionsRevision revision, CancellationToken ct);
-}
-
-internal sealed class ManagedKafkaClusters<T>(IOptionsMonitor<T> options, IOptionsEditor<T> editor,
-    KafkaPerformanceCache samples)
-    : IManagedKafkaClusters where T : OptionsKafkaClusters
+/// <summary>Edits managed console connections while runtime lookups follow the active monitor.</summary>
+internal sealed class ManagedKafkaClusters(IOptionsMonitor<OptionsKafkaClusters> options,
+    IOptionsEditor<OptionsKafkaClusters> editor, KafkaPerformanceCache samples)
 {
     public IEnumerable<KafkaClusterConfig> GetConnections() =>
         options.CurrentValue.KafkaClusterConfigs.Select(settings => settings.ToConnection());

@@ -8,12 +8,11 @@ namespace Monica.EventBus.Kafka.Configurations;
 
 /// <summary>
 /// Manages additional console connections, independently of the startup-owned EventBus transport.
-/// A host may derive a type with its own configuration identity and metadata.
 /// </summary>
 [ExcludeFromBusinessTypeDiscovery]
 [Configuration("Kafka:Clusters", DefinitionKey = "Monica.Kafka.Clusters", DisplayName = "Kafka console clusters",
     ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
-public class OptionsKafkaClusters
+public sealed class OptionsKafkaClusters
 {
     /// <summary>Editable connections. Each ID must be unique and distinct from host and transport IDs.</summary>
     public List<KafkaClusterSettings> KafkaClusterConfigs { get; set; } = [];

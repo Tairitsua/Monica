@@ -50,7 +50,11 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
     public override void ConfigureServices(ModuleContext<ModuleKafkaManagementOption> context)
     {
         var services = context.Services;
-        if (context.Options.EnableClusterEditing) context.Options.RegisterEditor(context);
+        if (context.Options.EnableClusterEditing)
+        {
+            context.DeclareManagedSettings<OptionsKafkaClusters>();
+            services.AddScoped<ManagedKafkaClusters>();
+        }
         services.TryAddSingleton<KafkaPerformanceCache>();
         services.TryAddSingleton<KafkaBootstrapEndpointProbe>();
         services.TryAddSingleton<KafkaRuntimeBindings>();
@@ -95,22 +99,6 @@ public sealed class ModuleKafkaManagementOption : ModuleOptions<ModuleKafkaManag
     /// or an editor supplied by the host. Host-declared and transport clusters remain read-only.
     /// </summary>
     public bool EnableClusterEditing { get; set; }
-
-    internal Action<ModuleContext<ModuleKafkaManagementOption>> RegisterEditor { get; private set; } =
-        Register<OptionsKafkaClusters>;
-
-    /// <summary>Enables editing with the host's own annotated options subtype, preserving its configuration identity.</summary>
-    public void UseManagedClusters<T>() where T : OptionsKafkaClusters, new()
-    {
-        EnableClusterEditing = true;
-        RegisterEditor = Register<T>;
-    }
-
-    private static void Register<T>(ModuleContext<ModuleKafkaManagementOption> context) where T : OptionsKafkaClusters
-    {
-        context.DeclareManagedSettings<T>();
-        context.Services.AddScoped<IManagedKafkaClusters, ManagedKafkaClusters<T>>();
-    }
 
     /// <summary>
     /// Gets the clusters declared through module configuration.

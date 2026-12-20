@@ -1,3 +1,4 @@
+using Monica.Configuration.Annotations;
 using Monica.AI.Providers;
 
 namespace Monica.AI.Configuration.Models;
@@ -9,6 +10,7 @@ namespace Monica.AI.Configuration.Models;
 public sealed record AIProviderConfiguration
 {
     /// <summary>Stable provider identifier. Model identifiers are scoped to this value.</summary>
+    [OptionSetting(IsListItemKey = true)]
     public required string ProviderId { get; init; }
     /// <summary>Wire protocol. Runtime editing supports OpenAI-compatible and Anthropic providers.</summary>
     public EAIProviderType ProviderType { get; init; } = EAIProviderType.OpenAI;

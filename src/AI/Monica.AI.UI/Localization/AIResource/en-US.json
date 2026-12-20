@@ -822,6 +822,8 @@
     "DefaultChatOn": "Default chat uses",
     "ProviderValidationFinding": "was disabled by startup validation ({0}).",
     "ProviderFallbackFinding": "is one of {0} chat models using the 256K planning fallback.",
+    "ProviderSaveWarning": "Settings saved. Refresh and check runtime status before retrying.",
+    "ProviderReadOnly": "Provider settings are read-only.",
     "ProviderRevisionNote": "Changes apply to new requests. Running requests retain their captured settings · Revision {0}",
     "ReadyChatModels": "Ready chat models",
     "ChatModelScope": "{0} on enabled providers · {1} configured",
