@@ -707,7 +707,7 @@ public sealed class AIChatServicePersistenceTests
             providers.GetProviderInfo("provider").Returns(_ => provider.Info);
             providers.GetDefaultProviderInfo().Returns(_ => provider.Info);
             providers.AcquireProvider(Arg.Any<string?>()).Returns(_ => new TestLease(provider, () => ReleasedLeases++));
-            var capabilityStore = Substitute.For<IAgentCapabilityStateStore>();
+            var capabilityStore = Substitute.For<IAgentCapabilityStateSource>();
             capabilityStore.LoadAsync(Arg.Any<CancellationToken>()).Returns(new AgentCapabilityState());
             var channels = new AgentResponseUpdateChannelContext();
             var factory = new AIChatAgentFactory(tools is null ? [] : [new Contributor(tools)],

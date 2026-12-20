@@ -10,6 +10,9 @@ public sealed class KafkaIntegrationSnapshot
     /// </summary>
     public KafkaIntegrationMode Mode { get; set; }
 
+    /// <summary>Whether this host has selected the additional cluster editor.</summary>
+    public bool ClusterEditingEnabled { get; set; }
+
     /// <summary>True when the host uses the native Kafka EventBus provider, including a host without subscriptions.</summary>
     public bool EventBusRegistered { get; set; }
 
@@ -50,9 +53,6 @@ public sealed class KafkaClusterSummary
 
     /// <summary>True when this cluster is the native Kafka EventBus transport on this host.</summary>
     public bool HasEventBus { get; set; }
-
-    /// <summary>Gets or sets whether this configuration shadows another definition of the same cluster ID.</summary>
-    public bool OverridesDefinition { get; set; }
 
     /// <summary>Gets or sets broker addresses returned by the last successful metadata probe.</summary>
     /// <remarks>Empty until a probe succeeds. The addresses are the broker-advertised identities.</remarks>
@@ -526,9 +526,6 @@ public sealed class KafkaPerformanceSnapshot
     /// <remarks>
     /// The default is false. Default numeric counts in a failed or configuration-only capture are
     /// not evidence of an empty cluster. Optional offset diagnostics do not clear this flag.
-    /// Persistent EF Core console stores must add the corresponding
-    /// <c>KafkaPerformanceSnapshotEntity.HasMetadataSnapshot</c> column through a consumer-owned migration.
-    /// Older stored snapshots default to false and require a fresh capture before their counts are shown as verified.
     /// </remarks>
     public bool HasMetadataSnapshot { get; set; }
 

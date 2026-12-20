@@ -107,11 +107,17 @@ public partial class RAGChunkersPage
             token.ThrowIfCancellationRequested();
             _previews[route.Extension] = fresh;
             if (fresh.IsFailure() || fresh.Data is not { } plan) { Report(fresh.WithoutData()); return; }
+            if (shown.EditRevision != plan.EditRevision)
+            {
+                Report(Result.Failure(K("chkRouteConflict")));
+                return;
+            }
             if (plan.AffectedDocumentCount > 0 && !await ConfirmAsync(K("confirmRouteTitle"),
                     K("confirmRouteBody", plan.Extension, ChunkerName(management, target), plan.AffectedDocumentCount), K("chkApply"))) return;
             token.ThrowIfCancellationRequested();
-            var result = await Chunkers.ApplyRoutingChangeAsync(route.Extension, target);
-            Report(result.WithoutData());
+            var result = await Chunkers.ApplyRoutingChangeAsync(plan, token);
+            if (result.Data?.RequiresReview == true) Warn(K("chkRouteReview"));
+            else Report(result.WithoutData());
             if (!result.IsSuccess()) return;
             SetRouteTarget(route, route.DefaultChunkerId);
             await Workbench.RefreshAsync(force: true, sample: true, token);

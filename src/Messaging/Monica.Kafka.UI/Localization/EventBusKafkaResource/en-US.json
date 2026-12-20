@@ -56,9 +56,11 @@
     },
     "Confirm": {
       "DeleteTitle": "Delete Kafka cluster",
-      "DeleteMessage": "Delete cluster {0} and its sampled snapshots?"
+      "DeleteMessage": "Remove {0} from the managed clusters?"
     },
     "Messages": {
+      "Changed": "Another change was saved while this form was open. Reopen it to review the latest settings.",
+      "ReviewSave": "Saved. Check the active settings and configuration history before making further changes.",
       "Saved": "Kafka cluster saved.",
       "Deleted": "Kafka cluster deleted.",
       "TestSucceeded": "Kafka cluster is reachable.",
@@ -73,7 +75,7 @@
       "SecurityProtocol": "Security protocol",
       "SaslMechanism": "SASL mechanism",
       "SaslUsername": "SASL username",
-      "KeepSaslPassword": "Leave blank to keep the stored password.",
+      "KeepSaslCredentials": "Leave either field blank to keep the stored SASL username or password.",
       "SaslPassword": "SASL password",
       "SslCaLocation": "SSL CA location",
       "JmxHint": "Configuration only; this console does not collect JMX metrics."
@@ -276,7 +278,6 @@
     },
     "GroupTriageDetail": "Lag {0} · {1} unassigned partitions",
     "HostCluster": "Host & cluster",
-    "HostDefinition": "Delete the host-owned definition in host configuration.",
     "HotPartition": "P{0} holds {1} of retained offsets",
     "Hours": "{0} h",
     "IncreasePartitions": "Increase partitions",
@@ -309,14 +310,13 @@
     "OffsetOnly": "Rates use Kafka offsets. The console does not collect JMX metrics.",
     "OffsetSamples": "Offset performance sampling",
     "OutOfConfigured": "/ {0} configured",
-    "Overrides": "{0} effective cluster records override another definition with the same ID.",
     "OverviewCalm": "Reviewed {0} topics and {1} consumer groups. No current metadata or group lifecycle concerns.",
     "OverviewConcern": "Cluster items needing attention",
     "OverviewGroupFinding": "{0} consumer groups require attention, including {1}.",
     "OverviewPopulation": "across {0} topics · {1} consumer groups",
     "OverviewTopicFinding": "{0} topics lack partition metadata, including {1}.",
     "Ownership": {
-      "ConsoleManaged": "Console-managed",
+      "Managed": "Managed configuration",
       "ModuleConfig": "Module config",
       "RuntimeOwned": "Runtime-owned"
     },

@@ -12,14 +12,12 @@ namespace Test.Monica.EventBus.Kafka.Services;
 public sealed class KafkaClusterServiceTests
 {
     [Fact]
-    public async Task ListClustersAsync_WhenRuntimeIdentityWasPersisted_ShouldRetainActualRuntimeTargetAndRedactCredentials()
+    public async Task ListClustersAsync_WhenHostAlsoClaimsTheRuntimeIdentity_ShouldRetainActualRuntimeTargetAndRedactCredentials()
     {
-        var repository = new InMemoryKafkaConsoleRepository();
         var runtime = Cluster("runtime", "runtime.example:9092");
-        await repository.UpsertClusterAsync(Cluster("runtime", "persisted.example:9092"), TestContext.Current.CancellationToken);
         var options = new ModuleKafkaManagementOption();
         options.ConfiguredClusters.Add(Cluster("runtime", "configured.example:9092"));
-        var service = CreateService(repository, options, runtime);
+        var service = CreateService(options, runtime);
 
         var summaries = await service.ListClustersAsync(TestContext.Current.CancellationToken);
         var summary = Assert.Single(summaries);
@@ -27,7 +25,6 @@ public sealed class KafkaClusterServiceTests
 
         Assert.Equal("runtime.example:9092", summary.Config.BootstrapServers);
         Assert.Equal(KafkaClusterOwnership.RuntimeOwned, summary.Ownership);
-        Assert.True(summary.OverridesDefinition);
         Assert.Null(summary.Config.SaslUsername);
         Assert.Null(summary.Config.SaslPassword);
         Assert.DoesNotContain("private-kafka-user", JsonSerializer.Serialize(summaries), StringComparison.Ordinal);
@@ -37,23 +34,6 @@ public sealed class KafkaClusterServiceTests
         Assert.Equal(" private-kafka-secret ", runtime.SaslPassword);
         Assert.Equal(summary.Config.UpdatedAt,
             Assert.Single(await service.ListClustersAsync(TestContext.Current.CancellationToken)).Config.UpdatedAt);
-        Assert.Equal("persisted.example:9092", (await repository.GetClusterAsync("runtime", TestContext.Current.CancellationToken))!.BootstrapServers);
-    }
-
-    [Fact]
-    public async Task MutateCluster_WhenIdentityIsRuntimeOwned_ShouldRejectWithoutChangingPersistence()
-    {
-        var repository = new InMemoryKafkaConsoleRepository();
-        await repository.UpsertClusterAsync(Cluster("runtime", "persisted.example:9092"), TestContext.Current.CancellationToken);
-        var service = CreateService(repository, new ModuleKafkaManagementOption(), Cluster("runtime", "runtime.example:9092"));
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.UpsertClusterAsync(Cluster("runtime", "replacement.example:9092"), TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DeleteClusterAsync(" runtime ", TestContext.Current.CancellationToken));
-
-        var persisted = Assert.Single(await repository.GetClustersAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("persisted.example:9092", persisted.BootstrapServers);
     }
 
     [Fact]
@@ -68,7 +48,7 @@ public sealed class KafkaClusterServiceTests
         admin.ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<KafkaConsumerGroupSummary>>([new()]));
         KafkaClusterConfig? probed = null;
-        var service = new KafkaClusterService(new InMemoryKafkaConsoleRepository(), admin,
+        var service = new KafkaClusterService(admin,
             Options.Create(new ModuleKafkaManagementOption()),
             (configuration, _) =>
             {
@@ -101,44 +81,8 @@ public sealed class KafkaClusterServiceTests
         Assert.DoesNotContain("private-kafka-user", JsonSerializer.Serialize(summary), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task UpsertClusterAsync_WhenEditingRedactedSummary_ShouldRetainCredentialsUnlessReplaced(bool configured)
-    {
-        var repository = new InMemoryKafkaConsoleRepository();
-        var original = Cluster("console", "console.example:9092");
-        var options = new ModuleKafkaManagementOption();
-        if (configured)
-            options.ConfiguredClusters.Add(original);
-        else
-            await repository.UpsertClusterAsync(original, TestContext.Current.CancellationToken);
-        var service = CreateService(repository, options);
-        var edit = Assert.Single(await service.ListClustersAsync(TestContext.Current.CancellationToken)).Config;
-        edit.DisplayName = "Updated display name";
-
-        var summary = await service.UpsertClusterAsync(edit, TestContext.Current.CancellationToken);
-
-        var persisted = (await repository.GetClusterAsync("console", TestContext.Current.CancellationToken))!;
-        Assert.Equal("Updated display name", persisted.DisplayName);
-        Assert.Equal(original.SaslUsername, persisted.SaslUsername);
-        Assert.Equal(original.SaslPassword, persisted.SaslPassword);
-        Assert.Null(summary.Config.SaslUsername);
-        Assert.Null(summary.Config.SaslPassword);
-        edit.SaslUsername = "replacement-user";
-        edit.SaslPassword = " replacement-secret ";
-
-        summary = await service.UpsertClusterAsync(edit, TestContext.Current.CancellationToken);
-
-        persisted = (await repository.GetClusterAsync("console", TestContext.Current.CancellationToken))!;
-        Assert.Equal("replacement-user", persisted.SaslUsername);
-        Assert.Equal(" replacement-secret ", persisted.SaslPassword);
-        Assert.DoesNotContain("replacement-secret", JsonSerializer.Serialize(summary), StringComparison.Ordinal);
-        Assert.DoesNotContain("replacement-user", JsonSerializer.Serialize(summary), StringComparison.Ordinal);
-    }
-
-    private static KafkaClusterService CreateService(IKafkaConsoleRepository repository, ModuleKafkaManagementOption options, KafkaClusterConfig? runtime = null)
-        => new(repository, Substitute.For<IKafkaAdminProvider>(), Options.Create(options),
+    private static KafkaClusterService CreateService(ModuleKafkaManagementOption options, KafkaClusterConfig? runtime = null)
+        => new(Substitute.For<IKafkaAdminProvider>(), Options.Create(options),
             (_, _) => Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("test")), runtime is null ? null : Runtime(runtime));
 
     private static IKafkaClusterConfigProvider Runtime(KafkaClusterConfig cluster)

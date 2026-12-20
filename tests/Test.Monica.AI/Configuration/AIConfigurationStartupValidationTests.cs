@@ -1,4 +1,7 @@
+using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Monica.Configuration.Abstractions;
 using Monica.AI.Configuration;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Configuration.Services;
@@ -63,18 +66,21 @@ public sealed class AIConfigurationStartupValidationTests
     [Fact]
     public async Task LoadSettings_WhenPersistedOverrideIsInvalid_ShouldDisableOverrideInsteadOfThrowing()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         // Interactive edits reject invalid settings; a stale or externally written document must not stop the host.
-        await workspace.Store.WriteAsync(new AIConfigurationDocument
+        var invalid = ValidOverride() with
         {
-            Providers = [new AIPersistedProvider
-            {
-                Configuration = ValidOverride() with
-                {
-                    Models = [new AIModelConfiguration { ModelName = "broken", ContextWindow = 100, MaxOutputTokens = 100 }]
-                }
-            }]
-        }, 0, TestContext.Current.CancellationToken);
+            Models = [new AIModelConfiguration { ModelName = "broken", ContextWindow = 100, MaxOutputTokens = 100 }]
+        };
+        var revision = workspace.Revision(0);
+        var registry = workspace.Services.GetRequiredService<IConfigurationDefinitionRegistry>();
+        await workspace.Services.GetRequiredService<IConfigurationStore>().SaveAsync(new()
+        {
+            Definition = registry.GetRequired(revision.DefinitionKey),
+            ExpectedVersion = revision.Version!.Value,
+            Json = JsonSerializer.Serialize(new OptionsAIProviders { Providers = [invalid] })
+        }, TestContext.Current.CancellationToken);
+        await workspace.RestartAsync();
 
         var restarted = workspace.CreateService();
         var degraded = restarted.GetSnapshot().Providers.Single();
@@ -86,9 +92,9 @@ public sealed class AIConfigurationStartupValidationTests
     [Fact]
     public async Task LoadSettings_WhenValidOverrideReplacesInvalidDefault_ShouldClearValidationErrors()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var healthy = workspace.CreateService(InvalidCapacityProvider());
-        await healthy.UpsertAsync(ValidOverride(), "key", false, 0, TestContext.Current.CancellationToken);
+        await healthy.UpsertAsync(workspace.Editor, ValidOverride(), "key", false, workspace.Revision(0), TestContext.Current.CancellationToken);
 
         var restarted = workspace.CreateService(InvalidCapacityProvider());
         var provider = restarted.Resolve().Providers.Should().ContainSingle().Which;
@@ -99,13 +105,13 @@ public sealed class AIConfigurationStartupValidationTests
     [Fact]
     public async Task Upsert_WhenModeDisablesAtStartup_ShouldStillRejectInvalidRuntimeEdits()
     {
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var service = workspace.CreateService();
 
-        var act = () => service.UpsertAsync(ValidOverride() with
+        var act = () => service.UpsertAsync(workspace.Editor, ValidOverride() with
         {
             Models = [new AIModelConfiguration { ModelName = "broken", ContextWindow = 100, MaxOutputTokens = 100 }]
-        }, "key", false, 0, TestContext.Current.CancellationToken);
+        }, "key", false, workspace.Revision(0), TestContext.Current.CancellationToken);
 
         (await act.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain("broken");
     }

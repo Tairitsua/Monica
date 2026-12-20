@@ -45,7 +45,8 @@ public sealed class ModuleSkillSystemTests
             logs,
             new SkillModuleSelection(KnowledgeBase: true, Rag: false, Mcp: false));
 
-        var info = await application.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+        await using var management = application.CreateScope(ct);
+        var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
 
         var ragKnowledge = info.Skills.Should().ContainSingle(skill => skill.Name == RAG_KNOWLEDGE_SKILL).Which;
         ragKnowledge.RequiredModules.Should().Equal(nameof(ModuleRAG));
@@ -95,7 +96,8 @@ public sealed class ModuleSkillSystemTests
         catalog.FindLocalServer(KNOWLEDGE_BASE_LOOKUP_SKILL).Should().NotBeNull();
         catalog.FindLocalServer(RAG_KNOWLEDGE_SKILL).Should().BeNull();
 
-        var info = await application.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+        await using var management = application.CreateScope(ct);
+        var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
         var mcpEntry = info.McpEntries.Should().ContainSingle().Which;
         mcpEntry.Name.Should().Be(KNOWLEDGE_BASE_LOOKUP_SKILL);
         mcpEntry.McpHostExposureActive.Should().BeFalse();
@@ -121,7 +123,8 @@ public sealed class ModuleSkillSystemTests
         // Discovery still registers and constructs the skill; only its availability is gated by the catalog.
         application.Services.GetRequiredService<KnowledgeBaseLookupSkill>().Should().BeOfType<KnowledgeBaseLookupSkill>();
 
-        var info = await application.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+        await using var management = application.CreateScope(ct);
+        var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
 
         var lookup = info.Skills.Should().ContainSingle(skill => skill.Name == KNOWLEDGE_BASE_LOOKUP_SKILL).Which;
         lookup.IsBuiltInEnabled.Should().BeTrue();
@@ -142,7 +145,8 @@ public sealed class ModuleSkillSystemTests
             new CapturingLoggerProvider(),
             new SkillModuleSelection(KnowledgeBase: true, Rag: false, Mcp: false, UnsatisfiedSkill: true));
 
-        var act = () => application.Services.GetRequiredService<IAgentCapabilityService>();
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        var act = () => scope.Resolve<IAgentCapabilityService>();
 
         // A skill whose required modules are all loaded must not be skipped when its own dependency is missing.
         var exception = act.Should().Throw<InvalidOperationException>().Which;
@@ -159,7 +163,8 @@ public sealed class ModuleSkillSystemTests
             new CapturingLoggerProvider(),
             new SkillModuleSelection(KnowledgeBase: true, Rag: true, Mcp: false));
 
-        var info = await application.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+        await using var management = application.CreateScope(ct);
+        var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
         var ragKnowledge = info.Skills.Should().ContainSingle(skill => skill.Name == RAG_KNOWLEDGE_SKILL).Which;
         ragKnowledge.DisabledReason.Should().BeNull();
         ragKnowledge.IsEnabled.Should().BeTrue();
@@ -237,15 +242,14 @@ public sealed class ModuleSkillSystemTests
 
             if (selection.Rag)
             {
-                builder.AddRAG(options => options.ChunkerRoutingStoreFilePath = Path.Combine(root, "rag", "routes.json"))
+                builder.AddRAG()
                     .UseVectorStoreInMemoryProvider()
                     .AddFakeEmbeddingsModel();
             }
 
             if (selection.Mcp)
             {
-                builder.AddMcp(options =>
-                    options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"));
+                builder.AddMcp();
                 builder.AddAuthorization(auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
             }
         }

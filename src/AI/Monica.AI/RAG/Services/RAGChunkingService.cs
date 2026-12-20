@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Logging;
+using Monica.AI.Configuration.Services;
+using Monica.Core.Configuration;
 using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Abstractions;
@@ -14,7 +17,8 @@ internal sealed class RAGChunkingService(
     IKnowledgeDocumentSourceStore sourceStore,
     RAGIndexStateCoordinator indexStateCoordinator,
     RAGVectorCollectionCoordinator vectorCollections,
-    ChunkerRegistry chunkerRegistry)
+    ChunkerRegistry chunkerRegistry,
+    ILogger<RAGChunkingService> logger)
 {
     /// <summary>Builds a chunk view from persisted source content.</summary>
     public async Task<DocumentChunkView?> GetDocumentChunkViewAsync(
@@ -78,11 +82,9 @@ internal sealed class RAGChunkingService(
     /// <summary>Returns chunker registrations and routing state.</summary>
     public async Task<ChunkerManagementState> GetManagementStateAsync(CancellationToken ct = default)
     {
-        var registrations = chunkerRegistry.GetManagementStateAsync(ct);
-        var documents = indexStateStore.GetAllDocumentStatesAsync(ct);
-        await Task.WhenAll(registrations, documents);
-
-        var extensions = documents.Result
+        var registrations = chunkerRegistry.GetManagementState();
+        var documents = await indexStateStore.GetAllDocumentStatesAsync(ct);
+        var extensions = documents
             .GroupBy(static state => KnowledgeDocumentPathPolicy.GetExtension(state.DocumentPath).ToLowerInvariant())
             .OrderBy(static group => group.Key, StringComparer.Ordinal)
             .Select(static group => new ChunkerExtensionInventory(group.Key, group.Count(),
@@ -92,8 +94,8 @@ internal sealed class RAGChunkingService(
             .ToArray();
         return new ChunkerManagementState
         {
-            Chunkers = registrations.Result.Chunkers,
-            Routes = registrations.Result.Routes,
+            Chunkers = registrations.Chunkers,
+            Routes = registrations.Routes,
             Extensions = extensions
         };
     }
@@ -102,10 +104,11 @@ internal sealed class RAGChunkingService(
     public async Task<ChunkerRoutingChangePreview> PreviewRoutingChangeAsync(
         string extension,
         string targetChunkerId,
+        OptionsDocument<ChunkerRoutingConfiguration>? draft,
         CancellationToken ct = default)
     {
         var normalizedExtension = NormalizeExtension(extension);
-        var route = (await chunkerRegistry.GetRoutesAsync(ct)).FirstOrDefault(candidate =>
+        var route = chunkerRegistry.GetRoutes(draft?.Value).FirstOrDefault(candidate =>
                         string.Equals(candidate.Extension, normalizedExtension, StringComparison.OrdinalIgnoreCase))
                     ?? throw new NotSupportedException(
                         $"No chunker route is available for extension '{normalizedExtension}'.");
@@ -119,6 +122,7 @@ internal sealed class RAGChunkingService(
         return new ChunkerRoutingChangePreview
         {
             Extension = normalizedExtension,
+            EditRevision = draft?.Revision,
             CurrentChunkerId = route.DefaultChunkerId,
             TargetChunkerId = targetChunkerId,
             AffectedDocumentCount = affected.Count,
@@ -130,43 +134,62 @@ internal sealed class RAGChunkingService(
         };
     }
 
-    /// <summary>Applies a routing change and invalidates vectors created by the old chunker.</summary>
+    /// <summary>Commits the reviewed route before touching indexed documents.</summary>
     public async Task<ChunkerRoutingApplyResult> ApplyRoutingChangeAsync(
-        string extension,
-        string targetChunkerId,
-        CancellationToken ct = default)
+        ChunkerRoutingChangePreview preview, IOptionsEditor<ChunkerRoutingConfiguration> editor,
+        CancellationToken ct)
     {
-        var preview = await PreviewRoutingChangeAsync(extension, targetChunkerId, ct);
-        if (string.Equals(preview.CurrentChunkerId, preview.TargetChunkerId, StringComparison.OrdinalIgnoreCase))
+        if (preview.EditRevision is null) throw new AISettingsEditException(OptionsWriteStatus.Forbidden);
+        var extension = NormalizeExtension(preview.Extension);
+        var affected = await GetAffectedDocumentsAsync(extension, ct);
+        if (affected.Count != preview.AffectedDocumentCount ||
+            !affected.Select(item => item.KnowledgeBase.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                .SetEquals(preview.AffectedKnowledgeBaseIds))
+            throw new AISettingsEditException(OptionsWriteStatus.Conflict);
+
+        var saved = await editor.CommitAsync(preview.EditRevision, edit =>
         {
-            return new ChunkerRoutingApplyResult
+            var route = chunkerRegistry.GetRoutes(edit.Value).Single(row => row.Extension == extension);
+            if (!string.Equals(route.DefaultChunkerId, preview.CurrentChunkerId, StringComparison.OrdinalIgnoreCase))
+                throw new AISettingsEditException(OptionsWriteStatus.Conflict);
+            var target = route.CandidateChunkerIds.Single(id =>
+                string.Equals(id, preview.TargetChunkerId, StringComparison.OrdinalIgnoreCase));
+            if (target == route.DefaultChunkerId) return;
+            edit.Set(x => x.DefaultChunkers, new Dictionary<string, string>(edit.Value.DefaultChunkers,
+                StringComparer.OrdinalIgnoreCase) { [extension] = target });
+        }, $"Change default chunker for {extension}", ct);
+
+        var marked = 0;
+        var review = saved.RequiresReview();
+        if (saved.Status == OptionsWriteStatus.Applied)
+        {
+            // The setting is durable. A partial cleanup must be reported separately from a rejected save.
+            try
             {
-                Extension = preview.Extension,
-                TargetChunkerId = preview.TargetChunkerId,
-                MarkedPendingDocumentCount = 0
-            };
+                foreach (var item in affected)
+                {
+                    _ = await vectorCollections.RemoveIndexedDocumentDataAsync(item.KnowledgeBase, item.State, CancellationToken.None);
+                    await indexStateCoordinator.SetPendingStateAsync(item.State, resetChunkMetadata: true, CancellationToken.None);
+                    marked++;
+                }
+                foreach (var knowledgeBase in affected.Select(item => item.KnowledgeBase)
+                             .DistinctBy(kb => kb.Id, StringComparer.OrdinalIgnoreCase))
+                    await indexStateCoordinator.RefreshKnowledgeBaseStatsAsync(knowledgeBase, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Saved route for {Extension}, but cleanup stopped after marking {Count} documents pending.",
+                    extension, marked);
+                review = true;
+            }
         }
 
-        var affected = await GetAffectedDocumentsAsync(preview.Extension, ct);
-        foreach (var item in affected)
-        {
-            _ = await vectorCollections.RemoveIndexedDocumentDataAsync(item.KnowledgeBase, item.State, ct);
-            await indexStateCoordinator.SetPendingStateAsync(item.State, resetChunkMetadata: true, ct);
-        }
-
-        foreach (var knowledgeBase in affected
-                     .Select(static item => item.KnowledgeBase)
-                     .DistinctBy(static knowledgeBase => knowledgeBase.Id, StringComparer.OrdinalIgnoreCase))
-        {
-            await indexStateCoordinator.RefreshKnowledgeBaseStatsAsync(knowledgeBase, ct);
-        }
-
-        await chunkerRegistry.SetDefaultChunkerAsync(preview.Extension, preview.TargetChunkerId, ct);
         return new ChunkerRoutingApplyResult
         {
-            Extension = preview.Extension,
+            Extension = extension,
             TargetChunkerId = preview.TargetChunkerId,
-            MarkedPendingDocumentCount = affected.Count
+            MarkedPendingDocumentCount = marked,
+            RequiresReview = review
         };
     }
 

@@ -1,3 +1,4 @@
+using Monica.Configuration.Bootstrap;
 using System.Reflection;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
@@ -27,7 +28,8 @@ internal sealed class McpTestApplicationFactory(
     Action<WebApplicationBuilder>? configureHost = null,
     Action<IServiceCollection>? configureServices = null,
     Action<ModuleAuthorizationOption>? authorize = null,
-    Action<ModuleAuthorizationOption>? management = null)
+    Action<ModuleAuthorizationOption>? management = null,
+    bool managed = true)
     : MonicaTestApplicationFactory<McpTestApplicationFactory>
 {
     protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
@@ -36,7 +38,7 @@ internal sealed class McpTestApplicationFactory(
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp, management);
+        ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp, management, managed);
         builder.AddAIEndpoints();
         if (authorize is not null) builder.AddAuthorization(authorize);
     }
@@ -44,7 +46,8 @@ internal sealed class McpTestApplicationFactory(
     protected override void ConfigureServices(IServiceCollection services)
     {
         base.ConfigureServices(services);
-        services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(
+            Path.Combine(files.Options.Value.StorageRootPath, "key-ring"))).SetApplicationName("McpTests");
         configureServices?.Invoke(services);
     }
 
@@ -55,12 +58,24 @@ internal sealed class McpTestApplicationFactory(
         bool knowledgeBase = false,
         bool rag = false,
         Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
-        Action<ModuleAuthorizationOption>? management = null)
+        Action<ModuleAuthorizationOption>? management = null,
+        bool managed = true)
     {
         var root = files.Options.Value.StorageRootPath;
         builder.AddAuthorization(management ?? (auth => auth.For(AIPermissions.View, AIPermissions.Manage,
             McpPermissions.View, McpPermissions.Manage).AllowAnonymous()));
-        builder.AddAI(options => options.StorageRootPath = root);
+        if (managed)
+        {
+            builder.AddAuthorization(auth => auth.For(ConfigurationPermissions.View, ConfigurationPermissions.Edit).AllowAnonymous());
+            builder.AddConfiguration(MonicaConfigurationInputPlan.Create(plan => plan.UseFileConfigurationStore(options =>
+                options.RootDirectory = Path.Combine(root, "managed"))));
+        }
+        builder.AddAI(options =>
+        {
+            options.StorageRootPath = root;
+            options.EnableCapabilityEditing = managed;
+            options.EnableProviderEditing = managed;
+        });
         if (knowledgeBase)
         {
             builder.AddKnowledgeBase(options =>
@@ -72,13 +87,12 @@ internal sealed class McpTestApplicationFactory(
 
         if (rag)
         {
-            builder.AddRAG(options => options.ChunkerRoutingStoreFilePath = Path.Combine(root, "rag", "routes.json"))
+            builder.AddRAG(options => options.EnableRoutingEditing = managed)
                 .UseVectorStoreInMemoryProvider()
                 .AddFakeEmbeddingsModel();
         }
 
-        var mcp = builder.AddMcp(options =>
-            options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"));
+        var mcp = builder.AddMcp(options => options.EnableProfileEditing = managed);
         if (servers is not null)
         {
             mcp.ConfigureServices(context =>

@@ -92,8 +92,8 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
         remove => _session.StateChanged -= value;
     }
 
-    /// <summary>Loads detached repository evidence without treating failed default counts as a successful capture.</summary>
-    /// <param name="snapshot">Repository evidence, or null when no capture is recorded.</param>
+    /// <summary>Loads detached cache evidence without treating failed default counts as a successful capture.</summary>
+    /// <param name="snapshot">Cached evidence, or null when no capture is recorded.</param>
     public void SetSnapshot(KafkaPerformanceSnapshot? snapshot) =>
         _session.SetSnapshot(snapshot, snapshot is null ? null : new KafkaSamplingTarget(snapshot.ClusterId));
 

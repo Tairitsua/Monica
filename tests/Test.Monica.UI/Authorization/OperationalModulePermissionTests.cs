@@ -75,7 +75,7 @@ public sealed class OperationalModulePermissionTests
         Assert.Equal(denied, (await events.UnsubscribeAsync(default)).Status);
         var kafka = scope.Resolve<KafkaConsoleFacade>();
         Assert.Equal(denied, (await kafka.ListClustersAsync(Token)).Status);
-        Assert.Equal(denied, (await kafka.DeleteClusterAsync("missing", Token)).Status);
+        Assert.Equal(denied, (await kafka.DeleteClusterAsync("missing", new("key", "source", 0, null), Token)).Status);
         Assert.Equal(denied, (await kafka.ProbeBrokersAsync("missing", Token)).Status);
     }
 
@@ -136,7 +136,7 @@ public sealed class OperationalModulePermissionTests
             builder.AddRepositoryUI();
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             builder.AddEventBusUI();
-            builder.AddKafkaManagement().UseInMemoryStore();
+            builder.AddKafkaManagement();
             builder.AddKafkaUI();
             builder.AddHealthCheckUI();
             builder.AddOpenTelemetry().UseInProcessCollector();

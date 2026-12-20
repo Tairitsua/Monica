@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Monica.AI.KnowledgeBase.Models;
 
 namespace Monica.AI.RAG.Models;
@@ -55,6 +56,9 @@ public sealed class ChunkerRouteDescriptor
 /// </summary>
 public sealed class ChunkerManagementState
 {
+    /// <summary>Whether the host registered a routing editor.</summary>
+    public bool CanEdit { get; internal set; }
+
     public required IReadOnlyList<ChunkerDescriptor> Chunkers { get; init; }
 
     public required IReadOnlyList<ChunkerRouteDescriptor> Routes { get; init; }
@@ -68,6 +72,9 @@ public sealed class ChunkerManagementState
 /// </summary>
 public sealed class ChunkerRoutingChangePreview
 {
+    /// <summary>Version reviewed by the operator. Null when editing is unavailable.</summary>
+    public OptionsRevision? EditRevision { get; init; }
+
     public required string Extension { get; init; }
 
     public required string CurrentChunkerId { get; init; }
@@ -89,6 +96,9 @@ public sealed class ChunkerRoutingApplyResult
     public required string TargetChunkerId { get; init; }
 
     public required int MarkedPendingDocumentCount { get; init; }
+
+    /// <summary>The setting committed but reload or index maintenance needs operator review.</summary>
+    public bool RequiresReview { get; init; }
 }
 
 /// <summary>

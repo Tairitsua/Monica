@@ -1,3 +1,5 @@
+using Monica.AI.Configuration.Services;
+using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Monica.AI.AgentCapabilities.Abstractions;
@@ -70,12 +72,13 @@ public sealed class AgentCapabilityFacade(
     public async Task<Result> SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(kind == AgentCapabilityKind.Mcp ? McpPermissions.Manage : AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure();
 
-        return await ExecuteAsync(() => capabilityService.SetCatalogEnabledAsync(kind, isEnabled, ct));
+        return await ExecuteAsync(() => capabilityService.SetCatalogEnabledAsync(kind, isEnabled, expectedRevision, ct));
     }
 
     /// <summary>
@@ -85,12 +88,13 @@ public sealed class AgentCapabilityFacade(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(kind == AgentCapabilityKind.Mcp ? McpPermissions.Manage : AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure();
 
-        return await ExecuteAsync(() => capabilityService.SetEntryEnabledAsync(kind, name, isEnabled, ct));
+        return await ExecuteAsync(() => capabilityService.SetEntryEnabledAsync(kind, name, isEnabled, expectedRevision, ct));
     }
 
     /// <summary>
@@ -99,25 +103,27 @@ public sealed class AgentCapabilityFacade(
     public async Task<Result> SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure();
 
-        return await ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, ct));
+        return await ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, expectedRevision, ct));
     }
 
-    private static async Task<Result> ExecuteAsync(Func<Task> operation)
+    private static async Task<Result> ExecuteAsync(Func<Task<OptionsWriteResult>> operation)
     {
         try
         {
-            await operation();
-            return Result.Success();
+            var saved = await operation();
+            return saved.RequiresReview() ? Result.Success().WithMessage(AISettingsEditing.ReviewMessage) : Result.Success();
         }
         catch (OperationCanceledException)
         {
             throw;
         }
+        catch (AISettingsEditException ex) { return Result.Failure(ex.Message, ex.ResultStatus); }
         catch (Exception)
         {
             return Result.Failure("AgentCapability operation failed.");

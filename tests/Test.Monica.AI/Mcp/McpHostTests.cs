@@ -1,3 +1,4 @@
+using NSubstitute;
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
@@ -62,17 +63,15 @@ public sealed class McpHostTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("capabilities.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "{broken", ct);
+        var source = Substitute.For<IAgentCapabilityStateSource>();
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("independent")],
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
-        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var application = await factory.CreateAsync(seams => seams.With(source), ct);
 
         application.Services.GetRequiredService<McpHostExposureState>().GetRequiredSnapshot()
             .IsServerExposed("independent").Should().BeTrue();
-        File.Exists(path + ".lock").Should().BeFalse();
+        await source.DidNotReceive().LoadAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -175,7 +174,8 @@ public sealed class McpHostTests
         var expectedServers = rag ? new[] { LOOKUP, RAG } : [LOOKUP];
         await using (var application = await factory.CreateAsync(cancellationToken: ct))
         {
-            var capabilityService = application.Services.GetRequiredService<IAgentCapabilityService>();
+            await using var commandScope = application.CreateScope(ct);
+            var capabilityService = commandScope.Resolve<IAgentCapabilityService>();
             var info = await capabilityService.GetManagementInfoAsync(ct);
             info.Skills.Where(skill => skill.Name == LOOKUP || skill.Name == RAG)
                 .Should().HaveCount(2).And.OnlyContain(skill => !skill.IsMcpServerExposureEnabled);
@@ -196,7 +196,7 @@ public sealed class McpHostTests
 
             foreach (var name in expectedServers)
             {
-                await capabilityService.SetSkillMcpServerEnabledAsync(name, true, ct);
+                await capabilityService.SetSkillMcpServerEnabledAsync(name, true, ct: ct);
                 var updated = await capabilityService.GetManagementInfoAsync(ct);
                 updated.Skills.Single(skill => skill.Name == name).IsMcpServerExposureEnabled.Should().BeTrue();
                 updated.McpEntries.Single(entry => entry.Name == name).McpHostExposureActive.Should().BeFalse();
@@ -206,7 +206,8 @@ public sealed class McpHostTests
 
         await using (var restarted = await factory.CreateAsync(cancellationToken: ct))
         {
-            var info = await restarted.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+            await using var commandScope = restarted.CreateScope(ct);
+            var info = await commandScope.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
             info.McpEntries.Should().OnlyContain(entry => entry.McpHostExposureActive == true);
             info.McpEntries.Select(entry => entry.Name).Should().BeEquivalentTo(expectedServers);
             using var http = McpTestApplicationFactory.CreateHttpClient(restarted);

@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
     <ProjectReference Include="..\..\src\AI\Monica.AI\Monica.AI.csproj" />
+    <ProjectReference Include="..\..\src\Configuration\Monica.Configuration\Monica.Configuration.csproj" />
   </ItemGroup>
 
   <ItemGroup>

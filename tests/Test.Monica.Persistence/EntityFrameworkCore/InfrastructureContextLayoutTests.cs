@@ -6,7 +6,6 @@ using Monica.Configuration.EfCore.DbContext;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EntityFrameworkCore.Extensions;
 using Monica.EntityFrameworkCore.Models;
-using Monica.Kafka.EfCore.Providers.EfCore;
 using Monica.JobScheduler.EfCore;
 using Monica.Modules;
 using Monica.Repository.Inbox.Models;
@@ -30,7 +29,6 @@ public sealed class InfrastructureContextLayoutTests
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
         Assert.All(scope.Resolve<ConfigurationDbContext>().Model.GetEntityTypes(), e => Assert.Equal(schema, e.GetSchema()));
         Assert.All(scope.Resolve<JobSchedulerDbContext>().Model.GetEntityTypes(), e => Assert.Equal(schema, e.GetSchema()));
-        Assert.All(scope.Resolve<KafkaConsoleDbContext>().Model.GetEntityTypes(), e => Assert.Equal(schema, e.GetSchema()));
         var repository = scope.Resolve<LayoutRepositoryContext>();
         Assert.Equal(schema, repository.Model.FindEntityType(typeof(OutboxMessage))!.GetSchema());
         Assert.Equal(schema, repository.Model.FindEntityType(typeof(InboxReceipt))!.GetSchema());
@@ -72,7 +70,6 @@ public sealed class InfrastructureContextLayoutTests
             monica.AddRepository()
                 .AddRepositoryDbContext<ConfigurationDbContext>(Configure)
                 .AddRepositoryDbContext<JobSchedulerDbContext>(Configure)
-                .AddRepositoryDbContext<KafkaConsoleDbContext>(Configure)
                 .AddRepositoryDbContext<LayoutRepositoryContext>(Configure)
                 .AddOutbox<LayoutRepositoryContext>(o =>
                 {

@@ -9,6 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel/Monica.DataChannel.csproj" />

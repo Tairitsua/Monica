@@ -19,7 +19,7 @@ internal sealed class AIChatService(
     IAIProviderFactory providerFactory,
     IOptions<ModuleAIOption> options,
     IAIChatAgentFactory agentFactory,
-    IAgentCapabilityStateStore capabilityStateStore,
+    IAgentCapabilityStateSource capabilityStateStore,
     AgentStreamingCoordinator streamingCoordinator,
     IChatAttachmentStore attachmentStore)
 {

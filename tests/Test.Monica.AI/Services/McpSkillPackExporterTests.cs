@@ -1,3 +1,5 @@
+using NSubstitute;
+using Microsoft.AspNetCore.DataProtection;
 using System.Reflection;
 using System.Text;
 using AwesomeAssertions;
@@ -288,8 +290,9 @@ public sealed class McpSkillPackExporterTests : IDisposable
             new ServiceCollection().BuildServiceProvider(),
             NullLogger<LocalMcpServerCatalog>.Instance);
         var exposureState = new McpHostExposureState();
-        var externalProfiles = new ExternalMcpProfileCatalog(localCatalog, [], new FileExternalMcpClientProfileStore(
-            options, NullLogger<FileExternalMcpClientProfileStore>.Instance));
+        var profiles = Substitute.For<IOptionsMonitor<OptionsMcpClients>>();
+        profiles.CurrentValue.Returns(new OptionsMcpClients());
+        var externalProfiles = new ExternalMcpProfileCatalog(localCatalog, [], profiles, new EphemeralDataProtectionProvider());
         var clientFactory = new ExternalMcpClientFactory(loggerFactory);
         var catalog = new MonicaMcpCatalog(
             localCatalog,

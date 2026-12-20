@@ -32,7 +32,7 @@
             <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? "filled" : "outlined")" disabled="@IsWorking" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
             @switch (Workspace)
             {
-                case KafkaWorkspace.Clusters:
+                case KafkaWorkspace.Clusters when State.Integration.ClusterEditingEnabled:
                     <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
                         <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@IsWorking" @onclick="OpenCreateClusterAsync"><MoIcon Icon="@MoIcons.Add" />@L["Replica:NewCluster"]</button>
                     </MoAuthorize>

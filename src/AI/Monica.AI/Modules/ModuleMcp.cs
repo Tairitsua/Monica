@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
@@ -109,7 +110,8 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
             ServiceDescriptor.Singleton<IAIChatAgentContributor, McpChatAgentContributor>());
         services.AddScoped(sp => new McpFacade(
             sp.GetRequiredService<IPermissionAuthorizer>(),
-            sp.GetRequiredService<IExternalMcpClientProfileStore>(),
+            sp.GetRequiredService<ExternalMcpProfileCatalog>(),
+            context.Options.EnableProfileEditing ? sp.GetRequiredService<IOptionsEditor<OptionsMcpClients>>() : null,
             sp.GetRequiredService<MonicaMcpCatalog>(),
             sp.GetRequiredService<IAgentCapabilityService>(),
             sp.GetRequiredService<McpSkillPackExporter>(),
@@ -161,7 +163,7 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
                 typeof(MonicaStdioMcpHostedService));
         });
 
-        services.TryAddSingleton<IExternalMcpClientProfileStore, FileExternalMcpClientProfileStore>();
+        if (context.Options.EnableProfileEditing) context.DeclareManagedSettings<OptionsMcpClients>();
         services.TryAddSingleton<ExternalMcpClientFactory>();
 
         foreach (var profile in Option.ExternalMcpClientProfiles)
@@ -239,11 +241,10 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
     public bool ExposeToolErrorDetail { get; set; }
 
     /// <summary>
-    /// Relative or absolute file path used to persist runtime-managed external MCP client profiles,
-    /// independent of the AI storage root. Defaults to <c>monica_data/ai/external_mcp_clients.json</c>.
-    /// Structurally invalid files fail reads and writes; manual edits require explicit cache reload.
+    /// Enables editing of external HTTP clients. Defaults to false. Supply a managed write target
+    /// and a durable Data Protection key ring shared by replicas. Code registrations stay read-only.
     /// </summary>
-    public string ExternalMcpClientProfileStoreFilePath { get; set; } = "monica_data/ai/external_mcp_clients.json";
+    public bool EnableProfileEditing { get; set; }
 
     /// <summary>
     /// Adds a code-defined external MCP client profile to Monica's MCP catalog.

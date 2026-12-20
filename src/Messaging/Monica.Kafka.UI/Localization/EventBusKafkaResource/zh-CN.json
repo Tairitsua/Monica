@@ -56,9 +56,11 @@
     },
     "Confirm": {
       "DeleteTitle": "删除 Kafka 集群",
-      "DeleteMessage": "删除集群 {0} 及其采样快照？"
+      "DeleteMessage": "从托管配置中删除集群 {0}？"
     },
     "Messages": {
+      "Changed": "打开窗口后配置已变更。请重新打开并核对最新内容。",
+      "ReviewSave": "已保存。请核对当前生效的配置和变更历史，无需重复提交。",
       "Saved": "Kafka 集群已保存。",
       "Deleted": "Kafka 集群已删除。",
       "TestSucceeded": "Kafka 集群可连接。",
@@ -73,7 +75,7 @@
       "SecurityProtocol": "安全协议",
       "SaslMechanism": "SASL 机制",
       "SaslUsername": "SASL 用户名",
-      "KeepSaslPassword": "留空即保留已保存的密码。",
+      "KeepSaslCredentials": "SASL 用户名和密码分别留空时，保留对应的已保存值。",
       "SaslPassword": "SASL 密码",
       "SslCaLocation": "SSL CA 路径",
       "JmxHint": "仅保存配置；此控制台不采集 JMX 指标。"
@@ -276,7 +278,6 @@
     },
     "GroupTriageDetail": "积压 {0} · {1} 个分区未分配",
     "HostCluster": "主机与集群",
-    "HostDefinition": "请在宿主配置中删除此集群定义。",
     "HotPartition": "P{0} 占保留位点的 {1}",
     "Hours": "{0} 小时",
     "IncreasePartitions": "增加分区",
@@ -309,14 +310,13 @@
     "OffsetOnly": "速率来自 Kafka 位点。控制台未采集 JMX 指标。",
     "OffsetSamples": "位点性能采样",
     "OutOfConfigured": "/ {0} 个已配置",
-    "Overrides": "{0} 个生效的集群记录覆盖了同标识的其他定义。",
     "OverviewCalm": "已检查 {0} 个主题和 {1} 个消费组。当前未发现元数据或消费组生命周期异常。",
     "OverviewConcern": "需关注的集群条目",
     "OverviewGroupFinding": "{0} 个消费组需关注，包括 {1}。",
     "OverviewPopulation": "涉及 {0} 个主题 · {1} 个消费组",
     "OverviewTopicFinding": "{0} 个主题缺少分区元数据，包括 {1}。",
     "Ownership": {
-      "ConsoleManaged": "控制台管理",
+      "Managed": "托管配置",
       "ModuleConfig": "模块配置",
       "RuntimeOwned": "运行时拥有"
     },

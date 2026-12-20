@@ -5,7 +5,7 @@ public sealed record ConfigurationMutationGroupApplyRequest
 {
     public required string Label { get; init; }
     public string? Reason { get; init; }
-    public ConfigurationMutationContext Context { get; init; } = new();
+    internal ConfigurationMutationContext Context { get; init; } = new();
     public IReadOnlyList<ConfigurationMutationCommand> Commands { get; init; } = [];
 }
 

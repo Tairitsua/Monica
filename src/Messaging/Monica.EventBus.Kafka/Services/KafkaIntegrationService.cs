@@ -30,6 +30,7 @@ public sealed class KafkaIntegrationService(
         return new KafkaIntegrationSnapshot
         {
             Mode = mode,
+            ClusterEditingEnabled = options.Value.EnableClusterEditing,
             EventBusRegistered = runtime is not null,
             Bindings = bindings,
             ActiveProviderName = runtime is null ? "Not registered" : "Kafka",

@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using System.Net;
@@ -15,7 +16,6 @@ using Monica.AI.Providers;
 using Monica.AI.RAG.Abstractions;
 using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Models;
-using Monica.AI.RAG.Providers;
 using Monica.AI.Services;
 using Monica.AI.RAG.Services;
 using Monica.AI.RAG.Services.Support;
@@ -82,7 +82,7 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
         services.AddSingleton<RAGVectorCollectionCoordinator>();
         services.AddSingleton<RAGIndexStateCoordinator>();
         services.AddSingleton<ChunkerRegistry>();
-        services.TryAddSingleton<IChunkerRoutingStore, FileChunkerRoutingStore>();
+        if (context.Options.EnableRoutingEditing) context.DeclareManagedSettings<ChunkerRoutingConfiguration>();
         services.AddScoped<ChunkViewCoordinator>();
         services.AddSingleton<RAGBatchIndexOperationRegistry>();
         services.AddScoped<BatchIndexCoordinator>();
@@ -105,7 +105,8 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
         services.AddScoped(sp => new ChunkerFacade(
             sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<RAGChunkingService>(),
-            sp.GetRequiredService<ILogger<ChunkerFacade>>()));
+            sp.GetRequiredService<ILogger<ChunkerFacade>>(),
+            context.Options.EnableRoutingEditing ? sp.GetRequiredService<IOptionsEditor<ChunkerRoutingConfiguration>>() : null));
 
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IDocumentChunker, ProductionMarkdownDocumentChunker>());
@@ -137,9 +138,9 @@ public class ModuleRAGOption : ModuleOptions<ModuleRAG>
     public int DefaultTopK { get; set; } = 5;
 
     /// <summary>
-    /// Relative file path for extension-to-chunker routing configuration.
+    /// Enables online routing edits. Defaults to false. Requires a managed editor and runtime binding.
     /// </summary>
-    public string ChunkerRoutingStoreFilePath { get; set; } = "monica_data/rag/chunker_routing.json";
+    public bool EnableRoutingEditing { get; set; }
 
     /// <summary>
     /// Target chunk size for the production markdown chunker.
@@ -341,31 +342,6 @@ public static class ModuleRAGRegistrationExtensions
         => !https && string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             ? IPAddress.Loopback.ToString()
             : host;
-
-    /// <summary>
-    /// Uses a custom chunker routing store implementation.
-    /// </summary>
-    public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseChunkerRoutingStore<TStore>(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
-        where TStore : class, IChunkerRoutingStore
-    {
-        module.ConfigureServices(ctx =>
-        {
-            ctx.Services.AddSingleton<IChunkerRoutingStore, TStore>();
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Uses file-based extension routing store.
-    /// </summary>
-    public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseChunkerRoutingFileProvider(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
-    {
-        module.ConfigureServices(ctx =>
-        {
-            ctx.Services.AddSingleton<IChunkerRoutingStore, FileChunkerRoutingStore>();
-        });
-        return module;
-    }
 
     /// <summary>
     /// Uses fake embeddings for testing and development through the unified AI provider pipeline.

@@ -213,6 +213,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             Reason = _runtimeContext.AutonomousWork ? "Managed configuration may publish and initialize its store."
                 : "Managed configuration reads existing values; publication and initialization are disabled."
         });
+        services.TryAddScoped<ConfigurationOperationAccess>();
         services.TryAddScoped<ConfigurationFacade>();
     }
 
@@ -243,14 +244,11 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
     {
         discovery.Match(
             TypeQuery.ConcreteClass.HasAttribute<ConfigurationAttribute>(),
-            (_, matches) =>
+            (context, matches) =>
             {
-                if (matches.Count == 0)
-                {
-                    return;
-                }
-
-                var typesToAnalyze = matches.Select(static match => match.Type).ToArray();
+                var typesToAnalyze = matches.Select(static match => match.Type)
+                    .Union(context.GetDeclaredManagedSettings()).ToArray();
+                if (typesToAnalyze.Length == 0) return;
                 ConfigurationDefinitionRegistration[] registrations = null!;
                 ScheduleStartupWork(
                     "build-configuration-definitions",
@@ -265,7 +263,13 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         var scanner = new ConfigurationDefinitionScanner(_schemaHasher, Option.DefaultSectionPathConvention);
         var registrations = optionsTypes
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
-            .Select(type => new ConfigurationDefinitionRegistration(type, scanner.Scan(type)))
+            .Select(type =>
+            {
+                var definition = scanner.Scan(type);
+                if (Option.Categories.TryGetValue(type, out var category))
+                    definition = definition with { Category = category };
+                return new ConfigurationDefinitionRegistration(type, definition);
+            })
             .OrderBy(static registration => registration.Definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static registration => registration.OptionsType.FullName, StringComparer.Ordinal)
             .ToArray();
@@ -320,6 +324,8 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         string sectionPath,
         string definitionKey)
     {
+        services.TryAddScoped(typeof(IOptionsEditor<>).MakeGenericType(optionsType),
+            typeof(ManagedOptionsEditor<>).MakeGenericType(optionsType));
         var optionsBuilder = ADD_OPTIONS_METHOD.MakeGenericMethod(optionsType).Invoke(null, [services])
             ?? throw new InvalidOperationException($"Failed to create OptionsBuilder for '{optionsType.FullName}'.");
 
@@ -404,6 +410,18 @@ public static class ModuleConfigurationRegistrationExtensions
 /// </summary>
 public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguration>
 {
+    internal Dictionary<Type, string> Categories { get; } = [];
+
+    /// <summary>
+    /// Assigns a host-specific category to a configuration type for grouping, exports and snapshot selection.
+    /// The module still owns its definition key and section path. This does not activate the type.
+    /// </summary>
+    public void SetCategory<T>(string category) where T : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(category);
+        Categories[typeof(T)] = category;
+    }
+
     internal bool InputPlanApplied { get; set; }
 
     internal ConfigurationSectionPathConvention? InputPlanSectionPathConvention { get; set; }

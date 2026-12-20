@@ -1,3 +1,5 @@
+using Monica.AI.Configuration.Services;
+using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
@@ -14,17 +16,20 @@ public sealed class ChunkerFacade
 {
     private readonly RAGChunkingService chunkingService;
     private readonly ILogger<ChunkerFacade> logger;
+    private readonly IOptionsEditor<ChunkerRoutingConfiguration>? editor;
 
     private readonly IPermissionAuthorizer authorizer;
 
     internal ChunkerFacade(
         IPermissionAuthorizer authorizer,
         RAGChunkingService chunkingService,
-        ILogger<ChunkerFacade> logger)
+        ILogger<ChunkerFacade> logger,
+        IOptionsEditor<ChunkerRoutingConfiguration>? editor)
     {
         this.authorizer = authorizer;
         this.chunkingService = chunkingService;
         this.logger = logger;
+        this.editor = editor;
     }
 
     public async Task<Result<ChunkerManagementState>> GetManagementStateAsync()
@@ -35,6 +40,8 @@ public sealed class ChunkerFacade
         try
         {
             var state = await chunkingService.GetManagementStateAsync();
+            state.CanEdit = editor is not null && (await authorizer.AuthorizeAsync(RAGPermissions.Manage)).IsAllowed
+                && await editor.ReadForEditingAsync(CancellationToken.None) is not null;
             return Result.Success(state);
         }
         catch (Exception ex)
@@ -53,7 +60,8 @@ public sealed class ChunkerFacade
 
         try
         {
-            var preview = await chunkingService.PreviewRoutingChangeAsync(extension, targetChunkerId);
+            var draft = await editor.ReadForEditingAsync(CancellationToken.None);
+            var preview = await chunkingService.PreviewRoutingChangeAsync(extension, targetChunkerId, draft);
             return Result.Success(preview);
         }
         catch (Exception ex)
@@ -67,25 +75,23 @@ public sealed class ChunkerFacade
         }
     }
 
+    /// <summary>Applies the exact preview that was reviewed. Reload on conflict.</summary>
     public async Task<Result<ChunkerRoutingApplyResult>> ApplyRoutingChangeAsync(
-        string extension,
-        string targetChunkerId)
+        ChunkerRoutingChangePreview preview, CancellationToken ct = default)
     {
-        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage);
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure<ChunkerRoutingApplyResult>();
 
         try
         {
-            var result = await chunkingService.ApplyRoutingChangeAsync(extension, targetChunkerId);
-            return Result.Success(result);
+            if (editor is null) throw new AISettingsEditException(OptionsWriteStatus.Forbidden);
+            return Result.Success(await chunkingService.ApplyRoutingChangeAsync(preview, editor, ct));
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (AISettingsEditException ex) { return Result.Failure<ChunkerRoutingApplyResult>(ex.Message, ex.ResultStatus); }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Failed to apply chunker routing change for extension '{Extension}' to '{ChunkerId}'.",
-                extension,
-                targetChunkerId);
+            logger.LogError(ex, "Failed to apply routing change for extension '{Extension}'.", preview.Extension);
             return Result.Failure<ChunkerRoutingApplyResult>("Failed to apply routing change.");
         }
     }

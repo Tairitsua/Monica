@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Monica.AI.AgentCapabilities.Models;
 
 namespace Monica.AI.AgentCapabilities.Abstractions;
@@ -23,32 +24,35 @@ public interface IAgentCapabilityService
     /// <summary>
     /// Persists the global runtime switch without reading or invalidating capability sources.
     /// </summary>
-    Task SetCatalogEnabledAsync(
+    Task<OptionsWriteResult> SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default);
 
     /// <summary>
     /// Persists the runtime switch for one entry without reading or invalidating capability sources.
     /// </summary>
-    Task SetEntryEnabledAsync(
+    Task<OptionsWriteResult> SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default);
 
     /// <summary>
     /// Persists whether a skill should be exposed as an MCP server on the next host startup.
     /// </summary>
-    Task SetSkillMcpServerEnabledAsync(
+    Task<OptionsWriteResult> SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default);
 
     /// <summary>
     /// Removes one persisted entry override without reading or invalidating capability sources.
     /// </summary>
-    Task RemoveEntryOverrideAsync(
+    Task<OptionsWriteResult> RemoveEntryOverrideAsync(
         AgentCapabilityKind kind,
         string name,
         CancellationToken ct = default);

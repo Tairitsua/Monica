@@ -16,10 +16,10 @@ public sealed class DraftModelDiscoveryTests
     public async Task UnsavedDiscovery_ShouldUseDraftConnectionAndLeaveStoreAndRegistryUntouched()
     {
         await using var endpoint = new LoopbackModelEndpoint((_, _) => Task.FromResult((200, MODELS)));
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog, workspace.Editor);
 
         var result = await facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "", BaseUrl = endpoint.BaseUrl },
             "draft-key", ct: TestContext.Current.CancellationToken);
@@ -31,7 +31,7 @@ public sealed class DraftModelDiscoveryTests
         result.Data[0].SupportsImage.Should().BeTrue();
         result.Data[0].SupportsTools.Should().BeNull();
         settings.CurrentRevision.Should().Be(0);
-        workspace.Store.Read().Providers.Should().BeEmpty();
+        workspace.Active.Providers.Should().BeEmpty();
         registry.GetAllProviderInfos().Should().BeEmpty();
     }
 
@@ -39,11 +39,11 @@ public sealed class DraftModelDiscoveryTests
     public async Task EditingDiscovery_ShouldUseSavedKeyOnlyWhenExplicitAndPreserveMetadataOverrides()
     {
         await using var endpoint = new LoopbackModelEndpoint((_, _) => Task.FromResult((200, MODELS)));
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var settings = workspace.CreateService(new AIProviderDefinition(EAIProviderType.OpenAI,
             new OpenAIProviderOptions { ProviderId = "saved", ApiKey = "code-key", BaseUrl = "https://old.invalid" }));
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog, workspace.Editor);
         var draft = new AIProviderConfiguration
         {
             ProviderId = "saved", BaseUrl = endpoint.BaseUrl,
@@ -61,7 +61,7 @@ public sealed class DraftModelDiscoveryTests
         result.Data!.Single().SupportsImage.Should().BeFalse();
         result.Data!.Single().MaxOutputTokens.Should().Be(8192);
         settings.GetSnapshot().Providers.Single().Configuration.BaseUrl.Should().Be("https://old.invalid");
-        workspace.Store.Read().Providers.Should().BeEmpty();
+        workspace.Active.Providers.Should().BeEmpty();
     }
 
     [Fact]
@@ -69,28 +69,28 @@ public sealed class DraftModelDiscoveryTests
     {
         await using var endpoint = new LoopbackModelEndpoint((_, _) => Task.FromResult((401,
             """{"error":{"message":"Authentication rejected draft-secret","type":"authentication_error"}}""")));
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog, workspace.Editor);
 
         var result = await facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "draft", BaseUrl = endpoint.BaseUrl },
             "draft-secret", ct: TestContext.Current.CancellationToken);
 
         result.Status.Should().NotBe(ResultStatus.Ok);
         result.Message.Should().Be("Model discovery failed.").And.NotContain("draft-secret");
-        workspace.Store.Read().Revision.Should().Be(0);
+        (await workspace.Editor.ReadAsync(TestContext.Current.CancellationToken)).Revision.Should().Be(workspace.Revision(0));
     }
 
     [Fact]
     public async Task DiscoverDraftModelsAsync_WhenReplacementKeyIsSupplied_ShouldPreferItWithoutChangingSavedKey()
     {
         await using var endpoint = new LoopbackModelEndpoint((_, _) => Task.FromResult((200, MODELS)));
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var settings = workspace.CreateService(new AIProviderDefinition(EAIProviderType.OpenAI,
             new OpenAIProviderOptions { ProviderId = "saved", ApiKey = "saved-key" }));
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog, workspace.Editor);
 
         var result = await facade.DiscoverDraftModelsAsync(
             new AIProviderConfiguration { ProviderId = "saved", BaseUrl = endpoint.BaseUrl },
@@ -101,7 +101,7 @@ public sealed class DraftModelDiscoveryTests
         result.Data.Should().ContainSingle();
         (await endpoint.Credential.Task).Should().Be("Bearer replacement-key");
         settings.Resolve().Providers.Single().ApiKey.Should().Be("saved-key");
-        workspace.Store.Read().Revision.Should().Be(0);
+        (await workspace.Editor.ReadAsync(TestContext.Current.CancellationToken)).Revision.Should().Be(workspace.Revision(0));
     }
 
     [Fact]
@@ -112,10 +112,10 @@ public sealed class DraftModelDiscoveryTests
             await Task.Delay(Timeout.Infinite, ct);
             return (200, MODELS);
         });
-        using var workspace = new ConfigurationTestWorkspace();
+        using var workspace = await ConfigurationTestWorkspace.OpenAsync();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog, workspace.Editor);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var fetching = facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "draft", BaseUrl = endpoint.BaseUrl }, "key", ct: cancellation.Token);
         await endpoint.Credential.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -124,7 +124,7 @@ public sealed class DraftModelDiscoveryTests
 
         var observe = () => fetching;
         await observe.Should().ThrowAsync<OperationCanceledException>();
-        workspace.Store.Read().Revision.Should().Be(0);
+        (await workspace.Editor.ReadAsync(TestContext.Current.CancellationToken)).Revision.Should().Be(workspace.Revision(0));
     }
 
     private const string MODELS = """

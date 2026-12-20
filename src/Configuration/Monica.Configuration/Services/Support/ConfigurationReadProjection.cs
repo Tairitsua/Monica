@@ -1,13 +1,43 @@
+using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
 using static Monica.Configuration.Models.ConfigurationSensitivity;
 
-namespace Monica.Configuration.Facades;
+namespace Monica.Configuration.Services.Support;
 
 /// <summary>Projects detached evidence without exposing protected values or deployment paths.</summary>
 internal static class ConfigurationReadProjection
 {
+    // Only the editor's detached candidate is redacted. Never mutate an IOptionsMonitor instance.
+    internal static void RedactOptions(ConfigurationLocalDefinitionDescriptor local, object value)
+    {
+        if (IsSensitiveKey(local.Definition.SectionPath) || MustHide(local.Root, value))
+            throw new UnauthorizedAccessException("Sensitive configuration read access is required.");
+
+        bool MustHide(ConfigurationObjectNodeDescriptor node, object? current)
+        {
+            if (current is null) return false;
+            if (node.Schema.IsSensitive || IsSensitiveKey(node.Schema.Name)) return true;
+            if (node.Schema.NodeKind == ConfigurationNodeKind.Scalar)
+                return IsSensitiveValue(current.ToString() ?? "");
+            if (node.DictionaryValue is { } entry)
+                return ConfigurationObjectMaterializer.ReadDictionaryEntries(local.Definition, current, node.Schema.RelativePath, "editor")
+                    .Any(pair => IsSensitiveKey(pair.Key) || MustHide(entry, pair.Value));
+            if (node.ListItem is { } item)
+                return ((IEnumerable)current).Cast<object?>().Any(element => MustHide(item, element));
+
+            foreach (var child in node.Properties)
+            {
+                var property = child.Property;
+                if (!MustHide(child.Node, property.GetValue(current))) continue;
+                if (property.SetMethod is not { IsPublic: true }) return true;
+                property.SetValue(current, null);
+            }
+            return false;
+        }
+    }
+
     [return: NotNullIfNotNull(nameof(source))]
     internal static ConfigurationSourceDescriptor? Descriptor(ConfigurationSourceDescriptor? source)
         => source is null or { SourcePath: null, PhysicalPath: null }

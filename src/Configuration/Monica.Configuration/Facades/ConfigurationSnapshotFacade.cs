@@ -1,8 +1,7 @@
-using System.Security.Claims;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
 using Monica.Configuration.Services;
-using Monica.Core.Identity;
+using Monica.Configuration.Services.Support;
 using Monica.Core.Results;
 using Monica.Modules;
 
@@ -14,19 +13,17 @@ internal sealed class ConfigurationSnapshotFacade(
     ConfigurationSnapshotOptions options,
     ConfigurationSnapshotCoordinator coordinator,
     ConfigurationSnapshotService service,
-    IConfigurationSnapshotStore store,
-    ICallerPrincipalResolver caller,
-    CallerPrincipalScope principals) : IConfigurationSnapshots
+    IConfigurationSnapshotStore store) : IConfigurationSnapshots
 {
     public bool ProtectLatest => options.ProtectLatest;
 
     public Task<Result<ConfigurationSnapshotSummary>> CaptureAsync(string reason, CancellationToken cancellationToken = default) =>
-        ExecuteEditAsync(async context =>
+        access.ExecuteEditAsync(async operation =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(reason);
             var scope = await coordinator.SelectAsync(null, cancellationToken);
-            return (await coordinator.CaptureAsync(scope, null, context, cancellationToken)).Summary;
-        }, reason, null, cancellationToken);
+            return (await coordinator.CaptureAsync(scope, null, operation.Context with { Reason = reason }, cancellationToken)).Summary;
+        }, cancellationToken);
 
     public Task<Result<IReadOnlyList<ConfigurationSnapshotSummary>>> ListAsync(DateTimeOffset? from = null,
         DateTimeOffset? to = null, string? definitionKey = null, int limit = 100, long? beforeId = null,
@@ -51,12 +48,15 @@ internal sealed class ConfigurationSnapshotFacade(
     public async Task<Result<ConfigurationSnapshotRestoreResult>> RestoreAsync(ConfigurationSnapshotRestoreRequest request,
         CancellationToken cancellationToken = default)
     {
-        var result = await ExecuteEditAsync(context => service.RestoreAsync(request, context, cancellationToken),
-            request.Reason, committed => committed with
+        var result = await access.ExecuteEditAsync(async operation =>
+        {
+            var committed = await service.RestoreAsync(request, operation.Context, cancellationToken);
+            return committed with
             {
-                ApplyResult = ConfigurationReadProjection.Applied(committed.ApplyResult, false),
+                ApplyResult = ConfigurationReadProjection.Applied(committed.ApplyResult, operation.Sensitive),
                 Results = committed.Results.Select(ConfigurationReadProjection.Mutation).ToArray()
-            }, cancellationToken);
+            };
+        }, cancellationToken);
         if (result.Data is { } restored)
         {
             result.Status = ConfigurationFacade.Status(restored.ApplyResult);
@@ -67,20 +67,4 @@ internal sealed class ConfigurationSnapshotFacade(
 
     public Task<Result> DeleteAsync(long snapshotId, CancellationToken cancellationToken = default) =>
         access.WriteAsync(() => service.DeleteSnapshotAsync(snapshotId, cancellationToken), cancellationToken);
-
-    private async Task<Result<T>> ExecuteEditAsync<T>(Func<ConfigurationMutationContext, Task<T>> action,
-        string? reason, Func<T, T>? redact, CancellationToken ct)
-    {
-        var principal = await caller.GetPrincipalAsync(ct);
-        using var scope = principals.Use(principal);
-        var identity = principal.Identities.FirstOrDefault(candidate => candidate.IsAuthenticated);
-        var id = identity?.FindFirst("uid") ?? identity?.FindFirst(ClaimTypes.NameIdentifier) ?? identity?.FindFirst("sub");
-        var context = new ConfigurationMutationContext
-        {
-            ModifierId = id?.Value,
-            ModifierName = identity?.FindFirst("nickname")?.Value ?? identity?.Name ?? id?.Value ?? "Anonymous",
-            Reason = reason
-        };
-        return await access.ReadAsync(() => action(context), ConfigurationPermissions.Edit, redact, ct);
-    }
 }

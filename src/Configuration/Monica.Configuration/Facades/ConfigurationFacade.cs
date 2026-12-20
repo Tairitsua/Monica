@@ -167,12 +167,12 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
     /// <summary>Commits definition edits to their configured write targets and returns validation, concurrency and post-commit outcomes.</summary>
     public Task<Result<ConfigurationMutationGroupApplyResult>> ApplyMutationGroupAsync(
         ConfigurationMutationGroupApplyRequest request, CancellationToken cancellationToken = default) =>
-        ApplyAsync(() => Mutations.ApplyAsync(request, cancellationToken), cancellationToken);
+        ApplyAsync(context => Mutations.ApplyAsync(request with { Context = context }, cancellationToken), cancellationToken);
 
     public Task<Result<ConfigurationMutationGroupApplyResult>> MutateAsync(ConfigurationMutationRequest request,
         CancellationToken cancellationToken = default) => ApplyMutationGroupAsync(new()
     {
-        Label = $"Edit {request.DefinitionKey}", Context = request.Context, Commands = [new ConfigurationMutationCommand
+        Label = $"Edit {request.DefinitionKey}", Reason = request.Reason, Commands = [new ConfigurationMutationCommand
         {
             RequestId = Guid.CreateVersion7().ToString("D"), DefinitionKey = request.DefinitionKey, LogicalPath = request.LogicalPath,
             MutationKind = request.MutationKind, Value = request.Value, ExpectedVersion = request.ExpectedVersion, ExpectedRevision = request.ExpectedRevision
@@ -224,18 +224,25 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
         RollbackHistoriesAsync([historyId], reason);
 
     public Task<Result<ConfigurationMutationGroupApplyResult>> RollbackHistoriesAsync(IReadOnlyList<string> historyIds, string? reason = null,
-        CancellationToken cancellationToken = default) => ApplyAsync(() => Rollback.RollbackHistoriesAsync(historyIds, new() { Reason = reason }, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken = default) => ApplyAsync(context => Rollback.RollbackHistoriesAsync(historyIds, context with { Reason = reason }, cancellationToken), cancellationToken);
 
     public Task<Result<ConfigurationMutationGroupApplyResult>> RollbackGroupAsync(string groupId, string? reason = null,
-        CancellationToken cancellationToken = default) => ApplyAsync(() => Rollback.RollbackGroupAsync(groupId, new() { Reason = reason }, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken = default) => ApplyAsync(context => Rollback.RollbackGroupAsync(groupId, context with { Reason = reason }, cancellationToken), cancellationToken);
 
-    private async Task<Result<ConfigurationMutationGroupApplyResult>> ApplyAsync(Func<Task<ConfigurationMutationGroupApplyResult>> operation, CancellationToken cancellationToken)
+    internal async Task<Result<T>> ExecuteEditAsync<T>(Func<ConfigurationAccess, Task<T>> operation, CancellationToken ct)
     {
-        var result = await ReadAsync(async () =>
-        {
-            var sensitive = (await authorizer.AuthorizeAsync(ConfigurationPermissions.ViewSensitive, ct: cancellationToken)).IsAllowed;
-            return ConfigurationReadProjection.Applied(await operation(), sensitive);
-        }, ConfigurationPermissions.Edit, ct: cancellationToken);
+        var access = await services.GetRequiredService<ConfigurationOperationAccess>().WriteAsync(ct);
+        if (!access.Decision.IsAllowed) return access.Decision.ToFailure<T>();
+        try { return Result.Success(await operation(access)); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception exception) { return Result.Failure<T>(FailureMessage(exception), ErrorStatus(exception)); }
+    }
+
+    private async Task<Result<ConfigurationMutationGroupApplyResult>> ApplyAsync(
+        Func<ConfigurationMutationContext, Task<ConfigurationMutationGroupApplyResult>> operation, CancellationToken cancellationToken)
+    {
+        var result = await ExecuteEditAsync(async access =>
+            ConfigurationReadProjection.Applied(await operation(access.Context), access.Sensitive), cancellationToken);
         if (result.Data is { } applied)
         {
             result.Status = Status(applied);

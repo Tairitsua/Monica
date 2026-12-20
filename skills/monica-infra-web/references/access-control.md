@@ -53,6 +53,10 @@ Names are case-insensitive across the host. For a permission already declared by
 
 For page and button checks see `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries`. For caller identity see `$monica-infra-execution` → `references/caller-context-and-authority.md#carry-trusted-context-into-local-execution`.
 
+## Attribute a write
+
+Use scoped `ICallerPrincipalResolver.GetPrincipalAsync(ct)` to await the current interactive identity. Authorize and record the same principal for each operation. `CallerIdentity.FromPrincipal(principal)` in `Monica.Core.Identity` reads the first authenticated identity. It uses `AuthorityClaimTypes.UserId` (`uid`), then `NameIdentifier` or `sub`, and prefers the nickname for display. The shared claim names ship in `Monica.Core` under `Monica.Authority.Identity.Models`. An anonymous principal supplies no user ID. This projection grants no access. Managed configuration writers already capture it on the server.
+
 ## Authorize a loaded resource
 
 When the decision needs an order, declare `p.Write("Orders.Delete", PermissionTraits.Destructive).RequiresResource<Order>()` and configure its host rule. A host can also elevate `.SupportsResource<Order>()` to required with `AddResourceRequirement<Order>(...)`. Required resources preclude `[RequirePermission]` for that permission. Inject scoped `IPermissionAuthorizer` in the handler or facade and check the loaded order on every call before returning protected data or mutating state.

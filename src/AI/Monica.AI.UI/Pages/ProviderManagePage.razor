@@ -27,12 +27,20 @@
                     disabled="@State.IsBusy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                 <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                        disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
+                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
             </MoAuthorize>
         </Actions>
     </AIAdministrationHeader>
 
     @if (State.IsBusy) { <progress class="mo-progress" data-tone="primary" aria-label="@L["Administration:Loading"]"></progress> }
+    @if (State.Snapshot.Warnings.Count > 0)
+    {
+        <div role="status" class="aiw-scope-strip">@L["Workspace:ProviderSaveWarning"]</div>
+    }
+    @if (State.HasLoaded && State.Snapshot.EditRevision is null)
+    {
+        <div class="aiw-scope-strip">@L["Workspace:ProviderReadOnly"]</div>
+    }
     @if (State.Error is { } error)
     {
         <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(State.IsStale ? State.CapturedAt : null)"
@@ -48,7 +56,7 @@
             <Actions>
                 <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                     <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                            disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
+                            disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
                 </MoAuthorize>
             </Actions>
         </AIWorkspaceEmptyState>
@@ -355,11 +363,11 @@
     private RenderFragment ProviderActions(AIProviderSettings provider) => @<div class="aiw-provider-ribbon-actions">
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
+                    disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditModelAsync(provider, null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                    disabled="@(State.IsBusy || !IsReady(provider))" @onclick="@(() => DiscoverAsync(provider))"><MoIcon Icon="@MoIcons.Search" />@L["Workspace:DiscoverModels"]</button>
+                    disabled="@(State.IsBusy || !State.CanEdit || !IsReady(provider))" @onclick="@(() => DiscoverAsync(provider))"><MoIcon Icon="@MoIcons.Search" />@L["Workspace:DiscoverModels"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <button type="button" class="mo-button" data-variant="outlined" data-size="small"
@@ -368,19 +376,19 @@
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                    disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(provider))"><MoIcon Icon="@MoIcons.Edit" />@L["Workspace:EditProviderEvidence"]</button>
+                    disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditProviderAsync(provider))"><MoIcon Icon="@MoIcons.Edit" />@L["Workspace:EditProviderEvidence"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <button type="button" class="mo-button" data-variant="text" data-size="small"
-                    disabled="@(State.IsBusy || provider.ValidationErrors.Count > 0)"
+                    disabled="@(State.IsBusy || !State.CanEdit || provider.ValidationErrors.Count > 0)"
                     @onclick="@(() => ToggleProviderAsync(provider))">@L[provider.Configuration.Enabled ? "Workspace:Disable" : "Workspace:Enable"]</button>
         </MoAuthorize>
         @if (provider.IsCodeDefined && provider.HasOverride) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><button type="button"
                 class="mo-button" data-variant="text" data-size="small"
-                disabled="@State.IsBusy" @onclick="@(() => ResetOrRemoveAsync(provider, true))"><MoIcon Icon="@MoIcons.Restore" />@L["Settings:ResetOverride"]</button></MoAuthorize> }
+                disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => ResetOrRemoveAsync(provider, true))"><MoIcon Icon="@MoIcons.Restore" />@L["Settings:ResetOverride"]</button></MoAuthorize> }
         @if (!provider.IsCodeDefined) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><button type="button"
                 class="mo-button record-danger-button" data-tone="error" data-variant="text" data-size="small"
-                disabled="@State.IsBusy" @onclick="@(() => ResetOrRemoveAsync(provider, false))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button></MoAuthorize> }
+                disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => ResetOrRemoveAsync(provider, false))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button></MoAuthorize> }
     </div>;
 
     private RenderFragment ModelActions(AIProviderSettings provider, AIModelConfiguration model, bool textActions) => @<div class="@(textActions ? "aiw-provider-evidence-actions" : "model-row-actions")">
@@ -388,7 +396,7 @@
         {
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                 <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                        disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
+                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
             </MoAuthorize>
             @if (model.Kind == AIModelKind.Chat)
             {
@@ -401,20 +409,20 @@
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                         <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                                disabled="@State.IsBusy" @onclick="@(() => SetDefaultAsync(provider, model))"><MoIcon Icon="@MoIcons.Star" />@L["Workspace:SetDefault"]</button>
+                                disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => SetDefaultAsync(provider, model))"><MoIcon Icon="@MoIcons.Star" />@L["Workspace:SetDefault"]</button>
                     </MoAuthorize>
                 }
             }
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                 <button type="button" class="mo-button record-danger-button" data-tone="error" data-variant="text"
-                        data-size="small" disabled="@State.IsBusy" @onclick="@(() => DeleteModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button>
+                        data-size="small" disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => DeleteModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button>
             </MoAuthorize>
         }
         else
         {
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                 <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                        disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
+                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
             </MoAuthorize>
             @if (model.Kind == AIModelKind.Chat)
             {
@@ -428,14 +436,14 @@
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                         <button type="button" class="mo-icon-button" data-size="small"
-                                disabled="@State.IsBusy" @onclick="@(() => SetDefaultAsync(provider, model))"
+                                disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => SetDefaultAsync(provider, model))"
                                 aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]"><MoIcon Icon="@MoIcons.Star" /></button>
                     </MoAuthorize>
                 }
             }
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
                 <button type="button" class="mo-icon-button" data-tone="error" data-size="small"
-                        disabled="@State.IsBusy" @onclick="@(() => DeleteModelAsync(provider, model))"
+                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => DeleteModelAsync(provider, model))"
                         aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
             </MoAuthorize>
         }

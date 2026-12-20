@@ -68,7 +68,7 @@ public sealed class ChatSessionSnapshotTests
     private static AIChatService CreateService() => new(
         Substitute.For<IAIProviderFactory>(), Options.Create(new ModuleAIOption()),
         new TestAIChatAgentFactory(static (_, _, _) => throw new InvalidOperationException("Snapshots must not activate runtime.")),
-        Substitute.For<IAgentCapabilityStateStore>(),
+        Substitute.For<IAgentCapabilityStateSource>(),
         new AgentStreamingCoordinator(new AIChatRuntimeContextAccessor(), new AgentResponseUpdateChannelContext()),
         Substitute.For<IChatAttachmentStore>());
 

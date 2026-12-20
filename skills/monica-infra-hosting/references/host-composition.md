@@ -38,6 +38,10 @@ The highest-priority source supplying the list replaces the entire list, even wh
 
 If a custom pipeline has no identifiable appsettings boundary, call `builder.SetMonicaEnvironmentFileInsertionIndex(index)` from `Monica.Core.Configuration` after adding sources and before `AddMonica`. Files go before the indexed source. Pass the source count to append them. An unresolved boundary fails composition.
 
+## Enable module-owned editors
+
+A module can contribute a Managed definition through `DeclareManagedSettings<T>()` when the host enables its editor. Supply `AddConfiguration(plan)` and a write target, or register your own `IOptionsEditor<T>` and runtime options before host composition finishes. The module can keep its settings and editing contract in packages that depend only on `Monica.Core`. See [typed editing](../../monica-infra-configuration/references/typed-editing.md) for the registration and concurrency contract.
+
 ## Select discovery and HTTP exposure
 
 Register ordinary services explicitly on `IServiceCollection`. Use `monica.ConfigureTypeDiscovery(options => options.Add(typeof(OrderHandler).Assembly))` with a type from an assembly the host needs. Include all packaged domain cores and role implementations, even for roles placed elsewhere. Local calls can still need them. Include contract assemblies too, especially generic event definitions. Each module owns its discovery and registration rules.

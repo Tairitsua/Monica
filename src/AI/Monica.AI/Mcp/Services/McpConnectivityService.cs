@@ -23,7 +23,7 @@ internal sealed class McpConnectivityService(
             return await TestLocalAsync(localEntry, cancellationToken);
         }
 
-        var profile = (await externalProfileCatalog.GetProfilesAsync(cancellationToken)).FirstOrDefault(entry =>
+        var profile = externalProfileCatalog.GetProfiles(externalProfileCatalog.Current).FirstOrDefault(entry =>
             string.Equals(entry.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
         return profile is null
             ? null
@@ -131,7 +131,7 @@ internal sealed class McpConnectivityService(
                 profile.Name,
                 McpCatalogSourceKind.ExternalClient,
                 false,
-                ex.Message,
+                profile.Headers.Count > 0 || profile.CannotReadHeaders ? "MCP connection failed." : ex.Message,
                 startedAt,
                 testedAt,
                 []);

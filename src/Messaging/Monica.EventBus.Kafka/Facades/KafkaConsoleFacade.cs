@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Authorization;
 using Monica.Modules;
@@ -37,24 +38,32 @@ public sealed class KafkaConsoleFacade(
         return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => clusterService.ListClustersAsync(cancellationToken), "Failed to load Kafka clusters");
     }
 
-    /// <summary>
-    /// Creates or updates a Kafka cluster.
-    /// </summary>
-    public Task<Result<KafkaClusterSummary>> UpsertClusterAsync(KafkaClusterUpsertRequest request, CancellationToken cancellationToken = default)
-    {
-        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () =>
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            return clusterService.UpsertClusterAsync(request.Cluster, cancellationToken);
-        }, "Failed to save Kafka cluster");
-    }
+    /// <summary>Loads a fresh redacted edit or create draft and the exact revision for the confirmation.</summary>
+    public Task<Result<KafkaClusterDraft>> OpenClusterEditorAsync(string? clusterId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () => clusterService.OpenAsync(clusterId, cancellationToken),
+            "Failed to open the Kafka cluster editor");
 
-    /// <summary>
-    /// Deletes a Kafka cluster saved through the console.
-    /// </summary>
-    public Task<Result> DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default)
+    /// <summary>Commits an edit to the managed list. Host connections cannot be overridden.</summary>
+    public Task<Result<OptionsWriteResult>> UpsertClusterAsync(KafkaClusterUpsertRequest request, CancellationToken cancellationToken = default) =>
+        WriteClusterAsync(() => clusterService.SaveAsync(request, cancellationToken), cancellationToken);
+
+    /// <summary>Removes a managed connection only at the reviewed revision.</summary>
+    public Task<Result<OptionsWriteResult>> DeleteClusterAsync(string clusterId, OptionsRevision revision, CancellationToken cancellationToken = default) =>
+        WriteClusterAsync(() => clusterService.DeleteAsync(clusterId, revision, cancellationToken), cancellationToken);
+
+    private async Task<Result<OptionsWriteResult>> WriteClusterAsync(Func<Task<OptionsWriteResult>> operation, CancellationToken ct)
     {
-        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () => clusterService.DeleteClusterAsync(clusterId, cancellationToken), "Kafka cluster deleted", "Failed to delete Kafka cluster");
+        var result = await ExecuteAsync(KafkaPermissions.Manage, ct, operation, "Failed to save Kafka cluster settings");
+        if (result.Data is not { IsSuccess: false } outcome) return result;
+        result.Status = outcome.Status switch
+        {
+            OptionsWriteStatus.Conflict => ResultStatus.Conflict,
+            OptionsWriteStatus.Forbidden => ResultStatus.Forbidden,
+            OptionsWriteStatus.ValidationFailed => ResultStatus.BadRequest,
+            _ => ResultStatus.InternalError
+        };
+        result.Message = outcome.Message;
+        return result;
     }
 
     /// <summary>
@@ -265,6 +274,7 @@ public sealed class KafkaConsoleFacade(
             return Result.Success(await action());
         }
         catch (OperationCanceledException) { throw; }
+        catch (UnauthorizedAccessException) { return Result.Failure<T>(failurePrefix, ResultStatus.Forbidden); }
         catch (Exception ex)
         {
             logger.LogError(ex, "{Operation}", failurePrefix);

@@ -1,4 +1,6 @@
 using Monica.Core.Authorization;
+using Monica.Core.Identity;
+using Monica.DataChannel.Services;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
@@ -15,9 +17,12 @@ namespace Monica.DataChannel.Facades;
 /// <param name="manager">Manager exposing channels owned by this host.</param>
 /// <param name="logger">Host-owned logger for management failures.</param>
 /// <param name="lifecycle">The host-owned setup lifecycle and admission boundary.</param>
+/// <param name="caller">Resolves the current interactive or HTTP caller for each lifecycle command.</param>
+/// <param name="initialization">Shares the initiating operator only with explicit startup work.</param>
 public sealed class DataChannelFacade(
     IPermissionAuthorizer authorizer,
-    IDataChannelManager manager, ILogger<DataChannelFacade> logger, IDataChannelLifecycle lifecycle)
+    IDataChannelManager manager, ILogger<DataChannelFacade> logger, IDataChannelLifecycle lifecycle,
+    ICallerPrincipalResolver caller, DataChannelInitializationContext initialization)
 {
     /// <summary>Lists setups without constructing held implementations.</summary>
     /// <returns>Detached lifecycle evidence for every registered setup.</returns>
@@ -47,8 +52,10 @@ public sealed class DataChannelFacade(
 
     private async Task<Result> ExecuteSetupAsync(string id, Func<Task> command, CancellationToken cancellationToken)
     {
-        var decision = await authorizer.AuthorizeAsync(DataChannelPermissions.Operate, ct: cancellationToken);
+        var principal = await caller.GetPrincipalAsync(cancellationToken);
+        var decision = await authorizer.AuthorizeAsync(principal, DataChannelPermissions.Operate, ct: cancellationToken);
         if (!decision.IsAllowed) return decision.ToFailure();
+        using var operation = initialization.BeginManual(principal);
 
         try { await command(); return Result.Success(); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -103,8 +110,10 @@ public sealed class DataChannelFacade(
     /// <returns>The completed operation result, never early success for another active attempt.</returns>
     public async Task<Result> ReInitializeChannelAsync(string id, CancellationToken cancellationToken = default)
     {
-        var decision = await authorizer.AuthorizeAsync(DataChannelPermissions.Operate, ct: cancellationToken);
+        var principal = await caller.GetPrincipalAsync(cancellationToken);
+        var decision = await authorizer.AuthorizeAsync(principal, DataChannelPermissions.Operate, ct: cancellationToken);
         if (!decision.IsAllowed) return decision.ToFailure();
+        using var operation = initialization.BeginManual(principal);
 
         try
         {

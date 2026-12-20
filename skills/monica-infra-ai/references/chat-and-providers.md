@@ -18,7 +18,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-- Supported registrations: `AddOpenAIProvider(...)`, `AddAnthropicProvider(...)`, `AddProvider<TProvider>(...)`, and `AddFakeProvider(...)` (development). Use `ResolveHostModels` / `ResolveHostOpenAiProviders` on `ModuleAIOption` to supply baseline defaults from host services (captured once at startup).
+- Supported registrations: `AddOpenAIProvider(...)`, `AddAnthropicProvider(...)`, `AddProvider<TProvider>(...)`, and `AddFakeProvider(...)` (development). Register the host baseline with `AddModel` or inline provider models. An override replaces one provider and its entire catalog.
 - **Custom models & validation:** register models outside the built-in catalog via `AddModel(...)` before referencing them in `SupportedModels`, and keep provider IDs stable so persisted sessions resolve. Invalid provider/model startup configs disable the affected provider by default (`ModuleAIOption.ConfigurationValidationMode = Disable`; set `Throw` to fail startup). Runtime edits always validate strictly.
 - If provider startup raises `TypeLoadException` on Responses MCP types, check the resolved `Microsoft.Extensions.AI.OpenAI` and `OpenAI` versions together.
 - **Responses image inputs:** enable image input on the selected model and use an endpoint that accepts Responses image items. Monica supplies `detail: "auto"` when the caller leaves it unset.
@@ -54,9 +54,11 @@ await using (session)
 
 ## Runtime provider configuration and probes
 
-Grant `AI.View` to inspect the scoped `AIConfigurationFacade` settings. Connection details, writes and probes require `AI.Manage`.
+Code registrations work without storage. To enable editing, register `monica.AddAI(options => options.EnableProviderEditing = true)` and `monica.AddConfiguration(plan)` with a write target. AI declares `OptionsAIProviders` at `AI:Settings` with definition key `Monica.AI.Providers`. A host may instead supply an `IOptionsEditor<OptionsAIProviders>` and an `IOptionsMonitor<OptionsAIProviders>` backed by the same source. See [typed editing](../../monica-infra-configuration/references/typed-editing.md).
 
-- Use `AIConfigurationFacade.GetAsync()` to read credential-free effective settings and their `expectedRevision`, passing that revision to `UpsertProviderAsync`, `RemoveProviderAsync`, or `ResetProviderAsync` (stale revisions fail without overwriting; `UpsertProviderAsync` replaces the full provider override).
-- **Credentials & reset trap:** API keys are protected by the host's Data Protection key ring (keep it durable). Passing `null`/empty preserves the stored key; `clearApiKey: true` clears it without falling back to the code key; `ResetProviderAsync` deletes the persisted override and **restores** the code baseline including its credential.
+Grant `AI.View` to inspect the scoped `AIConfigurationFacade` catalog. Connection details, writes and probes require `AI.Manage`. The managed editor additionally enforces `Configuration.View` on reads and `Configuration.Edit` on writes. Missing configuration read access leaves the public catalog available.
+
+- Keep the `EditRevision` returned by `AIConfigurationFacade.GetAsync()` with the open form. Null means read-only. Pass the captured token to `UpsertProviderAsync`, `RemoveProviderAsync` or `ResetProviderAsync`. Reload on conflict. A successful save with warnings is already committed. `Revision` tracks only the running provider generation. New acquisitions use the new generation while active sessions retain their leases.
+- Protect the Data Protection key ring and share it with a common application name across replicas. Enter keys through the AI form. The editor writes ciphertext separately from model metadata in one audited revision. Empty input preserves the key. `clearApiKey: true` suppresses the code credential. Reset restores the complete code baseline including its key.
 - **Metadata vs billing probes:** `AIConfigurationFacade.TestProviderAsync` and `DiscoverModelsAsync` list models without inference billing (listing failure does not prove inference is broken). `TestModelAsync` and `ProviderFacade.TestProviderAsync` run live inference and may incur usage charges.
 - For the companion UI pages and authorization, see [AI workbench](ai-workbench.md).

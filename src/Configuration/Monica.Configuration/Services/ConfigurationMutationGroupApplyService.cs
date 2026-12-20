@@ -145,7 +145,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
         {
             if (!atomicCapture && scope.Any(definition => appliedKeys.Contains(definition.DefinitionKey)))
             {
-                try { await snapshots!.CaptureAsync(scope, persistedGroup, null, ct); }
+                try { await snapshots!.CaptureAsync(scope, persistedGroup, null, CancellationToken.None); }
                 catch (Exception exception)
                 {
                     postCommit.Add(Issue(ConfigurationPostCommitIssueKind.SnapshotCapture, store.Descriptor.StoreKey,
@@ -155,7 +155,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
 
             try
             {
-                await reload.ReloadRuntimeConfigurationAsync(ct);
+                // The target is durable. A disconnected caller cannot cancel publishing this revision.
+                await reload.ReloadRuntimeConfigurationAsync(CancellationToken.None);
             }
             catch (Exception exception)
             {
@@ -167,7 +168,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
                 SignalId = Guid.CreateVersion7().ToString("D"), OriginInstanceId = options.Value.InstanceId, StoreKey = store.Descriptor.StoreKey,
                 Kind = ConfigurationReloadSignalKind.DefinitionsChanged,
                 Definitions = appliedKeys.Select(key => new ConfigurationReloadDefinitionVersion { DefinitionKey = key }).ToArray()
-            }, "mutation_group", ct));
+            }, "mutation_group", CancellationToken.None));
         }
         var appliedCount = outcomes.Values.Count(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Applied);
         var status = appliedCount == request.Commands.Count ? ConfigurationMutationGroupApplyStatus.Applied

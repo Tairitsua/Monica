@@ -577,7 +577,6 @@
           "src/Messaging/Monica.EventBus",
           "src/Messaging/Monica.EventBus.UI",
           "src/Messaging/Monica.EventBus.Kafka",
-          "src/Messaging/Monica.Kafka.EfCore",
           "src/Messaging/Monica.Kafka.UI",
           "src/Messaging/Monica.Kafka",
           "src/Messaging/Monica.DataChannel",

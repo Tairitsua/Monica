@@ -12,11 +12,17 @@ namespace Monica.DataChannel.Services;
 public sealed class DataChannelInitializerService : MoHostedService
 {
     private readonly DataChannelRuntime _runtime;
+    private readonly DataChannelInitializationContext _initialization;
 
-    internal DataChannelInitializerService(DataChannelRuntime runtime, IObservableInstanceRegistry observableManager,
+    internal DataChannelInitializerService(DataChannelRuntime runtime, DataChannelInitializationContext initialization,
+        IObservableInstanceRegistry observableManager,
         IOptions<ModuleHostedServiceOption> hostedServiceOptions, IServiceScopeFactory serviceScopeFactory,
         ILogger<DataChannelInitializerService> logger)
-        : base(observableManager, hostedServiceOptions, serviceScopeFactory, logger) => _runtime = runtime;
+        : base(observableManager, hostedServiceOptions, serviceScopeFactory, logger)
+    {
+        _runtime = runtime;
+        _initialization = initialization;
+    }
 
     /// <inheritdoc />
     public override string ServiceName => nameof(DataChannelInitializerService);
@@ -28,6 +34,7 @@ public sealed class DataChannelInitializerService : MoHostedService
     {
         RecordState("Initializing automatic data-channel setups.", HostedServiceState.Executing);
         await _runtime.PrepareAutomaticAsync();
+        using var startup = _initialization.BeginAutomatic();
         var failures = await _runtime.InitializeAutomaticAsync(cancellationToken);
         RecordState(failures == 0 ? "Data-channel initialization completed."
             : $"Data-channel initialization completed with {failures} failed setup(s).",

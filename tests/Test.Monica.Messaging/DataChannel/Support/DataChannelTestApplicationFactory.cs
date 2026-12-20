@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.Identity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Pipeline;
@@ -11,7 +12,7 @@ using Monica.Testing.Hosting;
 namespace Test.Monica.DataChannel.Support;
 
 internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scenario, int historyCapacity = 3,
-    bool managementApi = false, bool inspectOnly = false) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
+    bool managementApi = false, bool inspectOnly = false, ICircuitPrincipalAccessor? circuit = null) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
 {
     protected override Func<Type, bool> FilterDiscoveredType =>
         TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");
@@ -36,6 +37,7 @@ internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scen
     {
         base.ConfigureServices(services);
         services.AddSingleton(scenario);
+        if (circuit is not null) services.AddSingleton(circuit);
     }
 }
 

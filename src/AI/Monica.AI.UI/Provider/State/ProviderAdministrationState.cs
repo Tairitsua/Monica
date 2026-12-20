@@ -7,6 +7,7 @@ using Monica.AI.UI.Localization;
 using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.Provider.Components;
 using Monica.Core.Results;
+using Monica.Core.Configuration;
 
 namespace Monica.AI.UI.Provider.State;
 
@@ -20,12 +21,13 @@ internal sealed class ProviderAdministrationState(
     internal AIConfigurationSnapshot Snapshot { get; private set; } = new();
     internal DateTimeOffset? CapturedAt { get; private set; }
     internal bool HasLoaded => CapturedAt.HasValue;
+    internal bool CanEdit => Snapshot.EditRevision is not null && !IsStale;
     internal bool IsBusy { get; private set; }
     internal bool IsStale { get; private set; }
     internal bool IsRetired => _lifetime.IsRetired;
     internal string? Error { get; private set; }
 
-    internal ProviderEditCapture Capture(AIProviderSettings? provider) => new(this, Snapshot.Revision, provider);
+    internal ProviderEditCapture Capture(AIProviderSettings? provider) => new(this, Snapshot.Revision, Snapshot.EditRevision, provider);
     internal ProviderProbeOutcome? Probe(string provider, string? model = null) =>
         probes.Providers.GetValueOrDefault((Snapshot.Revision, provider, model ?? ""));
     private string GenericError => localizer["Error:Generic"];
@@ -39,11 +41,11 @@ internal sealed class ProviderAdministrationState(
 
     internal Task<string?> SaveProviderAsync(ProviderEditCapture capture, ProviderConfigurationEdit edit, CancellationToken ct = default)
     {
-        if (!Owns(capture) || capture.Provider is { } original && !Same(original.Configuration.ProviderId, edit.Configuration.ProviderId)
+        if (!Owns(capture) || capture.EditRevision is null || capture.Provider is { } original && !Same(original.Configuration.ProviderId, edit.Configuration.ProviderId)
             || capture.Provider is null && Snapshot.Providers.Any(item => Same(item.Configuration.ProviderId, edit.Configuration.ProviderId)))
             return Task.FromResult<string?>(GenericError);
         return RunAsync(async token => Adopt(await configuration.UpsertProviderAsync(edit.Configuration,
-            edit.ApiKey, edit.ClearApiKey, capture.Revision, token), token), ct);
+            edit.ApiKey, edit.ClearApiKey, capture.EditRevision, token), token), ct);
     }
 
     internal Task<string?> SaveModelAsync(ProviderEditCapture capture, AIModelConfiguration? original, AIModelConfiguration saved, CancellationToken ct)
@@ -73,11 +75,11 @@ internal sealed class ProviderAdministrationState(
 
     internal Task<string?> ResetOrRemoveAsync(ProviderEditCapture capture, bool reset)
     {
-        if (!Owns(capture) || capture.Provider is not { } provider || reset != provider.IsCodeDefined)
+        if (!Owns(capture) || capture.EditRevision is null || capture.Provider is not { } provider || reset != provider.IsCodeDefined)
             return Task.FromResult<string?>(GenericError);
         return RunAsync(async token => Adopt(reset
-            ? await configuration.ResetProviderAsync(provider.Configuration.ProviderId, capture.Revision, token)
-            : await configuration.RemoveProviderAsync(provider.Configuration.ProviderId, capture.Revision, token), token));
+            ? await configuration.ResetProviderAsync(provider.Configuration.ProviderId, capture.EditRevision, token)
+            : await configuration.RemoveProviderAsync(provider.Configuration.ProviderId, capture.EditRevision, token), token));
     }
 
     internal Task<string?> TestAsync(ProviderEditCapture capture, AIModelConfiguration? model = null)
@@ -139,7 +141,7 @@ internal sealed class ProviderAdministrationState(
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }
 
-internal sealed record ProviderEditCapture(object Owner, long Revision, AIProviderSettings? Provider);
+internal sealed record ProviderEditCapture(object Owner, long Revision, OptionsRevision? EditRevision, AIProviderSettings? Provider);
 internal sealed record ProviderProbeOutcome(DateTimeOffset TestedAt, TimeSpan Duration, bool Success, string? Error)
 {
     internal static async Task<ProviderProbeOutcome> ObserveAsync(AIConfigurationFacade configuration, string provider,

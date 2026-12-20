@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Configuration;
+using Monica.EventBus.Kafka.Configurations;
 using Monica.Core.Modularity.Models;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Facades;
@@ -48,7 +50,12 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
     public override void ConfigureServices(ModuleContext<ModuleKafkaManagementOption> context)
     {
         var services = context.Services;
-        services.TryAddSingleton<IKafkaConsoleRepository, InMemoryKafkaConsoleRepository>();
+        if (context.Options.EnableClusterEditing)
+        {
+            context.DeclareManagedSettings<OptionsKafkaClusters>();
+            services.AddScoped<ManagedKafkaClusters>();
+        }
+        services.TryAddSingleton<KafkaPerformanceCache>();
         services.TryAddSingleton<KafkaBootstrapEndpointProbe>();
         services.TryAddSingleton<KafkaRuntimeBindings>();
         services.TryAddScoped<IKafkaAdminProvider, ConfluentKafkaAdminProvider>();
@@ -66,29 +73,10 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
 }
 
 /// <summary>
-/// Registration extensions for configuring Kafka EventBus and console storage.
+/// Registration extensions for additional host-owned Kafka clusters.
 /// </summary>
 public static class ModuleKafkaManagementRegistrationExtensions
 {
-    /// <summary>
-    /// Uses the in-memory Kafka console repository.
-    /// </summary>
-    /// <remarks>
-    /// This is the default store. Calling this method explicitly replaces any previous console
-    /// repository registration for hosts that want transient runtime configuration.
-    /// </remarks>
-    /// <param name="module">The Kafka management registration to configure.</param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleKafkaManagement, ModuleKafkaManagementOption> UseInMemoryStore(this ModuleRegistration<ModuleKafkaManagement, ModuleKafkaManagementOption> module)
-    {
-        module.ConfigureServices(context =>
-        {
-            context.Services.RemoveAll<IKafkaConsoleRepository>();
-            context.Services.AddSingleton<IKafkaConsoleRepository, InMemoryKafkaConsoleRepository>();
-        }, ModuleRegistrationOrder.Late);
-        return module;
-    }
-
     /// <summary>
     /// Declares a visible Kafka cluster without changing the active EventBus provider.
     /// </summary>
@@ -107,12 +95,16 @@ public static class ModuleKafkaManagementRegistrationExtensions
 public sealed class ModuleKafkaManagementOption : ModuleOptions<ModuleKafkaManagement>
 {
     /// <summary>
+    /// Enables the in-place cluster editor. Defaults to false. Requires a managed write target
+    /// or an editor supplied by the host. Host-declared and transport clusters remain read-only.
+    /// </summary>
+    public bool EnableClusterEditing { get; set; }
+
+    /// <summary>
     /// Gets the clusters declared through module configuration.
     /// </summary>
     /// <remarks>
-    /// These clusters are visible in the console even when they are not persisted through the
-    /// runtime cluster management page. The transport cluster is registered separately through
-    /// the active runtime cluster provider.
+    /// Connections supplied here remain read-only. The native transport and managed list are separate sources.
     /// </remarks>
     public List<KafkaClusterConfig> ConfiguredClusters { get; } = [];
 

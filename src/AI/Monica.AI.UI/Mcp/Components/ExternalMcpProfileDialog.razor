@@ -80,6 +80,15 @@
                 </div>
 
                 <p class="form-help">@L["Capabilities:Mcp:Dialog:HeadersHelp"]</p>
+                @if (Profile?.HasStoredHeaders == true && _headers.Count == 0)
+                {
+                    <label class="mo-check"><input type="checkbox" @bind="_clearHeaders" disabled="@_isSaving" />
+                        <span>@L["Capabilities:Mcp:Dialog:ClearHeaders"]</span></label>
+                    @if (MustReplaceHeaders)
+                    {
+                        <p role="alert">@L["Capabilities:Mcp:Dialog:EndpointChanged"]</p>
+                    }
+                }
                 @if (HasDuplicateHeaderNames)
                 {
                     <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Capabilities:Mcp:Dialog:DuplicateHeaderName"]</div></div>
@@ -87,7 +96,7 @@
                 @if (_headers.Count == 0)
                 {
                     <p class="mo-text">
-                        @L["Capabilities:Mcp:Dialog:NoHeaders"]
+                        @L[Profile?.HasStoredHeaders == true && !_clearHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"]
                     </p>
                 }
                 else

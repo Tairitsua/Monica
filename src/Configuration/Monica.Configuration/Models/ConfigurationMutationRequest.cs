@@ -11,5 +11,6 @@ public sealed record ConfigurationMutationRequest
     public long? ExpectedVersion { get; init; }
     /// <summary>The expected SHA-256 managed-file revision. Null disables the precondition.</summary>
     public string? ExpectedRevision { get; init; }
-    public ConfigurationMutationContext Context { get; init; } = new();
+    /// <summary>Operator-supplied reason. The server captures the caller when authorizing the write.</summary>
+    public string? Reason { get; init; }
 }

@@ -1,3 +1,7 @@
+using System.Linq.Expressions;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
+using Monica.Core.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Testing.Authorization;
 using AwesomeAssertions;
@@ -5,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Kafka.Abstractions;
+using Monica.EventBus.Kafka.Configurations;
 using Monica.EventBus.Kafka.Facades;
 using Monica.Kafka.UI.Localization;
 using Monica.EventBus.Kafka.Models;
@@ -27,7 +32,7 @@ public sealed class KafkaPageStateTests
     public async Task Initialize_WhenRequestedClusterIsMissing_ShouldKeepExactIdentityWithoutDefaultFallback()
     {
         const string requested = "missing:flight/上海?region=APAC&revision=2026#inspection%25";
-        await using var fixture = new StateFixture(new InMemoryKafkaConsoleRepository(), External("configured"));
+        await using var fixture = new StateFixture(External("configured"));
 
         await fixture.State.InitializeAsync(requested, TestContext.Current.CancellationToken);
 
@@ -46,7 +51,7 @@ public sealed class KafkaPageStateTests
     public async Task Initialize_WhenRequestedCredentialsAreExternal_ShouldKeepConfigurationWithoutInventingBrokerEvidence()
     {
         const string requested = "external:flight/上海?region=APAC#v2%25";
-        await using var fixture = new StateFixture(new InMemoryKafkaConsoleRepository(), External(requested));
+        await using var fixture = new StateFixture(External(requested));
 
         await fixture.State.InitializeAsync(requested, TestContext.Current.CancellationToken);
 
@@ -68,7 +73,7 @@ public sealed class KafkaPageStateTests
         {
             ClusterId = "primary", DisplayName = "Primary", BootstrapServers = "invalid:not-a-port"
         };
-        await using var fixture = new StateFixture(new InMemoryKafkaConsoleRepository(), untested);
+        await using var fixture = new StateFixture(untested);
 
         await fixture.State.InitializeAsync(TestContext.Current.CancellationToken);
 
@@ -87,7 +92,7 @@ public sealed class KafkaPageStateTests
         {
             ClusterId = "primary", DisplayName = "Primary", BootstrapServers = "invalid:not-a-port"
         };
-        await using var fixture = new StateFixture(new InMemoryKafkaConsoleRepository(), untested);
+        await using var fixture = new StateFixture(untested);
 
         await fixture.State.InitializeAsync("primary", TestContext.Current.CancellationToken);
 
@@ -104,14 +109,14 @@ public sealed class KafkaPageStateTests
     public async Task UpsertClusterAsync_WhenOnlyRedactedCredentialsChange_ShouldInvalidatePriorSuccessfulProbe()
     {
         var token = TestContext.Current.CancellationToken;
-        var repository = new InMemoryKafkaConsoleRepository();
         var cluster = new KafkaClusterConfig
         {
             ClusterId = "primary", DisplayName = "Primary", BootstrapServers = "broker.invalid:9092",
             SecurityProtocol = "SaslSsl", SaslMechanism = "Plain",
             SaslUsername = "original-user", SaslPassword = "original-secret", UpdatedAt = DateTimeOffset.MinValue
         };
-        await using var fixture = new StateFixture(repository, cluster);
+        var managed = new EditableCluster(cluster);
+        await using var fixture = new StateFixture(managed: managed);
         await fixture.State.InitializeAsync(token);
         var previous = fixture.State.SelectedCluster!;
         previous.IsReachable = true;
@@ -120,7 +125,7 @@ public sealed class KafkaPageStateTests
         var edit = previous.Config.Clone();
         edit.SaslPassword = "replacement-secret";
 
-        var saved = await fixture.State.UpsertClusterAsync(edit, token);
+        var saved = await fixture.State.UpsertClusterAsync(new(edit, managed.Revision, cluster.ClusterId), token);
 
         saved.Should().BeTrue();
         fixture.State.SelectedCluster!.IsReachable.Should().BeFalse();
@@ -130,22 +135,36 @@ public sealed class KafkaPageStateTests
         fixture.State.SelectedCluster.Config.SaslUsername.Should().BeNull();
         fixture.State.SelectedCluster.Config.SaslPassword.Should().BeNull();
         fixture.State.CanAdminSelectedCluster.Should().BeFalse();
-        (await repository.GetClusterAsync("primary", token))!.SaslPassword.Should().Be("replacement-secret");
+        cluster.SaslPassword.Should().Be("replacement-secret");
+        fixture.State.ClusterWriteWarning.Should().Be("Clusters:Messages:ReviewSave");
+
+        managed.Conflict = true;
+        Assert.False(await fixture.State.UpsertClusterAsync(new(edit, managed.Revision, cluster.ClusterId), token));
+        Assert.Equal("Clusters:Messages:Changed", fixture.State.ErrorMessage);
+        Assert.Null(fixture.State.ClusterWriteWarning);
     }
 
     [Fact]
     public async Task Initialize_WhenConfigurationReadIgnoresCancellation_ShouldDrainWithoutPublishingItsLateEvidence()
     {
-        var repository = new DeferredRepository();
-        await using var fixture = new StateFixture(repository, External("configured"));
+        var admitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var authorizer = Substitute.For<IPermissionAuthorizer>();
+        authorizer.AuthorizeAsync(Arg.Any<string>(), Arg.Any<object?>(), Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            admitted.TrySetResult();
+            await release.Task;
+            return new PermissionDecision(true, PermissionFailureKind.None, null);
+        });
+        await using var fixture = new StateFixture(External("configured"), authorizer: authorizer);
         var initialIntegration = fixture.State.Integration;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var load = fixture.State.InitializeAsync("configured", lifetime.Token);
-        await repository.Admitted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await admitted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await lifetime.CancelAsync();
-        load.IsCompleted.Should().BeFalse("the actual repository read still needs drainage");
+        load.IsCompleted.Should().BeFalse("the pending authorization must finish");
 
-        repository.Release.TrySetResult();
+        release.TrySetResult();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
 
         fixture.State.Integration.Should().BeSameAs(initialIntegration);
@@ -159,7 +178,7 @@ public sealed class KafkaPageStateTests
     {
         var cluster = External("primary");
         cluster.JmxEndpoint = "http://configuration-only.invalid/jmx";
-        await using var fixture = new StateFixture(new InMemoryKafkaConsoleRepository(), cluster);
+        await using var fixture = new StateFixture(cluster);
 
         var snapshot = await fixture.Performance.CaptureAsync("primary", TestContext.Current.CancellationToken);
 
@@ -269,16 +288,15 @@ public sealed class KafkaPageStateTests
     {
         var options = Options.Create(new ModuleKafkaManagementOption());
         options.Value.ConfiguredClusters.Add(new KafkaClusterConfig { ClusterId = id, BootstrapServers = "broker.example:9092" });
-        var repository = new InMemoryKafkaConsoleRepository();
         var admin = Substitute.For<IKafkaAdminProvider>();
         admin.TestConnectionAsync(Arg.Any<KafkaClusterConfig>(), token)
             .Returns(new KafkaConnectionTestResult { Brokers = [new KafkaBrokerInfo()] });
         admin.ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), token)
             .Returns(Task.FromResult<IReadOnlyList<KafkaConsumerGroupSummary>>([new() { GroupId = "orders" }]));
-        var clusters = new KafkaClusterService(repository, admin, options,
+        var clusters = new KafkaClusterService(admin, options,
             (_, _) => Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("broker.example:9092")));
         var integration = new KafkaIntegrationService(clusters, options);
-        var performance = new KafkaPerformanceService(clusters, admin, null!, null!, repository);
+        var performance = new KafkaPerformanceService(clusters, admin, null!, null!, new KafkaPerformanceCache());
         var offsets = Substitute.For<IKafkaOffsetMetricsProvider>();
         var topics = new KafkaTopicService(clusters, admin, offsets, null!);
         var facade = new KafkaConsoleFacade(TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, integration, clusters, new KafkaDashboardService(integration, clusters, performance),
@@ -292,21 +310,57 @@ public sealed class KafkaPageStateTests
         CredentialsManagedExternally = true
     };
 
+    private sealed class EditableCluster
+    {
+        public OptionsRevision Revision { get; } = new("test", "test", 3, null);
+        public bool Conflict { get; set; }
+        public ManagedKafkaClusters Service { get; }
+
+        public EditableCluster(KafkaClusterConfig cluster)
+        {
+            var monitor = Substitute.For<IOptionsMonitor<OptionsKafkaClusters>>();
+            var editor = Substitute.For<IOptionsEditor<OptionsKafkaClusters>>();
+            var active = new OptionsKafkaClusters { KafkaClusterConfigs = [KafkaClusterSettings.FromConnection(cluster)] };
+            monitor.CurrentValue.Returns(_ => active);
+            editor.UpdateAsync(Revision, Arg.Any<Action<IOptionsEdit<OptionsKafkaClusters>>>(), Arg.Any<string>(),
+                Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                if (Conflict) return new OptionsWriteResult(OptionsWriteStatus.Conflict);
+                var edit = Substitute.For<IOptionsEdit<OptionsKafkaClusters>>();
+                var item = Substitute.For<IOptionsEdit<KafkaClusterSettings>>();
+                item.Value.Returns(active.KafkaClusterConfigs.Single());
+                edit.WhenForAnyArgs(x => x.UpdateItem<KafkaClusterSettings>(null!, null!, null!))
+                    .Do(change => change.Arg<Action<IOptionsEdit<KafkaClusterSettings>>>()(item));
+                item.When(x => x.Set(Arg.Is<Expression<Func<KafkaClusterSettings, string?>>>(path =>
+                        ((MemberExpression)path.Body).Member.Name == nameof(KafkaClusterSettings.SaslPassword)), Arg.Any<string?>()))
+                    .Do(change => cluster.SaslPassword = change.ArgAt<string>(1));
+                call.Arg<Action<IOptionsEdit<OptionsKafkaClusters>>>()(edit);
+                active = new OptionsKafkaClusters { KafkaClusterConfigs = [KafkaClusterSettings.FromConnection(cluster)] };
+                return new OptionsWriteResult(OptionsWriteStatus.Applied) { Warnings = ["Notification failed"] };
+            });
+            Service = new ManagedKafkaClusters(monitor, editor, new KafkaPerformanceCache());
+        }
+    }
+
     private sealed class StateFixture : IAsyncDisposable
     {
-        private readonly ServiceProvider _services = new ServiceCollection().BuildServiceProvider();
+        private readonly ServiceProvider _services;
         private readonly KafkaPerformancePollingState _polling;
 
-        public StateFixture(IKafkaConsoleRepository repository, params KafkaClusterConfig[] clusters)
+        public StateFixture(KafkaClusterConfig? cluster = null, EditableCluster? managed = null,
+            IPermissionAuthorizer? authorizer = null)
         {
-            var kafkaOptions = new ModuleKafkaManagementOption();
-            kafkaOptions.ConfiguredClusters.AddRange(clusters);
+            var services = new ServiceCollection();
+            if (managed is not null) services.AddSingleton(managed.Service);
+            _services = services.BuildServiceProvider();
+            var kafkaOptions = new ModuleKafkaManagementOption { EnableClusterEditing = managed is not null };
+            if (cluster is not null) kafkaOptions.ConfiguredClusters.Add(cluster);
             var options = Options.Create(kafkaOptions);
-            var clusterService = new KafkaClusterService(repository, null!, new KafkaBootstrapEndpointProbe(options), options);
+            var clusterService = new KafkaClusterService(null!, new KafkaBootstrapEndpointProbe(options), options, _services);
             var integration = new KafkaIntegrationService(clusterService, options);
-            Performance = new KafkaPerformanceService(clusterService, null!, null!, null!, repository);
+            Performance = new KafkaPerformanceService(clusterService, null!, null!, null!, new KafkaPerformanceCache());
             var dashboard = new KafkaDashboardService(integration, clusterService, Performance);
-            var facade = new KafkaConsoleFacade(TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, integration, clusterService, dashboard, null!, null!, Performance);
+            var facade = new KafkaConsoleFacade(authorizer ?? TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, integration, clusterService, dashboard, null!, null!, Performance);
             _polling = new KafkaPerformancePollingState(facade, Options.Create(new ModuleKafkaUIOption
             {
                 EnablePerformanceAutoRefresh = false
@@ -329,30 +383,5 @@ public sealed class KafkaPageStateTests
         public LocalizedString this[string name] => new(name, name);
         public LocalizedString this[string name, params object[] arguments] => new(name, name);
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
-    }
-
-    private sealed class DeferredRepository : IKafkaConsoleRepository
-    {
-        private readonly InMemoryKafkaConsoleRepository _inner = new();
-        public TaskCompletionSource Admitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public async Task<IReadOnlyList<KafkaClusterConfig>> GetClustersAsync(CancellationToken cancellationToken = default)
-        {
-            Admitted.TrySetResult();
-            await Release.Task;
-            return [];
-        }
-
-        public Task<KafkaClusterConfig?> GetClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
-            _inner.GetClusterAsync(clusterId, cancellationToken);
-        public Task UpsertClusterAsync(KafkaClusterConfig cluster, CancellationToken cancellationToken = default) =>
-            _inner.UpsertClusterAsync(cluster, cancellationToken);
-        public Task DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
-            _inner.DeleteClusterAsync(clusterId, cancellationToken);
-        public Task ReplacePerformanceSnapshotAsync(KafkaPerformanceSnapshot snapshot, CancellationToken cancellationToken = default) =>
-            _inner.ReplacePerformanceSnapshotAsync(snapshot, cancellationToken);
-        public Task<KafkaPerformanceSnapshot?> GetLatestPerformanceSnapshotAsync(string clusterId, CancellationToken cancellationToken = default) =>
-            _inner.GetLatestPerformanceSnapshotAsync(clusterId, cancellationToken);
     }
 }
