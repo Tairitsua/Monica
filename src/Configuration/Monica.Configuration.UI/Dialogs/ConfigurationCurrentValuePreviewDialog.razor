@@ -39,7 +39,7 @@
     private bool _reveal;
     private ConfigurationNodeDefinition Schema => ConfigurationNodes.Resolve(DefinitionState.Definition.Root, Node.RelativePath) ?? Node;
     private string DisplayEffective => ConfigurationJsonDisplayFormatter.Format(EffectiveValue?.SnapshotValue?.Json, Schema, ConfigurationDisplayValue.Mask, _reveal);
-    private ConfigurationUnifiedVersionJsonDisplayPair Pair
+    private ConfigurationSnapshotJsonDisplayPair Pair
     {
         get
         {

@@ -110,19 +110,19 @@ internal static class ConfigurationReadProjection
         };
     }
 
-    // Whole-version documents can contain removed or no-longer-known fields. Keep change metadata only.
-    internal static ConfigurationUnifiedVersionSnapshot Version(ConfigurationUnifiedVersionSnapshot version)
-        => version with { Definitions = version.Definitions.Select(item => item with { RawJson = null }).ToArray() };
+    // Snapshot documents can contain removed or no-longer-known fields. Keep change metadata only.
+    internal static ConfigurationSnapshotDetail Snapshot(ConfigurationSnapshotDetail snapshot)
+        => snapshot with { Definitions = snapshot.Definitions.Select(item => item with { RawJson = null }).ToArray() };
 
-    internal static ConfigurationUnifiedVersionComparison Comparison(ConfigurationUnifiedVersionComparison comparison)
+    internal static ConfigurationSnapshotComparison Comparison(ConfigurationSnapshotComparison comparison)
         => comparison with
         {
-            Origin = Version(comparison.Origin),
-            Target = Version(comparison.Target),
+            Origin = Snapshot(comparison.Origin),
+            Target = Snapshot(comparison.Target),
             Changes = comparison.Changes.Select(change => change with { OriginJson = null, TargetJson = null }).ToArray()
         };
 
-    internal static ConfigurationUnifiedVersionApplyPreview Rollback(ConfigurationUnifiedVersionApplyPreview preview)
+    internal static ConfigurationSnapshotRestorePreview Rollback(ConfigurationSnapshotRestorePreview preview)
         => preview with
         {
             Targets = preview.Targets.Select(target => target with { CurrentRawJson = null, TargetRawJson = null }).ToArray(),

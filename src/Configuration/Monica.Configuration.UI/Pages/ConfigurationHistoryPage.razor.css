@@ -14,7 +14,7 @@
 .cfg-view-switch button[aria-pressed="true"], .configuration-history-target-filters > .configuration-history-target[aria-pressed="true"] {
     color: var(--mo-color-text); background: var(--mo-color-surface); box-shadow: 0 1px 2px var(--mo-color-divider); font-weight: 600;
 }
-.cfg-view-switch b { margin-inline-start: 3px; padding: 1px 4px; color: var(--configuration-history-muted); font: 500 11px/1.35 var(--mo-font-family-mono); }
+.cfg-view-switch { justify-self: start; color: var(--mo-color-text); }
 .cfg-history-presets, .cfg-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .cfg-history-presets button { min-height: 24px; padding: 2px 9px; border: 1px solid var(--mo-color-divider); border-radius: 999px; color: var(--configuration-history-muted); font-size: 12px; cursor: pointer; }
 .cfg-history-presets button[aria-pressed="true"] { color: color-mix(in srgb, var(--mo-color-accent) 75%, var(--mo-color-text)); background: var(--mo-color-accent-hover); border-color: color-mix(in srgb, var(--mo-color-accent) 35%, var(--mo-color-divider)); }

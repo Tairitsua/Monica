@@ -67,9 +67,9 @@ public sealed record ConfigurationDefinitionPurgePreview
     public int RetainedMutationGroupCount { get; init; }
 
     /// <summary>
-    /// Gets the number of immutable unified-version snapshots that reference the definition.
+    /// Gets the number of immutable snapshots that reference the definition.
     /// </summary>
-    public int RetainedUnifiedVersionCount { get; init; }
+    public int RetainedSnapshotCount { get; init; }
 
     /// <summary>
     /// Gets whether the definition currently satisfies the lifecycle prerequisites for purging.

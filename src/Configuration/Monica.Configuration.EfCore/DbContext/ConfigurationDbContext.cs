@@ -17,8 +17,8 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
     public DbSet<ConfigurationEffectiveValueEntity> ConfigurationEffectiveValues => Set<ConfigurationEffectiveValueEntity>();
     public DbSet<ConfigurationValueHistoryEntity> ConfigurationValueHistories => Set<ConfigurationValueHistoryEntity>();
     public DbSet<ConfigurationMutationGroupEntity> ConfigurationMutationGroups => Set<ConfigurationMutationGroupEntity>();
-    public DbSet<ConfigurationUnifiedVersionEntity> ConfigurationUnifiedVersions => Set<ConfigurationUnifiedVersionEntity>();
-    public DbSet<ConfigurationUnifiedVersionDocumentEntity> ConfigurationUnifiedVersionDocuments => Set<ConfigurationUnifiedVersionDocumentEntity>();
+    public DbSet<ConfigurationSnapshotEntity> ConfigurationSnapshots => Set<ConfigurationSnapshotEntity>();
+    public DbSet<ConfigurationSnapshotDocumentEntity> ConfigurationSnapshotDocuments => Set<ConfigurationSnapshotDocumentEntity>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => ConfigureRepositoryModel(optionsBuilder);
 
@@ -30,8 +30,8 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         var values = modelBuilder.Entity<ConfigurationEffectiveValueEntity>();
         var history = modelBuilder.Entity<ConfigurationValueHistoryEntity>();
         var groups = modelBuilder.Entity<ConfigurationMutationGroupEntity>();
-        var versions = modelBuilder.Entity<ConfigurationUnifiedVersionEntity>();
-        var documents = modelBuilder.Entity<ConfigurationUnifiedVersionDocumentEntity>();
+        var snapshots = modelBuilder.Entity<ConfigurationSnapshotEntity>();
+        var documents = modelBuilder.Entity<ConfigurationSnapshotDocumentEntity>();
 
         definitions.HasKey(entity => entity.DefinitionKey);
         publishers.HasKey(entity => new { entity.DefinitionKey, entity.PublisherKey });
@@ -39,7 +39,7 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         values.HasKey(entity => entity.DefinitionKey);
         history.HasKey(entity => entity.HistoryId);
         groups.HasKey(entity => entity.GroupId);
-        versions.HasKey(entity => entity.Version);
+        snapshots.HasKey(entity => entity.Version);
         documents.HasKey(entity => new { entity.Version, entity.DefinitionKey });
         base.OnModelCreatingExtend(modelBuilder);
 
@@ -49,8 +49,8 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         values.ToMonicaInfrastructureTable("ConfigurationEffectiveValues");
         groups.ToMonicaInfrastructureTable("ConfigurationMutationGroups");
         history.ToMonicaInfrastructureTable("ConfigurationValueHistories");
-        versions.ToMonicaInfrastructureTable("ConfigurationUnifiedVersions");
-        documents.ToMonicaInfrastructureTable("ConfigurationUnifiedVersionDocuments");
+        snapshots.ToMonicaInfrastructureTable("ConfigurationSnapshots");
+        documents.ToMonicaInfrastructureTable("ConfigurationSnapshotDocuments");
 
         foreach (var entity in new[] { definitions.Metadata, publishers.Metadata, publicationHistory.Metadata,
                      values.Metadata, history.Metadata, documents.Metadata })
@@ -73,9 +73,9 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         history.HasIndex(entity => new { entity.DefinitionKey, entity.ModifiedTime });
         history.HasIndex(entity => entity.MutationGroupId);
         groups.HasIndex(entity => entity.CreatedTime);
-        versions.Property(entity => entity.Version).ValueGeneratedOnAdd();
-        versions.HasIndex(entity => entity.CreatedTime);
-        versions.HasIndex(entity => entity.MutationGroupId);
+        snapshots.Property(entity => entity.Version).ValueGeneratedOnAdd();
+        snapshots.HasIndex(entity => entity.CreatedTime);
+        snapshots.HasIndex(entity => entity.MutationGroupId);
         documents.HasIndex(entity => new { entity.DefinitionKey, entity.Version });
 
         var provider = Database.ProviderName;
@@ -86,7 +86,7 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         history.Property(entity => entity.ModifiedTime).HasPrecision(6).HasColumnType(timeType);
         groups.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
         groups.Property(entity => entity.RolledBackTime).HasPrecision(6).HasColumnType(timeType);
-        versions.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
+        snapshots.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
 
         // Only required, non-key strings in the configuration schema have an empty store default.
         foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetDeclaredProperties()))

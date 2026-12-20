@@ -342,7 +342,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         };
     }
 
-    private ConfigurationUnifiedVersionJsonDisplayPair JsonComparison() =>
+    private ConfigurationSnapshotJsonDisplayPair JsonComparison() =>
         ConfigurationJsonDisplayFormatter.Compare(
             _originalValue?.Json, _documentExists ? _documentNode?.ToJsonString() ?? "null" : null,
             ActiveNode, L, revealSensitive: _revealSensitive);

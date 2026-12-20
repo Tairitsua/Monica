@@ -13,9 +13,9 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     [Fact]
     public void HistoryDiff_WhenKnownAncestorIsSensitive_ShouldMaskWithoutChangingLogicalPath()
     {
-        var definition = UnifiedVersionPrivacyTestData.Definition() with
+        var definition = SnapshotPrivacyTestData.Definition() with
         {
-            Root = UnifiedVersionPrivacyTestData.Definition().Root with { IsSensitive = true }
+            Root = SnapshotPrivacyTestData.Definition().Root with { IsSensitive = true }
         };
         var row = Row(LogicalPath.FromProperties("Value"));
         var pair = ConfigurationHistoryDiffSnapshotBuilder.Compare(row, definition, Text);
@@ -31,7 +31,7 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     [Fact]
     public void HistoryDiff_WhenPathIsUnknown_ShouldShowTheArchivedValue()
     {
-        var definition = UnifiedVersionPrivacyTestData.Definition();
+        var definition = SnapshotPrivacyTestData.Definition();
         var row = Row(LogicalPath.FromProperties("Removed"));
         var pair = ConfigurationHistoryDiffSnapshotBuilder.Compare(row, definition, Text);
         Assert.Contains("old-value", pair.OriginText);
@@ -41,7 +41,7 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     [Fact]
     public void RollbackDiff_WhenOriginalPathWasAbsent_ShouldDisplayRemoval()
     {
-        var definition = UnifiedVersionPrivacyTestData.Definition();
+        var definition = SnapshotPrivacyTestData.Definition();
         var row = Row(LogicalPath.FromProperties("Value")) with { OldValue = null };
         var pair = ConfigurationHistoryDiffSnapshotBuilder.CompareRollback(row,
             ConfigurationStoredValue.FromJson("\"current\""), definition, Text);
@@ -64,7 +64,7 @@ public sealed class ConfigurationHistoryValuePrivacyTests
 
     private static ConfigurationValueHistory Row(LogicalPath path) => new()
     {
-        HistoryId = "history", DefinitionKey = UnifiedVersionPrivacyTestData.DefinitionKey, LogicalPath = path,
+        HistoryId = "history", DefinitionKey = SnapshotPrivacyTestData.DefinitionKey, LogicalPath = path,
         TargetSourceKey = "monica:effective", MutationKind = ConfigurationMutationKind.Set,
         OldValue = ConfigurationStoredValue.FromJson("\"old-value\""), NewValue = ConfigurationStoredValue.FromJson("\"new-value\"")
     };

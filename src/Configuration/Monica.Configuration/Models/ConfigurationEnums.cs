@@ -268,9 +268,9 @@ public enum ConfigurationPostCommitIssueKind
     AuditFinalization,
 
     /// <summary>
-    /// Unified-version capture failed after a non-transactional persistence boundary.
+    /// Snapshot capture failed after a non-transactional persistence boundary.
     /// </summary>
-    UnifiedVersionCapture
+    SnapshotCapture
 }
 
 /// <summary>

@@ -14,6 +14,9 @@ internal sealed class ConfigurationTargetReader(IServiceProvider services, Confi
 {
     internal const string STORE_SOURCE_KEY = "monica:effective";
 
+    internal bool IsStoreTarget(ConfigurationDefinition definition) =>
+        ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, definition) is null;
+
     internal async Task<IReadOnlyDictionary<string, ConfigurationTargetDocument>> ReadAsync(
         IReadOnlyList<ConfigurationDefinition> definitions, CancellationToken ct)
     {

@@ -43,19 +43,19 @@ public sealed class ConfigurationComplexDraftDiffTests
         });
     }
 
-    private static ConfigurationNodeDefinition Profiles() => UnifiedVersionPrivacyTestData.Node("Profiles") with
+    private static ConfigurationNodeDefinition Profiles() => SnapshotPrivacyTestData.Node("Profiles") with
     {
         NodeKind = ConfigurationNodeKind.Dictionary,
         RelativePath = LogicalPath.FromProperties("Profiles"),
         DictionaryTemplate = new()
         {
             KeyClrTypeName = "System.String",
-            ValueTemplate = UnifiedVersionPrivacyTestData.Node("Profile") with
+            ValueTemplate = SnapshotPrivacyTestData.Node("Profile") with
             {
                 NodeKind = ConfigurationNodeKind.Object,
                 Children =
                 [
-                    UnifiedVersionPrivacyTestData.Node("DelayMs") with
+                    SnapshotPrivacyTestData.Node("DelayMs") with
                     {
                         ClrTypeName = "System.Int32",
                         ValueKind = ConfigurationValueKind.Integer

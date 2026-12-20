@@ -1,0 +1,102 @@
+@inject ConfigurationFacade Facade
+@inject IConfigurationSnapshots Snapshots
+@inject IStringLocalizer<ConfigurationUIResource> L
+@implements IAsyncDisposable
+
+<MoDialog Class="configuration-snapshot-rollback-dialog" Width="1000px" Dismissible="@(!_saving)">
+    <TitleContent><MoDialogHeading Text="@L["Snapshots:Rollback:Title", ConfigurationSnapshotDisplayFormatter.VersionLabel(SnapshotId)]" /></TitleContent>
+    <ChildContent>
+        <div class="cfg-rollback-preview">
+            @if (_loading) { <progress class="mo-progress"></progress> }
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
+            @if (_preview is { } preview)
+            {
+                <ConfigurationSnapshotRollbackPreview Preview="preview" Definitions="_definitions" />
+                <ConfigurationValidationIssueList Issues="@(_writeIssues.Count > 0 ? _writeIssues : preview.Issues)" />
+            }
+            <label class="mo-field">
+                <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
+                <textarea class="mo-input" rows="2" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
+            </label>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+        @if (_conflict) { <button type="button" class="mo-button" data-variant="text" @onclick="PreviewAsync">@L["Common:Actions:Refresh"]</button> }
+        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+            <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(!CanApply)" @onclick="ApplyAsync">@L["Rollback:Confirm"]</button>
+        </MoAuthorize>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public long SnapshotId { get; set; }
+    private readonly OperationLifetime _operations = new();
+    private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
+    private ConfigurationSnapshotRestorePreview? _preview;
+    private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];
+    private string? _reason, _error;
+    private bool _loading, _saving, _conflict, _rejected;
+    private bool CanApply => !_operations.IsRetired && !_loading && !_saving && !_conflict && !_rejected
+        && _preview is { CanApply: true, Targets.Count: > 0 };
+
+    protected override Task OnInitializedAsync() =>
+        Dialog.TryRegisterRetirement(() => RetireAsync().AsTask()) ? PreviewAsync() : Task.CompletedTask;
+
+    private async Task PreviewAsync()
+    {
+        if (_operations.IsRetired) return;
+        _loading = true;
+        _conflict = _rejected = false;
+        _error = null;
+        _writeIssues = [];
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                var result = await Snapshots.PreviewRestoreAsync(SnapshotId, token);
+                if (_operations.IsRetired) return;
+                _preview = result.Data;
+                _error = result.IsFailure() ? result.Message ?? L["Common:Errors:LoadFailed"] : null;
+                if (_preview is null) return;
+                foreach (var target in _preview.Targets)
+                {
+                    var definition = await Facade.GetDefinitionAsync(target.DefinitionKey);
+                    if (_operations.IsRetired) return;
+                    if (definition.Data is { } detail) _definitions[target.DefinitionKey] = detail.Definition;
+                }
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { if (!_operations.IsRetired) _loading = false; }
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (!CanApply) return;
+        _saving = true;
+        try
+        {
+            await _operations.RunAsync(async _ =>
+            {
+                var result = await Snapshots.RestoreAsync(new() { SnapshotId = SnapshotId, Reason = _reason });
+                if (_operations.IsRetired) return;
+                if (result.IsSuccess() && result.Data is { } rollback) Dialog.Accept(rollback);
+                else
+                {
+                    _error = result.Message ?? L["Common:Errors:LoadFailed"];
+                    _writeIssues = result.Data?.ApplyResult.Issues ?? [];
+                    _conflict = result.Status == ResultStatus.Conflict;
+                    _rejected = result.Status == ResultStatus.BadRequest;
+                }
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { if (!_operations.IsRetired) _saving = false; }
+    }
+
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
+}

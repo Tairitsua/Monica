@@ -127,7 +127,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var maintenanceStore = provider.GetRequiredService<IConfigurationStore>();
         var effectiveValueStore = provider.GetRequiredService<IConfigurationStore>();
         var historyStore = provider.GetRequiredService<IConfigurationStore>();
-        var unifiedVersionStore = provider.GetRequiredService<IConfigurationStore>();
+        var snapshotStore = Assert.IsAssignableFrom<IConfigurationSnapshotStore>(provider.GetRequiredService<IConfigurationStore>());
         var definition = CreateDefinition("Test.Lifecycle.PurgeAudit");
         var publisher = CreatePublisher("Test.Lifecycle.PurgeService", "instance:1");
         var group = CreateAuditGroup(definition.DefinitionKey);
@@ -142,8 +142,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             TestContext.Current.CancellationToken);
         await historyStore.UpsertGroupAsync(group, TestContext.Current.CancellationToken);
         await historyStore.AppendHistoryAsync(history, TestContext.Current.CancellationToken);
-        var unifiedVersion = await unifiedVersionStore.AppendVersionAsync(
-            CreateUnifiedVersion(definition, effectiveValue, group.GroupId),
+        var snapshot = await snapshotStore.AppendSnapshotAsync(
+            CreateSnapshot(definition, effectiveValue, group.GroupId),
             TestContext.Current.CancellationToken);
         await metadataStore.RetirePublisherAsync(
             publisher with { InstanceId = "instance:retire" },
@@ -157,7 +157,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         preview.PublicationHistoryCount.Should().Be(1);
         preview.RetainedValueHistoryCount.Should().Be(1);
         preview.RetainedMutationGroupCount.Should().Be(1);
-        preview.RetainedUnifiedVersionCount.Should().Be(1);
+        preview.RetainedSnapshotCount.Should().Be(1);
 
         await maintenanceStore.PurgeDefinitionAsync(
             new ConfigurationDefinitionPurgeRequest
@@ -183,8 +183,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             TestContext.Current.CancellationToken);
         retainedGroup.Should().NotBeNull();
         retainedGroup!.DefinitionKeys.Should().Contain(definition.DefinitionKey);
-        var retainedSnapshot = await unifiedVersionStore.GetVersionAsync(
-            unifiedVersion.Summary.Version,
+        var retainedSnapshot = await snapshotStore.GetSnapshotAsync(
+            snapshot.Summary.SnapshotId,
             TestContext.Current.CancellationToken);
         retainedSnapshot.Should().NotBeNull();
         retainedSnapshot!.Definitions.Should().ContainSingle(document =>
@@ -204,7 +204,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         (await dbContext.ConfigurationValueHistories.CountAsync(
             row => row.DefinitionKey == definition.DefinitionKey,
             TestContext.Current.CancellationToken)).Should().Be(1);
-        (await dbContext.ConfigurationUnifiedVersionDocuments.CountAsync(
+        (await dbContext.ConfigurationSnapshotDocuments.CountAsync(
             row => row.DefinitionKey == definition.DefinitionKey,
             TestContext.Current.CancellationToken)).Should().Be(1);
     }
@@ -241,18 +241,18 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         };
     }
 
-    private static ConfigurationUnifiedVersionCreateRequest CreateUnifiedVersion(
+    private static ConfigurationSnapshotWrite CreateSnapshot(
         ConfigurationDefinition definition,
         ConfigurationEffectiveValueDocument effectiveValue,
         string groupId)
     {
-        return new ConfigurationUnifiedVersionCreateRequest
+        return new ConfigurationSnapshotWrite
         {
             MutationGroupId = groupId,
             TriggerDefinitionKeys = [definition.DefinitionKey],
             Definitions =
             [
-                new ConfigurationUnifiedVersionDefinitionSnapshot
+                new ConfigurationSnapshotDocument
                 {
                     DefinitionKey = definition.DefinitionKey,
                     DisplayName = definition.DisplayName,

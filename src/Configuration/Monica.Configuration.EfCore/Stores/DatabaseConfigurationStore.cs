@@ -8,7 +8,7 @@ using Monica.Configuration.Models;
 
 namespace Monica.Configuration.EfCore.Stores;
 
-internal sealed partial class DatabaseConfigurationStore(ConfigurationDatabase database) : IConfigurationStore
+internal sealed partial class DatabaseConfigurationStore(ConfigurationDatabase database) : IConfigurationStore, IConfigurationSnapshotStore
 {
     public ConfigurationStoreDescriptor Descriptor => ConfigurationDatabase.Descriptor;
 
@@ -88,13 +88,23 @@ internal sealed partial class DatabaseConfigurationStore(ConfigurationDatabase d
         }
     }
 
-    public async Task<ConfigurationMutationBatchCommitResult> CommitAsync(ConfigurationMutationBatchCommitRequest request, CancellationToken ct)
+    public Task<ConfigurationMutationBatchCommitResult> CommitAsync(ConfigurationMutationBatchCommitRequest request, CancellationToken ct) =>
+        CommitCoreAsync(request, null, ct);
+
+    public Task<ConfigurationMutationBatchCommitResult> CommitWithSnapshotAsync(ConfigurationMutationBatchCommitRequest request,
+        ConfigurationSnapshotWrite snapshot, CancellationToken cancellationToken) =>
+        CommitCoreAsync(request, snapshot, cancellationToken);
+
+    private async Task<ConfigurationMutationBatchCommitResult> CommitCoreAsync(ConfigurationMutationBatchCommitRequest request,
+        ConfigurationSnapshotWrite? snapshot, CancellationToken ct)
     {
         try
         {
             return await database.ExecuteResilientAsync(async (context, token) =>
             {
-                await using var transaction = await context.Database.BeginTransactionAsync(token);
+                await using var transaction = snapshot is null
+                    ? await context.Database.BeginTransactionAsync(token)
+                    : await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);
                 var keys = request.Items.Select(item => Key(item.SaveRequest.Definition.DefinitionKey)).ToArray();
                 var existing = await context.ConfigurationEffectiveValues.Where(entity => keys.Contains(entity.DefinitionKey))
                     .ToDictionaryAsync(entity => entity.DefinitionKey, token);
@@ -116,6 +126,8 @@ internal sealed partial class DatabaseConfigurationStore(ConfigurationDatabase d
                 if (group is null) context.ConfigurationMutationGroups.Add(ConfigurationHistoryMapper.ToEntity(request.MutationGroup));
                 else ConfigurationHistoryMapper.ApplyTo(request.MutationGroup, group);
                 await context.SaveChangesAsync(token);
+                if (snapshot is not null)
+                    await CaptureStoreSnapshotAsync(context, snapshot, token);
                 await transaction.CommitAsync(token);
                 return new ConfigurationMutationBatchCommitResult { MutationGroup = request.MutationGroup, Documents = documents };
             }, ct);

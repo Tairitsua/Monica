@@ -96,15 +96,15 @@ public sealed class ConfigurationTargetDraftTests
     [Fact]
     public void KeyedListReorder_ShouldStageWholeCollectionSoOrderIsPreserved()
     {
-        var list = UnifiedVersionPrivacyTestData.Node("Items") with
+        var list = SnapshotPrivacyTestData.Node("Items") with
         {
             NodeKind = ConfigurationNodeKind.List,
             ListTemplate = new()
             {
                 ItemKeyPropertyName = "Key",
-                ItemTemplate = UnifiedVersionPrivacyTestData.Node("Item") with
+                ItemTemplate = SnapshotPrivacyTestData.Node("Item") with
                 {
-                    NodeKind = ConfigurationNodeKind.Object, Children = [UnifiedVersionPrivacyTestData.Node("Key")]
+                    NodeKind = ConfigurationNodeKind.Object, Children = [SnapshotPrivacyTestData.Node("Key")]
                 }
             }
         };
@@ -118,13 +118,13 @@ public sealed class ConfigurationTargetDraftTests
 
     private static ConfigurationDefinitionState State(string? json)
     {
-        var definition = UnifiedVersionPrivacyTestData.Definition() with { DefinitionKey = "drafts" };
+        var definition = SnapshotPrivacyTestData.Definition() with { DefinitionKey = "drafts" };
         return new()
         {
             Definition = definition with
             {
-                Root = definition.Root with { Children = [UnifiedVersionPrivacyTestData.Node("Value"),
-                    UnifiedVersionPrivacyTestData.Node("Secret") with { IsSensitive = true }] }
+                Root = definition.Root with { Children = [SnapshotPrivacyTestData.Node("Value"),
+                    SnapshotPrivacyTestData.Node("Secret") with { IsSensitive = true }] }
             },
             TargetJson = json, WriteTargetKind = ConfigurationMutationTargetKind.MonicaEffectiveStore,
             TargetSourceKey = "monica:effective", EffectiveValueVersion = 7

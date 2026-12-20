@@ -51,7 +51,7 @@ public partial class ConfigurationHistoryPage
     private readonly object _retirementGate = new();
     private readonly ConfigurationHistoryQuerySession _queries = new();
     private ConfigurationHistoryQuerySession.Query? _activeQuery;
-    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To, string? GroupId)? _routeIdentity;
+    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To, string? GroupId, bool Snapshots)? _routeIdentity;
     private TaskCompletionSource? _retirement;
     private OperationLifetime? _dialogAdmission;
     private bool _disposed;
@@ -78,9 +78,9 @@ public partial class ConfigurationHistoryPage
         OperationLifetime owner;
         lock (_retirementGate)
         {
-            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To, GroupId)) return;
+            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To, GroupId, ShowingSnapshots)) return;
             previous = _routeIdentity is null ? null : _operations;
-            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To, GroupId);
+            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To, GroupId, ShowingSnapshots);
             owner = previous is null ? _operations : new OperationLifetime();
             _operations = owner;
             _routeOwners.Add(owner);
@@ -94,7 +94,7 @@ public partial class ConfigurationHistoryPage
         _toDate = ReadDate(To);
         _loading = true;
         if (previous is not null) await previous.RetireAsync();
-        if (_disposed || owner.IsRetired || !ReferenceEquals(owner, _operations)) return;
+        if (_disposed || owner.IsRetired || !ReferenceEquals(owner, _operations) || ShowingSnapshots) return;
         await ReloadAsync();
     }
 

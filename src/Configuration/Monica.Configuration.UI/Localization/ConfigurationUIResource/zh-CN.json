@@ -6,9 +6,6 @@
     "ConfigurationHistory": {
       "Title": "配置历史"
     },
-    "ConfigurationVersions": {
-      "Title": "配置版本"
-    },
     "ConfigurationDebug": {
       "Title": "配置调试"
     },
@@ -299,7 +296,7 @@
       "Title": "保留用于审计",
       "ValueHistory": "不可变的值修改历史记录",
       "MutationGroups": "引用保留历史的修改组",
-      "UnifiedVersions": "引用该定义的统一版本快照"
+      "Snapshots": "引用该定义的配置快照"
     },
     "AuditNotice": "保留的审计记录仍可能引用已清理的 DefinitionKey。这些记录保持不可变；以后重新发布该定义时也不会恢复为当前数据。",
     "Confirmation": "我已确认将永久删除的当前记录，以及仍会保留的审计记录。",
@@ -327,6 +324,7 @@
       "RollbackBlockedMetadata": "回滚要求配置定义处于活跃受管状态。"
     },
     "Tabs": {
+      "Snapshots": "配置快照",
       "Mutations": "按修改",
       "Groups": "按组"
     },
@@ -431,9 +429,13 @@
     "Confirm": "回滚",
     "TargetLabel": "回滚目标"
   },
-  "Versions": {
-    "Subtitle": "查看自动捕获的快照，比较已保留的版本，并针对当前写入目标预览恢复。",
-    "Empty": "未找到统一配置版本。",
+  "Snapshots": {
+    "Reason": "快照说明",
+    "Capture": "保存快照",
+    "Failed": "未能保存快照，请检查配置范围和存储。",
+    "Captured": "已保存快照 #{0}。",
+    "Subtitle": "比较已保存的快照，预览恢复快照会对当前写入目标产生的变更。",
+    "Empty": "暂无配置快照。",
     "Current": {
       "Title": "最新捕获快照",
       "DefinitionCount": "{0} 个定义"
@@ -445,12 +447,12 @@
       "AgainstCurrent": "{0} → 最新保存 {1}",
       "AgainstPrevious": "{0} -> {1}",
       "CurrentOnly": "比较目标为最新保存的快照，而非当前写入目标文档。",
-      "PreviousPair": "原始是前一个保留快照；已删除的版本可能使编号不连续。",
+      "PreviousPair": "起点为上一份保留的快照。快照编号可能不连续。",
       "NoSelection": "选择原始与目标快照",
       "Unavailable": "无法加载所选快照的比较结果。"
     },
     "Definitions": {
-      "Empty": "未捕获配置定义。",
+      "Empty": "暂无配置快照。",
       "ViewAll": "查看完整定义清单",
       "Search": "查找定义",
       "NoMatches": "没有匹配的定义。",
@@ -463,8 +465,8 @@
     },
     "Delete": {
       "ConfirmTitle": "删除 {0}？",
-      "ConfirmMessage": "永久删除保存的快照 {0}？生效值和最新保存的快照保持不变。",
-      "Confirm": "删除版本",
+      "ConfirmMessage": "永久删除快照 {0}？当前配置值将保持不变。",
+      "Confirm": "删除快照",
       "Messages": {
         "Succeeded": "已删除 {0}。",
         "Failed": "删除 {0} 失败：{1}"
@@ -473,7 +475,7 @@
     "Diff": {
       "Title": "{0} -> {1}",
       "ChangedDefinitions": "{0} 个配置定义变化",
-      "NoChanges": "这两个版本之间没有配置定义值变化。",
+      "NoChanges": "这两份快照之间没有配置定义值变化。",
       "Kinds": {
         "Added": "新增",
         "Removed": "移除",
@@ -483,10 +485,10 @@
       "Target": "目标快照"
     },
     "Rollback": {
-      "Title": "回滚 {0}",
+      "Title": "恢复快照 {0}",
       "Messages": {
-        "NoChanges": "此版本已与当前写入目标文档一致，无需变更。",
-        "Skipped": "回滚将跳过 {0} 个不再活跃或不可用的配置定义，不恢复其快照文档。"
+        "NoChanges": "此快照已与当前写入目标文档一致，无需变更。",
+        "Skipped": "恢复时将跳过 {0} 个不再活跃或不可用的配置定义，不恢复其快照文档。"
       }
     },
     "Workbench": {
@@ -505,7 +507,7 @@
       "NoMatches": "没有匹配的快照",
       "NoMatchesHelp": "调整或清空筛选条件，查看已加载的快照。",
       "LoadedLimit": "此视图加载最新的 200 个保留快照。已加载数量不代表全部保留数量。",
-      "EmptyHelp": "主机配置纳入捕获范围的定义，在其变更组成功保存后自动生成快照。此处不提供手动捕获操作。",
+      "EmptyHelp": "快照保存主机指定范围内的原始目标文档。保存快照不会修改配置值。",
       "Comparison": "快照比较",
       "PairHelp": "此处比较快照中的原始目标文档。敏感值遮蔽依据当前定义 Schema。"
     }
@@ -820,7 +822,6 @@
     "Navigation": "配置工作区",
     "State": "配置值",
     "History": "变更记录",
-    "Versions": "版本",
     "Sources": "运行时来源",
     "Storage": "存储",
     "Debug": "诊断",
@@ -944,7 +945,7 @@
       "FindingMonica": "{0} 条写入 Monica 存储",
       "FindingExternal": "{0} 条写入受管 JSON 文件"
     },
-    "Versions": {
+    "Snapshots": {
       "SavedComparison": "已保存快照对比",
       "Catalog": "已保存快照目录",
       "ScopeAndTrigger": "捕获范围与触发定义",
@@ -954,22 +955,21 @@
       "Delete": "删除",
       "ScopeLabel": "已加载保留快照（上限 200）",
       "PostureUnit": "/ 200 上限",
-      "PostureNote": "仅在启用统一版本控制且纳入范围的受管变更成功提交后自动生成快照，不提供手动捕获按钮。",
-      "TimelineTitle": "保留快照时间尺（支持 ←/→ 键盘导航，点击选为比对源）",
+      "PostureNote": "选择快照可以比较两份快照保存的文档。使用恢复预览可查看与当前值的差异。",
+      "TimelineTitle": "快照时间轴（使用左右方向键或点击快照选择比较起点）",
       "LatestBadge": "最新捕获",
       "OriginBadge": "原始",
       "TargetBadge": "目标",
       "SwapPair": "交换方向",
       "DiffFilterAll": "全部变化",
       "Gap": "缺少 {0}",
-      "Disabled": "当前宿主未启用统一版本捕获。",
       "Finding": "已加载 {0}（最新 {1}）。每个快照保存当次所捕获的原始目标文档。",
       "RestorePreview": "恢复预览",
       "LatestDossier": "最新捕获快照（非实时配置）",
       "CopyGroup": "复制捕获组",
       "FindingWithGaps": "已加载 {0}（最新 {1}），时间轴存在 {2}。每个快照保存原始目标文档。",
       "FindingSnapshots": "{0} 个快照",
-      "FindingGaps": "{0} 处已删除空缺"
+      "FindingGaps": "{0} 处编号间隔"
     },
     "State": {
       "CopyDefinition": "复制定义键",

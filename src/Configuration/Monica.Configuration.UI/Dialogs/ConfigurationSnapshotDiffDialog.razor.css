@@ -1,0 +1,92 @@
+.snapshot-diff-dialog {
+    container-type: inline-size;
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+    padding: 20px;
+    color: var(--mo-color-text);
+}
+.snapshot-diff-context {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    overflow: clip;
+    background: var(--mo-color-surface);
+}
+.snapshot-diff-context section {
+    min-width: 0;
+    padding: 20px;
+}
+.snapshot-diff-context section[data-snapshot="target"] {
+    border-left: 1px solid var(--mo-color-border);
+    background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface));
+}
+.snapshot-diff-context p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
+}
+.snapshot-diff-context .snapshot-diff-label {
+    font-weight: 600;
+}
+.snapshot-diff-context h3 {
+    margin: 8px 0;
+    font-size: 24px;
+    font-weight: 550;
+    line-height: 1.4;
+}
+.snapshot-diff-context dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 20px 0 0;
+}
+.snapshot-diff-context dl > div { min-width: 0; }
+.snapshot-diff-context dt {
+    margin-bottom: 5px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
+}
+.snapshot-diff-context dd {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.snapshot-diff-context code {
+    display: block;
+    font-family: var(--mo-font-family-mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.snapshot-diff-wide { grid-column: 1 / -1; }
+.snapshot-diff-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 8px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--mo-color-border);
+}
+@container (max-width: 680px) {
+    .snapshot-diff-context { grid-template-columns: minmax(0, 1fr); }
+    .snapshot-diff-context section[data-snapshot="target"] {
+        border-left: 0;
+        border-top: 1px solid var(--mo-color-border);
+    }
+}
+@container (max-width: 480px) {
+    .snapshot-diff-context section { padding: 16px; }
+    .snapshot-diff-context dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .snapshot-diff-dialog { padding: 16px; }
+    .snapshot-diff-actions { padding: 16px; }
+}

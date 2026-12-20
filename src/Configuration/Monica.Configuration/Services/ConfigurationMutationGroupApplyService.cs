@@ -21,8 +21,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
     ConfigurationPathProjector pathProjector,
     IConfigurationReloadCoordinator reload,
     ConfigurationReloadNotificationDispatcher notifications,
-    ConfigurationUnifiedVersionCoordinator versions,
-    IOptions<ModuleConfigurationOption> options)
+    IOptions<ModuleConfigurationOption> options,
+    ConfigurationSnapshotCoordinator? snapshots = null)
 {
     internal async Task<ConfigurationMutationGroupValidationPreview> PreviewAsync(
         ConfigurationMutationGroupApplyRequest request, CancellationToken ct, bool historical = false,
@@ -56,6 +56,10 @@ internal sealed class ConfigurationMutationGroupApplyService(
         var postCommit = new List<ConfigurationPostCommitIssue>();
         ConfigurationMutationGroup? persistedGroup = null;
         var group = prepared.Group;
+        var scope = snapshots is null ? [] : await snapshots.SelectAsync(
+            prepared.Definitions.Select(item => item.Target.Definition.DefinitionKey).ToArray(), ct);
+        var atomicCapture = scope.Length > 0 && groups.Length == 1 && groups[0].First().Target.Source is null
+            && scope.All(targets.IsStoreTarget);
 
         foreach (var targetGroup in groups)
         {
@@ -94,7 +98,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
                 }
                 else
                 {
-                    var result = await store.CommitAsync(new ConfigurationMutationBatchCommitRequest
+                    var batch = new ConfigurationMutationBatchCommitRequest
                     {
                         MutationGroup = nextGroup,
                         Items = definitions.Select(definition => new ConfigurationMutationBatchCommitItem
@@ -108,7 +112,10 @@ internal sealed class ConfigurationMutationGroupApplyService(
                             },
                             Histories = definition.Histories
                         }).ToArray()
-                    }, ct);
+                    };
+                    var result = atomicCapture
+                        ? await snapshots!.CommitAsync(batch, scope, ct)
+                        : await store.CommitAsync(batch, ct);
                     foreach (var definition in definitions)
                     {
                         var saved = result.Documents.GetValueOrDefault(definition.Target.Definition.DefinitionKey);
@@ -136,6 +143,16 @@ internal sealed class ConfigurationMutationGroupApplyService(
 
         if (persistedGroup is not null)
         {
+            if (!atomicCapture && scope.Any(definition => appliedKeys.Contains(definition.DefinitionKey)))
+            {
+                try { await snapshots!.CaptureAsync(scope, persistedGroup, null, ct); }
+                catch (Exception exception)
+                {
+                    postCommit.Add(Issue(ConfigurationPostCommitIssueKind.SnapshotCapture, store.Descriptor.StoreKey,
+                        "Configuration was saved, but snapshot capture failed.", exception));
+                }
+            }
+
             try
             {
                 await reload.ReloadRuntimeConfigurationAsync(ct);
@@ -151,12 +168,6 @@ internal sealed class ConfigurationMutationGroupApplyService(
                 Kind = ConfigurationReloadSignalKind.DefinitionsChanged,
                 Definitions = appliedKeys.Select(key => new ConfigurationReloadDefinitionVersion { DefinitionKey = key }).ToArray()
             }, "mutation_group", ct));
-            try { await versions.CaptureAsync(persistedGroup, ct); }
-            catch (Exception exception)
-            {
-                postCommit.Add(Issue(ConfigurationPostCommitIssueKind.UnifiedVersionCapture, store.Descriptor.StoreKey,
-                    "Configuration was saved, but unified-version capture failed.", exception));
-            }
         }
         var appliedCount = outcomes.Values.Count(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Applied);
         var status = appliedCount == request.Commands.Count ? ConfigurationMutationGroupApplyStatus.Applied

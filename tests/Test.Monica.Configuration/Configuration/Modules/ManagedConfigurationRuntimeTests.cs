@@ -25,7 +25,7 @@ using Xunit;
 
 namespace Test.Monica.Configuration.Modules;
 
-public sealed class ManagedConfigurationRuntimeTests : IDisposable
+public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
 {
     private const string RUNTIME_KEY = "phase1.runtime";
     private const string OTHER_KEY = "phase1.other";
@@ -186,7 +186,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     }
 
     [Fact]
-    public async Task RollbackUnifiedVersion_WhenHigherEnvironmentSourceMasksStore_ShouldRestoreRawJsonAndMissingDocument()
+    public async Task RestoreSnapshot_WhenHigherEnvironmentSourceMasksStore_ShouldRestoreRawJsonAndMissingDocument()
     {
         var prefix = $"MONICA_PHASE1_{Guid.NewGuid():N}_";
         var variable = prefix + "Phase1Runtime__Timeout";
@@ -196,7 +196,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             var seedStore = CreateStore();
             var definition = Scan<RuntimeOptions>();
             await seedStore.SaveAsync(new() { Definition = definition, Json = """{"Timeout":5}""", ExpectedVersion = 0 }, Token);
-            var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, versions: true,
+            var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, snapshots: true,
                 afterCompose: configuration => configuration.AddEnvironmentVariables(prefix));
             await using var app = await factory.CreateAsync(cancellationToken: Token);
             using var appFacadeScope = app.Services.CreateScope();
@@ -204,8 +204,9 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             var store = app.Services.GetRequiredService<IConfigurationStore>();
             var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
             Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "10", state.EffectiveValueVersion)), Token));
-            var firstVersion = Require(await facade.GetUnifiedVersionsAsync()).Should().ContainSingle().Which;
-            var captured = Require(await facade.GetUnifiedVersionAsync(firstVersion.Version));
+            var snapshots = appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>();
+            var firstVersion = Require(await snapshots.ListAsync(cancellationToken: Token)).Should().ContainSingle().Which;
+            var captured = Require(await snapshots.GetAsync(firstVersion.SnapshotId, Token));
             captured.Definitions.Single(item => Same(item.DefinitionKey, RUNTIME_KEY)).RawJson.Should().Be("""{"Timeout":10}""");
             captured.Definitions.Single(item => Same(item.DefinitionKey, OTHER_KEY)).RawJson.Should().BeNull();
             app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>().CurrentValue.Timeout.Should().Be(30);
@@ -215,11 +216,11 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
                 Command(RUNTIME_KEY, "Timeout", "20", state.EffectiveValueVersion),
                 Command(OTHER_KEY, "Limit", "8", 0)), Token));
 
-            var preview = Require(await facade.PreviewUnifiedVersionRollbackAsync(firstVersion.Version, Token));
+            var preview = Require(await snapshots.PreviewRestoreAsync(firstVersion.SnapshotId, Token));
             preview.CanApply.Should().BeTrue();
             preview.Targets.Should().HaveCount(2);
             preview.Targets.Single(item => Same(item.DefinitionKey, RUNTIME_KEY)).TargetRawJson.Should().Be("""{"Timeout":10}""");
-            var rollback = Require(await facade.RollbackUnifiedVersionAsync(new() { Version = firstVersion.Version }, Token));
+            var rollback = Require(await snapshots.RestoreAsync(new() { SnapshotId = firstVersion.SnapshotId }, Token));
             rollback.ApplyResult.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
             (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Be("""{"Timeout":10}""");
             (await store.GetAsync(OTHER_KEY, Token)).Should().BeNull();
@@ -239,7 +240,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         Action<MonicaConfigurationInputPlanBuilder> plan = inputs => inputs
             .AddManagedJsonFile(path, optional: false, reloadOnChange: false, configure: source => source.SourceKey = "managed-runtime")
             .UseManagedJsonMetadataDirectory(metadata);
-        var factory = CreateFactory([typeof(RuntimeOptions)], versions: true, plan: plan);
+        var factory = CreateFactory([typeof(RuntimeOptions)], snapshots: true, plan: plan);
         long originalVersion;
         await using (var app = await factory.CreateAsync(cancellationToken: Token))
         {
@@ -259,7 +260,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             var result = Require(await facade.ApplyMutationGroupAsync(Group(
                 Command(RUNTIME_KEY, "Timeout", "11", revision: initial.TargetRevision)), Token));
             result.Outcomes.Single().Result!.NewRevision.Should().NotBe(initial.TargetRevision);
-            originalVersion = Require(await facade.GetUnifiedVersionsAsync())[0].Version;
+            originalVersion = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().ListAsync(cancellationToken: Token))[0].SnapshotId;
             var stale = await facade.ApplyMutationGroupAsync(Group(
                 Command(RUNTIME_KEY, "Timeout", "99", revision: initial.TargetRevision)), Token);
             stale.Status.Should().Be(ResultStatus.Conflict);
@@ -270,7 +271,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         }
 
         // The raw historical document remains restorable after the definition changes.
-        var newFactory = CreateFactory([typeof(NewRuntimeOptions)], versions: true, plan: plan);
+        var newFactory = CreateFactory([typeof(NewRuntimeOptions)], snapshots: true, plan: plan);
         await using var newApp = await newFactory.CreateAsync(cancellationToken: Token);
         using var newAppFacadeScope = newApp.Services.CreateScope();
         var newFacade = newAppFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
@@ -280,7 +281,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         overview.RevisionHistories.Should().HaveCount(2);
         overview.RevisionHistories[0].PreviousSchemaJson.Should().NotBeNullOrEmpty();
         overview.RevisionHistories[0].NewSchemaJson.Should().Contain("NewFlag");
-        Require(await newFacade.RollbackUnifiedVersionAsync(new() { Version = originalVersion }, Token));
+        Require(await newAppFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().RestoreAsync(new() { SnapshotId = originalVersion }, Token));
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path, Token));
         document.RootElement.GetProperty("Phase1Runtime").GetProperty("Timeout").GetInt32().Should().Be(11);
         document.RootElement.GetProperty("Unmanaged").GetProperty("Keep").GetString().Should().Be("yes");
@@ -346,7 +347,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     {
         var store = CreateStore();
         await store.SaveAsync(new() { Definition = Scan<RuntimeOptions>(), ExpectedVersion = 0, Json = """{"Timeout":13}""" }, Token);
-        var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true);
+        var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, snapshots: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
@@ -359,7 +360,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "25", initial.EffectiveValueVersion)), Token));
         (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("25");
         facade.MaintenanceReadOnlyReason.Should().NotBeNullOrWhiteSpace();
-        (await facade.DeleteUnifiedVersionAsync(1)).Status.Should().Be(ResultStatus.BadRequest);
+        (await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().DeleteAsync(1, Token)).Status.Should().Be(ResultStatus.BadRequest);
         (await facade.PurgeDefinitionAsync(new() { DefinitionKey = RUNTIME_KEY, ExpectedDefinitionRevision = 1 })).Status.Should().Be(ResultStatus.BadRequest);
     }
 
@@ -548,9 +549,9 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
 
 
     [Fact]
-    public async Task RollbackUnifiedVersion_WhenDefinitionWasRetired_ShouldSkipItAndRestoreActiveTargets()
+    public async Task RestoreSnapshot_WhenDefinitionWasRetired_ShouldSkipItAndRestoreActiveTargets()
     {
-        var factory = CreateFactory([typeof(RuntimeOptions)]);
+        var factory = CreateFactory([typeof(RuntimeOptions)], snapshots: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         using var appFacadeScope = app.Services.CreateScope();
@@ -559,7 +560,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var publisher = new ConfigurationPublisherIdentity { PublisherKey = "retired-owner", InstanceId = "old", Name = "Old" };
         await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [retired]), Token);
         await store.RetirePublisherAsync(publisher, Token);
-        var captured = await store.AppendVersionAsync(new()
+        var captured = await app.Services.GetRequiredService<IConfigurationSnapshotStore>().AppendSnapshotAsync(new()
         {
             Definitions =
             [
@@ -567,23 +568,24 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
                 new() { DefinitionKey = retired.DefinitionKey, DisplayName = "Retired", TargetSourceKey = "monica:effective", RawJson = """{"Limit":9}""" }
             ]
         }, Token);
-        var preview = Require(await facade.PreviewUnifiedVersionRollbackAsync(captured.Summary.Version, Token));
+        var preview = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().PreviewRestoreAsync(captured.Summary.SnapshotId, Token));
         preview.SkippedDefinitionKeys.Should().ContainSingle(key => Same(key, retired.DefinitionKey));
-        var result = Require(await facade.RollbackUnifiedVersionAsync(new() { Version = captured.Summary.Version }, Token));
+        var result = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().RestoreAsync(new() { SnapshotId = captured.Summary.SnapshotId }, Token));
         result.SkippedDefinitionKeys.Should().ContainSingle(key => Same(key, retired.DefinitionKey));
         (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Be("""{"Timeout":12}""");
         (await store.GetAsync(retired.DefinitionKey, Token)).Should().BeNull();
     }
 
-    private RuntimeFactory CreateFactory(Type[] definitions, bool manual = false, bool versions = false, bool database = false,
+    private RuntimeFactory CreateFactory(Type[] definitions, bool manual = false, bool snapshots = false, bool database = false,
         Action<MonicaConfigurationInputPlanBuilder>? plan = null, Action<ConfigurationManager>? afterCompose = null,
         Action<ConfigurationManager>? hostSetup = null, IConfigurationChangeNotifier? notifier = null,
-        bool failFast = false, Action<IServiceCollection>? servicesSetup = null) =>
+        bool failFast = false, Action<IServiceCollection>? servicesSetup = null,
+        Action<ConfigurationSnapshotOptions>? configureSnapshots = null) =>
         new(definitions, plan ?? (inputs =>
         {
             if (database) inputs.UseDbConfigurationStore(options => options.UseSqlite("Data Source=:memory:"));
             else inputs.UseFileConfigurationStore(options => options.RootDirectory = StoreDirectory);
-        }), manual, versions, database, afterCompose, hostSetup, notifier, failFast, servicesSetup);
+        }), manual, snapshots, database, afterCompose, hostSetup, notifier, failFast, servicesSetup, configureSnapshots);
 
     private FileConfigurationStore CreateStore() => new(Options.Create(new ConfigurationFileStoreOptions { RootDirectory = StoreDirectory }));
     private static ConfigurationDefinition Scan<T>() => new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(T));
@@ -610,9 +612,9 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     }
 
     private sealed class RuntimeFactory(Type[] definitions, Action<MonicaConfigurationInputPlanBuilder> plan,
-        bool manual, bool versions, bool database, Action<ConfigurationManager>? afterCompose,
+        bool manual, bool snapshots, bool database, Action<ConfigurationManager>? afterCompose,
         Action<ConfigurationManager>? hostSetup, IConfigurationChangeNotifier? notifier, bool failFast,
-        Action<IServiceCollection>? servicesSetup) : MonicaTestApplicationFactory<RuntimeOptions>
+        Action<IServiceCollection>? servicesSetup, Action<ConfigurationSnapshotOptions>? configureSnapshots) : MonicaTestApplicationFactory<RuntimeOptions>
     {
         private ConfigurationManager _configuration = null!;
         protected override Func<Type, bool> FilterDiscoveredType => definitions.Contains;
@@ -631,7 +633,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             {
                 if (failFast) options.RuntimeValidationBehavior = ConfigurationRuntimeValidationBehavior.FailFast;
             });
-            if (versions) registration.IncludeUnifiedVersionDefinitions(_ => true);
+            if (configureSnapshots is not null) registration.UseSnapshots(configureSnapshots);
+            else if (snapshots) registration.UseSnapshots(options => options.CaptureOnChange = true);
         }
 
         protected override void ConfigureServices(IServiceCollection services)

@@ -4,11 +4,11 @@
 <div class="configuration-definition-scope" data-compact="@(Compact ? "true" : "false")">
     @if (!Compact && (DefinitionCount ?? DefinitionKeys.Count) != 1)
     {
-        <strong class="configuration-definition-scope-count">@L["Versions:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count]</strong>
+        <strong class="configuration-definition-scope-count">@L["Snapshots:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count]</strong>
     }
     @if (DefinitionKeys.Count == 0)
     {
-        <span class="configuration-definition-scope-empty">@L["Versions:Definitions:Empty"]</span>
+        <span class="configuration-definition-scope-empty">@L["Snapshots:Definitions:Empty"]</span>
     }
     else
     {
@@ -29,15 +29,15 @@
             </div>
         }
         <details class="configuration-definition-scope-details">
-            <summary title="@L["Versions:Definitions:ViewAll"]"><span>@(Compact ? L["Versions:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count] : L["Versions:Definitions:ViewAll"])</span><MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" /></summary>
+            <summary title="@L["Snapshots:Definitions:ViewAll"]"><span>@(Compact ? L["Snapshots:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count] : L["Snapshots:Definitions:ViewAll"])</span><MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" /></summary>
             <div class="configuration-definition-scope-content">
                 <label class="mo-field">
-                    <span>@L["Versions:Definitions:Search"]</span>
+                    <span>@L["Snapshots:Definitions:Search"]</span>
                     <input class="mo-input" type="search" @bind="_search" @bind:event="oninput" />
                 </label>
                 @if (VisibleKeys.Count == 0)
                 {
-                    <p>@L["Versions:Definitions:NoMatches"]</p>
+                    <p>@L["Snapshots:Definitions:NoMatches"]</p>
                 }
                 else
                 {
@@ -86,5 +86,5 @@
             || DefinitionLabel(key).Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
 
     private string DefinitionLabel(string key) => DisplayName?.Invoke(key)
-        ?? ConfigurationUnifiedVersionDisplayFormatter.DefinitionLabel(key);
+        ?? ConfigurationSnapshotDisplayFormatter.DefinitionLabel(key);
 }

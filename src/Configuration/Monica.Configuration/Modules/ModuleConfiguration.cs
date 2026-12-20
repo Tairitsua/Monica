@@ -173,8 +173,16 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         services.TryAddSingleton<ConfigurationRuntimeSnapshotLock>();
         services.TryAddSingleton<ConfigurationMutationGroupApplyService>(provider => ActivatorUtilities.CreateInstance<ConfigurationMutationGroupApplyService>(provider));
         services.TryAddSingleton<ConfigurationRollbackService>(provider => ActivatorUtilities.CreateInstance<ConfigurationRollbackService>(provider));
-        services.TryAddSingleton<ConfigurationUnifiedVersionService>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionService>(provider));
-        services.TryAddSingleton<ConfigurationUnifiedVersionCoordinator>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionCoordinator>(provider));
+        if (Option.Snapshots is { } snapshots)
+        {
+            services.AddSingleton(snapshots);
+            services.TryAddSingleton<IConfigurationSnapshotStore>(provider =>
+                provider.GetRequiredService<IConfigurationStore>() as IConfigurationSnapshotStore
+                ?? throw new InvalidOperationException("UseSnapshots requires a configuration store with snapshot support."));
+            services.TryAddSingleton<ConfigurationSnapshotCoordinator>();
+            services.TryAddSingleton<ConfigurationSnapshotService>();
+            services.TryAddScoped<IConfigurationSnapshots, ConfigurationSnapshotFacade>();
+        }
         services.TryAddSingleton<IConfigurationReloadCoordinator, ConfigurationProviderReloadCoordinator>();
         services.TryAddSingleton<IConfigurationReloadSignalReceiver, ConfigurationReloadSignalReceiver>();
         services.TryAddSingleton<ConfigurationReloadNotificationDispatcher>();
@@ -375,111 +383,20 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
 public static class ModuleConfigurationRegistrationExtensions
 {
     /// <summary>
-    /// Enables unified configuration version control.
+    /// Enables scoped snapshot operations and the history workbench's Snapshots tab. Requires a store that
+    /// implements IConfigurationSnapshotStore. By default, snapshots are manual and include all Managed definitions.
     /// </summary>
-    /// <returns>The current registration.</returns>
-    /// <remarks>
-    /// Unified version control is disabled by default. After enabling it, register at least one inclusion
-    /// filter through <c>IncludeUnifiedVersionCategories</c>, <c>IncludeUnifiedVersionDefinitions</c>, or
-    /// <c>UseUnifiedVersionFilter</c>. The module fails fast if enabled without filters.
-    /// </remarks>
-    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseUnifiedVersionControl(this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module)
+    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseSnapshots(
+        this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module,
+        Action<ConfigurationSnapshotOptions>? configure = null)
     {
         module.Configure(options =>
         {
-            options.UnifiedVersionControl.Enabled = true;
+            options.Snapshots ??= new();
+            configure?.Invoke(options.Snapshots);
         });
         return module;
     }
-
-    /// <summary>
-    /// Includes configuration definitions with one of the specified categories in unified versions.
-    /// </summary>
-    /// <param name="module">The Configuration module registration.</param>
-    /// <param name="categories">The categories to include.</param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> IncludeUnifiedVersionCategories(this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module, params string[] categories)
-    {
-        var normalizedCategories = NormalizeFilterValues(categories, nameof(categories));
-        module.UseUnifiedVersionControl();
-        module.ConfigureServices(context =>
-        {
-            context.Services.AddSingleton<IConfigurationUnifiedVersionFilter>(
-                new ConfigurationUnifiedVersionCategoryFilter(normalizedCategories));
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Includes configuration definitions with one of the specified definition keys in unified versions.
-    /// </summary>
-    /// <param name="module">The Configuration module registration.</param>
-    /// <param name="definitionKeys">The definition keys to include.</param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> IncludeUnifiedVersionDefinitions(this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module, params string[] definitionKeys)
-    {
-        var normalizedDefinitionKeys = NormalizeFilterValues(definitionKeys, nameof(definitionKeys));
-        module.UseUnifiedVersionControl();
-        module.ConfigureServices(context =>
-        {
-            context.Services.AddSingleton<IConfigurationUnifiedVersionFilter>(
-                new ConfigurationUnifiedVersionDefinitionKeyFilter(normalizedDefinitionKeys));
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Includes configuration definitions accepted by a predicate in unified versions.
-    /// </summary>
-    /// <param name="module">The Configuration module registration.</param>
-    /// <param name="predicate">The inclusion predicate.</param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> IncludeUnifiedVersionDefinitions(this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module, Func<ConfigurationDefinition, bool> predicate)
-    {
-        ArgumentNullException.ThrowIfNull(predicate);
-
-        module.UseUnifiedVersionControl();
-        module.ConfigureServices(context =>
-        {
-            context.Services.AddSingleton<IConfigurationUnifiedVersionFilter>(
-                new ConfigurationUnifiedVersionPredicateFilter(predicate));
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Registers a custom unified version inclusion filter.
-    /// </summary>
-    /// <typeparam name="TFilter">The filter implementation type.</typeparam>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseUnifiedVersionFilter<TFilter>(this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module)
-        where TFilter : class, IConfigurationUnifiedVersionFilter
-    {
-        module.UseUnifiedVersionControl();
-        module.ConfigureServices(context =>
-        {
-            context.Services.AddSingleton<IConfigurationUnifiedVersionFilter, TFilter>();
-        });
-        return module;
-    }
-
-    private static IReadOnlySet<string> NormalizeFilterValues(IReadOnlyList<string> values, string parameterName)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-
-        var normalized = values
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
-            .Select(static value => value.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (normalized.Length == 0)
-        {
-            throw new ArgumentException("At least one non-empty value is required.", parameterName);
-        }
-
-        return normalized.ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
-
 }
 
 /// <summary>
@@ -516,14 +433,8 @@ public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguratio
     public ConfigurationRuntimeValidationBehavior RuntimeValidationBehavior { get; set; } =
         ConfigurationRuntimeValidationBehavior.DiagnosticOnly;
 
-    /// <summary>
-    /// Gets unified configuration version control options.
-    /// </summary>
-    /// <remarks>
-    /// Unified versioning is disabled by default. Use guide methods to enable it and register explicit
-    /// inclusion filters for the definitions that should be captured and restorable as unified versions.
-    /// </remarks>
-    public ConfigurationUnifiedVersionControlOptions UnifiedVersionControl { get; } = new();
+    /// <summary>Snapshot policy selected by UseSnapshots. Null disables the optional capability.</summary>
+    public ConfigurationSnapshotOptions? Snapshots { get; internal set; }
 
     /// <summary>
     /// Gets or sets whether source inventory includes runtime configuration keys that do not belong to

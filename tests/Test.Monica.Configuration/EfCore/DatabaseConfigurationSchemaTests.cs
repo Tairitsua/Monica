@@ -22,17 +22,17 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         db.Model.GetEntityTypes().Should().OnlyContain(entity => entity.FindProperty("DefinitionIdentity") == null);
         db.Model.GetEntityTypes().Where(entity => entity.FindProperty("DefinitionKey") != null)
             .Should().OnlyContain(entity => entity.FindProperty("DefinitionKey")!.GetMaxLength() == 256);
-        var store = provider.GetRequiredService<IConfigurationStore>();
-        var request = new ConfigurationUnifiedVersionCreateRequest
+        var store = Assert.IsAssignableFrom<IConfigurationSnapshotStore>(provider.GetRequiredService<IConfigurationStore>());
+        var request = new ConfigurationSnapshotWrite
         {
             Definitions = [new() { DefinitionKey = "Test.Missing", DisplayName = "Missing", TargetSourceKey = "monica:effective", RawJson = null }]
         };
         var ct = TestContext.Current.CancellationToken;
-        var first = await store.AppendVersionAsync(request, ct);
-        var second = await store.AppendVersionAsync(request, ct);
-        (await store.GetVersionAsync(first.Summary.Version, ct))!.Definitions.Should().ContainSingle(document => document.RawJson == null);
-        await store.DeleteVersionAsync(first.Summary.Version, ct);
-        var third = await store.AppendVersionAsync(request, ct);
-        third.Summary.Version.Should().Be(second.Summary.Version + 1);
+        var first = await store.AppendSnapshotAsync(request, ct);
+        var second = await store.AppendSnapshotAsync(request, ct);
+        (await store.GetSnapshotAsync(first.Summary.SnapshotId, ct))!.Definitions.Should().ContainSingle(document => document.RawJson == null);
+        await store.DeleteSnapshotAsync(first.Summary.SnapshotId, ct);
+        var third = await store.AppendSnapshotAsync(request, ct);
+        third.Summary.SnapshotId.Should().Be(second.Summary.SnapshotId + 1);
     }
 }

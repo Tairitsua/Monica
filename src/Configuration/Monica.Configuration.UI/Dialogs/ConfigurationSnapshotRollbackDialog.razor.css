@@ -1,0 +1,81 @@
+.snapshot-rollback-dialog {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+    padding: 20px;
+    color: var(--mo-color-text);
+}
+.snapshot-rollback-context {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid color-mix(in srgb, var(--mo-color-warning) 35%, var(--mo-color-border));
+    border-radius: var(--mo-radius-default);
+    background: color-mix(in srgb, var(--mo-color-warning) 8%, var(--mo-color-surface));
+}
+.snapshot-rollback-context ::deep .mo-icon {
+    margin-top: 4px;
+    color: color-mix(in srgb, var(--mo-color-warning) 25%, var(--mo-color-text));
+}
+.snapshot-rollback-context h3 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 550;
+    line-height: 1.4;
+}
+.snapshot-rollback-context p {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.snapshot-rollback-context dl { margin: 16px 0 0; }
+.snapshot-rollback-context dt {
+    margin-bottom: 5px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
+}
+.snapshot-rollback-context dd { margin: 0; }
+.snapshot-rollback-context code {
+    font-family: var(--mo-font-family-mono);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.snapshot-rollback-reason { min-width: 0; }
+.snapshot-rollback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    padding: 16px 20px;
+    border-top: 1px solid var(--mo-color-border);
+}
+.snapshot-rollback-actions ::deep .snapshot-rollback-apply:not(:disabled) {
+    background: color-mix(in srgb, var(--mo-color-warning) 45%, var(--mo-color-text));
+    color: var(--mo-color-surface);
+}
+@media (max-width: 600px) {
+    .snapshot-rollback-dialog { padding: 16px; }
+    .snapshot-rollback-context { padding: 16px; }
+    .snapshot-rollback-actions { padding: 16px; }
+}
+.snapshot-rollback-dialog ::deep .mo-alert[data-tone="info"] {
+    color: color-mix(in srgb, var(--mo-color-info) 40%, var(--mo-color-text));
+}
+.snapshot-rollback-dialog ::deep .mo-alert[data-tone="success"] {
+    color: color-mix(in srgb, var(--mo-color-success) 40%, var(--mo-color-text));
+}
+.snapshot-rollback-dialog ::deep .mo-alert[data-tone="warning"] {
+    color: color-mix(in srgb, var(--mo-color-warning) 40%, var(--mo-color-text));
+}
+.snapshot-rollback-dialog ::deep .mo-alert[data-tone="error"] {
+    color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
+}
+
+.cfg-rollback-preview { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }

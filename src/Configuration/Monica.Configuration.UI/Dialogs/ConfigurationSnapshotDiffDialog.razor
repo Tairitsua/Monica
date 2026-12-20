@@ -1,0 +1,68 @@
+@using Monica.UI.Shared.Components.Dialogs
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
+    <TitleContent><MoDialogHeading Text="@DialogTitle" /></TitleContent>
+    <ChildContent>
+        <div class="snapshot-diff-dialog">
+            <div class="snapshot-diff-context">
+                @foreach (var item in SnapshotContexts)
+                {
+                    var summary = item.Snapshot.Summary;
+                    <section data-snapshot="@item.Kind">
+                        <p class="snapshot-diff-label">@item.Label</p>
+                        <h3>@VersionLabel(summary.SnapshotId)</h3>
+                        <p>@L["Snapshots:Current:DefinitionCount", summary.DefinitionCount]</p>
+                        <dl>
+                            <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@summary.CreatedTime.ToString("O")">@FormatTime(summary.CreatedTime)</time></dd></div>
+                            <div><dt>@L["History:Dialog:Operator"]</dt><dd>@ValueOrEmpty(summary.ModifierName)<code>@ValueOrEmpty(summary.ModifierId)</code></dd></div>
+                            @if (summary.MutationGroupId is not null)
+                            {
+                                <div class="snapshot-diff-wide"><dt>@L["History:Dialog:MutationGroup"]</dt><dd><code>@summary.MutationGroupId</code></dd></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(summary.Reason))
+                            {
+                                <div class="snapshot-diff-wide"><dt>@L["Group:Reason"]</dt><dd>@summary.Reason</dd></div>
+                            }
+                        </dl>
+                    </section>
+                }
+            </div>
+            <ConfigurationSnapshotDiffPanel Comparison="@_comparison" ShowSummaryHeader="false" />
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <div class="snapshot-diff-actions"><button type="button" class="mo-button" data-variant="text" @onclick="Close">@L["Common:Actions:Close"]</button></div>
+    </FooterContent>
+</MoSideSheet>
+
+@code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+    /// <summary>Gets the immutable version comparison frozen when this native dialog is initialized.</summary>
+    /// <remarks>The child comparison panel owns its definition reads and privacy-aware display.</remarks>
+    [Parameter, EditorRequired] public ConfigurationSnapshotComparison Comparison { get; set; } = null!;
+    private ConfigurationSnapshotComparison _comparison = null!;
+    private string DialogTitle => L["Snapshots:Diff:Title", VersionLabel(_comparison.Origin.Summary.SnapshotId), VersionLabel(_comparison.Target.Summary.SnapshotId)];
+    private IEnumerable<(string Kind, string Label, ConfigurationSnapshotDetail Snapshot)> SnapshotContexts =>
+    [
+        ("origin", L["Snapshots:Diff:Origin"], _comparison.Origin),
+        ("target", L["Snapshots:Diff:Target"], _comparison.Target)
+    ];
+
+    protected override void OnInitialized() => _comparison = Comparison with
+    {
+        Origin = FreezeSnapshot(Comparison.Origin), Target = FreezeSnapshot(Comparison.Target), Changes = Comparison.Changes.ToArray()
+    };
+    private static ConfigurationSnapshotDetail FreezeSnapshot(ConfigurationSnapshotDetail snapshot) => snapshot with
+    {
+        Summary = snapshot.Summary with
+        {
+            DefinitionKeys = snapshot.Summary.DefinitionKeys.ToArray(), TriggerDefinitionKeys = snapshot.Summary.TriggerDefinitionKeys.ToArray()
+        },
+        Definitions = snapshot.Definitions.ToArray()
+    };
+    private static string VersionLabel(long version) => ConfigurationSnapshotDisplayFormatter.VersionLabel(version);
+    private string FormatTime(DateTimeOffset value) => TimeDisplay.Format(value);
+    private string ValueOrEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:States:Empty"] : value;
+    private void Close() => Dialog.Cancel();
+}

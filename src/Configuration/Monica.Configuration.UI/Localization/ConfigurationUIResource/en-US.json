@@ -6,9 +6,6 @@
     "ConfigurationHistory": {
       "Title": "Configuration History"
     },
-    "ConfigurationVersions": {
-      "Title": "Configuration Versions"
-    },
     "ConfigurationDebug": {
       "Title": "Configuration Debug"
     },
@@ -299,7 +296,7 @@
       "Title": "Retained for audit",
       "ValueHistory": "Immutable value-history records",
       "MutationGroups": "Mutation groups referencing retained history",
-      "UnifiedVersions": "Unified-version snapshots referencing this definition"
+      "Snapshots": "Snapshots referencing this definition"
     },
     "AuditNotice": "Retained audit records may continue to reference the purged definition key. They remain immutable and are not restored if the definition is later republished.",
     "Confirmation": "I understand which current records will be deleted and which audit records will be retained.",
@@ -327,6 +324,7 @@
       "RollbackBlockedMetadata": "Rollback requires an active managed definition."
     },
     "Tabs": {
+      "Snapshots": "Snapshots",
       "Mutations": "By mutation",
       "Groups": "By group"
     },
@@ -431,9 +429,13 @@
     "Confirm": "Roll back",
     "TargetLabel": "Rollback target"
   },
-  "Versions": {
-    "Subtitle": "Review automatic captures, compare retained snapshots, and preview a restore against current target documents.",
-    "Empty": "No unified configuration versions were found.",
+  "Snapshots": {
+    "Reason": "Snapshot description",
+    "Capture": "Save snapshot",
+    "Failed": "Could not save the snapshot. Check the capture scope and storage.",
+    "Captured": "Saved snapshot #{0}.",
+    "Subtitle": "Compare saved snapshots and preview what restoring one would change in the current target documents.",
+    "Empty": "No configuration snapshots have been saved.",
     "Current": {
       "Title": "Latest captured snapshot",
       "DefinitionCount": "{0} definitions"
@@ -445,12 +447,12 @@
       "AgainstCurrent": "{0} → latest saved {1}",
       "AgainstPrevious": "{0} -> {1}",
       "CurrentOnly": "The comparison target is the latest saved snapshot, not the current target documents.",
-      "PreviousPair": "The origin is the preceding retained snapshot; deleted version numbers may leave gaps.",
+      "PreviousPair": "The origin is the preceding retained snapshot. Snapshot numbers can have gaps.",
       "NoSelection": "Choose an origin and target snapshot",
       "Unavailable": "Unable to load the selected saved-snapshot comparison."
     },
     "Definitions": {
-      "Empty": "No definitions were captured.",
+      "Empty": "No configuration snapshots have been saved.",
       "ViewAll": "View complete definition list",
       "Search": "Find a definition",
       "NoMatches": "No matching definitions.",
@@ -463,8 +465,8 @@
     },
     "Delete": {
       "ConfirmTitle": "Delete {0}?",
-      "ConfirmMessage": "Permanently delete saved snapshot {0}? Effective values and the latest saved snapshot remain unchanged.",
-      "Confirm": "Delete version",
+      "ConfirmMessage": "Permanently delete snapshot {0}? This leaves current configuration values unchanged.",
+      "Confirm": "Delete snapshot",
       "Messages": {
         "Succeeded": "{0} was deleted.",
         "Failed": "Failed to delete {0}: {1}"
@@ -473,7 +475,7 @@
     "Diff": {
       "Title": "{0} -> {1}",
       "ChangedDefinitions": "{0} changed definitions",
-      "NoChanges": "No definition values changed between these versions.",
+      "NoChanges": "No definition values changed between these snapshots.",
       "Kinds": {
         "Added": "Added",
         "Removed": "Removed",
@@ -483,9 +485,9 @@
       "Target": "Target snapshot"
     },
     "Rollback": {
-      "Title": "Roll Back {0}",
+      "Title": "Restore {0}",
       "Messages": {
-        "NoChanges": "This version already matches the current target documents. No values will be changed.",
+        "NoChanges": "This snapshot already matches the current target documents. No values will be changed.",
         "Skipped": "Rollback skips {0} definitions that are no longer active or available; their captured documents will not be restored."
       }
     },
@@ -505,7 +507,7 @@
       "NoMatches": "No matching saved snapshots",
       "NoMatchesHelp": "Change or clear the filter to review loaded snapshots.",
       "LoadedLimit": "This view loads the newest 200 retained snapshots. The loaded count is not a total retained count.",
-      "EmptyHelp": "Snapshots are captured automatically after successful mutation groups affecting definitions included in the host's capture configuration. There is no manual capture action here.",
+      "EmptyHelp": "A snapshot records the raw target documents in the scope selected by the host. Saving one does not modify configuration values.",
       "Comparison": "Comparison",
       "PairHelp": "This compares captured raw target documents. Sensitivity follows the current definition schema."
     }
@@ -820,7 +822,6 @@
     "Navigation": "Configuration workspace",
     "State": "Values",
     "History": "Change history",
-    "Versions": "Versions",
     "Sources": "Runtime sources",
     "Storage": "Storage",
     "Debug": "Diagnostics",
@@ -944,7 +945,7 @@
       "FindingMonica": "{0} to Monica store",
       "FindingExternal": "{0} to managed JSON files"
     },
-    "Versions": {
+    "Snapshots": {
       "SavedComparison": "Saved Snapshot Comparison",
       "Catalog": "Saved Snapshots Catalog",
       "ScopeAndTrigger": "Captured scope & trigger",
@@ -954,22 +955,21 @@
       "Delete": "Delete",
       "ScopeLabel": "Loaded retained snapshots (200 max)",
       "PostureUnit": "/ 200 cap",
-      "PostureNote": "Snapshots capture automatically after eligible managed commits when unified version control is enabled; there is no manual capture action.",
-      "TimelineTitle": "Retained snapshot ruler (use ←/→ keys; click a version to set comparison origin)",
+      "PostureNote": "Select a snapshot to compare its saved documents with another capture. Use restore preview to check current values.",
+      "TimelineTitle": "Snapshot timeline (use the arrow keys or select a snapshot to set the comparison origin)",
       "LatestBadge": "Latest capture",
       "OriginBadge": "Origin",
       "TargetBadge": "Target",
       "SwapPair": "Swap direction",
       "DiffFilterAll": "All diffs",
       "Gap": "Missing {0}",
-      "Disabled": "Unified version capture is disabled for this host.",
       "Finding": "Loaded {0} (latest {1}). Each snapshot captures the raw target documents at save time.",
       "RestorePreview": "Restore preview",
       "LatestDossier": "Latest Captured Snapshot (separate from live values)",
       "CopyGroup": "Copy capture group",
       "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Each snapshot captures raw target documents.",
       "FindingSnapshots": "{0} newest snapshots",
-      "FindingGaps": "{0} deleted version gap(s)"
+      "FindingGaps": "{0} gap(s) in the snapshot numbers"
     },
     "State": {
       "CopyDefinition": "Copy definition key",

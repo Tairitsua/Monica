@@ -11,7 +11,7 @@ namespace Monica.Configuration.Stores.File;
 
 /// <summary>Persists a lightweight configuration store as one atomically replaced JSON document.</summary>
 /// <remarks>All store writers coordinate through a cross-process directory lease. Reads observe a complete committed state.</remarks>
-internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOptions> options) : IConfigurationStore
+internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOptions> options) : IConfigurationStore, IConfigurationSnapshotStore
 {
     private readonly string _directory = Path.GetFullPath(options.Value.RootDirectory);
     private static readonly JsonSerializerOptions JSON_OPTIONS = new(ConfigurationPersistedJsonOptions.CompactValue)
@@ -105,7 +105,17 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     }
 
     public Task<ConfigurationMutationBatchCommitResult> CommitAsync(ConfigurationMutationBatchCommitRequest request,
-        CancellationToken cancellationToken) => WriteAsync(data =>
+        CancellationToken cancellationToken) => WriteAsync(data => Commit(data, request), cancellationToken);
+
+    public Task<ConfigurationMutationBatchCommitResult> CommitWithSnapshotAsync(ConfigurationMutationBatchCommitRequest request,
+        ConfigurationSnapshotWrite snapshot, CancellationToken cancellationToken) => WriteAsync(data =>
+    {
+        var result = Commit(data, request);
+        CaptureStoreSnapshot(data, snapshot);
+        return result;
+    }, cancellationToken);
+
+    private static ConfigurationMutationBatchCommitResult Commit(StoreData data, ConfigurationMutationBatchCommitRequest request)
     {
         var documents = new Dictionary<string, ConfigurationEffectiveValueDocument?>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Items)
@@ -122,7 +132,7 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         data.Histories.AddRange(request.Histories.Select(NormalizeHistory));
         data.Groups[request.MutationGroup.GroupId] = request.MutationGroup;
         return new ConfigurationMutationBatchCommitResult { MutationGroup = request.MutationGroup, Documents = documents };
-    }, cancellationToken);
+    }
 
     public Task AppendHistoryAsync(ConfigurationValueHistory history, CancellationToken cancellationToken) =>
         WriteAsync(data => { data.Histories.Add(NormalizeHistory(history)); return true; }, cancellationToken);
@@ -224,45 +234,59 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     public async Task<ConfigurationMutationGroup?> GetGroupAsync(string groupId, CancellationToken cancellationToken) =>
         (await ReadAsync(cancellationToken)).Groups.GetValueOrDefault(groupId);
 
-    public Task<ConfigurationUnifiedVersionSnapshot> AppendVersionAsync(ConfigurationUnifiedVersionCreateRequest request,
-        CancellationToken cancellationToken) => WriteAsync(data =>
+    public Task<ConfigurationSnapshotDetail> CaptureStoreSnapshotAsync(ConfigurationSnapshotWrite scope,
+        CancellationToken cancellationToken) => WriteAsync(data => CaptureStoreSnapshot(data, scope), cancellationToken);
+
+    private static ConfigurationSnapshotDetail CaptureStoreSnapshot(StoreData data, ConfigurationSnapshotWrite scope) =>
+        AppendSnapshot(data, scope with
+        {
+            Definitions = scope.Definitions.Select(entry => entry with
+            {
+                RawJson = data.Values.GetValueOrDefault(Key(entry.DefinitionKey))?.Json
+            }).ToArray()
+        });
+
+    public Task<ConfigurationSnapshotDetail> AppendSnapshotAsync(ConfigurationSnapshotWrite request,
+        CancellationToken cancellationToken) => WriteAsync(data => AppendSnapshot(data, request), cancellationToken);
+
+    private static ConfigurationSnapshotDetail AppendSnapshot(StoreData data, ConfigurationSnapshotWrite request)
     {
         var definitions = request.Definitions.Select(definition => definition with { DefinitionKey = Key(definition.DefinitionKey) }).ToArray();
-        var snapshot = new ConfigurationUnifiedVersionSnapshot
+        var snapshot = new ConfigurationSnapshotDetail
         {
             Summary = new()
             {
-                Version = ++data.LastVersion, MutationGroupId = request.MutationGroupId, TriggerDefinitionKeys = request.TriggerDefinitionKeys.Select(Key).Distinct().ToArray(),
+                SnapshotId = ++data.LastSnapshotId, MutationGroupId = request.MutationGroupId, TriggerDefinitionKeys = request.TriggerDefinitionKeys.Select(Key).Distinct().ToArray(),
                 DefinitionKeys = definitions.Select(definition => definition.DefinitionKey).ToArray(),
                 DefinitionCount = request.Definitions.Count, CreatedTime = request.CreatedTime, ModifierId = request.ModifierId,
                 ModifierName = request.ModifierName, Reason = request.Reason
             },
             Definitions = definitions
         };
-        data.Versions.Add(snapshot);
+        data.Snapshots.Add(snapshot);
         return snapshot;
-    }, cancellationToken);
+    }
 
-    public async Task<IReadOnlyList<ConfigurationUnifiedVersionSummary>> ListVersionsAsync(DateTimeOffset? from, DateTimeOffset? to,
-        string? definitionKey, int limit, CancellationToken cancellationToken) =>
-        (await ReadAsync(cancellationToken)).Versions.Select(version => version.Summary)
-            .Where(summary => (from is null || summary.CreatedTime >= from) && (to is null || summary.CreatedTime <= to)
+    public async Task<IReadOnlyList<ConfigurationSnapshotSummary>> ListSnapshotsAsync(DateTimeOffset? from, DateTimeOffset? to,
+        string? definitionKey, int limit, CancellationToken cancellationToken, long? beforeId = null) =>
+        (await ReadAsync(cancellationToken)).Snapshots.Select(version => version.Summary)
+            .Where(summary => (beforeId is null || summary.SnapshotId < beforeId) && (from is null || summary.CreatedTime >= from) && (to is null || summary.CreatedTime <= to)
                 && (definitionKey is null || summary.DefinitionKeys.Contains(definitionKey, StringComparer.OrdinalIgnoreCase)))
-            .OrderByDescending(summary => summary.Version).Take(Math.Clamp(limit, 1, 500)).ToArray();
+            .OrderByDescending(summary => summary.SnapshotId).Take(Math.Clamp(limit, 1, 500)).ToArray();
 
-    public async Task<ConfigurationUnifiedVersionSnapshot?> GetVersionAsync(long version, CancellationToken cancellationToken) =>
-        (await ReadAsync(cancellationToken)).Versions.FirstOrDefault(item => item.Summary.Version == version);
+    public async Task<ConfigurationSnapshotDetail?> GetSnapshotAsync(long snapshotId, CancellationToken cancellationToken) =>
+        (await ReadAsync(cancellationToken)).Snapshots.FirstOrDefault(item => item.Summary.SnapshotId == snapshotId);
 
-    public async Task<ConfigurationUnifiedVersionSnapshot?> GetVersionByMutationGroupAsync(string mutationGroupId, CancellationToken cancellationToken) =>
-        (await ReadAsync(cancellationToken)).Versions.FirstOrDefault(item => Same(item.Summary.MutationGroupId, mutationGroupId));
+    public async Task<ConfigurationSnapshotDetail?> GetSnapshotByMutationGroupAsync(string mutationGroupId, CancellationToken cancellationToken) =>
+        (await ReadAsync(cancellationToken)).Snapshots.FirstOrDefault(item => Same(item.Summary.MutationGroupId, mutationGroupId));
 
-    public Task DeleteVersionAsync(long version, CancellationToken cancellationToken) => WriteAsync(data =>
+    public Task DeleteSnapshotAsync(long snapshotId, CancellationToken cancellationToken, bool protectLatest = false) => WriteAsync(data =>
     {
-        if (!data.Versions.Any(item => item.Summary.Version == version))
-            throw new KeyNotFoundException($"Configuration version {version} was not found.");
-        if (data.Versions.Max(item => item.Summary.Version) == version)
-            throw new InvalidOperationException("The latest unified version cannot be deleted.");
-        data.Versions.RemoveAll(item => item.Summary.Version == version);
+        if (!data.Snapshots.Any(item => item.Summary.SnapshotId == snapshotId))
+            throw new KeyNotFoundException($"Configuration snapshot {snapshotId} was not found.");
+        if (protectLatest && data.Snapshots.Max(item => item.Summary.SnapshotId) == snapshotId)
+            throw new InvalidOperationException("The latest snapshot cannot be deleted.");
+        data.Snapshots.RemoveAll(item => item.Summary.SnapshotId == snapshotId);
         return true;
     }, cancellationToken);
 
@@ -352,7 +376,7 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
             HasEffectiveValue = value is not null, EffectiveValueVersion = value?.Version,
             PublicationHistoryCount = row.Histories.Count, RetainedValueHistoryCount = histories.Length,
             RetainedMutationGroupCount = histories.Select(history => history.MutationGroupId).OfType<string>().Distinct().Count(),
-            RetainedUnifiedVersionCount = data.Versions.Count(version => version.Summary.DefinitionKeys.Contains(definitionKey, StringComparer.OrdinalIgnoreCase))
+            RetainedSnapshotCount = data.Snapshots.Count(version => version.Summary.DefinitionKeys.Contains(definitionKey, StringComparer.OrdinalIgnoreCase))
         };
     }
 
@@ -380,8 +404,8 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         public Dictionary<string, ConfigurationEffectiveValueDocument> Values { get; init; } = [];
         public List<ConfigurationValueHistory> Histories { get; init; } = [];
         public Dictionary<string, ConfigurationMutationGroup> Groups { get; init; } = [];
-        public List<ConfigurationUnifiedVersionSnapshot> Versions { get; init; } = [];
-        public long LastVersion { get; set; }
+        public List<ConfigurationSnapshotDetail> Snapshots { get; init; } = [];
+        public long LastSnapshotId { get; set; }
     }
 
     private sealed record HistoryUnit(IReadOnlyList<ConfigurationValueHistory> Rows, ConfigurationHistoryCursor Cursor);

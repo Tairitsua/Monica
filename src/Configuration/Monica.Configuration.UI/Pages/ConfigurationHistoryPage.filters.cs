@@ -63,7 +63,15 @@ public partial class ConfigurationHistoryPage
         return Task.CompletedTask;
     }
 
-    private void SelectLedger(int tab) => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> { ["view"] = tab == 1 ? "groups" : null, ["tab"] = null }), replace: true);
+    private void SelectLedger(int tab)
+    {
+        var view = tab switch { 1 => "groups", 2 => "snapshots", _ => (string?)null };
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["view"] = view, ["tab"] = null, ["originId"] = null, ["targetId"] = null,
+            ["comparison"] = null, ["changes"] = null, ["q"] = null
+        }), replace: true);
+    }
 
     private void ToggleRow(ConfigurationHistoryDisplayRow row)
     {

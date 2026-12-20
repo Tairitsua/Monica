@@ -25,7 +25,6 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
     private ConfigurationDefinitionResolver Resolver => services.GetRequiredService<ConfigurationDefinitionResolver>();
     private ConfigurationEffectiveStateReader States => services.GetRequiredService<ConfigurationEffectiveStateReader>();
     private ConfigurationMutationGroupApplyService Mutations => services.GetRequiredService<ConfigurationMutationGroupApplyService>();
-    private ConfigurationUnifiedVersionService Versions => services.GetRequiredService<ConfigurationUnifiedVersionService>();
     private ConfigurationRollbackService Rollback => services.GetRequiredService<ConfigurationRollbackService>();
     private IConfigurationSourceInspector sourceInspector => services.GetRequiredService<IConfigurationSourceInspector>();
     private IConfigurationDefinitionRegistry definitionRegistry => services.GetRequiredService<IConfigurationDefinitionRegistry>();
@@ -216,46 +215,6 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
     public Task<Result<IReadOnlyList<ConfigurationValueHistory>>> GetGroupHistoryAsync(string groupId) =>
         QueryHistoryAsync(mutationGroupId: groupId);
 
-    public Task<Result<IReadOnlyList<ConfigurationUnifiedVersionSummary>>> GetUnifiedVersionsAsync(DateTimeOffset? from = null,
-        DateTimeOffset? to = null, string? definitionKey = null, int limit = 100) =>
-        ReadAsync(() => Versions.ListVersionsAsync(from, to, definitionKey, limit, CancellationToken.None));
-
-    public Task<Result<ConfigurationUnifiedVersionSnapshot>> GetUnifiedVersionAsync(long version) => ReadAsync(async () =>
-        await Versions.GetVersionAsync(version, CancellationToken.None) ?? throw new KeyNotFoundException($"Unified version {version} was not found."),
-            redact: ConfigurationReadProjection.Version);
-
-    public Task<Result> DeleteUnifiedVersionAsync(long version) => WriteAsync(() => Versions.DeleteVersionAsync(version, CancellationToken.None));
-
-    public Task<Result<ConfigurationUnifiedVersionComparison>> CompareUnifiedVersionsAsync(long originVersion, long targetVersion) =>
-        ReadAsync(() => Versions.CompareVersionsAsync(originVersion, targetVersion, CancellationToken.None),
-            redact: ConfigurationReadProjection.Comparison);
-
-    public Task<Result<ConfigurationUnifiedVersionApplyPreview>> PreviewUnifiedVersionRollbackAsync(long version,
-        CancellationToken cancellationToken = default) =>
-        ReadAsync(() => Versions.PreviewRollbackAsync(version, cancellationToken),
-            ConfigurationPermissions.Edit, redact: ConfigurationReadProjection.Rollback, ct: cancellationToken);
-
-    public async Task<Result<ConfigurationUnifiedVersionRollbackResult>> RollbackUnifiedVersionAsync(
-        ConfigurationUnifiedVersionRollbackRequest request, CancellationToken cancellationToken = default)
-    {
-        var result = await ReadAsync(async () =>
-        {
-            var committed = await Versions.RollbackToVersionAsync(request, cancellationToken);
-            var sensitive = (await authorizer.AuthorizeAsync(ConfigurationPermissions.ViewSensitive)).IsAllowed;
-            return committed with
-            {
-                ApplyResult = ConfigurationReadProjection.Applied(committed.ApplyResult, sensitive),
-                Results = committed.Results.Select(ConfigurationReadProjection.Mutation).ToArray()
-            };
-        }, ConfigurationPermissions.Edit, ct: cancellationToken);
-        if (result.Data is { } rollback)
-        {
-            result.Status = Status(rollback.ApplyResult);
-            result.Message = rollback.ApplyResult.Message;
-        }
-        return result;
-    }
-
     public Task<Result<ConfigurationHistoryRollbackPreview>> PreviewHistoryRollbackAsync(
         IReadOnlyList<string> historyIds, CancellationToken cancellationToken = default) =>
         ReadAsync(() => Rollback.PreviewHistoriesAsync(historyIds, cancellationToken),
@@ -285,7 +244,7 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
         return result;
     }
 
-    private static ResultStatus Status(ConfigurationMutationGroupApplyResult result) => result.Status switch
+    internal static ResultStatus Status(ConfigurationMutationGroupApplyResult result) => result.Status switch
     {
         ConfigurationMutationGroupApplyStatus.Applied or ConfigurationMutationGroupApplyStatus.PartiallyApplied => ResultStatus.Ok,
         ConfigurationMutationGroupApplyStatus.Conflict => ResultStatus.Conflict,
@@ -293,7 +252,7 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
         _ => ResultStatus.InternalError
     };
 
-    private async Task<Result<T>> ReadAsync<T>(Func<Task<T>> operation,
+    internal async Task<Result<T>> ReadAsync<T>(Func<Task<T>> operation,
         string permission = ConfigurationPermissions.View, Func<T, T>? redact = null, CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(permission, ct: ct);
@@ -310,9 +269,9 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
         catch (Exception exception) { return Result.Failure<T>(FailureMessage(exception), ErrorStatus(exception)); }
     }
 
-    private async Task<Result> WriteAsync(Func<Task> operation)
+    internal async Task<Result> WriteAsync(Func<Task> operation, CancellationToken ct = default)
     {
-        var decision = await authorizer.AuthorizeAsync(ConfigurationPermissions.Purge);
+        var decision = await authorizer.AuthorizeAsync(ConfigurationPermissions.Purge, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure();
 
         try { await operation(); return Result.Success(); }

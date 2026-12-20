@@ -1,6 +1,7 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject Microsoft.Extensions.Options.IOptions<Monica.Modules.ModuleConfigurationOption> ModuleOptions
 @inject NavigationManager NavigationManager
 @inject MoDialogs Dialogs
 @inject MoNotifications Notifications
@@ -10,9 +11,19 @@
 
 <div class="mo-workbench-container">
 <div class="configuration-history-page mo-page-shell mo-page-shell--workbench">
-    <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@_historyObservedAt" Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L["History:Subtitle"]"
-                             RefreshRequested="ReloadAsync" Refreshing="@_loading" />
+    <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@(ShowingSnapshots ? _snapshotObservedAt : _historyObservedAt)"
+                             Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L[ShowingSnapshots ? "Snapshots:Subtitle" : "History:Subtitle"]"
+                             RefreshRequested="RefreshLedgerAsync" Refreshing="@(ShowingSnapshots ? _refreshingSnapshots : _loading)" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    @LedgerTabs
+    @if (ShowingSnapshots)
+    {
+        <ConfigurationSnapshotsPanel @ref="_snapshots" CatalogSearch="@SnapshotSearch" ChangeFilter="@SnapshotChanges"
+                                     ComparisonView="@SnapshotComparison" RouteOrigin="@SnapshotOrigin" RouteTarget="@SnapshotTarget"
+                                     ObservedAtChanged="value => _snapshotObservedAt = value" />
+    }
+    else
+    {
     @if (_historyObservedAt is { } accepted && (_historyLoadError is not null && _hasLoadedHistory || _groupLoadError is not null && _hasLoadedGroups))
     { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(accepted)]</div></div> }
     @if (_metadataStoreDiagnostic is not null)
@@ -61,11 +72,7 @@
     <section class="configuration-history-workspace" aria-label="@L["History:Workbench:Records"]">
         <div class="configuration-history-filters" role="search" aria-label="@L["History:Workbench:Filters"]">
             <div class="cfg-ledger-toolbar">
-                @if (!string.IsNullOrWhiteSpace(GroupId)) { <a class="cfg-collapse-chip" href="@NavigationManager.GetUriWithQueryParameter("groupId",(string?)null)">@L["Versions:Workbench:CaptureGroup"] · <code>@GroupId</code> ×</a> }
-                <div class="cfg-view-switch" role="group" aria-label="@L["History:Workbench:Records"]">
-                    <button type="button" aria-pressed="@((_selectedTab == 0) ? "true" : "false")" @onclick="() => SelectLedger(0)">@L["History:Tabs:Mutations"] <b>@_history.Count</b></button>
-                    <button type="button" aria-pressed="@((_selectedTab == 1) ? "true" : "false")" @onclick="() => SelectLedger(1)">@L["History:Tabs:Groups"] <b>@_groups.Count</b></button>
-                </div>
+                @if (!string.IsNullOrWhiteSpace(GroupId)) { <a class="cfg-collapse-chip" href="@NavigationManager.GetUriWithQueryParameter("groupId",(string?)null)">@L["Snapshots:Workbench:CaptureGroup"] · <code>@GroupId</code> ×</a> }
             <div class="cfg-history-presets" role="group" aria-label="@L["Console:History:All"]">@foreach (var preset in DatePresets)
             { <button type="button" aria-pressed="@((ActivePreset == preset.Days) ? "true" : "false")" @onclick="() => SetDatePresetAsync(preset.Days)">@L[preset.Key]</button> }</div>
                 @if (_selectedTab == 0)
@@ -266,5 +273,40 @@
             }
         </div>
     </section>
+    }
 </div>
 </div>
+
+@code {
+    private ConfigurationSnapshotsPanel? _snapshots;
+    private DateTimeOffset? _snapshotObservedAt;
+    private bool _refreshingSnapshots;
+
+    private async Task RefreshLedgerAsync()
+    {
+        if (!ShowingSnapshots) await ReloadAsync();
+        else if (_snapshots is not null)
+        {
+            _refreshingSnapshots = true;
+            try { await _snapshots.ReloadAsync(); }
+            finally { _refreshingSnapshots = false; }
+        }
+    }
+
+    [SupplyParameterFromQuery(Name = "q")] private string? SnapshotSearch { get; set; }
+    [SupplyParameterFromQuery(Name = "changes")] private string? SnapshotChanges { get; set; }
+    [SupplyParameterFromQuery(Name = "comparison")] private string? SnapshotComparison { get; set; }
+    [SupplyParameterFromQuery(Name = "originId")] private long? SnapshotOrigin { get; set; }
+    [SupplyParameterFromQuery(Name = "targetId")] private long? SnapshotTarget { get; set; }
+
+    private bool ShowingSnapshots => ModuleOptions.Value.Snapshots is not null && Ledger == "snapshots";
+
+    private RenderFragment LedgerTabs => @<div class="cfg-view-switch" role="group" aria-label="@L["History:Workbench:Records"]">
+        <button type="button" aria-pressed="@(!ShowingSnapshots && _selectedTab == 0 ? "true" : "false")" @onclick="() => SelectLedger(0)">@L["History:Tabs:Mutations"]</button>
+        <button type="button" aria-pressed="@(!ShowingSnapshots && _selectedTab == 1 ? "true" : "false")" @onclick="() => SelectLedger(1)">@L["History:Tabs:Groups"]</button>
+        @if (ModuleOptions.Value.Snapshots is not null)
+        {
+            <button type="button" aria-pressed="@(ShowingSnapshots ? "true" : "false")" @onclick="() => SelectLedger(2)">@L["History:Tabs:Snapshots"]</button>
+        }
+    </div>;
+}

@@ -1,0 +1,23 @@
+@inject IStringLocalizer<ConfigurationUIResource> L
+<div class="configuration-version-comparison-panel" aria-busy="@(Loading ? "true" : "false")">
+    @if (Comparison is not null) { <p class="cfg-comparison-scope">@Subtitle</p> }
+    @if (Loading) { <div class="configuration-version-comparison-state"><progress class="mo-progress"></progress><p>@L["Common:States:Loading"]</p></div> }
+    else if (!string.IsNullOrWhiteSpace(ErrorText)) { <div class="configuration-version-comparison-state"><div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@ErrorText</div></div></div> }
+    else if (!HasSelection) { <div class="configuration-version-comparison-state"><MoIcon Icon="@MoIcons.ArrowLeftRight" Size="1.5rem" /><p>@L["Snapshots:Compare:NoSelection"]</p></div> }
+    else if (Comparison is null) { <div class="configuration-version-comparison-state"><div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Snapshots:Compare:Unavailable"]</div></div></div> }
+    else { <ConfigurationSnapshotDiffPanel ChangeFilter="@ChangeFilter" ChangeFilterChanged="SetFilter" ShowJson="@ShowJson" ShowJsonChanged="SetJson" Comparison="Comparison" ShowSummaryHeader="false" /> }
+</div>
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Parameter] public string? ChangeFilter { get; set; }
+    /// <summary>Whether the route selects JSON comparison.</summary>
+    [Parameter] public bool ShowJson { get; set; }
+    private void SetJson(bool value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("comparison", value ? "json" : null), replace: true);
+    private void SetFilter(string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("changes", value), replace: true);
+    [Parameter, EditorRequired] public string Subtitle { get; set; } = string.Empty;
+    [Parameter] public bool HasSelection { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    /// <summary>Gets or sets a failed comparison read, distinct from a successful pair with no changes.</summary>
+    [Parameter] public string? ErrorText { get; set; }
+    [Parameter] public ConfigurationSnapshotComparison? Comparison { get; set; }
+}

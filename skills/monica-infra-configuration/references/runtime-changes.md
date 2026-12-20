@@ -65,28 +65,50 @@ All changes to a Store definition share its document version; all changes within
 
 Definition revision, schema version, and schema hash describe publication history. Value commits and historical rollbacks use the current definition and the target concurrency token.
 
-In Manual mode, startup does not publish definition metadata, automatically seed missing target documents, or subscribe to EventBus reload notifications. Explicit edits use the same preview and apply APIs with ordinary target versions. `PurgeDefinitionAsync` and `DeleteUnifiedVersionAsync` are unavailable; `MaintenanceReadOnlyReason` identifies the restriction.
+In Manual mode, startup does not publish definition metadata, automatically seed missing target documents, or subscribe to EventBus reload notifications. Explicit edits use the same preview and apply APIs with ordinary target versions. `PurgeDefinitionAsync` and `IConfigurationSnapshots.DeleteAsync` are unavailable; `MaintenanceReadOnlyReason` identifies the restriction.
 
-## Roll back history and unified versions
+## Undo audited changes
 
 Query audit histories with `GetHistoryAsync` or `QueryHistoryPageAsync`. Use `PreviewHistoryRollbackAsync(historyIds)` to inspect the current raw values and issues. Restore selected paths with `RollbackHistoriesAsync(historyIds, reason)`, or an entire group with `RollbackGroupAsync(groupId, reason)`. Rollback restores historical old values with stable-key list addressing or whole-list restoration for unkeyed lists, validates against the current definition, and appends audit history.
 
-Unified version capture is disabled by default. Enable it with `UseUnifiedVersionControl()` and at least one inclusion filter (`IncludeUnifiedVersionDefinitions`, `IncludeUnifiedVersionCategories`, or `UseUnifiedVersionFilter`). Captures save each target's raw document, including missing documents, source key, and display metadata.
+## Capture and restore snapshots
+
+A snapshot records all selected raw targets, including absent documents. It excludes runtime overrides and CLR defaults. Saving or deleting a snapshot leaves values and audit history intact.
+
+Snapshots are opt-in. `UseSnapshots()` enables manual capture for all Managed definitions. Custom stores need `IConfigurationSnapshotStore` only when enabled. Both built-in stores support snapshots.
 
 ```csharp
-var preview = await facade.PreviewUnifiedVersionRollbackAsync(version);
-if (preview.IsSuccess() && preview.Data?.CanApply == true)
+builder.AddMonica(monica =>
 {
-    var rollback = await facade.RollbackUnifiedVersionAsync(new ConfigurationUnifiedVersionRollbackRequest
+    monica.AddConfiguration(plan).UseSnapshots(options =>
     {
-        Version = version,
-        Reason = "Restore the prior approved settings"
+        options.IncludeCategories("Routing", "Limits");
+        options.CaptureOnChange = true;
+        options.ProtectLatest = true;
     });
-    // Inspect rollback.Data?.ApplyResult and SkippedDefinitionKeys.
+});
+```
+
+Set `Include` for custom selection. Scope changes affect future captures. Both switches default to false. Only changes within the scope trigger automatic capture.
+
+A Store-only capture reads and saves documents atomically. For a single Store commit, the automatic snapshot shares the transaction with values and history. When managed JSON files participate, capture follows persistence. Check `PostCommitIssues` for `SnapshotCapture` failures.
+
+Inject `IConfigurationSnapshots` within a scope. `CaptureAsync(reason, ct)` records the caller and returns a summary with `SnapshotId`. Automatic captures inherit the group's caller and reason. Use `ListAsync(beforeId: id)` for earlier snapshots, `GetAsync` for details and `CompareAsync` for saved differences.
+
+```csharp
+var preview = await snapshots.PreviewRestoreAsync(snapshotId, ct);
+if (preview.IsSuccess() && preview.Data is { CanApply: true, Targets.Count: > 0 })
+{
+    var result = await snapshots.RestoreAsync(new ConfigurationSnapshotRestoreRequest
+    {
+        SnapshotId = snapshotId,
+        Reason = "Restore the approved settings"
+    }, ct);
+    // Inspect result.Data?.ApplyResult and SkippedDefinitionKeys.
 }
 ```
 
-Both preview and execution resolve the current targets once and list skipped retired or unavailable definitions in `SkippedDefinitionKeys`. Restoring a capture removes a document that was absent and restores stored values even when an environment override masks them.
+Restore revalidates current definitions and concurrency tokens, records changes in history and can trigger another snapshot. It removes targets captured as absent, leaves uncaptured definitions alone and reports retired or unavailable definitions in `SkippedDefinitionKeys`.
 
 ## Reload and distributed invalidation
 

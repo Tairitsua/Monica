@@ -21,13 +21,13 @@ internal static class ConfigurationJsonDisplayFormatter
     public static string Format(string? json, ConfigurationNodeDefinition? schema, string mask, bool showSensitiveValues = false)
         => json is null ? "null" : Render(JsonNode.Parse(json), schema, mask, showSensitiveValues);
 
-    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(string? before, string? after,
+    internal static ConfigurationSnapshotJsonDisplayPair Compare(string? before, string? after,
         ConfigurationNodeDefinition? schema, IStringLocalizer<ConfigurationUIResource> text, bool revealSensitive = false)
     {
         return Compare(before, after, schema, text["Console:Diff:Absent"].Value, revealSensitive);
     }
 
-    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(string? before, string? after,
+    internal static ConfigurationSnapshotJsonDisplayPair Compare(string? before, string? after,
         ConfigurationNodeDefinition? schema, string absentLabel, bool revealSensitive = false)
     {
         var sensitive = ConfigurationNodes.ContainsSensitiveValue(schema);
@@ -121,5 +121,5 @@ internal static class ConfigurationJsonDisplayFormatter
     };
 }
 
-internal sealed record ConfigurationUnifiedVersionJsonDisplayPair(
+internal sealed record ConfigurationSnapshotJsonDisplayPair(
     string OriginText, string TargetText, bool HasHiddenChanges, bool HasSensitiveFields);

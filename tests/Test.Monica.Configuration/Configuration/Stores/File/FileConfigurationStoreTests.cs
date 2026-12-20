@@ -20,7 +20,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
         (await store.GetAsync("not-found", Token)).Should().BeNull();
         (await store.GetManyAsync(["one", "two"], Token)).Should().Equal([null, null]);
         (await store.ListPublishedDefinitionEntriesAsync(Token)).Should().BeEmpty();
-        (await store.ListVersionsAsync(null, null, null, 10, Token)).Should().BeEmpty();
+        (await store.ListSnapshotsAsync(null, null, null, 10, Token)).Should().BeEmpty();
         Directory.Exists(_directory).Should().BeFalse();
     }
 
@@ -100,17 +100,17 @@ public sealed class FileConfigurationStoreTests : IDisposable
     public async Task AppendVersion_WhenDocumentWasMissing_ShouldRoundTripNullAndKeepVersionNumbersMonotonic()
     {
         var store = CreateStore();
-        var request = new ConfigurationUnifiedVersionCreateRequest
+        var request = new ConfigurationSnapshotWrite
         {
             Definitions = [new() { DefinitionKey = "missing", DisplayName = "Missing", TargetSourceKey = "monica:effective", RawJson = null }]
         };
-        var first = await store.AppendVersionAsync(request, Token);
-        var second = await store.AppendVersionAsync(request, Token);
-        (await store.GetVersionAsync(first.Summary.Version, Token))!.Definitions.Should().ContainSingle(document => document.RawJson == null);
-        await store.DeleteVersionAsync(first.Summary.Version, Token);
-        var third = await store.AppendVersionAsync(request, Token);
-        third.Summary.Version.Should().Be(second.Summary.Version + 1);
-        var deleteLatest = () => store.DeleteVersionAsync(third.Summary.Version, Token);
+        var first = await store.AppendSnapshotAsync(request, Token);
+        var second = await store.AppendSnapshotAsync(request, Token);
+        (await store.GetSnapshotAsync(first.Summary.SnapshotId, Token))!.Definitions.Should().ContainSingle(document => document.RawJson == null);
+        await store.DeleteSnapshotAsync(first.Summary.SnapshotId, Token);
+        var third = await store.AppendSnapshotAsync(request, Token);
+        third.Summary.SnapshotId.Should().Be(second.Summary.SnapshotId + 1);
+        var deleteLatest = () => store.DeleteSnapshotAsync(third.Summary.SnapshotId, Token, protectLatest: true);
         await deleteLatest.Should().ThrowAsync<InvalidOperationException>();
     }
 

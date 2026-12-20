@@ -355,9 +355,9 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("DefinitionKey", "Version");
 
-                    b.ToTable("ConfigurationUnifiedVersionDocuments", (string)null);
+                    b.ToTable("ConfigurationSnapshotDocuments", (string)null);
 
-                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationUnifiedVersionDocuments");
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationSnapshotDocuments");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationUnifiedVersionEntity", b =>
@@ -403,9 +403,9 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("MutationGroupId");
 
-                    b.ToTable("ConfigurationUnifiedVersions", (string)null);
+                    b.ToTable("ConfigurationSnapshots", (string)null);
 
-                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationUnifiedVersions");
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationSnapshots");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationValueHistoryEntity", b =>

@@ -64,7 +64,7 @@ var plan = MonicaConfigurationInputPlan.Create(inputs => inputs
 builder.AddMonica(monica => monica.AddConfiguration(plan));
 ```
 
-A single file without an explicit store owns the Managed definitions. Multiple files in a JSON-only plan require ownership mappings. A lightweight File Store holds definition metadata, publication history, audit groups, and unified versions. Its default directory is `.monica-config/` under the host content root. The mounted files hold business values.
+A single file without an explicit store owns the Managed definitions. Multiple files in a JSON-only plan require ownership mappings. A lightweight File Store holds definition metadata, publication history, audit groups, and optional configuration snapshots. Its default directory is `.monica-config/` under the host content root. The mounted files hold business values.
 
 Ordinary appsettings files, environment variables, command-line values, and deployment files remain read-only providers. A higher-priority provider can shadow a Managed target. Editing that target does not copy the override into storage.
 
@@ -86,8 +86,8 @@ The configuration store owns eight tables. Required non-key strings have an empt
 | `ConfigurationEffectiveValues` | Raw Store documents and optimistic versions |
 | `ConfigurationMutationGroups` | Committed audit groups |
 | `ConfigurationValueHistories` | Changed raw paths with stable target keys |
-| `ConfigurationUnifiedVersions` | Database-generated version numbers and capture metadata |
-| `ConfigurationUnifiedVersionDocuments` | Nullable restorable target JSON per captured definition |
+| `ConfigurationSnapshots` | Store-assigned snapshot IDs and capture metadata |
+| `ConfigurationSnapshotDocuments` | Nullable restorable target JSON per captured definition |
 
 Store keys use a shared case-insensitive definition identity with a normalized maximum length of 256 characters. EF uses concurrency tokens for `DefinitionRevision` and effective-value `Version`. One database transaction commits the value history and mutation group with the changed documents. See [runtime changes](runtime-changes.md) for expected versions and separate physical commit boundaries.
 

@@ -62,12 +62,6 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
             RequiredPermissions = [ConfigurationPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.History, 20)]
         });
-        registry.AddPage<ConfigurationVersionsPage>(new()
-        {
-            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationVersions:Title"),
-            RequiredPermissions = [ConfigurationPermissions.View],
-            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Restore, 25)]
-        });
         registry.AddPage<ConfigurationDebugPage>(new()
         {
             Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationDebug:Title"),

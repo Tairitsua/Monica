@@ -230,7 +230,7 @@ internal sealed partial class DatabaseConfigurationStore
                 PublicationHistoryCount = await context.ConfigurationDefinitionPublishHistories.CountAsync(history => history.DefinitionKey == key, token),
                 RetainedValueHistoryCount = await histories.CountAsync(token),
                 RetainedMutationGroupCount = await histories.Where(history => history.MutationGroupId != null).Select(history => history.MutationGroupId).Distinct().CountAsync(token),
-                RetainedUnifiedVersionCount = await context.ConfigurationUnifiedVersionDocuments.CountAsync(document => document.DefinitionKey == key, token)
+                RetainedSnapshotCount = await context.ConfigurationSnapshotDocuments.CountAsync(document => document.DefinitionKey == key, token)
             };
         }, ct);
 
