@@ -8,9 +8,12 @@ namespace Monica.Configuration.Abstractions;
 public interface IConfigurationDefinitionRegistry
 {
     /// <summary>
-    /// Registers or replaces a definition.
+    /// Registers or replaces a definition. After options have been bound, metadata updates must preserve
+    /// the section path and ownership kind. Changing the binding requires rebuilding the host.
     /// </summary>
     /// <param name="definition">The definition.</param>
+    /// <exception cref="InvalidOperationException">Another definition uses the same section, or two Managed
+    /// sections overlap as parent and child. A rejected registration leaves the catalog unchanged.</exception>
     void Register(ConfigurationDefinition definition);
 
     /// <summary>

@@ -56,6 +56,35 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         provider.GetChildKeys([], "Test:B").Should().Equal("Extra", "Value");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReloadDefinitionAsync_WhenAnEmptySectionWasEdited_ShouldReplaceOnlyItsDeclaredSubtree(
+        bool persisted)
+    {
+        var a = CreateDefinition("Test.DefinitionA", "Test:A");
+        var b = CreateDefinition("Test.DefinitionB", "Test:AB");
+        var store = CreateStore();
+        var ct = TestContext.Current.CancellationToken;
+        if (persisted) await store.EnsureCreatedAsync(a, "{}", ct);
+        await store.EnsureCreatedAsync(b, """{"Value":"keep"}""", ct);
+        var provider = CreateProvider(store, a, b);
+        await provider.ReloadAsync(ct);
+        provider.Set("test:a:Extra", "temporary");
+        provider.TryGetShape("Test:A:Extra", out _).Should().BeTrue();
+
+        await provider.ReloadDefinitionAsync(a.DefinitionKey, null, ct);
+
+        provider.TryGet("Test:A:Extra", out _).Should().BeFalse();
+        provider.TryGetShape("Test:A:Extra", out _).Should().BeFalse();
+        provider.GetChildKeys([], "Test:A").Should().BeEmpty();
+        provider.IsUnpersisted(a.DefinitionKey).Should().Be(!persisted);
+        provider.TryGet("Test:AB:Value", out var sibling).Should().BeTrue();
+        sibling.Should().Be("keep");
+        provider.TryGetShape("Test:AB:Value", out _).Should().BeTrue();
+        provider.GetLoadedVersion(b.DefinitionKey).Should().Be(1);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_rootDirectory))
