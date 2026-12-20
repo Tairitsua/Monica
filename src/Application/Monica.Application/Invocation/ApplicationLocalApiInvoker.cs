@@ -38,6 +38,7 @@ internal sealed class ApplicationLocalApiInvoker(
         using var identity = principalContext.Use(principal);
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        using var suspended = transaction == ApiTransaction.Independent ? operation.Suspend() : null;
         using var operationLease = operation.Enter(services);
         TResult result;
         try

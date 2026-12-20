@@ -29,7 +29,7 @@ public sealed class ExecutionScopeContext
     public Guid? InvocationId => Current?.InvocationId;
 
     /// <summary>Gets the dependency scope of the active logical unit of work, or null when none has started.</summary>
-    /// <param name="fallbackServices">The caller-owned scope to inspect when no execution scope is entered.</param>
+    /// <param name="fallbackServices">The caller-owned scope to inspect outside execution. Ignored during explicit suspension.</param>
     /// <remarks>
     /// An execution scope alone does not establish a unit of work. An active unit of work is shared even before it
     /// opens a physical transaction or after it becomes rollback-only. This method never creates or resets a scope.
@@ -37,7 +37,8 @@ public sealed class ExecutionScopeContext
     /// <exception cref="InvalidOperationException">The execution or its unit of work has already ended.</exception>
     public IServiceProvider? GetActiveUnitOfWorkServices(IServiceProvider? fallbackServices = null)
     {
-        var services = Services ?? fallbackServices;
+        // A suspended caller must not be rediscovered through a client captured before commit.
+        var services = Current is { } scope ? scope.Services : fallbackServices;
         return services?.GetService<IExecutionTransaction>() is { IsOperationActive: true } ? services : null;
     }
 
@@ -46,19 +47,37 @@ public sealed class ExecutionScopeContext
     /// Dispose in nesting order and await all child work before releasing the lease. When operation metadata is
     /// omitted it is inherited only within the same provider; independent scopes do not inherit their caller's operation.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">A different provider owns an active unit of work.</exception>
     public IDisposable Enter(IServiceProvider services, ExecutionDescriptor? operation = null, Guid? invocationId = null)
     {
         ArgumentNullException.ThrowIfNull(services);
-        var parent = _current.Value;
-        var inherit = operation is null && parent is { Disposed: false } && ReferenceEquals(parent.Services, services);
-        var scope = new Scope(services, inherit ? parent!.Operation : operation, inherit ? parent!.InvocationId : invocationId);
+        var parent = Current;
+        if (parent?.Services is { } caller && !ReferenceEquals(caller, services) && GetActiveUnitOfWorkServices() is not null)
+            throw new InvalidOperationException(
+                $"A different scope already owns the active unit of work ({parent.Operation?.OperationKey ?? "manual"}). " +
+                "Use the current scope's repositories and manager, or request ApiTransaction.Independent on the API call.");
+        var inherit = operation is null && ReferenceEquals(parent?.Services, services);
+        return Push(new Scope(services, inherit ? parent!.Operation : operation, inherit ? parent!.InvocationId : invocationId), parent);
+    }
+
+    /// <summary>Temporarily detaches an explicit independent invocation or a post-commit callback from its caller.</summary>
+    /// <remarks>
+    /// For execution adapters only. Does not release locks, commit, dispose or create services.
+    /// Await the detached work before disposing the lease. Applications choose independence on the API call.
+    /// </remarks>
+    /// <returns>The restoration lease, or null if the caller is already outside execution.</returns>
+    public IDisposable? Suspend()
+        => Current is { Services: not null } parent ? Push(new Scope(null, null, null), parent) : null;
+
+    private IDisposable Push(Scope scope, Scope? parent)
+    {
         _current.Value = scope;
         return new Lease(() => { scope.Disposed = true; _current.Value = parent; });
     }
 
-    private sealed class Scope(IServiceProvider services, ExecutionDescriptor? operation, Guid? invocationId)
+    private sealed class Scope(IServiceProvider? services, ExecutionDescriptor? operation, Guid? invocationId)
     {
-        public IServiceProvider Services { get; } = services;
+        public IServiceProvider? Services { get; } = services;
         public ExecutionDescriptor? Operation { get; } = operation;
         public Guid? InvocationId { get; } = invocationId;
         public bool Disposed { get; set; }

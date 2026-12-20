@@ -85,7 +85,13 @@ builder.AddMonica(monica =>
 
 Explicit `UnitOfWorkScopeOptions` take precedence over method context selection, which takes precedence over domain defaults. Without an application model, automatic selection considers all UnitOfWork registrations in the host.
 
-Stage writes in the command's scope. Direct saves require a participant. If an operation starts without one, pending changes on a context used before selection must belong to the final transaction. Starting another scope's `IUnitOfWorkManager.RunAsync` inside active work fails. Use an [independent API call](#shared-and-independent-api-calls) for a separate commit.
+Stage writes in the command's scope. Direct saves require a participant. If an operation starts without one, pending changes on a context used before selection must belong to the final transaction. A new DI scope cannot replace an active owner through the execution pipeline or a direct manager call. Use an [independent API call](#shared-and-independent-api-calls) for a separate commit.
+
+## Work after a successful commit
+
+For short, non-durable work inside a writable transaction, register `manager.Current!.OnCommitted(() => cache.RefreshAsync(orderId))`. The outer owner awaits all participants' actions in order after commit and disposal. Rollback or commit failure discards them.
+
+Capture immutable inputs. Use a fresh operation for database access. A thrown exception stops later actions and reaches the caller after commit. Do not repeat the write. Use [transactional delivery](transactional-events.md) for reliable notifications or retries.
 
 ## Shared and independent API calls
 

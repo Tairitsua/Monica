@@ -22,6 +22,16 @@ public interface IUnitOfWork
     /// <exception cref="InvalidOperationException">Writes are not permitted in the current operation or phase.</exception>
     Task<int> FlushAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Schedules an awaited, in-process action after the owning database transaction commits.</summary>
+    /// <remarks>
+    /// A nested participant registers on the owner. Actions run in registration order outside the completed
+    /// execution context, after transaction disposal. Rollback or commit failure discards them. An exception
+    /// stops subsequent actions and propagates to the caller without undoing the commit. Do not retry the write
+    /// on that basis. Use the Outbox for reliable delivery. The completed manager cannot be reused.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">There is no active writable database transaction.</exception>
+    void OnCommitted(Func<Task> action);
+
     /// <summary>Gets the first failure that required rollback, or null while the transaction is healthy.</summary>
     ExecutionTransactionFailure? FirstFailure { get; }
 

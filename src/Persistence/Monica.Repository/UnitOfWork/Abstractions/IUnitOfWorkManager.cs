@@ -18,13 +18,16 @@ public interface IUnitOfWorkManager
     /// do not automatically request rollback. Nested options may enlist compatible contexts but cannot replace
     /// active isolation, command timeout, or the root's writability. Nested writable work (including null options)
     /// cannot join a read-only root. Rollback uses an uncanceled cleanup token.
+    /// An exception from <see cref="IUnitOfWork.OnCommitted"/> propagates after a successful commit.
+    /// Do not replay the original write on callback failure.
     /// </remarks>
     Task RunAsync(Func<Task> work, UnitOfWorkScopeOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs work and commits on normal completion regardless of the returned business result or status.
     /// An exception escaping the outermost operation or an explicit <see cref="IUnitOfWork.Abort"/> rolls back.
-    /// Completion or failure makes this scope terminal; retry in a fresh scope.
+    /// Completion or failure makes this scope terminal. Retry failed writes in a fresh scope.
+    /// Callback failures from <see cref="IUnitOfWork.OnCommitted"/> occur after the commit and cannot roll it back.
     /// </summary>
     Task<T> RunAsync<T>(Func<Task<T>> work, UnitOfWorkScopeOptions? options = null, CancellationToken cancellationToken = default);
 }

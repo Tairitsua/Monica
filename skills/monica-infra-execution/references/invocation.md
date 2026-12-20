@@ -34,6 +34,8 @@ Run `dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Rele
 
 ## Transaction participation
 
+A local Shared call joins the active owner. Creating a new DI scope cannot opt out. Choose `WithTransaction(ApiTransaction.Independent)` on the client if the child must commit separately. A call from an [after-commit action](../../monica-infra-persistence/references/transactions.md#work-after-a-successful-commit) starts fresh work.
+
 Check [transaction participation](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) before dispatch. A Shared call under a physical transaction fails before sending HTTP. Distinguish this local rejection from [a failed remote response or timeout](results.md#error-and-transport-boundaries).
 
 ## Manifest, discovery, and telemetry

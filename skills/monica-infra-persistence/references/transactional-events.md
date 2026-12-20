@@ -8,6 +8,7 @@ Register the primary repository context and its UnitOfWork [transaction boundary
 | --- | --- | --- |
 | Domain effects that must finish **before** commit | `IDomainEventQueue` + `IDomainEventHandler<TEvent>` | Runs in the publisher's scope and transaction; exceptions abort commit. Keep free of external side effects. |
 | Immediate in-process reactions | `ILocalEventBus` + `ILocalEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
+| Best-effort process-local work after commit | [`IUnitOfWork.OnCommitted`](transactions.md#work-after-a-successful-commit) | The owner awaits it once after success. No crash recovery or retry. |
 | Reliable local delivery after commit | `[Outbox]` + `ILocalEventBus` + `ILocalEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
 | Durable cross-process notifications after commit | `[Outbox]` EventBus event + distributed handler (+ `[Inbox]` for receive deduplication) | Staged in the primary context transaction; delivered at-least-once after commit. |
 

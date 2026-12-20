@@ -21,6 +21,18 @@ public sealed class ReadOnlyRootContractTests
     private static UnitOfWorkScopeOptions ReadOnlyRoot => new(IsReadOnly: true);
 
     [Fact]
+    public async Task OnCommitted_WhenRootIsReadOnly_ShouldRejectRegistration()
+    {
+        await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
+        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(scope =>
+        {
+            scope.Resolve<IUnitOfWorkManager>().Current!.OnCommitted(() => Task.CompletedTask);
+            return Task.CompletedTask;
+        }, ReadOnlyRoot, Token));
+        Assert.Contains("read-only root", rejected.Message);
+    }
+
+    [Fact]
     public async Task Enqueue_WhenRootIsReadOnly_ShouldRejectBeforeHandling()
     {
         var seen = new List<string>();
