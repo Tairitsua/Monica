@@ -29,6 +29,7 @@ public sealed class UnitOfWorkManager(
     private readonly List<DbContext> _contexts = [];
     private List<DbContext>? _contextsBeforeSelection;
     private IDbContextTransaction? _transaction;
+    private List<Func<Task>>? _afterCommit;
     private OperationPhase _phase;
     private UnitOfWorkScopeOptions _options = new();
     internal IReadOnlyList<DbContext> ParticipatingContexts => _contexts;
@@ -62,9 +63,6 @@ public sealed class UnitOfWorkManager(
         ArgumentNullException.ThrowIfNull(work);
         EnsureUsable();
         var execution = services.GetRequiredService<ExecutionScopeContext>();
-        if (!ReferenceEquals(execution.Services, services) && execution.GetActiveUnitOfWorkServices() is not null)
-            throw new InvalidOperationException("A different scope already owns the active unit of work. " +
-                "Use the current scope's repositories and manager, or request ApiTransaction.Independent on the API call.");
         using var scope = execution.Enter(services);
         if (_phase != OperationPhase.NotStarted)
         {
@@ -79,12 +77,32 @@ public sealed class UnitOfWorkManager(
             return nestedResult;
         }
 
+        var result = await ExecuteRootAsync(work, options ?? new(), cancellationToken);
+        if (_afterCommit is { } actions)
+        {
+            _afterCommit = null;
+            using var suspended = execution.Suspend();
+            foreach (var action in actions) await action();
+        }
+        return result;
+    }
+
+    /// <inheritdoc />
+    public void OnCommitted(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        EnsureWritableTransaction("register a post-commit action");
+        (_afterCommit ??= []).Add(action);
+    }
+
+    private async Task<T> ExecuteRootAsync<T>(Func<Task<T>> work, UnitOfWorkScopeOptions options, CancellationToken cancellationToken)
+    {
         var domainEvents = services.GetRequiredService<DomainEventQueue>();
         Exception? failure = null;
         try
         {
             _phase = OperationPhase.Starting;
-            await BeginAsync(options ?? new(), cancellationToken);
+            await BeginAsync(options, cancellationToken);
             _phase = OperationPhase.Active;
             var result = await work();
             cancellationToken.ThrowIfCancellationRequested();
@@ -108,6 +126,7 @@ public sealed class UnitOfWorkManager(
         catch (Exception operationException)
         {
             failure = operationException;
+            _afterCommit = null;
             RecordFailure(ExecutionTransactionFailure.FromException("Execution", operationException));
             try { await RollbackAsync(); }
             catch (Exception rollbackException) { operationException.Data[ROLLBACK_EXCEPTION_DATA_KEY] = rollbackException; }

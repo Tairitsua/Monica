@@ -193,6 +193,31 @@ public sealed class LocalApiOperationScopeTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Shared_AfterCommit_ShouldStartFreshWorkOnlyWithinTheCallback(bool application)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new OperationScopeFactory(application).CreateAsync(cancellationToken: token);
+        await using var caller = app.CreateScope(token);
+        var commands = caller.Resolve<IOrderingCommandApi>();
+        var manager = caller.Resolve<IUnitOfWorkManager>();
+        await manager.RunAsync(() =>
+        {
+            manager.Current!.OnCommitted(async () =>
+            {
+                var child = await commands.TransactionChildAsync(new(), token);
+                Assert.Equal(ResultStatus.Ok, child.Status);
+                Assert.NotEqual(caller.Resolve<TransactionScope>().Id, child.Data!.ScopeId);
+                Assert.Equal(child.Data.ScopeId, child.Data.GrandchildScopeId);
+            });
+            return Task.CompletedTask;
+        }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => commands.TransactionChildAsync(new(), token));
+        await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Single(await db.Entries.ToListAsync(ct)), token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Shared_WhenCallerReusesCompletedUnitOfWork_ShouldRejectBeforeStartingAnotherOperation(bool application)
     {
         var token = TestContext.Current.CancellationToken;

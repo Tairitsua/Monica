@@ -62,6 +62,8 @@ internal static class EventHandlerExecutionAdapter<TEvent>
             subscription.Scope,
             subscription.ServiceKey,
             subscription.IsAutoDiscovered) { ReceiverInstanceId = subscription.ReceiverInstanceId });
+        // Each delivery owns its handler scope, including immediate local delivery during another command.
+        using var delivery = serviceProvider.GetService<ExecutionScopeContext>()?.Suspend();
         await serviceProvider.GetRequiredService<IExecutionPipeline>()
             .ExecuteAsync(
                 descriptor,
