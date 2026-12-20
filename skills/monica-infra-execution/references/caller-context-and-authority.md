@@ -10,6 +10,8 @@ Use the singleton `CallerPrincipalScope` only in a trusted adapter. It clones th
 
 An outer Local call captures the principal before opening a fresh operation scope. Use caller-scoped `IApplicationOperationContributor` implementations to initialize trusted application context in that scope before resolving the implementation. Do not retain its provider or detach work. Nested calls inherit the operation principal, including Independent children. Await each call; the enclosing identity is restored on exit. For a remote generated API call, the invoker exposes the active circuit principal through `CallerPrincipalScope.Current` while awaiting the HTTP request. An existing explicit scope wins. Provide an `IOutboundCredentialProvider` that can obtain a trusted credential for that caller without resolving a circuit service from the pooled HTTP handler. A principal alone cannot authenticate a remote request.
 
+For an audit entry, capture the live caller once at the operation boundary. `CallerIdentity.FromPrincipal(principal)` supplies an ID and display name from the same authenticated identity. Resolve it again for the next operation, including consecutive edits in a long-lived circuit. See [claim selection](../../monica-infra-web/references/access-control.md#attribute-a-write). Managed configuration edits and rollbacks already record that caller.
+
 ## Route through a product authority
 
 In `builder.AddMonica(...)`, select one scoped policy and an optional named HTTP provider:

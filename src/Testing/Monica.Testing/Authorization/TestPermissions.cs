@@ -4,7 +4,7 @@ using NSubstitute;
 
 namespace Monica.Testing.Authorization;
 
-/// <summary>Explicit ambient-caller decisions for isolated facade tests. Use real host rules for composition tests.</summary>
+/// <summary>Explicit caller decisions for isolated facade tests. Use real host rules for composition tests.</summary>
 public static class TestPermissions
 {
     /// <summary>Grants every call in an isolated test whose subject is independent of authorization.</summary>
@@ -22,6 +22,9 @@ public static class TestPermissions
                     ? new PermissionDecision(true, PermissionFailureKind.None, null)
                     : new PermissionDecision(false, PermissionFailureKind.Forbidden, "Denied"));
             });
+        authorizer.AuthorizeAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Arg.Any<string>(), Arg.Any<object?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => authorizer.AuthorizeAsync(call.ArgAt<string>(1), call[2], call.Arg<CancellationToken>()));
         return authorizer;
     }
 }

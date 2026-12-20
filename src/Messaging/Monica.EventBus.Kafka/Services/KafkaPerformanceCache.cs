@@ -1,64 +1,49 @@
 using System.Collections.Concurrent;
-using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Models;
+using Monica.Kafka;
 
 namespace Monica.EventBus.Kafka.Services;
 
-/// <summary>
-/// In-memory Kafka console repository used when no persistent store is configured.
-/// </summary>
-internal sealed class InMemoryKafkaConsoleRepository : IKafkaConsoleRepository
+/// <summary>Holds one process-local sampling baseline per observed cluster. No connection credentials are stored.</summary>
+public sealed class KafkaPerformanceCache
 {
-    private readonly ConcurrentDictionary<string, KafkaClusterConfig> _clusters = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, KafkaPerformanceSnapshot> _latestSnapshots = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SampleSlot> _slots = new(StringComparer.Ordinal);
 
-    public Task<IReadOnlyList<KafkaClusterConfig>> GetClustersAsync(CancellationToken cancellationToken = default)
+    internal SampleSlot For(KafkaClusterConfig cluster)
     {
-        var clusters = _clusters.Values
-            .Select(cluster => cluster.Clone())
-            .OrderBy(cluster => cluster.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        return Task.FromResult<IReadOnlyList<KafkaClusterConfig>>(clusters);
+        var target = SampleTarget.For(cluster);
+        return _slots.AddOrUpdate(cluster.ClusterId, _ => new SampleSlot(target),
+            (_, previous) => previous.Target == target ? previous : new SampleSlot(target));
     }
 
-    public Task<KafkaClusterConfig?> GetClusterAsync(string clusterId, CancellationToken cancellationToken = default)
+    internal void Forget(string id) => _slots.TryRemove(id, out _);
+
+    internal readonly record struct SampleTarget(string BootstrapServers, string? SecurityProtocol, bool External,
+        DateTimeOffset BoundAt)
     {
-        return Task.FromResult(
-            _clusters.TryGetValue(clusterId, out var cluster)
-                ? cluster.Clone()
-                : null);
+        internal static SampleTarget For(KafkaClusterConfig cluster) =>
+            new(cluster.BootstrapServers, cluster.SecurityProtocol, cluster.CredentialsManagedExternally, cluster.UpdatedAt);
     }
 
-    public Task UpsertClusterAsync(KafkaClusterConfig cluster, CancellationToken cancellationToken = default)
+    internal sealed class SampleSlot(SampleTarget target)
     {
-        var normalized = cluster.Clone().Normalize();
-        normalized.UpdatedAt = DateTimeOffset.UtcNow;
-        normalized.CreatedAt = _clusters.TryGetValue(normalized.ClusterId, out var existing)
-            ? existing.CreatedAt
-            : normalized.CreatedAt;
-        _clusters[normalized.ClusterId] = normalized;
-        return Task.CompletedTask;
-    }
+        private readonly Lock _lock = new();
+        private KafkaPerformanceSnapshot? _latest;
+        internal SampleTarget Target { get; } = target;
 
-    public Task DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default)
-    {
-        _clusters.TryRemove(clusterId, out _);
-        _latestSnapshots.TryRemove(clusterId, out _);
-        return Task.CompletedTask;
-    }
+        internal KafkaPerformanceSnapshot? Read()
+        {
+            lock (_lock) return _latest is null ? null : CloneSnapshot(_latest);
+        }
 
-    public Task ReplacePerformanceSnapshotAsync(KafkaPerformanceSnapshot snapshot, CancellationToken cancellationToken = default)
-    {
-        _latestSnapshots[snapshot.ClusterId] = CloneSnapshot(snapshot);
-        return Task.CompletedTask;
-    }
-
-    public Task<KafkaPerformanceSnapshot?> GetLatestPerformanceSnapshotAsync(string clusterId, CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(
-            _latestSnapshots.TryGetValue(clusterId, out var snapshot)
-                ? CloneSnapshot(snapshot)
-                : null);
+        internal void Record(KafkaPerformanceSnapshot snapshot)
+        {
+            lock (_lock)
+            {
+                if (_latest is null || snapshot.CapturedAt > _latest.CapturedAt)
+                    _latest = CloneSnapshot(snapshot);
+            }
+        }
     }
 
     private static KafkaPerformanceSnapshot CloneSnapshot(KafkaPerformanceSnapshot snapshot)

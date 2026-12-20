@@ -76,6 +76,8 @@ Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints m
 
 Grant `DataChannel.View` for status and history, `DataChannel.Operate` for setup lifecycle and reinitialization, and `DataChannel.Manage` for clearing retained exception history. `DataChannel.Debug` permits live middleware access and control of payload capture. Limit it to operators trusted with the full message. The scoped `DataChannelFacade` checks each operation, including debugger lookups after a channel rebuild.
 
+When an endpoint starts a finite configuration adjustment, capture the host's `DataChannelInitializationContext.Current` in `InitAsync` before returning. The facade snapshots the operator, including an anonymous circuit. Use `using var caller = initiator?.UseOperator();` only around the adjustment. A trusted application may supply a service account when `initiator.IsAutomatic` is true. A missing initiator carries no authority. Never keep the initiator or caller on a long-lived channel worker.
+
 For external monitoring, select `monica.AddDataChannel().UseManagementApi()`. Grant `DataChannel.View` for `GET /channel-setups`, `GET /channels`, `GET /channels/exceptions/summary` and `GET /channel/{id}/exceptions?count=10`. Encode the channel ID as one path segment. Setup commands, reinitialization and clearing history stay in process. The registration is independent of HTTP endpoints contributed by channel setups.
 
 Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions` on the Console surface. Shared Shell navigation is optional. The directory and exception ledger use `q` for search. Inside an exception inspector, `recordQ` searches the retained records independently.

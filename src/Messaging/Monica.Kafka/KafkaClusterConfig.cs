@@ -8,7 +8,7 @@ namespace Monica.Kafka;
 public sealed class KafkaClusterConfig
 {
     /// <summary>
-    /// Stable cluster identifier used by UI state, APIs, and persisted snapshots.
+    /// Stable cluster identifier used by UI state, APIs, and sampling.
     /// </summary>
     public string ClusterId { get; set; } = string.Empty;
 
@@ -64,14 +64,10 @@ public sealed class KafkaClusterConfig
     public bool CredentialsManagedExternally { get; set; }
 
     /// <summary>
-    /// UTC creation time for runtime-created cluster records.
+    /// Identifies a binding for probe and sampling evidence. A dynamic host can advance this timestamp
+    /// when replacing credentials. Keep it stable between reads of the same connection.
     /// </summary>
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-
-    /// <summary>
-    /// UTC update time for runtime-created cluster records.
-    /// </summary>
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; }
 
     /// <summary>
     /// Returns whether Monica has enough broker details to perform direct Kafka admin operations.
@@ -100,7 +96,7 @@ public sealed class KafkaClusterConfig
     }
 
     /// <summary>
-    /// Creates a detached copy safe for persistence or UI mutation.
+    /// Creates a detached connection copy, including any server-side credentials.
     /// </summary>
     public KafkaClusterConfig Clone()
     {
@@ -117,7 +113,6 @@ public sealed class KafkaClusterConfig
             SslCaLocation = SslCaLocation,
             JmxEndpoint = JmxEndpoint,
             CredentialsManagedExternally = CredentialsManagedExternally,
-            CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt
         };
     }

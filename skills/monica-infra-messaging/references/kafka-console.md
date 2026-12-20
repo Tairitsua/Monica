@@ -4,17 +4,26 @@ The scoped `KafkaConsoleFacade` and console require `Kafka.View` for sensitive c
 
 Install `Monica.Kafka.UI` and register `monica.AddKafkaUI()` in an ASP.NET Core web host to inspect clusters, topics, consumer groups, and offset performance on the Console surface under `/eventbus-kafka`. Shared Shell navigation is optional.
 
-Topic creation accepts positive whole numbers for partition count, replication factor and retention in milliseconds. Leave retention empty to use the broker default. When editing an existing cluster, leaving its redacted SASL password empty preserves the stored secret.
+Topic creation accepts positive whole numbers for partition count, replication factor and retention in milliseconds. Leave retention empty to use the broker default.
 
-## Configure clusters and storage
+## Configure cluster ownership
 
-Use `Monica.EventBus.Kafka` and `AddKafkaManagement()` for the management backend without Razor. Its optional `UseEfCoreStore(...)` extension is in `Monica.Kafka.EfCore`. Native EventBus delivery also lives in `Monica.EventBus.Kafka`.
+`AddKafkaManagement()` in `Monica.EventBus.Kafka` works without Razor or a configuration store. Use `.AddConfiguredCluster(cluster)` or `ResolveConfiguredClusters` for host-supplied read-only connections. The native `AddEventBusKafka().UseKafkaProvider(cluster)` transport reserves its ID and takes precedence over host and managed entries. Editing console settings never changes event delivery.
 
-- Call `AddKafkaManagement().AddConfiguredCluster(cluster)` to expose a cluster in the console without selecting it as the EventBus transport, or `AddEventBusKafka().UseKafkaProvider(cluster)` to use it as both runtime transport and startup-owned console cluster.
-- Set `ModuleKafkaManagementOption.ResolveConfiguredClusters` to supply additional dynamic console clusters.
-- **Startup cluster precedence:** the cluster bound by `UseKafkaProvider(...)` takes precedence over console-managed definitions and rejects console upsert/delete (update it in startup configuration and restart).
-- **Credentials & redaction:** cluster summaries omit SASL usernames/passwords; probes and admin commands resolve credentials server-side. Editing a console cluster with blank credentials keeps stored credentials intact.
-- **EF Core persistence:** when using `UseEfCoreStore(...)`, the host owns `KafkaConsoleDbContext` migrations. For direct design-time construction pass EF options and the owning scope’s `IServiceProvider`. Apply [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) in both runtime and design-time callbacks.
+For an in-place editor, supply a Managed write target in the host. See $monica-infra-configuration (`references/typed-editing.md`).
+
+```csharp
+builder.AddMonica(monica =>
+{
+    monica.AddConfiguration(plan);
+    monica.AddKafkaManagement(options => options.EnableClusterEditing = true);
+    monica.AddKafkaUI();
+});
+```
+
+Editing defaults to disabled. The module owns `OptionsKafkaClusters` at `Kafka:Clusters` with definition key `Monica.Kafka.Clusters`. A host with an existing identity can instead call `options.UseManagedClusters<T>()` with its own annotated subtype. The list `KafkaClusterConfigs` uses `ClusterId` as its stable key. Grant `Configuration.View` and `Configuration.Edit` alongside Kafka permissions for the default editor. Summaries and drafts omit both SASL credentials. Blank inputs preserve the corresponding stored values. Reopen a form on conflict. After a saved change with a warning, check runtime state before retrying.
+
+Broker probes use private server-side settings. Sampling retains a process-local baseline for the current connection. Changing the broker target or restarting the process requires new samples before rates are available.
 
 ## Routes and workbench evidence
 

@@ -205,6 +205,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             Reason = _runtimeContext.AutonomousWork ? "Managed configuration may publish and initialize its store."
                 : "Managed configuration reads existing values; publication and initialization are disabled."
         });
+        services.TryAddScoped<ConfigurationOperationAccess>();
         services.TryAddScoped<ConfigurationFacade>();
     }
 
@@ -235,14 +236,11 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
     {
         discovery.Match(
             TypeQuery.ConcreteClass.HasAttribute<ConfigurationAttribute>(),
-            (_, matches) =>
+            (context, matches) =>
             {
-                if (matches.Count == 0)
-                {
-                    return;
-                }
-
-                var typesToAnalyze = matches.Select(static match => match.Type).ToArray();
+                var typesToAnalyze = matches.Select(static match => match.Type)
+                    .Union(context.GetDeclaredManagedSettings()).ToArray();
+                if (typesToAnalyze.Length == 0) return;
                 ConfigurationDefinitionRegistration[] registrations = null!;
                 ScheduleStartupWork(
                     "build-configuration-definitions",
@@ -312,6 +310,8 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         string sectionPath,
         string definitionKey)
     {
+        services.TryAddScoped(typeof(IOptionsEditor<>).MakeGenericType(optionsType),
+            typeof(ManagedOptionsEditor<>).MakeGenericType(optionsType));
         var optionsBuilder = ADD_OPTIONS_METHOD.MakeGenericMethod(optionsType).Invoke(null, [services])
             ?? throw new InvalidOperationException($"Failed to create OptionsBuilder for '{optionsType.FullName}'.");
 

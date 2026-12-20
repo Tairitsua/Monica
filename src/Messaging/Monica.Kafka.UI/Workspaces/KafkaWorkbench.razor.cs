@@ -255,34 +255,43 @@ public partial class KafkaWorkbench
     });
 
     private Task OpenCreateClusterAsync() => EditClusterAsync(null);
-    private Task OpenEditClusterAsync(KafkaClusterSummary cluster) => EditClusterAsync(cluster.Config.Clone());
-    private Task EditClusterAsync(KafkaClusterConfig? cluster) => DialogCommandAsync(async () =>
+    private Task OpenEditClusterAsync(KafkaClusterSummary cluster) => EditClusterAsync(cluster.Config.ClusterId);
+    private Task EditClusterAsync(string? id) => DialogCommandAsync(async () =>
     {
+        var draft = await State.OpenClusterEditorAsync(id, _lifetime.Token);
+        if (draft is null || _retired) { ShowError(); return; }
+
         var result = await OpenOwnedAsync<CreateKafkaClusterDialog>(
-            L[cluster is null ? "Clusters:Dialog:CreateTitle" : "Clusters:Dialog:EditTitle"],
-            new Dictionary<string, object?> { [nameof(CreateKafkaClusterDialog.Cluster)] = cluster });
+            L[id is null ? "Clusters:Dialog:CreateTitle" : "Clusters:Dialog:EditTitle"],
+            new Dictionary<string, object?> { [nameof(CreateKafkaClusterDialog.Cluster)] = draft.Cluster });
         if (!_retired && result is { Accepted: true, Value: KafkaClusterConfig saved })
         {
             var previous = State.SelectedClusterId;
-            var success = await State.UpsertClusterAsync(saved, _lifetime.Token);
-            NotifyOutcome(success, "Clusters:Messages:Saved");
+            var success = await State.UpsertClusterAsync(new(saved, draft.Revision, id), _lifetime.Token);
+            NotifyClusterWrite(success, "Clusters:Messages:Saved");
             if (success && !_retired && !string.Equals(previous, State.SelectedClusterId, StringComparison.Ordinal))
                 Navigation.NavigateTo(WorkspaceUrl(Workspace));
         }
     });
 
-    private Task DeleteClusterAsync(KafkaClusterSummary cluster)
+    private Task DeleteClusterAsync(KafkaClusterSummary cluster) => DialogCommandAsync(async () =>
     {
-        var config = cluster.Config.Clone();
-        return DialogCommandAsync(async () =>
+        var draft = await State.OpenClusterEditorAsync(cluster.Config.ClusterId, _lifetime.Token);
+        if (draft?.Cluster is not { } config || _retired) { ShowError(); return; }
+
+        if (await ConfirmAsync(L["Clusters:Confirm:DeleteTitle"], L["Clusters:Confirm:DeleteMessage", config.DisplayName], config.ClusterId, L["Common:Actions:Delete"]))
         {
-            if (await ConfirmAsync(L["Clusters:Confirm:DeleteTitle"], L["Clusters:Confirm:DeleteMessage", config.DisplayName], config.ClusterId, L["Common:Actions:Delete"]))
-            {
-                var success = await State.DeleteClusterAsync(config.ClusterId, _lifetime.Token);
-                NotifyOutcome(success, "Clusters:Messages:Deleted");
-                if (success && !_retired) Navigation.NavigateTo(WorkspaceUrl(Workspace));
-            }
-        });
+            var success = await State.DeleteClusterAsync(config.ClusterId, draft.Revision, _lifetime.Token);
+            NotifyClusterWrite(success, "Clusters:Messages:Deleted");
+            if (success && !_retired) Navigation.NavigateTo(WorkspaceUrl(Workspace));
+        }
+    });
+
+    private void NotifyClusterWrite(bool success, string messageKey)
+    {
+        if (_retired) return;
+        if (success && State.ClusterWriteWarning is { } warning) Notifications.Publish(warning, MoNoticeKind.Warning);
+        else NotifyOutcome(success, messageKey);
     }
 
     private Task OpenCreateTopicAsync()

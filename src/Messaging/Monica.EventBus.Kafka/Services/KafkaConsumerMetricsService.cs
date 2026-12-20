@@ -8,17 +8,16 @@ namespace Monica.EventBus.Kafka.Services;
 /// Coordinates read-only consumer-group assignment and offset metric captures.
 /// </summary>
 /// <remarks>
-/// The service keeps the previous UI-scoped capture for interval-rate calculation. Persisted
-/// performance snapshots supply their own baseline so performance sampling remains stable across
-/// requests and repository implementations.
+/// Detailed rates use the last capture for the same filter and connection within this scope.
+/// Cluster-wide sampling uses the process-local performance cache.
 /// </remarks>
 public sealed class KafkaConsumerMetricsService(
     KafkaClusterService clusterService,
     IKafkaAdminProvider adminProvider,
     IKafkaOffsetMetricsProvider offsetMetricsProvider)
 {
-    private readonly Dictionary<string, KafkaConsumerMetricsSnapshot> _previousCaptures =
-        new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Cluster, string? Topic, string? Group),
+        (KafkaPerformanceCache.SampleTarget Target, KafkaConsumerMetricsSnapshot Snapshot)> _previousCaptures = [];
     private readonly SemaphoreSlim _captureGate = new(1, 1);
 
     /// <summary>
@@ -43,7 +42,8 @@ public sealed class KafkaConsumerMetricsService(
             var groups = await adminProvider.ListConsumerGroupsAsync(cluster, cancellationToken);
             var filteredTopics = FilterTopics(topics, topicName);
             var filteredGroups = FilterGroups(groups, groupId);
-            var captureKey = BuildCaptureKey(cluster.ClusterId, topicName, groupId);
+            var captureKey = (cluster.ClusterId, topicName?.Trim(), groupId?.Trim());
+            var target = KafkaPerformanceCache.SampleTarget.For(cluster);
             _previousCaptures.TryGetValue(captureKey, out var previous);
 
             var current = await CaptureCoreAsync(
@@ -52,8 +52,8 @@ public sealed class KafkaConsumerMetricsService(
                 filteredGroups,
                 failWhenRequestedGroupFails: !string.IsNullOrWhiteSpace(groupId),
                 cancellationToken);
-            KafkaPerformanceRateCalculator.ApplyRates(current, previous);
-            _previousCaptures[captureKey] = current;
+            KafkaPerformanceRateCalculator.ApplyRates(current, previous.Target == target ? previous.Snapshot : null);
+            _previousCaptures[captureKey] = (target, current);
             return current;
         }
         finally
@@ -215,10 +215,5 @@ public sealed class KafkaConsumerMetricsService(
         }
 
         return matches;
-    }
-
-    private static string BuildCaptureKey(string clusterId, string? topicName, string? groupId)
-    {
-        return string.Join('\u001f', clusterId, topicName?.Trim() ?? string.Empty, groupId?.Trim() ?? string.Empty);
     }
 }

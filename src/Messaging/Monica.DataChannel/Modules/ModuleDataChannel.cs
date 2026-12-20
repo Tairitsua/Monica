@@ -55,6 +55,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
     public override void ConfigureServices(ModuleContext<ModuleDataChannelOption> context)
     {
         var services = context.Services;
+        services.TryAddSingleton<DataChannelInitializationContext>();
         services.TryAddSingleton<DataChannelRuntime>();
         services.AddSingleton<IRoleLifecycleParticipant>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelRegistrar>(provider => provider.GetRequiredService<DataChannelRuntime>());
@@ -64,6 +65,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
         services.AddScoped<DataChannelFacade>();
         services.AddHostedService(provider => new DataChannelInitializerService(
             provider.GetRequiredService<DataChannelRuntime>(),
+            provider.GetRequiredService<DataChannelInitializationContext>(),
             provider.GetRequiredService<Monica.Core.ObservableInstance.Abstractions.IObservableInstanceRegistry>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ModuleHostedServiceOption>>(),
             provider.GetRequiredService<IServiceScopeFactory>(),

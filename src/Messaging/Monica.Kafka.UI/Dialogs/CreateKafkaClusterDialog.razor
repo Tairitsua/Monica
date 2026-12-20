@@ -108,7 +108,7 @@
                                 <input class="mo-input" type="password" autocomplete="new-password" @bind="_model.SaslPassword" @bind:event="oninput" />
                                 @if (Cluster is not null)
                                 {
-                                    <small>@L["Clusters:Fields:KeepSaslPassword"]</small>
+                                    <small>@L["Clusters:Fields:KeepSaslCredentials"]</small>
                                 }
                             </label>
                             <label class="mo-field cluster-wide">
@@ -146,6 +146,7 @@
         {
             CredentialsManagedExternally = false
         };
+        _model.SaslUsername = null;
         _model.SaslPassword = null;
     }
 

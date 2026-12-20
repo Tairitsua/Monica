@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.Configuration;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Models;
 using Microsoft.Extensions.Options;
@@ -10,7 +12,6 @@ namespace Monica.EventBus.Kafka.Services;
 /// Coordinates configured Kafka clusters and direct broker probes.
 /// </summary>
 public sealed class KafkaClusterService(
-    IKafkaConsoleRepository repository,
     IKafkaAdminProvider adminProvider,
     KafkaBootstrapEndpointProbe bootstrapEndpointProbe,
     IOptions<ModuleKafkaManagementOption> options,
@@ -21,10 +22,10 @@ public sealed class KafkaClusterService(
     private readonly Func<KafkaClusterConfig, CancellationToken, Task<KafkaBootstrapEndpointProbeResult>> _probeBootstrap
         = bootstrapEndpointProbe.ProbeAsync;
 
-    internal KafkaClusterService(IKafkaConsoleRepository repository, IKafkaAdminProvider adminProvider,
+    internal KafkaClusterService(IKafkaAdminProvider adminProvider,
         IOptions<ModuleKafkaManagementOption> options,
         Func<KafkaClusterConfig, CancellationToken, Task<KafkaBootstrapEndpointProbeResult>> probeBootstrap, IKafkaClusterConfigProvider? runtime = null)
-        : this(repository, adminProvider, new KafkaBootstrapEndpointProbe(options), options, runtime: runtime)
+        : this(adminProvider, new KafkaBootstrapEndpointProbe(options), options, runtime: runtime)
     {
         ArgumentNullException.ThrowIfNull(probeBootstrap);
         _probeBootstrap = probeBootstrap;
@@ -33,7 +34,7 @@ public sealed class KafkaClusterService(
     /// <summary>Gets presentation summaries with SASL credentials removed.</summary>
     public async Task<IReadOnlyList<KafkaClusterSummary>> ListClustersAsync(CancellationToken cancellationToken = default)
     {
-        var clusters = await GetEffectiveEntriesAsync(cancellationToken);
+        var clusters = GetEffectiveEntries(cancellationToken);
         var summaries = new List<KafkaClusterSummary>(clusters.Count);
 
         foreach (var cluster in clusters)
@@ -46,14 +47,14 @@ public sealed class KafkaClusterService(
 
     /// <summary>Resolves private server-side broker configuration, including credentials.</summary>
     /// <remarks>Use presentation summaries when returning cluster information to a UI or HTTP caller.</remarks>
-    public async Task<KafkaClusterConfig> GetRequiredClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
-        (await GetRequiredEntryAsync(clusterId, cancellationToken)).Config;
+    public Task<KafkaClusterConfig> GetRequiredClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(GetRequiredEntry(clusterId, cancellationToken).Config);
 
-    private async Task<ClusterEntry> GetRequiredEntryAsync(string clusterId, CancellationToken cancellationToken)
+    private ClusterEntry GetRequiredEntry(string clusterId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterId);
 
-        var clusters = await GetEffectiveEntriesAsync(cancellationToken);
+        var clusters = GetEffectiveEntries(cancellationToken);
         return clusters.FirstOrDefault(cluster => string.Equals(cluster.Config.ClusterId, clusterId, StringComparison.Ordinal))
                ?? throw new KeyNotFoundException($"Kafka cluster '{clusterId}' was not found.");
     }
@@ -104,32 +105,28 @@ public sealed class KafkaClusterService(
         }
     }
 
-    /// <summary>Saves a console-managed cluster, preserving saved credentials when their edit fields are empty.</summary>
-    /// <returns>A presentation summary without SASL credentials.</returns>
-    /// <exception cref="InvalidOperationException">The identity belongs to the native EventBus startup configuration.</exception>
-    public async Task<KafkaClusterSummary> UpsertClusterAsync(KafkaClusterConfig cluster, CancellationToken cancellationToken = default)
+    private IManagedKafkaClusters? Managed => services?.GetService<IManagedKafkaClusters>();
+
+    private IManagedKafkaClusters Editor(string? id)
     {
-        var normalized = NormalizeForPersistence(cluster);
-        EnsureClusterCanBeEdited(normalized.ClusterId);
-        var existing = (await GetEffectiveEntriesAsync(cancellationToken))
-            .FirstOrDefault(value => value.Config.ClusterId == normalized.ClusterId);
-        // Summary credentials are redacted. Editing another field must not erase the saved secret.
-        normalized.SaslUsername ??= existing?.Config.SaslUsername;
-        normalized.SaslPassword ??= existing?.Config.SaslPassword;
-        await repository.UpsertClusterAsync(normalized, cancellationToken);
-        var shadowsDefinition = existing is { Ownership: KafkaClusterOwnership.ModuleConfig } or { OverridesDefinition: true };
-        return await BuildSummaryAsync(new ClusterEntry(normalized, KafkaClusterOwnership.ConsoleManaged, shadowsDefinition),
-            refreshBrokerMetadata: false, cancellationToken);
+        if (id is not null && (string.Equals(RuntimeCluster?.Clone().Normalize().ClusterId, id, StringComparison.OrdinalIgnoreCase) ||
+            HostClusters().Any(cluster => string.Equals(cluster.Clone().Normalize().ClusterId, id, StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidOperationException("This Kafka cluster belongs to the host and cannot be edited.");
+        return Managed ?? throw new InvalidOperationException("Editing Kafka clusters is disabled.");
     }
 
-    /// <summary>Deletes a console-managed cluster without changing startup-owned runtime configuration.</summary>
-    /// <exception cref="InvalidOperationException">The identity belongs to the native EventBus startup configuration.</exception>
-    public Task DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default)
+    internal Task<KafkaClusterDraft> OpenAsync(string? id, CancellationToken ct) => Editor(id).OpenAsync(id, ct);
+
+    internal Task<OptionsWriteResult> SaveAsync(KafkaClusterUpsertRequest request, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(clusterId);
-        var normalizedId = clusterId.Trim();
-        EnsureClusterCanBeEdited(normalizedId);
-        return repository.DeleteClusterAsync(normalizedId, cancellationToken);
+        var cluster = request.Cluster.Clone().Normalize();
+        return Editor(cluster.ClusterId).SaveAsync(request with { Cluster = cluster }, ct);
+    }
+
+    internal Task<OptionsWriteResult> DeleteAsync(string id, OptionsRevision revision, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        return Editor(id.Trim()).DeleteAsync(id.Trim(), revision, ct);
     }
 
     public Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, CancellationToken cancellationToken = default) =>
@@ -137,7 +134,7 @@ public sealed class KafkaClusterService(
 
     internal async Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, bool includeInventory, CancellationToken cancellationToken)
     {
-        var cluster = await GetRequiredEntryAsync(clusterId, cancellationToken);
+        var cluster = GetRequiredEntry(clusterId, cancellationToken);
         var summary = await BuildSummaryAsync(cluster, refreshBrokerMetadata: true, cancellationToken, includeInventory);
         if (!summary.IsReachable)
         {
@@ -149,40 +146,35 @@ public sealed class KafkaClusterService(
 
     /// <summary>Gets the effective cluster configurations in display-name order.</summary>
     /// <remarks>These server-side records can contain credentials. Use <see cref="ListClustersAsync"/> for presentation.</remarks>
-    public async Task<IReadOnlyList<KafkaClusterConfig>> GetEffectiveClustersAsync(CancellationToken cancellationToken = default) =>
-        (await GetEffectiveEntriesAsync(cancellationToken)).Select(entry => entry.Config).ToList();
+    public Task<IReadOnlyList<KafkaClusterConfig>> GetEffectiveClustersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<KafkaClusterConfig>>(GetEffectiveEntries(cancellationToken).Select(entry => entry.Config).ToList());
 
-    private sealed record ClusterEntry(KafkaClusterConfig Config, KafkaClusterOwnership Ownership, bool OverridesDefinition);
+    private sealed record ClusterEntry(KafkaClusterConfig Config, KafkaClusterOwnership Ownership);
 
-    private async Task<IReadOnlyList<ClusterEntry>> GetEffectiveEntriesAsync(CancellationToken cancellationToken)
+    private IEnumerable<KafkaClusterConfig> HostClusters()
     {
-        var clusters = new Dictionary<string, ClusterEntry>(StringComparer.Ordinal);
         var configuration = options.Value;
-        var additionalClusters = services is not null && configuration.ResolveConfiguredClusters is { } resolve
-            ? resolve(services)
-            : [];
-        foreach (var configuredCluster in configuration.ConfiguredClusters.Concat(additionalClusters))
-        {
-            Set(configuredCluster, KafkaClusterOwnership.ModuleConfig);
-        }
+        return services is not null && configuration.ResolveConfiguredClusters is { } resolve
+            ? configuration.ConfiguredClusters.Concat(resolve(services))
+            : configuration.ConfiguredClusters;
+    }
 
-        foreach (var persistedCluster in await repository.GetClustersAsync(cancellationToken))
-        {
-            Set(persistedCluster, KafkaClusterOwnership.ConsoleManaged);
-        }
-
-        // Runtime settings own the transport and cannot be redirected by a console override.
-        if (RuntimeCluster is { } runtimeCluster)
-        {
-            Set(runtimeCluster, KafkaClusterOwnership.RuntimeOwned);
-        }
+    private IReadOnlyList<ClusterEntry> GetEffectiveEntries(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var clusters = new Dictionary<string, ClusterEntry>(StringComparer.OrdinalIgnoreCase);
+        // An external provider can change independently. Host connections always reserve their IDs.
+        if (RuntimeCluster is { } transport) Add(transport, KafkaClusterOwnership.RuntimeOwned);
+        foreach (var configured in HostClusters()) Add(configured, KafkaClusterOwnership.ModuleConfig);
+        if (Managed is { } managed)
+            foreach (var connection in managed.GetConnections()) Add(connection, KafkaClusterOwnership.Managed);
 
         return clusters.Values.OrderBy(entry => entry.Config.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
 
-        void Set(KafkaClusterConfig cluster, KafkaClusterOwnership ownership)
+        void Add(KafkaClusterConfig cluster, KafkaClusterOwnership ownership)
         {
             var normalized = cluster.Clone().Normalize();
-            clusters[normalized.ClusterId] = new ClusterEntry(normalized, ownership, clusters.ContainsKey(normalized.ClusterId));
+            clusters.TryAdd(normalized.ClusterId, new ClusterEntry(normalized, ownership));
         }
     }
 
@@ -198,7 +190,6 @@ public sealed class KafkaClusterService(
             Config = CreateSummaryConfiguration(cluster),
             Ownership = entry.Ownership,
             HasEventBus = entry.Ownership == KafkaClusterOwnership.RuntimeOwned,
-            OverridesDefinition = entry.OverridesDefinition,
             CapturedAt = DateTimeOffset.UtcNow
         };
 
@@ -293,33 +284,6 @@ public sealed class KafkaClusterService(
         }
 
         return message;
-    }
-
-    private static KafkaClusterConfig NormalizeForPersistence(KafkaClusterConfig cluster)
-    {
-        var normalized = cluster.Clone().Normalize();
-        if (string.IsNullOrWhiteSpace(normalized.DisplayName))
-        {
-            throw new ArgumentException("Kafka cluster display name is required.", nameof(cluster));
-        }
-
-        if (string.IsNullOrWhiteSpace(normalized.BootstrapServers) && !normalized.CredentialsManagedExternally)
-        {
-            throw new ArgumentException("Kafka bootstrap servers are required when credentials are managed by Monica.", nameof(cluster));
-        }
-
-        normalized.UpdatedAt = DateTimeOffset.UtcNow;
-        return normalized;
-    }
-
-    private void EnsureClusterCanBeEdited(string clusterId)
-    {
-        if (RuntimeCluster is { } runtimeCluster
-            && runtimeCluster.Clone().Normalize().ClusterId == clusterId)
-        {
-            throw new InvalidOperationException(
-                $"Kafka cluster '{clusterId}' is owned by the native EventBus startup configuration and cannot be edited or deleted through the console.");
-        }
     }
 
     private static KafkaClusterConfig CreateSummaryConfiguration(KafkaClusterConfig cluster)

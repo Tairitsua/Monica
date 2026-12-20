@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 namespace Monica.Authority.Identity.Models;
 
+/// <summary>Claim names shared by authenticated Monica principals and caller projections.</summary>
 public static class AuthorityClaimTypes
 {
     /// <summary>

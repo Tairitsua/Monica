@@ -40,7 +40,7 @@ internal static class KafkaWorkspaceEvidence
     public static MoVisualRole OwnershipRole(KafkaClusterOwnership ownership) => ownership switch
     {
         KafkaClusterOwnership.ModuleConfig => MoVisualRole.Info,
-        KafkaClusterOwnership.ConsoleManaged => MoVisualRole.Third,
+        KafkaClusterOwnership.Managed => MoVisualRole.Third,
         _ => MoVisualRole.Neutral
     };
 

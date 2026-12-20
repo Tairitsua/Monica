@@ -25,7 +25,7 @@ using Xunit;
 
 namespace Test.Monica.Configuration.Modules;
 
-public sealed class ManagedConfigurationRuntimeTests : IDisposable
+public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
 {
     private const string RUNTIME_KEY = "phase1.runtime";
     private const string OTHER_KEY = "phase1.other";

@@ -1,4 +1,8 @@
 using AwesomeAssertions;
+using System.Security.Claims;
+using Monica.Core.Identity;
+using Monica.DataChannel.Services;
+using NSubstitute;
 using Monica.Core.Results;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Facades;
@@ -12,6 +16,55 @@ namespace Test.Monica.DataChannel.Facades;
 
 public sealed class DataChannelFacadeTests
 {
+    [Theory]
+    [InlineData("operator-1")]
+    [InlineData(null)]
+    public async Task Reinitialize_WhenCalledFromCircuit_ShouldOnlyExposeOperatorToBoundedStartup(string? id)
+    {
+        var scenario = new DataChannelScenario();
+        var token = TestContext.Current.CancellationToken;
+        var circuit = Substitute.For<ICircuitPrincipalAccessor>();
+        circuit.IsInCircuit.Returns(true);
+        var signIn = new TaskCompletionSource<ClaimsPrincipal>(TaskCreationOptions.RunContinuationsAsynchronously);
+        circuit.GetPrincipalAsync(Arg.Any<CancellationToken>()).Returns(_ => new ValueTask<ClaimsPrincipal>(signIn.Task));
+        await using var app = await new DataChannelTestApplicationFactory(scenario, circuit: circuit)
+            .CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var context = scope.Resolve<DataChannelInitializationContext>();
+        var callers = scope.Resolve<CallerPrincipalScope>();
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        DataChannelInitiator? captured = null;
+        Task? inherited = null;
+        async Task CheckAfterReturnAsync()
+        {
+            await completed.Task;
+            Assert.Null(context.Current);
+            Assert.Null(callers.Current);
+        }
+        scenario.Primary.Outer.Initialization = _ =>
+        {
+            captured = context.Current;
+            inherited = CheckAfterReturnAsync();
+            return Task.CompletedTask;
+        };
+        var command = scope.Resolve<DataChannelFacade>().ReInitializeChannelAsync(scenario.Primary.Id, token);
+        Assert.False(command.IsCompleted);
+        signIn.SetResult(new ClaimsPrincipal(id is null ? new ClaimsIdentity()
+            : new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)], "circuit")));
+        Assert.Equal(ResultStatus.Ok, (await command).Status);
+        completed.SetResult();
+        await inherited!;
+        Assert.NotNull(captured);
+        Assert.False(captured.IsAutomatic);
+        Assert.Null(context.Current);
+        using (captured.UseOperator())
+        {
+            Assert.NotNull(callers.Current);
+            Assert.Equal(id, CallerIdentity.FromPrincipal(callers.Current).Id);
+        }
+        Assert.Null(callers.Current);
+    }
+
     [Fact]
     public async Task View_WhenGrantedAlone_ShouldProtectLifecycleHistoryAndLiveMiddleware()
     {

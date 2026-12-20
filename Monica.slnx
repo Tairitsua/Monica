@@ -105,7 +105,6 @@
     <Project Path="src/Messaging/Monica.EventBus.UI/Monica.EventBus.UI.csproj" />
     <Project Path="src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
     <Project Path="src/Messaging/Monica.Kafka/Monica.Kafka.csproj" />
-    <Project Path="src/Messaging/Monica.Kafka.EfCore/Monica.Kafka.EfCore.csproj" />
     <Project Path="src/Messaging/Monica.Kafka.UI/Monica.Kafka.UI.csproj" />
     <Project Path="src/Messaging/Monica.SignalR/Monica.SignalR.csproj" />
     <Project Path="src/Messaging/Monica.SignalR.UI/Monica.SignalR.UI.csproj" />

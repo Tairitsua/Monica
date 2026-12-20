@@ -51,10 +51,11 @@ internal sealed class ConfigurationUnifiedVersionService(
         return new() { Version = version, Targets = plan.Changes, SkippedDefinitionKeys = plan.Skipped, Issues = preview.Issues };
     }
 
-    internal async Task<ConfigurationUnifiedVersionRollbackResult> RollbackToVersionAsync(ConfigurationUnifiedVersionRollbackRequest request, CancellationToken ct)
+    internal async Task<ConfigurationUnifiedVersionRollbackResult> RollbackToVersionAsync(ConfigurationUnifiedVersionRollbackRequest request,
+        ConfigurationMutationContext context, CancellationToken ct)
     {
         var plan = await PrepareAsync(request.Version, ct);
-        var result = await mutations.ApplyAsync(plan.Request with { Label = request.Label ?? plan.Request.Label, Reason = request.Reason },
+        var result = await mutations.ApplyAsync(plan.Request with { Label = request.Label ?? plan.Request.Label, Reason = request.Reason, Context = context },
             ct, historical: true, observedTargets: plan.Documents);
         return new()
         {

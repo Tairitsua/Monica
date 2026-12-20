@@ -12,18 +12,20 @@ public sealed class KafkaPerformanceService(
     IKafkaAdminProvider adminProvider,
     IKafkaOffsetMetricsProvider offsetMetricsProvider,
     KafkaConsumerMetricsService consumerMetricsService,
-    IKafkaConsoleRepository repository)
+    KafkaPerformanceCache cache)
 {
     public async Task<KafkaPerformanceSnapshot?> GetLatestAsync(string clusterId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterId);
-        return await repository.GetLatestPerformanceSnapshotAsync(clusterId.Trim(), cancellationToken);
+        var cluster = await clusterService.GetRequiredClusterAsync(clusterId.Trim(), cancellationToken);
+        return cache.For(cluster).Read();
     }
 
     public async Task<KafkaPerformanceSnapshot> CaptureAsync(string clusterId, CancellationToken cancellationToken = default)
     {
         var cluster = await clusterService.GetRequiredClusterAsync(clusterId, cancellationToken);
-        var previous = await repository.GetLatestPerformanceSnapshotAsync(cluster.ClusterId, cancellationToken);
+        var slot = cache.For(cluster);
+        var previous = slot.Read();
         var snapshot = new KafkaPerformanceSnapshot
         {
             ClusterId = cluster.ClusterId,
@@ -33,7 +35,6 @@ public sealed class KafkaPerformanceService(
         if (!cluster.HasDirectKafkaAccess)
         {
             snapshot.Message = "Direct Kafka access is not configured; performance sampling is limited to configuration visibility.";
-            await repository.ReplacePerformanceSnapshotAsync(snapshot, cancellationToken);
             return snapshot;
         }
 
@@ -89,6 +90,7 @@ public sealed class KafkaPerformanceService(
             }
 
             KafkaPerformanceRateCalculator.ApplyRates(snapshot, previous);
+            slot.Record(snapshot);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -99,7 +101,6 @@ public sealed class KafkaPerformanceService(
             snapshot.Message = ex.Message;
         }
 
-        await repository.ReplacePerformanceSnapshotAsync(snapshot, cancellationToken);
         return snapshot;
     }
 }

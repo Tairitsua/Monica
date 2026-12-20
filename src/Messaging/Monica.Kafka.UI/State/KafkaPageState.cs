@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Localization;
+using Monica.Core.Configuration;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Facades;
 using Monica.Kafka.UI.Localization;
@@ -50,7 +51,7 @@ public sealed class KafkaPageState(
     /// <summary>Gets the latest consumer-group reload error, retaining earlier matching-cluster evidence when available.</summary>
     public string? ConsumerGroupsError { get; private set; }
 
-    /// <summary>Gets the latest repository performance-evidence reload error.</summary>
+    /// <summary>Gets the latest cached performance-evidence reload error.</summary>
     public string? LatestPerformanceError { get; private set; }
 
     /// <summary>Gets the exact route or explicitly selected cluster identity; missing identities are not substituted.</summary>
@@ -253,37 +254,38 @@ public sealed class KafkaPageState(
     public Task SelectClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
         InitializeAsync(clusterId, cancellationToken);
 
-    /// <summary>
-    /// Creates or updates a cluster.
-    /// </summary>
-    public async Task<bool> UpsertClusterAsync(KafkaClusterConfig cluster, CancellationToken cancellationToken = default)
-    {
-        return await RunAsync(async () =>
-        {
-            if (!TryRead(await ObserveEvidenceAsync(facade.UpsertClusterAsync(new KafkaClusterUpsertRequest { Cluster = cluster }, cancellationToken), cancellationToken), out var summary))
-            {
-                return false;
-            }
+    internal string? ClusterWriteWarning { get; private set; }
 
-            Evidence.TryRemove(cluster.ClusterId, out _);
-            await LoadWorkspaceAsync(null, interactive: true, force: false, cancellationToken);
-            return true;
-        });
+    /// <summary>Reads a fresh redacted draft and revision for the form or delete confirmation.</summary>
+    public async Task<KafkaClusterDraft?> OpenClusterEditorAsync(string? id, CancellationToken cancellationToken = default)
+    {
+        KafkaClusterDraft? draft = null;
+        var success = await RunAsync(async () =>
+            TryRead(await ObserveEvidenceAsync(facade.OpenClusterEditorAsync(id, cancellationToken), cancellationToken), out draft));
+        return success ? draft : null;
     }
 
-    /// <summary>
-    /// Deletes a cluster.
-    /// </summary>
-    public async Task<bool> DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default)
-    {
-        return await RunAsync(async () =>
+    /// <summary>Commits the form against the revision loaded when it was opened.</summary>
+    public Task<bool> UpsertClusterAsync(KafkaClusterUpsertRequest request, CancellationToken cancellationToken = default) =>
+        CommitClusterAsync(request.Cluster.ClusterId, false, () => facade.UpsertClusterAsync(request, cancellationToken), cancellationToken);
+
+    /// <summary>Deletes only the cluster revision that the operator confirmed.</summary>
+    public Task<bool> DeleteClusterAsync(string clusterId, OptionsRevision revision, CancellationToken cancellationToken = default) =>
+        CommitClusterAsync(clusterId, true, () => facade.DeleteClusterAsync(clusterId, revision, cancellationToken), cancellationToken);
+
+    private Task<bool> CommitClusterAsync(string clusterId, bool delete, Func<Task<Result<OptionsWriteResult>>> write,
+        CancellationToken cancellationToken) =>
+        RunAsync(async () =>
         {
-            if (!TryRead(await ObserveEvidenceAsync(facade.DeleteClusterAsync(clusterId, cancellationToken), cancellationToken)))
+            ClusterWriteWarning = null;
+            var result = await ObserveEvidenceAsync(write(), cancellationToken);
+            if (!TryRead(result, out var outcome))
             {
+                if (result.Status == ResultStatus.Conflict) ErrorMessage = localizer["Clusters:Messages:Changed"];
                 return false;
             }
 
-            if (string.Equals(SelectedClusterId, clusterId, StringComparison.Ordinal))
+            if (delete && string.Equals(SelectedClusterId, clusterId, StringComparison.Ordinal))
             {
                 // Keep the deleted exact identity visible until the user deliberately chooses another.
                 RequestedClusterId = clusterId;
@@ -292,9 +294,10 @@ public sealed class KafkaPageState(
 
             Evidence.TryRemove(clusterId, out _);
             await LoadWorkspaceAsync(null, interactive: true, force: false, cancellationToken);
+            if (outcome.RequiresRestart || outcome.Warnings.Count > 0 || ErrorMessage is not null)
+                ClusterWriteWarning = localizer["Clusters:Messages:ReviewSave"];
             return true;
         });
-    }
 
     /// <summary>
     /// Tests the selected cluster.
@@ -808,7 +811,7 @@ public sealed class KafkaPageState(
 
     private static bool CanPreserveRuntimeState(KafkaClusterConfig previous, KafkaClusterConfig current)
     {
-        // Credentials are redacted from summaries. The stored edit revision invalidates their old probe evidence.
+        // Credentials are redacted from summaries. A new binding invalidates their old probe evidence.
         return previous.UpdatedAt == current.UpdatedAt &&
                string.Equals(previous.BootstrapServers, current.BootstrapServers, StringComparison.Ordinal) &&
                string.Equals(previous.ClientId, current.ClientId, StringComparison.Ordinal) &&

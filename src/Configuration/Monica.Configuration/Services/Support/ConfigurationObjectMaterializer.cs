@@ -29,12 +29,12 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
         return instance;
     }
 
-    internal string Snapshot(ConfigurationDefinition definition, object instance)
-    {
-        var descriptor = localRegistry.GetRequired(definition);
-        return SnapshotNode(definition, descriptor.Root, instance, LogicalPath.Root,
-            new HashSet<object>(ReferenceEqualityComparer.Instance))?.ToJsonString() ?? "null";
-    }
+    internal string Snapshot(ConfigurationDefinition definition, object instance) =>
+        SnapshotFragment(definition, localRegistry.GetRequired(definition).Root, instance, LogicalPath.Root);
+
+    internal static string SnapshotFragment(ConfigurationDefinition definition, ConfigurationObjectNodeDescriptor node,
+        object? value, LogicalPath path) =>
+        SnapshotNode(definition, node, value, path, new HashSet<object>(ReferenceEqualityComparer.Instance))?.ToJsonString() ?? "null";
 
     internal string ReadConfigurationJson(ConfigurationDefinition definition, IConfiguration configuration)
     {

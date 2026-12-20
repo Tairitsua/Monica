@@ -72,7 +72,6 @@
         "Monica.JobScheduler.EfCore",
         "Monica.JobScheduler.ServiceDiscovery.UI",
         "Monica.Kafka",
-        "Monica.Kafka.EfCore",
         "Monica.Kafka.UI",
         "Monica.Locker.Redis",
         "Monica.SignalR",

@@ -1,6 +1,8 @@
 # Runtime changes, history, and reload
 
-Use `ConfigurationFacade` for operator edits, preview, audit, rollback, and reload. The Store persists raw documents; the effective state reflects provider precedence.
+For one known Managed type use [typed options editing](typed-editing.md). Use the scoped `ConfigurationFacade` for a schema-driven editor, multi-definition changes, preview, audit, rollback and reload. The Store persists raw documents. Effective state reflects provider precedence.
+
+Supply the change reason on the request. The server captures the current caller for each commit, including imports submitted as a group. History, groups, stored documents and unified versions use that identity. Restoring a history entry, group or version records the person performing the rollback. An allowed anonymous operation retains a null ID. Never accept an operator ID or display name from a form.
 
 ## Read the write target and submit a change
 
