@@ -1,17 +1,33 @@
+using Monica.AI.Mcp.Models;
+using Monica.AI.Configuration.Services;
+using Monica.Core.Configuration;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
 
 namespace Monica.AI.AgentCapabilities.Services;
 
 internal sealed class AgentCapabilityService(
-    IAgentCapabilityStateStore stateStore,
-    IEnumerable<IAgentCapabilitySource> sources) : IAgentCapabilityService
+    IAgentCapabilityStateSource stateStore,
+    IEnumerable<IAgentCapabilitySource> sources,
+    IOptionsEditor<AgentCapabilityState>? editor = null,
+    IOptionsEditor<OptionsMcpClients>? clients = null) : IAgentCapabilityService
 {
     private readonly IReadOnlyList<IAgentCapabilitySource> _sources = sources.ToList();
 
     public async Task<AgentCapabilityManagementInfo> GetManagementInfoAsync(CancellationToken ct = default)
     {
-        var state = await stateStore.LoadAsync(ct);
+        var draft = await editor.ReadForEditingAsync(ct);
+        var profiles = await clients.ReadForEditingAsync(ct);
+        var current = await stateStore.LoadAsync(ct);
+        return await DescribeAsync(draft?.Value ?? current, current.Revision, ct) with
+        {
+            CapabilityRevision = draft?.Revision,
+            ProfileRevision = profiles?.Revision
+        };
+    }
+
+    private async Task<AgentCapabilityManagementInfo> DescribeAsync(AgentCapabilityState state, long generation, CancellationToken ct)
+    {
         var snapshots = new List<(AgentCapabilityKind Kind, AgentCapabilitySourceSnapshot Snapshot)>();
         foreach (var source in _sources)
         {
@@ -28,7 +44,7 @@ internal sealed class AgentCapabilityService(
         return new AgentCapabilityManagementInfo(
             state.SkillsEnabled,
             state.McpEnabled,
-            state.Revision,
+            generation,
             skills,
             mcpEntries,
             fileSkillSources);
@@ -38,7 +54,8 @@ internal sealed class AgentCapabilityService(
         string? query = null,
         CancellationToken ct = default)
     {
-        var management = await GetManagementInfoAsync(ct);
+        var state = await stateStore.LoadAsync(ct);
+        var management = await DescribeAsync(state, state.Revision, ct);
         return management.Entries
             .Select(static entry => entry.ToReferenceCandidate())
             .Where(candidate => Matches(candidate, query))
@@ -48,37 +65,61 @@ internal sealed class AgentCapabilityService(
             .ToList();
     }
 
-    public Task SetCatalogEnabledAsync(
+    public Task<OptionsWriteResult> SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
-        return stateStore.UpdateAsync(state => state.SetCatalogEnabled(kind, isEnabled), ct);
+        return editor.CommitAsync(expectedRevision, edit =>
+        {
+            if (!edit.Value.SetCatalogEnabled(kind, isEnabled)) return;
+            if (kind == AgentCapabilityKind.Skill) edit.Set(x => x.SkillsEnabled, isEnabled);
+            else edit.Set(x => x.McpEnabled, isEnabled);
+        }, $"Update {kind} catalog", ct);
     }
 
-    public Task SetEntryEnabledAsync(
+    public Task<OptionsWriteResult> SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
-        return stateStore.UpdateAsync(state => state.SetEntryEnabled(kind, name, isEnabled), ct);
+        return editor.CommitAsync(expectedRevision, edit =>
+        {
+            if (edit.Value.SetEntryEnabled(kind, name, isEnabled)) SaveEntries(edit, kind);
+        }, $"Update {kind} entry {name}", ct);
     }
 
-    public Task SetSkillMcpServerEnabledAsync(
+    public Task<OptionsWriteResult> SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
-        return stateStore.UpdateAsync(state => state.SetSkillMcpServerEnabled(skillName, isEnabled), ct);
+        return editor.CommitAsync(expectedRevision, edit =>
+        {
+            if (edit.Value.SetSkillMcpServerEnabled(skillName, isEnabled))
+                edit.Set(x => x.SkillMcpServers, edit.Value.SkillMcpServers);
+        }, $"Update MCP exposure for skill {skillName}", ct);
     }
 
-    public Task RemoveEntryOverrideAsync(
+    public Task<OptionsWriteResult> RemoveEntryOverrideAsync(
         AgentCapabilityKind kind,
         string name,
         CancellationToken ct = default)
     {
-        return stateStore.UpdateAsync(state => state.RemoveEntryOverride(kind, name), ct);
+        return editor.CommitAsync(null, edit =>
+        {
+            if (edit.Value.RemoveEntryOverride(kind, name)) SaveEntries(edit, kind);
+        }, $"Remove {kind} override for {name}", ct);
+    }
+
+    private static void SaveEntries(IOptionsEdit<AgentCapabilityState> edit, AgentCapabilityKind kind)
+    {
+        if (kind == AgentCapabilityKind.Skill) edit.Set(x => x.SkillEntries, edit.Value.SkillEntries);
+        else edit.Set(x => x.McpEntries, edit.Value.McpEntries);
     }
 
     public async Task<AgentCapabilityManagementInfo> RefreshAsync(CancellationToken ct = default)

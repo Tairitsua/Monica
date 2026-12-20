@@ -33,9 +33,26 @@ public sealed record ExternalMcpClientProfile
     public int ConnectionTimeoutSeconds { get; init; } = 30;
 
     /// <summary>
-    /// Additional HTTP headers sent to the remote MCP server. Values are stored as configured by the host.
+    /// Write-only on management forms. Empty input retains saved headers unless explicitly cleared.
     /// </summary>
     public Dictionary<string, string> Headers { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True for a saved connection with protected headers. Values are never returned to management callers.
+    /// </summary>
+    public bool HasStoredHeaders { get; internal init; }
+
+    /// <summary>Explicitly discards the existing header set on save.</summary>
+    public bool ClearStoredHeaders { get; init; }
+
+    internal bool CannotReadHeaders { get; init; }
+
+    internal ExternalMcpClientProfile ForDisplay() => this with
+    {
+        Headers = new(StringComparer.OrdinalIgnoreCase),
+        HasStoredHeaders = !ClearStoredHeaders && (HasStoredHeaders || Headers.Count > 0),
+        ClearStoredHeaders = false, CannotReadHeaders = false
+    };
 
     /// <summary>
     /// Gets whether listed client tools should be exposed to Monica agents.
@@ -81,7 +98,7 @@ public sealed record ExternalMcpClientProfile
         ArgumentException.ThrowIfNullOrWhiteSpace(Endpoint);
 
         if (!Uri.TryCreate(Endpoint.Trim(), UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.UserInfo.Length != 0)
         {
             throw new ArgumentException("External MCP endpoint must be an absolute HTTP or HTTPS URL.", nameof(Endpoint));
         }
@@ -98,6 +115,8 @@ public sealed record ExternalMcpClientProfile
         }
 
         ArgumentNullException.ThrowIfNull(Headers);
+        if (CannotReadHeaders || (ClearStoredHeaders && Headers.Count != 0))
+            throw new ArgumentException("Replace or clear the protected headers.", nameof(Headers));
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in Headers)
         {

@@ -789,7 +789,7 @@ public sealed class RAGSourceProvenanceTests
                 options.DocumentIndexStateStoreFilePath = Path.Combine(root, "rag", "state.json");
                 options.UploadedDocumentSourceRootPath = Path.Combine(root, "rag", "sources");
             });
-            builder.AddRAG(options => options.ChunkerRoutingStoreFilePath = Path.Combine(root, "rag", "routes.json"))
+            builder.AddRAG()
                 .UseVectorStoreInMemoryProvider().AddFakeEmbeddingsModel()
                 .AddFakeEmbeddingsModel(128, "comparison", "comparison-embeddings")
                 .Configure(options => options.ProductionChunkerTargetChars = 1300);

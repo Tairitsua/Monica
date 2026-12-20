@@ -16,7 +16,7 @@ var result = await editor.UpdateAsync(original.Revision,
     "Adjust the order batch minimum", ct);
 ```
 
-`ReadAsync` returns a detached candidate bound from the current target and the host's other inputs. Defaults and environment overrides can affect that candidate. The running instance may still use a previous value. The revision identifies the definition, target and observed Store version or file revision. On `Conflict`, reload and let the operator review the new values. Do not attach a freshly read revision to a stale form.
+`ReadAsync` returns a detached candidate bound from the current target and the host's other inputs. Defaults and environment overrides can affect that candidate. The running instance may still use a previous value. Once a target commits, Monica completes runtime reload, notifications and version capture independently of request cancellation. Check post-commit warnings before retrying a command. The revision identifies the definition, target and observed Store version or file revision. On `Conflict`, reload and let the operator review the new values. Do not attach a freshly read revision to a stale form.
 
 `Set` and `Remove` address property chains and honor configuration aliases. Removing an override allows inherited inputs to take effect. Setting an object or collection replaces that subtree, including any hidden fields. Keep credentials out of the form model and omit unchanged secrets. Use `UpdateItem` for one or more fields of a keyed item. `UpsertItem` replaces an entire item and `RemoveItem` removes it. All list edits require a stable property marked `[OptionSetting(IsListItemKey = true)]`.
 

@@ -23,7 +23,7 @@
             {
                 <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
                     <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                            disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
+                            disabled="@(Busy || _state.Management?.ProfileRevision is null)" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                 </MoAuthorize>
             }
         </Actions>
@@ -52,7 +52,7 @@
                 <Actions>
                     <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
                         <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                                disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
+                                disabled="@(Busy || _state.Management?.ProfileRevision is null)" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                     </MoAuthorize>
                 </Actions>
             </AIWorkspaceEmptyState>
@@ -125,8 +125,8 @@
                                  JumpHref="@(entry is not null && entry.Kind != CatalogKind ? CapabilityLink(entry) : null)"
                                  Dismissed="DismissInspection" Tab="@InspectorTab" TabChanged="SetInspectorTab" Busy="@Busy"
                                  SnapshotError="@_state.Error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)" RetrySnapshot="ReloadAsync"
-                                 OnEntryChanged="@(entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetEntryEnabledAsync(entry, value)) : default)"
-                                 OnExposureChanged="@(entry?.CanExposeAsMcpServer == true ? EventCallback.Factory.Create<bool>(this, value => SetSkillMcpServerEnabledAsync(entry, value)) : default)"
+                                 OnEntryChanged="@(_state.Management?.CapabilityRevision is not null && entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetEntryEnabledAsync(entry, value)) : default)"
+                                 OnExposureChanged="@(_state.Management?.CapabilityRevision is not null && entry?.CanExposeAsMcpServer == true ? EventCallback.Factory.Create<bool>(this, value => SetSkillMcpServerEnabledAsync(entry, value)) : default)"
                                  ExposurePending="@(entry is not null && IsExposurePending(entry, inspectedManagement.McpEntries))"
                                  OnProbe="TestAndShowAsync" ProbeResult="@(entry is null ? null : _state.Probe(entry.Key)?.Result)" ProbeError="@(entry is null ? null : _state.Probe(entry.Key)?.Error)">
             <Commands>
@@ -260,7 +260,7 @@
             <span class="aiw-gate-band-desc">@L[IsSkill ? "Capabilities:Administration:SkillsScope" : "Capabilities:Administration:McpScope"]</span>
         </div>
         <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
-            <AIWorkspaceSwitch Prominent="true" Value="@enabled" ValueChanged="SetCatalogEnabledAsync" Disabled="@Busy" Label="@L[enabled ? "Capabilities:Administration:CatalogEnabled" : "Workspace:CatalogPaused"]" />
+            <AIWorkspaceSwitch Prominent="true" Value="@enabled" ValueChanged="SetCatalogEnabledAsync" Disabled="@(Busy || _state.Management?.CapabilityRevision is null)" Label="@L[enabled ? "Capabilities:Administration:CatalogEnabled" : "Workspace:CatalogPaused"]" />
         </MoAuthorize>
     </div>;
 
@@ -376,7 +376,7 @@
                                     <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
                                         <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled"
                                                            ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
-                                                           Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
+                                                           Disabled="@(Busy || _state.Management?.CapabilityRevision is null)" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
                                                            Label="@L[entry.IsMcpServerExposureEnabled ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]" />
                                     </MoAuthorize>
                                     @if (IsExposurePending(entry, _state.Management!.McpEntries))
@@ -399,7 +399,7 @@
                                 <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
                                     <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
                                                        ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
-                                                       Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" />
+                                                       Disabled="@(Busy || _state.Management?.CapabilityRevision is null)" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" />
                                 </MoAuthorize>
                                 <a class="skill-inspect-link" href="@InspectHref(entry)">
                                     @L["Workspace:Inspect"]
@@ -435,7 +435,7 @@
                             @if (FormatDisabledReason(L, entry) is { } reason && !IsHostServed(entry)) { <span class="aiw-sub-reason">@reason</span> }</div></td>
                         <td data-label="@L["Capabilities:Mcp:Endpoint"]">
                             <code class="aiw-endpoint-code" title="@endpoint">@(endpoint ?? "—")</code>
-                            @if (entry.McpExternalProfile is { } external) { <small class="aiw-sub-meta">@L["Capabilities:Mcp:Headers", external.Headers.Count]</small> }
+                            @if (entry.McpExternalProfile is { } external) { <small class="aiw-sub-meta">@L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"]</small> }
                         </td>
                         <td data-label="@L["Workspace:ToolsAndProbe"]"><div class="aiw-probe-cell">
                             <code>@L["Workspace:ToolTotal", entry.Tools.Count]</code>
@@ -475,8 +475,8 @@
             }
             @if (entry.IsUserManaged)
             {
-                @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy)
-                @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, "error")
+                @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy || _state.Management?.ProfileRevision is null)
+                @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy || _state.Management?.ProfileRevision is null, "error")
             }
         </MoAuthorize>
         @if (!expanded && Related(entry) is { } skill)

@@ -227,7 +227,7 @@ public sealed class RAGManagePageStateLifecycleTests
                 options.DocumentIndexStateStoreFilePath = Path.Combine(root, "state.json");
                 options.UploadedDocumentSourceRootPath = Path.Combine(root, "sources");
             });
-            builder.AddRAG(options => options.ChunkerRoutingStoreFilePath = Path.Combine(root, "routing.json"))
+            builder.AddRAG()
                 .UseVectorStoreInMemoryProvider();
         }
 

@@ -125,7 +125,7 @@ else
                                 }
                                 @if (entry.McpExternalProfile is { } external)
                                 {
-                                    @Fact(L["Capabilities:Mcp:Dialog:Headers"], L["Capabilities:Mcp:Headers", external.Headers.Count])
+                                    @Fact(L["Capabilities:Mcp:Dialog:Headers"], L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"])
                                     @Fact(L["Capabilities:Administration:AgentToolExposure"], ToggleText(external.IsAgentToolEnabled))
                                 }
                             </dl>

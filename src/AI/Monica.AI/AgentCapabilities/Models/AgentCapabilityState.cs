@@ -1,14 +1,21 @@
+using Monica.Configuration.Annotations;
+using Monica.Configuration.Models;
+using Monica.Core.Modularity.Annotations;
+
 namespace Monica.AI.AgentCapabilities.Models;
 
 /// <summary>
 /// Persisted runtime enablement state for agent capabilities.
 /// </summary>
+[ExcludeFromBusinessTypeDiscovery]
+[Configuration("AI:Capabilities", DefinitionKey = "Monica.AI.Capabilities",
+    DisplayName = "Agent capabilities", ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
 public sealed class AgentCapabilityState
 {
     /// <summary>
-    /// Revision incremented on every persisted change. Chat sessions use it to detect stale agent pipelines.
+    /// Process-local snapshot generation. Never persisted or used for comparing writes.
     /// </summary>
-    public long Revision { get; set; } = 1;
+    internal long Revision { get; set; } = 1;
 
     /// <summary>
     /// Global runtime switch for Monica skills.

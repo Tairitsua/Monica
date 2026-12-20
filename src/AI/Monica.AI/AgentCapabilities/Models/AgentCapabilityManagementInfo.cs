@@ -1,3 +1,5 @@
+using Monica.Core.Configuration;
+
 namespace Monica.AI.AgentCapabilities.Models;
 
 /// <summary>
@@ -11,6 +13,12 @@ public sealed record AgentCapabilityManagementInfo(
     IReadOnlyList<AgentCapabilityEntryInfo> McpEntries,
     IReadOnlyList<AgentCapabilityFileSkillSourceStatusInfo> FileSkillSources)
 {
+    /// <summary>Observed settings revisions. Null for read-only catalogs.</summary>
+    public OptionsRevision? CapabilityRevision { get; init; }
+
+    /// <summary>Revision used when editing external clients. Independent from capability switches.</summary>
+    public OptionsRevision? ProfileRevision { get; init; }
+
     /// <summary>
     /// All entries in display order.
     /// </summary>
@@ -19,6 +27,8 @@ public sealed record AgentCapabilityManagementInfo(
     internal AgentCapabilityManagementInfo Project(bool viewSkills, bool manageSkills, bool viewMcp, bool manageMcp) =>
         viewSkills && manageSkills && viewMcp && manageMcp ? this : this with
         {
+            CapabilityRevision = manageSkills || manageMcp ? CapabilityRevision : null,
+            ProfileRevision = manageMcp ? ProfileRevision : null,
             AreSkillsEnabled = viewSkills && AreSkillsEnabled,
             AreMcpToolsEnabled = viewMcp && AreMcpToolsEnabled,
             FileSkillSources = manageSkills ? FileSkillSources : [],

@@ -1,3 +1,5 @@
+using Monica.Core.Configuration;
+using System.Linq.Expressions;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
@@ -16,6 +18,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using NSubstitute;
+using NSubstitute.Extensions;
 
 namespace Test.Monica.AI.UI.AgentCapabilities.State;
 
@@ -111,20 +114,20 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         switch (command)
         {
             case "catalog":
-                await scenario.Service.Received(1).SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, Arg.Any<CancellationToken>());
+                await scenario.Service.Received(1).SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>());
                 break;
             case "entry":
-                await scenario.Service.Received(1).SetEntryEnabledAsync(AgentCapabilityKind.Mcp, entry.Name, false, Arg.Any<CancellationToken>());
+                await scenario.Service.Received(1).SetEntryEnabledAsync(AgentCapabilityKind.Mcp, entry.Name, false, Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>());
                 break;
             case "exposure":
-                await scenario.Service.Received(1).SetSkillMcpServerEnabledAsync(skill.Name, true, Arg.Any<CancellationToken>());
+                await scenario.Service.Received(1).SetSkillMcpServerEnabledAsync(skill.Name, true, Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>());
                 break;
             case "save":
-                await scenario.Store.Received(1).SaveAsync(Arg.Is<ExternalMcpClientProfile>(profile =>
-                    profile.Description == "Updated"), Arg.Any<CancellationToken>());
+                scenario.Edit.Received(1).UpsertItem(Arg.Any<Expression<Func<OptionsMcpClients, IEnumerable<McpClientSettings>>>>(),
+                    Arg.Is<McpClientSettings>(profile => profile.Description == "Updated"));
                 break;
             case "delete":
-                await scenario.Store.Received(1).DeleteAsync(entry.Name, Arg.Any<CancellationToken>());
+                scenario.Edit.Received(1).RemoveItem(Arg.Any<Expression<Func<OptionsMcpClients, IEnumerable<McpClientSettings>>>>(), entry.Name);
                 await scenario.Service.Received(1).RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, entry.Name, Arg.Any<CancellationToken>());
                 break;
         }
@@ -146,8 +149,9 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var entry = scenario.Initial.McpEntries[0];
         var draft = entry.McpExternalProfile! with { Description = "Updated" };
         scenario.RecordProbe(entry);
-        scenario.Store.SaveAsync(Arg.Any<ExternalMcpClientProfile>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException(new InvalidDataException("Store failed: header-secret")));
+        scenario.Store.UpdateAsync(scenario.Initial.ProfileRevision!, Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(),
+                Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<OptionsWriteResult>(new InvalidDataException("Store failed: header-secret")));
 
         var outcome = await state.SaveExternalProfileAsync(state.CaptureExternalProfile(entry), draft, TestContext.Current.CancellationToken);
 
@@ -199,11 +203,13 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var entry = scenario.Initial.McpEntries[0];
         scenario.RecordProbe(entry);
         using var cancellation = new CancellationTokenSource();
-        scenario.Store.SaveAsync(Arg.Any<ExternalMcpClientProfile>(), Arg.Any<CancellationToken>())
-            .Returns(_ =>
+        scenario.Store.UpdateAsync(scenario.Initial.ProfileRevision!, Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(),
+                Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
             {
+                call.Arg<Action<IOptionsEdit<OptionsMcpClients>>>()(scenario.Edit);
                 cancellation.Cancel();
-                return Task.CompletedTask;
+                return new OptionsWriteResult(OptionsWriteStatus.Applied);
             });
 
         var outcome = await state.SaveExternalProfileAsync(entry.McpExternalProfile! with { Description = "Updated" }, cancellation.Token);
@@ -215,6 +221,21 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
     }
 
     [Fact]
+    public async Task SetCatalogEnabledAsync_WhenReloadNeedsReview_ShouldSurfaceASafeWarningAfterSave()
+    {
+        await using var scenario = await CreateScenarioAsync();
+        var state = scenario.State;
+        (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        scenario.Service.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>())
+            .Returns(new OptionsWriteResult(OptionsWriteStatus.Applied) { Warnings = ["Internal: header-secret"] });
+
+        var outcome = await state.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false);
+
+        outcome.Status.Should().Be(CapabilityMutationStatus.PersistedWithWarning);
+        outcome.Warning.Should().Be("Capabilities:Administration:SavedNeedsReview");
+    }
+
+    [Fact]
     public async Task DeleteExternalProfileAsync_WhenOverrideCleanupFailsButReadbackSucceeds_ShouldReportWarning()
     {
         await using var scenario = await CreateScenarioAsync();
@@ -223,14 +244,14 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var entry = scenario.Initial.McpEntries[0];
         scenario.RecordProbe(entry);
         scenario.Service.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, entry.Name, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException(new IOException("Override store unavailable.")));
+            .Returns(_ => Task.FromException<OptionsWriteResult>(new IOException("Override store unavailable.")));
         var after = scenario.Initial with { McpEntries = [scenario.Initial.McpEntries[1]] };
         scenario.Service.GetManagementInfoAsync(Arg.Any<CancellationToken>()).Returns(after);
 
         var outcome = await state.DeleteExternalProfileAsync(entry);
 
-        outcome.Status.Should().Be(CapabilityMutationStatus.PersistedButOverrideCleanupFailed);
-        outcome.Warning.Should().Be("Capabilities:Administration:DeletedOverrideCleanupFailed");
+        outcome.Status.Should().Be(CapabilityMutationStatus.PersistedWithWarning);
+        outcome.Warning.Should().Be("Capabilities:Administration:DeletedNeedsReview");
         outcome.Error.Should().BeNull();
         state.Management.Should().BeSameAs(after);
         state.IsStale.Should().BeFalse();
@@ -249,18 +270,36 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
             null, null, [], true, true, true, null, [], [], skillMcpServerName: "skill-server", canExposeAsMcpServer: true);
         var skillMcp = new AgentCapabilityEntryInfo(AgentCapabilityKind.Mcp, "skill-server", "Skill server", "Skill-backed test server",
             null, null, [], true, true, true, null, [], [], mcpSourceKind: McpCatalogSourceKind.SkillServer);
-        var initial = new AgentCapabilityManagementInfo(true, true, 4, [skill], [External(profile), skillMcp], []);
+        var initial = new AgentCapabilityManagementInfo(true, true, 4, [skill], [External(profile), skillMcp], [])
+        {
+            ProfileRevision = new("Monica.AI.McpClients", "test", 1, null),
+            CapabilityRevision = new("Monica.AI.Capabilities", "test", 1, null)
+        };
         var service = Substitute.For<IAgentCapabilityService>();
+        service.ReturnsForAll(Task.FromResult(new OptionsWriteResult(OptionsWriteStatus.Applied)));
         service.GetManagementInfoAsync(Arg.Any<CancellationToken>()).Returns(initial);
-        var store = Substitute.For<IExternalMcpClientProfileStore>();
-        store.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        var store = Substitute.For<IOptionsEditor<OptionsMcpClients>>();
+        var edit = Substitute.For<IOptionsEdit<OptionsMcpClients>>();
+        edit.Value.Returns(new OptionsMcpClients
+        {
+            Profiles = [new McpClientSettings
+            {
+                Name = profile.Name, Description = profile.Description, Endpoint = profile.Endpoint
+            }]
+        });
+        store.UpdateAsync(initial.ProfileRevision, Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(),
+            Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            call.Arg<Action<IOptionsEdit<OptionsMcpClients>>>()(edit);
+            return new OptionsWriteResult(OptionsWriteStatus.Applied);
+        });
         var localizer = Substitute.For<IStringLocalizer<AIResource>>();
         localizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
-        var application = await new StateApplicationFactory(_root).CreateAsync(seams => seams.With(service).With(store), ct);
+        var application = await new StateApplicationFactory(_root, store).CreateAsync(seams => seams.With(service), ct);
         var scope = application.CreateScope(ct);
         var probes = new AIWorkspaceProbeJournal();
         var state = new AgentCapabilityAdministrationState(scope.Resolve<AgentCapabilityFacade>(), scope.Resolve<McpFacade>(), localizer, probes, AgentCapabilityKind.Skill);
-        return new Scenario(application, scope, state, service, store, initial, probes);
+        return new Scenario(application, scope, state, service, store, edit, initial, probes);
     }
 
     private static AgentCapabilityEntryInfo External(ExternalMcpClientProfile profile) =>
@@ -269,7 +308,8 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
             mcpExternalProfile: profile, isUserManaged: true);
 
     private sealed record Scenario(MonicaTestApplication Application, MonicaTestScope Scope,
-        AgentCapabilityAdministrationState State, IAgentCapabilityService Service, IExternalMcpClientProfileStore Store,
+        AgentCapabilityAdministrationState State, IAgentCapabilityService Service, IOptionsEditor<OptionsMcpClients> Store,
+        IOptionsEdit<OptionsMcpClients> Edit,
         AgentCapabilityManagementInfo Initial, AIWorkspaceProbeJournal Probes) : IAsyncDisposable
     {
         internal void RecordProbe(AgentCapabilityEntryInfo entry) =>
@@ -283,16 +323,19 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         }
     }
 
-    private sealed class StateApplicationFactory(string root) : MonicaTestApplicationFactory<AgentCapabilityAdministrationStateTests>
+    private sealed class StateApplicationFactory(string root, IOptionsEditor<OptionsMcpClients> editor) : MonicaTestApplicationFactory<AgentCapabilityAdministrationStateTests>
     {
         protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
+
+        protected override void ConfigureHost(Microsoft.AspNetCore.Builder.WebApplicationBuilder builder)
+            => builder.Services.AddScoped(_ => editor);
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
             builder.AddAuthorization(auth => auth.ForGroup(McpPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
-            builder.AddMcp(options => options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "profiles.json"));
+            builder.AddMcp(options => options.EnableProfileEditing = true);
         }
 
         protected override void ConfigureServices(IServiceCollection services)

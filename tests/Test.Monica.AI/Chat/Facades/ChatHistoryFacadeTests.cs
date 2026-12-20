@@ -94,6 +94,6 @@ public sealed class ChatHistoryFacadeTests
 
     private static AIChatService CreateService() => new(Substitute.For<IAIProviderFactory>(), Options.Create(new ModuleAIOption()),
         new TestAIChatAgentFactory(static (_, _, _) => throw new InvalidOperationException("History must not activate an agent.")),
-        Substitute.For<IAgentCapabilityStateStore>(), new AgentStreamingCoordinator(new AIChatRuntimeContextAccessor(), new AgentResponseUpdateChannelContext()),
+        Substitute.For<IAgentCapabilityStateSource>(), new AgentStreamingCoordinator(new AIChatRuntimeContextAccessor(), new AgentResponseUpdateChannelContext()),
         Substitute.For<IChatAttachmentStore>());
 }

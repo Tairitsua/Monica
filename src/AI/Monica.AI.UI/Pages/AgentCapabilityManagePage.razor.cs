@@ -199,15 +199,11 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
                     _ui.TryApply(() => Notices.Publish(L["Capabilities:Mcp:CopyConfigFailed"], MoNoticeKind.Error));
                     return;
                 }
-                if (entry.McpExternalProfile?.Headers.Count > 0 && !await _dialogs.ConfirmAsync(L["Common:Confirm"],
-                        L["Capabilities:Administration:CopyHeadersConfirm", entry.Name], L["Capabilities:Administration:CopyIncludingHeaders"])) return;
-                token.ThrowIfCancellationRequested();
                 var server = new Dictionary<string, object?>
                 {
                     ["type"] = entry.McpExternalProfile?.TransportMode == HttpTransportMode.Sse ? "sse" : "http",
                     ["url"] = endpoint
                 };
-                if (entry.McpExternalProfile?.Headers.Count > 0) server["headers"] = entry.McpExternalProfile.Headers;
                 var payload = new Dictionary<string, object?> { ["mcpServers"] = new Dictionary<string, object?> { [entry.Name] = server } };
                 var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
                 var copied = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", token, json);

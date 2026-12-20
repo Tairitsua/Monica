@@ -1,3 +1,4 @@
+using Monica.AI.AgentCapabilities.Models;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -97,8 +98,9 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
 
         // Register provider manager
         services.TryAddSingleton<ITokenCountProvider, EstimatedUtf8TokenCountProvider>();
-        services.TryAddSingleton<IAgentCapabilityStateStore, FileAgentCapabilityStateStore>();
-        services.TryAddSingleton<IAgentCapabilityService, AgentCapabilityService>();
+        if (context.Options.EnableCapabilityEditing) context.DeclareManagedSettings<AgentCapabilityState>();
+        services.TryAddSingleton<IAgentCapabilityStateSource, AgentCapabilityStateSource>();
+        services.TryAddScoped<IAgentCapabilityService, AgentCapabilityService>();
         services.TryAddSingleton<AIChatRuntimeContextAccessor>();
         services.TryAddSingleton<IAIChatRuntimeContextAccessor>(sp =>
             sp.GetRequiredService<AIChatRuntimeContextAccessor>());
@@ -355,6 +357,12 @@ public class ModuleAIOption : ModuleOptions<ModuleAI>
     /// protected keys must use the same durable Data Protection key ring and application name.
     /// </summary>
     public bool EnableProviderEditing { get; set; }
+
+    /// <summary>
+    /// Enables management of skill and MCP switches. Defaults to false. Requires a managed editor and
+    /// matching runtime options. Skill server exposure is captured at startup and requires a restart.
+    /// </summary>
+    public bool EnableCapabilityEditing { get; set; }
 
     internal List<AIModelInfo> ModelRegistrations { get; } = [];
 

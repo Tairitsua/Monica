@@ -33,10 +33,29 @@ internal sealed class AIConfigurationService(
             lock (_gate)
             {
                 if (moduleOptions.Value.EnableProviderEditing && monitor.CurrentValue is { } next && !ReferenceEquals(next, _current.Source))
-                    _current = ValidateSettings(next, moduleOptions.Value.ConfigurationValidationMode, _current.Generation + 1);
+                    _current = HasSameSettings(_current.Source, next)
+                        ? _current with { Source = next }
+                        : ValidateSettings(next, moduleOptions.Value.ConfigurationValidationMode, _current.Generation + 1);
                 return _current;
             }
         }
+    }
+
+    // Reloading a sibling section also rebinds this monitor. Record equality alone compares lists by reference.
+    private static bool HasSameSettings(OptionsAIProviders current, OptionsAIProviders next)
+    {
+        if (current.Providers.Count != next.Providers.Count || !current.KeyOverrides.SequenceEqual(next.KeyOverrides))
+            return false;
+        foreach (var (provider, other) in current.Providers.Zip(next.Providers))
+        {
+            if (provider with { Models = other.Models } != other || provider.Models.Count != other.Models.Count)
+                return false;
+            foreach (var (model, candidate) in provider.Models.Zip(other.Models))
+                if (model with { ReasoningLevels = candidate.ReasoningLevels } != candidate ||
+                    !model.ReasoningLevels.SequenceEqual(candidate.ReasoningLevels))
+                    return false;
+        }
+        return true;
     }
 
     public long CurrentRevision => Current.Generation;
@@ -195,11 +214,14 @@ internal sealed class AIConfigurationService(
     private async Task<AIConfigurationSnapshot> CommitAsync(IOptionsEditor<OptionsAIProviders> editor,
         OptionsRevision expected, Action<IOptionsEdit<OptionsAIProviders>> edit, string reason, CancellationToken ct)
     {
-        var result = await editor.UpdateAsync(expected, edit, reason, ct).ConfigureAwait(false);
-        if (!result.IsSuccess) throw new AIConfigurationWriteException(result);
+        ArgumentNullException.ThrowIfNull(expected);
+        var result = await editor.CommitAsync(expected, edit, reason, ct).ConfigureAwait(false);
         try
         {
-            return await ReadAsync(editor, ct).ConfigureAwait(false) with { Warnings = result.Warnings };
+            return await ReadAsync(editor, ct).ConfigureAwait(false) with
+            {
+                Warnings = result.RequiresRestart ? [.. result.Warnings, AISettingsEditing.ReviewMessage] : result.Warnings
+            };
         }
         catch (Exception)
         {
@@ -451,8 +473,3 @@ internal sealed record ResolvedAIProvider(
 
 /// <summary>Contains only findings from the provider settings validator.</summary>
 internal sealed class AIConfigurationValidationException(string message) : ArgumentException(message);
-
-internal sealed class AIConfigurationWriteException(OptionsWriteResult result) : Exception($"Managed provider edit failed with status {result.Status}.")
-{
-    public OptionsWriteStatus Status => result.Status;
-}

@@ -11,7 +11,7 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
     private readonly ExternalMcpClientFactory _clientFactory;
     private readonly ILogger<ExternalMcpClientPool> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private volatile IReadOnlyList<ExternalMcpClientEntry>? _cachedEntries;
+    private volatile CachedEntries? _cachedEntries;
     private IReadOnlyList<McpClient> _cachedClients = [];
     private volatile bool _disposed;
 
@@ -29,24 +29,23 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_cachedEntries is { } cached)
-        {
-            return cached;
-        }
+        if (_cachedEntries is { } cached && cached.Matches(_profileCatalog.Current))
+            return cached.Entries;
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_cachedEntries is { } existing)
-            {
-                return existing;
-            }
+            var settings = _profileCatalog.Current;
+            if (_cachedEntries is { } existing && existing.Matches(settings))
+                return existing.Entries;
 
-            var profiles = await _profileCatalog.GetProfilesAsync(cancellationToken);
+            var profiles = _profileCatalog.GetProfiles(settings);
             var discovered = await DiscoverAsync(profiles, cancellationToken);
+            var previous = _cachedClients;
             _cachedClients = discovered.Clients;
-            _cachedEntries = discovered.Entries;
+            _cachedEntries = new CachedEntries(settings, discovered.Entries);
+            await DisposeClientsAsync(previous);
             return discovered.Entries;
         }
         finally
@@ -137,11 +136,9 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
                         await DisposeClientAsync(client);
                     }
 
-                    _logger.LogWarning(
-                        ex,
-                        "Failed to discover tools for external MCP client profile '{Name}'.",
-                        profile.Name);
-                    entries.Add(new ExternalMcpClientEntry(profile, [], ex.Message));
+                    _logger.LogWarning("Tool discovery failed for MCP client {Name} ({ErrorType}).", profile.Name, ex.GetType().Name);
+                    entries.Add(new ExternalMcpClientEntry(profile, [], profile.Headers.Count > 0 || profile.CannotReadHeaders
+                        ? "MCP connection failed. Check the endpoint and protected headers." : ex.Message));
                 }
             }
 
@@ -173,6 +170,13 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
             // The retired client cannot make a committed profile write or another row's discovery fail.
             _logger.LogWarning(ex, "Failed to dispose a retired external MCP client.");
         }
+    }
+
+    private sealed record CachedEntries(OptionsMcpClients Settings, IReadOnlyList<ExternalMcpClientEntry> Entries)
+    {
+        // A configuration reload can also be caused by an unrelated catalog switch.
+        public bool Matches(OptionsMcpClients current) =>
+            ReferenceEquals(Settings, current) || Settings.Profiles.SequenceEqual(current.Profiles);
     }
 
     private sealed record DiscoverySnapshot(

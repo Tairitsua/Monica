@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.AI.AgentCapabilities.Models;
@@ -43,33 +44,33 @@ internal sealed class AgentCapabilityAdministrationState(
     }, false, ct);
 
     internal Task<CapabilityMutationOutcome> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
-        MutateAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, token), probes.Mcp.Clear);
+        MutateAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, Management?.CapabilityRevision, token), probes.Mcp.Clear);
 
     internal Task<CapabilityMutationOutcome> SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => OwnsEntry(entry)
-        ? MutateAsync(token => capabilities.SetEntryEnabledAsync(entry.Kind, entry.Name, enabled, token),
+        ? MutateAsync(token => capabilities.SetEntryEnabledAsync(entry.Kind, entry.Name, enabled, Management?.CapabilityRevision, token),
             () => EvictMcpProbe(entry.Kind == AgentCapabilityKind.Mcp ? entry.Name : entry.SkillMcpServerName))
         : Task.FromResult(WriteFailed);
 
     internal Task<CapabilityMutationOutcome> SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) =>
         OwnsEntry(entry) && entry.Kind == AgentCapabilityKind.Skill && entry.CanExposeAsMcpServer
-            ? MutateAsync(token => capabilities.SetSkillMcpServerEnabledAsync(entry.Name, enabled, token),
+            ? MutateAsync(token => capabilities.SetSkillMcpServerEnabledAsync(entry.Name, enabled, Management?.CapabilityRevision, token),
                 () => EvictMcpProbe(entry.SkillMcpServerName))
             : Task.FromResult(WriteFailed);
 
     /// <summary>Captures a profile's exact values so an old editor cannot replace refreshed profile settings.</summary>
     internal ExternalMcpProfileEditCapture CaptureExternalProfile(AgentCapabilityEntryInfo? entry) => new(
-        this, entry?.Name, entry?.McpExternalProfile is { } profile
+        this, Management?.ProfileRevision, entry?.Name, entry?.McpExternalProfile is { } profile
             ? profile with { Headers = new(profile.Headers, StringComparer.OrdinalIgnoreCase) } : null);
 
     /// <summary>Saves a submitted profile; dialog callers should use the captured-origin overload when editing.</summary>
     internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(ExternalMcpClientProfile profile, CancellationToken ct = default) =>
-        MutateAsync(async token => (await mcp.SaveExternalProfileAsync(profile, token)).WithoutData(),
+        MutateAsync(async token => (await mcp.SaveExternalProfileAsync(profile, Management?.ProfileRevision, token)).WithoutData(),
             () => EvictMcpProbe(profile.Name), ct, profile.Headers);
 
     internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(
         ExternalMcpProfileEditCapture capture, ExternalMcpClientProfile profile, CancellationToken ct = default)
     {
-        if (!ReferenceEquals(capture.Owner, this) || IsRetired) return Task.FromResult(WriteFailed);
+        if (!ReferenceEquals(capture.Owner, this) || IsRetired || capture.Revision != Management?.ProfileRevision) return Task.FromResult(WriteFailed);
         var existing = Management?.McpEntries.FirstOrDefault(entry => SameKey(entry.Name, profile.Name));
         if (capture.Profile is null)
         {
@@ -85,8 +86,8 @@ internal sealed class AgentCapabilityAdministrationState(
 
     internal Task<CapabilityMutationOutcome> DeleteExternalProfileAsync(AgentCapabilityEntryInfo entry) =>
         OwnsEntry(entry) && entry.IsUserManaged
-            ? MutateAsync(token => mcp.DeleteExternalProfileAsync(entry.Name, token),
-                () => EvictMcpProbe(entry.Name), headers: entry.McpExternalProfile?.Headers)
+            ? MutateAsync(token => mcp.DeleteExternalProfileAsync(entry.Name, Management?.ProfileRevision, token),
+                () => EvictMcpProbe(entry.Name), headers: entry.McpExternalProfile?.Headers, warningKey: "DeletedNeedsReview")
             : Task.FromResult(WriteFailed);
 
     internal Task<string?> TestMcpAsync(AgentCapabilityEntryInfo entry)
@@ -110,7 +111,8 @@ internal sealed class AgentCapabilityAdministrationState(
     private Task<CapabilityMutationOutcome> MutateAsync(
         Func<CancellationToken, Task<Result>> command,
         Action evictProbes,
-        CancellationToken ct = default, IReadOnlyDictionary<string, string>? headers = null) =>
+        CancellationToken ct = default, IReadOnlyDictionary<string, string>? headers = null,
+        string warningKey = "SavedNeedsReview") =>
         RunOperationAsync(async token =>
         {
             var result = await command(token);
@@ -123,23 +125,23 @@ internal sealed class AgentCapabilityAdministrationState(
 
             // The command committed. Cancellation or a failed readback must not turn it into a write failure.
             evictProbes();
-            var cleanupWarning = string.IsNullOrWhiteSpace(result.Message)
-                ? null : localizer["Capabilities:Administration:DeletedOverrideCleanupFailed"].Value;
+            var saveWarning = string.IsNullOrWhiteSpace(result.Message)
+                ? null : localizer[$"Capabilities:Administration:{warningKey}"].Value;
             var refreshed = await ReadManagementAsync(ReadCatalogAsync, token,
-                persisted: true, headers: headers, cleanupWarning: cleanupWarning);
+                persisted: true, headers: headers, saveWarning: saveWarning);
             if (!refreshed)
                 return new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedButRefreshFailed,
                     Warning: localizer["Capabilities:Administration:SavedRefreshFailed"].Value);
 
-            return cleanupWarning is null
+            return saveWarning is null
                 ? new CapabilityMutationOutcome(CapabilityMutationStatus.Saved)
-                : new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedButOverrideCleanupFailed, Warning: cleanupWarning);
+                : new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedWithWarning, Warning: saveWarning);
         }, WriteFailed, ct);
 
     private async Task<bool> ReadManagementAsync(
         Func<CancellationToken, Task<Result<AgentCapabilityManagementInfo>>> producer,
         CancellationToken token, bool persisted = false, IReadOnlyDictionary<string, string>? headers = null,
-        string? cleanupWarning = null)
+        string? saveWarning = null)
     {
         try
         {
@@ -169,7 +171,7 @@ internal sealed class AgentCapabilityAdministrationState(
             _lifetime.TryApply(() =>
             {
                 IsStale = persisted || Management is not null;
-                Error = cleanupWarning is null ? error : $"{cleanupWarning} {error}";
+                Error = saveWarning is null ? error : $"{saveWarning} {error}";
             });
             return false;
         }
@@ -242,7 +244,7 @@ internal enum CapabilityMutationStatus
     WriteFailed,
     Saved,
     PersistedButRefreshFailed,
-    PersistedButOverrideCleanupFailed
+    PersistedWithWarning
 }
 
 internal sealed record CapabilityMutationOutcome(CapabilityMutationStatus Status, string? Error = null, string? Warning = null)
@@ -251,7 +253,7 @@ internal sealed record CapabilityMutationOutcome(CapabilityMutationStatus Status
 }
 
 /// <summary>Profile draft origin used for comparison after an editor awaits user input.</summary>
-internal sealed record ExternalMcpProfileEditCapture(object Owner, string? Name, ExternalMcpClientProfile? Profile);
+internal sealed record ExternalMcpProfileEditCapture(object Owner, OptionsRevision? Revision, string? Name, ExternalMcpClientProfile? Profile);
 
 /// <summary>Actual probe evidence; a failed result envelope has no fabricated tool count or test timing.</summary>
 internal sealed record CapabilityProbeOutcome(string EntryKey, string EntryName, long Revision, McpConnectivityTestResult? Result, string? Error);

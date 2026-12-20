@@ -138,7 +138,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
         {
             try
             {
-                await reload.ReloadRuntimeConfigurationAsync(ct);
+                // The target is durable. A disconnected caller cannot cancel publishing this revision.
+                await reload.ReloadRuntimeConfigurationAsync(CancellationToken.None);
             }
             catch (Exception exception)
             {
@@ -150,8 +151,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
                 SignalId = Guid.CreateVersion7().ToString("D"), OriginInstanceId = options.Value.InstanceId, StoreKey = store.Descriptor.StoreKey,
                 Kind = ConfigurationReloadSignalKind.DefinitionsChanged,
                 Definitions = appliedKeys.Select(key => new ConfigurationReloadDefinitionVersion { DefinitionKey = key }).ToArray()
-            }, "mutation_group", ct));
-            try { await versions.CaptureAsync(persistedGroup, ct); }
+            }, "mutation_group", CancellationToken.None));
+            try { await versions.CaptureAsync(persistedGroup, CancellationToken.None); }
             catch (Exception exception)
             {
                 postCommit.Add(Issue(ConfigurationPostCommitIssueKind.UnifiedVersionCapture, store.Descriptor.StoreKey,

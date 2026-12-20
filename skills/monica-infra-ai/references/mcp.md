@@ -60,34 +60,33 @@ builder.AddMonica(monica =>
 });
 ```
 
-- `ModuleMcpOption.ExternalMcpClientProfileStoreFilePath` defaults to `monica_data/ai/external_mcp_clients.json` independently of `ModuleAIOption.StorageRootPath`. Headers are stored as connection settings. Protect the profile directory and treat copied MCP configuration as credential-bearing.
+- Use `monica.AddMcp(options => options.EnableProfileEditing = true)` and [a typed editor](../../monica-infra-configuration/references/typed-editing.md) to manage `OptionsMcpClients` at `AI:McpClients` (`Monica.AI.McpClients`). Code-defined clients and local servers reserve their names. Without editing, registrations remain available.
 - `McpFacade.TestConnectivityAsync(name)` and `TestExternalProfileAsync(profile)` probe HTTP servers and list tools. Stdio and local HTTP without an absolute display URL report in-process readiness only. Unexposed local entries fail.
 - With `Mcp.Manage`, await `McpFacade.ExportSkillPackAsync(serverName, endpointUrl, targetRoot)` and check the result. Only local or skill-backed HTTP servers can be exported. The target skill directory must not exist.
 
 ### Profile storage and recovery
 
-- Only a missing file or parent directory means an empty store. Use PascalCase JSON with integer `Version` set to 1 and a `Profiles` array.
-- Invalid syntax or structure, invalid headers, blank or duplicate names after case-insensitive trimming, invalid enum values and persisted `Origin: Code` fail with `InvalidDataException`. Save and delete validate the existing file first. Repair corrupt storage before retrying.
-- A valid row with a bad connection remains editable with `DiscoveryError` and no tools. Supply an absolute HTTP(S) endpoint, name, description, valid headers and transport, user origin and timeout of at least one second. Each save normalizes only the submitted row. Local definitions and code-defined clients reserve their names even if hidden. A persisted collision fails discovery.
-- Use storage supporting atomic same-directory replacement and a persistent sibling `.lock` file for coordination. Never delete the lock file to force a write.
+- Enter HTTP(S) endpoints without embedded credentials. Use headers for authentication. Each client needs a unique name, description, supported transport and positive connection timeout.
+- The server protects each complete header set with Data Protection bound to the client name and endpoint. Share a durable key ring and application name across replicas. Neither management reads nor clipboard copies include header values. Empty input retains them, new headers replace the set, and `ClearStoredHeaders` removes it. Replace or remove headers before switching endpoints. If the host loses access to a key, restore it or replace the credentials.
+- With `Mcp.Manage`, pass the management snapshot's `ProfileRevision` to saves and deletes. Switches use `CapabilityRevision`. The shared editor requires `Configuration.View` and `Configuration.Edit`. Reload stale forms before resubmission. Enter existing file-based connections through the profile page when upgrading.
 
 ### Commands, queries and explicit reload
 
 | API | Result and behavior |
 | --- | --- |
-| `McpFacade.SaveExternalProfileAsync(profile)` | Commit and return the normalized profile, invalidate cached clients and leave capability gates unchanged. |
-| `McpFacade.DeleteExternalProfileAsync(name)` | Delete the profile, invalidate clients and remove its override. An Ok result with a message means deletion committed but cleanup failed. Retry just `IAgentCapabilityService.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, name)`. |
-| `AgentCapabilityFacade.SetCatalogEnabledAsync` / `SetEntryEnabledAsync` | Persist toggles in `capabilities.json` without rediscovery or client disposal. MCP entries require `Mcp.Manage` and skills require `AI.Manage`. |
+| `McpFacade.SaveExternalProfileAsync(profile, profileRevision)` | Commit and return credential-free metadata. Switches remain unchanged. A success message calls for checking propagation or history. |
+| `McpFacade.DeleteExternalProfileAsync(name, profileRevision)` | Delete the profile, invalidate clients and remove its override. If a successful result carries a warning, check the active catalog and history. Retry `IAgentCapabilityService.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, name)` only if an override remains. |
+| `AgentCapabilityFacade.SetCatalogEnabledAsync` / `SetEntryEnabledAsync` | Persist [managed switches](runtime-skills.md) without rediscovery or client disposal. MCP entries require `Mcp.Manage` and skills require `AI.Manage`. |
 | `McpFacade.GetManagementInfoAsync()` | Read MCP state with `Mcp.View`. Connection details require `Mcp.Manage`. |
 | `AgentCapabilityFacade.GetManagementInfoAsync()` | Read the combined catalog with `AI.View`. MCP entries also require `Mcp.View`. An unreadable core store or source fails the read. |
 | `AgentCapabilityFacade.RefreshAsync()` | With `AI.Manage`, invalidate capability source caches and rebuild management without changing enablement or its revision. |
 | `McpFacade.ReloadExternalProfilesAsync()` | With `Mcp.Manage`, reload external profiles without reading unrelated sources or writing enablement. |
 
-Hosts cache discovered clients and row errors. They do not watch files or cache failed store loads. After manual repair, refresh or reload each host. An unreadable store on first discovery fails MCP-enabled turns. Disabling the MCP catalog isolates chat, while combined management still needs a readable store.
+Hosts cache discovery until the managed connections change or an operator requests rediscovery. An unreadable store on first discovery fails MCP-enabled turns. Disabling the MCP catalog isolates chat, while combined management still needs a readable store.
 
 Read management separately after a successful command. If that read fails, retry the read. The committed write still stands.
 
 ## Troubleshooting
 
 - **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, saved MCP exposure/restart state, and `MapMonica()`.
-- **Remote tools missing:** check profile discovery errors and access gates in `/ai/capabilities/mcp` (`McpFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`. Use Refresh in the workbench (or explicit facade reload) after disk repair or when cached discovery is stale.
+- **Remote tools missing:** check profile discovery errors and access gates in `/ai/capabilities/mcp` (`McpFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`. Use Refresh in the workbench (or explicit facade reload) to retry discovery after connection errors.

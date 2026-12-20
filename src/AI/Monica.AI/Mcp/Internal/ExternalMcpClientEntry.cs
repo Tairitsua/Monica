@@ -29,7 +29,7 @@ internal sealed record ExternalMcpClientEntry(
             null,
             null,
             Profile.Endpoint,
-            Profile,
+            Profile.ForDisplay(),
             Profile.IsUserManaged,
             DiscoveryError,
             Profile.IsAgentToolEnabled,

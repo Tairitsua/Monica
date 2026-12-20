@@ -3,7 +3,8 @@ using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.Mcp.Abstractions;
+using Monica.AI.Configuration.Services;
+using Monica.Core.Configuration;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Mcp.Services;
 using Monica.Core.Results;
@@ -15,7 +16,8 @@ namespace Monica.AI.Mcp.Facades;
 /// </summary>
 public sealed class McpFacade
 {
-    private readonly IExternalMcpClientProfileStore profileStore;
+    private readonly ExternalMcpProfileCatalog profiles;
+    private readonly IOptionsEditor<OptionsMcpClients>? editor;
     private readonly MonicaMcpCatalog catalog;
     private readonly IAgentCapabilityService capabilityService;
     private readonly McpSkillPackExporter skillPackExporter;
@@ -25,14 +27,16 @@ public sealed class McpFacade
 
     internal McpFacade(
         IPermissionAuthorizer authorizer,
-        IExternalMcpClientProfileStore profileStore,
+        ExternalMcpProfileCatalog profiles,
+        IOptionsEditor<OptionsMcpClients>? editor,
         MonicaMcpCatalog catalog,
         IAgentCapabilityService capabilityService,
         McpSkillPackExporter skillPackExporter,
         ILogger<McpFacade> logger)
     {
         this.authorizer = authorizer;
-        this.profileStore = profileStore;
+        this.profiles = profiles;
+        this.editor = editor;
         this.catalog = catalog;
         this.capabilityService = capabilityService;
         this.skillPackExporter = skillPackExporter;
@@ -87,16 +91,27 @@ public sealed class McpFacade
         return await ExecuteAsync(() =>
         {
             ArgumentNullException.ThrowIfNull(profile);
+            // A draft never inherits stored credentials for a different endpoint.
+            if (profile.HasStoredHeaders && profile.Headers.Count == 0 && !profile.ClearStoredHeaders)
+            {
+                var saved = profiles.Current.Profiles.Single(row =>
+                    string.Equals(row.Name, profile.Name.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(row.Endpoint, profile.Endpoint.Trim(), StringComparison.Ordinal));
+                var connection = profiles.Resolve(saved);
+                profile = profile with { Headers = connection.Headers, CannotReadHeaders = connection.CannotReadHeaders };
+            }
             return catalog.TestExternalProfileAsync(profile, ct);
         });
     }
 
     /// <summary>
-    /// Saves and returns the normalized user-managed profile, then invalidates cached clients and tools.
+    /// Saves an external profile and returns only its connection metadata. Supply the reviewed revision
+    /// for form edits. Empty headers retain the current set unless explicitly cleared.
     /// Does not read management metadata or write capability enablement state.
     /// </summary>
     public async Task<Result<ExternalMcpClientProfile>> SaveExternalProfileAsync(
         ExternalMcpClientProfile profile,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
@@ -105,23 +120,29 @@ public sealed class McpFacade
         if (catalog.HasProtectedEntryName(profile.Name.Trim()))
             return Result.Failure<ExternalMcpClientProfile>("A code-defined or local MCP entry cannot be overwritten.", ResultStatus.Conflict);
 
-        return await ExecuteAsync(async () =>
+        var review = false;
+        var result = await ExecuteAsync(async () =>
         {
             var normalized = profile.NormalizeForPersistence();
-            await profileStore.SaveAsync(normalized, ct);
-            // Once committed, invalidate even if the caller no longer waits for the result.
-            await catalog.InvalidateExternalEntriesAsync();
-            return normalized;
+            McpClientSettings? row = null;
+            var saved = await editor.CommitAsync(expectedRevision, edit => row = profiles.Stage(edit, normalized),
+                $"Save MCP client {normalized.Name}", ct);
+            review = saved.RequiresReview();
+            if (saved.Status == OptionsWriteStatus.Applied && !await InvalidateAfterSaveAsync()) review = true;
+            return row!.ToProfile();
         });
+        if (review && result.IsSuccess()) result.Message = AISettingsEditing.ReviewMessage;
+        return result;
     }
 
     /// <summary>
     /// Deletes a user-managed external MCP client profile, invalidates cached clients and tools, and
-    /// removes its enablement override. An Ok result with a message means the deletion committed but
-    /// the independent override cleanup did not complete; retry the cleanup, not the deletion.
+    /// removes its enablement override. A successful result with a message indicates that the
+    /// deletion committed and its propagation or independent override cleanup needs attention.
     /// </summary>
     public async Task<Result> DeleteExternalProfileAsync(
         string name,
+        OptionsRevision? expectedRevision = null,
         CancellationToken ct = default)
     {
         var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
@@ -130,16 +151,23 @@ public sealed class McpFacade
         return await ExecuteCommandAsync(async () =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
-            if (!await profileStore.DeleteAsync(name, ct))
+            name = name.Trim();
+            if (catalog.HasProtectedEntryName(name))
+                return Result.Failure("A host-defined MCP entry cannot be deleted.", ResultStatus.Conflict);
+            var saved = await editor.CommitAsync(expectedRevision, edit =>
             {
-                throw new KeyNotFoundException($"External MCP profile '{name}' was not found.");
-            }
+                if (!edit.Value.Profiles.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    throw new KeyNotFoundException();
+                edit.RemoveItem(x => x.Profiles, name);
+            }, $"Remove MCP client {name}", ct);
 
-            await catalog.InvalidateExternalEntriesAsync();
+            var invalidated = await InvalidateAfterSaveAsync();
             try
             {
-                await capabilityService.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, name, ct);
-                return Result.Success();
+                var cleanup = await capabilityService.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, name, CancellationToken.None);
+                return !invalidated || saved.RequiresReview() || cleanup.RequiresReview()
+                    ? Result.Success().WithMessage(AISettingsEditing.ReviewMessage)
+                    : Result.Success();
             }
             catch (Exception ex)
             {
@@ -150,7 +178,7 @@ public sealed class McpFacade
     }
 
     /// <summary>
-    /// Invalidates external clients and forces discovery of the current profiles, including manual file changes.
+    /// Invalidates external clients and forces discovery of the current profiles, including changes made in the configuration workbench.
     /// Does not write capability state or discover unrelated capability sources.
     /// </summary>
     public async Task<Result> ReloadExternalProfilesAsync(CancellationToken ct = default)
@@ -192,6 +220,20 @@ public sealed class McpFacade
         });
     }
 
+    private async Task<bool> InvalidateAfterSaveAsync()
+    {
+        try
+        {
+            await catalog.InvalidateExternalEntriesAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "MCP profiles were saved but cached clients could not be invalidated.");
+            return false;
+        }
+    }
+
     private static async Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> operation)
     {
         try
@@ -202,6 +244,7 @@ public sealed class McpFacade
         {
             throw;
         }
+        catch (AISettingsEditException ex) { return Result.Failure<T>(ex.Message, ex.ResultStatus); }
         catch (Exception)
         {
             return Result.Failure<T>("Mcp operation failed.");
@@ -218,6 +261,8 @@ public sealed class McpFacade
         {
             throw;
         }
+        catch (AISettingsEditException ex) { return Result.Failure(ex.Message, ex.ResultStatus); }
+        catch (KeyNotFoundException) { return Result.Failure("External MCP profile not found.", ResultStatus.NotFound); }
         catch (Exception)
         {
             return Result.Failure("Mcp operation failed.");

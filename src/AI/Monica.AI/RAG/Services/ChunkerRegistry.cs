@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Abstractions;
 using Monica.AI.RAG.Models;
@@ -10,8 +10,7 @@ namespace Monica.AI.RAG.Services;
 /// </summary>
 internal sealed class ChunkerRegistry(
     IEnumerable<IDocumentChunker> chunkers,
-    IChunkerRoutingStore routingStore,
-    ILogger<ChunkerRegistry> logger)
+    IOptionsMonitor<ChunkerRoutingConfiguration> routing)
 {
     private readonly IReadOnlyList<IDocumentChunker> _chunkers = chunkers.ToList();
 
@@ -27,14 +26,8 @@ internal sealed class ChunkerRegistry(
             g => g.Select(x => x.Chunker).DistinctBy(x => x.ChunkerId, StringComparer.OrdinalIgnoreCase).ToList(),
             StringComparer.OrdinalIgnoreCase);
 
-    private readonly SemaphoreSlim _initLock = new(1, 1);
-    private ChunkerRoutingConfiguration _routing = new();
-    private bool _initialized;
-
-    public async Task<IReadOnlyList<ChunkerDescriptor>> GetChunkersAsync(CancellationToken ct = default)
+    private IReadOnlyList<ChunkerDescriptor> GetChunkers()
     {
-        await EnsureInitializedAsync(ct);
-
         return _chunkers
             .Select(c => new ChunkerDescriptor
             {
@@ -52,15 +45,14 @@ internal sealed class ChunkerRegistry(
             .ToList();
     }
 
-    public async Task<IReadOnlyList<ChunkerRouteDescriptor>> GetRoutesAsync(CancellationToken ct = default)
+    public IReadOnlyList<ChunkerRouteDescriptor> GetRoutes(ChunkerRoutingConfiguration? draft = null)
     {
-        await EnsureInitializedAsync(ct);
-
+        var settings = draft ?? routing.CurrentValue;
         return _chunkersByExtension
             .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
             .Select(x =>
             {
-                var selected = ResolveDefaultChunkerIdUnsafe(x.Key, x.Value);
+                var selected = ResolveDefaultChunkerId(settings, x.Key, x.Value);
                 return new ChunkerRouteDescriptor
                 {
                     Extension = x.Key,
@@ -74,24 +66,17 @@ internal sealed class ChunkerRegistry(
             .ToList();
     }
 
-    public async Task<ChunkerManagementState> GetManagementStateAsync(CancellationToken ct = default)
+    public ChunkerManagementState GetManagementState() => new()
     {
-        var chunkersTask = GetChunkersAsync(ct);
-        var routesTask = GetRoutesAsync(ct);
-        await Task.WhenAll(chunkersTask, routesTask);
+        Chunkers = GetChunkers(),
+        Routes = GetRoutes()
+    };
 
-        return new ChunkerManagementState
-        {
-            Chunkers = chunkersTask.Result,
-            Routes = routesTask.Result
-        };
-    }
-
-    public async Task<IDocumentChunker> ResolveChunkerAsync(
+    public Task<IDocumentChunker> ResolveChunkerAsync(
         string documentPath,
         CancellationToken ct = default)
     {
-        await EnsureInitializedAsync(ct);
+        ct.ThrowIfCancellationRequested();
 
         var extension = NormalizeExtension(KnowledgeDocumentPathPolicy.GetExtension(documentPath));
         if (!_chunkersByExtension.TryGetValue(extension, out var candidates) || candidates.Count == 0)
@@ -99,52 +84,8 @@ internal sealed class ChunkerRegistry(
             throw new NotSupportedException($"No chunker registered for extension '{extension}'.");
         }
 
-        var selectedChunkerId = ResolveDefaultChunkerIdUnsafe(extension, candidates);
-        return _chunkersById[selectedChunkerId];
-    }
-
-    public async Task<string> GetCurrentDefaultChunkerIdAsync(
-        string extension,
-        CancellationToken ct = default)
-    {
-        await EnsureInitializedAsync(ct);
-        var normalizedExtension = NormalizeExtension(extension);
-        if (!_chunkersByExtension.TryGetValue(normalizedExtension, out var candidates)
-            || candidates.Count == 0)
-        {
-            throw new NotSupportedException($"No chunker registered for extension '{normalizedExtension}'.");
-        }
-
-        return ResolveDefaultChunkerIdUnsafe(normalizedExtension, candidates);
-    }
-
-    public async Task SetDefaultChunkerAsync(
-        string extension,
-        string chunkerId,
-        CancellationToken ct = default)
-    {
-        await EnsureInitializedAsync(ct);
-
-        var normalizedExtension = NormalizeExtension(extension);
-        if (!_chunkersByExtension.TryGetValue(normalizedExtension, out var candidates)
-            || candidates.Count == 0)
-        {
-            throw new NotSupportedException($"No chunker registered for extension '{normalizedExtension}'.");
-        }
-
-        if (!_chunkersById.TryGetValue(chunkerId, out var chunker))
-        {
-            throw new KeyNotFoundException($"Chunker '{chunkerId}' not found.");
-        }
-
-        if (!candidates.Any(c => string.Equals(c.ChunkerId, chunker.ChunkerId, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException(
-                $"Chunker '{chunkerId}' does not support extension '{normalizedExtension}'.");
-        }
-
-        _routing.DefaultChunkers[normalizedExtension] = chunker.ChunkerId;
-        await routingStore.SaveAsync(_routing, ct);
+        var selectedChunkerId = ResolveDefaultChunkerId(routing.CurrentValue, extension, candidates);
+        return Task.FromResult(_chunkersById[selectedChunkerId]);
     }
 
     public bool TryGetChunker(string chunkerId, out IDocumentChunker? chunker)
@@ -152,78 +93,9 @@ internal sealed class ChunkerRegistry(
         return _chunkersById.TryGetValue(chunkerId, out chunker);
     }
 
-    private async Task EnsureInitializedAsync(CancellationToken ct)
+    private string ResolveDefaultChunkerId(ChunkerRoutingConfiguration settings, string extension, IReadOnlyList<IDocumentChunker> candidates)
     {
-        if (_initialized)
-        {
-            return;
-        }
-
-        await _initLock.WaitAsync(ct);
-        try
-        {
-            if (_initialized)
-            {
-                return;
-            }
-
-            if (_chunkers.Count == 0)
-            {
-                throw new InvalidOperationException("No chunkers are registered.");
-            }
-
-            _routing = await routingStore.LoadAsync(ct);
-            var currentDefaults = _routing.DefaultChunkers
-                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            var normalized = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var changed = false;
-
-            foreach (var entry in currentDefaults)
-            {
-                var extension = NormalizeExtension(entry.Key);
-                var chunkerId = entry.Value?.Trim();
-
-                if (string.IsNullOrWhiteSpace(chunkerId)
-                    || !_chunkersById.TryGetValue(chunkerId, out var chunker)
-                    || !_chunkersByExtension.TryGetValue(extension, out var candidates)
-                    || !candidates.Any(c => string.Equals(c.ChunkerId, chunker.ChunkerId, StringComparison.OrdinalIgnoreCase)))
-                {
-                    changed = true;
-                    continue;
-                }
-
-                normalized[extension] = chunker.ChunkerId;
-            }
-
-            if (changed || normalized.Count != currentDefaults.Count)
-            {
-                _routing = new ChunkerRoutingConfiguration
-                {
-                    DefaultChunkers = normalized
-                };
-                await routingStore.SaveAsync(_routing, ct);
-                logger.LogInformation("Chunker routing configuration normalized and stale entries removed.");
-            }
-            else
-            {
-                _routing = new ChunkerRoutingConfiguration
-                {
-                    DefaultChunkers = normalized
-                };
-            }
-
-            _initialized = true;
-        }
-        finally
-        {
-            _initLock.Release();
-        }
-    }
-
-    private string ResolveDefaultChunkerIdUnsafe(string extension, IReadOnlyList<IDocumentChunker> candidates)
-    {
-        if (_routing.DefaultChunkers.TryGetValue(extension, out var configuredChunkerId)
+        if (settings.DefaultChunkers.TryGetValue(extension, out var configuredChunkerId)
             && _chunkersById.TryGetValue(configuredChunkerId, out var configuredChunker)
             && candidates.Any(x => string.Equals(x.ChunkerId, configuredChunker.ChunkerId, StringComparison.OrdinalIgnoreCase)))
         {

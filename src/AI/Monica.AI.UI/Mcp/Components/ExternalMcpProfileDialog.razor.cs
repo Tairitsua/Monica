@@ -47,7 +47,11 @@ public partial class ExternalMcpProfileDialog
         && !string.IsNullOrWhiteSpace(Endpoint) && EndpointValidationMessage is null
         && _timeout.IsValid
         && _headers.All(static header => !string.IsNullOrWhiteSpace(header.Name))
-        && !HasDuplicateHeaderNames;
+        && !HasDuplicateHeaderNames && !MustReplaceHeaders;
+
+    private bool _clearHeaders;
+    private bool MustReplaceHeaders => Profile is { HasStoredHeaders: true } existing && !_clearHeaders
+        && _headers.Count == 0 && !string.Equals(existing.Endpoint, Endpoint.Trim(), StringComparison.Ordinal);
 
     private bool HasDuplicateHeaderNames => _headers.Select(static header => header.Name?.Trim() ?? string.Empty)
         .Distinct(StringComparer.OrdinalIgnoreCase).Count() != _headers.Count;
@@ -65,7 +69,6 @@ public partial class ExternalMcpProfileDialog
             Name = Profile.Name; Description = Profile.Description; Endpoint = Profile.Endpoint;
             TransportMode = Profile.TransportMode; _timeout.Value = Profile.ConnectionTimeoutSeconds;
             IsAgentToolEnabled = Profile.IsAgentToolEnabled;
-            _headers.AddRange(Profile.Headers.Select(static header => new HeaderRow(header.Key, header.Value)));
         }
         _initialized = true;
     }
@@ -117,19 +120,21 @@ public partial class ExternalMcpProfileDialog
         finally { if (!_lifetime.IsRetired) _isSaving = false; }
     });
 
-    private ExternalMcpClientProfile CreateProfile() => new ExternalMcpClientProfile
+    private ExternalMcpClientProfile CreateProfile() => ((Profile ?? new ExternalMcpClientProfile()) with
     {
         Name = Name, Description = Description, Endpoint = Endpoint, TransportMode = TransportMode,
         ConnectionTimeoutSeconds = _timeout.Value!.Value, IsAgentToolEnabled = IsAgentToolEnabled,
         Headers = _headers.ToDictionary(static header => header.Name.Trim(), static header => header.Value?.Trim() ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
+        ClearStoredHeaders = _clearHeaders && _headers.Count == 0,
         Origin = ExternalMcpClientProfileOrigin.User
-    }.Normalize(ExternalMcpClientProfileOrigin.User);
+    }).Normalize(ExternalMcpClientProfileOrigin.User);
 
     private static bool ProfilesMatch(ExternalMcpClientProfile first, ExternalMcpClientProfile second) =>
         first.Name == second.Name && first.Description == second.Description && first.Endpoint == second.Endpoint
         && first.TransportMode == second.TransportMode && first.ConnectionTimeoutSeconds == second.ConnectionTimeoutSeconds
         && first.IsAgentToolEnabled == second.IsAgentToolEnabled && first.Origin == second.Origin
+        && first.ClearStoredHeaders == second.ClearStoredHeaders
         && first.Headers.Count == second.Headers.Count
         && first.Headers.All(header => second.Headers.TryGetValue(header.Key, out var value) && value == header.Value);
 

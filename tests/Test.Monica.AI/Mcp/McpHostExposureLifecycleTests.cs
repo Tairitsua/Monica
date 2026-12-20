@@ -1,4 +1,4 @@
-using System.Text.Json;
+using NSubstitute;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -116,12 +116,13 @@ public sealed class McpHostExposureLifecycleTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var desired = new AgentCapabilityState();
-        desired.SetSkillMcpServerEnabled(LOOKUP, true);
-        await files.Files.WriteAsync("capabilities.json", desired, ct);
         var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous(),
-            configureHost: builder => builder.Configuration["Application:AutonomousWork"] = "false");
+            configureHost: builder =>
+            {
+                builder.Configuration["Application:AutonomousWork"] = "false";
+                builder.Configuration[$"AI:Capabilities:SkillMcpServers:{LOOKUP}"] = "true";
+            });
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
 
@@ -137,16 +138,13 @@ public sealed class McpHostExposureLifecycleTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("capabilities.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "{broken", ct);
+        var source = Substitute.For<IAgentCapabilityStateSource>();
+        source.LoadAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<AgentCapabilityState>(
+            new InvalidDataException("Invalid managed state.")));
         var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
-        await Assert.ThrowsAsync<JsonException>(() => factory.CreateAsync(cancellationToken: ct));
-
-        (await File.ReadAllTextAsync(path, ct)).Should().Be("{broken");
-        File.Exists(path + ".lock").Should().BeFalse();
+        await Assert.ThrowsAsync<InvalidDataException>(() => factory.CreateAsync(seams => seams.With(source), ct));
     }
 
     // These scenarios intentionally own the unstarted host to observe the lifecycle barrier itself.
@@ -157,7 +155,7 @@ public sealed class McpHostExposureLifecycleTests
         builder.Logging.ClearProviders();
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.Configure<HostOptions>(options => options.ServicesStartConcurrently = true);
-        builder.Services.AddSingleton<IAgentCapabilityStateStore>(store);
+        builder.Services.AddSingleton<IAgentCapabilityStateSource>(store);
         builder.Services.AddSingleton<StartupObserver>();
         builder.Services.AddHostedService(services => services.GetRequiredService<StartupObserver>());
         builder.AddMonica(monica =>
@@ -193,7 +191,7 @@ public sealed class McpHostExposureLifecycleTests
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class BlockingStateStore : IAgentCapabilityStateStore
+    private sealed class BlockingStateStore : IAgentCapabilityStateSource
     {
         private int _loadCalls;
         public int LoadCalls => Volatile.Read(ref _loadCalls);
@@ -211,7 +209,6 @@ public sealed class McpHostExposureLifecycleTests
             return Release.Task.WaitAsync(ct);
         }
 
-        public Task<AgentCapabilityState> UpdateAsync(Func<AgentCapabilityState, bool> update, CancellationToken ct = default)
-            => throw new NotSupportedException();
+
     }
 }

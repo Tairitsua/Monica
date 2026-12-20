@@ -226,16 +226,7 @@ public sealed class AIConfigurationFacade
         try { return Result.Success(await operation().ConfigureAwait(false)); }
         catch (OperationCanceledException) { throw; }
         catch (UnauthorizedAccessException) { return Result.Failure<T>("Configuration access denied.", ResultStatus.Forbidden); }
-        catch (AIConfigurationWriteException ex)
-        {
-            return ex.Status switch
-            {
-                OptionsWriteStatus.Conflict => Result.Failure<T>("AI settings changed. Reload settings before saving.", ResultStatus.Conflict),
-                OptionsWriteStatus.Forbidden => Result.Failure<T>("Configuration access denied.", ResultStatus.Forbidden),
-                OptionsWriteStatus.ValidationFailed => Result.Failure<T>("Invalid AI provider settings.", ResultStatus.BadRequest),
-                _ => Result.Failure<T>("Could not save AI provider settings.")
-            };
-        }
+        catch (AISettingsEditException ex) { return Result.Failure<T>(ex.Message, ex.ResultStatus); }
         catch (AIConfigurationValidationException ex) { return Result.Failure<T>(ex.Message, ResultStatus.BadRequest); }
         catch (Exception) { return Result.Failure<T>("AI configuration operation failed."); }
     }

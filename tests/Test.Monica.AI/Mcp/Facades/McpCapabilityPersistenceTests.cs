@@ -1,3 +1,4 @@
+using Monica.Core.Configuration;
 using System.Net;
 using Monica.AI.Chat.Facades;
 using Monica.AI.KnowledgeBase.Facades;
@@ -47,11 +48,13 @@ public sealed class McpCapabilityPersistenceTests
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         const string secret = "private-connection-header";
-        await WriteProfilesAsync(files.Files.GetPath("external-profiles.json"), ct, Valid("private") with
-        {
-            Endpoint = "invalid-endpoint", Headers = new() { ["Authorization"] = secret }
-        });
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true, management: auth =>
+        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true,
+            configureHost: builder => builder.Services.Configure<OptionsMcpClients>(options =>
+                options.Profiles.Add(new McpClientSettings
+                {
+                    Name = "private", Description = "Restricted connection", Endpoint = "http://127.0.0.1:1",
+                    RequestHeaders = new McpRequestHeaders { ProtectedValue = secret }
+                })), management: auth =>
         {
             if (ai) auth.For(AIPermissions.View, KnowledgeBasePermissions.View, RAGPermissions.View).AllowAnonymous();
             if (mcp) auth.For(McpPermissions.View).AllowAnonymous();
@@ -67,7 +70,7 @@ public sealed class McpCapabilityPersistenceTests
         var catalog = await profile.GetManagementInfoAsync(ct);
         catalog.Status.Should().Be(mcp ? ResultStatus.Ok : ResultStatus.Unauthorized);
         if (mcp) catalog.Data!.McpEntries.Single(entry => entry.Name == "private").McpExternalProfile.Should().BeNull();
-        (await profile.SaveExternalProfileAsync(Valid("new"), ct)).Status.Should().Be(ResultStatus.Unauthorized);
+        (await profile.SaveExternalProfileAsync(Valid("new"), ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
         (await scope.Resolve<AIConfigurationFacade>().GetAsync(ct)).Status.Should().Be(inspect);
         (await scope.Resolve<ChatFacade>().CreateSessionAsync(ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
         (await scope.Resolve<ChatHistoryFacade>().GetCatalogAsync(ct)).Status.Should().Be(ResultStatus.Unauthorized);
@@ -88,14 +91,20 @@ public sealed class McpCapabilityPersistenceTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("external-profiles.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "{broken", ct);
-        var original = await File.ReadAllBytesAsync(path, ct);
+        const string path = "invalid managed clients";
+        var unavailable = Substitute.For<IOptionsEditor<OptionsMcpClients>>();
+        unavailable.ReadAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<OptionsDocument<OptionsMcpClients>>(
+            new InvalidDataException(path)));
+        unavailable.UpdateAsync(Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<OptionsWriteResult>(new InvalidDataException(path)));
         var chatClient = new RecordingChatClient();
         var providerFactory = CreateChatProviderFactory(chatClient);
-        var factory = new McpTestApplicationFactory(files);
-        await using var application = await factory.CreateAsync(seams => seams.With<IAIProviderFactory>(providerFactory), ct);
+        var monitor = Substitute.For<IOptionsMonitor<OptionsMcpClients>>();
+        monitor.CurrentValue.Returns(_ => throw new InvalidDataException(path));
+        var factory = new McpTestApplicationFactory(files, configureHost: builder =>
+            builder.Services.AddSingleton(monitor));
+        await using var application = await factory.CreateAsync(seams =>
+            seams.With<IAIProviderFactory>(providerFactory).With(unavailable), ct);
         await using var scope = application.CreateScope(ct);
         var capabilities = scope.Resolve<AgentCapabilityFacade>();
         var mcp = scope.Resolve<McpFacade>();
@@ -104,19 +113,18 @@ public sealed class McpCapabilityPersistenceTests
         management.IsFailure().Should().BeTrue();
         management.Data.Should().BeNull();
         management.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
-        var save = await mcp.SaveExternalProfileAsync(Valid("test"), ct);
+        var save = await mcp.SaveExternalProfileAsync(Valid("test"), ct: ct);
         save.IsFailure().Should().BeTrue();
         save.Data.Should().BeNull();
         save.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
-        var delete = await mcp.DeleteExternalProfileAsync("test", ct);
+        var delete = await mcp.DeleteExternalProfileAsync("test", ct: ct);
         delete.IsFailure().Should().BeTrue();
         delete.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
-        (await File.ReadAllBytesAsync(path, ct)).Should().Equal(original);
 
         // Independent capability commands commit without querying broken external discovery.
-        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Skill, "skill", false, ct)).Status.Should().Be(ResultStatus.Ok);
-        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct)).Status.Should().Be(ResultStatus.Ok);
-        var stateStore = scope.Resolve<IAgentCapabilityStateStore>();
+        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Skill, "skill", false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
+        var stateStore = scope.Resolve<IAgentCapabilityStateSource>();
         var state = await stateStore.LoadAsync(ct);
         state.IsEntryEnabled(AgentCapabilityKind.Skill, "skill").Should().BeFalse();
         state.IsSkillMcpServerEnabled("skill").Should().BeTrue();
@@ -131,7 +139,7 @@ public sealed class McpCapabilityPersistenceTests
         session.Turns.Single().Status.Should().Be(ChatExecutionStatus.Failed);
         chatClient.Requests.Should().Be(0);
 
-        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await stateStore.LoadAsync(ct)).McpEnabled.Should().BeFalse();
         await using var isolated = await chat.CreateSessionAsync("provider", ct: ct);
         await foreach (var _ in chat.SendMessageStreamingAsync(isolated, "Isolated turn", ct)) { }
@@ -141,50 +149,31 @@ public sealed class McpCapabilityPersistenceTests
     }
 
     [Fact]
-    public async Task RefreshAndReload_WhenWarmStoreChanges_ShouldExposeFailureAndRecoverWithoutChangingRevision()
+    public async Task Management_WhenAnotherScopeCommits_ShouldRefreshTheWarmCacheWithoutChangingSwitches()
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("external-profiles.json");
-        await WriteProfilesAsync(path, ct, Valid("original") with { Endpoint = "invalid-endpoint" });
         var factory = new McpTestApplicationFactory(files);
         await using var application = await factory.CreateAsync(cancellationToken: ct);
         await using var scope = application.CreateScope(ct);
-        var capabilities = scope.Resolve<AgentCapabilityFacade>();
         var mcp = scope.Resolve<McpFacade>();
-        var first = await capabilities.GetManagementInfoAsync(ct);
-        first.Status.Should().Be(ResultStatus.Ok);
-        var row = first.Data!.McpEntries.Should().ContainSingle().Which;
-        row.DiscoveryError.Should().Contain("absolute HTTP or HTTPS URL");
-        row.Tools.Should().BeEmpty();
-        row.IsUserManaged.Should().BeTrue();
-        File.Exists(files.Files.GetPath("capabilities.json")).Should().BeFalse();
+        var original = (await mcp.GetManagementInfoAsync(ct)).Data!;
+        original.McpEntries.Should().BeEmpty();
 
-        await File.WriteAllTextAsync(path, "{broken", ct);
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().ContainSingle(entry => entry.Name == "original");
-        (await capabilities.RefreshAsync(ct)).Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
-        (await capabilities.GetManagementInfoAsync(ct)).IsFailure().Should().BeTrue();
-        (await mcp.ReloadExternalProfilesAsync(ct)).Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
+        await using var other = application.CreateScope(ct);
+        var result = await other.Resolve<IOptionsEditor<OptionsMcpClients>>().UpdateAsync(original.ProfileRevision!,
+            edit => edit.UpsertItem(x => x.Profiles, new McpClientSettings
+            {
+                Name = "other", Description = "Managed", Endpoint = "http://127.0.0.1:1"
+            }), "Edit through configuration", ct);
 
-        // The failed cold load is not cached. All structurally valid rows remain individually repairable.
-        await WriteProfilesAsync(path, ct,
-            Valid("description") with { Description = " " },
-            Valid("timeout") with { ConnectionTimeoutSeconds = 0 },
-            Valid("endpoint") with { Endpoint = "invalid-endpoint" });
-        var recovered = await capabilities.GetManagementInfoAsync(ct);
-        recovered.Status.Should().Be(ResultStatus.Ok, recovered.Message);
-        recovered.Data!.McpEntries.Should().HaveCount(3).And.OnlyContain(entry =>
-            entry.DiscoveryError != null && entry.Tools.Count == 0 && entry.IsUserManaged);
-        recovered.Data.McpEntries.Single(entry => entry.Name == "timeout").McpExternalProfile!.ConnectionTimeoutSeconds.Should().Be(0);
-        recovered.Data.Revision.Should().Be(first.Data.Revision);
-
-        await WriteProfilesAsync(path, ct, Valid("reloaded") with { Endpoint = "invalid-endpoint" });
-        (await mcp.ReloadExternalProfilesAsync(ct)).Status.Should().Be(ResultStatus.Ok);
-        var reloaded = await capabilities.GetManagementInfoAsync(ct);
-        reloaded.Data!.McpEntries.Should().ContainSingle(entry => entry.Name == "reloaded");
-        reloaded.Data.Revision.Should().Be(first.Data.Revision);
-        File.Exists(files.Files.GetPath("capabilities.json")).Should().BeFalse();
-        File.Exists(files.Files.GetPath("capabilities.json.lock")).Should().BeFalse();
+        result.IsSuccess.Should().BeTrue("{0}", result.Message);
+        var current = (await mcp.GetManagementInfoAsync(ct)).Data!;
+        current.McpEntries.Should().ContainSingle().Which.Name.Should().Be("other");
+        current.ProfileRevision.Should().NotBe(original.ProfileRevision);
+        current.CapabilityRevision.Should().Be(original.CapabilityRevision);
+        (await mcp.ReloadExternalProfilesAsync(ct)).IsSuccess().Should().BeTrue();
+        (await mcp.RefreshAsync(ct)).Data!.McpEntries.Should().ContainSingle();
     }
 
     [Fact]
@@ -203,16 +192,18 @@ public sealed class McpCapabilityPersistenceTests
         {
             Description = " New description ",
             Headers = new() { [" X-Key "] = " value " }
-        }, ct);
+        }, ct: ct);
 
         result.Status.Should().Be(ResultStatus.Ok);
         result.Message.Should().BeNull();
         result.Data!.Name.Should().Be("new-client");
         result.Data.Description.Should().Be("New description");
-        result.Data.Headers.Should().Contain("X-Key", "value");
-        var saved = (await scope.Resolve<IExternalMcpClientProfileStore>().LoadAsync(ct)).Should().ContainSingle().Which;
+        result.Data.Headers.Should().BeEmpty();
+        result.Data.HasStoredHeaders.Should().BeTrue();
+        var profiles = scope.Resolve<ExternalMcpProfileCatalog>();
+        var saved = profiles.Current.Profiles.Should().ContainSingle().Which;
         saved.Name.Should().Be(result.Data.Name);
-        saved.Headers.Should().BeEquivalentTo(result.Data.Headers);
+        profiles.Resolve(saved).Headers.Should().Contain("X-Key", "value");
         File.Exists(files.Files.GetPath("capabilities.json")).Should().BeFalse();
         await unavailable.DidNotReceive().GetManagementInfoAsync(Arg.Any<CancellationToken>());
         await unavailable.DidNotReceive().RefreshAsync(Arg.Any<CancellationToken>());
@@ -226,19 +217,18 @@ public sealed class McpCapabilityPersistenceTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var store = Substitute.For<IExternalMcpClientProfileStore>();
+        var store = Substitute.For<IOptionsEditor<OptionsMcpClients>>();
         var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], knowledgeBase: true,
             configureMcp: registration => registration.AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
         await using var application = await factory.CreateAsync(seams => seams.With(store), ct);
         await using var scope = application.CreateScope(ct);
 
-        var result = await scope.Resolve<McpFacade>().SaveExternalProfileAsync(Valid($" {name.ToUpperInvariant()} "), ct);
+        var result = await scope.Resolve<McpFacade>().SaveExternalProfileAsync(Valid($" {name.ToUpperInvariant()} "), ct: ct);
 
         result.IsFailure().Should().BeTrue();
         result.Data.Should().BeNull();
         result.Message.Should().Contain("cannot be overwritten");
-        await store.DidNotReceive().LoadAsync(Arg.Any<CancellationToken>());
-        await store.DidNotReceive().SaveAsync(Arg.Any<ExternalMcpClientProfile>(), Arg.Any<CancellationToken>());
+        store.ReceivedCalls().Should().BeEmpty();
     }
 
     [Theory]
@@ -249,9 +239,12 @@ public sealed class McpCapabilityPersistenceTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("external-profiles.json");
-        await WriteProfilesAsync(path, ct, Valid(name));
         var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], knowledgeBase: true,
+            configureHost: builder => builder.Services.Configure<OptionsMcpClients>(settings =>
+                settings.Profiles.Add(new McpClientSettings
+                {
+                    Name = name, Description = "Conflicting", Endpoint = "http://127.0.0.1:1"
+                })),
             configureMcp: registration => registration.AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
         await using var application = await factory.CreateAsync(cancellationToken: ct);
         await using var scope = application.CreateScope(ct);
@@ -282,21 +275,21 @@ public sealed class McpCapabilityPersistenceTests
         var capabilities = scope.Resolve<AgentCapabilityFacade>();
         var mcp = scope.Resolve<McpFacade>();
         var catalog = scope.Resolve<MonicaMcpCatalog>();
-        var stateStore = scope.Resolve<IAgentCapabilityStateStore>();
+        var stateStore = scope.Resolve<IAgentCapabilityStateSource>();
         (await mcp.SaveExternalProfileAsync(Valid("peer") with
         {
             Endpoint = peer.Urls.Single() + "/mcp",
             TransportMode = HttpTransportMode.StreamableHttp
-        }, ct)).Status.Should().Be(ResultStatus.Ok);
+        }, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         var tool = (await catalog.GetAgentToolsAsync(await stateStore.LoadAsync(ct), ct)).Should().ContainSingle().Which;
         tool.Name.Should().Be("ping");
 
-        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", false, ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await catalog.GetAgentToolsAsync(await stateStore.LoadAsync(ct), ct)).Should().BeEmpty();
-        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct)).Status.Should().Be(ResultStatus.Ok);
-        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, ct)).Status.Should().Be(ResultStatus.Ok);
-        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", true, ct)).Status.Should().Be(ResultStatus.Ok);
-        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, true, ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
+        (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await catalog.GetAgentToolsAsync(await stateStore.LoadAsync(ct), ct)).Should().ContainSingle().Which.Should().BeSameAs(tool);
         var revision = (await stateStore.LoadAsync(ct)).Revision;
 
@@ -309,24 +302,18 @@ public sealed class McpCapabilityPersistenceTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        await WriteProfilesAsync(files.Files.GetPath("external-profiles.json"), ct,
-            Valid("profile") with { Endpoint = "invalid-endpoint" });
-        var factory = new McpTestApplicationFactory(files);
-        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        var capabilities = Substitute.For<IAgentCapabilityService>();
+        capabilities.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, "profile", Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<OptionsWriteResult>(new InvalidOperationException("Unavailable")));
+        await using var application = await new McpTestApplicationFactory(files).CreateAsync(seams => seams.With(capabilities), ct);
         await using var scope = application.CreateScope(ct);
-        var capabilities = scope.Resolve<AgentCapabilityFacade>();
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().ContainSingle();
-        var statePath = files.Files.GetPath("capabilities.json");
-        await File.WriteAllTextAsync(statePath, "{broken", ct);
-
-        var deleted = await scope.Resolve<McpFacade>().DeleteExternalProfileAsync("profile", ct);
+        var mcp = scope.Resolve<McpFacade>();
+        (await mcp.SaveExternalProfileAsync(Valid("profile"), ct: ct)).IsSuccess().Should().BeTrue();
+        var deleted = await mcp.DeleteExternalProfileAsync("profile", ct: ct);
 
         deleted.Status.Should().Be(ResultStatus.Ok);
         deleted.Message.Should().Contain("was deleted").And.Contain("override");
-        (await scope.Resolve<IExternalMcpClientProfileStore>().LoadAsync(ct)).Should().BeEmpty();
-        (await File.ReadAllTextAsync(statePath, ct)).Should().Be("{broken");
-        await File.WriteAllTextAsync(statePath, "{}", ct);
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().BeEmpty();
+        scope.Resolve<ExternalMcpProfileCatalog>().Current.Profiles.Should().BeEmpty();
     }
 
     [Fact]
@@ -334,50 +321,40 @@ public sealed class McpCapabilityPersistenceTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var path = files.Files.GetPath("external-profiles.json");
-        var disk = new FileExternalMcpClientProfileStore(Options.Create(new ModuleMcpOption
-        {
-            ExternalMcpClientProfileStoreFilePath = path
-        }), NullLogger<FileExternalMcpClientProfileStore>.Instance);
-        await WriteProfilesAsync(path, ct, Valid("original") with { Endpoint = "invalid-endpoint" });
-        using var cancellation = new CancellationTokenSource();
-        var store = new CancelAfterCommitStore(disk, cancellation);
-        var factory = new McpTestApplicationFactory(files);
-        await using var application = await factory.CreateAsync(seams => seams.With<IExternalMcpClientProfileStore>(store), ct);
-        await using var scope = application.CreateScope(ct);
+        await using var app = await new McpTestApplicationFactory(files).CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
         var mcp = scope.Resolve<McpFacade>();
-        var capabilities = scope.Resolve<AgentCapabilityFacade>();
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().ContainSingle();
+        var monitor = scope.Resolve<IOptionsMonitor<OptionsMcpClients>>();
+        var initial = (await mcp.GetManagementInfoAsync(ct)).Data!;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using (monitor.OnChange(_ => cancellation.Cancel()))
+        {
+            var saved = await mcp.SaveExternalProfileAsync(Valid("new"), initial.ProfileRevision, cancellation.Token);
+            saved.Status.Should().Be(ResultStatus.Ok);
+            cancellation.IsCancellationRequested.Should().BeTrue();
+        }
+        var candidate = await scope.Resolve<IOptionsEditor<OptionsMcpClients>>().ReadAsync(ct);
+        candidate.Value.Profiles.Should().ContainSingle();
+        monitor.CurrentValue.Profiles.Should().ContainSingle();
+        var changed = (await mcp.GetManagementInfoAsync(ct)).Data!;
+        changed.McpEntries.Should().ContainSingle().Which.Name.Should().Be("new");
 
-        var saved = await mcp.SaveExternalProfileAsync(Valid("new"), cancellation.Token);
-        saved.Status.Should().Be(ResultStatus.Ok);
-        cancellation.IsCancellationRequested.Should().BeTrue();
-        // Avoid contacting an external endpoint: substitute a structurally valid invalid row on disk.
-        // A cold read after the write must see this manual edit, not the original cached snapshot.
-        await WriteProfilesAsync(path, ct, Valid("new") with { Endpoint = "invalid-endpoint" });
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().ContainSingle(entry => entry.Name == "new");
-
-        using var deletionCancellation = new CancellationTokenSource();
-        store.Cancellation = deletionCancellation;
-        var deleted = await mcp.DeleteExternalProfileAsync("new", deletionCancellation.Token);
-        deleted.Status.Should().Be(ResultStatus.Ok);
-        deleted.Message.Should().Contain("was deleted");
-        (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().BeEmpty();
+        using var deletion = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using (monitor.OnChange(_ => deletion.Cancel()))
+        {
+            var deleted = await mcp.DeleteExternalProfileAsync("new", changed.ProfileRevision, deletion.Token);
+            deleted.Status.Should().Be(ResultStatus.Ok);
+            deletion.IsCancellationRequested.Should().BeTrue();
+        }
+        (await mcp.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().BeEmpty();
     }
 
     private static ExternalMcpClientProfile Valid(string name) => new()
     {
         Name = name,
         Description = "Test profile",
-        Endpoint = "https://example.invalid/mcp"
+        Endpoint = "http://127.0.0.1:1/mcp"
     };
-
-    private static Task WriteProfilesAsync(string path, CancellationToken ct, params ExternalMcpClientProfile[] profiles)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        return File.WriteAllTextAsync(path,
-            JsonSerializer.Serialize(new ExternalMcpClientProfileStorePayload { Profiles = [.. profiles] }), ct);
-    }
 
     private static IAIProviderFactory CreateChatProviderFactory(RecordingChatClient client)
     {
@@ -415,26 +392,6 @@ public sealed class McpCapabilityPersistenceTests
 
         public object? GetService(Type serviceType, object? serviceKey = null) => serviceType == typeof(IChatClient) ? this : null;
         public void Dispose() { }
-    }
-
-    private sealed class CancelAfterCommitStore(IExternalMcpClientProfileStore inner, CancellationTokenSource cancellation)
-        : IExternalMcpClientProfileStore
-    {
-        internal CancellationTokenSource Cancellation { get; set; } = cancellation;
-        public Task<IReadOnlyList<ExternalMcpClientProfile>> LoadAsync(CancellationToken ct = default) => inner.LoadAsync(ct);
-
-        public async Task SaveAsync(ExternalMcpClientProfile profile, CancellationToken ct = default)
-        {
-            await inner.SaveAsync(profile, ct);
-            Cancellation.Cancel();
-        }
-
-        public async Task<bool> DeleteAsync(string name, CancellationToken ct = default)
-        {
-            var deleted = await inner.DeleteAsync(name, ct);
-            Cancellation.Cancel();
-            return deleted;
-        }
     }
 
     private sealed class DisabledMcpServer : global::Monica.AI.Mcp.Abstractions.McpServer<DisabledMcpServer>

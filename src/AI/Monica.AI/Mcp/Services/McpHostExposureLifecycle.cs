@@ -12,7 +12,7 @@ namespace Monica.AI.Mcp.Services;
 internal sealed class McpHostExposureLifecycle(
     LocalMcpServerCatalog localCatalog,
     McpHostExposureState exposureState,
-    IAgentCapabilityStateStore stateStore,
+    IAgentCapabilityStateSource stateStore,
     IOptions<ModuleMcpOption> options) : IHostedLifecycleService
 {
     public async Task StartingAsync(CancellationToken cancellationToken)
