@@ -75,8 +75,6 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
             throw new InvalidOperationException("Store admission must reserve at least one slot for leases and one for other operations.");
         ValidatePositive(options.ExecutionLeaseDuration, nameof(options.ExecutionLeaseDuration));
         ValidatePositive(options.ExecutionLeaseRenewInterval, nameof(options.ExecutionLeaseRenewInterval));
-        ValidatePositive(options.ExecutionLeaseSafetyMargin, nameof(options.ExecutionLeaseSafetyMargin));
-        ValidatePositive(options.ExecutionLeaseRenewalTimeout, nameof(options.ExecutionLeaseRenewalTimeout));
         ValidatePositive(options.ExecutionFinalizationTimeout, nameof(options.ExecutionFinalizationTimeout));
         ValidatePositive(options.ExecutionStoreDrainTimeout, nameof(options.ExecutionStoreDrainTimeout));
         ValidatePositive(options.ExecutionStoreRecoveryDelay, nameof(options.ExecutionStoreRecoveryDelay));
@@ -85,28 +83,21 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         ValidatePositive(options.WorkerShutdownGracePeriod, nameof(options.WorkerShutdownGracePeriod));
         ValidatePositive(options.HistoryCleanupInterval, nameof(options.HistoryCleanupInterval));
 
-        if (options.ExecutionLeaseRenewInterval >= options.ExecutionLeaseDuration)
+        if (options.StoreOperationTimeout > options.ExecutionLeaseRenewInterval)
         {
             throw new InvalidOperationException(
-                $"{nameof(options.ExecutionLeaseRenewInterval)} must be shorter than " +
-                $"{nameof(options.ExecutionLeaseDuration)}.");
+                $"{nameof(options.StoreOperationTimeout)} must not exceed {nameof(options.ExecutionLeaseRenewInterval)}.");
         }
 
-        if (options.ExecutionLeaseRenewInterval + options.ExecutionCancellationGracePeriod
-            + options.ExecutionLeaseSafetyMargin >= options.ExecutionLeaseDuration)
+        // Leave room for a complete retry after the first renewal times out.
+        var minimumLease = options.ExecutionLeaseRenewInterval + options.ExecutionLeaseRenewInterval
+                           + options.StoreOperationTimeout + options.ExecutionStopReserve;
+        if (options.ExecutionLeaseDuration <= minimumLease)
         {
             throw new InvalidOperationException(
-                $"{nameof(options.ExecutionLeaseDuration)} must exceed {nameof(options.ExecutionLeaseRenewInterval)} + " +
-                $"{nameof(options.ExecutionCancellationGracePeriod)} + {nameof(options.ExecutionLeaseSafetyMargin)}.");
-        }
-
-        // Grace-period waits stop lease renewal, so a grace period at or beyond the lease duration could let another
-        // host recover and requeue an execution while the original attempt is still draining it.
-        if (options.ExecutionCancellationGracePeriod >= options.ExecutionLeaseDuration)
-        {
-            throw new InvalidOperationException(
-                $"{nameof(options.ExecutionCancellationGracePeriod)} must be shorter than " +
-                $"{nameof(options.ExecutionLeaseDuration)}.");
+                $"{nameof(options.ExecutionLeaseDuration)} must exceed {minimumLease} " +
+                $"(2 × {nameof(options.ExecutionLeaseRenewInterval)} + {nameof(options.StoreOperationTimeout)} + " +
+                $"{nameof(options.ExecutionCancellationGracePeriod)} + the two-second safety margin).");
         }
 
         if (options.WorkerShutdownGracePeriod >= options.ExecutionLeaseDuration)
@@ -541,36 +532,26 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     public int ReservedLeaseStoreOperations { get; set; } = 2;
 
     /// <summary>
-    /// Gets or sets the total local admission, transaction and retry budget for a relational store operation.
+    /// Gets or sets the store I/O budget, including admission, transactions and retries. The worker applies the
+    /// same budget to each renewal. It must not exceed <see cref="ExecutionLeaseRenewInterval"/>.
     /// Completion and release use <see cref="ExecutionFinalizationTimeout"/> instead. The default is five seconds.
     /// </summary>
     public TimeSpan StoreOperationTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the duration of each fenced execution lease. It must exceed
-    /// <see cref="ExecutionLeaseRenewInterval"/>, <see cref="ExecutionCancellationGracePeriod"/>, and
-    /// <see cref="WorkerShutdownGracePeriod"/> so a grace-period wait never outlives the lease that fences the
-    /// attempt. The default is 30 seconds.
+    /// Gets or sets the duration of each fenced execution lease. The default is 45 seconds. It must exceed
+    /// two renewal intervals plus <see cref="StoreOperationTimeout"/>, <see cref="ExecutionCancellationGracePeriod"/>
+    /// and a fixed two-second safety margin. It must also exceed <see cref="WorkerShutdownGracePeriod"/>.
     /// </summary>
-    public TimeSpan ExecutionLeaseDuration { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan ExecutionLeaseDuration { get; set; } = TimeSpan.FromSeconds(45);
 
     /// <summary>
-    /// Gets or sets how often a running attempt renews its execution lease and observes durable cancellation. The
-    /// default is 10 seconds.
+    /// Gets or sets the interval between the starts of consecutive claim and renewal requests for a running
+    /// attempt. Renewals observe durable cancellation and never overlap. The default is 10 seconds.
     /// </summary>
     public TimeSpan ExecutionLeaseRenewInterval { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    /// Gets or sets the time reserved before a conservatively estimated lease expiration. The watchdog starts
-    /// cancellation one cancellation grace period before this boundary. The default is two seconds.
-    /// </summary>
-    public TimeSpan ExecutionLeaseSafetyMargin { get; set; } = TimeSpan.FromSeconds(2);
-
-    /// <summary>
-    /// Gets or sets the independent deadline of a renewal request. An unresponsive request never blocks the lease
-    /// watchdog and no second renewal is started until the first request exits. The default is five seconds.
-    /// </summary>
-    public TimeSpan ExecutionLeaseRenewalTimeout { get; set; } = TimeSpan.FromSeconds(5);
+    internal TimeSpan ExecutionStopReserve => ExecutionCancellationGracePeriod + TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Gets or sets the maximum wait for recording completion or releasing a stopped attempt, including relational
@@ -602,7 +583,7 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     /// Gets or sets how long a worker keeps its lease while waiting for job code to observe a timeout, durable
     /// cancellation, lease loss, or execution-loop failure. If the job still has not exited, the worker requests host
     /// shutdown so an external supervisor can terminate the unsafe process before the lease is recovered elsewhere.
-    /// Must be shorter than <see cref="ExecutionLeaseDuration"/>. The default is 15 seconds.
+    /// This time is reserved within <see cref="ExecutionLeaseDuration"/>. The default is 15 seconds.
     /// </summary>
     public TimeSpan ExecutionCancellationGracePeriod { get; set; } = TimeSpan.FromSeconds(15);
 

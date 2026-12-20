@@ -137,17 +137,17 @@ Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one
 
 | Option | Default | Key constraint |
 | --- | --- | --- |
-| `ExecutionLeaseDuration` | 30 s | Must exceed renewal interval + cancellation grace + safety margin |
-| `ExecutionLeaseRenewInterval` | 10 s | Renews only an unexpired attempt |
-| `ExecutionLeaseSafetyMargin` | 2 s | Reserved before conservative store-clock expiry |
-| `ExecutionCancellationGracePeriod` | 15 s | Includes user cancellation callbacks; capped by confirmed lease runway |
-| `ExecutionLeaseRenewalTimeout` | 5 s | Prevents hung renewals from stalling supervision |
+| `ExecutionLeaseDuration` | 45 s | Must exceed both `2 × ExecutionLeaseRenewInterval + StoreOperationTimeout + ExecutionCancellationGracePeriod + 2 s` and `WorkerShutdownGracePeriod` |
+| `ExecutionLeaseRenewInterval` | 10 s | Measured between request starts |
+| `ExecutionCancellationGracePeriod` | 15 s | Includes cancellation callbacks, capped by remaining lease time |
 | `ExecutionFinalizationTimeout` | 30 s | Bounds completion/release; does **not** extend an expired execution lease |
 | `ExecutionStoreDrainTimeout` | 30 s | Maximum cancellation-to-exit wait for store I/O before escalating |
 | `ExecutionStoreRecoveryDelay` | 5 s | Backoff after timed-out store calls drain |
 | `MaxConcurrentStoreOperations` | 8 | Per-process relational operation admission cap |
 | `ReservedLeaseStoreOperations` | 2 | Reserved exclusively for renewal and finalization |
-| `StoreOperationTimeout` | 5 s | One deadline per non-finalization request, including admission, reads, transactions and retries. If it expires during a later claim, the worker receives only previously committed grants. Caller cancellation still propagates. |
+| `StoreOperationTimeout` | 5 s | Must not exceed the renewal interval. Covers admission, reads, transactions and retries, including renewals. A claim timeout returns grants already committed. Caller cancellation propagates. |
+
+The worker counts the store grant from the local monotonic request start. It releases claims that miss or cannot fit the first renewal. With defaults, a claim sent at 0 s and received at 4 s renews at 10 s. After timeout at 15 s, retry at 20 s waits for prior I/O and callbacks to exit. Without confirmation, cancellation starts at 28 s. Late success cannot extend ownership. Confirmed loss stops execution.
 
 Critical failure semantics:
 - **Uncooperative job code:** code that ignores cancellation holds its slot, pauses new admission, and triggers `StopApplication`; deployment orchestration must terminate the process.

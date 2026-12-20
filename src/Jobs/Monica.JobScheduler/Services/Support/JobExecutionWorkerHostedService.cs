@@ -319,9 +319,13 @@ internal sealed class JobExecutionWorkerHostedService(
         using var workerStop = CancellationTokenSource.CreateLinkedTokenSource(workerToken, _workerStop.Token);
         var grantStarted = claimRequestStartedTimestamp ?? timeProvider.GetTimestamp();
         var stopAfter = GetStopAfter(lease.GrantedAtUtc, lease.Execution.LeaseExpiresAtUtc);
-        var remaining = stopAfter - timeProvider.GetElapsedTime(grantStarted);
-        if (remaining <= TimeSpan.Zero || workerStop.IsCancellationRequested
-                                      || !CanAdmitWork())
+        var elapsed = timeProvider.GetElapsedTime(grantStarted);
+        var remaining = stopAfter - elapsed;
+        var firstRenewalIn = _options.ExecutionLeaseRenewInterval - elapsed;
+
+        // Do not dispatch user code on a claim that missed its first renewal or cannot fit that request.
+        if (firstRenewalIn <= TimeSpan.Zero || remaining <= firstRenewalIn + _options.StoreOperationTimeout
+            || workerStop.IsCancellationRequested || !CanAdmitWork())
         {
             await FinalizeAsync(lease, null);
             return;
@@ -333,7 +337,7 @@ internal sealed class JobExecutionWorkerHostedService(
         var timeoutSignal = Task.Delay(lease.Execution.Template.MaxExecutionTimeout, timeProvider, timers.Token);
         var workerStopSignal = Task.Delay(Timeout.InfiniteTimeSpan, workerStop.Token);
         var never = Task.Delay(Timeout.InfiniteTimeSpan, timers.Token);
-        var renewalDelay = Task.Delay(_options.ExecutionLeaseRenewInterval, timeProvider, timers.Token);
+        var renewalDelay = Task.Delay(firstRenewalIn, timeProvider, timers.Token);
         var executionTask = Task.Run(
             () => orchestrator.ExecuteAsync(lease, executionCancellation.Token),
             executionCancellation.Token);
@@ -344,6 +348,8 @@ internal sealed class JobExecutionWorkerHostedService(
         var cancellationRequested = false;
         var timedOut = false;
         var leaseRetired = false;
+
+        bool StopDeadlineReached() => watchdog.IsCompleted || timeProvider.GetElapsedTime(grantStarted) >= stopAfter;
 
         async Task CancelExecutionAsync(string reason)
         {
@@ -373,9 +379,9 @@ internal sealed class JobExecutionWorkerHostedService(
                 }
 
                 // Retirement is irreversible, including a renewal arriving in the same event-loop turn.
-                if (watchdog.IsCompleted || completed == workerStopSignal || completed == timeoutSignal)
+                leaseRetired = StopDeadlineReached();
+                if (leaseRetired || completed == workerStopSignal || completed == timeoutSignal)
                 {
-                    leaseRetired = watchdog.IsCompleted;
                     timedOut = !leaseRetired && completed == timeoutSignal;
                     await CancelExecutionAsync(leaseRetired ? "the conservative lease deadline"
                         : timedOut ? "the configured execution timeout" : "worker shutdown");
@@ -399,7 +405,7 @@ internal sealed class JobExecutionWorkerHostedService(
                     renewalStarted = timeProvider.GetTimestamp();
                     renewal = StartStoreOperation(
                         token => store.RenewLeaseAsync(lease.LeaseKey, _options.ExecutionLeaseDuration, token),
-                        _options.ExecutionLeaseRenewalTimeout,
+                        _options.StoreOperationTimeout,
                         lease.Execution.InstanceId,
                         "renewal");
                     renewalDeadline = renewal.Deadline;
@@ -426,26 +432,31 @@ internal sealed class JobExecutionWorkerHostedService(
                     renewal = null;
                     renewalDrain = null;
                     renewalDeadline = never;
-                    renewalDelay = Task.Delay(_options.ExecutionLeaseRenewInterval, timeProvider, timers.Token);
+                    // A slow response consumes the interval. A delayed retry still waits for I/O and callbacks.
+                    var nextRenewalIn = _options.ExecutionLeaseRenewInterval - timeProvider.GetElapsedTime(renewalStarted);
+                    renewalDelay = nextRenewalIn > TimeSpan.Zero
+                        ? Task.Delay(nextRenewalIn, timeProvider, timers.Token)
+                        : Task.CompletedTask;
                 }
 
-                if (finishedRenewal.HasTimedOut || renewalResult is null)
-                {
-                    continue;
-                }
-
-                if (watchdog.IsCompleted)
+                if (StopDeadlineReached())
                 {
                     leaseRetired = true;
                     await CancelExecutionAsync("the conservative lease deadline");
                     break;
                 }
 
-                if (renewalResult.Status == JobLeaseRenewalStatus.Lost)
+                // Even a late response can revoke ownership. Only a timely grant can extend it.
+                if (renewalResult?.Status == JobLeaseRenewalStatus.Lost)
                 {
                     leaseRetired = true;
                     await CancelExecutionAsync("execution lease loss");
                     break;
+                }
+
+                if (finishedRenewal.HasTimedOut || renewalResult is null)
+                {
+                    continue;
                 }
 
                 if (renewalResult.GrantedAtUtc is not { } grantedAtUtc)
@@ -523,8 +534,7 @@ internal sealed class JobExecutionWorkerHostedService(
             return TimeSpan.Zero;
         }
 
-        return expiresAtUtc.Value - grantedAtUtc - _options.ExecutionLeaseSafetyMargin
-               - _options.ExecutionCancellationGracePeriod;
+        return expiresAtUtc.Value - grantedAtUtc - _options.ExecutionStopReserve;
     }
 
     private TimeSpan GetCancellationGrace(long grantStarted, TimeSpan stopAfter)

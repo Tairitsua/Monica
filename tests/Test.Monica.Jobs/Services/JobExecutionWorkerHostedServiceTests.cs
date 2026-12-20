@@ -158,9 +158,130 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         probe.Exited.Task.IsCompletedSuccessfully.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteLease_WithDefaultOptions_ShouldRenewFromRequestStartDespiteSlowStoreResponses(bool timeout)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new ControllableTimeProvider(NOW);
+        var probe = new CancellationProbe();
+        using var host = CreateJobHost<CancellationObservingRecurringJob, CancellationProbe>(probe);
+        var definition = CreateDefinition<CancellationObservingRecurringJob>();
+        var store = Substitute.For<IJobSchedulerStore>();
+        var firstStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstResponse = new TaskCompletionSource<JobLeaseRenewalResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.RenewLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                firstStarted.SetResult(call.Arg<CancellationToken>());
+                return firstResponse.Task;
+            }, _ => Task.FromException<JobLeaseRenewalResult>(new TimeoutException("Store unavailable after first response.")));
+        var (worker, options) = CreateWorker(
+            store, [definition], host.Services.GetRequiredService<IServiceScopeFactory>(), configure: null, timeProvider: time);
+        var leaseDuration = options.Value.ExecutionLeaseDuration;
+        var requestStarted = time.GetTimestamp();
+        time.Advance(TimeSpan.FromSeconds(4));
+        using var stop = new CancellationTokenSource();
+        var attempt = worker.ExecuteLeaseAsync(
+            CreateLease(definition.Declaration.JobKey, TimeSpan.FromHours(1), leaseDuration), stop.Token, requestStarted);
+        try
+        {
+            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(28), token);
+            time.Advance(TimeSpan.FromSeconds(6));
+            var renewalToken = await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            time.Advance(TimeSpan.FromSeconds(timeout ? 5 : 4));
+            renewalToken.IsCancellationRequested.Should().Be(timeout);
+            probe.Exited.Task.IsCompleted.Should().BeFalse();
+
+            // A response at 14 s moves the stop deadline to 38 s. A late success at 15 s cannot extend it.
+            firstResponse.SetResult(CreateActiveRenewal(leaseDuration));
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(20), token);
+            // The next request is scheduled before the worker replaces the previous watchdog.
+            if (!timeout) await time.WaitForTimerAsync(TimeSpan.FromSeconds(38), token);
+            time.Advance(TimeSpan.FromSeconds(timeout ? 5 : 6));
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(30), token);
+            time.Advance(TimeSpan.FromSeconds(8));
+            if (!timeout)
+            {
+                probe.Exited.Task.IsCompleted.Should().BeFalse();
+                time.Advance(TimeSpan.FromSeconds(2));
+                await time.WaitForTimerAsync(TimeSpan.FromSeconds(40), token);
+                time.Advance(TimeSpan.FromSeconds(8));
+            }
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), token);
+
+            probe.Exited.Task.IsCompletedSuccessfully.Should().BeTrue();
+            await store.Received(timeout ? 2 : 3).RenewLeaseAsync(
+                Arg.Any<JobLeaseKey>(), leaseDuration, Arg.Any<CancellationToken>());
+            await store.DidNotReceive().CompleteAttemptAsync(Arg.Any<JobAttemptCompletion>(), Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            firstResponse.TrySetCanceled(token);
+            await stop.CancelAsync();
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+    }
+
+    [Theory]
+    [InlineData(JobLeaseRenewalStatus.Active, 2)]
+    [InlineData(JobLeaseRenewalStatus.Lost, 1)]
+    public async Task ExecuteLease_WhenTimedOutRenewalOutlastsNextInterval_ShouldWaitForExitAndRespectLoss(
+        JobLeaseRenewalStatus lateStatus, int expectedRequests)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new ControllableTimeProvider(NOW);
+        var probe = new CancellationProbe();
+        using var host = CreateJobHost<CancellationObservingRecurringJob, CancellationProbe>(probe);
+        var definition = CreateDefinition<CancellationObservingRecurringJob>();
+        var store = Substitute.For<IJobSchedulerStore>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var response = new TaskCompletionSource<JobLeaseRenewalResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lost = new JobLeaseRenewalResult { Status = JobLeaseRenewalStatus.Lost };
+        store.RenewLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                started.SetResult();
+                return response.Task;
+            }, _ => Task.FromResult(lost));
+        var (worker, options) = CreateWorker(
+            store, [definition], host.Services.GetRequiredService<IServiceScopeFactory>(), configure: null, timeProvider: time);
+        using var stop = new CancellationTokenSource();
+        var attempt = worker.ExecuteLeaseAsync(
+            CreateLease(definition.Declaration.JobKey, TimeSpan.FromHours(1), options.Value.ExecutionLeaseDuration), stop.Token);
+        try
+        {
+            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            time.Advance(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            time.Advance(TimeSpan.FromSeconds(5));
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(45), token);
+            time.Advance(TimeSpan.FromSeconds(6));
+            await store.Received(1).RenewLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+            probe.Exited.Task.IsCompleted.Should().BeFalse();
+
+            response.SetResult(lateStatus == JobLeaseRenewalStatus.Lost ? lost : CreateActiveRenewal());
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), token);
+
+            probe.Exited.Task.IsCompletedSuccessfully.Should().BeTrue();
+            await store.Received(expectedRequests).RenewLeaseAsync(
+                Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+            await store.DidNotReceive().CompleteAttemptAsync(Arg.Any<JobAttemptCompletion>(), Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            response.TrySetCanceled(token);
+            await stop.CancelAsync();
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+    }
+
     [Fact]
     public async Task ExecuteLease_WhenLeaseRenewalThrowsTransiently_ShouldRetryAndCompleteTheAttempt()
     {
+        var time = new ControllableTimeProvider(NOW);
         var probe = new CompletionProbe();
         using var host = CreateJobHost<CompletingRecurringJob, CompletionProbe>(probe);
         var definition = CreateDefinition<CompletingRecurringJob>();
@@ -193,12 +314,15 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             store,
             [definition],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: null);
+            configure: null, timeProvider: time);
 
         var attempt = worker.ExecuteLeaseAsync(
-            CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
+            CreateLease(definition.Declaration.JobKey, TimeSpan.FromHours(1), options.Value.ExecutionLeaseDuration),
             TestContext.Current.CancellationToken);
         await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        time.Advance(options.Value.ExecutionLeaseRenewInterval);
+        await time.WaitForTimerAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        time.Advance(options.Value.ExecutionLeaseRenewInterval);
         await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         renewalCount.Should().BeGreaterThanOrEqualTo(2);
@@ -243,105 +367,54 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ExecuteLease_WhenTimedOutJobIgnoresCancellation_ShouldFenceLeaseAndRequestHostRestart()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteLease_WhenJobIgnoresCancellation_ShouldStopRenewingAndRequestRestartAfterGrace(
+        bool workerShutdown)
     {
-        var probe = new CancellationProbe();
-        using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
-
-        var executionTimeout = TimeSpan.FromMilliseconds(30);
-        var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
-        var store = Substitute.For<IJobSchedulerStore>();
-        store.RenewLeaseAsync(
-                Arg.Any<JobLeaseKey>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>())
-            .Returns(CreateActiveRenewal());
-        var applicationLifetime = CreateApplicationLifetime(out var restartRequested);
-        var (worker, options) = CreateWorker(
-            store,
-            [definition],
-            host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: schedulerOptions =>
-            {
-                schedulerOptions.ExecutionCancellationGracePeriod = TimeSpan.FromMilliseconds(30);
-                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromMilliseconds(5);
-            },
-            applicationLifetime);
-
-        var attempt = worker.ExecuteLeaseAsync(
-            CreateLease(definition.Declaration.JobKey, executionTimeout),
-            TestContext.Current.CancellationToken);
-        try
-        {
-            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            await restartRequested.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-
-            applicationLifetime.Received(1).StopApplication();
-            attempt.IsCompleted.Should().BeFalse();
-            await store.DidNotReceive().CompleteAttemptAsync(
-                Arg.Any<JobAttemptCompletion>(),
-                Arg.Any<CancellationToken>());
-            await store.DidNotReceive().ReleaseLeaseAsync(
-                Arg.Any<JobLeaseKey>(),
-                Arg.Any<CancellationToken>());
-        }
-        finally
-        {
-            probe.Release.TrySetResult();
-            await probe.Exited.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        }
-    }
-
-    [Fact]
-    public async Task ExecuteLease_WhenWorkerStopsAndJobIgnoresCancellation_ShouldStopRenewingTheLease()
-    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new ControllableTimeProvider(NOW);
         var probe = new CancellationProbe();
         using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
         var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
-        // A renewal can run before the job-start continuation requests worker shutdown.
-        store.RenewLeaseAsync(
-                Arg.Any<JobLeaseKey>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>())
-            .Returns(CreateActiveRenewal());
-        var applicationLifetime = CreateApplicationLifetime(out var restartRequested);
+        var lifetime = CreateApplicationLifetime(out var restartRequested);
         var (worker, options) = CreateWorker(
-            store,
-            [definition],
-            host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: schedulerOptions =>
-            {
-                schedulerOptions.ExecutionCancellationGracePeriod = TimeSpan.FromMilliseconds(30);
-                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromMilliseconds(5);
-            },
-            applicationLifetime);
+            store, [definition], host.Services.GetRequiredService<IServiceScopeFactory>(), null, lifetime, time);
+        var leaseDuration = options.Value.ExecutionLeaseDuration;
+        store.RenewLeaseAsync(Arg.Any<JobLeaseKey>(), leaseDuration, Arg.Any<CancellationToken>())
+            .Returns(CreateActiveRenewal(leaseDuration));
 
-        using var workerStop = new CancellationTokenSource();
-        var attempt = worker.ExecuteLeaseAsync(
-            CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
-            workerStop.Token);
+        using var stop = new CancellationTokenSource();
+        var executionTimeout = workerShutdown ? TimeSpan.FromHours(1) : TimeSpan.FromSeconds(11);
+        var attempt = worker.ExecuteLeaseAsync(CreateLease(definition.Declaration.JobKey, executionTimeout, leaseDuration), stop.Token);
         try
         {
-            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            await workerStop.CancelAsync();
-            await restartRequested.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            time.Advance(TimeSpan.FromSeconds(10));
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(38), token);
+            time.Advance(TimeSpan.FromSeconds(1));
+            if (workerShutdown) await stop.CancelAsync();
 
+            // Cancellation at 11 s must suppress the scheduled 20 s renewal throughout the 15 s grace period.
+            await time.WaitForTimerAsync(TimeSpan.FromSeconds(26), token);
+            time.Advance(TimeSpan.FromSeconds(14));
+            lifetime.DidNotReceive().StopApplication();
+            time.Advance(TimeSpan.FromSeconds(1));
+            await restartRequested.WaitAsync(TimeSpan.FromSeconds(5), token);
+
+            lifetime.Received(1).StopApplication();
             attempt.IsCompleted.Should().BeFalse();
-            await store.DidNotReceive().CompleteAttemptAsync(
-                Arg.Any<JobAttemptCompletion>(),
-                Arg.Any<CancellationToken>());
-            await store.DidNotReceive().ReleaseLeaseAsync(
-                Arg.Any<JobLeaseKey>(),
-                Arg.Any<CancellationToken>());
+            await store.Received(1).RenewLeaseAsync(Arg.Any<JobLeaseKey>(), leaseDuration, Arg.Any<CancellationToken>());
+            await store.DidNotReceive().CompleteAttemptAsync(Arg.Any<JobAttemptCompletion>(), Arg.Any<CancellationToken>());
+            await store.DidNotReceive().ReleaseLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<CancellationToken>());
         }
         finally
         {
             probe.Release.TrySetResult();
-            await probe.Exited.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await probe.Exited.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), token);
         }
     }
 
@@ -369,7 +442,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             store,
             [definition],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: schedulerOptions => schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(30));
+            configure: null);
 
         var attempt = worker.ExecuteLeaseAsync(
             CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
@@ -765,8 +838,12 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         }
     }
 
-    [Fact]
-    public async Task ExecuteLeaseAsync_WhenClaimResponseExhaustsTheStoppingRunway_ShouldNotStartUserCode()
+    [Theory]
+    [InlineData(7, 40)]
+    [InlineData(34, 40)]
+    [InlineData(0, 17)]
+    public async Task ExecuteLeaseAsync_WhenClaimMissesOrCannotFitTheFirstRenewal_ShouldReleaseBeforeDispatch(
+        int responseSeconds, int grantSeconds)
     {
         var time = new ControllableTimeProvider(NOW);
         var probe = new CancellationProbe();
@@ -775,22 +852,23 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         var store = Substitute.For<IJobSchedulerStore>();
         store.ReleaseLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<CancellationToken>())
             .Returns(new JobAttemptCompletionResult { Status = JobAttemptCompletionStatus.Applied });
-        var (worker, options) = CreateWorker(
+        var (worker, _) = CreateWorker(
             store,
             [definition],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             ConfigureDeadlineOptions,
             timeProvider: time);
         var requestStarted = time.GetTimestamp();
-        time.Advance(TimeSpan.FromSeconds(34));
+        time.Advance(TimeSpan.FromSeconds(responseSeconds));
 
         await worker.ExecuteLeaseAsync(
-                CreateLease(definition.Declaration.JobKey, TimeSpan.FromHours(1), options.Value.ExecutionLeaseDuration),
+                CreateLease(definition.Declaration.JobKey, TimeSpan.FromHours(1), TimeSpan.FromSeconds(grantSeconds)),
                 TestContext.Current.CancellationToken,
                 requestStarted)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         probe.Started.Task.IsCompleted.Should().BeFalse();
+        await store.Received(1).ReleaseLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<CancellationToken>());
         await store.DidNotReceive().RenewLeaseAsync(
             Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
         await store.DidNotReceive().CompleteAttemptAsync(
@@ -894,7 +972,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             schedulerOptions =>
             {
                 ConfigureDeadlineOptions(schedulerOptions);
-                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(30);
+                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(12);
             },
             applicationLifetime,
             time);
@@ -942,7 +1020,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             schedulerOptions =>
             {
-                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(30);
+                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(12);
                 schedulerOptions.ExecutionCancellationGracePeriod = TimeSpan.FromSeconds(5);
             },
             applicationLifetime,
@@ -1003,7 +1081,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             schedulerOptions =>
             {
                 schedulerOptions.MaxWorkerExecutionThreads = 2;
-                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(30);
+                schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(12);
                 schedulerOptions.ExecutionCancellationGracePeriod = TimeSpan.FromSeconds(5);
             },
             applicationLifetime,
@@ -1113,12 +1191,10 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         {
             SchedulerScopeKey = StoreFixture.SCOPE,
             ProjectName = OWNER,
-            WorkerInstanceId = WORKER_INSTANCE,
-            ExecutionLeaseDuration = TimeSpan.FromMinutes(1),
-            ExecutionLeaseRenewInterval = TimeSpan.FromMilliseconds(5),
-            ExecutionCancellationGracePeriod = TimeSpan.FromSeconds(5)
+            WorkerInstanceId = WORKER_INSTANCE
         });
         configure?.Invoke(options.Value);
+        ModuleJobScheduler.ValidateRuntimeOptions(options.Value);
         var schedulerOptions = Options.Create(options.Value);
         var orchestrator = new JobOrchestrator(
             scopeFactory,
@@ -1153,9 +1229,8 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         schedulerOptions.ExecutionLeaseDuration = TimeSpan.FromSeconds(40);
         schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(7);
-        schedulerOptions.ExecutionLeaseSafetyMargin = TimeSpan.FromSeconds(2);
         schedulerOptions.ExecutionCancellationGracePeriod = TimeSpan.FromSeconds(5);
-        schedulerOptions.ExecutionLeaseRenewalTimeout = TimeSpan.FromSeconds(3);
+        schedulerOptions.StoreOperationTimeout = TimeSpan.FromSeconds(3);
         schedulerOptions.ExecutionFinalizationTimeout = TimeSpan.FromSeconds(4);
     }
 
