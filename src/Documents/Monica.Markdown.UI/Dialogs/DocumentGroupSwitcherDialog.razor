@@ -26,7 +26,7 @@
         <div class="group-switcher-list">
             @if (RefreshError is not null)
             {
-                <div class="mo-alert" role="alert" data-tone="error">@L["MarkdownViewer:Workbench:RescanFailed"]</div>
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@L["MarkdownViewer:Workbench:RescanFailed"]</div>
             }
             @{ var groups = FilteredGroups; }
             @if (groups.Count == 0)

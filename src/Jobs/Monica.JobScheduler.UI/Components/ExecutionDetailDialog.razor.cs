@@ -148,8 +148,8 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     }
 
     private MoDialogSession OpenConfirmation(CancellationRequest request) =>
-        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message", request.InstanceId],
-            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true);
+        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message"],
+            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true, target: request.InstanceId);
 
     private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {
@@ -197,11 +197,11 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
                 if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
                 var copied = await JsRuntime.InvokeAsync<bool>("MoClipboard.copyText", token, exactId);
                 if (!_lifetime.IsRetired)
-                    Notifications.Publish(L[copied ? "Workspace:IdCopied" : "ExecutionDetail:CopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
+                    Notifications.Publish(L[copied ? "Workspace:IdCopied" : "Workspace:IdCopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
-        catch (JSException) { if (!_lifetime.IsRetired) Notifications.Publish(L["ExecutionDetail:CopyFailed"], MoNoticeKind.Warning); }
+        catch (JSException) { if (!_lifetime.IsRetired) Notifications.Publish(L["Workspace:IdCopyFailed"], MoNoticeKind.Warning); }
     }
 
     /// <inheritdoc />

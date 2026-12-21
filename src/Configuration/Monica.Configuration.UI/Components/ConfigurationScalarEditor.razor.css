@@ -67,8 +67,8 @@
     margin: 0;
     width: 100%;
     min-width: 0;
-    min-height: 34px;
-    font: 400 13px/1.5 var(--mo-font-family-mono);
+    font-family: var(--mo-font-family-mono);
+    font-size: 13px;
 }
 .cfg-bool-segment {
     justify-self: start;

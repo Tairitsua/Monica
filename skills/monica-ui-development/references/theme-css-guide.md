@@ -35,6 +35,7 @@ The native source is `src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css
 | Purpose | Roles |
 | --- | --- |
 | Canvas, panel, quiet region | `--mo-color-background`, `--mo-color-surface`, `--mo-color-surface-muted` |
+| Modal, floating menu or notification, modal backdrop | `--mo-color-surface-raised`, `--mo-color-surface-floating`, `--mo-color-overlay` |
 | Body, supporting copy, disabled text | `--mo-color-text`, `--mo-color-text-muted`, `--mo-color-text-disabled` |
 | Boundaries | `--mo-color-divider`, `--mo-color-divider-light`, `--mo-color-border`, `--mo-color-input-border` |
 | Action fill and label | `--mo-color-accent-solid` and `--mo-color-on-accent-solid` |

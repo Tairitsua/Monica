@@ -201,3 +201,5 @@
 .cfg-qv-eye-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 1px 6px; border: 1px solid var(--mo-color-divider); border-radius: 5px; background: var(--mo-color-surface); color: var(--mo-color-text-muted); font-size: 11.5px; cursor: pointer; }
 .cfg-qv-eye-btn:hover { color: var(--mo-color-text); background: var(--mo-color-hover); }
 .cfg-qv-eye-btn[aria-pressed="true"], .cfg-qv-eye-btn[aria-expanded="true"] { border-color: var(--mo-color-accent); color: var(--mo-color-accent); }
+.cfg-qv-publisher { padding: .5rem; overflow-wrap: anywhere; }
+.mo-card + .mo-card { margin-block-start: .5rem; }

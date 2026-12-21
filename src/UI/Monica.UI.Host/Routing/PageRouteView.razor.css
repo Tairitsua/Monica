@@ -1,4 +1,7 @@
 .permission-setup {
+    margin: .5rem 0 0;
+    color: var(--mo-color-text, CanvasText);
+    font: .8125rem/1.55 var(--mo-font-family-mono, monospace);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }

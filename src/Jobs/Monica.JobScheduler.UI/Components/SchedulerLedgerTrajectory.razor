@@ -25,7 +25,7 @@
             @if (Query.JobKey is not null) { <code>@Query.JobKey</code> }
         </p>
     </div>
-    @if(_error is not null) { <div class="ledger-trajectory__error"><div class="mo-alert" role="status" data-tone="warning">@_error</div></div> }
+    @if(_error is not null) { <div class="ledger-trajectory__error"><div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@_error</div></div> }
     @if(_distribution is {} capture)
     {
         <header><div><h2>@L["Workspace:TrajectoryTitle"]</h2><p>@L[capture.UsesCompletionTime ? "Workspace:CompletedDistribution" : "Workspace:RecordedDistribution"]</p></div><span>@L["Workspace:IndependentPeaks"]</span></header>

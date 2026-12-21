@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const panel = Object.assign(new EventTarget(), { dataset: {}, querySelector: () => retry });
+const attempt = { dataset: { attempt: "Attempt {0}" } };
+const panel = Object.assign(new EventTarget(), {
+    dataset: {},
+    querySelector: selector => selector === "[data-attempt]" ? attempt : retry
+});
 const retry = new EventTarget();
+const dismiss = new EventTarget();
+const errorPanel = { style: {}, querySelector: () => dismiss };
 const reload = new EventTarget();
 let region;
 let input;
@@ -13,7 +19,7 @@ let reloadCount = 0;
 let delegated = 0;
 let resumed = 0;
 globalThis.document = {
-    getElementById: () => panel,
+    getElementById: id => id === "blazor-error-ui" ? errorPanel : panel,
     elementFromPoint: () => null,
     querySelector: () => region,
     querySelectorAll: selector => selector.includes("data-reload") ? [reload] : [region],
@@ -58,6 +64,26 @@ test.beforeEach(() => {
     if (region) region.isConnected = false;
     region = Object.assign(new EventTarget(), { dataset: { moDraft: "Discard?" }, isConnected: true });
     delegated = resumed = reloadCount = 0;
+});
+
+test("dismissing the static error leaves reconnection available", () => {
+    errorPanel.style.display = "block";
+    dismiss.dispatchEvent(new Event("click"));
+    assert.equal(errorPanel.style.display, "none");
+    assert.equal(delegated, 0);
+});
+
+test("the reconnect count follows the active attempt and clears on a fresh connection", () => {
+    const update = (state, currentAttempt) => panel.dispatchEvent(new CustomEvent("components-reconnect-state-changed", {
+        detail: { state, currentAttempt }
+    }));
+    update("retrying", 3);
+    assert.equal(attempt.hidden, false);
+    assert.equal(attempt.textContent, "Attempt 3");
+    update("hide");
+    update("show");
+    assert.equal(attempt.hidden, true);
+    update("hide");
 });
 
 test("a local edit during reconnect vetoes automatic replacement by a server snapshot", async () => {

@@ -43,7 +43,6 @@
     width: 100%;
     gap: 12px 16px;
     padding: 15px 20px;
-    border-bottom: 1px solid var(--mo-color-divider);
 }
 
 .configuration-complex-heading-id code,
@@ -165,7 +164,8 @@
 .configuration-complex-rail-head ::deep > .cfg-label { justify-self: start; }
 .configuration-complex-adder:empty { display: none; }
 .configuration-complex-adder input,
-.configuration-complex-mobile select { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--mo-color-input-border); border-radius: 5px; background: var(--mo-color-surface); color: var(--mo-color-text); font: 400 12px/1.5 var(--mo-font-family-mono); }
+.configuration-complex-mobile select { flex: 1; min-width: 0; font-family: var(--mo-font-family-mono); font-size: 12px; }
+.configuration-complex-adder input { padding: 5px 8px; }
 .configuration-complex-adder p { color: var(--mo-color-state-error-soft-text); font-size: 12px; }
 
 .configuration-complex-add {
@@ -340,7 +340,6 @@
     justify-content: space-between;
     width: 100%;
     padding: 11px 20px;
-    border-top: 1px solid var(--mo-color-divider);
 }
 
 .configuration-complex-actions > div:last-child { margin-inline-start: auto; }

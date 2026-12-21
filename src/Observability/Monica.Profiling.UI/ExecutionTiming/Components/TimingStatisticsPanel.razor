@@ -19,7 +19,7 @@
                                 Placeholder="@L["Design:LedgerSearchPlaceholder"]" /></div>
             <label class="timing-order">
                 <span>@L["Common:Order"]</span>
-                <select aria-label="@L["Common:Order"]" value="@(Sort ?? "mean")" @onchange="@((ChangeEventArgs args) => OrderChanged(args.Value?.ToString()))">
+                <select class="mo-input" aria-label="@L["Common:Order"]" value="@(Sort ?? "mean")" @onchange="@((ChangeEventArgs args) => OrderChanged(args.Value?.ToString()))">
                     <option value="mean">@L["Design:SortOptions:Mean"]</option>
                     <option value="latest">@L["Design:SortOptions:Latest"]</option>
                     <option value="total">@L["Design:SortOptions:Total"]</option>

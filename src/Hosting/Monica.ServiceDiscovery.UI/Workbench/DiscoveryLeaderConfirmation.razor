@@ -1,7 +1,7 @@
 <MoDialog FocusSelector="[data-mo-cancel]" Width="32rem">
     <ChildContent>
         <p>@Message</p>
-        <p class="mo-alert" data-tone="warning" role="alert">@Warning</p>
+        <p class="mo-alert" data-tone="warning" role="alert"><MoIcon Icon="@MoIcons.Warning" />@Warning</p>
     </ChildContent>
     <FooterContent>
         <button type="button" class="mo-button" data-mo-cancel autofocus @onclick="Session.Cancel">@CancelText</button>

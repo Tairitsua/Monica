@@ -11,7 +11,7 @@
     <TitleContent><MoDialogHeading Text="@L["ImportExport:Import:Title"]" /></TitleContent>
     <ChildContent>
         <p class="configuration-import-intro">@L["Workbench:ImportHelp"]</p>
-        <div class="mo-alert mb-3" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Validation:FragmentNotice"]</div></div>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Validation:FragmentNotice"]</div></div>
         <div class="mo-form configuration-import-dialog-content">
             <label class="mo-button configuration-import-upload" data-tone="primary" data-variant="outlined">
                 <MoIcon Icon="@MoIcons.FileUpload" />
@@ -48,7 +48,7 @@
 
                 @if (_report.AllDiagnostics.Count > 0)
                 {
-                    <div class="mo-card pa-3">
+                    <div class="mo-card">
                         <div class="cfg-import-diagnostics">
                             <p class="mo-text mo-text--label">@L["ImportExport:Diagnostics:Title"]</p>
                             @foreach (var diagnostic in _report.AllDiagnostics)

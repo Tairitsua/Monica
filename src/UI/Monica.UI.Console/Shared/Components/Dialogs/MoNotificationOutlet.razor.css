@@ -1,22 +1,37 @@
 .mo-notifications {
     position: fixed;
-    inset-block-end: 1rem;
-    inset-inline-end: 1rem;
-    display: grid;
-    width: min(24rem, 100vw - 2rem);
-    gap: .5rem;
+    inset-block-end: env(safe-area-inset-bottom, 0px);
+    inset-inline-end: 0;
     z-index: var(--mo-z-popover);
+    display: grid;
+    grid-template-columns: minmax(0, 20rem);
+    justify-content: end;
+    gap: .5rem;
+    width: min(22rem, 100vw);
     max-height: min(70dvh, 36rem);
+    padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
+    pointer-events: none;
 }
 .mo-notifications:empty { display: none; }
 
-/* Keep footer actions visible and clickable even when a full-size dialog reports an error. */
+/* The modal keeps its actions reachable even when several messages wrap. */
 dialog .mo-notifications {
     position: static;
     flex: none;
     width: auto;
-    max-height: min(26dvh, 14rem);
-    padding: .5rem;
+    max-height: min(30dvh, 15rem);
+    padding: .375rem var(--mo-side-sheet-gutter, 1.25rem) .75rem;
+    pointer-events: auto;
+}
+@media (max-width: 600px) {
+    /* Leave bottom actions within reach on a narrow document. Modal notices stay in flow. */
+    .mo-notifications {
+        inset: env(safe-area-inset-top, 0px) 0 auto;
+        width: 100%;
+        max-height: min(40dvh, 24rem);
+        justify-content: center;
+    }
+    dialog .mo-notifications { padding-inline: 1rem; }
 }

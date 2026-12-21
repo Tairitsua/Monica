@@ -46,7 +46,7 @@
                         <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
                         <code>@row.DefinitionKey</code>
                     </div>
-                    <div class="d-flex align-center gap-1">
+                    <div class="mo-vl-actions">
                         @if (pair.HasSensitiveFields)
                         {
                             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">

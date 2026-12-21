@@ -83,8 +83,7 @@
     min-width: 0;
     width: 100%;
     margin: 0;
-    padding-block: 8px;
-    padding-inline: 29px 2px;
+    padding-inline-start: 29px;
     font-size: 12px;
     border: 0;
     background: transparent;

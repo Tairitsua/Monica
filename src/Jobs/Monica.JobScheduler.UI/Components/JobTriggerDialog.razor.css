@@ -29,7 +29,7 @@
     margin: 0;
     overflow: hidden;
     border: 1px solid var(--mo-color-border);
-    border-radius: 8px;
+    border-radius: var(--mo-card-border-radius, var(--mo-radius-default));
     background-color: var(--mo-color-border);
 }
 
@@ -80,7 +80,7 @@
     min-width: 0;
     padding: 12px;
     border: 1px solid var(--mo-color-border);
-    border-radius: 8px;
+    border-radius: var(--mo-card-border-radius, var(--mo-radius-default));
     background-color: var(--mo-color-background);
 }
 
@@ -137,6 +137,4 @@
 }
 
 .trigger-dialog__delay { display: flex; align-items: center; gap: .5rem; }
-.trigger-dialog__title h3, .trigger-dialog__title p { margin: 0; }
-.trigger-dialog { padding: 1rem 1.25rem; box-sizing: border-box; }
-.trigger-dialog__actions { padding: .75rem 1.25rem; }
+.trigger-dialog__title p { margin: 0; color: var(--mo-color-text-muted); font-size: .875rem; }

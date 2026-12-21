@@ -57,7 +57,7 @@
         <div class="document-search-results" data-markdown-result-query="@SearchState.Query">
             @if (!string.IsNullOrWhiteSpace(SearchState.ErrorMessage))
             {
-                <div class="mo-alert" role="alert" data-tone="error">
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />
                     @L["MarkdownViewer:Dialogs:Search:SearchFailed"]
                 </div>
             }

@@ -5,25 +5,32 @@ import { findMissedLocation, focusDeniedHeading } from "./document-navigation.js
 
 const panel = document.getElementById("components-reconnect-modal");
 const retry = panel.querySelector("[data-retry]");
+const attempt = panel.querySelector("[data-attempt]");
+const errorPanel = document.getElementById("blazor-error-ui");
 let recovery;
 
 for (const button of document.querySelectorAll(".mo-host-recovery [data-reload]")) {
     button.addEventListener("click", reloadDocument);
 }
 
+// Blazor toggles the static error panel directly, including while an editor is modal.
+new MutationObserver(() => positionRecovery(errorPanel, errorPanel.style.display === "block"))
+    .observe(errorPanel, { attributeFilter: ["style"] });
+errorPanel.querySelector(".dismiss").addEventListener("click", () => errorPanel.style.display = "none");
+
 // This module runs after the parser-blocking startup script has had a chance to register.
 if (document.querySelector("script[data-mo-pending-start]")) {
-    const errorPanel = document.getElementById("blazor-error-ui");
     errorPanel.style.display = "block";
-    errorPanel.querySelector(".dismiss").addEventListener("click", () => errorPanel.style.display = "none");
 }
 
-function show(state) {
+function show(state, currentAttempt) {
+    attempt.hidden = !currentAttempt;
+    if (currentAttempt) attempt.textContent = attempt.dataset.attempt.replace("{0}", currentAttempt);
     panel.dataset.connection = state;
     positionRecovery(panel, state !== "hide");
 }
 
-panel.addEventListener("components-reconnect-state-changed", event => show(event.detail.state));
+panel.addEventListener("components-reconnect-state-changed", event => show(event.detail.state, event.detail.currentAttempt));
 
 function notifyEditors(state) {
     for (const editor of document.querySelectorAll("[data-mo-draft]")) {
@@ -61,6 +68,7 @@ function schedule(session, attempt) {
         show("failed");
         return;
     }
+    show("retrying", attempt + 1);
     session.timer = setTimeout(async () => {
         try {
             await restore(false);
@@ -79,7 +87,6 @@ const reconnectionHandler = {
         }
         recovery = { options };
         notifyEditors("offline");
-        show("retrying");
         schedule(recovery, 0);
     },
     onConnectionUp() {

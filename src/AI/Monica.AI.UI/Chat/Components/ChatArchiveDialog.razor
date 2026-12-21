@@ -6,7 +6,7 @@
 
 <MoDialog Class="aiw-compact-dialog" Width="36rem" Open="@Open" OpenChanged="@OpenChanged" Dismissible="@(!_working)">
     <TitleContent>
-        <div class="archive-title"><MoIcon Icon="@MoIcons.Archive" Size="16px" /><span>@L["Session:Archive:Title"]</span></div>
+        <div class="archive-title"><MoIcon Icon="@MoIcons.Archive" Size="16px" /><MoDialogHeading Text="@L["Session:Archive:Title"]" /></div>
     </TitleContent>
     <ChildContent>
         <div class="archive-manager" aria-busy="@_working.ToString().ToLowerInvariant()">

@@ -35,7 +35,7 @@
                 @foreach (var doc in FilteredDocuments)
                 {
                     <label class="document-item" @key="doc.RelativePath">
-                        <input type="checkbox" aria-label="@doc.Title" @bind:get="@SelectedDocuments.Contains(doc.RelativePath)"
+                        <input type="checkbox" class="mo-check" aria-label="@doc.Title" @bind:get="@SelectedDocuments.Contains(doc.RelativePath)"
                                @bind:set="value => ToggleDocument(doc.RelativePath, value)" />
                         <span class="document-info"><strong>@doc.Title</strong><small>@doc.RelativePath</small></span>
                         @if (ExistingDocumentIds.Contains(doc.RelativePath))
@@ -53,13 +53,11 @@
     </ChildContent>
     <FooterContent>
         @{ var selection = SelectedDocuments.ToArray(); }
-        <div class="dialog-actions">
-            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@(SelectedDocuments.Count == 0)" @onclick="@(() => Submit(selection))"><MoIcon Icon="@MoIcons.FilePlus" />
-                @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
-            </button>
-        </div>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                disabled="@(SelectedDocuments.Count == 0)" @onclick="@(() => Submit(selection))"><MoIcon Icon="@MoIcons.FilePlus" />
+            @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
+        </button>
     </FooterContent>
 </MoDialog>
 

@@ -15,7 +15,7 @@
                 }
                 @foreach (var row in _rows)
                 {
-                    <div class="mo-card pa-2" @key="row.HistoryId">
+                    <div class="mo-card" data-size="small" @key="row.HistoryId">
                         <div class="cfg-history-action">
                             @if (AllowRollback)
                             {

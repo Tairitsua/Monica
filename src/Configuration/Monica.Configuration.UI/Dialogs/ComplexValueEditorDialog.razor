@@ -107,7 +107,7 @@
                     </div>
                 </nav>
                 <div class="configuration-complex-mobile">
-                    <select aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@SelectedEntryDomKey"
+                    <select class="mo-input" aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@SelectedEntryDomKey"
                             disabled="@(entries.Count == 0)" @onchange="e => ActivateAnchorByDomKey(e.Value?.ToString() ?? string.Empty)">
                         @foreach (var entry in entries) { <option value="@entry.DomKey">@entry.Title</option> }
                     </select>
