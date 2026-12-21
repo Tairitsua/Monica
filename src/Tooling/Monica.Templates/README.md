@@ -1,66 +1,36 @@
-# Monica Templates
+# Monica order API template
 
-Official `dotnet new` templates for the shortest path from an empty directory to a running Monica application.
-
-Both templates restore packages on creation. For a local feed or another Monica build, pass `--framework-version <VERSION>` to `dotnet new` to select that version before restore.
-
-## Create an order API
+Use the .NET 10 SDK to create a small HTTP API in an empty directory.
 
 ```bash
 dotnet new install Monica.Templates@1.0.0-rc.16
 dotnet new monica-orders --name Acme.Orders
 cd Acme.Orders
-dotnet run --project Acme.Orders.Api
+dotnet run --project Acme.Orders.Api -- --urls http://127.0.0.1:5276
 ```
 
-Follow the generated README to create and read an order. This .NET 10 example keeps the in-memory store in the domain, the HTTP actions and DTOs in one role, and composition in the host. Restarting clears orders.
+In a second terminal, follow the generated `README.md` to create an order with `POST /orders`. Use `data.id` from the 201 response in `GET /orders/{id}`. The demo endpoints are unauthenticated. Restarting the host clears all orders.
 
-## Start with an observable host
+- `Ordering.Domain` owns orders and the in-memory store.
+- `Ordering.Role` defines HTTP actions, validation and DTOs.
+- `Acme.Orders.Api` registers the store and exposes the endpoints.
 
-```bash
-dotnet new monica-api --name Acme.Service
-cd Acme.Service
-dotnet run
-```
-
-Open the URL printed by ASP.NET Core and visit the built-in endpoints.
-
-- `/` for the starter discovery document
-- `/health` for readiness and `/alive` for process liveness
-
-The host collects OpenTelemetry metrics without exposing a scrape endpoint. Use `monica.AddOpenTelemetry().UseConsoleExporter()` in the existing registration to inspect them locally.
-
-## Maintain the embedded version
-
-The source template version should match `Directory.Build.props` during normal development:
-
-```bash
-python3 eng/sync-template-version.py --check
-```
-
-Synchronize it explicitly when preparing a versioned package:
-
-```bash
-python3 eng/sync-template-version.py --version 1.0.0
-```
-
-The release workflow runs the synchronization command with the resolved tag or dispatch version before building and packing.
+The template restores matching Stable-tier packages on creation. To use a different build on a configured feed, pass `--framework-version <VERSION>` to `dotnet new monica-orders`. Use `--no-restore` to defer restore.
 
 ## Test a local package
+
+From the Monica repository root, pack the template and install the resulting file.
 
 ```bash
 dotnet pack src/Tooling/Monica.Templates/Monica.Templates.csproj --configuration Release
 dotnet new install src/Tooling/Monica.Templates/bin/Release/Monica.Templates.*.nupkg
 ```
 
-## Package maturity
+## Maintain the embedded version
 
-The orders template uses Stable-tier `Monica.ApplicationModel`, `Monica.Application`, `Monica.WebApi` and the private build dependency `Monica.Generators`.
+After updating the repository's `Directory.Build.props`, synchronize the template and its installation command. The release workflow checks the committed versions against the release tag.
 
-The observable host also uses Stable-tier packages.
-
-- `Monica.Core` for host-bound composition and module lifecycle
-- `Monica.HealthCheck` for native readiness, liveness, and sanitized host health snapshots
-- `Monica.OpenTelemetry` for production-compatible metrics
-
-Provider integrations are opt-in after the application has a concrete infrastructure choice. Labs packages are excluded from the default template so experimental capabilities never become accidental production dependencies.
+```bash
+python3 eng/sync-template-version.py --version 1.0.0
+python3 eng/sync-template-version.py --check
+```

@@ -28,14 +28,14 @@ Monica 是面向编码 Agent 的开源 .NET 应用框架。你提出需求，Age
 
 ### 创建一个小型 HTTP API
 
-使用 .NET 10，在本仓库根目录安装[模板](src/Tooling/Monica.Templates)并创建订单 API。
+使用 .NET 10，在本仓库根目录安装[订单 API 模板](src/Tooling/Monica.Templates)。
 
 ```bash
 dotnet new install ./src/Tooling/Monica.Templates/templates/monica-orders
 cd ..
 dotnet new monica-orders --name Acme.Orders
 cd Acme.Orders
-dotnet run --project Acme.Orders.Api
+dotnet run --project Acme.Orders.Api -- --urls http://127.0.0.1:5276
 ```
 
 按生成的 README 试用 `POST /orders` 和 `GET /orders/{id}`。三个项目分别负责领域状态、HTTP 操作和宿主装配。订单保存在内存中。DTO 先放在角色项目内，有其他调用方需要时再提取共享契约。
