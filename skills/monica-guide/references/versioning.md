@@ -10,6 +10,12 @@
 
 A project skill upgrade does not change a NuGet dependency, a source checkout or another project's pin. Use the actual resolved dependency version for API questions.
 
+## Direct source references
+
+For `ProjectReference`, run `monica guide doctor --workspace . --json`. Follow the actual reference over any lookup binding. `workspace.source.contract` identifies a pinned example using a replaced API. Verify the cited files and commit. Preserve separate `workspace.skills.outdated` edits.
+
+Commit distance alone cannot prove incompatibility. For `workspace.source.unverified`, check identity, history and local changes. Until a matching release exists, follow the referenced source.
+
 ## Team upgrades
 
 1. Verify the intended signed release exists on the team's channel. Refresh the channel in Guide or use `monica products --refresh` to see current offers. Refreshing leaves project pins unchanged. Compare the selected release with the pin and check the publisher’s breaking-change notes when available. A historical version may still be available by exact pin.
