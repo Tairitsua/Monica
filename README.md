@@ -28,14 +28,14 @@ Open `/job-scheduler/executions`. Refresh and match two **Minimal heartbeat** en
 
 ### Build a small HTTP API
 
-With .NET 10, install the [templates](src/Tooling/Monica.Templates) from this checkout and create an order API.
+With .NET 10, install the [order API template](src/Tooling/Monica.Templates) from this checkout.
 
 ```bash
 dotnet new install ./src/Tooling/Monica.Templates/templates/monica-orders
 cd ..
 dotnet new monica-orders --name Acme.Orders
 cd Acme.Orders
-dotnet run --project Acme.Orders.Api
+dotnet run --project Acme.Orders.Api -- --urls http://127.0.0.1:5276
 ```
 
 Use the generated README to try `POST /orders` and `GET /orders/{id}`. Three projects separate domain state, HTTP actions and hosting. Orders live in memory. The role owns its DTOs until another caller needs a shared contract.

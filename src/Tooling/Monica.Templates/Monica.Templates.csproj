@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <PackageType>Template</PackageType>
-    <PackageDescription>Official dotnet new templates for starting observable Monica applications.</PackageDescription>
-    <PackageTags>monica;dotnet-new;template;aspnetcore;opentelemetry</PackageTags>
+    <PackageDescription>Create a Monica order API with a domain, an HTTP role and an ASP.NET Core host.</PackageDescription>
+    <PackageTags>monica;dotnet-new;template;aspnetcore;webapi</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>

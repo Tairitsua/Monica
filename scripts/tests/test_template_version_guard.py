@@ -32,19 +32,17 @@ class TemplateVersionGuardTests(unittest.TestCase):
         paths = {
             "root": root,
             "props": root / "Directory.Build.props",
-            "project": root / "api" / "MonicaStarter.csproj",
             "orders": root / "orders" / "Directory.Build.props",
             "readme": root / "README.md",
-            "configuration": root / "api" / ".template.config" / "template.json",
+            "configuration": root / "orders" / ".template.config" / "template.json",
         }
-        for name in ("project", "orders"):
-            (paths[name].parent / ".template.config").mkdir(parents=True)
+        paths["configuration"].parent.mkdir(parents=True)
         paths["props"].write_text(
             f"<Project><PropertyGroup><Version>{repository_version}</Version>"
             "</PropertyGroup></Project>\n",
             encoding="utf-8",
         )
-        paths["project"].write_text(
+        paths["orders"].write_text(
             "<Project><PropertyGroup><MonicaVersion>1.2.3</MonicaVersion>"
             "</PropertyGroup></Project>\n",
             encoding="utf-8",
@@ -66,8 +64,6 @@ class TemplateVersionGuardTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        paths["orders"].write_bytes(paths["project"].read_bytes())
-        (paths["orders"].parent / ".template.config" / "template.json").write_bytes(paths["configuration"].read_bytes())
         return paths
 
     def patched_paths(self, paths: dict[str, Path]):
@@ -75,22 +71,27 @@ class TemplateVersionGuardTests(unittest.TestCase):
             sync_template_version,
             ROOT=paths["root"],
             DIRECTORY_BUILD_PROPS=paths["props"],
-            TEMPLATE_PROJECTS=(paths["project"], paths["orders"]),
+            TEMPLATE_PROPS=paths["orders"],
+            TEMPLATE_CONFIG=paths["configuration"],
             TEMPLATE_README=paths["readme"],
         )
 
-    def test_order_template_drift_is_detected_and_release_updates_both_templates(self) -> None:
+    def test_drift_is_detected_and_sync_updates_the_order_template_and_readme(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             paths = self.write_fixture(Path(folder), repository_version="1.2.3")
-            paths["orders"].write_text("<Project><MonicaVersion>1.1.0</MonicaVersion></Project>", encoding="utf-8")
             with self.patched_paths(paths), redirect_stdout(StringIO()):
-                with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                    sync_template_version.check_versions("1.2.3", "test")
+                for key in ("orders", "configuration", "readme"):
+                    path = paths[key]
+                    original = path.read_text(encoding="utf-8")
+                    path.write_text(original.replace("1.2.3", "1.1.0"), encoding="utf-8")
+                    with self.subTest(key=key), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                        sync_template_version.check_versions("1.2.3", "test")
+                    path.write_text(original, encoding="utf-8")
                 paths["props"].write_text("<Project><Version>2.0.0</Version></Project>", encoding="utf-8")
                 sync_template_version.synchronize_version("2.0.0")
                 sync_template_version.check_versions("2.0.0", "test")
 
-    def test_explicit_release_version_matches_source_and_templates(self) -> None:
+    def test_explicit_release_version_matches_source_and_template(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             paths = self.write_fixture(
                 Path(temporary_directory),
