@@ -56,6 +56,7 @@ internal sealed partial class TcpServerExtends
             var name = $"{metadata.ServerAddress.Key}|{remote.Address}:{remote.Port}";
             var connection = new TcpClientExtends(_runtime)
             {
+                WriteTimeout = metadata.WriteTimeout,
                 Client = client,
                 Connected = true,
                 Framing = metadata.Direction == ConnectionDirection.Output ? null : metadata.Framing,

@@ -48,6 +48,32 @@ public class ChannelDataContext
     /// Gets the CLR type of the current payload.
     /// </summary>
     public Type? DataType => Data?.GetType();
+
+    internal ChannelWriteState WriteState { get; private set; }
+    private TimeProvider? _writeClock;
+    private long _writeStart;
+    internal long WriteStart => Volatile.Read(ref _writeStart);
+
+    internal void PrepareWrite(TimeProvider clock)
+    {
+        _writeClock = clock;
+        _writeStart = long.MinValue;
+        WriteState = ChannelWriteState.NotStarted;
+    }
+
+    /// <summary>Checks cancellation and marks the first possible transport side effect.</summary>
+    /// <remarks>Call before each target. A later target cannot erase evidence from an earlier send.</remarks>
+    public void BeginWrite()
+    {
+        CancellationToken.ThrowIfCancellationRequested();
+        if (WriteState != ChannelWriteState.NotStarted) return;
+        WriteState = ChannelWriteState.Indeterminate;
+        if (_writeClock is not null) Volatile.Write(ref _writeStart, _writeClock.GetTimestamp());
+    }
+
+    /// <summary>Records the provider's completion before any later cancellation check or cleanup.</summary>
+    public void CompleteWrite() => WriteState = ChannelWriteState.Completed;
+
     // TODO: Handle error payloads.
 
     /// <summary>

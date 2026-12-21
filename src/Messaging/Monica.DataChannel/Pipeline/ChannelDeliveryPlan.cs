@@ -20,7 +20,7 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
         {
             try
             {
-                await destination.ReceiveDataAsync(data);
+                await pipeline.DispatchAsync(destination, data);
                 token.ThrowIfCancellationRequested();
             }
             catch (Exception error)
@@ -61,7 +61,7 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
             if (!HasReceiver && data.FilterReason is null)
             {
                 data.Data = value;
-                await destination.ReceiveDataAsync(data);
+                await pipeline.DispatchAsync(destination, data);
             }
         }
         catch (Exception error)

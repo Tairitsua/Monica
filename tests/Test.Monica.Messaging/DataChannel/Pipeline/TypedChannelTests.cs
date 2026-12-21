@@ -94,6 +94,9 @@ public sealed class TypedChannelTests
         var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
         var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(ct)));
         Assert.NotNull(status.Generation);
+        Assert.Null(status.InnerEndpoint.OutputStatus);
+        Assert.Equal(1, status.OuterEndpoint.OutputStatus!.CompletedCount);
+        Assert.Equal(ChannelWriteState.Completed, status.OuterEndpoint.OutputStatus.LastState);
         Assert.Equal($"{nameof(TypedChannelTests)}.{nameof(Receiver)}", status.LocalContract?.ReceiverType);
         Assert.True(status.LocalContract?.IsApplication);
         Assert.False(status.PeerContract?.IsApplication);
@@ -207,11 +210,11 @@ public sealed class TypedChannelTests
         using var host = builder.Build();
         await host.StartAsync(token);
         var writer = host.Services.GetRequiredService<IDataChannelManager>().GetWriter<string>("failure");
-        for (var attempt = 0; attempt < 2; attempt++)
-        {
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => writer.WriteAsync("value", token).AsTask());
-            Assert.Equal("Activation failure", error.Message);
-        }
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => writer.WriteAsync("value", token).AsTask());
+        Assert.Equal("Activation failure", error.Message);
+        var outcome = await writer.WriteWithOutcomeAsync("value", token);
+        Assert.Equal(ChannelWriteState.NotStarted, outcome.State);
+        Assert.Equal(error.Message, Assert.IsType<InvalidOperationException>(outcome.Error).Message);
         Assert.Equal(2, log.Attempts.Count);
         Assert.NotSame(log.Attempts[0], log.Attempts[1]);
         Assert.All(log.Attempts, item =>

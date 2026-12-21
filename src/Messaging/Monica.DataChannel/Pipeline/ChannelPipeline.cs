@@ -41,6 +41,35 @@ public class ChannelPipeline : IObservableInstance
     public bool UsesTypedMessages => TypedPlan is not null;
     internal void SetTypedPlan(TypedChannelPlan plan, IServiceProvider services) => (TypedPlan, _services) = (plan, services);
 
+    private Func<ChannelOutputTracker>? _createInnerOutput;
+    private Func<ChannelOutputTracker>? _createOuterOutput;
+    private ChannelOutputTracker? _innerOutput;
+    private ChannelOutputTracker? _outerOutput;
+
+    internal void ConfigureOutputs(Metrics.MessageMetrics? metrics, bool inner, bool outer)
+    {
+        ChannelOutputTracker Create() => new(metrics, TimeProvider.System);
+        if (inner) _createInnerOutput = Create;
+        if (outer) _createOuterOutput = Create;
+    }
+
+    internal ChannelOutputStatus? CaptureOutput(PipelineComponentRegistration registration)
+    {
+        var tracker = registration.Stage switch
+        {
+            PipelineComponentStage.InnerEndpoint => _innerOutput,
+            PipelineComponentStage.OuterEndpoint => _outerOutput,
+            _ => null
+        };
+        return tracker?.Capture((registration.Component as IChannelOutput)?.IsOutputAvailable);
+    }
+
+    internal Task DispatchAsync(IPipelineEndpoint destination, ChannelDataContext data)
+    {
+        var output = destination == OuterEndpoint ? _outerOutput : _innerOutput;
+        return output is null ? destination.ReceiveDataAsync(data) : output.DispatchAsync(destination, data);
+    }
+
     internal void BindRole(string roleId, IRoleHealthStateProvider health, CancellationToken hostStopping) =>
         (_roleId, _roleHealth, _hostStopping, _admission) = (roleId, health, hostStopping, new RoleWorkAdmission());
 
@@ -451,11 +480,11 @@ public class ChannelPipeline : IObservableInstance
         {
             if (data.Source == ChannelSide.Outer)
             {
-                await InnerEndpoint.ReceiveDataAsync(data);
+                await DispatchAsync(InnerEndpoint, data);
             }
             else if(data.Source == ChannelSide.Inner)
             {
-                await OuterEndpoint.ReceiveDataAsync(data);
+                await DispatchAsync(OuterEndpoint, data);
             }
             cancellationToken.ThrowIfCancellationRequested();
         }
@@ -501,6 +530,8 @@ public class ChannelPipeline : IObservableInstance
                 if (_generation is not null) await ReleaseTypedEndpointsAsync();
                 _generation = new ChannelGeneration();
             }
+            _innerOutput = _createInnerOutput?.Invoke();
+            _outerOutput = _createOuterOutput?.Invoke();
             var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
             InnerEndpoint.Pipe = this;
             OuterEndpoint.Pipe = this;

@@ -10,8 +10,13 @@ namespace Monica.DataChannel.Providers.TCP;
 /// <param name="logger">The host logger for connection events.</param>
 /// <param name="runtime">The current host's TCP connection runtime.</param>
 public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpoint> logger, TcpConnectionRuntime runtime)
-    : CommunicationEndpointBase<TcpServerOptions>(metadata)
+    : CommunicationEndpointBase<TcpServerOptions>(metadata), IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable => runtime.GetServerClients(Metadata.ServerAddress.Key).Any(client => client.Connected);
+
+    internal TcpBroadcastFailure? LastBroadcastFailure => Volatile.Read(ref _lastBroadcastFailure);
+    private TcpBroadcastFailure? _lastBroadcastFailure;
+
     private TcpServerExtends? _server;
 
     /// <summary>Gets the bound listener address after initialization, including an allocated ephemeral port.</summary>
@@ -32,8 +37,20 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
             .Where(client => client.Connected && (key is null || client.ConnectionName == key)).ToArray();
         if (clients.Length == 0)
             throw new IOException("The TCP listener has no matching connected client.");
-        foreach (var client in clients)
-            await client.SendMsg(bytes, logger, data.CancellationToken);
+        for (var index = 0; index < clients.Length; index++)
+        {
+            try
+            {
+                await clients[index].SendMsg(bytes, logger, data.CancellationToken, data, index == clients.Length - 1);
+            }
+            catch when (clients.Length > 1)
+            {
+                Volatile.Write(ref _lastBroadcastFailure, new TcpBroadcastFailure(DateTimeOffset.UtcNow,
+                    clients.Take(index).Select(client => client.ConnectionEpoch).ToArray(),
+                    clients[index].ConnectionEpoch, clients.Length - index - 1));
+                throw;
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -41,6 +58,7 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
     {
         await DisposeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        Volatile.Write(ref _lastBroadcastFailure, null);
         _server = new TcpServerExtends(runtime);
         _server.ReceivedMsgEvent = async (eventArgs, token) =>
         {

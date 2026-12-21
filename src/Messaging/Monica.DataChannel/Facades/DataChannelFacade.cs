@@ -245,7 +245,10 @@ public sealed class DataChannelFacade(
         var plan = channel.Pipe.TypedPlan;
         var components = channel.Pipe.GetComponentRegistrations().Select(registration => new PipelineComponentInfo(registration,
             registration.Stage == PipelineComponentStage.InnerEndpoint && plan?.Local is Providers.Default.DefaultEndpointOptions
-                ? plan.LocalDeclaration : null)).ToList();
+                ? plan.LocalDeclaration : null)
+        {
+            OutputStatus = channel.Pipe.CaptureOutput(registration)
+        }).ToList();
         var generation = channel.Pipe.CurrentGeneration;
         components.AddRange(channel.Pipe.TypedStages(generation).Select(stage => stage.Info));
         var initialization = channel.Pipe.CaptureInitializationState();

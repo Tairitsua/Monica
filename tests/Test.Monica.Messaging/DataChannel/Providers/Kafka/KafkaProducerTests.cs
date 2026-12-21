@@ -118,9 +118,28 @@ public sealed class KafkaProducerTests
         });
         await using var application = await StartAsync(scenario, deadline.Token);
 
-        await Assert.ThrowsAsync<IOException>(() => Channel(application).SendDataFromInnerAsync("payload", deadline.Token));
-
+        var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
+        await Assert.ThrowsAsync<IOException>(() => Channel(application).Pipe.SendDataAsync(data));
+        Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Indeterminate, data.WriteState);
         Assert.True(Channel(application).Pipe.HasExceptions);
+        Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
+    }
+
+    [Fact]
+    public async Task Output_WhenCancellationRacesBrokerConfirmation_RetainsPersistenceEvidence()
+    {
+        using var deadline = Deadline();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+        var scenario = OutputScenario();
+        scenario.Clients.Produce = (record, _) =>
+        {
+            cancel.Cancel();
+            return Task.FromResult(new DeliveryResult<byte[], byte[]> { Message = record.Message, Status = PersistenceStatus.Persisted });
+        };
+        await using var application = await StartAsync(scenario, deadline.Token);
+        var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = cancel.Token };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Channel(application).Pipe.SendDataAsync(data));
+        Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Completed, data.WriteState);
         Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
     }
 

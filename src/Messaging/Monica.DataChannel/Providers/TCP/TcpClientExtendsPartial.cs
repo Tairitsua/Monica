@@ -26,12 +26,18 @@ internal sealed partial class TcpClientExtends
             try
             {
                 var address = metadata.ClientAddress.Value.Address!;
-                var client = new TcpClient();
-                Client = client;
+                using var client = new TcpClient();
                 await client.ConnectAsync(address.Item1, address.Item2, cancellationToken);
-                ConnectionEpoch = Guid.NewGuid();
-                Connected = true;
-                IsMainThread = metadata.ClientAddress.Value.IsMainConnected;
+                // Finish retiring any previous write before publishing the replacement socket.
+                await _writeLock.WaitAsync(cancellationToken);
+                try
+                {
+                    Client = client;
+                    ConnectionEpoch = Guid.NewGuid();
+                    IsMainThread = metadata.ClientAddress.Value.IsMainConnected;
+                    Connected = true;
+                }
+                finally { _writeLock.Release(); }
                 _runtime.SetClient(ConnectionName!, this);
                 logger.LogInformation("TCP client {ConnectionName} connected to {Host}:{Port}.", ConnectionName, address.Item1, address.Item2);
                 await _runtime.ReceiveClientAsync(this, logger, cancellationToken);

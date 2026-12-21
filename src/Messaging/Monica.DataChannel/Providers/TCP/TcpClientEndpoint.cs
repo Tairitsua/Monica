@@ -14,19 +14,23 @@ namespace Monica.DataChannel.Providers.TCP;
 public class TcpClientEndpoint(
     TcpClientOptions metadata,
     ILogger<TcpClientEndpoint> logger,
-    TcpConnectionRuntime runtime) : CommunicationEndpointBase<TcpClientOptions>(metadata)
+    TcpConnectionRuntime runtime) : CommunicationEndpointBase<TcpClientOptions>(metadata), IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable => IsConnected;
+
     private TcpClientExtends? _client;
 
     /// <summary>Gets whether this endpoint currently has a connected peer. A later write can still fail.</summary>
     public bool IsConnected => _client?.Connected == true;
+
+    internal Guid? CurrentEpoch => _client is { Connected: true } client ? client.ConnectionEpoch : null;
 
     /// <inheritdoc />
     public override Task ReceiveDataAsync(ChannelDataContext data)
     {
         if (Metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
-        return GetClient().SendMsg(data.Data is TcpWrite write ? write.Payload : TransportPayload.GetBytes(data.Data), logger, data.CancellationToken);
+        return GetClient().SendMsg(data.Data is TcpWrite write ? write.Payload : TransportPayload.GetBytes(data.Data), logger, data.CancellationToken, data);
     }
 
     /// <inheritdoc />
@@ -34,7 +38,7 @@ public class TcpClientEndpoint(
     {
         await DisposeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        _client = new TcpClientExtends(runtime);
+        _client = new TcpClientExtends(runtime) { WriteTimeout = Metadata.WriteTimeout };
         _client.MsgReceivedEvent = async (eventArgs, token) =>
         {
             if (Metadata.Direction == ConnectionDirection.Output) return;

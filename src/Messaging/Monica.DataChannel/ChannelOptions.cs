@@ -69,6 +69,6 @@ public sealed class WriterEndpoint<TWrite>() : ApplicationEndpointOptions(null, 
 /// <summary>A type-checked writer bound to one channel instance. Completion includes the target send.</summary>
 public interface IChannelWriter<in T>
 {
-    /// <summary>Sends a message through the declared ToPeer steps.</summary>
+    /// <summary>Sends once through the declared ToPeer steps. Cancellation or failure does not prove that no bytes were sent.</summary>
     ValueTask WriteAsync(T message, CancellationToken cancellationToken = default);
 }

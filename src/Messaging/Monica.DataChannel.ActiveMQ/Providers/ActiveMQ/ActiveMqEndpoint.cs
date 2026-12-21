@@ -7,8 +7,10 @@ namespace Monica.DataChannel.Providers.ActiveMQ;
 
 /// <summary>Owns an OpenWire connection and awaits each text delivery before automatic acknowledgement.</summary>
 public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint> logger)
-    : CommunicationEndpointBase<ActiveMqOptions>(metadata), IChannelIngress
+    : CommunicationEndpointBase<ActiveMqOptions>(metadata), IChannelIngress, IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable => _producer is not null && _outputSession is not null;
+
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly SemaphoreSlim _sending = new(1, 1);
     private IConnection? _connection;
@@ -25,7 +27,9 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
                 throw new InvalidOperationException("The ActiveMQ endpoint is not open for output.");
             var message = await _outputSession.CreateTextMessageAsync(data.Data?.ToString());
             message.Properties.SetString("Type", data.DataType?.Name);
+            data.BeginWrite();
             await _producer.SendAsync(message);
+            data.CompleteWrite();
         }
         finally { _sending.Release(); }
     }

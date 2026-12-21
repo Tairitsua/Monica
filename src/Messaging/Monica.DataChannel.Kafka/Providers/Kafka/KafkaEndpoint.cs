@@ -21,8 +21,10 @@ public class KafkaEndpoint(
     ILogger<KafkaEndpoint> logger,
     IKafkaDataChannelClientFactory? clients = null,
     IDataChannelPartitionKeyResolver? partitionKeyResolver = null,
-    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress
+    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress, IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable { get { lock (_sendGate) return _acceptingSends && _producer is not null; } }
+
     private readonly IKafkaDataChannelClientFactory _clients = clients ?? new KafkaDataChannelClientFactory();
     private static readonly UTF8Encoding UTF8 = new(false, true);
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
@@ -62,7 +64,7 @@ public class KafkaEndpoint(
             };
             foreach (var header in publication.Headers ?? [])
                 wire.Headers.Add(header.Key, header.Value?.ToArray());
-            await PublishAsync(producer, wire, token);
+            await PublishAsync(producer, wire, data);
             return;
         }
         var entries = (IDictionary<string, object?>)data.Metadata;
@@ -92,13 +94,15 @@ public class KafkaEndpoint(
             Value = Encode(data.Data, allowNull: true)!,
             Headers = headers
         };
-        await PublishAsync(producer, message, token);
+        await PublishAsync(producer, message, data);
     }
 
-    private async Task PublishAsync(IProducer<byte[], byte[]> producer, Message<byte[], byte[]> message, CancellationToken token)
+    private async Task PublishAsync(IProducer<byte[], byte[]> producer, Message<byte[], byte[]> message, ChannelDataContext data)
     {
-        var delivery = await producer.ProduceAsync(Metadata.Topic!, message, token);
-        token.ThrowIfCancellationRequested();
+        data.BeginWrite();
+        var delivery = await producer.ProduceAsync(Metadata.Topic!, message, data.CancellationToken);
+        if (delivery.Status == PersistenceStatus.Persisted) data.CompleteWrite();
+        data.CancellationToken.ThrowIfCancellationRequested();
         if (delivery.Status != PersistenceStatus.Persisted)
             throw new IOException("Kafka did not confirm persistence of the output record.");
     }
