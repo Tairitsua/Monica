@@ -94,6 +94,7 @@ public sealed class TransactionLedger
     public bool ParentRestored { get; set; }
     public bool OriginalRejected { get; set; }
     public Exception? FailureAfterFlush { get; set; }
+    public Func<Task>? AfterChildCommit { get; set; }
     public bool FailEvent { get; set; }
     public CancellationTokenSource? ChildCancellation { get; set; }
 }
@@ -129,7 +130,8 @@ public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, Trans
 }
 
 public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
-    TransactionLedger ledger, IOrderingQueryApi queries, ICallerPrincipalResolver principal) : CommandHandler<IOrderingCommandApi>
+    TransactionLedger ledger, IOrderingQueryApi queries, ICallerPrincipalResolver principal,
+    IUnitOfWorkManager manager) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionSecondaryContext)])]
     [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Child")]
@@ -142,6 +144,7 @@ public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext d
         ledger.GrandchildScope = (await queries.TransactionScopeAsync(new(), cancellationToken)).Data;
         db.Entries.Add(new OperationEntry { Name = "child" });
         await db.SaveChangesAsync(cancellationToken);
+        if (ledger.AfterChildCommit is { } callback) manager.Current!.OnCommitted(callback);
         if (request.Fail) return Result.Failure<TransactionReceipt>("Child failed after flushing.");
         return Result.Success(new TransactionReceipt(scope.Id, Guid.Empty, ledger.GrandchildScope, ledger.ChildUser));
     }

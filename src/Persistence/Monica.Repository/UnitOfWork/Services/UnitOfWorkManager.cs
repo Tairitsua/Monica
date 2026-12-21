@@ -81,10 +81,33 @@ public sealed class UnitOfWorkManager(
         if (_afterCommit is { } actions)
         {
             _afterCommit = null;
-            using var suspended = execution.Suspend();
-            foreach (var action in actions) await action();
+            await RunPostCommitActionsAsync(actions, execution);
         }
         return result;
+    }
+
+    private async Task RunPostCommitActionsAsync(List<Func<Task>> actions, ExecutionScopeContext execution)
+    {
+        var index = 0;
+        try
+        {
+            using var suspended = execution.Suspend();
+            for (; index < actions.Count; index++) await actions[index]();
+        }
+        catch (Exception exception)
+        {
+            // Suspension has ended. Identify the committed owner even for callbacks registered by a child.
+            var failure = new TransactionPostCommitException(Id, index + 1, actions.Count, exception)
+            {
+                OperationKey = execution.Operation?.OperationKey,
+                InvocationId = execution.InvocationId
+            };
+            services.GetService<ILogger<UnitOfWorkManager>>()?.LogError(failure,
+                "Transaction {TransactionId} committed. Callback {CallbackNumber} of {CallbackCount} failed " +
+                "for {OperationKey} (invocation {InvocationId}, trace {TraceId}).",
+                Id, failure.CallbackNumber, actions.Count, failure.OperationKey, failure.InvocationId, failure.TraceId);
+            throw failure;
+        }
     }
 
     /// <inheritdoc />

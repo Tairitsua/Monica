@@ -1,3 +1,4 @@
+using Monica.Core.Execution;
 using Monica.Repository.UnitOfWork.Models;
 
 namespace Monica.Repository.UnitOfWork.Abstractions;
@@ -12,22 +13,25 @@ public interface IUnitOfWorkManager
     /// <summary>Gets the active session, including its flush and finalization phases, or null before activation and at completion.</summary>
     IUnitOfWork? Current { get; }
 
-    /// <summary>Runs work and commits after normal completion; an explicit abort or escaping exception rolls back.</summary>
+    /// <summary>Runs work and commits after normal completion. An explicit abort or exception escaping the work rolls back.</summary>
     /// <remarks>
     /// Only the outermost call owns completion. Exceptions caught by its delegate, including nested exceptions,
     /// do not automatically request rollback. Nested options may enlist compatible contexts but cannot replace
     /// active isolation, command timeout, or the root's writability. Nested writable work (including null options)
     /// cannot join a read-only root. Rollback uses an uncanceled cleanup token.
-    /// An exception from <see cref="IUnitOfWork.OnCommitted"/> propagates after a successful commit.
-    /// Do not replay the original write on callback failure.
     /// </remarks>
+    /// <exception cref="TransactionPostCommitException">
+    /// An <see cref="IUnitOfWork.OnCommitted"/> callback failed or was canceled. Do not replay the committed write.
+    /// </exception>
     Task RunAsync(Func<Task> work, UnitOfWorkScopeOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs work and commits on normal completion regardless of the returned business result or status.
-    /// An exception escaping the outermost operation or an explicit <see cref="IUnitOfWork.Abort"/> rolls back.
-    /// Completion or failure makes this scope terminal. Retry failed writes in a fresh scope.
-    /// Callback failures from <see cref="IUnitOfWork.OnCommitted"/> occur after the commit and cannot roll it back.
+    /// An exception escaping the work or an explicit <see cref="IUnitOfWork.Abort"/> rolls back.
+    /// Completion or failure makes this scope terminal. Use a fresh scope for subsequent work.
     /// </summary>
+    /// <exception cref="TransactionPostCommitException">
+    /// An <see cref="IUnitOfWork.OnCommitted"/> callback failed or was canceled. Do not replay the committed write.
+    /// </exception>
     Task<T> RunAsync<T>(Func<Task<T>> work, UnitOfWorkScopeOptions? options = null, CancellationToken cancellationToken = default);
 }

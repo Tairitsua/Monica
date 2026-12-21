@@ -91,7 +91,11 @@ Stage writes in the command's scope. Direct saves require a participant. If an o
 
 For short, non-durable work inside a writable transaction, register `manager.Current!.OnCommitted(() => cache.RefreshAsync(orderId))`. The outer owner awaits all participants' actions in order after commit and disposal. Rollback or commit failure discards them.
 
-Capture immutable inputs. Use a fresh operation for database access. A thrown exception stops later actions and reaches the caller after commit. Do not repeat the write. Use [transactional delivery](transactional-events.md) for reliable notifications or retries.
+Capture immutable inputs. Use a fresh operation for database access. Use [transactional delivery](transactional-events.md) when work must survive a crash or needs reliable retries.
+
+If an action throws or is canceled, the owning `RunAsync` throws `TransactionPostCommitException` (`Monica.Core.Execution`). Its `TransactionId` identifies the committed unit of work. An independent child's commit gives no guarantee about the parent's outcome. The committed owner's `FirstFailure` stays null.
+
+Check the one-based `CallbackNumber` and `CallbackCount` against registration order. Earlier actions completed, the failed action may have partial effects, and later actions were skipped. Inspect `InnerException` and correlate the log by `TraceId`. Reconcile unfinished work before retrying it. **Do not replay the committed write.** For a returned envelope, check the [post-commit error code](../../monica-infra-execution/references/exception-diagnostics.md#post-commit-failures).
 
 ## Shared and independent API calls
 

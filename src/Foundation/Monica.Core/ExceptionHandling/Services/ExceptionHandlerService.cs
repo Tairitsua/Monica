@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.ExceptionHandling.Models;
+using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
@@ -36,7 +37,6 @@ internal class ExceptionHandlerService(
 
     public Task<Result> HandleAsync(HttpContext? httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         var exposeDiagnostics = applicationOptions.DebugMode;
         var metadata = new List<KeyValuePair<string, object?>>();
         while (exception is ContextualException contextual)
@@ -46,6 +46,9 @@ internal class ExceptionHandlerService(
             exception = contextual.InnerException;
         }
 
+        // A late cancellation must not hide a known commit from a caller awaiting the local result.
+        if (exception is not TransactionPostCommitException) cancellationToken.ThrowIfCancellationRequested();
+
         Result? result = null;
         foreach (var mapper in mappers)
         {
@@ -53,6 +56,8 @@ internal class ExceptionHandlerService(
         }
         result ??= exception switch
         {
+            TransactionPostCommitException committed => Result.Failure("", ResultStatus.InternalError)
+                .SetError(new ResultError(ResultErrorCodes.TransactionPostCommitFailed, committed.TraceId)),
             BusinessException business => Result.Failure(business.DisplayMessage, business.ResultStatus)
                 .WithDetail(detail: business.TechnicalDetail),
             _ => Result.Failure("", ResultStatus.InternalError)

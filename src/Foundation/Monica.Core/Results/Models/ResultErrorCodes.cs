@@ -13,6 +13,8 @@ public static class ResultErrorCodes
     public const string ConfirmationRequired = "operation.confirmation_required";
     /// <summary>An unexpected local defect was handled at the host boundary.</summary>
     public const string UnexpectedError = "internal.unexpected";
+    /// <summary>A transaction committed and a subsequent callback failed. Replaying the write is unsafe.</summary>
+    public const string TransactionPostCommitFailed = "transaction.post_commit_failed";
     /// <summary>Authentication is required or the caller is not authenticated.</summary>
     public const string Unauthorized = "auth.unauthorized";
     /// <summary>The authenticated caller is not allowed to perform the operation.</summary>

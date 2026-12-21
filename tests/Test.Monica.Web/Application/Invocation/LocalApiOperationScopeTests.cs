@@ -1,5 +1,6 @@
 using Monica.Core.Identity;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Authority.Identity.Services;
@@ -188,6 +189,34 @@ public sealed class LocalApiOperationScopeTests
                     app.Services.GetRequiredService<ExecutionScopeContext>().GetActiveUnitOfWorkServices());
             }, new UnitOfWorkScopeOptions([]), token);
         Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LocalCall_WhenCallbackCancelsRequest_ShouldReportCommittedFailureWithoutReplaying(bool application)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new OperationScopeFactory(application).CreateAsync(cancellationToken: token);
+        await using var caller = app.CreateScope(token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var ledger = caller.Resolve<TransactionLedger>();
+        ledger.AfterChildCommit = () =>
+        {
+            cancellation.Cancel();
+            cancellation.Token.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        };
+
+        var result = await caller.Resolve<IOrderingCommandApi>().TransactionChildAsync(new(), cancellation.Token);
+
+        Assert.Equal(ResultStatus.InternalError, result.Status);
+        Assert.True(result.TryGetError(JsonSerializerOptions.Web, out var error));
+        Assert.Equal(ResultErrorCodes.TransactionPostCommitFailed, error.Code);
+        Assert.NotEmpty(error.TraceId);
+        Assert.Equal(1, ledger.ChildCalls);
+        await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
+            Assert.Single(await db.Entries.ToListAsync(ct)), token);
     }
 
     [Theory]

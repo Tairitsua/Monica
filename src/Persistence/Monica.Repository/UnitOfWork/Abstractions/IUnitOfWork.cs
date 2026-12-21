@@ -25,9 +25,10 @@ public interface IUnitOfWork
     /// <summary>Schedules an awaited, in-process action after the owning database transaction commits.</summary>
     /// <remarks>
     /// A nested participant registers on the owner. Actions run in registration order outside the completed
-    /// execution context, after transaction disposal. Rollback or commit failure discards them. An exception
-    /// stops subsequent actions and propagates to the caller without undoing the commit. Do not retry the write
-    /// on that basis. Use the Outbox for reliable delivery. The completed manager cannot be reused.
+    /// execution context, after transaction disposal. Rollback or commit failure discards them. A callback
+    /// exception or cancellation stops subsequent actions. The owner throws <see cref="TransactionPostCommitException"/>
+    /// with the original cause and leaves <see cref="FirstFailure"/> null. Do not replay the write.
+    /// Use the Outbox for reliable delivery. The completed manager cannot be reused.
     /// </remarks>
     /// <exception cref="InvalidOperationException">There is no active writable database transaction.</exception>
     void OnCommitted(Func<Task> action);

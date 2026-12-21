@@ -45,6 +45,10 @@ The default handler maps `DisplayMessage` and `ResultStatus` to the failure enve
 
 - **Local transaction aborts:** `TransactionRollbackOnlyException` identifies the rejected action and first failure cause (`InnerException` preserves caught-exception aborts; result-based aborts have no synthetic inner exception). See [first-failure diagnostics](../../monica-infra-persistence/references/transactions.md#first-failure-diagnostics).
 
+## Post-commit failures
+
+The default exception handler maps `TransactionPostCommitException` to `ResultStatus.InternalError` (500) with `metadata.error.code` equal to `ResultErrorCodes.TransactionPostCommitFailed` (`transaction.post_commit_failed`). This code and the trace identifier remain available with debug mode off. A transaction has committed. Avoid replaying the request and [reconcile its callbacks](../../monica-infra-persistence/references/transactions.md#work-after-a-successful-commit). A generic 500 or a lost response cannot establish rollback.
+
 ## Remote isolation and disabled-mode scrubbing
 
 - Remote failures sit under a separate `remote` object with its own independent exception ID scope (a remote `e1` never refers to a local `e1`). Capture limits bound text, stacks, and nesting (`truncated: true` when clipped).

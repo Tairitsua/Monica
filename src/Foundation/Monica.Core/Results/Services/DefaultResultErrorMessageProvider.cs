@@ -20,6 +20,8 @@ internal sealed class DefaultResultErrorMessageProvider : IResultErrorMessagePro
             ResultErrorCodes.DependencyRejected => $"{target} rejected the service call. Contact support with the trace identifier.",
             ResultErrorCodes.DependencyFailed => $"{target} could not complete the service call.",
             ResultErrorCodes.UnexpectedError => "An unexpected server error occurred.",
+            ResultErrorCodes.TransactionPostCommitFailed =>
+                "Changes were committed, but follow-up work failed. Do not repeat the write. Contact support with the trace identifier.",
             _ => "The operation could not be completed."
         };
     }

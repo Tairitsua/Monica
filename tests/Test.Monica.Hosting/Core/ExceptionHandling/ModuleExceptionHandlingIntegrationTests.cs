@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.ExceptionHandling.Services;
+using Monica.Core.Execution;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
@@ -109,6 +110,25 @@ public sealed class ModuleExceptionHandlingIntegrationTests
     {
         Assert.Equal(ResultStatus.BadRequest, new BusinessException("Invalid.").ResultStatus);
         Assert.Throws<ArgumentOutOfRangeException>(() => new BusinessException("Invalid.", ResultStatus.Ok));
+    }
+
+    [Fact]
+    public async Task PostCommitFailure_InProduction_ShouldExposeOnlySafeCodeAndCorrelation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var application = await StartApplicationAsync(static () => { });
+        using var response = await application.GetTestClient().GetAsync("/post-commit", token);
+        var raw = await response.Content.ReadAsStringAsync(token);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        using var document = JsonDocument.Parse(raw);
+        var error = document.RootElement.GetProperty("metadata").GetProperty("error");
+        Assert.Equal("transaction.post_commit_failed", error.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(error.GetProperty("traceId").GetString()));
+        Assert.DoesNotContain("secret-token", raw);
+        Assert.DoesNotContain(nameof(TransactionPostCommitException), raw);
+        Assert.DoesNotContain("diagnostics", raw);
+        Assert.DoesNotContain(Guid.Empty.ToString(), raw);
     }
 
     [Fact]
@@ -267,6 +287,9 @@ public sealed class ModuleExceptionHandlingIntegrationTests
                 throw new BusinessException("No stock.", ResultStatus.Conflict, "internal {stock}"))
             .WithMonicaEndpoint();
         application.MapGet("/throw", (HttpContext _) => throw new InvalidOperationException("secret-token failure"))
+            .WithMonicaEndpoint();
+        application.MapGet("/post-commit", (HttpContext _) =>
+                throw new TransactionPostCommitException(Guid.Empty, 1, 2, new BusinessException("secret-token")))
             .WithMonicaEndpoint();
         application.MapGet("/throw-readable", (HttpContext _) => throw new InvalidOperationException(READABLE_DIAGNOSTIC_MESSAGE))
             .WithMonicaEndpoint();

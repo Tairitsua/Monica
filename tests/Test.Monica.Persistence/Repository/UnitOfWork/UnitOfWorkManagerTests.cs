@@ -85,27 +85,91 @@ public sealed class UnitOfWorkManagerTests
     }
 
     [Fact]
-    public async Task OnCommitted_RollbackDiscardsActionsAndCallbackFailureCannotRollBack()
+    public async Task OnCommitted_WhenWorkFails_ShouldDiscardCallbacksAndPropagateOriginalException()
     {
         var token = TestContext.Current.CancellationToken;
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: token);
-        var callbacks = 0;
+        var called = false;
         var error = new InvalidOperationException("failed");
-        foreach (var failBeforeCommit in new[] { true, false })
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(scope =>
         {
-            var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(scope =>
-            {
-                scope.Resolve<TestRepositoryDbContext>().Add(new SoftDeleteAuditRow { Title = "write" });
-                var current = scope.Resolve<IUnitOfWorkManager>().Current!;
-                current.OnCommitted(() => { callbacks++; return Task.FromException(error); });
-                current.OnCommitted(() => { callbacks++; return Task.CompletedTask; });
-                return failBeforeCommit ? Task.FromException(error) : Task.CompletedTask;
-            }, cancellationToken: token));
-            Assert.Same(error, thrown);
-            Assert.Equal(failBeforeCommit ? 0 : 1, callbacks);
-        }
+            scope.Resolve<TestRepositoryDbContext>().Add(new SoftDeleteAuditRow { Title = "rolled back" });
+            scope.Resolve<IUnitOfWorkManager>().Current!.OnCommitted(() => { called = true; return Task.CompletedTask; });
+            return Task.FromException(error);
+        }, cancellationToken: token));
+        Assert.Same(error, thrown);
+        Assert.False(called);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
-            Assert.Equal(1, await db.SoftDeleteRows.CountAsync(ct)), token);
+            Assert.Empty(await db.SoftDeleteRows.ToListAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task OnCommitted_WhenNestedCallbackFails_ShouldIdentifyCommittedOwnerAndSkipLaterActions()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: token);
+        var error = new InvalidOperationException("callback failed");
+        var callbacks = new List<int>();
+        IUnitOfWork? owner = null;
+        string? operationKey = null;
+        Guid? invocationId = null;
+        var thrown = await Assert.ThrowsAsync<TransactionPostCommitException>(() => app.ExecuteAsync(async scope =>
+        {
+            var manager = scope.Resolve<IUnitOfWorkManager>();
+            var execution = scope.Resolve<ExecutionScopeContext>();
+            owner = manager.Current!;
+            operationKey = execution.Operation!.OperationKey;
+            invocationId = execution.InvocationId;
+            scope.Resolve<TestRepositoryDbContext>().Add(new SoftDeleteAuditRow { Title = "committed" });
+            owner.OnCommitted(() => { callbacks.Add(1); return Task.CompletedTask; });
+            await manager.RunAsync(() =>
+            {
+                manager.Current!.OnCommitted(() => { callbacks.Add(2); return ThrowOperationAsync(error); });
+                return Task.CompletedTask;
+            }, cancellationToken: token);
+            owner.OnCommitted(() => { callbacks.Add(3); return Task.CompletedTask; });
+            Assert.Empty(callbacks);
+        }, cancellationToken: token));
+
+        Assert.Equal([1, 2], callbacks);
+        Assert.Equal(2, thrown.CallbackNumber);
+        Assert.Equal(3, thrown.CallbackCount);
+        Assert.Equal(owner!.Id, thrown.TransactionId);
+        Assert.Null(owner.FirstFailure);
+        Assert.Equal(operationKey, thrown.OperationKey);
+        Assert.NotNull(invocationId);
+        Assert.Equal(invocationId, thrown.InvocationId);
+        Assert.NotEmpty(thrown.TraceId);
+        Assert.Same(error, thrown.InnerException);
+        Assert.Contains(nameof(ThrowOperationAsync), error.StackTrace);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+            Assert.Single(await db.SoftDeleteRows.ToListAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task OnCommitted_WhenCallbackCancels_ShouldRetainCancellationAndCommittedWrite()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var manager = scope.Resolve<IUnitOfWorkManager>();
+        var thrown = await Assert.ThrowsAsync<TransactionPostCommitException>(() => manager.RunAsync(() =>
+        {
+            scope.Resolve<TestRepositoryDbContext>().Add(new SoftDeleteAuditRow { Title = "committed" });
+            manager.Current!.OnCommitted(() =>
+            {
+                cancellation.Cancel();
+                return Task.FromCanceled(cancellation.Token);
+            });
+            return Task.CompletedTask;
+        }, cancellationToken: cancellation.Token));
+
+        Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(thrown.InnerException).CancellationToken);
+        Assert.Null(manager.Current);
+        Assert.Null(scope.Resolve<IExecutionTransaction>().FirstFailure);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+            Assert.Single(await db.SoftDeleteRows.ToListAsync(ct)), token);
     }
 
     [Fact]
