@@ -31,7 +31,7 @@ public sealed class JobExecutor
             context.JobType,
             typeof(IRecurringJob),
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
         await ExecuteAttemptAsync(
             job,
             context,
@@ -70,7 +70,7 @@ public sealed class JobExecutor
             context.JobType,
             typeof(ITriggeredJob<TArgs>),
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
         await ExecuteAttemptAsync(
             job,
             context,

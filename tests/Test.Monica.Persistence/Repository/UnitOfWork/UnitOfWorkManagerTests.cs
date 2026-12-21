@@ -1,3 +1,4 @@
+using Monica.Core.Results;
 using Monica.Core.Execution;
 using Monica.Repository.UnitOfWork.Abstractions;
 using System.Data.Common;
@@ -11,6 +12,40 @@ namespace Test.Monica.Repository.UnitOfWork;
 
 public sealed class UnitOfWorkManagerTests
 {
+    [Fact]
+    public async Task EnsureSuccess_AbortsSharedWritesAfterFlushEvenIfCaught()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: token);
+        var failure = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => app.ExecuteAsync(async scope =>
+        {
+            var manager = scope.Resolve<IUnitOfWorkManager>();
+            scope.Resolve<TestRepositoryDbContext>().Add(new SoftDeleteAuditRow { Title = "required" });
+            await manager.Current!.FlushAsync(token);
+            var accepted = Result.Success(42);
+            Assert.Same(accepted, accepted.EnsureSuccess(manager));
+            await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => manager.RunAsync(() =>
+            {
+                Result.Failure("Unavailable", ResultStatus.Conflict).EnsureSuccess(manager, "Reservation");
+                return Task.CompletedTask;
+            }, cancellationToken: token));
+        }, cancellationToken: token));
+        Assert.Equal("Reservation", failure.FirstFailure.Source);
+        Assert.Equal(ResultStatus.Conflict, failure.FirstFailure.ResultStatus);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+            Assert.False(await db.SoftDeleteRows.AnyAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task EnsureSuccess_FailedStepCannotSilentlyRunOutsideAUnitOfWork()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var manager = scope.Resolve<IUnitOfWorkManager>();
+        Assert.Throws<InvalidOperationException>(() => Result.Failure("Unavailable").EnsureSuccess(manager));
+    }
+
     [Fact]
     public async Task RunAsync_WhenCancellationAndRollbackFail_ShouldPreservePrimaryException()
     {

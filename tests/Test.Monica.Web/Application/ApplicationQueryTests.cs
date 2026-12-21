@@ -13,13 +13,13 @@ namespace Test.Monica.Application;
 public sealed class ApplicationQueryTests
 {
     [Fact]
-    public async Task Send_WhenQueryUsesGetOrPost_ShouldBeReadOnlyUnlessHandlerOverrides()
+    public async Task Send_WhenHttpVerbsVary_ShouldUseTransactionModeFromIntentOrMethod()
     {
         await using var app = await new QueryFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
         var token = TestContext.Current.CancellationToken;
-        Assert.Equal("None", (await scope.Resolve<IOrderingQueryApi>().QueryGetAsync(new(), token)).Data);
-        Assert.Equal("None", (await scope.Resolve<IOrderingQueryApi>().PostAsync(new(), token)).Data);
+        Assert.Equal("Inherit", (await scope.Resolve<IOrderingQueryApi>().QueryGetAsync(new(), token)).Data);
+        Assert.Equal("Inherit", (await scope.Resolve<IOrderingQueryApi>().PostAsync(new(), token)).Data);
         Assert.Equal("Automatic", (await scope.Resolve<IOrderingCommandApi>().CommandGetAsync(new(), token)).Data);
         Assert.Equal("Automatic", (await scope.Resolve<IOrderingQueryApi>().OverrideAsync(new(), token)).Data);
     }

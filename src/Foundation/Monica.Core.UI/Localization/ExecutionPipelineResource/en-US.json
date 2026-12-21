@@ -103,7 +103,7 @@
       "Concepts": {
         "ExecutionPoint": "Stable subsystem boundary where the operation enters the pipeline, such as eventbus.distributed-handler.",
         "BusinessOperation": "Whether the adapter marks this execution as application business work; behaviors may use it as an applicability filter.",
-        "TransactionMode": "Whether the boundary allows the registered unit-of-work behavior to wrap the whole execution automatically; None still permits explicit transactions.",
+        "TransactionMode": "Both modes join an existing unit of work. Only Automatic starts one when needed.",
         "PlanStatus": "Behavior-chain state: Building is matching, Ready has an available chain, and Faulted has a cached materialization error.",
         "BehaviorOrder": "Configured sort value; lower values are placed farther outside in the chain, with type identity breaking ties deterministically.",
         "Lifetime": "Dependency-injection lifetime of the behavior instance: Singleton, Scoped, or Transient.",
@@ -142,7 +142,7 @@
       "Faulted": "Faulted"
     },
     "TransactionModes": {
-      "None": "None",
+      "Inherit": "Inherit",
       "Automatic": "Automatic"
     },
     "Lifetimes": {
@@ -206,7 +206,7 @@
     "TxAll": "All",
     "Tx": {
       "Automatic": "Automatic",
-      "None": "None"
+      "Inherit": "Inherit"
     },
     "BusinessLabel": "Business operation",
     "BusinessAll": "All",
@@ -233,10 +233,10 @@
     "Families": {
       "Observe": "Observes the whole execution",
       "Guard": "May reject before inner work",
-      "Transact": "Owns the transaction",
+      "Transact": "Joins or starts a unit of work",
       "Extend": "Application extension"
     },
-    "LegendJoin": "Joins an open unit of work only (transaction mode None)",
+    "LegendJoin": "Only joins an existing unit of work (Inherit)",
     "LegendFaulted": "Faulted, no chain",
     "LegendBuilding": "Building",
     "Handler": "Handler",
@@ -297,7 +297,7 @@
     "RegisteredAs": "Registered as",
     "ClosedOver": "Open generic behaviors are closed over {0} → {1}.",
     "ClosedShort": "Closed type",
-    "JoinOnly": "Transaction mode is None: this behavior joins a unit of work only when the caller already opened one, and opens none itself.",
+    "JoinOnly": "Inherit joins the caller’s unit of work if one is active. Otherwise execution continues without starting one.",
     "NoChain": "This plan is ready but applies no behavior; the call reaches the handler directly.",
     "ExcludedTitle": "Registered but not in this plan",
     "ExcludedClosed": "A closed type matches only its own input and result types, and this operation's types differ.",
@@ -308,8 +308,8 @@
     "KBusiness": "Business operation",
     "KTx": "Transaction mode",
     "TxExplain": {
-      "Automatic": "The unit of work wraps the whole execution, then saves and commits on normal completion.",
-      "None": "No automatic unit of work; UnitOfWork joins one only if the caller already opened it."
+      "Automatic": "Joins the caller’s unit of work or starts one for this execution. The owner commits on normal completion.",
+      "Inherit": "Joins an existing unit of work without starting one."
     },
     "Yes": "Yes",
     "No": "No",

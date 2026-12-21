@@ -132,7 +132,7 @@ public sealed class ExecutionPipelineCatalogTests
             transactionMode: ExecutionTransactionMode.Automatic);
         var infrastructureDescriptor = CreateDescriptor(
             isBusinessOperation: false,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
 
         var businessPlan = catalog.InspectPlan(businessDescriptor);
         var infrastructurePlan = catalog.InspectPlan(infrastructureDescriptor);

@@ -18,12 +18,14 @@ internal sealed class CommandHandlerCreateOrder(IRepository<Order> orders) : Com
 }
 ```
 
+The registered UnitOfWork behavior joins an active unit of work in either mode. Without an owner, `Automatic` starts a unit of work and `Inherit` runs the method without starting one.
+
 | Entry point | Default transaction mode |
 | --- | --- |
-| Query handler or `[QueryOperation]` resource method | `None` |
+| Query handler or `[QueryOperation]` resource method | `Inherit` |
 | Command handler or `[CommandOperation]` resource method | `Automatic` |
 | EventBus handler / Seeder / Hosted-service work item | `Automatic` |
-| JobScheduler job / Hosted-service start-stop lifecycle | `None` |
+| JobScheduler job / Hosted-service start-stop lifecycle | `Inherit` |
 
 ## Business outcomes and explicit abort
 
@@ -31,20 +33,18 @@ internal sealed class CommandHandlerCreateOrder(IRepository<Order> orders) : Com
 | --- | --- | --- |
 | Record a failed attempt | `return Result.Failure("Invalid credentials.");` | A normal return allows commit, including the attempt counter. |
 | Undo writes and show a business reason | `throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);` | The exception must escape the owning transaction. The [default exception handler](../../monica-infra-execution/references/exception-diagnostics.md) then returns the rejection. |
+| Require a returned result to succeed | `child.EnsureSuccess(manager, "Reservation");` | Returns the original successful result. A failed step aborts the active unit of work, even if caught. |
 | Prevent commit even if the caller catches the exception | `unitOfWork.Current!.Abort(failure);` | The first cause is retained. Further Shared work, flushing and commit are blocked. |
 
-A failed child result alone permits commit. When a required reservation fails after a write, use a known public reason for the expected conflict. Keep other failures private.
+A Shared child has no savepoint. To require a step even when its caller catches the rejection, inject `IUnitOfWorkManager manager` from the operation scope.
 
 ```csharp
+// using Monica.Repository.UnitOfWork.Abstractions;
 var child = await inventoryApi.ReserveStock(request, cancellationToken);
-if (child.Status == ResultStatus.Conflict)
-    throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);
-if (child.IsFailure())
-    throw new InvalidOperationException("Reservation failed.");
-return child;
+return child.EnsureSuccess(manager, "RequiredReservation");
 ```
 
-A Shared child has no savepoint. Handling an ordinary exception inside the owner allows its writes to commit. To prevent commit even when caught, call `unitOfWork.Current!.Abort(ExecutionTransactionFailure.FromResult("RequiredReservation", child))` on the active transaction. It throws `TransactionRollbackOnlyException` immediately. Translate it only after owner rollback. Treat first-failure text as diagnostic, including text from failed results.
+The source defaults to the calling member. A failure calls `Abort` and throws `TransactionRollbackOnlyException`, or `InvalidOperationException` without an active owner. Translate the rejection after rollback. Keep diagnostic text private.
 
 Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
@@ -120,13 +120,13 @@ var result = await inventoryApi
 | Child explicitly aborts | Throws immediately; shared operation cannot commit | Child rolls back; parent may handle failure and continue |
 | Child succeeds, parent later rolls back | Rolls back both | Committed child changes remain |
 
-`ExecutionTransactionMode.None` never suspends an enclosing transaction and cannot substitute for `Independent`. On the same database, avoid letting an `Independent` child block on row locks held by its awaiting parent.
+The method's `ExecutionTransactionMode.Inherit` keeps the caller's transaction active. Only the caller can request `Independent` on the API call. On the same database, avoid letting an `Independent` child block on row locks held by its awaiting parent.
 
 ## Query contracts and failure propagation
 
 Handler classes select intent. Each resource method declares `[QueryOperation]` or `[CommandOperation]`. Put transaction overrides on the implementation method. The HTTP verb and the DTO name do not select a transaction.
 
-Ordinary queries default to `None` (no root transaction); Shared queries join an active caller to read flushed, uncommitted data. A Query with an explicit consistency transaction or a manual root with `UnitOfWorkScopeOptions(IsReadOnly: true)` establishes an immutable **read-only root**; a Command cannot declare this feature. `IUnitOfWork.IsReadOnly` reports the root capability. Nested read-only participants inherit it, including writability inside a writable root. Nested writable `RunAsync` (including null options) and Shared commands cannot join a read-only root.
+Ordinary queries default to `Inherit`. Shared queries can read the caller's flushed, uncommitted data. A Query with an explicit consistency transaction or a manual root with `UnitOfWorkScopeOptions(IsReadOnly: true)` establishes an immutable **read-only root**; a Command cannot declare this feature. `IUnitOfWork.IsReadOnly` reports the root capability. Nested read-only participants inherit it, including writability inside a writable root. Nested writable `RunAsync` (including null options) and Shared commands cannot join a read-only root.
 
 - Allows database and snapshot reads, ordinary non-`[Outbox]` events, and `Independent` calls. A healthy read-only root commits without draining or flushing.
 - Rejects `SaveChanges` / `SaveChangesAsync` (even when empty), `FlushAsync`, `ExecuteSnapshotWriteAsync`, non-empty `IBulkWriter`, domain events, Outbox publication and Inbox handling with `InvalidOperationException` before effects. Use a Command, writable options or an independent transaction, or remove the write. A caught rejection neither faults the context nor requests rollback.
@@ -146,7 +146,7 @@ Apply `[ExecutionTransaction]` (`Monica.Core.Execution`) on the **concrete execu
 public Task<Result> ApproveOrderAsync(ApproveOrder request, CancellationToken cancellationToken)
 ```
 
-- `None` skips the automatic outer UnitOfWork (useful for cache/external-only commands or partial-success orchestrators calling `Independent` children); `None` rejects `IsolationLevel` and nonempty `DbContextTypes`.
+- Use `[ExecutionTransaction(ExecutionTransactionMode.Inherit)]` on a command that should only join existing work, such as a cache-only command. Only `Automatic` accepts a specific `IsolationLevel` or nonempty `DbContextTypes`.
 - Nested calls cannot upgrade an active transaction's `IsolationLevel`; set required isolation on the root or use `Independent`.
 - The first entry in `DbContextTypes` owns the physical transaction and Inbox/Outbox rows; additional contexts must share the same `DbConnection`.
 

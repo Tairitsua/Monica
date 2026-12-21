@@ -1,3 +1,4 @@
+@using Monica.Core.Execution
 @using Monica.Core.Execution.Models
 @using Monica.Core.UI.ExecutionPipeline.Models
 @using Monica.Core.UI.ExecutionPipeline.Support
@@ -93,8 +94,8 @@
                 <div class="ep-seg-field"><span class="ep-field-label">@L["Pipeline:TxLabel"]</span>
                     <div class="mo-vl-segment" role="group" aria-label="@L["Pipeline:TxLabel"]">
                         @Choice(L["Pipeline:TxAll"], Query.Tx is null, Query with { Tx = null })
-                        @Choice(L["Pipeline:Tx:Automatic"], Query.Tx == "Automatic", Query with { Tx = "Automatic" })
-                        @Choice(L["Pipeline:Tx:None"], Query.Tx == "None", Query with { Tx = "None" })
+                        @Choice(L["Pipeline:Tx:Automatic"], Query.Tx == nameof(ExecutionTransactionMode.Automatic), Query with { Tx = nameof(ExecutionTransactionMode.Automatic) })
+                        @Choice(L["Pipeline:Tx:Inherit"], Query.Tx == nameof(ExecutionTransactionMode.Inherit), Query with { Tx = nameof(ExecutionTransactionMode.Inherit) })
                     </div>
                 </div>
                 <div class="ep-seg-field"><span class="ep-field-label">@L["Pipeline:BusinessLabel"]</span>

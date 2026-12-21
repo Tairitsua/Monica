@@ -12,7 +12,7 @@ internal static partial class PipelineDisplay
     internal static string Aria(bool value) => value ? "true" : "false";
 
     internal static string Transaction(IStringLocalizer l, ExecutionTransactionMode mode) =>
-        mode == ExecutionTransactionMode.Automatic ? l["Pipeline:Tx:Automatic"] : l["Pipeline:Tx:None"];
+        mode == ExecutionTransactionMode.Automatic ? l["Pipeline:Tx:Automatic"] : l["Pipeline:Tx:Inherit"];
 
     internal static string Lifetime(IStringLocalizer l, ServiceLifetime lifetime) => lifetime switch
     {

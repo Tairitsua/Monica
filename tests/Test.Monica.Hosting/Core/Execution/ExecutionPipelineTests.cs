@@ -143,7 +143,7 @@ public sealed class ExecutionPipelineTests
             typeof(ExecutionPipelineTests),
             entryMethod: null,
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
         var input = new TestRequest("input");
 
         var allocatedBytes = MeasureUnitFastPathAllocations(

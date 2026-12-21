@@ -145,7 +145,7 @@ public sealed record PipelineRow(ExecutionPipelinePlanSnapshot Plan, TimeSpan Ag
     internal string Handler => Plan.Descriptor.EntryMethod?.Name ?? Point;
     internal bool Applies(PipelineRegistration registration) => _chain.ContainsKey(registration.Identity);
     internal bool Joins(PipelineRegistration registration) =>
-        registration.UnitOfWork && Plan.Descriptor.TransactionMode == ExecutionTransactionMode.None;
+        registration.UnitOfWork && Plan.Descriptor.TransactionMode == ExecutionTransactionMode.Inherit;
 }
 
 /// <summary>Holds shareable filter, ordering, expansion, and evidence selection for this route.</summary>

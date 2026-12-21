@@ -30,7 +30,7 @@ internal static class HostedServiceExecutionAdapter
             serviceType,
             entryMethod,
             isBusinessOperation: false,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
         var features = CreateFeatures(serviceName, phase, serviceType);
 
         await scope.ServiceProvider.GetRequiredService<IExecutionPipeline>()

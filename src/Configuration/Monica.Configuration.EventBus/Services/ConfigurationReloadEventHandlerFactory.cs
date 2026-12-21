@@ -13,7 +13,7 @@ namespace Monica.Configuration.EventBus.Services;
 internal sealed class ConfigurationReloadEventHandler(IConfigurationReloadSignalReceiver receiver)
     : IDistributedEventHandler<ConfigurationReloadSignal>
 {
-    [ExecutionTransaction(ExecutionTransactionMode.None)]
+    [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
     public Task HandleEventAsync(ConfigurationReloadSignal eventData, CancellationToken cancellationToken)
         => receiver.ReceiveAsync(eventData, cancellationToken);
 }

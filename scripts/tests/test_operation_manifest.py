@@ -43,7 +43,7 @@ class OperationManifestTests(unittest.TestCase):
         self.assertEqual([f"~ {self.operation} (exposure, publicHttpBinding)"], self.changes())
         self.entry.update(internalRpcBinding=None, exposure="LocalOnly")
         self.assertEqual([f"~ {self.operation} (exposure, publicHttpBinding, internalRpcBinding)"], self.changes())
-        self.entry["transaction"]["mode"] = "None"
+        self.entry["transaction"]["mode"] = "Inherit"
         self.entry["authorization"]["allowAnonymous"] = True
         protected = next(op for op in self.data["operations"] if op["authorization"]["policies"])
         protected["authorization"]["policies"][0]["permission"] = "Ordering.Other"
@@ -51,6 +51,11 @@ class OperationManifestTests(unittest.TestCase):
             f"~ {self.operation} (exposure, publicHttpBinding, internalRpcBinding, transaction, authorization)",
             f"~ {protected['operationId']} (authorization)",
         ], self.changes())
+
+    def test_rejects_obsolete_transaction_mode(self):
+        self.entry["transaction"]["mode"] = "None"
+        with self.assertRaisesRegex(ValueError, "invalid transaction"):
+            self.read_candidate()
 
     def test_rejects_legacy_or_incomplete_binding_shapes(self):
         self.data["schemaVersion"] = 2

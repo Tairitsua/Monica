@@ -42,7 +42,7 @@ public sealed class OperationPipelineTests
             Assert.Equal(intent, marker.Descriptor!.Intent);
             Assert.Equal(ApplicationExecutionPoints.Operation, marker.Descriptor.Point);
             Assert.Equal(intent == OperationIntent.Query, marker.Descriptor.IsReadOnly);
-            Assert.Equal(intent == OperationIntent.Query ? ExecutionTransactionMode.None : ExecutionTransactionMode.Automatic,
+            Assert.Equal(intent == OperationIntent.Query ? ExecutionTransactionMode.Inherit : ExecutionTransactionMode.Automatic,
                 marker.Descriptor.TransactionMode);
         }
         Assert.NotEqual(first.ServiceProvider.GetRequiredService<Marker>().Id, second.ServiceProvider.GetRequiredService<Marker>().Id);
@@ -50,7 +50,7 @@ public sealed class OperationPipelineTests
 
     [Theory]
     [InlineData(nameof(Target.ReadTransaction), OperationIntent.Query, ExecutionTransactionMode.Automatic)]
-    [InlineData(nameof(Target.Orchestrate), OperationIntent.Command, ExecutionTransactionMode.None)]
+    [InlineData(nameof(Target.Orchestrate), OperationIntent.Command, ExecutionTransactionMode.Inherit)]
     public void Descriptor_WhenOverridden_ShouldKeepDeclaredIntent(string name, OperationIntent intent, ExecutionTransactionMode mode)
     {
         var descriptor = ExecutionDescriptor.ForOperation<Input, Guid>(name, typeof(Target),
@@ -78,7 +78,7 @@ public sealed class OperationPipelineTests
 
         [ExecutionTransaction(ExecutionTransactionMode.Automatic)]
         public Task<Guid> ReadTransaction(Input input, CancellationToken token) => Read(input, token);
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         public Task<Guid> Orchestrate(Input input, CancellationToken token) => Read(input, token);
     }
 

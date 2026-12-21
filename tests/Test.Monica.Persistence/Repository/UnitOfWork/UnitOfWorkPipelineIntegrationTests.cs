@@ -16,7 +16,7 @@ namespace Test.Monica.Repository.UnitOfWork;
 public sealed class UnitOfWorkPipelineIntegrationTests
 {
     [Fact]
-    public async Task Operation_WhenMethodDeclaresNone_ShouldSkipTransactionAndRetainEnclosingSession()
+    public async Task Operation_WhenCommandDeclaresInherit_ShouldJoinOnlyAnExistingUnitOfWork()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonicaWithTestDiscovery(typeof(UnitOfWorkPipelineIntegrationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Repository"), monica =>
@@ -29,15 +29,15 @@ public sealed class UnitOfWorkPipelineIntegrationTests
         await using var scope = host.Services.CreateAsyncScope();
         var target = scope.ServiceProvider.GetRequiredService<ReadQueryHandler>();
         var pipeline = scope.ServiceProvider.GetRequiredService<IExecutionPipeline>();
-        var descriptor = ExecutionDescriptor.ForOperation<ReadQuery, bool>("Read", typeof(ReadQueryHandler),
+        var descriptor = ExecutionDescriptor.ForOperation<ReadQuery, IUnitOfWork?>("Read", typeof(ReadQueryHandler),
             typeof(ReadQueryHandler).GetMethod(nameof(ReadQueryHandler.Handle))!, null, OperationIntent.Command);
         var input = new ReadQuery();
         var token = TestContext.Current.CancellationToken;
-        Task<bool> RunAsync() => pipeline.ExecuteAsync(descriptor, input, target, () => target.Handle(input, token), token);
+        Task<IUnitOfWork?> RunAsync() => pipeline.ExecuteAsync(descriptor, input, target, () => target.Handle(input, token), token);
         var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
-        Assert.False(await RunAsync());
+        Assert.Null(await RunAsync());
         await manager.RunAsync(async () =>
-            Assert.True(await RunAsync()),
+            Assert.Same(manager.Current, await RunAsync()),
             cancellationToken: TestContext.Current.CancellationToken);
     }
 
@@ -45,15 +45,15 @@ public sealed class UnitOfWorkPipelineIntegrationTests
 
     private sealed class ReadQueryHandler(IUnitOfWorkManager manager)
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
-        public Task<bool> Handle(ReadQuery request, CancellationToken cancellationToken)
-            => Task.FromResult(manager.Current is not null);
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
+        public Task<IUnitOfWork?> Handle(ReadQuery request, CancellationToken cancellationToken)
+            => Task.FromResult(manager.Current);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecuteAsync_ShouldApplyUnitOfWorkOnlyToAutomaticBoundaries(
+    public async Task ExecuteAsync_WhenNoUnitOfWorkIsActive_ShouldStartOneOnlyForAutomatic(
         bool registerTransitively)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -74,7 +74,7 @@ public sealed class UnitOfWorkPipelineIntegrationTests
         var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
         var cancellationToken = TestContext.Current.CancellationToken;
         var automaticSawAmbientScope = false;
-        var noneSawAmbientScope = false;
+        var inheritSawAmbientScope = false;
 
         await pipeline.ExecuteAsync(
             CreateDescriptor(ExecutionTransactionMode.Automatic),
@@ -90,18 +90,18 @@ public sealed class UnitOfWorkPipelineIntegrationTests
         manager.Current.Should().BeNull();
 
         await pipeline.ExecuteAsync(
-            CreateDescriptor(ExecutionTransactionMode.None),
+            CreateDescriptor(ExecutionTransactionMode.Inherit),
             ExecutionUnit.Value,
             target: null,
             () =>
             {
-                noneSawAmbientScope = manager.Current is not null;
+                inheritSawAmbientScope = manager.Current is not null;
                 return Task.CompletedTask;
             },
             cancellationToken);
 
         automaticSawAmbientScope.Should().BeTrue();
-        noneSawAmbientScope.Should().BeFalse();
+        inheritSawAmbientScope.Should().BeFalse();
         manager.Current.Should().BeNull();
     }
 

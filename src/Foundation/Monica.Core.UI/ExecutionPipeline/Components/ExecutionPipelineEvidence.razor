@@ -287,7 +287,7 @@
     private static RenderFragment Code(string value) => @<code>@value</code>;
     private static RenderFragment Detail(string value, string note) => @<span><b>@value</b><span class="ep-note ep-block">@note</span></span>;
     private RenderFragment TransactionFact(ExecutionTransactionMode mode) => Detail(PipelineDisplay.Transaction(L, mode),
-        mode == ExecutionTransactionMode.Automatic ? L["Pipeline:TxExplain:Automatic"] : L["Pipeline:TxExplain:None"]);
+        mode == ExecutionTransactionMode.Automatic ? L["Pipeline:TxExplain:Automatic"] : L["Pipeline:TxExplain:Inherit"]);
     private RenderFragment Timestamp(DateTimeOffset time, string? note = null) => @<span>
         <time class="mo-vl-mono" datetime="@time.ToString("O")">@UiTime.Format(time, "yyyy-MM-dd HH:mm:ss")</time>
         @if (note is not null) { <span class="ep-note ep-block">@note</span> }

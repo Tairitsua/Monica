@@ -34,10 +34,10 @@ public class OperationAttribute : Attribute
     public OperationPlacement Placement { get; set; }
 }
 
-/// <summary>Declares a write operation. Its transaction mode defaults to Automatic.</summary>
+/// <summary>Declares a write operation. Its transaction mode defaults to <see cref="ExecutionTransactionMode.Automatic"/>.</summary>
 public sealed class CommandOperationAttribute : OperationAttribute;
 
-/// <summary>Declares a read-only operation. Its transaction mode defaults to None. HTTP streams require None.</summary>
+/// <summary>Declares a read-only operation. The default <see cref="ExecutionTransactionMode.Inherit"/> is required for HTTP streams.</summary>
 public sealed class QueryOperationAttribute : OperationAttribute;
 
 /// <summary>Exposes one operation on a single HTTP route. Each route key requires a corresponding simple method parameter.</summary>

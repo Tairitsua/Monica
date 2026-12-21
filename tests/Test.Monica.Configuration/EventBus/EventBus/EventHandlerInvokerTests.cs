@@ -111,9 +111,9 @@ public sealed class EventHandlerInvokerTests
 
     [Theory]
     [InlineData(EventSubscriptionScope.Local, false, ExecutionTransactionMode.Automatic)]
-    [InlineData(EventSubscriptionScope.Local, true, ExecutionTransactionMode.None)]
+    [InlineData(EventSubscriptionScope.Local, true, ExecutionTransactionMode.Inherit)]
     [InlineData(EventSubscriptionScope.Distributed, false, ExecutionTransactionMode.Automatic)]
-    [InlineData(EventSubscriptionScope.Distributed, true, ExecutionTransactionMode.None)]
+    [InlineData(EventSubscriptionScope.Distributed, true, ExecutionTransactionMode.Inherit)]
     public async Task InvokeAsync_WhenHandlerMethodDeclaresPolicy_ShouldOverrideAutomaticDefault(
         EventSubscriptionScope subscriptionScope, bool methodOverride, ExecutionTransactionMode expected)
     {
@@ -136,10 +136,10 @@ public sealed class EventHandlerInvokerTests
 
     private sealed class MethodPolicyHandler : ILocalEventHandler<TestEvent>, IDistributedEventHandler<TestEvent>
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         Task ILocalEventHandler<TestEvent>.HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         Task IDistributedEventHandler<TestEvent>.HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 

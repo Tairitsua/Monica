@@ -127,7 +127,7 @@ public sealed class ExecutionDescriptor
         MethodInfo method, MethodInfo? declaration, OperationIntent intent) =>
         new(ApplicationExecutionPoints.Operation, operationId, operationId, implementationType, declaration?.DeclaringType,
             method, typeof(TInput), typeof(TResult), true,
-            intent == OperationIntent.Command ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.None,
+            intent == OperationIntent.Command ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.Inherit,
             intent, declaration);
 
     /// <summary>

@@ -59,7 +59,7 @@ public sealed class ExecutionTransactionPolicyTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Send_WhenMethodDeclaresNone_ShouldPersistOnlyThroughEnclosingUnitOfWork(bool enclosing)
+    public async Task Send_WhenMethodDeclaresInherit_ShouldPersistOnlyThroughEnclosingUnitOfWork(bool enclosing)
     {
         var token = TestContext.Current.CancellationToken;
         await using var application = await new TransactionPolicyFactory().CreateAsync(cancellationToken: token);
@@ -92,13 +92,30 @@ public sealed class ExecutionTransactionPolicyTests
         }, token);
     }
 
+    [Fact]
+    public async Task Send_WhenInheritCommandJoinsReadOnlyRoot_ShouldRejectBeforeStagingChanges()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var application = await new TransactionPolicyFactory().CreateAsync(cancellationToken: token);
+        await application.ExecuteAsync(async scope =>
+        {
+            var pipeline = scope.Resolve<IExecutionPipeline>();
+            var handler = scope.Resolve<StageWriteHandler>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Run(pipeline, handler.Handle, new StageWriteRequest("rejected"), token));
+
+            Assert.False(scope.Resolve<TestRepositoryDbContext>().ChangeTracker.HasChanges());
+            Assert.Null(scope.Resolve<IUnitOfWorkManager>().Current!.FirstFailure);
+        }, new UnitOfWorkScopeOptions(IsReadOnly: true), token);
+    }
+
     private sealed record StageWriteRequest(string Title);
 
     private sealed class StageWriteHandler(
         IRepository<HardDeleteRow> repository,
         IUnitOfWorkManager manager)
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         public Task<bool> Handle(StageWriteRequest request, CancellationToken cancellationToken)
         {
             repository.Add(new HardDeleteRow { Title = request.Title });

@@ -103,7 +103,7 @@
       "Concepts": {
         "ExecutionPoint": "操作进入执行管线的稳定子系统边界，例如 eventbus.distributed-handler。",
         "BusinessOperation": "适配器是否将此执行标记为应用业务工作；行为可据此决定是否应用。",
-        "TransactionMode": "此边界是否允许已注册的工作单元行为自动包裹整个执行；“无”仍可显式开启事务。",
+        "TransactionMode": "两种模式都会加入已有的工作单元。没有工作单元时，只有“自动”模式会新建一个。",
         "PlanStatus": "行为链状态：构建中表示正在匹配，就绪表示链已可用，失败表示构建错误已缓存。",
         "BehaviorOrder": "注册时配置的排序值；值越小越靠外，同值按类型标识稳定排序。",
         "Lifetime": "行为实例的依赖注入生命周期：单例、作用域或瞬时。",
@@ -142,7 +142,7 @@
       "Faulted": "失败"
     },
     "TransactionModes": {
-      "None": "无",
+      "Inherit": "继承",
       "Automatic": "自动"
     },
     "Lifetimes": {
@@ -206,7 +206,7 @@
     "TxAll": "全部",
     "Tx": {
       "Automatic": "自动",
-      "None": "无"
+      "Inherit": "继承"
     },
     "BusinessLabel": "业务操作",
     "BusinessAll": "全部",
@@ -233,10 +233,10 @@
     "Families": {
       "Observe": "观测整个执行",
       "Guard": "可在内层之前拒绝",
-      "Transact": "拥有事务",
+      "Transact": "加入或新建工作单元",
       "Extend": "应用扩展"
     },
-    "LegendJoin": "仅加入已开启的工作单元（事务模式为无）",
+    "LegendJoin": "仅加入已有的工作单元（继承）",
     "LegendFaulted": "构建失败，没有行为链",
     "LegendBuilding": "构建中",
     "Handler": "处理程序",
@@ -297,7 +297,7 @@
     "RegisteredAs": "注册为",
     "ClosedOver": "开放泛型行为按 {0} → {1} 闭合。",
     "ClosedShort": "封闭类型",
-    "JoinOnly": "事务模式为无：这个行为只在调用方已开启工作单元时加入，自身不开启事务。",
+    "JoinOnly": "“继承”模式会加入调用方已开启的工作单元。若调用方尚未开启工作单元，执行将直接继续。",
     "NoChain": "这个计划已就绪，但没有应用任何行为，调用直接到达处理程序。",
     "ExcludedTitle": "已注册但不在此计划中",
     "ExcludedClosed": "封闭类型只匹配它自己的输入与结果类型，这个操作的类型不同。",
@@ -308,8 +308,8 @@
     "KBusiness": "业务操作",
     "KTx": "事务模式",
     "TxExplain": {
-      "Automatic": "工作单元包裹整个执行，正常完成时保存并提交。",
-      "None": "不开启自动工作单元；只有调用方已开启时，UnitOfWork 才会加入。"
+      "Automatic": "加入调用方已有的工作单元，或为本次执行新建一个工作单元。由开启工作单元的一方在正常完成时提交。",
+      "Inherit": "仅加入已有的工作单元，不主动新建。"
     },
     "Yes": "是",
     "No": "否",

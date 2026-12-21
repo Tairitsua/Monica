@@ -55,7 +55,7 @@ public sealed class HostedServiceWorkItemPipelineTests
         capture.Descriptor.ContractType.Should().Be(contract);
         capture.Descriptor.EntryMethod!.DeclaringType.Should().Be(typeof(TImplementation));
         capture.Descriptor.Point.Should().Be(HostedServiceExecutionPoints.WorkItem);
-        capture.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+        capture.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Inherit);
         capture.Target.Should().BeOfType<TImplementation>();
         capture.PipelineScopeIdentity.Should().NotBe(Guid.Empty);
         capture.PipelineScopeIdentity.Should().Be(capture.WorkItemScopeIdentity);
@@ -204,7 +204,7 @@ public sealed class HostedServiceWorkItemPipelineTests
     private sealed class InterfaceUntypedWorkItem(ScopeIdentity identity, WorkItemCapture capture)
         : IUntypedWorkItem, IAsyncDisposable
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         Task IHostedServiceWorkItem.ExecuteAsync(CancellationToken cancellationToken)
         {
             capture.WorkItemScopeIdentity = identity.Value;
@@ -222,7 +222,7 @@ public sealed class HostedServiceWorkItemPipelineTests
     private sealed class InterfaceTypedWorkItem(ScopeIdentity identity, WorkItemCapture capture)
         : ITypedWorkItem, IAsyncDisposable
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         Task<string> IHostedServiceWorkItem<WorkItemInput, string>.ExecuteAsync(
             WorkItemInput input, CancellationToken cancellationToken)
         {

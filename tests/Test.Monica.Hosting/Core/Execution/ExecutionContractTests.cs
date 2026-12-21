@@ -155,12 +155,12 @@ public sealed class ExecutionContractTests
             entryMethod: null,
             isBusinessOperation: true,
             transactionMode: ExecutionTransactionMode.Automatic);
-        var nonTransactional = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
+        var inherit = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
             point,
             typeof(ExecutionContractTests),
             entryMethod: null,
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
         var infrastructureOperation = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
             point,
             typeof(ExecutionContractTests),
@@ -168,7 +168,7 @@ public sealed class ExecutionContractTests
             isBusinessOperation: false,
             transactionMode: ExecutionTransactionMode.Automatic);
 
-        nonTransactional.Should().NotBeSameAs(automatic);
+        inherit.Should().NotBeSameAs(automatic);
         infrastructureOperation.Should().NotBeSameAs(automatic);
     }
 
@@ -243,8 +243,16 @@ public sealed class ExecutionContractTests
     }
 
     [Theory]
-    [InlineData(nameof(NonTransactionalOperation), ExecutionTransactionMode.Automatic, ExecutionTransactionMode.None)]
-    [InlineData(nameof(AutomaticOperation), ExecutionTransactionMode.None, ExecutionTransactionMode.Automatic)]
+    [InlineData(0, "Inherit")]
+    [InlineData(1, "Automatic")]
+    public void ExecutionTransactionMode_WhenReadByValue_ShouldUsePublishedName(int value, string name)
+    {
+        Assert.Equal(name, Enum.GetName((ExecutionTransactionMode)value));
+    }
+
+    [Theory]
+    [InlineData(nameof(InheritOperation), ExecutionTransactionMode.Automatic, ExecutionTransactionMode.Inherit)]
+    [InlineData(nameof(AutomaticOperation), ExecutionTransactionMode.Inherit, ExecutionTransactionMode.Automatic)]
     public void ExecutionDescriptor_WhenEntryMethodDeclaresTransactionMode_ShouldOverrideAdapterDefault(
         string methodName, ExecutionTransactionMode adapterDefault, ExecutionTransactionMode expected)
     {
@@ -260,7 +268,7 @@ public sealed class ExecutionContractTests
     }
 
     [Theory]
-    [InlineData(nameof(NonTransactionalOperation))]
+    [InlineData(nameof(InheritOperation))]
     [InlineData(nameof(AutomaticOperation))]
     public void ExecutionDescriptor_WhenMethodOverridesDifferentAdapterDefaults_ShouldReturnMemoizedInstance(string methodName)
     {
@@ -272,14 +280,14 @@ public sealed class ExecutionContractTests
             entryMethod,
             isBusinessOperation: true,
             transactionMode: ExecutionTransactionMode.Automatic);
-        var noneDefault = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
+        var inheritDefault = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
             point,
             typeof(ExecutionContractTests),
             entryMethod,
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
 
-        noneDefault.Should().BeSameAs(automaticDefault);
+        inheritDefault.Should().BeSameAs(automaticDefault);
     }
 
     [Fact]
@@ -290,7 +298,7 @@ public sealed class ExecutionContractTests
             typeof(TransactionalExplicitComponent),
             typeof(IExplicitContract),
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
 
         descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Automatic);
         descriptor.TransactionDbContextTypes.Should().Equal(typeof(FirstTransactionContext), typeof(SecondTransactionContext));
@@ -309,7 +317,7 @@ public sealed class ExecutionContractTests
     }
 
     [Fact]
-    public void ExecutionDescriptor_WhenNoneDeclaresContextSelection_ShouldRejectContradictoryPolicy()
+    public void ExecutionDescriptor_WhenInheritDeclaresContextSelection_ShouldRejectContradictoryPolicy()
     {
         Action create = () => _ = ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
             new ExecutionPoint("test.invalid-transaction-policy"),
@@ -326,7 +334,7 @@ public sealed class ExecutionContractTests
     [InlineData(nameof(NullEntryTransactionOperation), typeof(ArgumentException))]
     [InlineData(nameof(DuplicateContextsTransactionOperation), typeof(ArgumentException))]
     [InlineData(nameof(UndefinedModeTransactionOperation), typeof(ArgumentOutOfRangeException))]
-    [InlineData(nameof(NoneWithIsolationOperation), typeof(InvalidOperationException))]
+    [InlineData(nameof(InheritWithIsolationOperation), typeof(InvalidOperationException))]
     [InlineData(nameof(InvalidIsolationOperation), typeof(ArgumentOutOfRangeException))]
     public void ExecutionDescriptor_WhenMethodTransactionDeclarationIsInvalid_ShouldFailBeforeExecution(
         string methodName, Type exceptionType)
@@ -356,7 +364,7 @@ public sealed class ExecutionContractTests
 
     [Theory]
     [InlineData(typeof(InheritedTransactionComponent), ExecutionTransactionMode.Automatic)]
-    [InlineData(typeof(OverrideTransactionComponent), ExecutionTransactionMode.None)]
+    [InlineData(typeof(OverrideTransactionComponent), ExecutionTransactionMode.Inherit)]
     public void ExecutionDescriptor_WhenEntryMethodOverridesAnnotatedBase_ShouldInheritOrReplaceItsDeclaration(
         Type componentType, ExecutionTransactionMode expected)
     {
@@ -365,7 +373,7 @@ public sealed class ExecutionContractTests
             componentType,
             typeof(IExplicitContract),
             isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.None);
+            transactionMode: ExecutionTransactionMode.Inherit);
 
         descriptor.TransactionMode.Should().Be(expected);
         descriptor.EntryMethod!.DeclaringType.Should().Be(componentType);
@@ -379,8 +387,8 @@ public sealed class ExecutionContractTests
         }
     }
 
-    [ExecutionTransaction(ExecutionTransactionMode.None)]
-    private static void NonTransactionalOperation(string value)
+    [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
+    private static void InheritOperation(string value)
     {
     }
 
@@ -389,13 +397,13 @@ public sealed class ExecutionContractTests
     {
     }
 
-    [ExecutionTransaction(ExecutionTransactionMode.None, IsolationLevel = System.Data.IsolationLevel.Serializable)]
-    private static void NoneWithIsolationOperation(string value) { }
+    [ExecutionTransaction(ExecutionTransactionMode.Inherit, IsolationLevel = System.Data.IsolationLevel.Serializable)]
+    private static void InheritWithIsolationOperation(string value) { }
 
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, IsolationLevel = (System.Data.IsolationLevel)12345)]
     private static void InvalidIsolationOperation(string value) { }
 
-    [ExecutionTransaction(ExecutionTransactionMode.None, DbContextTypes = new[] { typeof(FirstTransactionContext) })]
+    [ExecutionTransaction(ExecutionTransactionMode.Inherit, DbContextTypes = new[] { typeof(FirstTransactionContext) })]
     private static void InvalidTransactionOperation(string value)
     {
     }
@@ -491,7 +499,7 @@ public sealed class ExecutionContractTests
 
     private sealed class OverrideTransactionComponent : BaseTransactionComponent
     {
-        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
         public override Task ExecuteAsync(string input) => Task.CompletedTask;
     }
 

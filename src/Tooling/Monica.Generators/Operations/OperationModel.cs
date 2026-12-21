@@ -195,7 +195,7 @@ internal sealed class OperationModel
         {
             var transaction = current.GetAttributes().FirstOrDefault(a =>
                 a.AttributeClass?.ToDisplayString() == "Monica.Core.Execution.ExecutionTransactionAttribute");
-            if (transaction != null) return transaction.Argument(0) != "None";
+            if (transaction != null) return transaction.Argument(0) != "Inherit";
         }
         return defaultAutomatic;
     }

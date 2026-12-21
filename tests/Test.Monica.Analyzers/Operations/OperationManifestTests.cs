@@ -18,6 +18,7 @@ public sealed class OperationManifestTests
         var root = document.RootElement;
         Assert.Equal(3, root.GetProperty("schemaVersion").GetInt32());
         var operation = Assert.Single(root.GetProperty("operations").EnumerateArray());
+        Assert.Equal("Inherit", operation.GetProperty("transaction").GetProperty("mode").GetString());
         Assert.Equal(JsonValueKind.Null, operation.GetProperty("publicHttpBinding").ValueKind);
         Assert.Equal(JsonValueKind.Null, operation.GetProperty("internalRpcBinding").ValueKind);
         Assert.Equal(["System.Int32", "System.Threading.CancellationToken"], operation.GetProperty("parameters").EnumerateArray()

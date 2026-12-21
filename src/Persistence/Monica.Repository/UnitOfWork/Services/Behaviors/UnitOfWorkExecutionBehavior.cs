@@ -22,8 +22,8 @@ public sealed class UnitOfWorkExecutionBehavior<TInput, TResult>(IUnitOfWorkMana
         context.Features.TryGet<UnitOfWorkScopeOptions>(out var options);
         if (options?.IsReadOnly == true && context.Descriptor.Intent == OperationIntent.Command)
             throw new InvalidOperationException("A Command cannot declare read-only UnitOfWorkScopeOptions. Use writable options or a Query.");
-        // None does not open a transaction, but nested entries still validate participation and failures.
-        if (context.Descriptor.TransactionMode == ExecutionTransactionMode.None && unitOfWorkManager.Current is null)
+        // Inherit still requires the active owner's participation and failure checks.
+        if (context.Descriptor.TransactionMode == ExecutionTransactionMode.Inherit && unitOfWorkManager.Current is null)
             return await next();
         using var execution = (services?.GetService(typeof(ExecutionScopeContext)) as ExecutionScopeContext)
             ?.Enter(services!, context.Descriptor, context.InvocationId);

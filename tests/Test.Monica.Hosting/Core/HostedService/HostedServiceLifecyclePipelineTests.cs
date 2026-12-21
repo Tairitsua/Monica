@@ -199,7 +199,7 @@ public sealed class HostedServiceLifecyclePipelineTests
             CancellationToken cancellationToken = default,
             ExecutionFeatureCollection? features = null)
         {
-            descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+            descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Inherit);
             var feature = features!.GetRequired<HostedServiceExecutionFeature>();
             steps.Enqueue($"{feature.Phase}:pipeline-before");
 
@@ -217,7 +217,7 @@ public sealed class HostedServiceLifecyclePipelineTests
             CancellationToken cancellationToken = default,
             ExecutionFeatureCollection? features = null)
         {
-            descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+            descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Inherit);
             var feature = features!.GetRequired<HostedServiceExecutionFeature>();
             steps.Enqueue($"{feature.Phase}:pipeline-before");
 

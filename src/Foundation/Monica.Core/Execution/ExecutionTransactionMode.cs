@@ -1,20 +1,21 @@
 namespace Monica.Core.Execution;
 
 /// <summary>
-/// Defines whether an execution boundary participates in Monica's automatic transaction behavior.
+/// Controls whether the registered unit-of-work behavior starts a unit of work when none is active.
+/// Both modes join an active unit of work in the current scope.
 /// </summary>
 public enum ExecutionTransactionMode
 {
     /// <summary>
-    /// Skips the automatic outer unit of work, including its save, domain-event drain, and commit.
-    /// An enclosing unit of work remains active; independent writes require a fresh scope.
+    /// Joins the caller's unit of work if one exists. Otherwise the method runs without an automatic
+    /// unit of work. This is the default for queries.
     /// </summary>
-    None,
+    Inherit = 0,
 
     /// <summary>
-    /// Allows the registered unit-of-work behavior to wrap the complete execution boundary, save its changes,
-    /// and commit on normal completion regardless of a returned business result. An explicit abort or an
-    /// exception escaping the owning boundary rolls back the operation.
+    /// Joins the caller's unit of work or starts one for this execution. This is the default for commands.
+    /// The owner commits on normal completion, including a returned business failure. An explicit abort
+    /// or an exception escaping the owner rolls back the operation.
     /// </summary>
-    Automatic
+    Automatic = 1
 }

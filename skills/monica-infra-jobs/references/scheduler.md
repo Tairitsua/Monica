@@ -100,7 +100,7 @@ Inject `ITriggeredJobManager` and call `EnqueueAsync(new RefreshOrderArgs { Orde
 Key execution defaults and traps:
 - Job instances are transient in a fresh DI scope per execution. Without `[JobConfig]` overrides, `MaxConcurrency` is `1`, `RetryCount` is `0`, and per-attempt timeout is 1 hour.
 - At capacity, triggered work waits durably, while recurring occurrences record `Skipped` to prevent unbounded backlogs.
-- Jobs default to **no automatic application UnitOfWork**. Default Shared Local API calls own fresh scopes per call; see [Shared and Independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) when an atomic outer boundary is needed.
+- Recurring and triggered jobs default to `ExecutionTransactionMode.Inherit`. Without an owner, each Shared local API call runs in a fresh scope. See [Shared and Independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) when an atomic outer boundary is needed.
 - New framework-created instance IDs use UUIDv7 (`D` format); reuse an accepted instance ID on retries rather than generating a new one.
 
 ### Commit application writes in one attempt

@@ -31,7 +31,7 @@ public sealed class JobExecutorExecutionPipelineTests
 
         pipeline.Invocations.Should().Be(1);
         pipeline.Descriptor.Point.Should().Be(JobSchedulerExecutionPoints.RecurringAttempt);
-        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Inherit);
         pipeline.Feature.Should().Be(new JobExecutionFeature("recurring-1", JobType.Recurring));
         scope.ServiceProvider.GetRequiredService<RecordingRecurringJob>().Invocations.Should().Be(1);
     }
@@ -107,7 +107,7 @@ public sealed class JobExecutorExecutionPipelineTests
         assertion.Which.Should().BeSameAs(expected);
         pipeline.Invocations.Should().Be(1);
         pipeline.Descriptor.Point.Should().Be(JobSchedulerExecutionPoints.TriggeredAttempt);
-        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.None);
+        pipeline.Descriptor.TransactionMode.Should().Be(ExecutionTransactionMode.Inherit);
         pipeline.Feature.Should().Be(new JobExecutionFeature("triggered-1", JobType.Triggered));
     }
 

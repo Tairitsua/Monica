@@ -87,7 +87,7 @@ def validate_bindings(entry: dict, location: str, transport_ids: set[str]) -> No
 
 def validate_policy(entry: dict, location: str) -> None:
     transaction = entry["transaction"]
-    if (not isinstance(transaction, dict) or transaction.get("mode") not in ("None", "Automatic") or
+    if (not isinstance(transaction, dict) or transaction.get("mode") not in ("Inherit", "Automatic") or
             not text(transaction.get("isolation")) or not isinstance(transaction.get("contexts"), list) or
             not all(text(context) for context in transaction["contexts"])):
         raise ValueError(f"{location} has an invalid transaction")

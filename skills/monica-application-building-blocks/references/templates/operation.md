@@ -32,7 +32,9 @@ internal sealed class CommandHandlerApproveOrder(IRepositoryOrder repository) : 
 }
 ```
 
-A failure result alone permits commit. [Abort explicitly](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) if earlier writes must roll back.
+Use the default automatic command and call other local operations through their generated API. The owner commits shared changes. A returned failure permits commit, for example when saving an unsuccessful attempt. For a required step, inject the scoped `IUnitOfWorkManager manager` and use [explicit abort](../../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort) with `result.EnsureSuccess(manager)` from `Monica.Repository.UnitOfWork.Abstractions`. The owner rolls back even if a caller catches the rejection.
+
+Reserve `ExecutionTransactionMode.Inherit` on commands for orchestration that should not open its own unit of work. It still joins an active owner. Keep partial-success batches and retry loops outside the atomic operation.
 
 ## Read an order summary
 

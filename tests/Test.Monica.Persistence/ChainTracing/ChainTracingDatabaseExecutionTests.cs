@@ -198,7 +198,7 @@ public sealed class ChainTracingDatabaseExecutionTests
     private static ExecutionDescriptor Descriptor(bool isBusinessOperation = true)
         => ExecutionDescriptor.ForMethod<string, ExecutionUnit>(
             new ExecutionPoint("test.chain-tracing.background"), typeof(ChainTracingDatabaseExecutionTests),
-            null, isBusinessOperation, ExecutionTransactionMode.None);
+            null, isBusinessOperation, ExecutionTransactionMode.Inherit);
 
     private sealed class TracingFactory(CancellationTokenSource? cancelOnCommand = null, int maxNodeCount = 1000)
         : MonicaTestApplicationFactory<ModuleChainTracing>

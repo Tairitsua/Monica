@@ -66,7 +66,7 @@ public static class OperationManifest
                     Transaction = new
                     {
                         Mode = transaction?.Mode ?? (operation.Intent == OperationIntent.Command
-                            ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.None),
+                            ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.Inherit),
                         Isolation = transaction?.IsolationLevel ?? System.Data.IsolationLevel.Unspecified,
                         Contexts = (transaction?.DbContextTypes ?? []).Select(TypeName)
                     },

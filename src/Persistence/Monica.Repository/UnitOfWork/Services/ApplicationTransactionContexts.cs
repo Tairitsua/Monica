@@ -65,7 +65,7 @@ internal sealed class ApplicationTransactionContexts
         }
         if (domain is null || !_contexts.TryGetValue(domain, out var contexts)) return [];
         if (contexts.Length == 1) return contexts;
-        if (descriptor.TransactionMode == ExecutionTransactionMode.None) return [];
+        if (descriptor.TransactionMode == ExecutionTransactionMode.Inherit) return [];
         throw new InvalidOperationException($"Domain '{domain}' has multiple UnitOfWork contexts: {string.Join(", ", contexts.Select(type => type.Name))}. " +
             "Select the primary with AddUnitOfWork(options => options.ForDomain(...)) or set ExecutionTransaction.DbContextTypes on the operation.");
     }

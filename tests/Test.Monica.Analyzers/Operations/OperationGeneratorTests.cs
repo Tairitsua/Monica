@@ -204,7 +204,7 @@ public sealed class OperationGeneratorTests
     [InlineData("", "[Authorize]")]
     [InlineData("", "[RequirePermission(\"Sales.Read\")]")]
     [InlineData("", "[Requirements]")]
-    [InlineData("", "[ExecutionTransaction(ExecutionTransactionMode.None)]")]
+    [InlineData("", "[ExecutionTransaction(ExecutionTransactionMode.Inherit)]")]
     public void Generate_WhenContractDeclaresServerPolicy_ShouldReportThePolicyOwner(string api, string method)
     {
         var run = GeneratorTestHarness.Run(Prelude + $$"""
@@ -264,7 +264,7 @@ public sealed class OperationGeneratorTests
             }
             internal sealed class QueryHandlerCount : QueryHandler<ISalesQueryApi>
             {
-                [Monica.Core.Authorization.RequirePermission("Sales.Read"), ExecutionTransaction(ExecutionTransactionMode.None)]
+                [Monica.Core.Authorization.RequirePermission("Sales.Read"), ExecutionTransaction(ExecutionTransactionMode.Inherit)]
                 public Task<Result<int>> CountAsync() => Task.FromResult(Result.Success(0));
             }
             """, new OperationSourceGenerator());
@@ -396,7 +396,7 @@ public sealed class OperationGeneratorTests
 
     [Theory]
     [InlineData("QueryOperation", true)]
-    [InlineData("CommandOperation, ExecutionTransaction(ExecutionTransactionMode.None)", false)]
+    [InlineData("CommandOperation, ExecutionTransaction(ExecutionTransactionMode.Inherit)", false)]
     public void Generate_WhenStreamingAnOverride_ShouldUseTheEffectiveTransactionMode(string attributes, bool rejected)
     {
         var run = GeneratorTestHarness.RunRole("Sales.Role", RolePrelude + $$"""
