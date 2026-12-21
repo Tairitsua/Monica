@@ -10,7 +10,9 @@
 
 ## Local privacy
 
-The site can suggest a profile. Project access happens in a separate local editor. Keep the editor on loopback and treat the session URL like a secret. Never paste it into chat, diagnostics or commits. Inspect generated instructions for machine-specific source paths before sharing them. Do not commit cache entries, registry files, local request JSON or diagnostic logs.
+The site can suggest a profile. On the installed channel's HTTPS site, allow local access to use the verified local editor in the same tab. With HTTP, blocked browser access or a different site origin, choose **Open local Guide** or run `monica guide`. If a new release is missing from the local cache, run `monica products --refresh` while connected to that channel and retry.
+
+Both modes keep project selection, review and approval on loopback. Keep the local session link private. Never paste it into chat, diagnostics or commits. Inspect generated instructions for machine-specific source paths before sharing them. Do not commit cache entries, registry files, local request JSON or diagnostic logs.
 
 Bindings are lookup locators. Read current identity, commit, path and dirty state each time. A binding cannot authorize a checkout mutation or a remote action.
 
