@@ -14,7 +14,11 @@ Choose the element from the value and action. The form-control classes shown her
 | Search a large choice list | `MoCombobox` with `MoSelection<T>` | Search text, highlighted item, selected key and committed value stay distinct |
 | Edit a date or local time | `date`, `time` or `datetime-local` input | Precision, optional values, offset and conversion policy |
 
-A date-only value has no time zone. A `datetime-local` field supplies no offset. For a scheduled instant use the feature's declared time zone, handle invalid or ambiguous local times explicitly and choose `step` to match the stored precision. Use the [time display contract](../../monica-ui-components/references/time-display.md) for readouts. Native selection and calendar panels follow the browser and operating system.
+A date-only value has no time zone. A `datetime-local` field supplies no offset. For a scheduled instant use the feature's declared time zone, handle invalid or ambiguous local times explicitly and choose `step` to match the stored precision. Use the [time display contract](../../monica-ui-components/references/time-display.md) for readouts. The browser and operating system own date and time panels.
+
+Let `select.mo-input` draw its own arrow. Console styles the native single-select picker where supported. For status filters, add `mo-vl-status-select` to the select and apply each record’s existing `MoVisualRole.ToCssClass()` to its option. Keep a text label for every state. Check long labels, selection and keyboard focus separately. Multiple selections and listboxes retain platform behavior.
+
+Use a checkbox with `role="switch"` for immediate settings. For a pending button, preserve its label, set `aria-busy="true"` and prevent repeat activation. Console supplies the indicator.
 
 Within a form, reserve `type="submit"` for the intended commit. Check validity and authorization again at the command boundary. Use `aria-describedby` to associate guidance and errors with the input. Serialize ARIA states as lowercase strings. Bind genuine HTML booleans such as `disabled` to Boolean expressions.
 

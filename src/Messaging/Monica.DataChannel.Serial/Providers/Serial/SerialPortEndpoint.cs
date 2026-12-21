@@ -7,8 +7,10 @@ namespace Monica.DataChannel.Providers.Serial;
 
 /// <summary>Owns a serial port, preserves raw bytes, and awaits inbound pipeline work before reading another chunk.</summary>
 public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEndpoint> logger)
-    : CommunicationEndpointBase<SerialPortOptions>(metadata)
+    : CommunicationEndpointBase<SerialPortOptions>(metadata), IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable => _port?.IsOpen == true;
+
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private SerialPort? _port;
     private CancellationTokenSource? _source;
@@ -46,8 +48,11 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
             var port = _port;
             if (port?.IsOpen != true)
                 throw new IOException("The serial port is not open.");
-            await port.BaseStream.WriteAsync(bytes, data.CancellationToken);
-            await port.BaseStream.FlushAsync(data.CancellationToken);
+            var stream = port.BaseStream;
+            data.BeginWrite();
+            await stream.WriteAsync(bytes, data.CancellationToken);
+            await stream.FlushAsync(data.CancellationToken);
+            data.CompleteWrite();
         }
         finally { _writeLock.Release(); }
     }

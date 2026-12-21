@@ -2,5 +2,4 @@
 .scheduler-schedule-dialog::backdrop,
 .scheduler-policy-dialog::backdrop {
     backdrop-filter: blur(2px);
-    background: color-mix(in srgb, var(--mo-color-text) 35%, transparent);
 }

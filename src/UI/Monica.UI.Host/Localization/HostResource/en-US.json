@@ -38,7 +38,9 @@
     "Interrupted": "Connection interrupted",
     "Retry": "Reconnect",
     "Expired": "This session has ended. Copy any unsaved changes before reloading.",
-    "Reconnecting": "Reconnecting…",
+    "Attempt": "Attempt {0}",
+    "Reconnecting": "Reconnecting",
+    "ReconnectingHint": "You can continue when the connection is restored.",
     "Offline": "Could not reconnect. Check your connection and try again."
   }
 }

@@ -187,6 +187,7 @@
     "CopySuccess": "Copied to clipboard",
     "CopyFailure": "Could not copy to clipboard",
     "IdCopied": "Instance ID copied",
+    "IdCopyFailed": "The instance ID could not be copied.",
     "AllJobs": "All jobs",
     "ScopeChoices": "Choices use {0} of {1} retained definitions; exact route scopes remain available.",
     "SelectRow": "Select",
@@ -552,7 +553,7 @@
       "SelectPage": "Select page",
       "SelectJob": "Select {0}",
       "ToolbarLabel": "Selected recurring job operations",
-      "Count": "{0} recurring job(s) selected",
+      "Count": "Selected recurring jobs · {0}",
       "Description": "Batch changes retain each job's independent retention policy and optimistic concurrency fence.",
       "ManualPauseUnavailable": "One or more selected jobs already run in Manual mode; quick Pause is unavailable for that selection.",
       "Clear": "Clear selection"
@@ -570,8 +571,8 @@
       "Empty": "Select at least one recurring job.",
       "PauseTitle": "Pause selected recurring jobs?",
       "ResumeTitle": "Resume selected recurring jobs?",
-      "PauseMessage": "Pause new recurring occurrences for {0} selected job(s)? Existing queued and running executions are unchanged.",
-      "ResumeMessage": "Resume {0} selected job(s) from their next future occurrence? Disabled-period occurrences are not replayed.",
+      "PauseMessage": "No new recurring executions will be scheduled. Queued and running executions are unaffected.",
+      "ResumeMessage": "Scheduling resumes at the next planned time. Missed executions will not be replayed.",
       "PauseUnavailableManual": "Quick Pause is unavailable because one or more selected jobs are already suppressed by Manual mode without an operator pause.",
       "Result": "{0} policy update(s) succeeded; {1} failed.",
       "ResultManualRemains": "{0} operator pause update(s) succeeded; {1} failed. Manual mode still suppresses automatic materialization where configured."
@@ -986,7 +987,7 @@
     },
     "Cancel": {
       "Title": "Cancel execution?",
-      "Message": "Queued execution {0} will be cancelled immediately. A running execution receives a durable cooperative cancellation request.",
+      "Message": "A queued execution will be cancelled immediately. A running execution receives a durable cooperative cancellation request.",
       "Requested": "Cancellation was persisted.",
       "Failed": "Cancellation could not be persisted.",
       "Cancelled": "The queued execution was cancelled.",

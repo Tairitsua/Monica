@@ -1,7 +1,4 @@
-.external-mcp-heading, .external-mcp-form, .external-mcp-actions { min-width: 0; color: var(--mo-color-text); box-sizing: border-box; }
-.external-mcp-heading { padding: 24px 64px 20px 24px; border-bottom: 1px solid var(--mo-color-border); }
-.external-mcp-heading ::deep .mo-dialog-heading { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
-.external-mcp-form { container: mcp-editor / inline-size; padding: 24px; width: 100%; }
+.external-mcp-form { container: mcp-editor / inline-size; min-width: 0; }
 .profile-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .profile-groups { display: grid; gap: 24px; min-width: 0; }
 .profile-section { display: grid; gap: 18px; min-width: 0; }
@@ -21,9 +18,5 @@
 .external-mcp-form .mo-input { font-size: .875rem; }
 .external-mcp-form .mo-field > small { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
 
-.external-mcp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; padding: 24px; width: 100%; border-top: 1px solid var(--mo-color-border); }
-.external-mcp-actions .mo-button[aria-disabled="true"] { color: var(--mo-color-disabled); }
-
-.profile-final-actions { display:flex; align-items:center; gap:8px; }
+.profile-test { margin-inline-end: auto; }
 @container mcp-editor (max-width: 520px) { .connection-grid, .header-fields { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .external-mcp-heading { padding: 16px 56px 16px 16px; } .external-mcp-form, .external-mcp-actions { padding: 16px; } .external-mcp-actions { justify-content:space-between; } .profile-final-actions { margin-inline-start:auto; } }

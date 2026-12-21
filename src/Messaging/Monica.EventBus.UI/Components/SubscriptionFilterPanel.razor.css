@@ -8,7 +8,6 @@
 .subscription-filters .mo-input { font-size: .82rem; }
 .subscription-filters input::placeholder { color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); opacity: 1; }
 .subscription-filters .mo-field:focus-within > span { color: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text)); }
-.subscription-filters select.mo-input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-filter-footer { display: flex; gap: 12px; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--mo-color-divider); }
 .subscription-state-filters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .subscription-state-filter { --state-color: var(--mo-color-text-muted); }

@@ -8,10 +8,10 @@
     overscroll-behavior: contain;
     padding: 6px;
     border: 1px solid var(--mo-color-border);
-    border-radius: 12px;
-    background: var(--mo-color-surface);
+    border-radius: var(--mo-card-border-radius, var(--mo-radius-tile));
+    background: var(--mo-color-surface-floating);
     color: var(--mo-color-text);
-    box-shadow: var(--mo-shadow-1);
+    box-shadow: var(--mo-shadow-8);
 }
 .mo-context-menu-item {
     display: flex;
@@ -22,7 +22,7 @@
     margin: 0;
     padding: 7px 10px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--mo-input-border-radius, var(--mo-radius-control));
     font: 400 13px/1.5 var(--mo-font-family-body);
     text-align: start;
     background: transparent;

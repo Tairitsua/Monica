@@ -3,10 +3,20 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IDisposable
 
-<div class="mo-notice" data-tone="@Notice.Kind.ToString().ToLowerInvariant()">
+<div class="mo-notice" data-tone="@Notice.Kind.ToString().ToLowerInvariant()"
+     @onpointerenter="() => _hovered = true" @onpointerleave="() => _hovered = false"
+     @onfocusin="() => _focused = true" @onfocusout="() => _focused = false">
+    <MoIcon Icon="@StatusIcon" Size="18px" />
     <span role="@(Notice.Kind == MoNoticeKind.Error ? "alert" : "status")">@Notice.Message</span>
     <button type="button" class="mo-icon-button" aria-label="@L["Common:Close"]" @onclick="Dismiss">
-        <MoIcon Icon="@MoIcons.Close" Size="16px" />
+        @if (Notice.VisibleTime is not null)
+        {
+            <svg class="mo-notice-clock" viewBox="0 0 24 24" aria-hidden="true" style="@_timing" data-paused="@(Paused ? "true" : null)">
+                <circle cx="12" cy="12" r="10.5" />
+                <circle cx="12" cy="12" r="10.5" pathLength="1" />
+            </svg>
+        }
+        <MoIcon Icon="@MoIcons.Close" Size="14px" />
     </button>
 </div>
 
@@ -14,24 +24,61 @@
     /// <summary>The announcement owned by this row.</summary>
     [Parameter, EditorRequired] public MoNotice Notice { get; set; } = null!;
 
-    private readonly CancellationTokenSource _lifetime = new();
+    private const int DISPLAY_MS = 6000;
+    private CancellationTokenSource? _delay;
+    private string? _timing;
+    private bool _hovered;
+    private bool _focused;
+    private bool Paused => _hovered || _focused;
+    private string StatusIcon => Notice.Kind switch
+    {
+        MoNoticeKind.Success => MoIcons.Success,
+        MoNoticeKind.Warning => MoIcons.Warning,
+        MoNoticeKind.Error => MoIcons.Error,
+        _ => MoIcons.Info
+    };
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        // Only a new outlet needs an offset. Play state preserves progress on ordinary renders.
+        if (Notice.VisibleTime is { } clock)
+            _timing = $"--duration:{DISPLAY_MS}ms;--offset:-{clock.ElapsedMilliseconds}ms";
+    }
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || Notice.Kind is MoNoticeKind.Warning or MoNoticeKind.Error) return;
-        var token = _lifetime.Token;
-        try { await Task.Delay(TimeSpan.FromSeconds(6), token); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        if (!token.IsCancellationRequested) Dismiss();
+        if (Notice.VisibleTime is not { } clock) return;
+        if (Paused)
+        {
+            StopTimer();
+            return;
+        }
+        if (_delay is not null) return;
+
+        _delay = new();
+        var token = _delay.Token;
+        clock.Start();
+        try
+        {
+            await Task.Delay((int)Math.Max(0, DISPLAY_MS - clock.ElapsedMilliseconds), token);
+            if (!token.IsCancellationRequested) Dismiss();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private void Dismiss() => Notifications.Dismiss(Notice);
 
-    /// <summary>Cancel a pending timeout on dismissal or transfer to another modal.</summary>
-    public void Dispose()
+    private void StopTimer()
     {
-        _lifetime.Cancel();
-        _lifetime.Dispose();
+        if (_delay is null) return;
+        Notice.VisibleTime?.Stop();
+        _delay.Cancel();
+        _delay.Dispose();
+        _delay = null;
     }
+
+    /// <summary>Retain elapsed time if the notification moves to another outlet.</summary>
+    public void Dispose() => StopTimer();
 }

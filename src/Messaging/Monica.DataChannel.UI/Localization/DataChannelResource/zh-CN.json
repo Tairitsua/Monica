@@ -1,4 +1,31 @@
 {
+  "Output": {
+    "Title": "业务发送",
+    "State": {
+      "NotStarted": "尚未开始写入",
+      "Indeterminate": "写入结果不确定",
+      "Completed": "写入完成"
+    },
+    "Resource": "发送资源",
+    "Available": "可用",
+    "Unavailable": "不可用",
+    "LastCompleted": "最近写入完成",
+    "LastAttempt": "最近尝试",
+    "LastState": "最近写入结果",
+    "Pending": "等待写入",
+    "Active": "正在写入",
+    "Consecutive": "连续失败",
+    "Totals": "本次初始化以来",
+    "Counts": "完成 {0:N0} 次 · 失败 {1:N0} 次（其中 {2:N0} 次结果不确定）",
+    "Activity": "{0:N0} 笔 · 最长 {1:N1} 秒",
+    "LastFailure": "最近失败",
+    "Broadcast": "最近广播失败",
+    "FanOut": "完成 {0:N0} 个 · 尚未尝试 {1:N0} 个",
+    "Epoch": "当前连接标识",
+    "FailedEpoch": "失败连接标识",
+    "Scope": "不含心跳。写入完成仅表示传输操作完成，无法证明对端业务已接收。",
+    "RetryRisk": "对端可能已经收到部分或全部数据。手动重发前请核对接收记录。"
+  },
   "Setup": {
     "Start": "启动",
     "Stop": "停止",

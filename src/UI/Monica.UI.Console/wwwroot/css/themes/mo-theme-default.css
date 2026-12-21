@@ -25,6 +25,19 @@
     --mo-color-page-hero-action: var(--mo-color-text);
 }
 
+/* Keep the Precision action fills separate from the brighter dark-mode text roles. */
+:root[data-theme="default-dark"] :where(.mo-button, .mo-icon-button)[data-variant="filled"][data-tone="primary"] {
+    --mo-tone: #6350ee;
+    --mo-on-tone: #fff;
+    --mo-fill-shade: var(--mo-color-surface);
+}
+
+:root[data-theme="default-dark"] :where(.mo-button, .mo-icon-button)[data-variant="filled"][data-tone="error"] {
+    --mo-tone: #cb304e;
+    --mo-on-tone: #fff;
+    --mo-fill-shade: var(--mo-color-surface);
+}
+
 :where(:root[data-theme^="default-"] .mo-card:not(.mo-self-painted)) {
     border-color: var(--mo-color-border);
     box-shadow: none;

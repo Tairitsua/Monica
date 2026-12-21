@@ -293,7 +293,7 @@
 :is(.eb-page, .eb-overlay) ::deep .eb-mx-dot.is-hatch { background: var(--eb-unreported); box-shadow: inset 0 0 0 1px var(--mo-color-text-muted); }
 :is(.eb-page, .eb-overlay) ::deep .eb-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 20px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .eb-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; min-width: 0; }
-.eb-page ::deep .eb-toolbar-end mo-query-search { flex: 1 1 296px; }
+.eb-page ::deep .eb-toolbar-end mo-query-search { width: 296px; flex: 1 1 220px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-tl-head .is-num { text-align: right; }
 :is(.eb-page, .eb-overlay) ::deep .eb-tl-diag .i { flex: none; margin-top: 2px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-tl-diag.mo-vl-role--neutral {

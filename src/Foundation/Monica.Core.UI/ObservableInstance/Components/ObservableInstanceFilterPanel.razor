@@ -27,11 +27,11 @@
             </label>
             <label class="mo-field">
                 <span>@L["Filter:Fields:HealthState"]</span>
-                <select class="mo-input" @bind="filter.HealthStateFilter" @bind:after="ChangedAsync">
+                <select class="mo-input mo-vl-status-select" @bind="filter.HealthStateFilter" @bind:after="ChangedAsync">
                     <option value="">@L["Filter:Options:All"]</option>
                     @foreach (var health in HealthStates)
                     {
-                        <option value="@health">@L.GetHealthStateText(health)</option>
+                        <option value="@health" class="@ObservableInstanceDisplayMapping.GetHealthStateRole(health).ToCssClass()">@L.GetHealthStateText(health)</option>
                     }
                 </select>
             </label>

@@ -10,42 +10,44 @@
                                  Icon="@(IsIdReadOnly ? MoIcons.Edit : MoIcons.BookSearch)" />
     </TitleContent>
     <ChildContent>
+        @{
+            var nameError = _nameEdited ? NameValidationMessage : null;
+            var idError = _hasManualIdEdit || !string.IsNullOrWhiteSpace(Name) ? IdValidationMessage : null;
+        }
         <form id="@_formId" class="knowledge-base-fields" @onsubmit="Submit" @onsubmit:preventDefault>
             <div class="knowledge-form-field">
                 <label for="@($"{_formId}-name")">@L["RAG:Manage:CreateDialog:Name"]</label>
-                <input id="@($"{_formId}-name")" class="knowledge-form-input" value="@Name"
-                       placeholder="@L["RAG:Manage:CreateDialog:NamePlaceholder"]" aria-invalid="@(NameValidationMessage is not null ? "true" : null)"
-                       aria-describedby="@(NameValidationMessage is not null ? $"{_formId}-name-message" : null)"
+                <input id="@($"{_formId}-name")" class="mo-input" value="@Name"
+                       placeholder="@L["RAG:Manage:CreateDialog:NamePlaceholder"]" aria-invalid="@(nameError is not null ? "true" : null)"
+                       aria-describedby="@(nameError is not null ? $"{_formId}-name-message" : null)"
                        @oninput="e => OnNameChanged((string?)e.Value ?? string.Empty)" />
-                @if (NameValidationMessage is { } nameError)
+                @if (nameError is not null)
                 { <p id="@($"{_formId}-name-message")" class="knowledge-form-error">@nameError</p> }
             </div>
             <div class="knowledge-form-field">
                 <label for="@($"{_formId}-id")">@L["RAG:Manage:CreateDialog:Id"]</label>
-                <input id="@($"{_formId}-id")" class="knowledge-form-input knowledge-form-id" value="@Id"
+                <input id="@($"{_formId}-id")" class="mo-input knowledge-form-id" value="@Id"
                        placeholder="@L["RAG:Manage:CreateDialog:IdPlaceholder"]" disabled="@IsIdReadOnly" maxlength="@KnowledgeBaseIdPolicy.MaxLength"
-                       autocomplete="off" spellcheck="false" aria-invalid="@(IdValidationMessage is not null ? "true" : null)"
-                       aria-describedby="@($"{_formId}-id-help{(IdValidationMessage is not null ? $" {_formId}-id-message" : "")}")"
+                       autocomplete="off" spellcheck="false" aria-invalid="@(idError is not null ? "true" : null)"
+                       aria-describedby="@($"{_formId}-id-help{(idError is not null ? $" {_formId}-id-message" : "")}")"
                        @oninput="e => OnIdChanged((string?)e.Value ?? string.Empty)" />
                 <p id="@($"{_formId}-id-help")" class="knowledge-form-help">@IdHelperText</p>
-                @if (IdValidationMessage is { } idError)
+                @if (idError is not null)
                 { <p id="@($"{_formId}-id-message")" class="knowledge-form-error">@idError</p> }
             </div>
             <div class="knowledge-form-field">
                 <label for="@($"{_formId}-description")">@L["RAG:Manage:CreateDialog:Description"]</label>
-                <textarea id="@($"{_formId}-description")" class="knowledge-form-input" rows="3" @bind="Description" @bind:event="oninput"
+                <textarea id="@($"{_formId}-description")" class="mo-input" rows="3" @bind="Description" @bind:event="oninput"
                           placeholder="@L["RAG:Manage:CreateDialog:DescPlaceholder"]"></textarea>
             </div>
         </form>
     </ChildContent>
     <FooterContent>
-        <div class="knowledge-dialog-actions">
-            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
-            <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@(!CanSubmit)" form="@_formId"><MoIcon Icon="@(IsIdReadOnly ? MoIcons.Save : MoIcons.Add)" />
-                @(SubmitText ?? L["Common:Create"].Value)
-            </button>
-        </div>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Cancel"]</button>
+        <button type="submit" class="mo-button" data-tone="primary" data-variant="filled"
+                disabled="@(!CanSubmit)" form="@_formId"><MoIcon Icon="@(IsIdReadOnly ? MoIcons.Save : MoIcons.Add)" />
+            @(SubmitText ?? L["Common:Create"].Value)
+        </button>
     </FooterContent>
 </MoDialog>
 
@@ -65,6 +67,7 @@
     public string Description { get; set; } = string.Empty;
     private readonly string _formId = $"knowledge-base-{Guid.NewGuid():N}";
     private bool _initialized;
+    private bool _nameEdited;
     private bool _hasManualIdEdit;
 
     private string? NameValidationMessage
@@ -128,6 +131,7 @@
 
     private void OnNameChanged(string value)
     {
+        _nameEdited = true;
         Name = value;
         if (!IsIdReadOnly && !_hasManualIdEdit)
         {

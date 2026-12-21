@@ -1,7 +1,7 @@
 dialog.mo-side-sheet {
-    --mo-side-sheet-gutter: 22px;
-    --mo-side-sheet-body-start: 22px;
-    --mo-side-sheet-body-end: 22px;
+    --mo-side-sheet-gutter: 20px;
+    --mo-side-sheet-body-start: 20px;
+    --mo-side-sheet-body-end: 20px;
     position: fixed;
     inset: 0;
     margin: 0 0 0 auto;
@@ -13,27 +13,26 @@ dialog.mo-side-sheet {
     padding: 0;
     border: 0;
     color: var(--mo-color-text);
-    background: var(--mo-color-surface);
-    box-shadow: var(--mo-shadow-1);
+    background: var(--mo-color-surface-raised);
+    box-shadow: var(--mo-shadow-24);
     overscroll-behavior: contain;
 }
 .mo-side-sheet[open] { display: flex; flex-direction: column; animation: mo-side-sheet-enter .18s ease-out; }
 .mo-side-sheet::backdrop {
-    backdrop-filter: blur(2px);
-    background: color-mix(in srgb, var(--mo-color-text) 38%, transparent);
+    background: var(--mo-color-overlay);
 }
 .mo-side-sheet-title { flex: none; border-bottom: 1px solid var(--mo-color-divider); }
 .mo-side-sheet-heading {
     display: flex;
     align-items: flex-start;
     gap: 14px;
-    padding: 22px var(--mo-side-sheet-gutter);
+    padding: 16px var(--mo-side-sheet-gutter);
     min-width: 0;
 }
 .mo-side-sheet-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mo-side-sheet-identity[tabindex="-1"]:focus { outline: none; }
-.mo-side-sheet-identity > h2 { margin: 0; font-size: 22px; line-height: 1.4; font-weight: 600; }
-.mo-side-sheet .mo-side-sheet-close { flex: none; padding: 7px; width: 32px; height: 32px; }
+.mo-side-sheet-identity > h2 { margin: 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
+.mo-side-sheet .mo-side-sheet-close { flex: none; padding: 0; color: var(--mo-color-text-muted); }
 .mo-side-sheet-header { min-width: 0; }
 .mo-side-sheet-content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
 .mo-side-sheet-body,
@@ -55,7 +54,8 @@ dialog.mo-side-sheet {
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: .5rem;
-    padding: 16px var(--mo-side-sheet-gutter);
+    padding: 13px var(--mo-side-sheet-gutter);
+    background: color-mix(in srgb, var(--mo-color-background) 32%, var(--mo-color-surface-raised));
     border-top: 1px solid var(--mo-color-divider);
 }
 .mo-side-sheet-footer:empty { display: none; }
@@ -75,7 +75,7 @@ dialog.mo-side-sheet {
 .mo-side-sheet--tab-accessory .mo-side-sheet-tabs > .mo-tabs-header .mo-tab {
     min-height: 30px;
     padding: 3px 11px;
-    border-radius: 6px;
+    border-radius: var(--mo-button-border-radius, var(--mo-radius-control));
     font-size: 13px;
 }
 .mo-side-sheet--tonal-tabs .mo-side-sheet-tabs > .mo-tabs-header [aria-selected="true"] {
@@ -96,20 +96,20 @@ dialog.mo-side-sheet {
     flex: 0 1 auto;
     gap: 2px;
     padding: 3px;
-    border-radius: 9px;
+    border-radius: var(--mo-card-border-radius, var(--mo-radius-tile));
     background: var(--mo-color-surface-muted);
     box-shadow: inset 0 0 0 1px var(--mo-color-border);
 }
 .mo-side-sheet--tab-accessory .mo-side-sheet-tabs > .mo-tabs-header [aria-selected="true"] {
     background: var(--mo-color-surface);
     color: var(--mo-color-text);
-    box-shadow: 0 0 0 1px var(--mo-color-border), var(--mo-shadow-1);
+    box-shadow: 0 0 0 1px var(--mo-color-border);
 }
 @media (max-width: 600px) {
     dialog.mo-side-sheet {
-        --mo-side-sheet-gutter: 20px;
-        --mo-side-sheet-body-start: 20px;
-        --mo-side-sheet-body-end: 20px;
+        --mo-side-sheet-gutter: 16px;
+        --mo-side-sheet-body-start: 16px;
+        --mo-side-sheet-body-end: 16px;
     }
     .mo-side-sheet.mo-side-sheet--compact {
         --mo-side-sheet-gutter: 16px;

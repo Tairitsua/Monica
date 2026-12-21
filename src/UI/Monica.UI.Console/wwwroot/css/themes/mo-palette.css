@@ -12,6 +12,9 @@
     --mo-shadow-6: 0 4px 10px -4px color-mix(in srgb, var(--mo-color-shadow) 16%, transparent);
     --mo-shadow-8: 0 4px 12px -4px color-mix(in srgb, var(--mo-color-shadow) 18%, transparent);
     --mo-shadow-24: 0 12px 28px -12px color-mix(in srgb, var(--mo-color-shadow) 28%, transparent);
+    /* Dark surfaces step up in value so layers remain distinct without relying on shadow. */
+    --mo-color-surface-raised: light-dark(var(--mo-color-surface), color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)));
+    --mo-color-surface-floating: light-dark(var(--mo-color-surface), color-mix(in srgb, var(--mo-color-text) 6%, var(--mo-color-surface)));
     --mo-color-accent: rgb(var(--mo-color-accent-rgb));
     --mo-color-accent-hover: rgba(var(--mo-color-accent-rgb), var(--mo-opacity-hover));
     --mo-color-secondary: rgb(var(--mo-color-secondary-rgb));

@@ -1,4 +1,31 @@
 {
+  "Output": {
+    "Title": "Business writes",
+    "State": {
+      "NotStarted": "Write did not start",
+      "Indeterminate": "Write outcome uncertain",
+      "Completed": "Write completed"
+    },
+    "Resource": "Output resource",
+    "Available": "Available",
+    "Unavailable": "Unavailable",
+    "LastCompleted": "Last completed write",
+    "LastAttempt": "Last attempt",
+    "LastState": "Last outcome",
+    "Pending": "Waiting to write",
+    "Active": "Writing",
+    "Consecutive": "Consecutive failures",
+    "Totals": "Since initialization",
+    "Counts": "{0:N0} completed · {1:N0} failed ({2:N0} uncertain)",
+    "Activity": "{0:N0} · oldest {1:N1} s",
+    "LastFailure": "Last failure",
+    "Broadcast": "Last failed broadcast",
+    "FanOut": "{0:N0} completed · {1:N0} unattempted",
+    "Epoch": "Connection epoch",
+    "FailedEpoch": "Failed connection epoch",
+    "Scope": "Excludes heartbeats. A completed write confirms the transport operation only.",
+    "RetryRisk": "The target may have accepted some or all of the data. Check the receiving records before replaying."
+  },
   "Setup": {
     "Start": "Start",
     "Stop": "Stop",

@@ -8,22 +8,31 @@
     padding: 0;
     border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-dialog-border-radius, var(--mo-radius-default));
-    background: var(--mo-color-surface);
+    background: var(--mo-color-surface-raised);
     color: var(--mo-color-text);
     box-shadow: var(--mo-shadow-24);
     overscroll-behavior: contain;
 }
 .mo-dialog[open] { display: flex; flex-direction: column; }
-.mo-dialog::backdrop { background: color-mix(in srgb, var(--mo-color-text) 38%, transparent); }
+.mo-dialog::backdrop { background: var(--mo-color-overlay); }
 .mo-dialog-header {
     display: flex;
-    align-items: flex-start;
-    gap: 1rem;
+    align-items: center;
+    gap: .625rem;
     flex: none;
     padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--mo-color-divider);
 }
-.mo-dialog-title { flex: 1; min-width: 0; }
-.mo-dialog-close { flex: none; }
+.mo-dialog-title { flex: 1; min-width: 0; max-height: 24dvh; overflow: auto; overflow-wrap: anywhere; }
+.mo-dialog-close { flex: none; color: var(--mo-color-text-muted); }
 .mo-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .mo-dialog-actions { flex: none; }
+.mo-confirmation .mo-dialog-header { border-bottom: 0; padding-bottom: .375rem; }
+.mo-confirmation .mo-dialog-body { padding-top: 0; }
+@media (max-width: 600px) {
+    .mo-dialog-header { padding: .8125rem 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .mo-dialog[open] { animation: dialog-enter .14s ease-out; }
+}
+@keyframes dialog-enter { from { opacity: 0; transform: translateY(4px); } }

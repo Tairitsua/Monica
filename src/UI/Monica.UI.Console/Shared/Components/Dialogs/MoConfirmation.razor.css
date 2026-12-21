@@ -1,1 +1,32 @@
-.mo-confirmation-message { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mo-confirmation-title { display: flex; align-items: center; gap: .875rem; }
+.mo-confirmation-mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: var(--mo-card-border-radius, var(--mo-radius-default));
+    color: var(--mo-color-accent-solid);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.mo-confirmation-mark[data-danger] { color: var(--mo-color-error-solid); }
+.mo-confirmation-copy {
+    display: grid;
+    justify-items: start;
+    gap: .5rem;
+    padding-inline-start: 3.25rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.mo-confirmation-target {
+    max-width: 100%;
+    padding: .125rem .5rem;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-input-border-radius, var(--mo-radius-default));
+    background: var(--mo-color-surface-muted);
+    font: 500 .78125rem/1.5 var(--mo-font-family-mono);
+}
+.mo-confirmation-copy p { margin: 0; color: var(--mo-color-text-muted); font-size: .84375rem; line-height: 1.55; text-wrap: balance; }
+@media (max-width: 420px) {
+    .mo-confirmation-copy { padding-inline-start: 0; }
+}

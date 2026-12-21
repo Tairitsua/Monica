@@ -150,19 +150,24 @@ public sealed class MoDialogs : IDisposable
     }
 
     /// <summary>Opens an encoded, localized question. The safe cancel action receives initial focus.</summary>
-    public MoDialogSession OpenConfirmation(string title, string message, string confirmLabel, string cancelLabel, bool danger = false) =>
+    /// <remarks>Pass <paramref name="target"/> to show the affected record or selection separately from the consequences.</remarks>
+    public MoDialogSession OpenConfirmation(string title, string message, string confirmLabel, string cancelLabel,
+        bool danger = false, string? target = null) =>
         Open<MoConfirmation>(title, new Dictionary<string, object?>
         {
             [nameof(MoConfirmation.Message)] = message,
             [nameof(MoConfirmation.ConfirmLabel)] = confirmLabel,
             [nameof(MoConfirmation.CancelLabel)] = cancelLabel,
-            [nameof(MoConfirmation.Danger)] = danger
+            [nameof(MoConfirmation.Danger)] = danger,
+            [nameof(MoConfirmation.Target)] = target
         });
 
     /// <summary>Asks a question and returns true only on explicit approval.</summary>
-    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel, string cancelLabel, bool danger = false)
+    /// <remarks>The optional <paramref name="target"/> identifies the affected record or selection in plain text.</remarks>
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel, string cancelLabel,
+        bool danger = false, string? target = null)
     {
-        var decision = await OpenConfirmation(title, message, confirmLabel, cancelLabel, danger).Completion;
+        var decision = await OpenConfirmation(title, message, confirmLabel, cancelLabel, danger, target).Completion;
         return decision.Accepted;
     }
 

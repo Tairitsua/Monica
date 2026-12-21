@@ -7,8 +7,10 @@ using Monica.DataChannel.Pipeline;
 namespace Monica.DataChannel.Providers.UDP;
 
 /// <summary>Owns a UDP socket and awaits each received datagram's pipeline delivery.</summary>
-public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : CommunicationEndpointBase<UdpOptions>(metadata)
+public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : CommunicationEndpointBase<UdpOptions>(metadata), IChannelOutput
 {
+    bool? IChannelOutput.IsOutputAvailable => _client is not null && _remoteEndpoint is not null;
+
     private UdpClient? _client;
     private IPEndPoint? _remoteEndpoint;
     private CancellationTokenSource? _source;
@@ -24,7 +26,10 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
             throw new InvalidOperationException("The UDP endpoint is input-only.");
         var client = _client ?? throw new InvalidOperationException("The UDP endpoint is not initialized.");
         var remote = _remoteEndpoint ?? throw new InvalidOperationException("The UDP destination is not configured.");
-        await client.SendAsync(TransportPayload.GetBytes(data.Data), remote, data.CancellationToken);
+        var bytes = TransportPayload.GetBytes(data.Data);
+        data.BeginWrite();
+        await client.SendAsync(bytes, remote, data.CancellationToken);
+        data.CompleteWrite();
     }
 
     /// <inheritdoc />

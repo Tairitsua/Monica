@@ -76,9 +76,10 @@
     color: var(--mo-comic-on-warn);
 }
 
-:where(:root[data-theme^="comic-burst-"] .mo-button[data-variant="filled"]) {
-    box-shadow: 2px 2px 0 var(--mo-comic-shadow);
+:where(:root[data-theme^="comic-burst-"]) .mo-input:where(:enabled:not(:focus, [aria-invalid="true"], :user-invalid)) {
+    border: 2px solid var(--mo-comic-ink);
 }
+:where(:root[data-theme^="comic-burst-"]) .mo-input { border-width: 2px; }
 
 :where(:root[data-theme^="comic-burst-"] .mo-card:not(.mo-self-painted)) {
     background: var(--mo-comic-surface);

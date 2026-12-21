@@ -1,24 +1,7 @@
-.knowledge-base-fields { display: grid; gap: 14px; min-width: 0; padding: 0 22px 2px; }
+.knowledge-base-fields { display: grid; gap: 14px; min-width: 0; }
 .knowledge-form-field { display: grid; gap: 5px; min-width: 0; }
 .knowledge-form-field label { font-size: 13px; font-weight: 600; }
-.knowledge-form-input {
-    display: block; width: 100%; min-width: 0; padding: 6px 10px;
-    border: 1px solid var(--mo-color-input-border); border-radius: 6px;
-    background: var(--mo-color-surface); color: var(--mo-color-text);
-    font: 400 13px/1.6 var(--mo-font-family-body);
-}
-input.knowledge-form-input { height: 34px; }
-textarea.knowledge-form-input { padding: 8px 10px; resize: vertical; }
-.knowledge-form-input:focus-visible { outline: 1.5px solid var(--mo-color-accent); outline-offset: -1px; }
-.knowledge-form-input[aria-invalid=true] { border-color: var(--mo-color-error); }
-.knowledge-form-input[aria-invalid=true]:focus-visible { outline-color: var(--mo-color-error); }
-.knowledge-form-input:disabled { color: var(--mo-color-text-muted); background: var(--mo-color-background); }
 .knowledge-form-id { font-family: var(--mo-font-family-mono); }
 .knowledge-form-error, .knowledge-form-help { margin: 0; font-size: 12px; line-height: 1.5; }
 .knowledge-form-help { color: var(--mo-color-text-muted); }
 .knowledge-form-error { color: color-mix(in srgb,var(--mo-color-error) 84%,var(--mo-color-text)); }
-.knowledge-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
-.knowledge-dialog-actions .mo-button { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
-
-.knowledge-dialog-actions ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }
-@media (max-width: 600px) { .knowledge-base-fields, .knowledge-dialog-actions { padding-inline: 16px; } }

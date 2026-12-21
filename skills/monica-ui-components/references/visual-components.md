@@ -70,8 +70,8 @@ A session captures its opening parameters. Keep draft state inside the editor an
 
 Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
 
-- Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Use `OpenConfirmation` when the owner needs the handle.
-- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. New notices appear in the active modal. Opening a second modal leaves earlier transient notices at their source. Persistent alerts follow the active modal. Closing an outlet returns outstanding notices to the next active outlet. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
+- Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Pass `target: recordId` to show a plain-text identifier separately from the consequences. Use `OpenConfirmation` when the owner needs the handle.
+- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. New notices appear in the active modal. Opening a second modal leaves earlier transient notices at their source. Persistent alerts follow the active modal. Closing an outlet returns outstanding notices to the next active outlet. The queue retains at most five items. Info and Success expire after six seconds on screen. Hovering over a notice or focusing its close button pauses expiry until both leave. The remaining time follows the notice when its outlet closes. Reduced motion hides the countdown and preserves expiry. Warning and Error stay until dismissed or evicted.
 
 ## Modal evidence side sheets
 

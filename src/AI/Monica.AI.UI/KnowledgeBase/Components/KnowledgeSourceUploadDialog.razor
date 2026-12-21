@@ -14,7 +14,7 @@
     <ChildContent>
         <div class="kr-upload-form">
             <label class="kr-upload-field">@K("dlgUploadFileName")
-                <input type="text" disabled="@_reading" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
+                <input class="mo-input" type="text" disabled="@_reading" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
             </label>
             <div class="kr-upload-picker">
                 <KnowledgeFilePicker Label="@K("chooseFile")" Accept=".md,.markdown,.txt,.pdf"
@@ -37,17 +37,15 @@
                 </MoSemanticCallout>
             }
             <label class="kr-upload-field">@K("dlgUploadContent")
-                <textarea disabled="@_reading" @bind="_content" @bind:event="oninput" @bind:after="ClearFileError"
+                <textarea class="mo-input" disabled="@_reading" @bind="_content" @bind:event="oninput" @bind:after="ClearFileError"
                           rows="8" spellcheck="false"></textarea>
             </label>
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="kr-upload-actions">
-            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@K("dlgCancel")</button>
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@(!CanSubmit)" @onclick="Submit"><MoIcon Icon="@MoIcons.Upload" />@K("dlgUploadSubmit")</button>
-        </div>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@K("dlgCancel")</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                disabled="@(!CanSubmit)" @onclick="Submit"><MoIcon Icon="@MoIcons.Upload" />@K("dlgUploadSubmit")</button>
     </FooterContent>
 </MoDialog>
 

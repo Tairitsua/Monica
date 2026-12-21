@@ -5,7 +5,6 @@
 .cfg-versions-comparison-heading p { margin: 2px 0 0; color: var(--mo-color-text-muted); font-size: 12px; }
 .cfg-version-tile { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: color-mix(in srgb, var(--mo-vl-role) 77%, var(--mo-color-text)); background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface)); }
 .configuration-snapshots-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: end; padding-block: 14px 12px; }
-.configuration-snapshots-pair select.mo-input { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .configuration-snapshots-empty { display: grid; justify-items: center; gap: 14px; padding: 42px 24px; border: 1px solid var(--mo-color-divider); border-radius: var(--mo-radius-default); background: var(--mo-color-surface); text-align: center; }
 .configuration-snapshots-empty h2, .configuration-snapshots-empty p { margin: 0; }
 .configuration-snapshots-empty p { color: var(--mo-color-text-muted); line-height: 1.6; }

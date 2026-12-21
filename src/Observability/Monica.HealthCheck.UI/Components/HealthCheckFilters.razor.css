@@ -39,7 +39,7 @@
 }
 .hc-select-wrap > span { flex: none; white-space: nowrap; }
 .hc-select-wrap:focus-within { box-shadow: inset 0 0 0 1px var(--mo-color-accent); }
-.hc-select-wrap select.mo-input { min-height: 34px; padding: 4px 6px; border-color: transparent; font-size: 12.5px; min-width: 112px; max-width: 210px; margin: 0; }
+.hc-select-wrap select.mo-input { min-height: 34px; padding-inline-start: 6px; border-color: transparent; font-size: 12.5px; min-width: 112px; max-width: 210px; margin: 0; }
 .hc-select-wrap:first-child select.mo-input { min-width: 95px; }
 
 .hc-status-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }

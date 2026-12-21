@@ -63,6 +63,10 @@
                 <p class="dc-ep-transient"><MoIcon Icon="@MoIcons.Zap" Size="14px" /><span>@L["Design:Sheet:TransientTag"]</span></p>
             }
         </header>
+        @if (endpoint.OutputStatus is { } output)
+        {
+            <DataChannelOutputEvidence Status="output" ConnectionEpoch="endpoint.ConnectionEpoch" BroadcastFailure="endpoint.LastBroadcastFailure" />
+        }
         @if (endpoint.Transport is { Name: "Kafka" })
         {
             <DataChannelKafkaTransportEvidence Endpoint="endpoint" ChannelId="@Channel.Id" />

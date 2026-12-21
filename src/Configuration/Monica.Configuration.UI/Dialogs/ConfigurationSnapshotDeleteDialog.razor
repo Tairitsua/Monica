@@ -9,7 +9,10 @@
             @if (!string.IsNullOrWhiteSpace(Snapshot.Reason)) { <div><dt>@L["Group:Reason"]</dt><dd>@Snapshot.Reason</dd></div> }
         </dl>
     </div></ChildContent>
-    <FooterContent><div class="configuration-saved-version-delete-actions"><button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button><button type="button" class="mo-button" data-tone="error" data-variant="filled" @onclick="Confirm"><MoIcon Icon="@MoIcons.Delete" />@L["Snapshots:Delete:Confirm"]</button></div></FooterContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="outlined" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="error" data-variant="filled" @onclick="Confirm"><MoIcon Icon="@MoIcons.Delete" />@L["Snapshots:Delete:Confirm"]</button>
+    </FooterContent>
 </MoDialog>
 @code {
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = default!;

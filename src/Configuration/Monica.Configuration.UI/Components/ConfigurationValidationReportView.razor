@@ -1,11 +1,12 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
-<div class="mo-card pa-3 configuration-validation-report">
+<div class="mo-card configuration-validation-report">
     <div class="cfg-validation-report">
         <p class="mo-text mo-text--label">@Title</p>
         <span class="mo-text mo-text--caption">@TimeDisplay.Format(Report.GeneratedAt)</span>
-        <div class="mo-alert" data-tone="@(Report.IsValid ? "success" : "error")" role="@(Report.IsValid ? "status" : "alert")"><div>
-            @L[Report.IsValid ? "Validation:Valid" : "Validation:Invalid"]
-        </div></div>
+        <div class="mo-alert" data-tone="@(Report.IsValid ? "success" : "error")" role="@(Report.IsValid ? "status" : "alert")">
+            <MoIcon Icon="@(Report.IsValid ? MoIcons.Success : MoIcons.Error)" />
+            <div>@L[Report.IsValid ? "Validation:Valid" : "Validation:Invalid"]</div>
+        </div>
         <ConfigurationValidationIssueList Issues="Report.Issues" JumpRequested="JumpRequested" />
     </div>
 </div>

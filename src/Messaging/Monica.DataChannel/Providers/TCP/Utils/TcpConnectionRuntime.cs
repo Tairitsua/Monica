@@ -146,7 +146,15 @@ public sealed class TcpConnectionRuntime
             var elapsed = DateTime.UtcNow - connection.LastSendMsgTime.GetValueOrDefault();
             if (elapsed >= sendInterval.Value)
             {
-                await connection.SendMsg(Encoding.UTF8.GetBytes(CreateHeartbeatPayload()), logger, cancellationToken);
+                try
+                {
+                    await connection.SendMsg(Encoding.UTF8.GetBytes(CreateHeartbeatPayload()), logger, cancellationToken);
+                }
+                catch (TimeoutException) when (connection.Connected)
+                {
+                    // A heartbeat waiting for the send lock must not terminate another frame.
+                    logger.LogDebug("Heartbeat skipped while TCP connection {ConnectionName} was busy.", connection.ConnectionName);
+                }
             }
 
             await Task.Delay(HEARTBEAT_POLL_INTERVAL, cancellationToken);
@@ -163,7 +171,8 @@ public sealed class TcpConnectionRuntime
 
         lock (_serverGroupLock)
         {
-            _clients.TryRemove(connectionName, out _);
+            // A delayed receive-loop cleanup must not unregister a new socket with the same name.
+            if (!_clients.TryRemove(new KeyValuePair<string, TcpClientExtends>(connectionName, connection))) return;
             if (!_serverGroupByConnection.Remove(connectionName, out var groupKey) ||
                 !_serverConnectionGroups.TryGetValue(groupKey, out var connections))
             {

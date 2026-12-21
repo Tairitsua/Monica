@@ -4,7 +4,7 @@ using Monica.DataChannel.Pipeline;
 namespace Monica.DataChannel.Metrics;
 
 /// <summary>
-/// Owns DataChannel message metrics emitted by message-counting middleware.
+/// Owns DataChannel message and transport output instruments.
 /// </summary>
 public sealed class MessageMetrics
 {
@@ -16,18 +16,21 @@ public sealed class MessageMetrics
     private const string RESULT_FAILED = "failed";
 
     private readonly Counter<long> _messages;
+    private readonly Counter<long> _writes;
+    private readonly Histogram<double> _writeDuration;
 
     /// <summary>
     /// Initializes DataChannel message instruments.
     /// </summary>
     public MessageMetrics(IMeterFactory meterFactory)
     {
-        _messages = meterFactory
-            .Create(DataChannelMetricNames.MeterName)
-            .CreateCounter<long>(
-                DataChannelMetricNames.Messages,
-                unit: "messages",
-                description: "Messages observed by Monica DataChannel middleware.");
+        var meter = meterFactory.Create(DataChannelMetricNames.MeterName);
+        _writes = meter.CreateCounter<long>(DataChannelMetricNames.Writes, "{write}", "Endpoint write attempts.");
+        _writeDuration = meter.CreateHistogram<double>(DataChannelMetricNames.WriteDuration, "s", "Endpoint write duration.");
+        _messages = meter.CreateCounter<long>(
+            DataChannelMetricNames.Messages,
+            unit: "messages",
+            description: "Messages observed by Monica DataChannel middleware.");
     }
 
     /// <summary>
@@ -44,6 +47,20 @@ public sealed class MessageMetrics
     public void RecordFailure(ChannelSide source)
     {
         RecordMessage(source, RESULT_FAILED);
+    }
+
+    internal void RecordWrite(ChannelSide source, ChannelWriteState state, TimeSpan duration)
+    {
+        if (!_writes.Enabled && !_writeDuration.Enabled) return;
+        var direction = new KeyValuePair<string, object?>(DIRECTION_TAG_NAME, FormatDirection(source));
+        var result = new KeyValuePair<string, object?>(RESULT_TAG_NAME, state switch
+        {
+            ChannelWriteState.Completed => "completed",
+            ChannelWriteState.Indeterminate => "indeterminate",
+            _ => "not_started"
+        });
+        _writes.Add(1, direction, result);
+        _writeDuration.Record(duration.TotalSeconds, direction, result);
     }
 
     private void RecordMessage(ChannelSide source, string result)

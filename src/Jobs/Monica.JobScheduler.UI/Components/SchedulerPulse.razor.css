@@ -42,8 +42,8 @@
 .scheduler-pulse__instrument > header > div:first-child { min-width: 0; max-width: 76ch; }
 .scheduler-pulse__instrument h2, .pulse-panel h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .scheduler-pulse__instrument header p { margin: 4px 0 0; color: var(--mo-color-text-muted); font-size: 12.5px; }
-.pulse-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.pulse-controls ::deep mo-query-search { flex: 1 1 248px; }
+.pulse-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.pulse-controls ::deep mo-query-search { width: 248px; flex: 1 1 210px; }
 .scheduler-pulse__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 16px 0 4px; color: var(--mo-color-text-muted); font-size: 12px; }
 .scheduler-pulse__legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .scheduler-pulse__legend i { display: inline-block; flex: none; width: 1.5px; height: 12px; margin-inline: 7px; border-radius: 1px; background: var(--tone, var(--mo-color-text-muted)); }

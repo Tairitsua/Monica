@@ -39,6 +39,12 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 - **Lifecycle & Manual mode:** with `Application:AutonomousWork = false`, setups stay `Held` until explicitly started via `IDataChannelLifecycle` or `/datachannel-manage`. Components requiring startup-time HTTP middleware/routes cannot materialize manually and require Automatic startup (TCP, UDP, serial, and Kafka support manual start).
 - **Role fault & quarantine:** startup faults isolate all channels owned by the failed role; runtime quarantine stops both directions, drains admitted work, and disposes endpoints. Report critical hook faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault`.
 
+## Recover outbound writes
+
+Use `WriteAsync` for ordinary sends. It propagates failures and cancellation. TCP client and server `WriteTimeout` defaults to 30 seconds per target, including the lock wait. A shorter caller deadline wins. Cancellation before I/O leaves the connection alone. Interrupted writes retire that socket to protect the next frame, which also interrupts reads on a duplex connection. Reconnecting never replays a message.
+
+For persistent queues, uncertain writes or a custom writer, see [recover outbound writes](data-channel-recovery.md).
+
 ## Native Kafka delivery
 
 Declare Kafka DataChannel topics, including dead-letter topics, or provision them externally before use; see `$monica-application-deployment` (`references/05-kafka-topic-delivery.md`).
@@ -73,6 +79,8 @@ For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<by
 Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints must override `Task ReceiveDataAsync(ChannelDataContext data)` (never `async void`) and honor `data.CancellationToken`. Implement `ITransientChannelComponent` when a stateless inner endpoint needs a per-delivery DI scope.
 
 ## Management facade and companion workbench
+
+The **Endpoints** tab and `OutputStatus` show availability, waiting and active writes, their oldest ages, completions and failures since initialization. Heartbeats and middleware rejections are excluded. Set alerts from outstanding work and progress. An idle channel alone is no evidence of a fault. The `Monica.DataChannel` meter reports `monica.datachannel.writes` and `monica.datachannel.write.duration` (seconds) by direction and result.
 
 Grant `DataChannel.View` for status and history, `DataChannel.Operate` for setup lifecycle and reinitialization, and `DataChannel.Manage` for clearing retained exception history. `DataChannel.Debug` permits live middleware access and control of payload capture. Limit it to operators trusted with the full message. The scoped `DataChannelFacade` checks each operation, including debugger lookups after a channel rebuild.
 

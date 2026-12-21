@@ -43,6 +43,8 @@ public class PipelineComponentInfo
         Metadata = DataChannelValueSnapshot.Capture(() => metadata = (object?)component.GetMetadata());
         if (component is IPipelineEndpoint)
         {
+            if (component is Providers.TCP.TcpClientEndpoint client) ConnectionEpoch = client.CurrentEpoch;
+            if (component is Providers.TCP.TcpServerEndpoint server) LastBroadcastFailure = server.LastBroadcastFailure;
             if (metadata is IDataChannelEndpointStatus status)
             {
                 EndpointDirection = status.Direction;
@@ -138,6 +140,12 @@ public class PipelineComponentInfo
     /// <summary>Optional detached partitioned input status for an operator view.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public PartitionedInputStatus? InputStatus { get; }
+    /// <summary>Live output evidence captured for the enabled transport destination, otherwise null.</summary>
+    public ChannelOutputStatus? OutputStatus { get; internal init; }
+    /// <summary>Opaque identifier of the currently connected TCP client socket, when present.</summary>
+    public Guid? ConnectionEpoch { get; }
+    /// <summary>Last failed TCP fan-out for a server endpoint, independent of later successful sends.</summary>
+    public Providers.TCP.TcpBroadcastFailure? LastBroadcastFailure { get; }
     /// <summary>Provider-supplied routing identity without credentials or a live client.</summary>
     public EndpointTransportInfo? Transport { get; }
     /// <summary>Gets detached information values for persistent information-display middleware, if present.</summary>

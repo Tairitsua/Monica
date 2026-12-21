@@ -179,6 +179,9 @@ public class ChannelPipelineBuilder
     /// <returns>The fully built data pipeline instance.</returns>
     internal async ValueTask<ChannelPipeline> BuildAsync(IServiceProvider provider)
     {
+        static bool CanWrite(CommunicationOptions? options) => options is not DefaultEndpointOptions
+            && options?.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput;
+
         var observableManager = provider.GetRequiredService<IObservableInstanceRegistry>();
         var logger = provider.GetRequiredService<ILogger<ChannelPipeline>>();
         var options = provider.GetRequiredService<IOptions<ModuleDataChannelOption>>().Value;
@@ -195,6 +198,9 @@ public class ChannelPipelineBuilder
                 middlewares.Add(TransientProxy.CreateMiddlewareProxy(provider, type));
 
             pipeline = new ChannelPipeline(inner, outer, Id, observableManager, logger, options.RecentExceptionToKeep, GroupId);
+            pipeline.ConfigureOutputs(provider.GetService<Metrics.MessageMetrics>(),
+                TypedPlan is { } plan ? plan.ToLocal is { HasReceiver: false } : CanWrite(_innerEndpointMetadata),
+                TypedPlan is { } outputPlan ? outputPlan.ToPeer is not null : CanWrite(_outerEndpointMetadata));
             pipeline.SetMiddlewares(middlewares);
             if (TypedPlan is { } typed) pipeline.SetTypedPlan(typed, provider);
             return pipeline;

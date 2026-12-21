@@ -9,10 +9,7 @@
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MoDialog Dismissible="@(!_isExporting)">
-    <TitleContent>
-        <div class="export-dialog-heading"><MoDialogHeading Text="@L["Capabilities:Mcp:ExportSkill:Title"]" /></div>
-    </TitleContent>
+<MoDialog Title="@L["Capabilities:Mcp:ExportSkill:Title"]" Dismissible="@(!_isExporting)">
     <ChildContent>
         <div class="export-form">
             <p class="mo-text">
@@ -36,18 +33,12 @@
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="export-dialog-actions">
         <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Cancel"]</button>
         <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                disabled="@(!CanSubmit)" @onclick="ExportAsync"
+                disabled="@(!CanSubmit)" @onclick="ExportAsync" aria-busy="@(_isExporting ? "true" : null)"
                 aria-disabled="@((_isExporting || !CanSubmit).ToString().ToLowerInvariant())">
-            @if (_isExporting)
-            {
-                <span class="mo-spinner mr-1" data-size="small" aria-hidden="true"></span>
-            }
             @L["Capabilities:Mcp:ExportSkill:Submit"]
         </button>
-        </div>
     </FooterContent>
 </MoDialog>
 

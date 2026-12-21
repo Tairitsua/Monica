@@ -21,11 +21,11 @@
     <div class="subscription-filter-details">
         <label class="mo-field">
             <span>@L["Registry:ReportedRuntime"]</span>
-            <select class="mo-input" @bind:get="@(Filter?.TopicRuntimeState?.ToString() ?? All)" @bind:set="RuntimeChanged">
+            <select class="mo-input mo-vl-status-select" @bind:get="@(Filter?.TopicRuntimeState?.ToString() ?? All)" @bind:set="RuntimeChanged">
                 <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
                 @foreach (var runtime in Enum.GetValues<TopicSubscriptionRuntimeState>())
                 {
-                    <option value="@runtime.ToString()">@L.GetTopicRuntimeStateText(runtime)</option>
+                    <option value="@runtime.ToString()" class="@SubscriptionViewModel.GetRuntimeStateRole(runtime).ToCssClass()">@L.GetTopicRuntimeStateText(runtime)</option>
                 }
             </select>
         </label>

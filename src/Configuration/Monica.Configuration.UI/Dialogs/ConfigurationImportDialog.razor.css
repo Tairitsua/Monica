@@ -1,5 +1,5 @@
 .configuration-import-intro { margin: 0 0 20px; color: var(--mo-color-text-muted); font-size: 13px; line-height: 1.7; }
-.configuration-import-dialog-content { min-width: 0; }
+.configuration-import-dialog-content { min-width: 0; margin-block-start: .75rem; }
 .configuration-import-upload { position: relative; width: 100%; height: auto; padding: 28px 20px; border-style: dashed; }
 .configuration-import-upload ::deep input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .configuration-import-upload:focus-within { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }

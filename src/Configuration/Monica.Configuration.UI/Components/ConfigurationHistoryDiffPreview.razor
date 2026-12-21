@@ -8,7 +8,7 @@
         var pair = RollbackPreview is null
             ? ConfigurationHistoryDiffSnapshotBuilder.Compare(row, schema, L, revealed)
             : ConfigurationHistoryDiffSnapshotBuilder.CompareRollback(row, RollbackPreview.CurrentValuesByHistoryId.GetValueOrDefault(row.HistoryId), schema, L, revealed);
-        <div class="mo-card pa-2 mb-2" @key="row.HistoryId">
+        <div class="mo-card" data-size="small" @key="row.HistoryId">
             <div class="mo-vl-actions">
                 <strong>@row.DefinitionKey</strong>
                 <code>@row.LogicalPath</code>

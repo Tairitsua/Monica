@@ -1,0 +1,63 @@
+@using Monica.DataChannel.Providers.TCP
+@using Monica.UI.Shared.Services
+@inject MoTimeFormatter UiTime
+@inject IStringLocalizer<DataChannelResource> L
+
+<section class="dc-kafka-box">
+    <div class="dc-ep-badges">
+        <h4>@L["Output:Title"]</h4>
+    </div>
+    <dl class="dc-key-values">
+        @if (Status.IsAvailable is { } available)
+        {
+            <div><dt>@L["Output:Resource"]</dt><dd>@L[available ? "Output:Available" : "Output:Unavailable"]</dd></div>
+        }
+        @if (ConnectionEpoch is { } epoch)
+        {
+            <div><dt>@L["Output:Epoch"]</dt><dd><code>@epoch</code></dd></div>
+        }
+        <div><dt>@L["Output:LastCompleted"]</dt><dd>@Timestamp(Status.LastCompletedAt)</dd></div>
+        <div><dt>@L["Output:LastAttempt"]</dt><dd>@Timestamp(Status.LastAttemptAt)</dd></div>
+        @if (Status.LastState is { } state)
+        {
+            <div><dt>@L["Output:LastState"]</dt><dd>@L[$"Output:State:{state}"]</dd></div>
+        }
+        <div><dt>@L["Output:Pending"]</dt><dd>@Activity(Status.PendingWrites, Status.OldestPendingDuration)</dd></div>
+        <div><dt>@L["Output:Active"]</dt><dd>@Activity(Status.ActiveWrites, Status.OldestActiveWriteDuration)</dd></div>
+        <div><dt>@L["Output:Consecutive"]</dt><dd>@Status.ConsecutiveFailures.ToString("N0")</dd></div>
+        <div><dt>@L["Output:Totals"]</dt><dd>@L["Output:Counts", Status.CompletedCount, Status.FailedCount, Status.IndeterminateCount]</dd></div>
+        @if (Status.LastFailureAt is { } failed)
+        {
+            <div><dt>@L["Output:LastFailure"]</dt><dd>@Timestamp(failed) · <code>@Status.LastError</code></dd></div>
+        }
+        @if (BroadcastFailure is { } broadcast)
+        {
+            <div><dt>@L["Output:Broadcast"]</dt><dd>@Timestamp(broadcast.FailedAt) · @L["Output:FanOut", broadcast.Completed.Count, broadcast.Remaining]</dd></div>
+            <div><dt>@L["Output:FailedEpoch"]</dt><dd><code>@broadcast.Failed</code></dd></div>
+        }
+    </dl>
+    <small>@L["Output:Scope"]</small>
+    @if (Status.LastState == ChannelWriteState.Indeterminate)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Output:State:Indeterminate"]">
+            @L["Output:RetryRisk"]
+        </MoSemanticCallout>
+    }
+</section>
+
+@code {
+    /// <summary>Detached business write evidence for this endpoint.</summary>
+    [Parameter, EditorRequired] public ChannelOutputStatus Status { get; set; } = null!;
+
+    /// <summary>Current TCP client connection identity, if connected.</summary>
+    [Parameter] public Guid? ConnectionEpoch { get; set; }
+
+    /// <summary>Optional TCP fan-out evidence from the same endpoint snapshot.</summary>
+    [Parameter] public TcpBroadcastFailure? BroadcastFailure { get; set; }
+
+    private string Timestamp(DateTimeOffset? value) => value is { } at ? UiTime.Format(at.UtcDateTime) : L["Design:None"].Value;
+
+    private string Activity(int count, TimeSpan? duration) => duration is { } age
+        ? L["Output:Activity", count, age.TotalSeconds].Value
+        : count.ToString("N0");
+}

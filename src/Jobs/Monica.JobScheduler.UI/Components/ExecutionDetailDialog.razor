@@ -81,7 +81,7 @@
                     <ExecutionDetailHero Execution="@execution" ObservedAtUtc="@observedAtUtc" />
                     @if (state.SensitiveUnavailable)
                     {
-                        <div class="mo-alert" role="status" data-tone="warning">@L["Access:SensitiveUnavailable"]</div>
+                        <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Access:SensitiveUnavailable"]</div>
                     }
                     else if (state.SensitiveDetail is null)
                     {

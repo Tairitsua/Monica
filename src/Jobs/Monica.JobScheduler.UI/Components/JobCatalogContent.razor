@@ -326,9 +326,12 @@
     private MoDialogSession OpenBatchConfirmation(CatalogBatchRequest request) =>
         Dialogs.OpenConfirmation(
             L[request.Disabled ? "Catalog:Batch:PauseTitle" : "Catalog:Batch:ResumeTitle"],
-            L[request.Disabled ? "Catalog:Batch:PauseMessage" : "Catalog:Batch:ResumeMessage", request.Summaries.Count],
+            L[request.Disabled ? "Catalog:Batch:PauseMessage" : "Catalog:Batch:ResumeMessage"],
             L[request.Disabled ? "Catalog:Actions:PauseSelected" : "Catalog:Actions:ResumeSelected"],
-            L["Common:Cancel"], danger: request.Disabled);
+            L["Common:Cancel"], danger: request.Disabled,
+            target: request.Summaries is [var job]
+                ? job.Definition.EffectiveConfiguration.JobName
+                : L["Catalog:Selection:Count", request.Summaries.Count].Value);
 
     private async Task CompleteBatchAsync(CatalogBatchRequest request, MoDialogOutcome confirmation)
     {

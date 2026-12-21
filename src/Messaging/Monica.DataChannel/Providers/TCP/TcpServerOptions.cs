@@ -22,6 +22,11 @@ namespace Monica.DataChannel.Providers.TCP
         /// </summary>
         public TimeSpan? SendTime { get; set; }
 
+        /// <summary>Maximum time per connection to acquire the send lock and write one frame.
+        /// Defaults to 30 seconds. An earlier caller cancellation wins. A timed-out write
+        /// retires the socket only if transport I/O started. No automatic replay occurs.</summary>
+        public TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
         /// <summary>
         /// Initializes TCP server options with the supported data direction.
         /// </summary>
@@ -44,6 +49,8 @@ namespace Monica.DataChannel.Providers.TCP
         /// <inheritdoc />
         public override void EnrichOrValidate()
         {
+            if (WriteTimeout.TotalMilliseconds is < 1 or > int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(WriteTimeout));
             ArgumentException.ThrowIfNullOrWhiteSpace(ServerAddress.Key);
             if (ServerAddress.Value?.Address is not { } address || !System.Net.IPAddress.TryParse(address.Item1, out _))
                 throw new ArgumentException("TCP server bind address must be an IP address.", nameof(ServerAddress));
