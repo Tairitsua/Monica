@@ -32,7 +32,7 @@
                             @foreach (var value in Fields(state))
                             {
                                 var node = ConfigurationNodes.Resolve(state.Definition.Root, value.LogicalPath);
-                                <div class="mo-card pa-2 mb-2">
+                                <div class="mo-card" data-size="small">
                                     <strong>@(node?.DisplayName ?? node?.Name ?? value.LogicalPath.ToCanonicalString())</strong>
                                     <div><code>@value.LogicalPath</code></div>
                                     <ConfigurationSensitiveText Value="@value.DisplayValue" IsSensitive="@(value.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(node))"
@@ -47,7 +47,7 @@
                         <MoTab Label="@L["Console:QuickView:Sources"]" PanelKey="@("Sources")">
                             @foreach (var source in _sources)
                             {
-                                <div class="mo-card pa-2 mb-2">
+                                <div class="mo-card" data-size="small">
                                     <strong>@source.Source.DisplayName</strong> · <code>@source.Source.SourceKey</code>
                                     <div>@L["Console:QuickView:Supplied"] @source.SuppliedValueCount · @L["Sources:Effective"] @source.EffectiveValueCount</div>
                                 </div>
@@ -61,7 +61,7 @@
                                     <ConfigurationSchemaMetadataChip DefinitionRevision="publication.DefinitionRevision" SchemaVersion="publication.SchemaVersion" SchemaHash="@state.Definition.SchemaHash" />
                                     @foreach (var publisher in publication.PublisherStates)
                                     {
-                                        <div class="pa-2"><code>@publisher.PublisherKey</code> · @ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</div>
+                                        <div class="cfg-qv-publisher"><code>@publisher.PublisherKey</code> · @ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</div>
                                     }
                                 }
                             </MoTab>
@@ -143,7 +143,7 @@
         @foreach (var row in _history)
         {
             var node = ConfigurationNodes.Resolve(_state?.Definition.Root, row.LogicalPath);
-            <div class="mo-card pa-2 mb-2">
+            <div class="mo-card" data-size="small">
                 <code>@row.LogicalPath</code> · @TimeDisplay.Format(row.ModifiedTime)
                 <div><ConfigurationSensitiveText Value="@row.OldValue?.Json" IsSensitive="@ConfigurationNodes.ContainsSensitiveValue(node)" ResetKey="@row.HistoryId" />
                     → <ConfigurationSensitiveText Value="@(row.MutationKind == ConfigurationMutationKind.Remove ? null : row.NewValue.Json)" IsSensitive="@ConfigurationNodes.ContainsSensitiveValue(node)" ResetKey="@row.HistoryId" /></div>

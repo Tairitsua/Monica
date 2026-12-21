@@ -1,7 +1,7 @@
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<div class="mo-card pa-3 cfg-progress">
+<div class="mo-card cfg-progress">
     <div class="cfg-progress-heading">
         <p class="mo-text mo-text--label">@StageText</p>
         @if (Progress.Percent is { } percent)

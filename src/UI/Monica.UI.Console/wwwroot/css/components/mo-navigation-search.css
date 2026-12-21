@@ -9,7 +9,7 @@
     overscroll-behavior: contain;
     border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-dialog-border-radius, 12px);
-    background: var(--mo-color-surface);
+    background: var(--mo-color-surface-raised);
     color: var(--mo-color-text);
     box-shadow: var(--mo-shadow-24);
     animation: mo-search-dialog-enter 140ms ease-out;
@@ -17,7 +17,7 @@
 
 .mo-command-search-dialog::backdrop {
     backdrop-filter: blur(3px);
-    background: color-mix(in srgb, var(--mo-color-overlay) 56%, transparent);
+    background: var(--mo-color-overlay);
 }
 
 @keyframes mo-search-dialog-enter {

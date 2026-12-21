@@ -38,7 +38,9 @@
     "Interrupted": "连接已中断",
     "Retry": "重新连接",
     "Expired": "会话已结束。重新加载前请先复制未保存的内容。",
-    "Reconnecting": "正在重新连接…",
+    "Attempt": "第 {0} 次重试",
+    "Reconnecting": "正在重新连接",
+    "ReconnectingHint": "连接恢复后将自动继续。",
     "Offline": "未能恢复连接，请检查网络后重试。"
   }
 }

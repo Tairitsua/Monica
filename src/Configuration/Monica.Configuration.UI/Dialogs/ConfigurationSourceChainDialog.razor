@@ -28,7 +28,7 @@
                 }
                 @foreach (var value in chain.Kind == ConfigurationKind.Startup ? chain.StartupValues.Concat(chain.Values) : chain.Values)
                 {
-                    <div class="mo-card pa-3 mb-2">
+                    <div class="mo-card">
                         <div class="cfg-source-details">
                             <div class="mo-vl-actions">
                                 <strong>@value.Source.DisplayName</strong>

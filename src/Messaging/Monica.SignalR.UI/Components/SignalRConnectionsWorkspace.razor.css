@@ -7,4 +7,4 @@
     .signalr-family .sr-table td .sr-user-cell,
     .signalr-family .sr-table td .sr-auth-cell { justify-content: flex-end; } }
 .signalr-family .sr-size-pick { display:flex; align-items:center; gap:8px; }
-.signalr-family .sr-size-pick select { width:70px; font-size:12px; min-height:30px; padding:5px 9px; }
+.signalr-family .sr-size-pick select { width:74px; font-size:12px; min-height:30px; padding-inline-start:9px; }

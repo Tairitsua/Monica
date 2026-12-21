@@ -11,8 +11,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         // A required module or Blazor itself failed to load. The static document can still offer a retry.
         const panel = document.getElementById("blazor-error-ui");
         panel.style.display = "block";
-        panel.querySelector(".dismiss").addEventListener("click", () => panel.style.display = "none");
-        if (!globalThis.MoHost) panel.querySelector("[data-reload]").addEventListener("click", () => location.reload());
+        if (!globalThis.MoHost) {
+            panel.querySelector(".dismiss").addEventListener("click", () => panel.style.display = "none");
+            panel.querySelector("[data-reload]").addEventListener("click", () => location.reload());
+        }
         console.error(error);
     }
 }, { once: true });

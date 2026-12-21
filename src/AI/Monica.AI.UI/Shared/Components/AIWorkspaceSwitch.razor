@@ -1,5 +1,5 @@
 <label class="workspace-switch @(Compact ? "is-compact" : null) @(Prominent ? "is-prominent" : null)">
-    <input type="checkbox" role="switch" @bind:get="Value" @bind:set="OnChange" disabled="@Disabled" aria-label="@AccessibleName" />
+    <input class="mo-check" type="checkbox" role="switch" @bind:get="Value" @bind:set="OnChange" disabled="@Disabled" aria-label="@AccessibleName" />
     @if (Label is not null) { <span>@Label</span> }
 </label>
 

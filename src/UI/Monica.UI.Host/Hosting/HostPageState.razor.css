@@ -1,26 +1,62 @@
 .shell-page-state {
-    --status-color: Highlight;
-    margin: clamp(1rem, 6vw, 5rem) auto;
+    --ink: var(--mo-color-text, CanvasText);
+    --paper: var(--mo-color-surface, Canvas);
+    --muted: var(--mo-color-text-muted, color-mix(in srgb, CanvasText 74%, Canvas));
+    --status-color: var(--mo-color-info-solid, Highlight);
+    margin: clamp(2rem, 9vh, 6rem) auto;
     padding-inline: 1rem;
-    max-inline-size: 66ch;
-    font: 1rem/1.55 system-ui, sans-serif;
+    max-inline-size: 35rem;
+    color: var(--ink);
+    font: .875rem/1.6 var(--mo-font-family-body, system-ui, sans-serif);
     overflow-wrap: anywhere;
 }
 
-.shell-page-state[data-tone="warning"] { --status-color: MarkText; }
-.shell-page-state[data-tone="error"] { --status-color: CanvasText; }
-
-.shell-page-state__surface {
-    background: color-mix(in srgb, var(--status-color) 6%, transparent);
-    border-inline-start: .25rem solid var(--status-color);
-    padding: clamp(1rem, 4vw, 2rem);
-    border-radius: .3rem;
+.shell-page-state[data-tone="warning"] { --status-color: var(--mo-color-warning-solid, light-dark(#8b510b, #ffbf68)); }
+.shell-page-state[data-tone="error"] { --status-color: var(--mo-color-error-solid, light-dark(#b32540, #ff899a)); }
+.shell-page-state__surface { display: grid; justify-items: center; gap: 1.125rem; text-align: center; }
+.shell-page-state svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.shell-page-state__mark {
+    width: 3.125rem;
+    height: 3.125rem;
+    padding: .75rem;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--status-color) 24%, transparent);
+    border-radius: var(--mo-dialog-border-radius, .75rem);
+    background: color-mix(in srgb, var(--status-color) 9%, var(--paper));
+    color: var(--status-color);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--status-color) 5%, transparent);
 }
-
-.shell-page-state h1 { margin: 0; font-size: 1.4rem; line-height: 1.3; }
-.shell-page-state p { margin: .6rem 0 0; }
-.shell-page-state__action, .shell-page-state__evidence { margin-block-start: 1.25rem; }
-.shell-page-state__action a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.shell-page-state__evidence code { display: block; user-select: all; }
-.shell-page-state__progress { display: inline-block; margin-inline-end: .6em; }
-.shell-page-state__progress::before { content: "…"; }
+.shell-page-state__copy { min-width: 0; }
+.shell-page-state h1 { margin: 0; font-size: 1.125rem; line-height: 1.4; font-weight: 620; }
+.shell-page-state p { margin: .25rem 0 0; color: var(--muted); }
+.shell-page-state__action a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    min-height: 2.25rem;
+    padding: .25rem .875rem;
+    box-sizing: border-box;
+    border-radius: var(--mo-button-border-radius, .375rem);
+    background: var(--mo-color-accent-solid, Highlight);
+    color: var(--mo-color-on-accent-solid, HighlightText);
+    text-decoration: none;
+    font-weight: 600;
+}
+.shell-page-state__action a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.shell-page-state__action svg { width: 1rem; height: 1rem; }
+.shell-page-state__evidence {
+    display: grid;
+    min-width: 0;
+    padding: .5rem .75rem;
+    border-radius: var(--mo-card-border-radius, .5rem);
+    background: var(--mo-color-surface-muted, color-mix(in srgb, CanvasText 6%, Canvas));
+    font-size: .75rem;
+    color: var(--muted);
+}
+.shell-page-state__evidence code { color: var(--ink); font-family: var(--mo-font-family-mono, monospace); user-select: all; }
+@media (pointer: coarse) { .shell-page-state__action a { min-height: 44px; } }
+@media (prefers-reduced-motion: no-preference) {
+    .shell-page-state__progress { transform-origin: center; animation: host-checking 1s linear infinite; }
+}
+@keyframes host-checking { to { transform: rotate(360deg); } }

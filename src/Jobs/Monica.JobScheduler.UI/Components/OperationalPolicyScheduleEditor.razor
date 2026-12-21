@@ -37,7 +37,7 @@
             <div class="ce-current-next"><span>@L["Policy:Schedule:AuthoritativeNext"]</span><b>@FormatScheduleTime(Draft.AuthoritativeNextOccurrenceUtc)</b></div>
         </section>
     </div>
-    @if (!IsPresent || IsPaused) { <div class="mo-alert" role="status" data-tone="warning">@L[IsPresent ? "Workspace:CronEditor:Paused" : "Workspace:CronEditor:Absent"]</div> }
+    @if (!IsPresent || IsPaused) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L[IsPresent ? "Workspace:CronEditor:Paused" : "Workspace:CronEditor:Absent"]</div> }
     <p class="ce-note"><MoIcon Icon="@MoIcons.Info" Size="15px"/>@L["Workspace:CronEditor:Note"]</p>
 </div>
 

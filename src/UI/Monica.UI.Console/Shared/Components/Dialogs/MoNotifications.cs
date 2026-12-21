@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Monica.UI.Shared.Components.Dialogs;
 
 /// <summary>Semantic importance of a Console notification.</summary>
@@ -16,7 +18,15 @@ public enum MoNoticeKind
 /// <summary>One localized plain-text notification. Identical messages can be dismissed independently.</summary>
 public sealed class MoNotice
 {
-    internal MoNotice(string message, MoNoticeKind kind) => (Message, Kind) = (message, kind);
+    internal MoNotice(string message, MoNoticeKind kind)
+    {
+        Message = message;
+        Kind = kind;
+        if (kind is MoNoticeKind.Info or MoNoticeKind.Success) VisibleTime = new();
+    }
+
+    // The item owns its cancellable delay. Elapsed display time follows the notice between outlets.
+    internal Stopwatch? VisibleTime { get; }
 
     /// <summary>Localized plain text.</summary>
     public string Message { get; }
@@ -43,7 +53,7 @@ public sealed class MoNotifications
         get { lock (_gate) return _notices.Select(item => item.Notice).ToArray(); }
     }
 
-    /// <summary>Publishes localized text. Information and success messages expire after six seconds on screen.</summary>
+    /// <summary>Publishes localized text. Information and success messages expire after six seconds on screen, excluding hover and focus.</summary>
     public void Publish(string message, MoNoticeKind kind = MoNoticeKind.Info)
     {
         Action? refresh;

@@ -7,12 +7,8 @@
 @inject McpFacade McpFacade
 @inject IStringLocalizer<AIResource> L
 
-<MoDialog Class="aiw-compact-dialog" Dismissible="@(!_isSaving)">
-    <TitleContent>
-        <div class="external-mcp-heading">
-            <MoDialogHeading Text="@(IsEdit ? L["Capabilities:Mcp:Dialog:EditTitle"] : L["Capabilities:Mcp:Dialog:AddTitle"])" />
-        </div>
-    </TitleContent>
+<MoDialog Class="aiw-compact-dialog" Dismissible="@(!_isSaving)"
+          Title="@(IsEdit ? L["Capabilities:Mcp:Dialog:EditTitle"] : L["Capabilities:Mcp:Dialog:AddTitle"])">
     <ChildContent>
         <div class="external-mcp-form">
         <fieldset class="profile-fields" disabled="@_isSaving">
@@ -172,24 +168,17 @@
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="external-mcp-actions">
-        <button type="button" class="mo-button" data-variant="outlined"
-                disabled="@(_isTesting || _isSaving || !CanSubmit)"
-                @onclick="TestAsync"><MoIcon Icon="@MoIcons.Pulse" />
-            @if (_isTesting)
-            {
-                <span class="mo-spinner mr-1" data-size="small" aria-hidden="true"></span>
-            }
+        <button type="button" class="mo-button profile-test" data-variant="outlined"
+                disabled="@(_isTesting || _isSaving || !CanSubmit)" aria-busy="@(_isTesting ? "true" : null)"
+                @onclick="TestAsync">
+            <MoIcon Icon="@MoIcons.Pulse" />
             @L["Capabilities:Mcp:Test"]
         </button>
-        <div class="profile-final-actions">
         <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Cancel"]</button>
         <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                disabled="@(_isTesting || _isSaving || !CanSubmit)"
+                disabled="@(_isTesting || _isSaving || !CanSubmit)" aria-busy="@(_isSaving ? "true" : null)"
                 @onclick="SubmitAsync">
             @(SubmitText ?? L["Common:Actions:Save"].Value)
         </button>
-        </div>
-        </div>
     </FooterContent>
 </MoDialog>

@@ -23,10 +23,7 @@
 }
 :is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mo-alert { font-size: 13px; line-height: 1.55; }
 .aiw-compact-dialog :is(.mo-input, .mo-field, .mo-check) { font-size: 13px; }
-.aiw-compact-dialog .mo-icon-button .mo-icon { width: 16px; height: 16px; font-size: 16px; }
-.aiw-compact-dialog .mo-dialog-close { width: 30px; height: 30px; padding: 6px; }
 .aiw-compact-dialog .mo-field > small { font-size: 11.5px; line-height: 1.5; }
-.aiw-compact-dialog .mo-dialog-actions .mo-button { min-height: 30px; }
 
 dialog.mo-dialog.aiw-editor {
     --mo-dialog-padding: 0;
@@ -52,13 +49,7 @@ dialog.aiw-editor .mo-dialog-header { padding: 20px 18px 12px 22px; border: 0; }
 
 .aiw-editor-fields { container: aiw-editor-fields / inline-size; padding: 4px 22px 12px; font-size: 13px; }
 .aiw-editor-fields .mo-field > span { font-size: 12px; font-weight: 600; }
-.aiw-editor-fields .mo-input {
-    min-height: 33px;
-    padding: 5px 10px;
-    font-size: 13px;
-    line-height: 1.5;
-    border-radius: 6px;
-}
+.aiw-editor-fields .mo-input { font-size: 13px; }
 .aiw-editor-fields .mo-field:has(.mo-input[aria-invalid=true]) > span,
 .aiw-field-error { color: var(--mo-color-error); }
 .aiw-editor-fields .mo-field:has(:disabled) > span { color: var(--mo-color-text-muted); }

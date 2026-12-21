@@ -13,8 +13,11 @@
 
 @if (_routeError)
 {
-    <div class="mo-alert" role="status" data-tone="warning">@L["Executions:Filters:InvalidRange"]</div>
-    <button type="button" class="mo-button" data-variant="outlined" @onclick="ResetAsync">@L["Catalog:Actions:Reset"]</button>
+    <div class="mo-alert ledger-range-warning" data-tone="warning">
+        <MoIcon Icon="@MoIcons.Warning" />
+        <div role="status">@L["Executions:Filters:InvalidRange"]</div>
+        <button type="button" class="mo-button" data-variant="outlined" @onclick="ResetAsync">@L["Catalog:Actions:Reset"]</button>
+    </div>
 }
 else if (_state is { } state)
 {
@@ -272,8 +275,8 @@ else if (_state is { } state)
     }
 
     private MoDialogSession OpenConfirmation(CancellationRequest request) =>
-        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message", request.InstanceId],
-            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true);
+        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message"],
+            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true, target: request.InstanceId);
 
     private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {

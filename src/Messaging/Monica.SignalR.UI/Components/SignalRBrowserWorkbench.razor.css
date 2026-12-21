@@ -147,7 +147,7 @@
     .signalr-family .sr-wb-grid { grid-template-columns: minmax(0, 1fr); } }
 @container page (max-width: 720px) { .signalr-family .sr-conduit-controls { grid-template-columns: minmax(0, 1fr); }
     .signalr-family .sr-desk-head ::deep .mo-vl-segment { width: 100%; flex-wrap: wrap; } }
-.signalr-family .sr-native-select { font-size:13px; min-height:36px; padding:7px 11px; border-radius:6px; }
+.signalr-family .sr-native-select { font-size:13px; min-height:36px; }
 @container page (max-width:720px) {
     .signalr-family .sr-desk-head .sr-aside {margin-left:0;width:100%;}
 }

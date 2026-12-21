@@ -1,9 +1,25 @@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 
-<MoDialog FocusSelector="[data-mo-cancel]" Width="28rem">
-    <ChildContent><p class="mo-confirmation-message">@Message</p></ChildContent>
+<MoDialog Class="mo-confirmation" FocusSelector="[data-mo-cancel]" Width="29rem">
+    <TitleContent>
+        <div class="mo-confirmation-title">
+            <span class="mo-confirmation-mark" data-danger="@(Danger ? "true" : null)">
+                <MoIcon Icon="@(Danger ? MoIcons.Warning : MoIcons.Info)" Size="21px" />
+            </span>
+            <MoDialogHeading Text="@Session.Title" />
+        </div>
+    </TitleContent>
+    <ChildContent>
+        <div class="mo-confirmation-copy">
+            @if (!string.IsNullOrWhiteSpace(Target))
+            {
+                <code class="mo-confirmation-target">@Target</code>
+            }
+            <p>@Message</p>
+        </div>
+    </ChildContent>
     <FooterContent>
-        <button type="button" class="mo-button" data-mo-cancel autofocus @onclick="Session.Cancel">@CancelLabel</button>
+        <button type="button" class="mo-button" data-variant="outlined" data-mo-cancel autofocus @onclick="Session.Cancel">@CancelLabel</button>
         <button type="button" class="mo-button" data-variant="filled" data-tone="@(Danger ? "error" : "primary")"
                 @onclick="() => Session.Accept(true)">@ConfirmLabel</button>
     </FooterContent>
@@ -14,6 +30,9 @@
 
     /// <summary>Localized plain-text question.</summary>
     [Parameter, EditorRequired] public string Message { get; set; } = string.Empty;
+
+    /// <summary>Optional plain-text identifier or name of the affected record or selection.</summary>
+    [Parameter] public string? Target { get; set; }
 
     /// <summary>Localized label for the accepting action.</summary>
     [Parameter, EditorRequired] public string ConfirmLabel { get; set; } = string.Empty;
