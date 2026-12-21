@@ -287,6 +287,21 @@ def deterministic_zip(bundle: Path, archive: Path, epoch: int, executable_entrie
             zipped.writestr(info, path.read_bytes())
 
 
+def release_notes(version: str) -> dict:
+    """Include only the matching changelog entry. Missing notes imply no compatibility claim."""
+    changelog = (REPOSITORY_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    heading = re.search(rf"^## \[{re.escape(version)}\][^\n]*$", changelog, re.MULTILINE)
+    if not heading:
+        return {}
+    entry = re.split(r"^## ", changelog[heading.end():], maxsplit=1, flags=re.MULTILINE)[0].strip()
+    if not entry:
+        return {}
+    notes = {"releaseNotes": entry}
+    if re.search(r"^### Breaking Changes\b", entry, re.MULTILINE | re.IGNORECASE):
+        notes["breakingChanges"] = True
+    return notes
+
+
 def command_build(args: argparse.Namespace) -> None:
     match = TAG_PATTERN.fullmatch(args.tag)
     if not match:
@@ -325,6 +340,7 @@ def command_build(args: argparse.Namespace) -> None:
         "productVersion": version,
         "assemblyVersion": None,
         "tag": args.tag,
+        **release_notes(version),
         "sourceCommit": commit,
         "dotnetSdk": args.dotnet_sdk,
         "runtimeIdentifier": args.rid,

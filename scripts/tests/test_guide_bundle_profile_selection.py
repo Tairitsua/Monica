@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,20 @@ SPEC.loader.exec_module(BUNDLE)
 
 
 class GuideBundleProfileSelectionTests(unittest.TestCase):
+    def test_release_notes_include_only_the_exact_tag_and_explicit_breaking_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, patch.object(BUNDLE, "REPOSITORY_ROOT", Path(directory)):
+            (Path(directory) / "CHANGELOG.md").write_text(
+                "# Releases\n\n## [2.0.0] - Unreleased\n### Breaking Changes\n- New API\n"
+                "## [1.0.0-rc.2] - Previous\n### Added\n- Old API\n",
+                encoding="utf-8",
+            )
+            self.assertEqual({}, BUNDLE.release_notes("1.0.0-rc.20"))
+            self.assertEqual({"releaseNotes": "### Added\n- Old API"}, BUNDLE.release_notes("1.0.0-rc.2"))
+            self.assertEqual(
+                {"releaseNotes": "### Breaking Changes\n- New API", "breakingChanges": True},
+                BUNDLE.release_notes("2.0.0"),
+            )
+
     def test_projection_preserves_canonical_profile_conditions(self) -> None:
         catalog = json.loads((ROOT / ".monica" / "agent-skill-catalog.json").read_text(encoding="utf-8"))
 

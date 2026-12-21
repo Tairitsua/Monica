@@ -13,6 +13,16 @@ monica guide doctor --workspace . --json
 
 `products --refresh` checks the signed channel catalog. `inspect` reads an existing project's `setup` object or suggests a profile. A missing or incompatible pin requires investigation. `doctor` checks local availability, release integrity and workspace health. `monica ensure framework --workspace . --json` can fetch a declared Framework release without changing project files.
 
+## Local registration
+
+Check `monica guide --help` first. If `remove` is absent, update Guide before using `forget`. Older versions removed project files.
+
+Each command previews changes and uses the setup approval pair.
+
+- `monica guide register --workspace .` remembers a configured checkout without downloading releases.
+- `monica guide forget --workspace <path>` drops only the device registration, even when the project has moved.
+- `monica guide remove --workspace .` removes registration, project settings, eligible skills and managed instructions.
+
 ## Preview and apply
 
 For an existing project, start with the entire `setup` object from `inspect`. Preserve all selected products, targets, capabilities and disabled rules. Omitting a product requests its removal. Edit only the requested choices.
@@ -41,9 +51,13 @@ monica guide setup --input request.json --apply --plan-digest <approved-digest> 
 monica guide doctor --workspace . --json
 ```
 
-`instructions` shows effective rules, skill names and managed text. The setup preview may fill the local cache. It leaves the project unchanged. Inspect `checks`, `plan.actions` and `plan.planDigest`. Apply recalculates the plan under the mutation lock. Verify `plan.applied`. A changed digest requires a fresh review. A deliberate downgrade may require `"allowDowngrade": true` in the reviewed request.
+`instructions` shows effective rules, skill names, their origins and managed text. Compare `pinnedSkills` with the proposed selection. Each module can include release notes and a breaking-change warning. Missing notes do not certify compatibility. The setup preview may fill the local cache. It leaves the project unchanged. Inspect `checks`, `plan.actions` and `plan.planDigest`. Apply recalculates the plan under the mutation lock. Verify `plan.applied`. A changed digest requires a fresh review. A deliberate downgrade may require `"allowDowngrade": true` in the reviewed request.
 
-`setup` can also accept `"instructions": {"issueMode": "ask"}` to change the shared policy. Keep that field absent unless a policy change was requested. `monica guide forget --workspace <path>` previews removal of managed workspace files and the local registration. Inspect its exact targets before applying.
+Review `review.files` privately for paths, Git state and available before/after text. Committed files can still differ from the release. Check omitted content locally.
+
+Disabled capabilities keep recognized optional directories. Only when requested, copy exact `path` values from `review.optionalSkills` into `removeOptionalSkills`. For example, `"removeOptionalSkills": [".agents/skills/monica-infra-ui"]` selects only that copy if offered. Preview again, inspect the deletions and approve the new digest.
+
+Omit `instructions` unless changing policy. For a device-only change, preview `monica guide issue set --mode ask` (`prepare`, `ask` or `never`).
 
 ## Source and global preferences
 

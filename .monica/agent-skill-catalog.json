@@ -1276,11 +1276,11 @@
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
-                "description": "Resolve verified Monica source and include bound locations as read-only references."
+                "description": "Look up verified source on each device without saving local paths in shared instructions."
               },
               "zh-CN": {
                 "title": "源码定位指引",
-                "description": "解析 Monica 源码，并将绑定位置作为只读参考写入指令。"
+                "description": "让 Agent 在当前设备查阅源码，共享指令中不写入本机路径。"
               }
             },
             "context": "source-bindings"
@@ -1292,11 +1292,11 @@
             "labels": {
               "en-US": {
                 "title": "Issue reporting policy",
-                "description": "Include this computer's policy for preparing issue reports."
+                "description": "Read the policy on the current device before preparing an issue."
               },
               "zh-CN": {
                 "title": "Issue 上报策略",
-                "description": "将本机准备 Issue 的权限策略写入指令。"
+                "description": "准备 Issue 前查询当前设备的策略，不将个人偏好写入共享指令。"
               }
             }
           },
@@ -1386,11 +1386,11 @@
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
-                "description": "Resolve verified Monica source and include bound locations as read-only references."
+                "description": "Look up verified source on each device without saving local paths in shared instructions."
               },
               "zh-CN": {
                 "title": "源码定位指引",
-                "description": "解析 Monica 源码，并将绑定位置作为只读参考写入指令。"
+                "description": "让 Agent 在当前设备查阅源码，共享指令中不写入本机路径。"
               }
             },
             "context": "source-bindings"
@@ -1402,11 +1402,11 @@
             "labels": {
               "en-US": {
                 "title": "Issue reporting policy",
-                "description": "Include this computer's policy for preparing issue reports."
+                "description": "Read the policy on the current device before preparing an issue."
               },
               "zh-CN": {
                 "title": "Issue 上报策略",
-                "description": "将本机准备 Issue 的权限策略写入指令。"
+                "description": "准备 Issue 前查询当前设备的策略，不将个人偏好写入共享指令。"
               }
             }
           },
@@ -1482,11 +1482,11 @@
             "labels": {
               "en-US": {
                 "title": "Source lookup guidance",
-                "description": "Resolve verified Monica source and include bound locations as read-only references."
+                "description": "Look up verified source on each device without saving local paths in shared instructions."
               },
               "zh-CN": {
                 "title": "源码定位指引",
-                "description": "解析 Monica 源码，并将绑定位置作为只读参考写入指令。"
+                "description": "让 Agent 在当前设备查阅源码，共享指令中不写入本机路径。"
               }
             },
             "context": "source-bindings"
@@ -1498,11 +1498,11 @@
             "labels": {
               "en-US": {
                 "title": "Issue reporting policy",
-                "description": "Include this computer's policy for preparing issue reports."
+                "description": "Read the policy on the current device before preparing an issue."
               },
               "zh-CN": {
                 "title": "Issue 上报策略",
-                "description": "将本机准备 Issue 的权限策略写入指令。"
+                "description": "准备 Issue 前查询当前设备的策略，不将个人偏好写入共享指令。"
               }
             }
           },

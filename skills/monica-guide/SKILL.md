@@ -10,7 +10,7 @@ Use the `monica` launcher. `$monica-guide` names this skill. Start with [Monica 
 ## Choose the task
 
 1. Use `monica guide workspaces --json` to list the channel, available releases and registered workspaces. For an explicit path, use `monica guide inspect --workspace <path> --json`. Opening Guide or exploring a profile does not configure a project.
-2. For normal work in an existing project, follow the checked-out instructions and skills. Git supplies the exact versions in `.monica/guide.json`. A cold cache alone is no reason to run setup.
+2. For normal work in an existing project, follow the checked-out instructions and skills. Git supplies the exact versions in `.monica/guide.json`. A cold cache alone is no reason to run setup. Use the [local registration commands](references/cli.md#local-registration) to remember or forget a checkout. Reserve `remove` for an explicit request to remove project settings.
 3. For setup, confirm the project, [profile and capabilities](references/profiles.md), products, versions and skill targets. Preview `monica guide setup --input <request.json> --json`. Review the affected paths and rules, then apply the same request with the approved plan digest. See [Preview and apply](references/cli.md#preview-and-apply) for an example. Keep project skills local unless the user explicitly requests a global installation.
 4. Verify with `monica guide doctor --workspace <path> --json`. Review the diff and commit the pins, managed instructions and project skills together where the repository tracks them. [Release selection](references/versioning.md) explains upgrades and offline use.
 
