@@ -34,12 +34,13 @@ The registered UnitOfWork behavior joins an active unit of work in either mode. 
 | Record a failed attempt | `return Result.Failure("Invalid credentials.");` | A normal return allows commit, including the attempt counter. |
 | Undo writes and show a business reason | `throw new BusinessException("Stock is reserved.", ResultStatus.Conflict);` | The exception must escape the owning transaction. The [default exception handler](../../monica-infra-execution/references/exception-diagnostics.md) then returns the rejection. |
 | Require a returned result to succeed | `child.EnsureSuccess(manager, "Reservation");` | Returns the original successful result. A failed step aborts the active unit of work, even if caught. |
-| Prevent commit even if the caller catches the exception | `unitOfWork.Current!.Abort(failure);` | The first cause is retained. Further Shared work, flushing and commit are blocked. |
+| Explicitly stop an active transaction | `manager.Current!.Abort();` | Always throws. Further Shared work, flushing and commit are blocked. [Pass a cause](#first-failure-diagnostics) to preserve diagnostics. |
 
 A Shared child has no savepoint. Inside the owner, check each required result before returning. For a known conflict, throw a caller-safe `BusinessException` and let it escape. For other failures, `EnsureSuccess` prevents commit even if caught. Inject `IUnitOfWorkManager manager` from the operation scope.
 
 ```csharp
 // using Monica.Core.ExceptionHandling.Exceptions;
+// using Monica.Core.Results;
 // using Monica.Repository.UnitOfWork.Abstractions;
 var child = await inventoryApi.ReserveStock(request, cancellationToken);
 if (child.IsFailure() && child.Status == ResultStatus.Conflict)
@@ -158,7 +159,9 @@ For code outside an execution adapter, resolve `IUnitOfWorkManager` and reposito
 
 ## First-failure diagnostics
 
-`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` stay `null` for returned failures and handled exceptions, capturing only the first explicit `Abort(...)` or escaping owner exception (`ExecutionTransactionFailure.FromResult` / `FromException`). Subsequent aborts never overwrite `FirstFailure`. `TransactionRollbackOnlyException` carries that first cause and pairs with [exception diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
+For a manual abort, `Abort` takes an optional `ExecutionTransactionFailure` (`Monica.Core.Execution`). Use `ExecutionTransactionFailure.FromResult("Reservation", result)` or `ExecutionTransactionFailure.FromException("Reservation", ex)`. For a required result, `result.EnsureSuccess(manager)` already supplies the calling member as the source.
+
+`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` keep the first explicit abort or exception escaping the owner. Returned failures and handled exceptions alone leave them `null`. `TransactionRollbackOnlyException` carries the first cause for [exception diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
 
 ## Save ownership and database commands
 
