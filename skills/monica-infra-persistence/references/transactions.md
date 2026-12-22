@@ -36,15 +36,18 @@ The registered UnitOfWork behavior joins an active unit of work in either mode. 
 | Require a returned result to succeed | `child.EnsureSuccess(manager, "Reservation");` | Returns the original successful result. A failed step aborts the active unit of work, even if caught. |
 | Prevent commit even if the caller catches the exception | `unitOfWork.Current!.Abort(failure);` | The first cause is retained. Further Shared work, flushing and commit are blocked. |
 
-A Shared child has no savepoint. To require a step even when its caller catches the rejection, inject `IUnitOfWorkManager manager` from the operation scope.
+A Shared child has no savepoint. Inside the owner, check each required result before returning. For a known conflict, throw a caller-safe `BusinessException` and let it escape. For other failures, `EnsureSuccess` prevents commit even if caught. Inject `IUnitOfWorkManager manager` from the operation scope.
 
 ```csharp
+// using Monica.Core.ExceptionHandling.Exceptions;
 // using Monica.Repository.UnitOfWork.Abstractions;
 var child = await inventoryApi.ReserveStock(request, cancellationToken);
+if (child.IsFailure() && child.Status == ResultStatus.Conflict)
+    throw new BusinessException("Reservation unavailable.", ResultStatus.Conflict);
 return child.EnsureSuccess(manager, "RequiredReservation");
 ```
 
-The source defaults to the calling member. A failure calls `Abort` and throws `TransactionRollbackOnlyException`, or `InvalidOperationException` without an active owner. Translate the rejection after rollback. Keep diagnostic text private.
+`EnsureSuccess` calls `Abort` and throws `TransactionRollbackOnlyException` on failure (`InvalidOperationException` without an owner). The default handler maps an unhandled abort to `InternalError`. Returning a conflict from a catch cannot clear the abort. If a diagnostic wrapper catches a technical exception, log it privately and rethrow with `throw;`. Swallowing it can commit earlier writes.
 
 Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
@@ -99,7 +102,9 @@ Check the one-based `CallbackNumber` and `CallbackCount` against registration or
 
 ## Shared and independent API calls
 
-Generated calls default to `ApiTransaction.Shared`. For joint writes, invoke the child locally inside the owning writable UnitOfWork. Register the [participating contexts and scoped connection](#domain-defaults-and-shared-connections) and choose compatible isolation up front. A child cannot upgrade the active isolation level.
+Generated calls default to `ApiTransaction.Shared`. For joint writes, invoke the child locally inside the owning writable UnitOfWork. Register the [participating contexts and scoped connection](#domain-defaults-and-shared-connections).
+
+Set the required isolation on the owner. Once the physical transaction starts, omit the child's `IsolationLevel` to inherit it or match the **actual** level exactly. For example, a `Serializable` transaction accepts `Serializable` or no explicit request. An explicit `ReadCommitted` fails before the child runs, even though it is weaker.
 
 Choose `WithTransaction(ApiTransaction.Independent)` only if the child's effects may survive the parent's failure. This immutable client view borrows the caller's scope.
 
@@ -147,7 +152,6 @@ public Task<Result> ApproveOrderAsync(ApproveOrder request, CancellationToken ca
 ```
 
 - Use `[ExecutionTransaction(ExecutionTransactionMode.Inherit)]` on a command that should only join existing work, such as a cache-only command. Only `Automatic` accepts a specific `IsolationLevel` or nonempty `DbContextTypes`.
-- Nested calls cannot upgrade an active transaction's `IsolationLevel`; set required isolation on the root or use `Independent`.
 - The first entry in `DbContextTypes` owns the physical transaction and Inbox/Outbox rows; additional contexts must share the same `DbConnection`.
 
 For code outside an execution adapter, resolve `IUnitOfWorkManager` and repositories from the same DI scope and call `unitOfWork.RunAsync(..., options, cancellationToken)`. The `Monica.Repository` package provides `IUnitOfWorkManager` in `Monica.Repository.UnitOfWork.Abstractions` and `UnitOfWorkScopeOptions` in `Monica.Repository.UnitOfWork.Models`. Each manager owns one root operation. Retry in a fresh DI scope. During active writable work, `Current.FlushAsync()` and `SaveChangesAsync()` flush without committing.
