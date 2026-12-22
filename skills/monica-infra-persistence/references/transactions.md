@@ -47,11 +47,11 @@ if (child.IsFailure() && child.Status == ResultStatus.Conflict)
 return child.EnsureSuccess(manager, "RequiredReservation");
 ```
 
-`EnsureSuccess` calls `Abort` and throws `TransactionRollbackOnlyException` on failure (`InvalidOperationException` without an owner). The default handler maps an unhandled abort to `InternalError`. Returning a conflict from a catch cannot clear the abort. If a diagnostic wrapper catches a technical exception, log it privately and rethrow with `throw;`. Swallowing it can commit earlier writes.
+`EnsureSuccess` calls `Abort` and throws `TransactionRollbackOnlyException` on failure (`InvalidOperationException` without an owner). The default handler maps an unhandled abort to `InternalError`. Returning a conflict from a catch cannot clear the abort. If a diagnostic wrapper catches a technical exception, record the original exception object privately and rethrow with `throw;`. Swallowing it can commit earlier writes.
 
 Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
-Verify a rejection after an actual flush. Check the public result, then read business rows and outbox entries in a fresh scope. A rolled-back attempt leaves nothing to dispatch. A technical exception at the same point must also roll back and keep its diagnostic text private.
+Test both rejection and technical failure after a flush. Check the caller-safe result and private diagnostics. Verify unchanged business rows and no new Outbox entries in a fresh scope. If the child also runs as a standalone write, test it directly. The parent's checks cover only the nested call.
 
 ## Domain defaults and shared connections
 
