@@ -525,6 +525,56 @@ public sealed class KafkaConsumerTests
     }
 
     [Fact]
+    public async Task Input_WhenIdleAfterATransportError_ShouldRecoverOnAssignmentButNotEmptyPolls()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 1, deadline.Token);
+
+        consumer.ReportTransportError();
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == "Recovering", deadline.Token);
+        var before = consumer.Polls;
+        await scenario.Signal.UntilAsync(() => consumer.Polls >= before + 3, deadline.Token);
+        Assert.Equal("Recovering", KafkaScenario.Snapshot(channel).State);
+
+        consumer.Revoke(0);
+        consumer.Assign(1);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
+            { State: "Polling", AssignedPartitions: 1 }, deadline.Token);
+        Assert.Empty(consumer.Commits);
+        Assert.Empty(scenario.Deliveries);
+    }
+
+    [Fact]
+    public async Task Input_WhenOwnedRecordArrivesAfterATransportError_ShouldRecoverBeforeCommit()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        var release = Signal();
+        scenario.Receive = context => release.Task.WaitAsync(context.CancellationToken);
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 1, deadline.Token);
+        consumer.ReportTransportError();
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == "Recovering", deadline.Token);
+        try
+        {
+            consumer.Enqueue(KafkaScenario.Record(0, 4));
+            await scenario.Signal.UntilAsync(() => !scenario.Deliveries.IsEmpty &&
+                KafkaScenario.Snapshot(channel).State == "Polling", deadline.Token);
+            Assert.Empty(consumer.Commits);
+        }
+        finally { release.TrySetResult(); }
+        await scenario.Signal.UntilAsync(() => !consumer.Commits.IsEmpty, deadline.Token);
+    }
+
+    [Fact]
     public async Task Batch_WhenOnePartitionFails_ShouldConfirmOnlySuccessfulResultsAndRetryTheOther()
     {
         using var deadline = Deadline();
@@ -542,6 +592,10 @@ public sealed class KafkaConsumerTests
             { CommittedMessages: 1, UncommittedMessages: 1 }, deadline.Token);
         Assert.Equal(2, consumer.CommitBatches.First().Length);
         Assert.Equal([5L], Positions(consumer, 0));
+        consumer.Assign(2);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 3, deadline.Token);
+        Assert.Equal("Recovering", KafkaScenario.Snapshot(channel).State);
+        Assert.NotNull(KafkaScenario.Snapshot(channel).LastCommitError);
         consumer.CommitError = null;
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).CommittedMessages == 2, deadline.Token);
         Assert.Equal([71L], Positions(consumer, 1));

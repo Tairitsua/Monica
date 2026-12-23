@@ -10,6 +10,8 @@ namespace Monica.Kafka;
 /// The engine owns the consumer and borrows the optional dead-letter producer until shutdown completes.
 /// Admission refusal keeps the offset for redelivery. Observer callbacks execute on the poll owner and must return promptly.
 /// The availability callback receives true when the consumer is unavailable or has blocked partitions.
+/// After a transport error, a new assignment, an owned record or a confirmed commit proves progress.
+/// Empty polls provide no such evidence. Outstanding checkpoint failures remain visible independently.
 /// Confirmation reports only successfully processed records acknowledged by the broker, excluding skipped and dead-lettered records.</remarks>
 public sealed partial class KafkaConsumerEngine(
     KafkaConsumerSettings options,
@@ -308,6 +310,9 @@ public sealed partial class KafkaConsumerEngine(
 
     private void Assign(IReadOnlyList<TopicPartition> partitions)
     {
+        // The group assignment callback establishes contact even when the topic stays idle.
+        // Pending checkpoint failures still take precedence in the published state.
+        _state = "Polling";
         foreach (var partition in partitions)
         {
             if (_partitions.ContainsKey(partition)) Retire([partition]);
@@ -335,6 +340,7 @@ public sealed partial class KafkaConsumerEngine(
     private void Accept(IConsumer<byte[], byte[]> consumer, ConsumeResult<byte[], byte[]> record)
     {
         if (!_partitions.TryGetValue(record.TopicPartition, out var state)) return;
+        _state = "Polling";
         var size = RecordBytes(record);
         var buffered = BufferedCount();
         if (_drainRequested || state.Blocked is not null || IsRetiring(state.Partition)
