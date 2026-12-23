@@ -41,11 +41,11 @@ public sealed record SeederExecutionSnapshot
     /// <summary>Gets why automatic execution is held or disabled, independently of the last execution error.</summary>
     public string? ActivationReason { get; init; }
 
-    /// <summary>
-    /// Gets whether this seeder participates in readiness. Automatic initialization and explicitly admitted runs
-    /// participate; unrequested manual work and disabled definitions do not.
-    /// </summary>
-    public bool ParticipatesInReadiness { get; init; } = true;
+    /// <summary>Gets whether automatic startup depends on this seeder's criticality, even when held.</summary>
+    public bool ParticipatesInReadiness => Activation == ActivationMode.Automatic;
+
+    /// <summary>Gets whether initialization has succeeded in this process. A later run can fail without clearing it.</summary>
+    public required bool IsInitialized { get; init; }
 
     /// <summary>Gets whether the owning role is quarantined. Role readiness then owns the failure's effect on the host.</summary>
     public bool IsRoleQuarantined { get; init; }

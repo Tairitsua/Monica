@@ -9,8 +9,9 @@ namespace Monica.Kafka;
 /// The delivery delegate returns the length of the successfully handled prefix of its partition batch. A thrown processing error identifies the first outstanding record.
 /// The engine owns the consumer and borrows the optional dead-letter producer until shutdown completes.
 /// Admission refusal keeps the offset for redelivery. Observer callbacks execute on the poll owner and must return promptly.
-/// The availability callback receives true when the consumer is unavailable or has blocked partitions.
+/// The observer receives the same detached snapshot as Snapshot. Subscription alone does not establish group membership.
 /// After a transport error, a new assignment, an owned record or a confirmed commit proves progress.
+/// After all brokers disconnect, an idle owner can also confirm coordinator contact with a bounded committed-offset read.
 /// Empty polls provide no such evidence. Outstanding checkpoint failures remain visible independently.
 /// Confirmation reports only successfully processed records acknowledged by the broker, excluding skipped and dead-lettered records.</remarks>
 public sealed partial class KafkaConsumerEngine(
@@ -20,7 +21,7 @@ public sealed partial class KafkaConsumerEngine(
     Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<KafkaDeliveryPrefix>> deliver,
     Func<bool> isAdmissionClosed,
     Action<Exception, string> reportFailure,
-    Action<bool> reportAvailability,
+    Action<KafkaConsumerSnapshot> reportSnapshot,
     Func<Exception, bool>? isAdmissionRefusal = null,
     Action<int>? reportConfirmed = null)
 {
@@ -29,11 +30,11 @@ public sealed partial class KafkaConsumerEngine(
         Func<KafkaConsumerCallbacks, IConsumer<byte[], byte[]>> createConsumer,
         IProducer<byte[], byte[]>? deadLetterProducer,
         Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<int>> deliver,
-        Func<bool> isAdmissionClosed, Action<Exception, string> reportFailure, Action<bool> reportAvailability,
+        Func<bool> isAdmissionClosed, Action<Exception, string> reportFailure, Action<KafkaConsumerSnapshot> reportSnapshot,
         Func<Exception, bool>? isAdmissionRefusal = null, Action<int>? reportConfirmed = null)
         : this(options, createConsumer, deadLetterProducer,
             async (records, token) => new KafkaDeliveryPrefix(await deliver(records, token)),
-            isAdmissionClosed, reportFailure, reportAvailability, isAdmissionRefusal, reportConfirmed) { }
+            isAdmissionClosed, reportFailure, reportSnapshot, isAdmissionRefusal, reportConfirmed) { }
 
     private static readonly TimeSpan POLL_TIMEOUT = TimeSpan.FromMilliseconds(100);
     private readonly CancellationTokenSource _lifetime = new();
@@ -58,10 +59,11 @@ public sealed partial class KafkaConsumerEngine(
     private int _uncommitted;
     private long _skipped;
     private long _deadLettered;
-    private string _state = "Starting";
+    private KafkaConsumerState _state = KafkaConsumerState.Starting;
     private Error? _fatalError;
+    private long? _checkCoordinatorAt;
     private DateTimeOffset _nextNativeErrorReport;
-    private KafkaConsumerSnapshot _snapshot = new("Starting", 0, 0, 0, 0, 0, 0, 0, []);
+    private KafkaConsumerSnapshot _snapshot = new(KafkaConsumerState.Starting, 0, 0, 0, 0, 0, 0, 0, []);
 
     /// <summary>Last detached state published by the poll owner.</summary>
     public KafkaConsumerSnapshot Snapshot => Volatile.Read(ref _snapshot);
@@ -118,10 +120,11 @@ public sealed partial class KafkaConsumerEngine(
                 try
                 {
                     _fatalError = null;
-                    var callbacks = new KafkaConsumerCallbacks(Assign, partitions => Revoke(consumer, partitions), Retire) { Error = OnNativeError };
+                    _checkCoordinatorAt = null;
+                    var callbacks = new KafkaConsumerCallbacks(Assign, partitions => Revoke(consumer, partitions), Lost) { Error = OnNativeError };
                     consumer = createConsumer(callbacks);
                     consumer.Subscribe(options.Topic!);
-                    _state = "Polling";
+                    PublishSnapshot();
                     _started.TrySetResult();
                     try { Poll(consumer); }
                     catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -137,7 +140,8 @@ public sealed partial class KafkaConsumerEngine(
                     }
                     if (!_lifetime.IsCancellationRequested)
                     {
-                        _state = "Recovering";
+                        _state = KafkaConsumerState.Recovering;
+                        PublishSnapshot();
                         reportFailure(exception, "Kafka input failed; restarting from committed offsets after owned work drains.");
                     }
                 }
@@ -168,15 +172,17 @@ public sealed partial class KafkaConsumerEngine(
                         }
                     }
                     _paused.Clear();
+                    if (_cleanupFailures.Count > 0) _state = KafkaConsumerState.Failed;
                     PublishSnapshot();
                 }
+                if (_cleanupFailures.Count > 0) break;
                 if (!_lifetime.IsCancellationRequested && !_drainRequested)
                     _lifetime.Token.WaitHandle.WaitOne(options.RetryDelay);
             }
         }
         finally
         {
-            _state = "Stopped";
+            if (_cleanupFailures.Count == 0) _state = KafkaConsumerState.Stopped;
             _started.TrySetCanceled();
             PublishSnapshot();
         }
@@ -224,13 +230,18 @@ public sealed partial class KafkaConsumerEngine(
                     if (demand && options.CommitBatchSize > 1 && options.Batch is { } batch)
                         CollectAvailable(consumer, batch, record);
                 }
-                else if (demand && _workers.Count == 0) FlushOffsets(consumer, force: true);
+                else if (demand && _workers.Count == 0)
+                {
+                    FlushOffsets(consumer, force: true);
+                    if (_checkCoordinatorAt is { } due && Environment.TickCount64 >= due &&
+                        _uncommitted == 0 && !_drainRequested && !_lifetime.IsCancellationRequested)
+                        CheckIdleCoordinator(consumer, serviceInterval);
+                }
             }
             catch (ConsumeException exception) when (!exception.Error.IsFatal && !IsOwnershipLoss(exception))
             {
                 // Continue polling so broker callbacks and other partitions remain live. Never acknowledge an error.
-                _state = "Recovering";
-                BlockConsumeFailure(consumer, exception);
+                if (!BlockConsumeFailure(consumer, exception)) ObserveConsumerError(exception.Error);
                 if (DateTimeOffset.UtcNow >= nextErrorReport)
                 {
                     reportFailure(exception, "Kafka input polling failed; no offset was acknowledged.");
@@ -287,17 +298,71 @@ public sealed partial class KafkaConsumerEngine(
     private void OnNativeError(Error error)
     {
         if (!error.IsError) return;
-        _state = "Recovering";
-        if (error.IsFatal) _fatalError = error;
+        ObserveConsumerError(error);
         if (DateTimeOffset.UtcNow < _nextNativeErrorReport) return;
         _nextNativeErrorReport = DateTimeOffset.UtcNow + options.RetryDelay;
         reportFailure(new KafkaException(error), "Kafka reported a native transport error; input acknowledgment remains explicit.");
     }
 
-    private void BlockConsumeFailure(IConsumer<byte[], byte[]> consumer, ConsumeException exception)
+    private void ObserveConsumerError(Error error)
+    {
+        // A single connection notification does not invalidate an established group assignment.
+        // It cannot clear an existing failure either. All-broker loss still requires evidence of progress.
+        if (error.IsFatal || IsOwnershipLoss(error.Code)) _fatalError = error;
+        else if (_state == KafkaConsumerState.Polling || _checkCoordinatorAt.HasValue)
+        {
+            if (error.Code == ErrorCode.Local_Transport) return;
+            if (IsConnectionFailure(error.Code))
+            {
+                _checkCoordinatorAt ??= NextCoordinatorCheck();
+                _state = KafkaConsumerState.Recovering;
+                return;
+            }
+        }
+        _checkCoordinatorAt = null;
+        _state = KafkaConsumerState.Recovering;
+    }
+
+    private static bool IsConnectionFailure(ErrorCode code) =>
+        code is ErrorCode.Local_AllBrokersDown or ErrorCode.Local_TimedOut or ErrorCode.Local_Resolve
+            or ErrorCode.NetworkException or ErrorCode.BrokerNotAvailable;
+
+    private long NextCoordinatorCheck() =>
+        Environment.TickCount64 + Math.Max(1000, (long)options.RetryDelay.TotalMilliseconds);
+
+    private void CheckIdleCoordinator(IConsumer<byte[], byte[]> consumer, TimeSpan timeout)
+    {
+        // The poll owner serializes this read with assignment callbacks. An unset committed offset is
+        // valid for a new idle group. The response proves contact only and never changes a position.
+        _checkCoordinatorAt = NextCoordinatorCheck();
+        // A confirmed empty shared assignment has no owned partition. Reading the group's position
+        // for partition zero still checks the coordinator without claiming that partition.
+        var partition = _partitions.Count == 0 ? new TopicPartition(options.Topic, 0)
+            : _partitions.Values.FirstOrDefault(state => state.Blocked is null)?.Partition;
+        if (partition is null) return;
+        try
+        {
+            var offsets = consumer.Committed([partition], timeout);
+            if (offsets.Count == 1 && offsets[0].TopicPartition == partition)
+                MarkPolling();
+        }
+        catch (KafkaException exception) when (!exception.Error.IsFatal && !IsOwnershipLoss(exception))
+        {
+            // Still unavailable. Keep polling for assignments, records or the next bounded check.
+        }
+    }
+
+    private void MarkPolling()
+    {
+        _checkCoordinatorAt = null;
+        _state = KafkaConsumerState.Polling;
+    }
+
+    private bool BlockConsumeFailure(IConsumer<byte[], byte[]> consumer, ConsumeException exception)
     {
         var record = exception.ConsumerRecord;
-        if (record is null || string.IsNullOrEmpty(record.Topic) || !_partitions.ContainsKey(record.TopicPartition)) return;
+        if (record is null || string.IsNullOrEmpty(record.Topic) || !_partitions.ContainsKey(record.TopicPartition) ||
+            (record.Offset.Value < 0 && (exception.Error.Code == ErrorCode.Local_Transport || IsConnectionFailure(exception.Error.Code)))) return false;
         // A deserialization or offset-reset error can otherwise be followed by a later readable offset. Fence the
         // partition before continuing to poll; a corrected deployment must explicitly reinitialize this input.
         Retire([record.TopicPartition]);
@@ -306,13 +371,22 @@ public sealed partial class KafkaConsumerEngine(
             Blocked = new(record.Topic, record.Partition.Value, record.Offset.Value, exception.Error.Code.ToString())
         });
         PausePartition(consumer, record.TopicPartition);
+        return true;
+    }
+
+    private void Lost(IReadOnlyList<TopicPartition> partitions)
+    {
+        Retire(partitions);
+        _checkCoordinatorAt = null;
+        _state = KafkaConsumerState.Recovering;
+        PublishSnapshot();
     }
 
     private void Assign(IReadOnlyList<TopicPartition> partitions)
     {
         // The group assignment callback establishes contact even when the topic stays idle.
         // Pending checkpoint failures still take precedence in the published state.
-        _state = "Polling";
+        MarkPolling();
         foreach (var partition in partitions)
         {
             if (_partitions.ContainsKey(partition)) Retire([partition]);
@@ -340,7 +414,7 @@ public sealed partial class KafkaConsumerEngine(
     private void Accept(IConsumer<byte[], byte[]> consumer, ConsumeResult<byte[], byte[]> record)
     {
         if (!_partitions.TryGetValue(record.TopicPartition, out var state)) return;
-        _state = "Polling";
+        MarkPolling();
         var size = RecordBytes(record);
         var buffered = BufferedCount();
         if (_drainRequested || state.Blocked is not null || IsRetiring(state.Partition)
@@ -597,16 +671,20 @@ public sealed partial class KafkaConsumerEngine(
             else if (state.PausedForCapacity && !_drainRequested && _paused.Contains(state.Partition)) pressure++;
             if (state.Checkpoint.Failed && (lastFailure is null || state.Checkpoint.FailureSequence > lastFailure.FailureSequence))
                 lastFailure = state.Checkpoint;
-            if (state.Head is not null && !state.IsRunning && state.Attempts > 0) retrying = true;
+            if (state.Head is not null &&
+                (state.RetryAt != DateTimeOffset.MinValue || state.ProcessingFailure is not null)) retrying = true;
         }
-        var stateName = blocked is not null ? "Blocked" : lastFailure is not null ? "Recovering" : retrying ? "Retrying" : _state;
-        Volatile.Write(ref _snapshot, new(stateName, _partitions.Count, _paused.Count, BufferedCount(), ActiveWorkCount(),
+        var effective = blocked is not null ? KafkaConsumerState.Blocked :
+            lastFailure is not null ? KafkaConsumerState.Recovering :
+            retrying ? KafkaConsumerState.Retrying : _state;
+        var snapshot = new KafkaConsumerSnapshot(effective, _partitions.Count, _paused.Count, BufferedCount(), ActiveWorkCount(),
             _received, _processed, _committed, blocked is null ? [] : blocked.AsReadOnly())
         {
             BufferedBytes = BufferedBytes(), BackpressurePausedPartitions = pressure, LastCommitError = lastFailure?.Error,
             FilteredMessages = _filtered, SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted
-        });
-        reportAvailability(stateName is "Recovering" or "Retrying" or "Blocked" or "Stopped");
+        };
+        Volatile.Write(ref _snapshot, snapshot);
+        reportSnapshot(snapshot);
     }
 
     private static bool IsOwnershipLoss(KafkaException exception) => IsOwnershipLoss(exception.Error.Code)

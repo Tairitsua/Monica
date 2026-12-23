@@ -40,6 +40,9 @@ public sealed record TopicSubscriptionStatus
     /// </summary>
     public required TopicSubscriptionRuntimeState State { get; init; }
 
+    /// <summary>Gets the current provider explanation for the least healthy owner, independent of error history.</summary>
+    public string? StateMessage { get; init; }
+
     /// <summary>
     /// Gets the UTC time at which the current <see cref="State"/> was entered.
     /// </summary>

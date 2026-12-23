@@ -32,11 +32,10 @@
                         <MoCopyButton Value="@seeder.SeederTypeName" Label="@L["Actions:CopyType"]" />
                     </div>
                     <div class="seeder-detail-status">
-                        <SeederStatusMark Text="@L.GetText(seeder.Status)" Tone="@tone" Pill="true" />
-                        <span class="seeder-readiness-note">
-                            @(seeder.ParticipatesInReadiness ? L["Details:InReadiness", L.GetText(seeder.Criticality)]
-                                : L["Details:OutsideReadiness"])
-                        </span>
+                        <SeederStatusMark Text="@L["Details:Latest", L.GetText(seeder.Status)]" Tone="@tone" Pill="true" />
+                        <SeederStatusMark Text="@L[seeder.IsInitialized ? "Details:Initialized" : "Details:NotInitialized"]"
+                                          Tone="@(seeder.IsInitialized ? "success" : "neutral")" />
+                        <span class="seeder-readiness-note">@L.GetReadinessText(seeder)</span>
                     </div>
                 </div>
             </header>
@@ -49,6 +48,10 @@
                         <MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />
                         @L["Actions:BackToSeeder", graph.ByType.GetValueOrDefault(previous)?.SeederName ?? previous]
                     </button>
+                }
+                @if (L.GetDependencyReason(seeder, graph) is { } dependencyReason)
+                {
+                    <p>@dependencyReason</p>
                 }
                 @if (seeder.ErrorType is not null || seeder.ErrorMessage is not null)
                 {
@@ -203,14 +206,14 @@
                     </header>
                     <dl class="seeder-detail-facts">
                         <div><dt>@L["Details:Activation:Title"]</dt><dd>@ActivationText(seeder.Activation)</dd></div>
-                        <div><dt>@L["Overview:Readiness"]</dt><dd>@(seeder.ParticipatesInReadiness ? L.GetText(seeder.Criticality) : L["Details:OutsideReadiness"])</dd></div>
+                        <div><dt>@L["Overview:Readiness"]</dt><dd>@L.GetReadinessText(seeder)</dd></div>
                         <div><dt>@L["Details:Timing:StartedAt"]</dt><dd>@UiTime.Format(seeder.StartedAtUtc)</dd></div>
                         <div><dt>@L["Details:Timing:CompletedAt"]</dt><dd>@UiTime.Format(seeder.CompletedAtUtc)</dd></div>
                         <div><dt>@L["Details:Timing:Duration"]</dt><dd>@L.FormatSeederDuration(seeder.Duration)</dd></div>
                     </dl>
                     @if (seeder.ActivationReason is { } reason)
                     {
-                        <p>@reason</p>
+                        <p>@L["Details:ActivationReason", reason]</p>
                     }
                 </section>
             </div>
@@ -362,7 +365,13 @@
                     {
                         <li @key="node.SeederTypeName">
                             <button type="button" class="seeder-relation" @onclick="@(() => FollowAsync(current, node))">
-                                <span><strong>@node.SeederName</strong><code>@node.SeederTypeName</code></span>
+                                <span>
+                                    <strong>@node.SeederName</strong><code>@node.SeederTypeName</code>
+                                    @if (node.IsInitialized && node.Status != SeederStatus.Succeeded)
+                                    {
+                                        <SeederStatusMark Text="@L["Details:Initialized"]" Tone="success" />
+                                    }
+                                </span>
                                 <SeederStatusMark Text="@L.GetText(node.Status)" Tone="@SeederDisplay.Tone(node.Status)" />
                                 <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
                             </button>

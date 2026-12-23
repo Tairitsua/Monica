@@ -43,10 +43,12 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
         {
             var status = entry.Status;
             status.Provider = provider;
+            status.StateMessage = providerMessage;
+            var changed = status.State != state;
             status.State = state;
-            status.StateChangedAt = DateTime.UtcNow;
+            if (changed) status.StateChangedAt = DateTime.UtcNow;
 
-            if (state == TopicSubscriptionRuntimeState.Recovering)
+            if (changed && state == TopicSubscriptionRuntimeState.Recovering)
             {
                 status.ConsecutiveFailures++;
                 status.RecoveryCount++;
@@ -179,6 +181,7 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
             TopicName = status.TopicName,
             Provider = status.Provider,
             State = status.State,
+            StateMessage = status.StateMessage,
             StateChangedAt = status.StateChangedAt,
             LastErrorAt = status.LastErrorAt,
             LastErrorMessage = status.LastErrorMessage,
@@ -224,6 +227,7 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
         public required string TopicName { get; init; }
         public EventBusProviderKind Provider { get; set; } = EventBusProviderKind.Unknown;
         public required TopicSubscriptionRuntimeState State { get; set; }
+        public string? StateMessage { get; set; }
         public required DateTime StateChangedAt { get; set; }
         public DateTime? LastErrorAt { get; set; }
         public string? LastErrorMessage { get; set; }

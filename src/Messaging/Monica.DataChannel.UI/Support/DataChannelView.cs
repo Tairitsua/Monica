@@ -331,7 +331,7 @@ internal static partial class DataChannelVisual
     {
         DataChannelSetupState.Running => MoVisualRole.Success,
         DataChannelSetupState.Failed => MoVisualRole.Error,
-        DataChannelSetupState.Held => MoVisualRole.Warning,
+        DataChannelSetupState.Held or DataChannelSetupState.PartiallyRunning => MoVisualRole.Warning,
         DataChannelSetupState.Starting or DataChannelSetupState.Stopping => MoVisualRole.Info,
         _ => MoVisualRole.Neutral
     };

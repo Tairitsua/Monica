@@ -17,6 +17,7 @@ internal sealed class SeederHealthCheck(ISeederState seederState) : IHealthCheck
             ["total"] = snapshot.Seeders.Length,
             ["requiredUnsuccessful"] = snapshot.RequiredUnsuccessfulCount,
             ["optionalUnsuccessful"] = snapshot.OptionalUnsuccessfulCount,
+            ["unsuccessful"] = snapshot.UnsuccessfulCount,
             ["completed"] = snapshot.IsCompleted,
             ["runStatus"] = snapshot.Status.ToString(),
             ["readinessStatus"] = snapshot.ReadinessStatus.ToString()
@@ -27,33 +28,22 @@ internal sealed class SeederHealthCheck(ISeederState seederState) : IHealthCheck
             data["failFastTrigger"] = snapshot.FailFastTriggerSeederTypeName;
         }
 
-        if (snapshot.Status is SeederRunStatus.Aborting or SeederRunStatus.Aborted)
-        {
-            return Task.FromResult(HealthCheckResult.Unhealthy(
-                snapshot.Status == SeederRunStatus.Aborting
-                    ? "Seeder execution is aborting after a fail-fast failure."
-                    : $"Seeder execution was aborted by '{snapshot.FailFastTriggerSeederTypeName}'.",
-                data: data));
-        }
-
         if (snapshot.ReadinessStatus == SeederReadinessStatus.Unhealthy)
         {
             return Task.FromResult(HealthCheckResult.Unhealthy(
-                $"{snapshot.RequiredUnsuccessfulCount} required seeders are pending, running, failed, blocked, or cancelled.",
+                $"{snapshot.RequiredUnsuccessfulCount} required automatic seeders have yet to initialize.",
                 data: data));
         }
 
         if (snapshot.ReadinessStatus == SeederReadinessStatus.Degraded)
         {
             return Task.FromResult(HealthCheckResult.Degraded(
-                $"{snapshot.OptionalUnsuccessfulCount} optional seeders failed, were blocked, or were cancelled.",
+                $"{snapshot.UnsuccessfulCount} latest seeder executions failed, were blocked, or were cancelled.",
                 data: data));
         }
 
         return Task.FromResult(HealthCheckResult.Healthy(
-            snapshot.IsCompleted
-                ? "All required seeders completed successfully."
-                : "No required seeder is preventing readiness.",
+            "All required automatic initializations are satisfied.",
             data));
     }
 }

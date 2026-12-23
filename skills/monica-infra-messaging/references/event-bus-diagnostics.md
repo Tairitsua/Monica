@@ -32,9 +32,13 @@ Identify targets by `EventSubscriptionId` (not display names), and read registra
 | Observation | Meaning |
 | --- | --- |
 | `Active` / `Inactive` / `Held` / `Disabled` registration | Host handler admission state. `Active` does **not** prove external transport health; `Held` allows local test delivery without transport activation; `Disabled` allows neither. |
-| `Healthy` / `Subscribing` / `Recovering` / `Failed` / `Stopped` topic | External provider status joined by exact `(nullable ServiceKey, TopicName)`. Reactivating a registration does **not** restart a `Failed` consumer loop. |
+| `Healthy` / `Subscribing` / `Recovering` / `Blocked` / `Failed` / `Stopped` topic | External provider status joined by exact `(nullable ServiceKey, TopicName)`. Reactivating a registration does **not** restart a `Failed` consumer loop. |
 | No topic snapshot | Normal for local buses; for distributed buses it means unreported, **not** healthy. |
 | `ProcessedMessages` / last errors | Process-local sampled counters (last 10 errors survive recovery to `Healthy` and do not prove current failure). |
+
+Groups gate readiness independently. Topics show the least healthy owner's `StateMessage`. Recovery counts track transitions into `Recovering` (automatic retry). For `Blocked`, inspect the partition and offset, repair and restart the consumer. Other partitions can continue.
+
+Kafka awaits assignment. One connection warning need not invalidate membership. After total disconnection, reassignment, owned records, confirmed commits or bounded idle reads of committed offsets can restore readiness. Empty polls cannot. Blocked partitions and unconfirmed commit failures prevent readiness.
 
 Provider `ServiceKey` comparisons are ordinal and case-sensitive (`null` default key differs from a literal `"default"` key).
 

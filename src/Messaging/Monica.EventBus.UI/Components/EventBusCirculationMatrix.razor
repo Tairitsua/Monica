@@ -25,7 +25,7 @@
     <div class="eb-mx-head">
         <div><h2>@L["Precision:MxTitle"]</h2><p>@L["Precision:MxSub"]</p></div>
         <div class="eb-mx-legend">
-            <span><span class="sw mo-vl-role--error"></span>@L.CoverageText(EventBusCoverage.Failed)</span>
+            <span><span class="sw mo-vl-role--error"></span>@L.CoverageText(EventBusCoverage.Failed) / @L.CoverageText(EventBusCoverage.Blocked)</span>
             <span><span class="sw mo-vl-role--warning"></span>@L.CoverageText(EventBusCoverage.Recovering) / @L.CoverageText(EventBusCoverage.HealthyErr)</span>
             <span><span class="sw mo-vl-role--success"></span>@L.CoverageText(EventBusCoverage.Healthy)</span>
             <span><span class="sw is-hatch"></span>@L["Precision:MxLegendHatch"]</span>
@@ -58,7 +58,7 @@
                         var count = model.MatrixCount(row, column);
                         var shared = row is "Held" or "Disabled" && column is EventBusCoverage.Healthy or EventBusCoverage.HealthyErr;
                         var tone = CellRole(row, column);
-                        var hot = row == "Orphan" || row == "Active" && column is EventBusCoverage.Failed or EventBusCoverage.Recovering or EventBusCoverage.Unreported;
+                        var hot = row == "Orphan" || row == "Active" && column is EventBusCoverage.Failed or EventBusCoverage.Blocked or EventBusCoverage.Recovering or EventBusCoverage.Unreported;
                         <div class="eb-mx-cell-wrap @(count == 0 ? "is-empty-wrap" : null)" role="gridcell">
                             <button type="button" class="eb-mx-cell @(count == 0 ? "is-empty" : $"is-filled {tone} {(hot ? "is-hot" : "")}")"
                                     data-row="@rowIndex" data-column="@columnIndex" tabindex="@(tabStop == (rowIndex, columnIndex) ? 0 : -1)"
@@ -104,7 +104,7 @@
 
     private static string CellRole(string row, EventBusCoverage column) => (row, column) switch
     {
-        (_, EventBusCoverage.Failed) => "mo-vl-role--error",
+        (_, EventBusCoverage.Failed or EventBusCoverage.Blocked) => "mo-vl-role--error",
         ("Orphan", _) or ("Active", EventBusCoverage.Unreported) => "mo-vl-role--warning",
         (_, EventBusCoverage.Unreported) => "is-hatch",
         (not "Active", EventBusCoverage.Healthy) => "mo-vl-role--neutral",
@@ -117,6 +117,7 @@
         {
             ("Orphan", _) => L["Precision:MxOrphanNote"].Value,
             ("Active", EventBusCoverage.Failed) => L["Precision:MxFailedActiveNote"].Value,
+            (_, EventBusCoverage.Blocked) => L["Inspector:BlockedHelp"].Value,
             ("Active", EventBusCoverage.Recovering) => L["Precision:MxRecoveringActiveNote"].Value,
             (_, EventBusCoverage.Unreported) => L["Precision:MxUnreportedNote"].Value,
             ("Held" or "Disabled", EventBusCoverage.Healthy or EventBusCoverage.HealthyErr) => L["Precision:MxSharedNote"].Value,

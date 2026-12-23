@@ -13,10 +13,14 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
 
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly SemaphoreSlim _sending = new(1, 1);
+    private readonly Func<Task<IConnection>>? _connect;
     private IConnection? _connection;
     private ISession? _outputSession;
     private IMessageProducer? _producer;
     private CancellationTokenSource? _receiving;
+
+    internal ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint> logger, Func<Task<IConnection>> connect)
+        : this(metadata, logger) => _connect = connect;
 
     public override async Task ReceiveDataAsync(ChannelDataContext data)
     {
@@ -41,8 +45,19 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
         try
         {
             await CloseAsync();
-            var factory = new NMSConnectionFactory(Metadata.BrokerUri);
-            _connection = await factory.CreateConnectionAsync(Metadata.AccessKey, Metadata.SecretKey);
+            cancellationToken.ThrowIfCancellationRequested();
+            await OpenAsync(cancellationToken);
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task OpenAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _connection = _connect is null
+                ? await new NMSConnectionFactory(Metadata.BrokerUri).CreateConnectionAsync(Metadata.AccessKey, Metadata.SecretKey)
+                : await _connect();
             if (!string.IsNullOrWhiteSpace(Metadata.ClientId)) _connection.ClientId = Metadata.ClientId;
             if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
             {
@@ -96,10 +111,15 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
         catch (Exception failure)
         {
             try { await CloseAsync(); }
-            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            catch (Exception cleanup)
+            {
+                var combined = new AggregateException(failure, cleanup);
+                if (failure is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                    throw new OperationCanceledException(combined.Message, combined, cancellationToken);
+                throw combined;
+            }
             throw;
         }
-        finally { _lifecycle.Release(); }
     }
 
     /// <inheritdoc />
@@ -120,19 +140,25 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
 
     private async Task CloseAsync()
     {
-        var receiving = _receiving;
+        using var receiving = _receiving;
         _receiving = null;
+        Exception? cancellationFailure = null;
         try { if (receiving is not null) await receiving.CancelAsync(); }
-        finally
+        catch (Exception failure) { cancellationFailure = failure; }
+        await _sending.WaitAsync();
+        try { _producer = null; _outputSession = null; }
+        finally { _sending.Release(); }
+        if (_connection is { } connection)
         {
-            await _sending.WaitAsync();
-            try { _producer = null; _outputSession = null; }
-            finally { _sending.Release(); }
-            var connection = _connection;
+            // The connection owns both sessions. A propagated close error leaves it pending for retry.
+            try { await connection.CloseAsync(); }
+            catch (Exception failure) when (cancellationFailure is not null)
+            {
+                throw new AggregateException(cancellationFailure, failure);
+            }
             _connection = null;
-            try { if (connection is not null) await connection.CloseAsync(); }
-            finally { receiving?.Dispose(); }
         }
+        if (cancellationFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(cancellationFailure);
     }
 
     public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;

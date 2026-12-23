@@ -11,13 +11,12 @@ public enum SeederCriticality
     Inherit,
 
     /// <summary>
-    /// Keeps the application unready until the seeder succeeds.
+    /// Gates automatic startup until the first successful initialization in this process.
     /// </summary>
     Required,
 
     /// <summary>
-    /// Reports a degraded state for an ordinary failure. A run aborted by an effective
-    /// <see cref="SeederFailureBehavior.FailFast"/> policy remains unhealthy regardless of this criticality.
+    /// Reports degradation on failure. A required dependent still needs this prerequisite to initialize.
     /// </summary>
     Optional
 }

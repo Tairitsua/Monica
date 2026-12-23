@@ -15,6 +15,7 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
     private IPEndPoint? _remoteEndpoint;
     private CancellationTokenSource? _source;
     private Task? _receiveTask;
+    private Exception? _releaseFailure;
 
     /// <summary>Gets the bound socket address after initialization, including an allocated ephemeral port.</summary>
     public IPEndPoint? LocalEndpoint => _client?.Client.LocalEndPoint as IPEndPoint;
@@ -101,21 +102,30 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)
     {
-        var source = _source;
-        var task = _receiveTask;
+        if (_releaseFailure is not null) throw _releaseFailure;
+        using var source = _source;
         _source = null;
-        _receiveTask = null;
-        source?.Cancel();
-        _client?.Dispose();
-        _client = null;
         _remoteEndpoint = null;
+        Exception? cancellationFailure = null;
+        try { source?.Cancel(); }
+        catch (Exception error) { cancellationFailure = error; }
         try
         {
-            if (task is not null)
-                await task.WaitAsync(cancellationToken);
+            _client?.Dispose();
+            _client = null;
+            if (_receiveTask is not null) await _receiveTask;
         }
-        catch (OperationCanceledException) when (source?.IsCancellationRequested == true && !cancellationToken.IsCancellationRequested) { }
-        finally { source?.Dispose(); }
+        catch (OperationCanceledException error) when (_client is null && source?.IsCancellationRequested == true
+            && error.CancellationToken == source.Token) { }
+        catch (Exception error)
+        {
+            _releaseFailure = new InvalidOperationException(
+                "UDP resource release could not be confirmed. Restart the host before reopening the channel.",
+                cancellationFailure is null ? error : new AggregateException(cancellationFailure, error));
+            throw _releaseFailure;
+        }
+        _receiveTask = null;
+        if (cancellationFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(cancellationFailure);
     }
 
     /// <inheritdoc />

@@ -114,6 +114,58 @@ public sealed class TypedChannelTests
     }
 
     [Fact]
+    public async Task Reinitialize_WhenTypedReleaseFails_ShouldKeepTheGenerationClosedUntilCleanupSucceeds()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var releases = 0;
+        var left = new BridgeOptions { OnDispose = () => releases++ };
+        var blocked = true;
+        var right = new BridgeOptions
+        {
+            OnDispose = () =>
+            {
+                if (blocked) throw new IOException("Right endpoint is still open.");
+            }
+        };
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
+        {
+            Id = "bridge", Local = left, Peer = right, Flow = ChannelFlow.Duplex
+        })));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(token);
+        var channel = host.Services.GetRequiredService<IDataChannelManager>().Fetch("bridge")!;
+        var pipe = channel.Pipe;
+        var original = pipe.Generation;
+        try
+        {
+            await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
+            Assert.Contains("Right endpoint is still open.", pipe.CaptureInitializationState().Error);
+            Assert.True(pipe.IsIngressClosed);
+            Assert.True(pipe.HasExceptions);
+            await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
+            Assert.Equal(original, pipe.Generation);
+            Assert.False(pipe.IsInitialized);
+            blocked = false;
+            await channel.ReInitialize(token);
+            Assert.NotEqual(original, pipe.Generation);
+            Assert.True(pipe.IsInitialized);
+            Assert.False(pipe.IsIngressClosed);
+            Assert.Equal(1, releases);
+        }
+        finally
+        {
+            blocked = false;
+            await host.StopAsync(token);
+        }
+    }
+
+    [Fact]
     public async Task DuplexBridge_StopClosesBothInputsBeforeDisposingEitherTarget()
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -478,6 +530,7 @@ public sealed class TypedChannelTests
     private sealed class BridgeOptions : TransportOptions<BridgeEndpoint, string, string>
     {
         internal bool AwaitAcknowledgement { get; init; }
+        internal Action? OnDispose { get; init; }
         internal TaskCompletionSource Acknowledged { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Sending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Finish { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -499,6 +552,7 @@ public sealed class TypedChannelTests
         }
         public override Task DisposeAsync(CancellationToken cancellationToken = default)
         {
+            Metadata.OnDispose?.Invoke();
             Metadata.Disposed.TrySetResult();
             return Task.CompletedTask;
         }

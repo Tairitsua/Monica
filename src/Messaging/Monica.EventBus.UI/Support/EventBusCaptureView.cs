@@ -5,7 +5,7 @@ namespace Monica.EventBus.UI.Support;
 
 internal enum EventBusCoverage
 {
-    Failed, Recovering, Subscribing, HealthyErr, Healthy, Stopped, Unreported, Local
+    Failed, Blocked, Recovering, Subscribing, HealthyErr, Healthy, Stopped, Unreported, Local
 }
 
 internal sealed record EventBusTopicRow(
@@ -17,7 +17,9 @@ internal sealed record EventBusTopicRow(
     internal int Active => Handlers.Count(row => row.State == EventSubscriptionState.Active);
     internal bool IsOrphan => Handlers.Count == 0;
     internal bool IsActiveGap => Coverage == EventBusCoverage.Unreported && Active > 0;
-    internal bool NeedsAttention => Coverage is EventBusCoverage.Failed or EventBusCoverage.Recovering || IsOrphan || IsActiveGap;
+    internal bool HasDeliveryProblem => SubscriptionViewModel.HasDeliveryProblem(Status);
+    internal string? CurrentIssue => HasDeliveryProblem ? Status?.StateMessage : null;
+    internal bool NeedsAttention => HasDeliveryProblem || IsOrphan || IsActiveGap;
 }
 
 internal sealed record EventBusDistribution(string Key, string Title, int Count, int Active, int Risk);
@@ -27,7 +29,7 @@ internal sealed class EventBusCaptureView
 {
     internal static readonly EventBusCoverage[] MatrixColumns =
     [
-        EventBusCoverage.Failed, EventBusCoverage.Recovering, EventBusCoverage.Subscribing,
+        EventBusCoverage.Failed, EventBusCoverage.Blocked, EventBusCoverage.Recovering, EventBusCoverage.Subscribing,
         EventBusCoverage.HealthyErr, EventBusCoverage.Healthy, EventBusCoverage.Unreported, EventBusCoverage.Local
     ];
 
@@ -65,7 +67,7 @@ internal sealed class EventBusCaptureView
 
         Attention = Topics.Count(topic => topic.NeedsAttention);
         Failed = Topics.Count(topic => topic.Coverage == EventBusCoverage.Failed);
-        Recovering = Topics.Count(topic => topic.Coverage == EventBusCoverage.Recovering);
+        Blocked = Topics.Count(topic => topic.Coverage == EventBusCoverage.Blocked);
         ActiveGaps = Topics.Count(topic => topic.IsActiveGap);
         Orphans = Topics.Count(topic => topic.IsOrphan);
         Reported = snapshot.TopicStatuses.Count;
@@ -84,7 +86,7 @@ internal sealed class EventBusCaptureView
     internal IReadOnlyList<EventBusDistribution> TopicKinds { get; }
     internal int Attention { get; }
     internal int Failed { get; }
-    internal int Recovering { get; }
+    internal int Blocked { get; }
     internal int ActiveGaps { get; }
     internal int Orphans { get; }
     internal int Reported { get; }
@@ -110,6 +112,7 @@ internal sealed class EventBusCaptureView
         scope == EventSubscriptionScope.Local ? EventBusCoverage.Local : status?.State switch
         {
             TopicSubscriptionRuntimeState.Failed => EventBusCoverage.Failed,
+            TopicSubscriptionRuntimeState.Blocked => EventBusCoverage.Blocked,
             TopicSubscriptionRuntimeState.Recovering => EventBusCoverage.Recovering,
             TopicSubscriptionRuntimeState.Subscribing => EventBusCoverage.Subscribing,
             TopicSubscriptionRuntimeState.Healthy when status.MessageErrorCount > 0 => EventBusCoverage.HealthyErr,
@@ -126,7 +129,7 @@ internal sealed class EventBusCaptureView
 
     internal static int Urgency(SubscriptionViewModel row) => (row.State, Coverage(row)) switch
     {
-        (EventSubscriptionState.Active, EventBusCoverage.Failed) => 0,
+        (EventSubscriptionState.Active, EventBusCoverage.Failed or EventBusCoverage.Blocked) => 0,
         (EventSubscriptionState.Active, EventBusCoverage.Recovering) => 1,
         (EventSubscriptionState.Active, EventBusCoverage.Unreported) => 2,
         (EventSubscriptionState.Active, EventBusCoverage.HealthyErr) => 3,
@@ -140,7 +143,7 @@ internal sealed class EventBusCaptureView
 
     private static int TopicPriority(EventBusTopicRow topic) => topic.Coverage switch
     {
-        EventBusCoverage.Failed => 0,
+        EventBusCoverage.Failed or EventBusCoverage.Blocked => 0,
         EventBusCoverage.Recovering => 1,
         EventBusCoverage.Unreported when topic.IsActiveGap => 2,
         _ when topic.IsOrphan => 3,

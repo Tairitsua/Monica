@@ -295,6 +295,48 @@ public sealed class KafkaProducerTests
     }
 
     [Fact]
+    public async Task Reinitialize_WhenNativeReleaseFails_ShouldRejectReplacementEvenIfRepeatedDisposeWouldSucceed()
+    {
+        using var deadline = Deadline();
+        var scenario = OutputScenario();
+        await using var application = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(application);
+        var producer = Assert.Single(scenario.Clients.Producers);
+        var releaseFailure = new IOException("Native handle release failed.");
+        producer.OnDispose = () => throw releaseFailure;
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(deadline.Token));
+        Assert.Contains(releaseFailure, failure.Flatten().InnerExceptions);
+        Assert.Contains("Restart the host", channel.Pipe.CaptureInitializationState().Error);
+        producer.OnDispose = null;
+        await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(deadline.Token));
+        Assert.Single(scenario.Clients.Producers);
+        Assert.Equal(1, producer.DisposeCalls);
+        Assert.False(channel.Pipe.IsInitialized);
+    }
+
+    [Fact]
+    public async Task Reinitialize_WhenFlushFailsButReleaseSucceeds_ShouldReportTheFailureThenAllowReplacement()
+    {
+        using var deadline = Deadline();
+        var scenario = OutputScenario();
+        await using var application = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(application);
+        var producer = Assert.Single(scenario.Clients.Producers);
+        scenario.Clients.Flush = () => 1;
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(deadline.Token));
+        Assert.IsType<TimeoutException>(Assert.Single(failure.Flatten().InnerExceptions));
+        Assert.Equal(1, producer.DisposeCalls);
+        Assert.Single(scenario.Clients.Producers);
+        scenario.Clients.Flush = null;
+        await channel.ReInitialize(deadline.Token);
+        Assert.True(channel.Pipe.IsInitialized);
+        Assert.Equal(1, producer.DisposeCalls);
+        Assert.Equal(2, scenario.Clients.Producers.Count);
+    }
+
+    [Fact]
     public async Task Pipeline_WhenTargetCancelsBeforeReturning_ShouldRejectItsApparentSuccess()
     {
         using var deadline = Deadline();

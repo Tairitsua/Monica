@@ -18,6 +18,9 @@
 @{
     var rows = Workbench.RowListenerIds.Order(StringComparer.Ordinal).ToArray();
     var defaultProvider = Workbench.Model?.Provider(EventSubscriptionScope.Distributed, null);
+    var listenerRole = ListenerTransport is { } transport
+        ? SubscriptionViewModel.GetRuntimeStateRole(transport)
+        : _ownsSubscription ? MoVisualRole.Success : _listenerFailed ? MoVisualRole.Error : MoVisualRole.Neutral;
     var accepted = _acceptedId is not null;
     var verified = accepted && _messages.Any(message => message.EventData.MessageId == _acceptedId);
     var sameTopic = string.Equals(_publishTopicName, _subscribeTopicName, StringComparison.Ordinal);
@@ -51,8 +54,8 @@
             </div>
         </div>
         <ol class="eb-loop-steps" aria-label="@L["Precision:TtLoopTitle"]">
-            <li class="eb-loop-step @(_ownsSubscription ? "is-done" : null)">
-                <span class="mo-vl-status mo-vl-role--@(_ownsSubscription ? "success" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtStepListen"]</span>
+            <li class="eb-loop-step @(listenerRole == MoVisualRole.Success ? "is-done" : null)">
+                <span class="mo-vl-status @listenerRole.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Precision:TtStepListen"]</span>
                 <span class="eb-row-sub">@ListenerStateText</span>
             </li>
             <li class="eb-loop-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></li>
@@ -71,9 +74,9 @@
 <div class="eb-tt-grid">
     <section class="surface eb-tt-receive">
         <header class="surface-head">
-            <span class="tile mo-vl-role--@(_ownsSubscription ? "success" : "info")"><MoIcon Icon="@MoIcons.Radio" Size="18px" /></span>
+            <span class="tile @listenerRole.ToCssClass()"><MoIcon Icon="@MoIcons.Radio" Size="18px" /></span>
             <div><h2>@L["Precision:TtStepListen"]</h2><p>@L["Precision:TtRetainedReceipts", _messages.Count, retention]</p></div>
-            <span class="mo-vl-status mo-vl-status--pill aside mo-vl-role--@(_ownsSubscription ? "success" : _listenerFailed ? "error" : "neutral")"><span class="mo-vl-status-dot" aria-hidden="true"></span>@ListenerStateText</span>
+            <span class="mo-vl-status mo-vl-status--pill aside @listenerRole.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@ListenerStateText</span>
         </header>
         <div class="surface-body eb-tt-body">
             <div class="eb-field">

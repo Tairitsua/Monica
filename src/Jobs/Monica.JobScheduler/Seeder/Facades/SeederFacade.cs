@@ -1,5 +1,6 @@
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Core.Authorization;
+using Monica.Core.ApplicationRoles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
@@ -22,7 +23,7 @@ public sealed class SeederFacade(
     /// <summary>
     /// Explicitly runs one discovered seeder and its unsatisfied eligible prerequisites through the native executor.
     /// This can mutate external resources. Disabled dependencies, unknown identities, and overlapping batches are
-    /// rejected before execution. Required failures continue to affect readiness until a successful explicit retry.
+    /// rejected before execution. A required automatic seeder gates readiness until its first successful run.
     /// </summary>
     public async Task<Result<SeederStateSnapshot>> RunAsync(string seederTypeName, CancellationToken cancellationToken = default)
     {
@@ -37,7 +38,11 @@ public sealed class SeederFacade(
         {
             throw;
         }
-        catch (SeederBatchInProgressException ex)
+        catch (RoleUnavailableException ex)
+        {
+            return Result.Failure<SeederStateSnapshot>(ex.Message, ResultStatus.ServiceUnavailable);
+        }
+        catch (SeederAdmissionException ex)
         {
             return Result.Failure<SeederStateSnapshot>(ex.Message, ResultStatus.Conflict);
         }

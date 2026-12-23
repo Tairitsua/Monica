@@ -79,13 +79,13 @@ public sealed class SeederGraphTests
     }
 
     [Fact]
-    public void Create_WhenRequiredSeederDependsOnOptionalSeeder_ShouldRejectGraph()
+    public void Create_WhenRequiredSeederDependsOnOptionalSeeder_ShouldKeepThePrerequisite()
     {
-        Action create = () => SeederGraph.Create(
+        var graph = SeederGraph.Create(
             [typeof(OptionalDependencySeeder), typeof(RequiredConsumerSeeder)],
             new ModuleSeederOption());
 
-        create.Should().Throw<InvalidOperationException>().WithMessage("*cannot depend on optional seeder*");
+        graph.NodesByType[typeof(RequiredConsumerSeeder)].Dependencies.Should().Equal(typeof(OptionalDependencySeeder));
     }
 
     [Fact]

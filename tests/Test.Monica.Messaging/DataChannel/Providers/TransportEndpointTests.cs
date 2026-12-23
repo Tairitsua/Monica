@@ -21,6 +21,7 @@ using Monica.DataChannel.Providers.TCP.Utils;
 using Monica.DataChannel.Providers.UDP;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.DataChannel.Providers;
@@ -56,6 +57,32 @@ public sealed class TransportEndpointTests
         var endpoint = new ActiveMqEndpoint(topic, NullLogger<ActiveMqEndpoint>.Instance);
         await Assert.ThrowsAsync<ArgumentException>(nameof(ActiveMqOptions.ClientId),
             () => endpoint.InitAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task InitAsync_WhenActiveMqRollbackFails_ShouldCloseTheOriginalConnectionBeforeReopening()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var failed = Substitute.For<Apache.NMS.IConnection>();
+        var replacement = Substitute.For<Apache.NMS.IConnection>();
+        var opening = new IOException("OpenWire start failed.");
+        var closing = new IOException("OpenWire close failed.");
+        failed.StartAsync().Returns(Task.FromException(opening));
+        failed.CloseAsync().Returns(Task.FromException(closing), Task.FromException(closing), Task.CompletedTask);
+        var connections = 0;
+        var endpoint = new ActiveMqEndpoint(new ActiveMqOptions { BrokerUri = "unused" },
+            NullLogger<ActiveMqEndpoint>.Instance, () => Task.FromResult(++connections == 1 ? failed : replacement));
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => endpoint.InitAsync(token));
+        Assert.Contains(opening, failure.InnerExceptions);
+        Assert.Contains(closing, failure.InnerExceptions);
+        Assert.Same(closing, await Assert.ThrowsAsync<IOException>(() => endpoint.InitAsync(token)));
+        Assert.Equal(1, connections);
+        await endpoint.InitAsync(token);
+        Assert.Equal(2, connections);
+        await failed.Received(3).CloseAsync();
+        await endpoint.DisposeAsync(token);
+        await replacement.Received(1).CloseAsync();
     }
 
     [Fact]
@@ -463,6 +490,48 @@ public sealed class TransportEndpointTests
         await peerB.GetStream().WriteAsync(new byte[] { 3 }, deadline.Token);
         var received = await factory.Probe.Messages.Reader.ReadAsync(deadline.Token);
         Assert.Equal(new byte[] { 3 }, Assert.IsType<byte[]>(received.Data));
+    }
+
+    [Fact]
+    public async Task Reinitialize_WhenUdpCancellationCallbackThrows_ShouldStillJoinTheDeliveryBeforeReopening()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        var factory = new ChannelFactory(channels => channels.Add("udp", pipe => pipe
+            .SetOuterEndpoint(new UdpOptions { Address = "127.0.0.1", Port = 0 })
+            .SetInnerEndpoint<RecordingEndpoint>()));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackFailure = new IOException("Delivery cancellation failed.");
+        factory.Probe.OnReceive = async data =>
+        {
+            using var registration = data.CancellationToken.Register(() =>
+            {
+                cancelled.TrySetResult();
+                throw callbackFailure;
+            });
+            entered.TrySetResult();
+            await release.Task;
+        };
+        await using var application = await factory.CreateAsync(cancellationToken: deadline.Token);
+        var channel = application.Services.GetRequiredService<IDataChannelManager>().Fetch("udp")!;
+        var endpoint = Assert.IsType<UdpEndpoint>(channel.Pipe.OuterEndpoint);
+        using var peer = new UdpClient();
+        await peer.SendAsync(new byte[] { 1 }, endpoint.LocalEndpoint!, deadline.Token);
+        await entered.Task.WaitAsync(deadline.Token);
+        var restart = channel.ReInitialize(deadline.Token);
+        try
+        {
+            await cancelled.Task.WaitAsync(deadline.Token);
+            Assert.False(restart.IsCompleted);
+        }
+        finally { release.TrySetResult(); }
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => restart);
+        Assert.Contains(callbackFailure, failure.Flatten().InnerExceptions);
+        Assert.Null(endpoint.LocalEndpoint);
+        await channel.ReInitialize(deadline.Token);
+        Assert.NotNull(endpoint.LocalEndpoint);
     }
 
     [Fact]

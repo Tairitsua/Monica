@@ -424,6 +424,7 @@
         "DataChannelStopped": "通道初始化器的端点已停止。",
         "DataChannelStarting": "通道初始化器正在启动。",
         "DataChannelRunning": "初始化器已完成通道初始化。",
+        "DataChannelPartiallyRunning": "部分通道已运行。在宿主中调用 StartSetupAsync 可重试尚未启动的通道。",
         "DataChannelStopping": "通道初始化器正在停止。",
         "DataChannelFailed": "通道初始化器的生命周期操作失败。",
         "DiscoveryRegistryReadOnly": "允许查询注册表，暂缓写入和后台任务。",

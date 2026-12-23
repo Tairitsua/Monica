@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -136,6 +137,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 }
                 retirement = new Lazy<Task>(() => DrainAndDisposeAsync(retired));
                 _roleRetirements.Add(roleId, retirement);
+                ReportAutomaticHealth();
             }
         }
         finally { _lifecycle.Release(); }
@@ -158,14 +160,15 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         if (failures.Count > 0) throw new AggregateException(failures);
     }
 
-    internal async Task<int> InitializeAutomaticAsync(CancellationToken cancellationToken)
+    private Action<int>? _reportAutomaticFailures;
+
+    internal async Task InitializeAutomaticAsync(Action<int> reportFailures, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownToken);
         cancellationToken = linked.Token;
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
-            var failures = 0;
             foreach (var entry in _setups.Values.Where(entry => entry.Registration.Mode == ActivationMode.Automatic))
             {
                 if (IsQuarantined(entry)) continue;
@@ -173,14 +176,18 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                 catch (Exception exception)
                 {
-                    failures++;
                     _logger.LogError(exception, "Failed to initialize data-channel setup {SetupId}.", entry.Id);
                 }
             }
-            return failures;
+            _reportAutomaticFailures = reportFailures;
+            ReportAutomaticHealth();
         }
         finally { _lifecycle.Release(); }
     }
+
+    private void ReportAutomaticHealth() =>
+        _reportAutomaticFailures?.Invoke(_setups.Values.Count(entry => entry.Registration.Mode == ActivationMode.Automatic &&
+            entry.State is DataChannelSetupState.PartiallyRunning or DataChannelSetupState.Failed));
 
     /// <inheritdoc />
     public IReadOnlyList<DataChannelSetupSnapshot> GetSetups()
@@ -237,7 +244,13 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 if (entry.Registration.Mode == ActivationMode.Disabled)
                     throw new InvalidOperationException($"Data-channel setup '{setupId}' belongs to an owner that is disabled in this host.");
             }
-            await action(entry, token);
+            if (entry.RollbackFailed)
+                throw new InvalidOperationException(entry.Error);
+            try { await action(entry, token); }
+            finally
+            {
+                if (entry.Registration.Mode == ActivationMode.Automatic) ReportAutomaticHealth();
+            }
         }
         catch (ChannelIdentityConflictException duplicate)
         {
@@ -310,34 +323,77 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (entry.State == DataChannelSetupState.Running) return;
-        SetState(entry, DataChannelSetupState.Starting);
+        if (entry.State != DataChannelSetupState.PartiallyRunning)
+            SetState(entry, DataChannelSetupState.Starting);
         try
         {
             Declare(entry);
             await MaterializeAsync(entry);
-            await Parallel.ForEachAsync(entry.Channels, new ParallelOptions
+        }
+        catch (Exception exception)
+        {
+            // Provisional endpoints are not owned by the setup after a failed build rollback.
+            entry.RollbackFailed = exception is PipelineRollbackException;
+            SetState(entry, DataChannelSetupState.Failed, entry.RollbackFailed
+                ? "Pipeline rollback failed. Restart the host before rebuilding this setup." : exception.Message);
+            throw;
+        }
+
+        var targets = entry.Channels.Where(channel => !channel.Pipe.IsInitialized).ToArray();
+        var failures = new ConcurrentQueue<Exception>();
+        try
+        {
+            await Parallel.ForEachAsync(targets, new ParallelOptions
             {
                 MaxDegreeOfParallelism = _initThreadCount,
                 CancellationToken = cancellationToken
-            }, async (channel, token) => await channel.Pipe.InitAsync(token));
+            }, async (channel, token) =>
+            {
+                try { await channel.Pipe.InitAsync(token); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception exception)
+                {
+                    // Each pipeline owns its failed attempt. Let the remaining queued channels start.
+                    failures.Enqueue(exception);
+                }
+            });
             cancellationToken.ThrowIfCancellationRequested();
-            SetState(entry, DataChannelSetupState.Running);
         }
-        catch (Exception original)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            var failures = await StopChannelsAsync(entry);
-            var failure = failures.Count == 0 ? original : new AggregateException(new[] { original }.Concat(failures));
-            SetState(entry, DataChannelSetupState.Failed, failure.Message);
-            if (failures.Count > 0) throw failure;
+            var cleanup = await StopChannelsAsync(targets.Where(channel => channel.Pipe.IsInitialized));
+            foreach (var failure in cleanup)
+                _logger.LogError(failure, "Failed to roll back cancelled setup {SetupId}.", entry.Id);
+            UpdateInitializationState(entry, "Startup was cancelled.");
             throw;
         }
+
+        UpdateInitializationState(entry);
+        if (!failures.IsEmpty) throw new ChannelStartupException(entry.Error!, failures);
+    }
+
+    private void UpdateInitializationState(SetupEntry entry, string? reason = null)
+    {
+        var missing = entry.Channels.Where(channel => !channel.Pipe.IsInitialized).ToArray();
+        if (missing.Length == 0 && reason is null)
+        {
+            SetState(entry, DataChannelSetupState.Running);
+            return;
+        }
+
+        var running = entry.Channels.Length - missing.Length;
+        var summary = $"{running} of {entry.Channels.Length} channels initialized.";
+        if (missing.Length > 0)
+            summary += $" Check {string.Join(", ", missing.Take(5).Select(channel => channel.Id))}.";
+        SetState(entry, running > 0 ? DataChannelSetupState.PartiallyRunning : DataChannelSetupState.Failed,
+            reason is null ? summary : $"{reason} {summary}");
     }
 
     private async Task StopCoreAsync(SetupEntry entry)
     {
         if (entry.State is DataChannelSetupState.Held or DataChannelSetupState.Stopped) return;
         SetState(entry, DataChannelSetupState.Stopping);
-        var failures = await StopChannelsAsync(entry);
+        var failures = await StopChannelsAsync(entry.Channels);
         if (failures.Count > 0)
         {
             var exception = new AggregateException(failures);
@@ -347,10 +403,10 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         SetState(entry, DataChannelSetupState.Stopped);
     }
 
-    private static async Task<List<Exception>> StopChannelsAsync(SetupEntry entry)
+    private static async Task<List<Exception>> StopChannelsAsync(IEnumerable<DataChannel> channels)
     {
         var failures = new List<Exception>();
-        foreach (var channel in entry.Channels.Reverse())
+        foreach (var channel in channels.Reverse())
         {
             try { await channel.Pipe.StopAsync(); }
             catch (Exception exception) { failures.Add(exception); }
@@ -361,20 +417,10 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     private Task ReinitializeAsync(SetupEntry entry, ChannelPipeline pipeline, CancellationToken cancellationToken) =>
         ExecuteAsync(entry.Id, async (_, token) =>
         {
-            if (entry.State is not (DataChannelSetupState.Running or DataChannelSetupState.Failed))
+            if (entry.State is not (DataChannelSetupState.Running or DataChannelSetupState.PartiallyRunning or DataChannelSetupState.Failed))
                 throw new InvalidOperationException($"Data-channel setup '{entry.Id}' is stopped. Start the setup before reinitializing a channel.");
-            SetState(entry, DataChannelSetupState.Starting);
-            try
-            {
-                await pipeline.InitAsync(token);
-                SetState(entry, entry.Channels.All(channel => channel.Pipe.IsInitialized)
-                    ? DataChannelSetupState.Running : DataChannelSetupState.Failed);
-            }
-            catch (Exception exception)
-            {
-                SetState(entry, DataChannelSetupState.Failed, exception.Message);
-                throw;
-            }
+            try { await pipeline.InitAsync(token); }
+            finally { UpdateInitializationState(entry); }
         }, cancellationToken);
 
     private void SetState(SetupEntry entry, DataChannelSetupState state, string? error = null)
@@ -392,6 +438,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                     DataChannelSetupState.Stopped => ResourceActivationReasonCode.DataChannelStopped,
                     DataChannelSetupState.Starting => ResourceActivationReasonCode.DataChannelStarting,
                     DataChannelSetupState.Running => ResourceActivationReasonCode.DataChannelRunning,
+                    DataChannelSetupState.PartiallyRunning => ResourceActivationReasonCode.DataChannelPartiallyRunning,
                     DataChannelSetupState.Stopping => ResourceActivationReasonCode.DataChannelStopping,
                     _ => ResourceActivationReasonCode.DataChannelFailed
                 },
@@ -437,6 +484,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         await _lifecycle.WaitAsync();
         try
         {
+            _reportAutomaticFailures = null;
             foreach (var entry in _setups.Values.Where(entry => entry.Materialized))
             {
                 SetState(entry, DataChannelSetupState.Stopping);
@@ -473,6 +521,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         public ChannelPipelineBuilder[]? Definitions { get; set; }
         public DataChannel[] Channels { get; set; } = [];
         public bool Materialized { get; set; }
+        public bool RollbackFailed { get; set; }
     }
 
     private sealed class SetupRegistrar : IDataChannelRegistrar
@@ -493,4 +542,10 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 throw new ChannelIdentityConflictException(id);
         }
     }
+}
+
+internal sealed class ChannelStartupException(string summary, IEnumerable<Exception> failures)
+    : AggregateException(summary, failures)
+{
+    internal string Summary { get; } = summary;
 }

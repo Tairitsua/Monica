@@ -40,6 +40,9 @@ internal sealed class SeederGraphView
     public IReadOnlyList<SeederExecutionSnapshot> Outside { get; }
     public int OverrideCount { get; }
 
+    public static bool IsRequiredForReadiness(SeederExecutionSnapshot seeder) =>
+        seeder.ParticipatesInReadiness && !seeder.IsRoleQuarantined && seeder.Criticality == SeederCriticality.Required;
+
     public static bool IsOutsideBatch(SeederExecutionSnapshot seeder) =>
         seeder.Status == SeederStatus.Disabled ||
         seeder.Status == SeederStatus.Held && !seeder.ParticipatesInReadiness;
@@ -112,7 +115,7 @@ internal sealed class SeederGraphView
                 return;
             }
 
-            if (seeder.Status == SeederStatus.Disabled || seeder.Activation == ActivationMode.Disabled)
+            if (seeder.IsRoleQuarantined || seeder.Activation == ActivationMode.Disabled)
             {
                 unavailable.Add(seeder.SeederTypeName);
             }
@@ -123,7 +126,7 @@ internal sealed class SeederGraphView
                 {
                     unavailable.Add(name);
                 }
-                else if (prerequisite.Status != SeederStatus.Succeeded)
+                else if (!prerequisite.IsInitialized)
                 {
                     Include(prerequisite);
                 }
@@ -132,7 +135,7 @@ internal sealed class SeederGraphView
     }
 
     private static bool Blocks(SeederExecutionSnapshot prerequisite, SeederExecutionSnapshot dependent) =>
-        dependent.Status == SeederStatus.Blocked &&
+        dependent.Status == SeederStatus.Blocked && !prerequisite.IsInitialized &&
         prerequisite.Status is SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled &&
         prerequisite.CompletedAtUtc is { } failedAt && dependent.CompletedAtUtc >= failedAt;
 

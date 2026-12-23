@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Execution;
+using Monica.Core.ApplicationRoles;
 using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler.Seeder.Annotations;
 using Monica.JobScheduler.Seeder.Models;
@@ -102,7 +103,7 @@ public sealed class SeederSchedulerTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenDependencyFails_ShouldBlockDependentsAndContinueIndependentBranches()
+    public async Task RunAsync_WhenOptionalDependencyFails_ShouldBlockRequiredDependentAndContinueIndependentBranches()
     {
         var recorder = new ExecutionRecorder();
         await using var harness = CreateHarness(
@@ -116,6 +117,8 @@ public sealed class SeederSchedulerTests
         var snapshot = harness.State.GetSnapshot();
         GetStatus<FailingRootSeeder>(snapshot).Should().Be(SeederStatus.Failed);
         GetStatus<BlockedDependentSeeder>(snapshot).Should().Be(SeederStatus.Blocked);
+        snapshot.RequiredUnsuccessfulCount.Should().Be(1);
+        snapshot.ReadinessStatus.Should().Be(SeederReadinessStatus.Unhealthy);
         GetStatus<IndependentSeeder>(snapshot).Should().Be(SeederStatus.Succeeded);
         snapshot.Status.Should().Be(SeederRunStatus.CompletedWithFailures);
         harness.Logger.Entries.Count(static entry => entry.Level == LogLevel.Error).Should().Be(1);
@@ -332,6 +335,70 @@ public sealed class SeederSchedulerTests
         attempts.Count.Should().Be(3);
         retryDelay.DelayCount.Should().Be(2);
         GetStatus<SelfCancellingSeeder>(harness.State.GetSnapshot()).Should().Be(SeederStatus.Failed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoleFailFast_CancelsOnlyTheCurrentRoleAndAllowsAnExplicitRetry(bool siblingRunning)
+    {
+        var attempts = new RoleAttempts();
+        if (!siblingRunning) attempts.ReadyToFail.SetResult();
+        await using var harness = CreateHarness(
+            [typeof(ARoleFailure), typeof(BRoleSibling), typeof(CIndependent)],
+            new ModuleSeederOption { MaxConcurrency = siblingRunning ? 2 : 1 },
+            services =>
+            {
+                services.AddSingleton<IRoleHealthStateProvider>(attempts);
+                services.AddSingleton(attempts);
+            });
+
+        await harness.Scheduler.RunAsync(TestContext.Current.CancellationToken);
+        var snapshot = harness.State.GetSnapshot();
+        Assert.Equal(SeederStatus.Failed, GetStatus<ARoleFailure>(snapshot));
+        Assert.Equal(SeederStatus.Cancelled, GetStatus<BRoleSibling>(snapshot));
+        Assert.Equal(SeederStatus.Succeeded, GetStatus<CIndependent>(snapshot));
+        Assert.Equal(SeederReadinessStatus.Degraded, snapshot.ReadinessStatus);
+
+        var retried = await harness.Scheduler.RunAsync(typeof(ARoleFailure).GetCleanFullName(), TestContext.Current.CancellationToken);
+        Assert.Equal(SeederStatus.Succeeded, GetStatus<ARoleFailure>(retried));
+    }
+
+    private sealed class RoleAttempts : IRoleHealthStateProvider
+    {
+        public int Attempts;
+        public TaskCompletionSource ReadyToFail { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
+        public bool IsRoleActive(string roleId) => true;
+        public bool IsRoleFaulted(string roleId) => false;
+        public string? GetRoleId(Type implementationType, Type? registrationOwner = null) =>
+            implementationType == typeof(CIndependent) ? null : "worker";
+    }
+
+    [SeederPolicy(Criticality = SeederCriticality.Optional, FailureBehavior = SeederFailureBehavior.FailFast)]
+    private sealed class ARoleFailure(RoleAttempts attempts) : ISeeder
+    {
+        public async Task SeedAsync(CancellationToken cancellationToken)
+        {
+            if (++attempts.Attempts > 1) return;
+            await attempts.ReadyToFail.Task.WaitAsync(cancellationToken);
+            throw new InvalidOperationException("Failed");
+        }
+    }
+
+    [SeederPolicy(Criticality = SeederCriticality.Optional)]
+    private sealed class BRoleSibling(RoleAttempts attempts) : ISeeder
+    {
+        public Task SeedAsync(CancellationToken cancellationToken)
+        {
+            attempts.ReadyToFail.SetResult();
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    private sealed class CIndependent : ISeeder
+    {
+        public Task SeedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private static SeederStatus GetStatus<TSeeder>(SeederStateSnapshot snapshot)
@@ -610,6 +677,7 @@ public sealed class SeederSchedulerTests
         }
     }
 
+    [SeederPolicy(Criticality = SeederCriticality.Optional)]
     private sealed class FailingRootSeeder : ISeeder
     {
         public Task SeedAsync(CancellationToken cancellationToken) =>

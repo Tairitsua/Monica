@@ -35,10 +35,15 @@ public sealed class DataChannelInitializerService : MoHostedService
         RecordState("Initializing automatic data-channel setups.", HostedServiceState.Executing);
         await _runtime.PrepareAutomaticAsync();
         using var startup = _initialization.BeginAutomatic();
-        var failures = await _runtime.InitializeAutomaticAsync(cancellationToken);
-        RecordState(failures == 0 ? "Data-channel initialization completed."
-            : $"Data-channel initialization completed with {failures} failed setup(s).",
-            failures == 0 ? HostedServiceState.Running : HostedServiceState.Degraded);
+        await _runtime.InitializeAutomaticAsync(ReportInitialization, cancellationToken);
+    }
+
+    private void ReportInitialization(int failures)
+    {
+        var state = failures == 0 ? HostedServiceState.Running : HostedServiceState.Degraded;
+        if (RuntimeInfo.CurrentState == state) return;
+        RecordState(failures == 0 ? "Automatic data-channel setups have no outstanding initialization failures."
+            : $"{failures} automatic data-channel setup(s) need attention.", state);
     }
 
     /// <inheritdoc />

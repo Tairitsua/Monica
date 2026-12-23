@@ -133,19 +133,32 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 ProcessingMaxAttempts = 1, // The EventBus owns handler retry budgets.
                 DeadLetterTopic = policy.DeadLetterTopic
             };
-            bool assigned = false;
-            TopicSubscriptionRuntimeState? previousState = null;
-            void State(TopicSubscriptionRuntimeState state, string detail)
+            (KafkaConsumerState Engine, TopicSubscriptionRuntimeState Runtime, KafkaBlockedPartition? Block, string? CommitError)? previous = null;
+            void ReportSnapshot(KafkaConsumerSnapshot snapshot)
             {
-                if (previousState == state) return;
-                previousState = state;
+                var state = GetRuntimeState(snapshot, group.ReceiverInstanceId.HasValue);
+                var blocked = snapshot.BlockedPartitions.Count > 0 ? snapshot.BlockedPartitions[0] : null;
+                var current = (snapshot.State, state, blocked, snapshot.LastCommitError);
+                if (previous == current) return;
+                previous = current;
+                var detail = state switch
+                {
+                    TopicSubscriptionRuntimeState.Blocked when blocked is not null =>
+                        $"Kafka partition {blocked.Partition} is blocked at offset {blocked.Offset} ({blocked.Reason}). Repair the cause and restart the consumer.",
+                    TopicSubscriptionRuntimeState.Healthy => $"Kafka group '{config.GroupId}' has an assignment.",
+                    TopicSubscriptionRuntimeState.Subscribing => $"Waiting for Kafka group '{config.GroupId}' assignment.",
+                    TopicSubscriptionRuntimeState.Failed => "Kafka consumer cleanup failed. Restart the host.",
+                    TopicSubscriptionRuntimeState.Stopped => "Kafka consumer stopped.",
+                    _ when snapshot.LastCommitError is { } error => $"Kafka is retrying an unconfirmed offset ({error}).",
+                    _ when snapshot.State == KafkaConsumerState.Retrying => "Kafka is retrying delivery.",
+                    _ => "Kafka is recovering the subscription."
+                };
                 ReportSubscriptionState(group, state, detail);
+                if (state == TopicSubscriptionRuntimeState.Failed) subscription.RequestDrain();
             }
 
             IConsumer<byte[], byte[]> CreateConsumer(KafkaConsumerCallbacks callbacks)
             {
-                assigned = false;
-                State(TopicSubscriptionRuntimeState.Subscribing, $"Joining Kafka group '{config.GroupId}'.");
                 return new ConsumerBuilder<byte[], byte[]>(config)
                     .SetErrorHandler((_, error) => callbacks.Error?.Invoke(error))
                     .SetPartitionsAssignedHandler((client, partitions) =>
@@ -154,21 +167,12 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                             ? ResolveInstancePositions(client, partitions, options.Value.ConsumerSessionTimeout)
                             : partitions.Select(p => new TopicPartitionOffset(p, Offset.Unset)).ToList();
                         callbacks.Assigned(partitions);
-                        assigned = !group.ReceiverInstanceId.HasValue || partitions.Count > 0;
                         return positions;
                     })
                     .SetPartitionsRevokedHandler((_, partitions) =>
-                    {
-                        assigned = false;
-                        callbacks.Revoked(partitions.Select(p => p.TopicPartition).ToArray());
-                        State(TopicSubscriptionRuntimeState.Subscribing, "Kafka is reassigning partitions.");
-                    })
+                        callbacks.Revoked(partitions.Select(p => p.TopicPartition).ToArray()))
                     .SetPartitionsLostHandler((_, partitions) =>
-                    {
-                        assigned = false;
-                        callbacks.Lost(partitions.Select(p => p.TopicPartition).ToArray());
-                        State(TopicSubscriptionRuntimeState.Recovering, "Kafka partition ownership was lost.");
-                    }).Build();
+                        callbacks.Lost(partitions.Select(p => p.TopicPartition).ToArray())).Build();
             }
 
             async Task<int> Deliver(IReadOnlyList<ConsumeResult<byte[], byte[]>> records, CancellationToken cancellationToken)
@@ -186,14 +190,9 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 (error, detail) =>
                 {
                     TopicStatusStore.ReportError(ServiceKey, group.TopicName, detail, error);
-                    RecordState(detail, HostedServiceState.Degraded, error);
                     Logger.LogError(error, "{KafkaDeliveryError}", detail);
                 },
-                unavailable =>
-                {
-                    if (unavailable) State(TopicSubscriptionRuntimeState.Recovering, "Kafka subscription has unavailable partitions.");
-                    else if (assigned) State(TopicSubscriptionRuntimeState.Healthy, $"Kafka group '{config.GroupId}' has an assignment.");
-                },
+                ReportSnapshot,
                 failure =>
                 {
                     if (failure is not RoleUnavailableException) return false;
@@ -220,17 +219,34 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         }
     }
 
+    internal static TopicSubscriptionRuntimeState GetRuntimeState(KafkaConsumerSnapshot snapshot, bool perInstance) =>
+        snapshot.State switch
+        {
+            KafkaConsumerState.Polling when !perInstance || snapshot.AssignedPartitions > 0 => TopicSubscriptionRuntimeState.Healthy,
+            KafkaConsumerState.Starting or KafkaConsumerState.Polling => TopicSubscriptionRuntimeState.Subscribing,
+            KafkaConsumerState.Blocked => TopicSubscriptionRuntimeState.Blocked,
+            KafkaConsumerState.Failed => TopicSubscriptionRuntimeState.Failed,
+            KafkaConsumerState.Stopped => TopicSubscriptionRuntimeState.Stopped,
+            _ => TopicSubscriptionRuntimeState.Recovering
+        };
+
     internal static List<TopicPartitionOffset> ResolveInstancePositions(IConsumer<byte[], byte[]> client,
         List<TopicPartition> partitions, TimeSpan timeout)
     {
         if (partitions.Count == 0) return [];
         var positions = client.Committed(partitions, timeout);
+        if (positions.Count != partitions.Count || !partitions.ToHashSet().SetEquals(positions.Select(position => position.TopicPartition)))
+            throw new InvalidOperationException("Kafka did not return positions for the entire instance assignment.");
         var initial = new List<TopicPartitionOffset>();
         for (var index = 0; index < positions.Count; index++)
         {
             var position = positions[index];
-            if (position.Offset != Offset.Unset) continue;
+            if (position.Offset.Value >= 0) continue;
+            if (position.Offset != Offset.Unset)
+                throw new InvalidOperationException($"Kafka returned an invalid position for {position.TopicPartition}.");
             var end = client.QueryWatermarkOffsets(position.TopicPartition, timeout).High;
+            if (end.Value < 0)
+                throw new InvalidOperationException($"Kafka returned an invalid end offset for {position.TopicPartition}.");
             positions[index] = new TopicPartitionOffset(position.TopicPartition, end);
             initial.Add(positions[index]);
         }

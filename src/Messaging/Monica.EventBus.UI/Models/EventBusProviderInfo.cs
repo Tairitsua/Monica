@@ -55,7 +55,7 @@ public class EventBusProviderInfo
     public int ActiveSubscriptionCount { get; set; }
 
     /// <summary>
-    /// Number of this provider's topic subscriptions currently recovering or terminally failed.
+    /// Number of this provider's topic subscriptions currently recovering, blocked, or terminally failed.
     /// Always zero for local providers.
     /// </summary>
     public int UnhealthyTopicCount { get; set; }

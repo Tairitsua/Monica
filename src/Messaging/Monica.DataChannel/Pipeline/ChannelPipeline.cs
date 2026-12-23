@@ -20,6 +20,9 @@ public class ChannelPipeline : IObservableInstance
     private readonly object _registrationGate = new();
     private readonly Dictionary<string, PipelineComponentRegistration> _componentRegistrations = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+    // Null before first use. An empty list means all resources were released, including constructor resources.
+    private List<ICommunicationEndpoint>? _ownedEndpoints;
+    private bool _acceptingDeliveries;
     private bool _isInitialized;
     private bool _isInitializing;
     private bool _isNotAvailable;
@@ -117,6 +120,7 @@ public class ChannelPipeline : IObservableInstance
     /// <summary>
     /// Gets or sets whether the pipeline is unavailable. Each attempt clears the previous flag before
     /// starting endpoints. A completed initialization preserves any failure reported by a running endpoint.
+    /// Reports during cleanup or after shutdown cannot clear the failure of a stopped channel.
     /// </summary>
     public bool IsNotAvailable
     {
@@ -125,8 +129,7 @@ public class ChannelPipeline : IObservableInstance
         {
             lock (_initializationGate)
             {
-                _isNotAvailable = value;
-                _initializationError = null;
+                if (_acceptingDeliveries) _isNotAvailable = value;
             }
         }
     }
@@ -413,15 +416,17 @@ public class ChannelPipeline : IObservableInstance
         cancellationToken.ThrowIfCancellationRequested();
         using var delivery = _admission?.TryEnter();
         if (_roleId is not null && (delivery is null || IsRoleQuarantined)) throw new RoleUnavailableException(_roleId);
+        ChannelGeneration? generation;
         lock (_initializationGate)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (!_isInitialized && !_isInitializing)
+            if (!_acceptingDeliveries)
                 throw new InvalidOperationException($"Data channel '{Id}' is not running. Start its setup explicitly before sending.");
+            // A concurrent restart must not move this delivery into the replacement generation.
+            generation = _generation;
         }
-        if (TypedPlan is not null)
+        if (generation is not null)
         {
-            var generation = _generation ?? throw new InvalidOperationException($"Channel '{Id}' has no active generation.");
             using var admitted = generation.Enter();
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, generation.Cancellation);
             data.CancellationToken = cancellation.Token;
@@ -499,7 +504,8 @@ public class ChannelPipeline : IObservableInstance
     /// <summary>
     /// Initializes the pipeline and its components.
     /// Rejects concurrent initialization and serializes the admitted attempt with host shutdown.
-    /// Failed or cancelled attempts release endpoint resources before retiring their initialization state.
+    /// Releases the previous generation before starting any new endpoint. Failed or cancelled attempts
+    /// roll back their resources. A cleanup failure blocks admission until the same endpoint confirms release.
     /// </summary>
     /// <param name="cancellationToken">Cancels initialization; endpoint rollback does not use the cancelled token.</param>
     /// <returns>A task that represents the initialization operation.</returns>
@@ -513,6 +519,7 @@ public class ChannelPipeline : IObservableInstance
                 throw new InvalidOperationException($"Data channel '{Id}' is already initializing.");
             _isInitializing = true;
             _isInitialized = false;
+            _acceptingDeliveries = false;
             _initializationError = null;
         }
         var completed = false;
@@ -525,24 +532,26 @@ public class ChannelPipeline : IObservableInstance
             lock (_initializationGate)
                 ObjectDisposedException.ThrowIf(_isDisposed, this);
 
-            if (TypedPlan is not null)
-            {
-                if (_generation is not null) await ReleaseTypedEndpointsAsync();
-                _generation = new ChannelGeneration();
-            }
-            _innerOutput = _createInnerOutput?.Invoke();
-            _outerOutput = _createOuterOutput?.Invoke();
-            var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
-            InnerEndpoint.Pipe = this;
-            OuterEndpoint.Pipe = this;
-            foreach (var middleware in GetMiddlewares().OfType<IPipelineAware>()) middleware.Pipe = this;
-            foreach (var proxy in GetMiddlewares().OfType<TransientPipeTransformMiddlewareProxy>())
-                proxy.Pipeline = this;
-
+            if (_ownedEndpoints is { Count: > 0 }) await ReleaseEndpointsAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            _ownedEndpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToList();
             try
             {
-                IsNotAvailable = false;
-                foreach (var endpoint in endpoints)
+                if (TypedPlan is not null) _generation = new ChannelGeneration();
+                _innerOutput = _createInnerOutput?.Invoke();
+                _outerOutput = _createOuterOutput?.Invoke();
+                InnerEndpoint.Pipe = this;
+                OuterEndpoint.Pipe = this;
+                foreach (var middleware in GetMiddlewares().OfType<IPipelineAware>()) middleware.Pipe = this;
+                foreach (var proxy in GetMiddlewares().OfType<TransientPipeTransformMiddlewareProxy>())
+                    proxy.Pipeline = this;
+
+                lock (_initializationGate)
+                {
+                    _isNotAvailable = false;
+                    _acceptingDeliveries = true;
+                }
+                foreach (var endpoint in _ownedEndpoints)
                 {
                     try { await endpoint.InitAsync(cancellationToken); }
                     catch (Exception exception)
@@ -556,26 +565,22 @@ public class ChannelPipeline : IObservableInstance
                 _generation?.Open();
                 completed = true;
             }
-            catch
+            catch (Exception failure)
             {
-                if (_generation is not null)
+                try { await ReleaseEndpointsAsync(); }
+                catch (Exception cleanup)
                 {
-                    try { await ReleaseTypedEndpointsAsync(); }
-                    catch (Exception cleanupException) { CollectException(cleanupException, this); }
-                    throw;
-                }
-                // Release partial and previous resources, stopping ingress before the inner receiver.
-                foreach (var endpoint in endpoints.Reverse())
-                {
-                    try { await endpoint.DisposeAsync(); }
-                    catch (Exception cleanupException) { CollectException(cleanupException, endpoint); }
+                    var combined = new AggregateException(failure, cleanup);
+                    if (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                        throw combined;
+                    initializationError = combined.Message;
                 }
                 throw;
             }
         }
         catch (Exception exception)
         {
-            initializationError = exception.Message;
+            initializationError ??= exception.Message;
             throw;
         }
         finally
@@ -613,50 +618,59 @@ public class ChannelPipeline : IObservableInstance
                 ObjectDisposedException.ThrowIf(_isDisposed, this);
                 _isInitialized = false;
                 _isNotAvailable = true;
+                _acceptingDeliveries = false;
                 _initializationError = null;
             }
-            if (TypedPlan is not null)
-            {
-                await ReleaseTypedEndpointsAsync();
-                return;
-            }
-            List<Exception>? failures = null;
-            foreach (var endpoint in GetEndpoints().Reverse().OfType<ICommunicationEndpoint>())
-            {
-                try { await endpoint.DisposeAsync(); }
-                catch (Exception exception)
-                {
-                    CollectException(exception, endpoint);
-                    (failures ??= []).Add(exception);
-                }
-            }
-            if (failures is not null) throw new AggregateException(failures);
+            await ReleaseEndpointsAsync();
         }
         finally { _lifecycleLock.Release(); }
     }
 
-    private async Task ReleaseTypedEndpointsAsync()
+    private async Task ReleaseEndpointsAsync()
     {
-        var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
-        var failures = new List<Exception>();
+        lock (_initializationGate) _acceptingDeliveries = false;
+        var endpoints = _ownedEndpoints ??= GetEndpoints().OfType<ICommunicationEndpoint>().ToList();
+        List<Exception>? failures = null;
         var generation = _generation;
-        if (generation is not null)
+        if (generation is { Closing: false })
         {
             var drained = generation.Close(TypedPlan!.DrainTimeout);
             var flushes = endpoints.OfType<IChannelIngress>()
                 .Select(async ingress => await ingress.DrainIngressAsync(generation.Cancellation));
             var settlement = Task.WhenAll(flushes.Append(drained));
             try { await settlement; }
-            catch (Exception error) { failures.Add((Exception?)settlement.Exception ?? error); }
+            catch (Exception error)
+            {
+                var failure = (Exception?)settlement.Exception ?? error;
+                CollectException(failure, this);
+                (failures ??= []).Add(failure);
+            }
         }
-        foreach (var endpoint in endpoints.Reverse())
+        // Retire ingress first. Retry only failed releases, even if the configured endpoints change.
+        for (var i = endpoints.Count - 1; i >= 0; i--)
         {
-            try { await endpoint.DisposeAsync(); }
-            catch (Exception error) { failures.Add(error); }
+            try
+            {
+                await endpoints[i].DisposeAsync();
+                endpoints.RemoveAt(i);
+            }
+            catch (Exception error)
+            {
+                CollectException(error, endpoints[i]);
+                (failures ??= []).Add(error);
+            }
         }
-        _generation = null;
-        generation?.Dispose();
-        if (failures.Count != 0) throw new AggregateException(failures);
+        if (endpoints.Count == 0)
+        {
+            _generation = null;
+            generation?.Dispose();
+        }
+        if (failures is not null)
+        {
+            var failure = new AggregateException($"Data channel '{Id}' cleanup failed.", failures);
+            lock (_initializationGate) _initializationError = failure.Message;
+            throw failure;
+        }
     }
 
     private async Task DisposeCoreAsync()
@@ -669,23 +683,11 @@ public class ChannelPipeline : IObservableInstance
                 _isDisposed = true;
                 _isInitialized = false;
                 _isNotAvailable = true;
+                _acceptingDeliveries = false;
             }
 
-            if (TypedPlan is not null)
-            {
-                try { await ReleaseTypedEndpointsAsync(); }
-                finally { ObservableTracker?.Dispose(); }
-                return;
-            }
-            List<Exception>? failures = null;
-            // Stop ingress first: inner endpoints may be awaiting work with the outer receiver's token.
-            foreach (var endpoint in GetEndpoints().Reverse().OfType<ICommunicationEndpoint>())
-            {
-                try { await endpoint.DisposeAsync(); }
-                catch (Exception exception) { (failures ??= []).Add(exception); }
-            }
-            ObservableTracker?.Dispose();
-            if (failures is not null) throw new AggregateException(failures);
+            try { await ReleaseEndpointsAsync(); }
+            finally { ObservableTracker?.Dispose(); }
         }
         finally { _lifecycleLock.Release(); }
     }
