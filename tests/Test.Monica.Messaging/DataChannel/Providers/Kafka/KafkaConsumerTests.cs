@@ -492,7 +492,7 @@ public sealed class KafkaConsumerTests
         Assert.True(consumer.IsPaused(0));
         var blocked = Assert.Single(KafkaScenario.Snapshot(channel).BlockedPartitions);
         Assert.Equal((KafkaScenario.TOPIC, 0, 7L), (blocked.Topic, blocked.Partition, blocked.Offset));
-        Assert.Equal("Blocked", KafkaScenario.Snapshot(channel).State);
+        Assert.Equal(KafkaConsumerState.Blocked, KafkaScenario.Snapshot(channel).State);
         Assert.True(channel.Pipe.IsNotAvailable);
     }
 
@@ -524,6 +524,159 @@ public sealed class KafkaConsumerTests
         AssertSingleConsumerOwner(consumer);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Input_AdvisoryTransportErrorsPreserveAssignmentButNeverRestoreLostOwnership(bool consume)
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        Assert.False(KafkaScenario.Snapshot(channel).IsAvailable);
+        Assert.True(channel.Pipe.IsNotAvailable);
+        consumer.Assign(0);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).IsAvailable, deadline.Token);
+        consumer.ReportError(ErrorCode.Local_Transport, consume, new ConsumeResult<byte[], byte[]>());
+        await scenario.Signal.UntilAsync(() => channel.Pipe.HasExceptions, deadline.Token);
+        Assert.True(KafkaScenario.Snapshot(channel).IsAvailable);
+        Assert.False(channel.Pipe.IsNotAvailable);
+        consumer.Lose(0);
+        consumer.ReportError(ErrorCode.Local_Transport, consume);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 0, deadline.Token);
+        Assert.False(KafkaScenario.Snapshot(channel).IsAvailable);
+        Assert.DoesNotContain(consumer.Calls, call => call.Method == "Committed");
+        Assert.Empty(consumer.Commits);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Input_IdleAfterBrokerOutage_RequiresACoordinatorResponseWithoutChangingAnyOffsets(bool emptyAssignment)
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(emptyAssignment ? [] : [0]);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).IsAvailable, deadline.Token);
+        var calls = 0;
+        consumer.ReadCommitted = (partition, timeout) =>
+        {
+            Assert.InRange(timeout.TotalMilliseconds, 1, 250);
+            if (Interlocked.Increment(ref calls) == 1) throw new KafkaException(new Error(ErrorCode.Local_TimedOut));
+            return [new TopicPartitionOffset(partition, Offset.Unset)];
+        };
+        consumer.ReportError(ErrorCode.Local_Resolve);
+        consumer.ReportError(ErrorCode.Local_AllBrokersDown, consume: true, KafkaScenario.Record(0, Offset.Unset.Value));
+        consumer.ReportError(ErrorCode.Local_TimedOut);
+        await scenario.Signal.UntilAsync(() => Volatile.Read(ref calls) == 1, deadline.Token);
+        Assert.Equal(KafkaConsumerState.Recovering, KafkaScenario.Snapshot(channel).State);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).IsAvailable, deadline.Token);
+        Assert.Equal(2, calls);
+        Assert.DoesNotContain(consumer.Calls, call => call.Method is "Commit" or "Seek");
+        Assert.Empty(scenario.Deliveries);
+    }
+
+    [Fact]
+    public async Task Input_OwnedConsumeFailureFencesTheOffsetWhileAnotherPartitionContinues()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0, 1);
+        consumer.ReportError(ErrorCode.Local_ValueDeserialization, true, KafkaScenario.Record(0, 6));
+        consumer.Enqueue(KafkaScenario.Record(0, 7), KafkaScenario.Record(1, 24));
+        await scenario.Signal.UntilAsync(() => !consumer.Commits.IsEmpty, deadline.Token);
+        Assert.Equal(KafkaConsumerState.Blocked, KafkaScenario.Snapshot(channel).State);
+        Assert.Equal(6, Assert.Single(KafkaScenario.Snapshot(channel).BlockedPartitions).Offset);
+        Assert.Empty(Positions(consumer, 0));
+        Assert.Equal([25L], Positions(consumer, 1));
+    }
+
+    [Fact]
+    public async Task Input_OwnershipFailureClosesAdmissionBeforeWaitingForAWorkerToDrain()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        var cancelling = Signal();
+        var release = Signal();
+        scenario.Receive = async context =>
+        {
+            using var registration = context.CancellationToken.Register(() => cancelling.TrySetResult());
+            await release.Task;
+        };
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var member = Assert.Single(scenario.Clients.Consumers);
+        member.Assign(0);
+        member.Enqueue(KafkaScenario.Record(0, 1));
+        try
+        {
+            await scenario.Signal.UntilAsync(() => !scenario.Deliveries.IsEmpty, deadline.Token);
+            member.ReportError(ErrorCode.Local_AssignmentLost, consume: true);
+            await cancelling.Task.WaitAsync(deadline.Token);
+            Assert.Equal(0, member.DisposeCalls);
+            Assert.True(channel.Pipe.IsNotAvailable);
+            Assert.Equal(KafkaConsumerState.Recovering, KafkaScenario.Snapshot(channel).State);
+            Assert.Empty(member.Commits);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task Input_AStartedRetryRemainsUnavailableUntilTheHeadIsSettled()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        var release = Signal();
+        scenario.Receive = _ => scenario.Deliveries.Count == 1 ? throw new IOException("retry") : release.Task;
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var member = Assert.Single(scenario.Clients.Consumers);
+        member.Assign(0);
+        member.Enqueue(KafkaScenario.Record(0, 2));
+        try
+        {
+            await scenario.Signal.UntilAsync(() => scenario.Deliveries.Count == 2, deadline.Token);
+            var polls = member.Polls;
+            await scenario.Signal.UntilAsync(() => member.Polls >= polls + 2, deadline.Token);
+            Assert.Equal(KafkaConsumerState.Retrying, KafkaScenario.Snapshot(channel).State);
+            Assert.True(channel.Pipe.IsNotAvailable);
+        }
+        finally { release.TrySetResult(); }
+        await scenario.Signal.UntilAsync(() => !member.Commits.IsEmpty && !channel.Pipe.IsNotAvailable, deadline.Token);
+    }
+
+    [Fact]
+    public async Task ConsumerDisposalFailure_FencesReplacementAndRemainsObservableAtStop()
+    {
+        using var deadline = Deadline();
+        var signal = new KafkaStateSignal();
+        ScriptedKafkaConsumer? member = null;
+        var factories = 0;
+        var terminal = Signal();
+        var engine = new KafkaConsumerEngine(new(KafkaScenario.TOPIC, "cleanup"), callbacks =>
+        {
+            Interlocked.Increment(ref factories);
+            member = new(callbacks, signal) { OnDispose = () => throw new IOException("release failed") };
+            return member.Client;
+        }, null, (records, _) => Task.FromResult(records.Count), () => false, (_, _) => { },
+        snapshot => { if (snapshot.State == KafkaConsumerState.Failed) terminal.TrySetResult(); });
+        await engine.StartAsync(deadline.Token);
+        member!.ReportError(ErrorCode.Local_AssignmentLost);
+        await terminal.Task.WaitAsync(deadline.Token);
+        var stop = engine.StopAsync();
+        await Assert.ThrowsAsync<AggregateException>(() => stop);
+        Assert.Same(stop, engine.StopAsync());
+        Assert.Equal(1, factories);
+        Assert.Equal(KafkaConsumerState.Failed, engine.Snapshot.State);
+    }
+
     [Fact]
     public async Task Input_WhenIdleAfterATransportError_ShouldRecoverOnAssignmentButNotEmptyPolls()
     {
@@ -535,16 +688,16 @@ public sealed class KafkaConsumerTests
         consumer.Assign(0);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 1, deadline.Token);
 
-        consumer.ReportTransportError();
-        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == "Recovering", deadline.Token);
+        consumer.ReportError(ErrorCode.Local_AllBrokersDown);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == KafkaConsumerState.Recovering, deadline.Token);
         var before = consumer.Polls;
         await scenario.Signal.UntilAsync(() => consumer.Polls >= before + 3, deadline.Token);
-        Assert.Equal("Recovering", KafkaScenario.Snapshot(channel).State);
+        Assert.Equal(KafkaConsumerState.Recovering, KafkaScenario.Snapshot(channel).State);
 
         consumer.Revoke(0);
         consumer.Assign(1);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
-            { State: "Polling", AssignedPartitions: 1 }, deadline.Token);
+            { State: KafkaConsumerState.Polling, AssignedPartitions: 1 }, deadline.Token);
         Assert.Empty(consumer.Commits);
         Assert.Empty(scenario.Deliveries);
     }
@@ -561,13 +714,13 @@ public sealed class KafkaConsumerTests
         var consumer = Assert.Single(scenario.Clients.Consumers);
         consumer.Assign(0);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 1, deadline.Token);
-        consumer.ReportTransportError();
-        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == "Recovering", deadline.Token);
+        consumer.ReportError(ErrorCode.Local_AllBrokersDown);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).State == KafkaConsumerState.Recovering, deadline.Token);
         try
         {
             consumer.Enqueue(KafkaScenario.Record(0, 4));
             await scenario.Signal.UntilAsync(() => !scenario.Deliveries.IsEmpty &&
-                KafkaScenario.Snapshot(channel).State == "Polling", deadline.Token);
+                KafkaScenario.Snapshot(channel).State == KafkaConsumerState.Polling, deadline.Token);
             Assert.Empty(consumer.Commits);
         }
         finally { release.TrySetResult(); }
@@ -594,7 +747,7 @@ public sealed class KafkaConsumerTests
         Assert.Equal([5L], Positions(consumer, 0));
         consumer.Assign(2);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 3, deadline.Token);
-        Assert.Equal("Recovering", KafkaScenario.Snapshot(channel).State);
+        Assert.Equal(KafkaConsumerState.Recovering, KafkaScenario.Snapshot(channel).State);
         Assert.NotNull(KafkaScenario.Snapshot(channel).LastCommitError);
         consumer.CommitError = null;
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).CommittedMessages == 2, deadline.Token);

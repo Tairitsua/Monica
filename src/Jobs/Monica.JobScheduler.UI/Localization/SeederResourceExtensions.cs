@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
+using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.UI.Seeder.Support;
 
 namespace Monica.JobScheduler.UI.Localization;
 
@@ -36,6 +38,28 @@ public static class SeederResourceExtensions
         SeederStatus.Disabled => localizer["SeederStatus:Disabled"],
         _ => localizer["Common:Unknown"]
     };
+
+    internal static string GetReadinessText(this IStringLocalizer<SeederResource> localizer, SeederExecutionSnapshot seeder) =>
+        seeder.IsRoleQuarantined ? localizer["Details:RoleQuarantined"] :
+        seeder.ParticipatesInReadiness ? localizer["Details:InReadiness", localizer.GetText(seeder.Criticality)] :
+        localizer["Details:OutsideReadiness"];
+
+    internal static string? GetDependencyReason(this IStringLocalizer<SeederResource> localizer,
+        SeederExecutionSnapshot seeder, SeederGraphView graph)
+    {
+        if (seeder.Status is not (SeederStatus.Pending or SeederStatus.Held or SeederStatus.Blocked))
+            return null;
+        if (seeder.Status == SeederStatus.Held && seeder.Activation == ActivationMode.Manual)
+            return localizer["Details:AwaitingRequest"];
+
+        var missing = string.Join(", ", seeder.Dependencies
+            .Where(name => graph.ByType.GetValueOrDefault(name)?.IsInitialized != true)
+            .Select(name => graph.ByType.GetValueOrDefault(name)?.SeederName ?? SeederDisplay.ShortName(name)));
+        if (missing.Length > 0)
+            return localizer[seeder.Status == SeederStatus.Blocked ? "Details:BlockedBy" : "Details:WaitingFor", missing];
+
+        return seeder.Status == SeederStatus.Pending ? null : localizer["Details:DependenciesReady"].Value;
+    }
 
     /// <summary>Gets localized text for an attempt status.</summary>
     public static string GetText(this IStringLocalizer<SeederResource> localizer, SeederAttemptStatus status) => status switch

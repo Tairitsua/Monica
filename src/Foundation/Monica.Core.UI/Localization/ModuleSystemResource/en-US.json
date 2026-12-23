@@ -424,6 +424,7 @@
         "DataChannelStopped": "The channel setup endpoints are stopped.",
         "DataChannelStarting": "The channel setup is starting.",
         "DataChannelRunning": "The channel setup has initialized its channels.",
+        "DataChannelPartiallyRunning": "Some channels are running. Call StartSetupAsync in the host to retry the remaining channels.",
         "DataChannelStopping": "The channel setup is stopping.",
         "DataChannelFailed": "The channel setup lifecycle operation failed.",
         "DiscoveryRegistryReadOnly": "The registry permits queries and holds writes and background work.",

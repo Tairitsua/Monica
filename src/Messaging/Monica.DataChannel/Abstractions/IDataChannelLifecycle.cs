@@ -13,12 +13,14 @@ public interface IDataChannelLifecycle
     IReadOnlyList<DataChannelSetupSnapshot> GetSetups();
 
     /// <summary>
-    /// Materializes a held setup and initializes its channels. Running setups are unchanged.
-    /// Failure or cancellation stops the setup's channels. Runtime-first HTTP mapping is unsupported.
+    /// Materializes a held setup and initializes only channels that have not finished initialization.
+    /// Endpoint failures leave successful channels running. Retry explicitly after repairing the cause.
+    /// Cancellation rolls back only channels opened by this call. Runtime-first HTTP mapping is unsupported.
     /// </summary>
     /// <param name="setupId">The exact identity returned by <see cref="GetSetups"/>.</param>
     /// <param name="cancellationToken">Cancels admission and startup; rollback always drains.</param>
     /// <returns>A task completed after initialization or rollback finishes.</returns>
+    /// <exception cref="AggregateException">One or more channels failed. Inspect setup and channel observations.</exception>
     Task StartSetupAsync(string setupId, CancellationToken cancellationToken = default);
 
     /// <summary>Stops endpoints while retaining definitions and diagnostic history.</summary>

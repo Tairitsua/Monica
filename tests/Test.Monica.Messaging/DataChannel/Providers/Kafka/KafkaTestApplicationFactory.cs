@@ -178,6 +178,7 @@ internal sealed class ScriptedKafkaProducer
     internal IProducer<byte[], byte[]> Client { get; }
     internal ConcurrentQueue<KafkaProducedRecord> Records { get; } = new();
     internal int DisposeCalls => Volatile.Read(ref _disposeCalls);
+    internal Action? OnDispose { get; set; }
 
     internal ScriptedKafkaProducer(KafkaStateSignal signal,
         Func<Func<KafkaProducedRecord, CancellationToken, Task<DeliveryResult<byte[], byte[]>>>?> produce,
@@ -203,7 +204,7 @@ internal sealed class ScriptedKafkaProducer
                     Status = PersistenceStatus.Persisted
                 });
             case "Flush": return method.ReturnType == typeof(void) ? null : _flush()?.Invoke() ?? 0;
-            case "Dispose": Interlocked.Increment(ref _disposeCalls); _signal.Pulse(); return null;
+            case "Dispose": Interlocked.Increment(ref _disposeCalls); _signal.Pulse(); OnDispose?.Invoke(); return null;
             case "get_Name": return "scripted-producer";
             default: throw new NotSupportedException($"Unexpected producer call: {method.Name}.");
         }
@@ -242,9 +243,16 @@ internal sealed class ScriptedKafkaConsumer
         Client = KafkaNativeClientProxy.Create<IConsumer<byte[], byte[]>>(Invoke);
     }
 
-    internal void ReportTransportError()
+    internal Func<TopicPartition, TimeSpan, List<TopicPartitionOffset>>? ReadCommitted { get; set; }
+    internal Action? OnDispose { get; set; }
+
+    internal void ReportError(ErrorCode code, bool consume = false, ConsumeResult<byte[], byte[]>? record = null)
     {
-        _ownership.Enqueue(callbacks => callbacks.Error!.Invoke(new Error(ErrorCode.Local_Transport)));
+        _ownership.Enqueue(callbacks =>
+        {
+            if (consume) throw new ConsumeException(record!, new Error(code));
+            callbacks.Error!.Invoke(new Error(code));
+        });
         _wake.Set();
     }
 
@@ -281,6 +289,10 @@ internal sealed class ScriptedKafkaConsumer
             method.Name == "Consume" ? (TimeSpan)arguments[0]! : null));
         switch (method.Name)
         {
+            case "Committed":
+                var requested = ((IEnumerable<TopicPartition>)arguments[0]!).Single();
+                return ReadCommitted?.Invoke(requested, (TimeSpan)arguments[1]!)
+                    ?? throw new KafkaException(new Error(ErrorCode.Local_TimedOut));
             case "GetWatermarkOffsets": return CachedWatermarks((TopicPartition)arguments[0]!);
             case "Subscribe": return null;
             case "Consume":
@@ -337,7 +349,7 @@ internal sealed class ScriptedKafkaConsumer
                     if (_delivered.TryGetValue(position, out var rewind) && !_records.Any(record => record.TopicPartitionOffset == position))
                         _records.Insert(0, rewind);
                 return null;
-            case "Dispose": Interlocked.Increment(ref _disposed); _wake.Dispose(); _signal.Pulse(); return null;
+            case "Dispose": Interlocked.Increment(ref _disposed); _wake.Dispose(); _signal.Pulse(); OnDispose?.Invoke(); return null;
             default: throw new NotSupportedException($"Unexpected consumer call: {method.Name}.");
         }
     }

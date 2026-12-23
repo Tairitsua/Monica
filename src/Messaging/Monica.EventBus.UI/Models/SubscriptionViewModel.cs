@@ -153,13 +153,17 @@ public class SubscriptionViewModel
         TopicStatus is { State: not TopicSubscriptionRuntimeState.Healthy };
 
     /// <summary>
-    /// Whether the subscription is registered as Active but its topic is currently not delivering
-    /// messages (recovering after failures or terminally failed).
+    /// Whether the active registration's topic is recovering, blocked, or failed.
+    /// A blocked partition does not prevent delivery from other partitions.
     /// </summary>
     public bool IsUnhealthy =>
         Scope == EventSubscriptionScope.Distributed &&
         State == EventSubscriptionState.Active &&
-        TopicStatus is { State: TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed };
+        HasDeliveryProblem(TopicStatus);
+
+    internal static bool HasDeliveryProblem(TopicSubscriptionStatus? status) =>
+        status?.State is TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Blocked
+            or TopicSubscriptionRuntimeState.Failed;
 
     /// <summary>
     /// The visual role of the reported runtime state.
@@ -169,7 +173,7 @@ public class SubscriptionViewModel
         TopicSubscriptionRuntimeState.Healthy => MoVisualRole.Success,
         TopicSubscriptionRuntimeState.Subscribing => MoVisualRole.Info,
         TopicSubscriptionRuntimeState.Recovering => MoVisualRole.Warning,
-        TopicSubscriptionRuntimeState.Failed => MoVisualRole.Error,
+        TopicSubscriptionRuntimeState.Failed or TopicSubscriptionRuntimeState.Blocked => MoVisualRole.Error,
         _ => MoVisualRole.Neutral
     };
 

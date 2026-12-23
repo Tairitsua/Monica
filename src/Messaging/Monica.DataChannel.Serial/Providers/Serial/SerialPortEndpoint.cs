@@ -9,12 +9,13 @@ namespace Monica.DataChannel.Providers.Serial;
 public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEndpoint> logger)
     : CommunicationEndpointBase<SerialPortOptions>(metadata), IChannelOutput
 {
-    bool? IChannelOutput.IsOutputAvailable => _port?.IsOpen == true;
+    bool? IChannelOutput.IsOutputAvailable => _releaseFailure is null && _port?.IsOpen == true;
 
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private SerialPort? _port;
     private CancellationTokenSource? _source;
     private Task? _receiveTask;
+    private Exception? _releaseFailure;
 
     /// <inheritdoc />
     public override async Task InitAsync(CancellationToken cancellationToken = default)
@@ -28,9 +29,14 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
             DtrEnable = Metadata.DtrEnable,
             RtsEnable = Metadata.RtsEnable
         };
-        try { port.Open(); }
-        catch { port.Dispose(); throw; }
         _port = port;
+        try { port.Open(); }
+        catch (Exception failure)
+        {
+            try { await DisposeAsync(); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
+        }
         _source = new CancellationTokenSource();
         if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
             _receiveTask = ReceiveAsync(port.BaseStream, _source.Token);
@@ -98,18 +104,27 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)
     {
-        var source = _source;
-        var task = _receiveTask;
+        if (_releaseFailure is not null) throw _releaseFailure;
+        using var source = _source;
         _source = null;
-        _receiveTask = null;
-        source?.Cancel();
-        _port?.Dispose();
-        _port = null;
+        Exception? cancellationFailure = null;
+        try { source?.Cancel(); }
+        catch (Exception error) { cancellationFailure = error; }
         try
         {
-            if (task is not null) await task.WaitAsync(cancellationToken);
+            _port?.Dispose();
+            _port = null;
+            if (_receiveTask is not null) await _receiveTask;
         }
-        finally { source?.Dispose(); }
+        catch (Exception error)
+        {
+            _releaseFailure = new InvalidOperationException(
+                "Serial resource release could not be confirmed. Restart the host before reopening the channel.",
+                cancellationFailure is null ? error : new AggregateException(cancellationFailure, error));
+            throw _releaseFailure;
+        }
+        _receiveTask = null;
+        if (cancellationFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(cancellationFailure);
     }
 
     /// <inheritdoc />

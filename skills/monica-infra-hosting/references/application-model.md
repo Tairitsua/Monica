@@ -83,7 +83,7 @@ The concrete `ApplicationRegistration` belongs to the declaring assembly and nee
 
 Role criticality defaults to `RoleCriticality.Required`; declare isolatable roles with `Criticality = RoleCriticality.Optional` or override via `Application:RoleFaultPolicy:RoleCriticalityOverrides:<roleId>`. `Application:RoleFaultPolicy:Mode` defaults to `Auto`:
 
-| Mode | Startup configuration, hosted-service startup, or channel setup fault |
+| Mode | Startup configuration, hosted-service startup, or channel composition fault |
 | --- | --- |
 | `Auto` | Required fault fails startup; Optional fault isolates the role if another assigned role survives; single assigned role or total loss fails startup. |
 | `FailFast` | Any assigned role fault fails startup. |
@@ -106,7 +106,8 @@ Role criticality defaults to `RoleCriticality.Required`; declare isolatable role
 | Ordinary contract operations, repositories, passive services, local events | Available when packaged, subject to authority and health. |
 | Distributed EventBus subscriptions | Active role only; Manual mode holds external participation. |
 | JobScheduler definitions & `IHostedService` | Active role only (grouped by `WorkloadOwner`); Manual isolates jobs in memory and holds hosted services. |
-| Startup seeders | Manual holds until explicit run; `[ProcessLocal]` runs without starting held prerequisites. |
+| Startup seeders | Manual holds until explicit run. `[ProcessLocal]` cannot start held prerequisites. Only `[RoleCriticalResource]` requests quarantine on terminal execution failure. |
+| DataChannel setups | Manual holds until explicit start. `DataChannelPartiallyRunning` identifies initialized peers alongside channels that need repair. An endpoint failure leaves the role active. |
 | HTTP receivers and `ActiveOwner` methods | Require active ownership. A typed call can reach a remote owner when its exposure permits. |
 
 A role is an execution/composition boundary, not an authorization or database isolation boundary. See [API invocation](../../monica-infra-execution/references/invocation.md), [transactions](../../monica-infra-persistence/references/transactions.md), and service discovery (`$monica-infra-coordination` → `references/service-discovery.md`).

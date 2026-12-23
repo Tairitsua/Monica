@@ -16,7 +16,8 @@ public enum SeederFailureBehavior
     ContinueAndRecord,
 
     /// <summary>
-    /// Aborts the current seeder run while leaving the host alive so diagnostics remain available.
+    /// Cancels remaining work in the owning role for this batch, or the entire batch for an unowned seeder.
+    /// Only an explicit RoleCriticalResource declaration requests role quarantine.
     /// </summary>
     FailFast
 }

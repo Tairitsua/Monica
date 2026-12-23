@@ -46,7 +46,7 @@ public sealed class SeederPageSessionTests
         preview.Seeders.Select(seeder => seeder.SeederTypeName).Should().Equal(prerequisite.SeederTypeName, target.SeederTypeName);
 
         snapshot = SeederUiTestData.CreateSnapshot(SeederRunStatus.Succeeded,
-            [target, prerequisite with { Status = SeederStatus.Succeeded }]);
+            [target, prerequisite with { Status = SeederStatus.Succeeded, IsInitialized = true }]);
 
         (await session.RunConfirmedAsync(preview)).Should().BeFalse();
         executions.Should().Be(0);
@@ -122,7 +122,7 @@ public sealed class SeederPageSessionTests
                 entered.TrySetResult();
                 await release.Task.WaitAsync(cancellationToken);
                 snapshot = SeederUiTestData.CreateSnapshot(SeederRunStatus.Succeeded,
-                    [seeder with { Status = SeederStatus.Succeeded }]);
+                    [seeder with { Status = SeederStatus.Succeeded, IsInitialized = true }]);
                 return Result.Success(snapshot.Run);
             });
         await session.InitializeAsync();

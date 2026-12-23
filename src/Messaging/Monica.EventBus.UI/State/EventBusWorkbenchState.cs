@@ -339,7 +339,7 @@ public sealed class EventBusWorkbenchState(
             HeldSubscriptions = subscriptions.Count(subscription => subscription.State == EventSubscriptionState.Held),
             DisabledSubscriptions = subscriptions.Count(subscription => subscription.State == EventSubscriptionState.Disabled),
             UnhealthySubscriptions = subscriptions.Count(subscription => subscription.IsUnhealthy),
-            UnhealthyTopics = topicStatuses.Count(status => status.State is TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed),
+            UnhealthyTopics = topicStatuses.Count(SubscriptionViewModel.HasDeliveryProblem),
             LocalSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventSubscriptionScope.Local),
             DistributedSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventSubscriptionScope.Distributed),
             AutoDiscoveredCount = subscriptions.Count(subscription => subscription.IsAutoDiscovered),

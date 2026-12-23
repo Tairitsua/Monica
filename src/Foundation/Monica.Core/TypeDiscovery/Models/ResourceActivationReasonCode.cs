@@ -61,4 +61,6 @@ public enum ResourceActivationReasonCode
     OutboxStagingOnly,
     /// <summary>Automatic transactional outbox dispatch is permitted.</summary>
     OutboxDispatch,
+    /// <summary>At least one channel initialized and at least one still needs attention.</summary>
+    DataChannelPartiallyRunning,
 }

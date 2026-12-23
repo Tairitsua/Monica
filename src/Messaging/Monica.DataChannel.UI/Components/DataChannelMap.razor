@@ -218,7 +218,7 @@
     <footer class="dk-foot">
         <span>@L["Map:Guide"]</span>
         <span class="dk-mini-guide">@L["Map:Steps"]</span>
-        <span>@L["Map:Setups", View.Setups.Count(setup => setup.State == DataChannelSetupState.Running), View.Setups.Count, View.Held.Count]</span>
+        <span>@L["Map:Setups", View.Count(DataChannelSetupState.Running), View.Setups.Count, View.Count(DataChannelSetupState.PartiallyRunning), View.Held.Count]</span>
     </footer>
 </section>
 

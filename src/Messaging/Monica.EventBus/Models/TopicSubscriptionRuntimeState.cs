@@ -33,5 +33,8 @@ public enum TopicSubscriptionRuntimeState
     /// <summary>
     /// The external subscription was removed cleanly (no subscriptions remain for the topic).
     /// </summary>
-    Stopped = 4
+    Stopped = 4,
+
+    /// <summary>At least one partition needs repair and reinitialization. Other partitions may still receive messages.</summary>
+    Blocked = 5
 }

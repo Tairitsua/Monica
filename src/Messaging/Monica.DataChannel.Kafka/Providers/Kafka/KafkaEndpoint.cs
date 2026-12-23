@@ -14,6 +14,7 @@ namespace Monica.DataChannel.Providers.Kafka;
 /// <remarks>
 /// Input retains one unacknowledged head per partition. After finite retries the input applies its configured failure action.
 /// Reinitialization drains the old runtime and resumes from committed offsets.
+/// A native client disposal failure requires a host restart before reopening this endpoint.
 /// Partition cancellation is cooperative; application transactions and receipts must reject stale or repeated effects.
 /// </remarks>
 public class KafkaEndpoint(
@@ -33,6 +34,7 @@ public class KafkaEndpoint(
     private IProducer<byte[], byte[]>? _producer;
     private KafkaConsumerEngine? _consumer;
     private IDisposable? _binding;
+    private AggregateException? _cleanupFailure;
     private bool _acceptingSends;
 
     /// <inheritdoc />
@@ -162,7 +164,7 @@ public class KafkaEndpoint(
                     _consumer = new KafkaConsumerEngine(settings,
                         callbacks => _clients.CreateConsumer(new ConsumerConfig(configuration), callbacks), _producer,
                         (records, token) => DeliverAsync(records[0], token),
-                        () => Pipe.IsRoleQuarantined || Pipe.IsIngressClosed, ReportFailure, unavailable => Pipe.IsNotAvailable = unavailable);
+                        () => Pipe.IsRoleQuarantined || Pipe.IsIngressClosed, ReportFailure, snapshot => Pipe.IsNotAvailable = !snapshot.IsAvailable);
                     await _consumer.StartAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -214,6 +216,7 @@ public class KafkaEndpoint(
 
     private async Task StopCoreAsync()
     {
+        if (_cleanupFailure is not null) throw _cleanupFailure;
         Task[] sends;
         lock (_sendGate)
         {
@@ -221,19 +224,19 @@ public class KafkaEndpoint(
             sends = _sends.ToArray();
         }
         List<Exception>? failures = null;
-        var consumer = _consumer;
-        if (consumer is not null)
+        if (_consumer is { } consumer)
         {
-            try { await consumer.StopAsync(Pipe.IsRoleQuarantined ? Pipe.HostStopping : null); }
+            try
+            {
+                await consumer.StopAsync(Pipe.IsRoleQuarantined ? Pipe.HostStopping : null);
+                _consumer = null;
+            }
             catch (Exception exception) { (failures ??= []).Add(exception); }
-            finally { _consumer = null; }
         }
         // Already-faulted publication tasks belong to their callers. Await all operations before releasing the producer.
         try { await Task.WhenAll(sends); }
         catch { }
-        var producer = _producer;
-        _producer = null;
-        if (producer is not null)
+        if (_producer is { } producer)
         {
             try
             {
@@ -241,15 +244,23 @@ public class KafkaEndpoint(
                     throw new TimeoutException("Kafka producer still has outstanding deliveries after its shutdown deadline.");
             }
             catch (Exception exception) { (failures ??= []).Add(exception); }
-            finally
+            try
             {
-                try { producer.Dispose(); }
-                catch (Exception exception) { (failures ??= []).Add(exception); }
+                producer.Dispose();
+                _producer = null;
             }
+            catch (Exception exception) { (failures ??= []).Add(exception); }
         }
         _binding?.Dispose();
         _binding = null;
-        if (failures is not null) throw new AggregateException("Kafka endpoint cleanup failed.", failures);
+        if (failures is null) return;
+        if (_consumer is null && _producer is null)
+            throw new AggregateException("Kafka endpoint cleanup failed.", failures);
+
+        // Native disposal is one-shot. A repeated call cannot establish that the old client was released.
+        _cleanupFailure = new AggregateException(
+            "Kafka client release could not be confirmed. Restart the host before reopening the channel.", failures);
+        throw _cleanupFailure;
     }
 
     private void ReportFailure(Exception exception, string message) => CollectException(exception, this, message, logger);
@@ -284,7 +295,7 @@ internal sealed record KafkaEndpointMetadata(KafkaOptions Options, KafkaConsumer
                     new BlockedInputPartition(blocked.Topic, blocked.Partition, blocked.Offset, blocked.Reason)).ToArray())
             {
                 FilteredMessages = Consumer.FilteredMessages,
-                State = Consumer.State, AssignedPartitions = Consumer.AssignedPartitions, PausedPartitions = Consumer.PausedPartitions,
+                State = Consumer.State.ToString(), AssignedPartitions = Consumer.AssignedPartitions, PausedPartitions = Consumer.PausedPartitions,
                 BackpressurePausedPartitions = Consumer.BackpressurePausedPartitions, ActiveWorkers = Consumer.ActiveWorkers,
                 BufferedMessages = Consumer.BufferedMessages, BufferedBytes = Consumer.BufferedBytes, ReceivedMessages = Consumer.ReceivedMessages,
                 CommittedMessages = Consumer.CommittedMessages, UncommittedMessages = Consumer.UncommittedMessages, LastCommitError = Consumer.LastCommitError

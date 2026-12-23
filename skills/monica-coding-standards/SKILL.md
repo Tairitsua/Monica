@@ -40,9 +40,10 @@ Validate external input, required configuration and lifecycle prerequisites wher
 
 Before blocking work, identify the guarantee at risk, the smallest affected scope and what proves recovery.
 
-- Accept routine changes without manual approval. Check only the contract each operation needs.
-- Keep independent work running. Isolate a role or stop a host only when narrower measures cannot protect the guarantee.
+- Accept compatible code, configuration and topology changes without additional runtime approval. Check only the contract each operation needs.
+- Keep independent work running. Keep optional diagnostics, management metadata and maintenance independent of business startup and execution. Isolate a role or stop a host only when narrower measures cannot protect the guarantee.
 - Base readiness on current ability to serve. Report failed refreshes and optional maintenance separately while required capabilities remain available.
+- Make blocked or stranded work observable. Distinguish automatic recovery from failures that require intervention.
 - Recover automatically on reliable evidence, even when idle. Leave unsafe replay decisions to the application.
 - Keep inspection non-destructive. Require explicit intent to rebuild or delete data.
 

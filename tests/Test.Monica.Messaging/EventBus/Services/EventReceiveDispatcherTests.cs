@@ -185,6 +185,15 @@ public sealed class EventReceiveDispatcherTests
         }
 
         probe.CreatedOwners.Should().BeEquivalentTo(new string?[] { "policy-owner", "explicit-owner", null });
+        probe.ChangeState("policy-owner", TopicSubscriptionRuntimeState.Blocked);
+        probe.ChangeState("explicit-owner", TopicSubscriptionRuntimeState.Recovering);
+        probe.ChangeState("explicit-owner", TopicSubscriptionRuntimeState.Healthy);
+        var blocked = statusStore.Get(null, "receiver.owned")!;
+        Assert.Equal(TopicSubscriptionRuntimeState.Blocked, blocked.State);
+        Assert.Contains("policy-owner", blocked.StateMessage);
+        Assert.Equal(0, blocked.RecoveryCount);
+        Assert.False(registry.GetAll().Single(s => s.WorkloadOwner == "policy-owner").IsTransportReady);
+        Assert.True(registry.GetAll().Single(s => s.WorkloadOwner == "explicit-owner").IsTransportReady);
         probe.ChangeState("policy-owner", TopicSubscriptionRuntimeState.Failed);
         probe.ChangeState("explicit-owner", TopicSubscriptionRuntimeState.Healthy);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Failed);

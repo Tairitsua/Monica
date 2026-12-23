@@ -14,6 +14,7 @@ using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler.Seeder.Annotations;
 using Monica.JobScheduler.Seeder.Facades;
 using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -35,8 +36,8 @@ public sealed class SeederActivationTests
         Assert.Equal(5, state.GetSnapshot().HeldCount);
         Assert.Equal(SeederRunStatus.Held, state.GetSnapshot().Status);
         Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
-        Assert.False(state.IsSucceeded(SeederType("Target")));
-        Assert.False(state.IsSucceeded(typeof(string)));
+        Assert.False(state.IsInitialized(SeederType("Target")));
+        Assert.False(state.IsInitialized(typeof(string)));
         Assert.Empty(application.Services.GetRequiredService<Probe>().Calls);
     }
 
@@ -49,8 +50,8 @@ public sealed class SeederActivationTests
         await executor.RunAsync(Identity("Foundation"), Token);
         await executor.RunAsync(Identity("Target"), Token);
         Assert.Equal(["Foundation", "Target"], application.Services.GetRequiredService<Probe>().Calls.ToArray());
-        Assert.True(state.IsSucceeded(SeederType("Target")));
-        Assert.False(state.IsSucceeded(SeederType("Independent")));
+        Assert.True(state.IsInitialized(SeederType("Target")));
+        Assert.False(state.IsInitialized(SeederType("Independent")));
         Assert.Equal(3, state.GetSnapshot().HeldCount);
         Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
     }
@@ -60,7 +61,7 @@ public sealed class SeederActivationTests
     {
         await using var application = await CreateAsync(new Factory(disabledFoundation: true));
         var executor = application.Services.GetRequiredService<ISeederExecutor>();
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => executor.RunAsync(Identity("Target"), Token));
+        var exception = await Assert.ThrowsAsync<SeederAdmissionException>(() => executor.RunAsync(Identity("Target"), Token));
         Assert.Contains("Foundation", exception.Message);
         Assert.Contains("disabled", exception.Message);
         Assert.Empty(application.Services.GetRequiredService<Probe>().Calls);
@@ -69,7 +70,7 @@ public sealed class SeederActivationTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenRequiredFailureIsRetried_ShouldPreserveFailureUntilSuccessfulRetry()
+    public async Task RunAsync_WhenManualFailureIsRetried_ShouldPreserveDegradationUntilSuccessfulRetry()
     {
         await using var application = await CreateAsync(new Factory());
         var executor = application.Services.GetRequiredService<ISeederExecutor>();
@@ -77,9 +78,9 @@ public sealed class SeederActivationTests
         var probe = application.Services.GetRequiredService<Probe>();
         probe.FailTarget = true;
         await executor.RunAsync(Identity("Target"), Token);
-        Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
+        Assert.Equal(SeederReadinessStatus.Degraded, state.GetSnapshot().ReadinessStatus);
         await executor.RunAsync(Identity("Independent"), Token);
-        Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
+        Assert.Equal(SeederReadinessStatus.Degraded, state.GetSnapshot().ReadinessStatus);
         probe.FailTarget = false;
         await executor.RunAsync(Identity("Target"), Token);
         Assert.Equal(["Foundation", "Target", "Independent", "Target"], probe.Calls.ToArray());
@@ -123,9 +124,9 @@ public sealed class SeederActivationTests
         Assert.Equal(SeederStatus.Held, local.Status);
         Assert.Contains("Foundation", local.ActivationReason);
         Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
-        Assert.True(state.IsSucceeded(SeederType("LocalIndependent")));
+        Assert.True(state.IsInitialized(SeederType("LocalIndependent")));
         await executor.RunAsync(Identity("Foundation"), Token);
-        Assert.False(state.IsSucceeded(SeederType("LocalInitialization")));
+        Assert.False(state.IsInitialized(SeederType("LocalInitialization")));
         await executor.RunAsync(Identity("LocalInitialization"), Token);
         Assert.Equal(["LocalIndependent", "Foundation", "LocalInitialization"], application.Services.GetRequiredService<Probe>().Calls.ToArray());
         Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
@@ -140,13 +141,13 @@ public sealed class SeederActivationTests
         Assert.Equal(SeederStatus.Held, local.Status);
         Assert.Contains("Disabled", local.ActivationReason);
         Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => application.Services.GetRequiredService<ISeederExecutor>()
+        await Assert.ThrowsAsync<SeederAdmissionException>(() => application.Services.GetRequiredService<ISeederExecutor>()
             .RunAsync(Identity("LocalInitialization"), Token));
         Assert.Empty(application.Services.GetRequiredService<Probe>().Calls);
     }
 
     [Fact]
-    public async Task RunAsync_WhenCancelled_ShouldRetainRequiredUnreadyOutcome()
+    public async Task RunAsync_WhenManualRunIsCancelled_ShouldReportDegradation()
     {
         await using var application = await CreateAsync(new Factory());
         var probe = application.Services.GetRequiredService<Probe>();
@@ -158,7 +159,7 @@ public sealed class SeederActivationTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
         var snapshot = application.Services.GetRequiredService<ISeederState>().GetSnapshot();
         Assert.Equal(SeederStatus.Cancelled, snapshot.Seeders.Single(seeder => seeder.SeederTypeName == Identity("Target")).Status);
-        Assert.Equal(SeederReadinessStatus.Unhealthy, snapshot.ReadinessStatus);
+        Assert.Equal(SeederReadinessStatus.Degraded, snapshot.ReadinessStatus);
     }
 
     [Fact]
@@ -166,42 +167,107 @@ public sealed class SeederActivationTests
     {
         await using var application = await CreateAsync(new Factory(automatic: true));
         var state = application.Services.GetRequiredService<ISeederState>();
-        Assert.True(state.IsSucceeded(SeederType("Foundation")));
-        Assert.True(state.IsSucceeded(SeederType("Target")));
+        Assert.True(state.IsInitialized(SeederType("Foundation")));
+        Assert.True(state.IsInitialized(SeederType("Target")));
         Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
         Assert.Equal(5, state.GetSnapshot().SucceededCount);
     }
 
     [Fact]
-    public async Task ExhaustedRoleSeeder_ReportsCriticalFailureAndRefusesANewAttempt()
+    public async Task RequiredRoleSeeder_CanRecoverAndRefreshWithoutLosingInitialization()
+    {
+        var roles = new SeederRole();
+        var probe = new Probe { FailTarget = true };
+        await using var application = await CreateAsync(new Factory(automatic: true, roles: roles, probe: probe));
+        var executor = application.Services.GetRequiredService<ISeederExecutor>();
+        var state = application.Services.GetRequiredService<ISeederState>();
+        Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
+        Assert.False(state.IsInitialized(SeederType("Target")));
+        Assert.False(roles.Faulted);
+        Assert.Null(roles.Fault);
+        Assert.Single(roles.Degraded);
+
+        probe.FailTarget = false;
+        var recovered = await executor.RunAsync(Identity("Target"), Token);
+        Assert.Equal(SeederReadinessStatus.Healthy, recovered.ReadinessStatus);
+        Assert.Empty(roles.Degraded);
+        probe.BlockTarget = true;
+        var refresh = executor.RunAsync(Identity("Target"), Token);
+        await probe.TargetStarted.Task.WaitAsync(Token);
+        try
+        {
+            Assert.True(state.IsInitialized(SeederType("Target")));
+            Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
+            Assert.Equal(SeederStatus.Running, state.GetSnapshot().Seeders.Single(x => x.SeederName == "Target").Status);
+        }
+        finally
+        {
+            probe.ReleaseTarget.TrySetResult();
+            await refresh;
+        }
+
+        probe.FailTarget = true;
+        var failed = await executor.RunAsync(Identity("Target"), Token);
+        var target = failed.Seeders.Single(x => x.SeederName == "Target");
+        Assert.True(target.IsInitialized);
+        Assert.Equal(SeederStatus.Failed, target.Status);
+        Assert.Equal(SeederReadinessStatus.Degraded, failed.ReadinessStatus);
+        Assert.Equal(0, failed.RequiredUnsuccessfulCount);
+        Assert.Single(roles.Degraded);
+        probe.FailFoundation = true;
+        await executor.RunAsync(Identity("Foundation"), Token);
+        Assert.Equal(2, roles.Degraded.Count);
+        probe.FailTarget = false;
+        await executor.RunAsync(Identity("Target"), Token);
+        Assert.Single(roles.Degraded);
+        Assert.Equal(2, probe.Calls.Count(call => call == "Foundation"));
+        Assert.Equal(SeederReadinessStatus.Degraded, state.GetSnapshot().ReadinessStatus);
+        probe.FailFoundation = false;
+        await executor.RunAsync(Identity("Foundation"), Token);
+        Assert.Empty(roles.Degraded);
+        Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
+    }
+
+    [Fact]
+    public async Task ExhaustedCriticalResource_QuarantinesTheRoleAndRefusesANewAttempt()
     {
         var roles = new SeederRole();
         await using var application = await CreateAsync(new Factory(roles: roles));
         var executor = application.Services.GetRequiredService<ISeederExecutor>();
         var probe = application.Services.GetRequiredService<Probe>();
-        probe.FailTarget = true;
+        probe.FailCritical = true;
 
-        var result = await executor.RunAsync(Identity("Target"), Token);
+        var result = await executor.RunAsync(Identity("LocalIndependent"), Token);
         Assert.True(roles.Faulted);
         Assert.Equal(RoleFaultStage.SeederExecution, roles.Fault?.Stage);
         Assert.DoesNotContain("Synthetic", roles.Fault!.Summary);
-        var target = result.Seeders.Single(seeder => seeder.SeederTypeName == Identity("Target"));
+        var target = result.Seeders.Single(seeder => seeder.SeederTypeName == Identity("LocalIndependent"));
         Assert.True(target.IsRoleQuarantined);
         Assert.Equal(SeederStatus.Failed, target.Status);
         await Assert.ThrowsAsync<RoleUnavailableException>(() => executor.RunAsync(Identity("Target"), Token));
+        using var scope = application.Services.CreateScope();
+        var rejected = await scope.ServiceProvider.GetRequiredService<SeederFacade>().RunAsync(Identity("Target"), Token);
+        Assert.Equal(ResultStatus.ServiceUnavailable, rejected.Status);
         await executor.RunAsync(Identity("Independent"), Token);
-        Assert.Single(probe.Calls, name => name == "Target");
+        Assert.DoesNotContain("Target", probe.Calls);
     }
 
-    private sealed class SeederRole : IRoleHealthStateProvider, IRoleFaultCoordinator
+    private sealed class SeederRole : IRoleHealthStateProvider, IRoleFaultCoordinator, IRoleProbeStateSink
     {
+        internal HashSet<string> Degraded { get; } = [];
+        public void Report(string roleId, string registrationName, bool degraded)
+        {
+            if (degraded) Degraded.Add(registrationName);
+            else Degraded.Remove(registrationName);
+        }
+
         internal bool Faulted;
         internal RoleFaultRecord? Fault;
         public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
         public bool IsRoleActive(string roleId) => roleId == "worker";
         public bool IsRoleFaulted(string roleId) => IsRoleActive(roleId) && Faulted;
         public string? GetRoleId(Type implementationType, Type? registrationOwner = null) =>
-            implementationType.Name == "Target" ? "worker" : null;
+            implementationType.Name is "Target" or "Foundation" or "LocalIndependent" ? "worker" : null;
         public bool TryIsolateStartupFault(string roleId, RoleFaultRecord fault) => throw new NotSupportedException();
         public void ReportRuntimeResourceFault(string roleId, bool isRoleCriticalResource, RoleFaultRecord fault)
         {
@@ -225,7 +291,7 @@ public sealed class SeederActivationTests
     }
 
     private sealed class Factory(bool disabledFoundation = false, bool standalone = false, bool automatic = false,
-        bool localAutomatic = false, SeederRole? roles = null)
+        bool localAutomatic = false, SeederRole? roles = null, Probe? probe = null)
         : MonicaTestApplicationFactory<SeederActivationTests>
     {
         public new async Task<MonicaTestApplication> CreateAsync(
@@ -256,11 +322,12 @@ public sealed class SeederActivationTests
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.AddSingleton<Probe>();
+            services.AddSingleton(probe ?? new Probe());
             if (roles is not null)
             {
                 services.AddSingleton<IRoleHealthStateProvider>(roles);
                 services.AddSingleton<IRoleFaultCoordinator>(roles);
+                services.AddSingleton<IRoleProbeStateSink>(roles);
             }
         }
     }
@@ -293,6 +360,8 @@ public sealed class SeederActivationTests
     public sealed class Probe
     {
         public ConcurrentQueue<string> Calls { get; } = new();
+        public bool FailFoundation { get; set; }
+        public bool FailCritical { get; set; }
         public bool FailTarget { get; set; }
         public bool BlockTarget { get; set; }
         public TaskCompletionSource TargetStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -300,6 +369,8 @@ public sealed class SeederActivationTests
         public async Task InvokeAsync(string name, CancellationToken cancellationToken)
         {
             Calls.Enqueue(name);
+            if ((FailCritical && name == "LocalIndependent") || (FailFoundation && name == "Foundation"))
+                throw new InvalidOperationException("Synthetic seeder failure.");
             if (name != "Target") return;
             if (FailTarget) throw new InvalidOperationException("Synthetic target failure.");
             if (BlockTarget)
@@ -332,6 +403,8 @@ public sealed class SeederActivationTests
             if (dependency is not null)
                 type.SetCustomAttribute(new CustomAttributeBuilder(typeof(SeederDependsOnAttribute<>).MakeGenericType(dependency)
                     .GetConstructor(Type.EmptyTypes)!, []));
+            if (name == "LocalIndependent")
+                type.SetCustomAttribute(new CustomAttributeBuilder(typeof(RoleCriticalResourceAttribute).GetConstructor(Type.EmptyTypes)!, []));
             if (processLocal)
                 type.SetCustomAttribute(new CustomAttributeBuilder(typeof(ProcessLocalAttribute).GetConstructor(Type.EmptyTypes)!, []));
             return type.CreateType()!;

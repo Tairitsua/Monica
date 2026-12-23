@@ -150,6 +150,13 @@
                                         <span class="dot-sep" aria-hidden="true"></span>
                                         <span class="dc-setup-count">@L["Design:SetupChannelCount", setup.ChannelIds.Count]</span>
                                     </div>
+                                    @if (setup.State == DataChannelSetupState.PartiallyRunning)
+                                    {
+                                        <div class="dc-setup-error mo-vl-role--warning">
+                                            <MoIcon Icon="@MoIcons.Warning" Size="15px" />
+                                            <span>@L["Setup:PartialHelp"]</span>
+                                        </div>
+                                    }
                                     @if (setup.Error is { Length: > 0 } failure)
                                     {
                                         <div class="dc-setup-error mo-vl-role--error" role="alert"><MoIcon Icon="@MoIcons.Error" Size="15px" />

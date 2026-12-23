@@ -134,7 +134,7 @@
             var prerequisiteNames = string.Join(", ", Graph.GetPrerequisites(traced).Select(node => node.SeederName));
             <span>
                 <strong>@traced.SeederName</strong>
-                @L["Waterfall:Trace", L.GetText(traced.Status), traced.Attempts, traced.MaxAttempts,
+                @L["Waterfall:Trace", L.GetText(traced.Status), _attempts.GetValueOrDefault(traced.SeederTypeName)?.Length ?? 0, traced.MaxAttempts,
                     prerequisiteNames.Length == 0 ? L["Common:None"] : prerequisiteNames,
                     downstream.Count, Graph.GetBlockedDescendants(traced).Count()]
             </span>
@@ -272,9 +272,9 @@
                 <b>@duration</b>
                 <span class="seeder-lane-status">
                     <SeederStatusMark Text="@L.GetText(seeder.Status)" Tone="@tone" />
-                    @if (seeder.Attempts > 1)
+                    @if (_attempts.GetValueOrDefault(typeName) is { Length: > 1 } batch)
                     {
-                        <span>@L["Table:AttemptsValue", seeder.Attempts, seeder.MaxAttempts]</span>
+                        <span>@L["Table:AttemptsValue", batch.Length, seeder.MaxAttempts]</span>
                     }
                 </span>
             </span>

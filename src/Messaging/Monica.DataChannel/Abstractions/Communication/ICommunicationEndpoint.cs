@@ -13,7 +13,10 @@ public interface ICommunicationEndpoint : IPipelineEndpoint
     Task InitAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Releases the communication core.
+    /// Stops input and releases all resources, including those acquired during a failed initialization.
+    /// The pipeline calls this before reinitialization and retries failed cleanup on the same instance.
+    /// A successful return confirms that a replacement can start safely. Retain any resources that still
+    /// need cleanup. If release cannot be verified, keep reporting the failure until the host is restarted.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that represents the asynchronous dispose operation.</returns>

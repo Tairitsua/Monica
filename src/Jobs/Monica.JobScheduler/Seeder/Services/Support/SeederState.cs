@@ -49,12 +49,12 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
         }
     }
 
-    public bool IsSucceeded(Type seederType)
+    public bool IsInitialized(Type seederType)
     {
         ArgumentNullException.ThrowIfNull(seederType);
         lock (_sync)
         {
-            return _seeders.TryGetValue(seederType, out var state) && state.Status == SeederStatus.Succeeded;
+            return _seeders.TryGetValue(seederType, out var state) && state.IsInitialized;
         }
     }
 
@@ -66,7 +66,10 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
             {
                 var state = GetMutableState(type);
                 state.Status = SeederStatus.Pending;
-                state.ParticipatesInReadiness = true;
+                state.CompletedAtUtc = null;
+                state.CompletedTimestamp = null;
+                state.ErrorType = null;
+                state.ErrorMessage = null;
                 state.ActivationReason = null;
             }
         }
@@ -96,7 +99,7 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
         {
             if (_status == SeederRunStatus.Running)
             {
-                // Keep the trigger's terminal evidence and the unhealthy run transition indivisible to snapshots.
+                // Keep the trigger's terminal evidence and the aborting run transition indivisible to snapshots.
                 var seeder = GetMutableState(seederType);
                 CompleteActiveAttemptIfNecessary(
                     seeder,
@@ -299,7 +302,7 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
             Activation = descriptor.Activation,
             ActivationReason = state.ActivationReason,
             IsRoleQuarantined = roles?.GetRoleId(descriptor.SeederType) is { } role && roles.IsRoleFaulted(role),
-            ParticipatesInReadiness = state.ParticipatesInReadiness,
+            IsInitialized = state.IsInitialized,
             Attempts = state.Attempts,
             MaxAttempts = descriptor.MaxAttempts,
             MaxAttemptsSource = descriptor.MaxAttemptsSource,
@@ -406,6 +409,7 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
         var attempt = state.AttemptHistory.LastOrDefault();
         var useAttemptCompletion = attempt is { CompletedAtUtc: not null, CompletedTimestamp: not null } &&
             MatchesTerminalAttempt(status, attempt.Status);
+        state.IsInitialized |= status == SeederStatus.Succeeded;
         state.Status = status;
         state.CompletedAtUtc = useAttemptCompletion ? attempt!.CompletedAtUtc : timeProvider.GetUtcNow();
         state.CompletedTimestamp = useAttemptCompletion
@@ -441,7 +445,6 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
             var node = graph.NodesByType[type];
             var state = new MutableSeederState
             {
-                ParticipatesInReadiness = node.Activation == ActivationMode.Automatic,
                 Status = node.Activation switch
                 {
                     ActivationMode.Disabled => SeederStatus.Disabled,
@@ -512,7 +515,7 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
     private sealed class MutableSeederState
     {
         public SeederStatus Status { get; set; }
-        public bool ParticipatesInReadiness { get; set; }
+        public bool IsInitialized { get; set; }
         public string? ActivationReason { get; set; }
         public int Attempts { get; set; }
         public DateTimeOffset? StartedAtUtc { get; set; }

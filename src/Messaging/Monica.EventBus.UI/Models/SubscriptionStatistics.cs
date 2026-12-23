@@ -40,12 +40,12 @@ public class SubscriptionStatistics
 
     /// <summary>
     /// Number of subscriptions registered as active whose underlying topic subscription is
-    /// recovering or terminally failed, and therefore not actually receiving messages.
+    /// recovering, blocked, or terminally failed. Affected topics may still deliver on other partitions.
     /// </summary>
     public int UnhealthySubscriptions { get; set; }
 
     /// <summary>
-    /// Number of distributed topic subscriptions currently recovering or terminally failed.
+    /// Number of distributed topic subscriptions currently recovering, blocked, or terminally failed.
     /// </summary>
     public int UnhealthyTopics { get; set; }
 

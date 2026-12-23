@@ -1,3 +1,4 @@
+using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Seeder.Models;
 
 namespace Test.Monica.JobScheduler.UI.Seeder;
@@ -92,6 +93,8 @@ internal static class SeederUiTestData
                 ? SeederPolicySource.ModuleDefault
                 : SeederPolicySource.SeederOverride,
             Status = status,
+            Activation = status == SeederStatus.Disabled ? ActivationMode.Disabled : ActivationMode.Automatic,
+            IsInitialized = status == SeederStatus.Succeeded,
             Attempts = hasAttempt ? 1 : 0,
             MaxAttempts = 3,
             MaxAttemptsSource = SeederPolicySource.SeederOverride,

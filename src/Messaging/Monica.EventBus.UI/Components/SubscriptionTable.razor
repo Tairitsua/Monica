@@ -46,7 +46,7 @@
                             <td data-label="@L["Registry:ReportedRuntime"]"><div class="subscription-cell">
                                 @if (context.TopicStatus is { } status)
                                 {
-                                    <EventBusStatusBadge Tone="@EventBusPresentation.RuntimeRole(status.State)">@L.GetTopicRuntimeStateText(status.State)</EventBusStatusBadge>
+                                    <EventBusStatusBadge Tone="@SubscriptionViewModel.GetRuntimeStateRole(status.State)">@L.GetTopicRuntimeStateText(status.State)</EventBusStatusBadge>
                                 }
                                 else
                                 {

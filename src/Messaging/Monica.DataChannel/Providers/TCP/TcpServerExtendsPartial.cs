@@ -102,7 +102,7 @@ internal sealed partial class TcpServerExtends
 
     public async ValueTask DisposeAsync()
     {
-        using var source = _source;
+        var source = _source;
         source?.Cancel();
         Server?.Stop();
         try
@@ -113,6 +113,7 @@ internal sealed partial class TcpServerExtends
         {
             // The final accept can register a client even as shutdown begins.
             if (_serverKey is { } key) _runtime.UnregisterServer(key, this);
+            source?.Dispose();
             _source = null;
             _acceptTask = null;
             _serverKey = null;

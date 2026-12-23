@@ -13,9 +13,8 @@ public interface ISeederState
     SeederStateSnapshot GetSnapshot();
 
     /// <summary>
-    /// Reports whether a discovered prerequisite has actually succeeded in this process. Held, disabled, unknown,
-    /// failed, or currently executing seeders return false. Dependent APIs can use this guard to report unavailable
-    /// prerequisites without starting work implicitly.
+    /// Returns true once this seeder has completed successfully in this process, including during or after
+    /// a failed refresh. Unknown types return false. Checking never starts work.
     /// </summary>
-    bool IsSucceeded(Type seederType);
+    bool IsInitialized(Type seederType);
 }

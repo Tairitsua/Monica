@@ -151,7 +151,7 @@ public partial class EventBusWorkbench : IAsyncDisposable
 
     private (long? Count, string Role) NavigationCount(EventBusWorkbenchView view) => view switch
     {
-        EventBusWorkbenchView.Overview when Model is { Attention: > 0 } model => (model.Attention, model.Failed > 0 ? "error" : "warning"),
+        EventBusWorkbenchView.Overview when Model is { Attention: > 0 } model => (model.Attention, model.Failed + model.Blocked > 0 ? "error" : "warning"),
         EventBusWorkbenchView.Subscriptions when State.Snapshot is { } capture => (capture.Subscriptions.Count, "neutral"),
         EventBusWorkbenchView.Changes when State.ObservedChanges.Count > 0 => (State.ObservedChanges.Count, State.DroppedChangeCount > 0 ? "warning" : "neutral"),
         EventBusWorkbenchView.TestTools when ListenerCount > 0 => (ListenerCount, "info"),

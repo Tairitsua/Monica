@@ -33,9 +33,11 @@
       "Stopped": "Stopped",
       "Starting": "Starting",
       "Running": "Initialized",
+      "PartiallyRunning": "Partially running",
       "Stopping": "Stopping",
       "Failed": "Failed"
     },
+    "PartialHelp": "Some channels are running. After fixing the error, call StartSetupAsync in the host to retry only the missing channels.",
     "Modes": {
       "Automatic": "Automatic",
       "Manual": "Manual",
@@ -514,7 +516,7 @@
     "Retained": "{0} exceptions",
     "Inspect": "Inspect",
     "Guide": "Each direction is numbered separately. Select a node or name to inspect it.",
-    "Setups": "Setups running {0} / {1} · {2} held",
+    "Setups": "Setups fully running {0} / {1} · {2} partial · {3} held",
     "LocalReady": "Initialized locally",
     "MissingStep": "This component is not in the snapshot. Select another component from the list."
   },

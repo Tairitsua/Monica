@@ -81,7 +81,7 @@ public sealed class ModuleSeederTests
         seeder.Criticality.Should().Be(SeederCriticality.Optional);
         seeder.FailureBehavior.Should().Be(SeederFailureBehavior.FailFast);
         seeder.Status.Should().Be(SeederStatus.Failed);
-        healthReport.Entries["monica.seeder"].Status.Should().Be(HealthStatus.Unhealthy);
+        healthReport.Entries["monica.seeder"].Status.Should().Be(HealthStatus.Degraded);
     }
 
     [Fact]

@@ -49,6 +49,7 @@ public static class EventBusLocalizationExtensions
         {
             TopicSubscriptionRuntimeState.Subscribing => localizer["Shared:RuntimeStates:Subscribing"].Value,
             TopicSubscriptionRuntimeState.Healthy => localizer["Shared:RuntimeStates:Healthy"].Value,
+            TopicSubscriptionRuntimeState.Blocked => localizer["Shared:RuntimeStates:Blocked"].Value,
             TopicSubscriptionRuntimeState.Recovering => localizer["Shared:RuntimeStates:Recovering"].Value,
             TopicSubscriptionRuntimeState.Failed => localizer["Shared:RuntimeStates:Failed"].Value,
             TopicSubscriptionRuntimeState.Stopped => localizer["Shared:RuntimeStates:Stopped"].Value,

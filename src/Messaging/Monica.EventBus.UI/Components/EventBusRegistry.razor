@@ -35,7 +35,6 @@
             @if (atRisk is not null)
             {
                 <a class="vmark is-link mo-vl-role--error" href="@Workbench.InspectionLink("subId", atRisk.SubscriptionId)">@L["Precision:SubRisk", view.AtRisk]</a>
-                @L["Precision:SubRiskDetail"]
             }
             @if (view.ActiveGaps > 0)
             {

@@ -10,7 +10,7 @@ internal static class EventBusVisuals
 {
     internal static MoVisualRole Role(EventBusCoverage coverage) => coverage switch
     {
-        EventBusCoverage.Failed => MoVisualRole.Error,
+        EventBusCoverage.Failed or EventBusCoverage.Blocked => MoVisualRole.Error,
         EventBusCoverage.Recovering or EventBusCoverage.HealthyErr => MoVisualRole.Warning,
         EventBusCoverage.Healthy => MoVisualRole.Success,
         EventBusCoverage.Subscribing or EventBusCoverage.Local => MoVisualRole.Info,
@@ -38,6 +38,7 @@ internal static class EventBusVisuals
     internal static string CoverageText(this IStringLocalizer<EventBusResource> text, EventBusCoverage coverage) => coverage switch
     {
         EventBusCoverage.Failed => text.GetTopicRuntimeStateText(TopicSubscriptionRuntimeState.Failed),
+        EventBusCoverage.Blocked => text.GetTopicRuntimeStateText(TopicSubscriptionRuntimeState.Blocked),
         EventBusCoverage.Recovering => text.GetTopicRuntimeStateText(TopicSubscriptionRuntimeState.Recovering),
         EventBusCoverage.Subscribing => text.GetTopicRuntimeStateText(TopicSubscriptionRuntimeState.Subscribing),
         EventBusCoverage.HealthyErr => text["Precision:HealthyErr"],

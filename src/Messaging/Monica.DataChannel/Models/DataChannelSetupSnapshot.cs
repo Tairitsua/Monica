@@ -18,7 +18,9 @@ public enum DataChannelSetupState
     /// <summary>Endpoint cleanup is in progress.</summary>
     Stopping,
     /// <summary>The last lifecycle operation failed.</summary>
-    Failed
+    Failed,
+    /// <summary>Some channels initialized. Retry missing channels explicitly with StartSetupAsync.</summary>
+    PartiallyRunning
 }
 
 /// <summary>Detached setup evidence. A running empty setup has no active transport.</summary>

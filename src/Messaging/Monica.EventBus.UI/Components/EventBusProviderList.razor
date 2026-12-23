@@ -24,10 +24,14 @@
         <Reasons>
             <EventBusReason Role="MoVisualRole.Secondary" Count="@distributed">@L.GetProviderModeText(true)</EventBusReason>
             <EventBusReason Role="MoVisualRole.Info" Count="@(providers.Count - distributed)">@L.GetProviderModeText(false)</EventBusReason>
-            <EventBusReason Role="MoVisualRole.Error" Count="@(model.Failed + model.Recovering)">@L["Precision:OvReasonFailed"] / @L["Precision:OvReasonRecovering"]</EventBusReason>
+            <EventBusReason Role="MoVisualRole.Error" Count="@model.Snapshot.Statistics.UnhealthyTopics">@L["ProviderDirectory:ReportedProblems"]</EventBusReason>
         </Reasons>
         <Finding>
-            @if (atRisk is null && keyed == 0)
+            @if (atRisk is null && model.Snapshot.Statistics.UnhealthyTopics > 0)
+            {
+                @L["Precision:PvUnmatchedFaults"]
+            }
+            else if (atRisk is null && keyed == 0)
             {
                 @L["Precision:PvCalm", providers.Count, subscriptions.Count]
             }

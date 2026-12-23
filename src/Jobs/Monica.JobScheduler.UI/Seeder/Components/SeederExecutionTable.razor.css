@@ -155,6 +155,7 @@
 }
 tr[data-status="Failed"] { --seeder-diagnostic-tone: var(--mo-color-error); }
 tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mo-color-warning); }
+tr[data-status="Held"], tr[data-status="Pending"], tr[data-status="Cancelled"] { --seeder-diagnostic-tone: var(--mo-color-text-muted); }
 .seeder-policy-pill.is-override {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 35%, transparent);
     background: color-mix(in srgb, var(--mo-color-accent) 6%, var(--mo-color-surface));

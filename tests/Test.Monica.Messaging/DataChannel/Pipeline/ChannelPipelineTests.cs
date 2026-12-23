@@ -5,9 +5,11 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.DataChannel.Abstractions;
+using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Facades;
 using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Models;
+using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Providers.Default;
 using Monica.DataChannel.Services;
 using Monica.Modules;
@@ -186,6 +188,111 @@ public sealed class ChannelPipelineTests
     }
 
     [Fact]
+    public async Task Reinitialize_WhenRollbackFails_ShouldRetryOnlyTheUnreleasedEndpointBeforeReopening()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var behavior = new LifecycleBehavior();
+        await using var application = await new LifecycleApplicationFactory(behavior).CreateAsync(cancellationToken: token);
+        var channel = application.Services.GetRequiredService<IDataChannelManager>().Fetch("lifecycle")!;
+        var opening = new IOException("Cannot open the receiver.");
+        var closing = new IOException("Cannot release the receiver.");
+        behavior.InitializeOuter = _ =>
+        {
+            behavior.DisposeOuter = _ => throw closing;
+            throw opening;
+        };
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
+        Assert.Contains(opening, failure.Flatten().InnerExceptions);
+        Assert.Contains(closing, failure.Flatten().InnerExceptions);
+        Assert.Contains(closing.Message, channel.Pipe.CaptureInitializationState().Error);
+        Assert.False(channel.Pipe.IsInitialized);
+        behavior.InitializeOuter = _ =>
+        {
+            behavior.Events.Enqueue("opened");
+            return Task.CompletedTask;
+        };
+        behavior.Events.Clear();
+        await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => channel.SendDataFromInnerAsync("held", token));
+        Assert.Equal(["dispose-outer"], behavior.Events);
+
+        behavior.DisposeOuter = _ => Task.CompletedTask;
+        await channel.ReInitialize(token);
+        Assert.Equal(["dispose-outer", "dispose-outer", "opened"], behavior.Events);
+        Assert.True(channel.Pipe.IsInitialized);
+        Assert.Null(channel.Pipe.CaptureInitializationState().Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisposeAsync_WhenTransientCleanupFails_ShouldRetainItsOwnerAndRequireConfirmedRelease(bool scopeFails)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var lifetimes = new List<TransientLifetime>();
+        await using var services = new ServiceCollection().AddScoped(_ =>
+        {
+            var lifetime = new TransientLifetime();
+            lifetimes.Add(lifetime);
+            return lifetime;
+        }).BuildServiceProvider();
+        var proxy = Assert.IsAssignableFrom<ICommunicationEndpoint>(
+            TransientProxy.CreateEndpointProxy(services, typeof(TransientLifecycleEndpoint), ChannelSide.Outer));
+        await proxy.InitAsync(token);
+        var owner = Assert.Single(lifetimes);
+        owner.FailScope = scopeFails;
+        owner.FailEndpoint = !scopeFails;
+
+        if (scopeFails)
+        {
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => proxy.DisposeAsync(token));
+            Assert.Contains("Restart the host", failure.Message);
+            owner.FailScope = false;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => proxy.InitAsync(token));
+            Assert.Equal(1, owner.ScopeReleases);
+            Assert.Single(lifetimes);
+            return;
+        }
+
+        await Assert.ThrowsAsync<IOException>(() => proxy.DisposeAsync(token));
+        await Assert.ThrowsAsync<IOException>(() => proxy.InitAsync(token));
+        Assert.Single(lifetimes);
+        Assert.Equal(0, owner.ScopeReleases);
+        owner.FailEndpoint = false;
+        await proxy.InitAsync(token);
+        Assert.Equal(3, owner.EndpointReleases);
+        Assert.Equal(1, owner.ScopeReleases);
+        Assert.Equal(2, lifetimes.Count);
+        await proxy.DisposeAsync(token);
+        Assert.Equal(1, lifetimes[1].ScopeReleases);
+    }
+
+    private sealed class TransientLifetime : IAsyncDisposable
+    {
+        public bool FailScope { get; set; }
+        public bool FailEndpoint { get; set; }
+        public int ScopeReleases { get; private set; }
+        public int EndpointReleases { get; set; }
+        public ValueTask DisposeAsync()
+        {
+            ScopeReleases++;
+            if (FailScope) throw new IOException("Scope release failed.");
+            return default;
+        }
+    }
+
+    private sealed class TransientLifecycleEndpoint(TransientLifetime lifetime) : DefaultChannelEndpoint, ITransientChannelComponent
+    {
+        public override Task DisposeAsync(CancellationToken cancellationToken = default)
+        {
+            lifetime.EndpointReleases++;
+            if (lifetime.FailEndpoint) throw new IOException("Endpoint release failed.");
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
     public async Task Shutdown_WhenInitializationIsAdmitted_ShouldCancelThenDrainCleanupAndRetireThePipeline()
     {
         var behavior = new LifecycleBehavior();
@@ -204,6 +311,7 @@ public sealed class ChannelPipelineTests
         };
         behavior.DisposeOuter = async _ =>
         {
+            if (!entered.Task.IsCompleted) return;
             cleanupEntered.TrySetResult();
             await releaseCleanup.Task;
         };
@@ -263,7 +371,7 @@ public sealed class ChannelPipelineTests
             var cancelled = () => initialization;
             await cancelled.Should().ThrowAsync<OperationCanceledException>();
 
-            behavior.Events.Should().Equal("dispose-outer", "dispose-inner");
+            behavior.Events.Should().Equal("dispose-outer", "dispose-inner", "dispose-outer", "dispose-inner");
             behavior.CleanupTokens.Should().OnlyContain(token => !token.CanBeCanceled);
             channel.Pipe.IsInitializing.Should().BeFalse();
             channel.Pipe.IsInitialized.Should().BeFalse();

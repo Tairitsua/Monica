@@ -11,6 +11,7 @@
     var subscriptions = model.Snapshot.Subscriptions;
     var providers = model.Snapshot.Providers;
     var failed = model.Topics.FirstOrDefault(topic => topic.Coverage == EventBusCoverage.Failed);
+    var blocked = model.Topics.FirstOrDefault(topic => topic.Coverage == EventBusCoverage.Blocked);
     var recovering = model.Topics.FirstOrDefault(topic => topic.Coverage == EventBusCoverage.Recovering && !topic.IsOrphan);
     var gap = model.Topics.FirstOrDefault(topic => topic.IsActiveGap);
     var orphan = model.Topics.FirstOrDefault(topic => topic.IsOrphan);
@@ -28,9 +29,10 @@
 <section class="eb-sig">
     <EventBusDecision Label="@L["Precision:OvLabel"]" Value="@model.Attention"
                       Population="@L[model.Attention == 0 ? "Precision:OvCalmUnit" : "Precision:OvUnit", model.Topics.Count]"
-                      Role="@(model.Failed > 0 ? "error" : model.Attention > 0 ? "warning" : "success")">
+                      Role="@(model.Failed + model.Blocked > 0 ? "error" : model.Attention > 0 ? "warning" : "success")">
         <Reasons>
             <EventBusReason Role="MoVisualRole.Error" Count="@model.Failed">@L["Precision:OvReasonFailed"]</EventBusReason>
+            <EventBusReason Role="MoVisualRole.Error" Count="@model.Blocked">@L.CoverageText(EventBusCoverage.Blocked)</EventBusReason>
             <EventBusReason Role="MoVisualRole.Warning" Count="@model.Topics.Count(topic => topic.Coverage == EventBusCoverage.Recovering && !topic.IsOrphan)">@L["Precision:OvReasonRecovering"]</EventBusReason>
             <EventBusReason Hatched="true" Count="@model.ActiveGaps">@L["Precision:OvReasonUnreported"]</EventBusReason>
             <EventBusReason Role="MoVisualRole.Warning" Diamond="true" Count="@model.Orphans">@L["Precision:OvReasonOrphan"]</EventBusReason>
@@ -45,6 +47,11 @@
                 <span class="vmark mo-vl-role--error">@L[model.Failed == 1 ? "Precision:OvFailedOne" : "Precision:OvFailedFinding", model.Failed]</span>@(" ")
                 <a href="@Workbench.InspectionLink("topicKey", failed.Id)" class="vmark is-link mo-vl-role--error">@failed.Topic</a>@(" ")
                 <span>@L["Precision:OvFailedDetail", failed.Active, failed.Status?.ConsecutiveFailures ?? 0]</span>@(" ")
+            }
+            @if (blocked is not null)
+            {
+                <a href="@Workbench.InspectionLink("topicKey", blocked.Id)" class="vmark is-link mo-vl-role--error">@blocked.Topic</a>@(" ")
+                <span>@L["Precision:OvBlockedDetail"]</span>@(" ")
             }
             @if (recovering is not null)
             {
@@ -82,7 +89,7 @@
 </section>
 
 <section class="surface eb-topic-surface">
-    <EventBusSurfaceHeading Icon="@MoIcons.Radio" Role="@(failed is not null ? "error" : recovering is not null ? "warning" : "third")"
+    <EventBusSurfaceHeading Icon="@MoIcons.Radio" Role="@(failed is not null || blocked is not null ? "error" : recovering is not null ? "warning" : "third")"
                             Title="@L["Precision:TopicLedgerTitle"]" Description="@L["Precision:TopicLedgerSub"]" Count="@($"{rows.Length} / {model.Topics.Count}")" />
     <div class="eb-toolbar">
         <div class="fchips" role="group" aria-label="@L["Precision:TopicLedgerTitle"]">
@@ -120,7 +127,7 @@
             var inspectLabel = L["Registry:Inspect", row.Topic];
             var rowTone = row.Coverage switch
             {
-                EventBusCoverage.Failed => "is-fault",
+                EventBusCoverage.Failed or EventBusCoverage.Blocked => "is-fault",
                 EventBusCoverage.Recovering => "is-warn",
                 _ => ""
             };
@@ -157,9 +164,13 @@
                         <a class="icon-btn" href="@href" aria-label="@inspectLabel" title="@inspectLabel"><MoIcon Icon="@MoIcons.ChevronRight" Size="16px" /></a>
                     </div>
                 </div>
-                @if (status?.LastErrorMessage is { Length: > 0 } error)
+                @if ((row.CurrentIssue ?? status?.LastErrorMessage) is { Length: > 0 } message)
                 {
-                    <div class="eb-tl-diag mo-vl-role--@(row.Coverage == EventBusCoverage.Failed ? "error" : "warning")" role="cell" aria-colspan="7"><MoIcon Class="i" Icon="@(row.Coverage == EventBusCoverage.Failed ? MoIcons.Error : MoIcons.Warning)" Size="14px" /><span>@error</span></div>
+                    var fault = row.CurrentIssue is not null && row.Coverage is EventBusCoverage.Failed or EventBusCoverage.Blocked;
+                    <div class="eb-tl-diag mo-vl-role--@(fault ? "error" : "warning")" role="cell" aria-colspan="7">
+                        <MoIcon Class="i" Icon="@(fault ? MoIcons.Error : MoIcons.Warning)" Size="14px" />
+                        <span><b>@L[row.CurrentIssue is null ? "SubscriptionDetail:Runtime:LastError" : "Inspector:CurrentIssue"]</b> · @message</span>
+                    </div>
                 }
                 else if (status is null)
                 {
@@ -220,7 +231,7 @@
 
     private static bool MatchesCoverage(EventBusTopicRow row, string category) => category switch
     {
-        "problems" => row.Coverage is EventBusCoverage.Failed or EventBusCoverage.Recovering,
+        "problems" => row.HasDeliveryProblem,
         "errors" => row.Status is { MessageErrorCount: > 0 } or { RecentErrors.Count: > 0 },
         "unreported" => row.Status is null,
         "orphans" => row.IsOrphan,
@@ -230,7 +241,7 @@
     private static bool MatchesSearch(EventBusTopicRow row, string input)
     {
         var search = input.Trim();
-        return search.Length == 0 || new[] { row.Topic, row.ServiceKey, row.Status?.LastErrorMessage,
+        return search.Length == 0 || new[] { row.Topic, row.ServiceKey, row.CurrentIssue, row.Status?.LastErrorMessage,
             (row.Status?.Provider ?? row.Provider?.ProviderType)?.ToString() }.Any(value => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
     }
 

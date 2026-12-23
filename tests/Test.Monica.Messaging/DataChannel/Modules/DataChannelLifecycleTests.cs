@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
 using Monica.Core.Modularity;
+using Monica.Core.Results;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
@@ -17,6 +18,8 @@ using Monica.DataChannel.Models;
 using Monica.DataChannel.Providers.Default;
 using Monica.DataChannel.Providers.TCP;
 using Monica.DataChannel.Providers.TCP.Utils;
+using Monica.DataChannel.Services;
+using Monica.Core.HostedService.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -61,21 +64,93 @@ public sealed class DataChannelLifecycleTests
     }
 
     [Fact]
-    public async Task StartSetup_WhenOneChannelFails_ShouldRollBackTheWholeSetupAndAllowRetry()
+    public async Task StartSetup_WhenOneChannelFails_KeepsPeersAndRetriesOnlyMissingChannels()
     {
-        var probe = new Probe { AddFailingChannel = true, Fail = true };
-        await using var app = await new Factory(probe).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var probe = new Probe { AddFailingChannel = true, Fail = true, AddTail = true };
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new Factory(probe).CreateAsync(cancellationToken: token);
         var lifecycle = app.Services.GetRequiredService<IDataChannelLifecycle>();
+        var manager = app.Services.GetRequiredService<IDataChannelManager>();
         var setup = Setup<FirstSetup>(lifecycle);
-        await Assert.ThrowsAsync<IOException>(() => lifecycle.StartSetupAsync(setup.Id, TestContext.Current.CancellationToken));
-        Assert.Empty(probe.Open);
-        Assert.Equal(DataChannelSetupState.Failed, Setup<FirstSetup>(lifecycle).State);
-        Assert.Contains("test initialization failed", Setup<FirstSetup>(lifecycle).Error);
+        using var scope = app.Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<DataChannelFacade>().StartSetupAsync(setup.Id, token);
+        Assert.False(result.IsSuccess());
+        Assert.Contains("2 of 3", result.Message);
+        Assert.Equal(["first", "tail"], probe.Open.Keys.Order());
+        Assert.Equal(DataChannelSetupState.PartiallyRunning, Setup<FirstSetup>(lifecycle).State);
+        Assert.Contains("failure", Setup<FirstSetup>(lifecycle).Error);
+        Assert.Contains("test initialization failed", manager.Fetch("failure")!.Pipe.CaptureInitializationState().Error);
+        manager.Fetch("first")!.Pipe.IsNotAvailable = true;
         probe.Fail = false;
-        await lifecycle.StartSetupAsync(setup.Id, TestContext.Current.CancellationToken);
-        Assert.Equal(2, probe.Open.Count);
+        await lifecycle.StartSetupAsync(setup.Id, token);
+        Assert.Equal(3, probe.Open.Count);
         Assert.Equal(1, probe.SetupCalls);
+        Assert.Equal(1, probe.Starts["first"]);
+        Assert.Equal(1, probe.Starts["tail"]);
+        Assert.Equal(2, probe.Starts["failure"]);
+        Assert.True(manager.Fetch("first")!.Pipe.IsNotAvailable);
         Assert.Null(Setup<FirstSetup>(lifecycle).Error);
+        Assert.Equal(DataChannelSetupState.Running, Setup<FirstSetup>(lifecycle).State);
+    }
+
+    [Fact]
+    public async Task AutomaticStartup_WhenAllFail_ReportsDegradationUntilLastChannelRecovers()
+    {
+        var probe = new Probe { AddFailingChannel = true, Fail = true, FailFirst = true };
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new Factory(probe, automatic: true).CreateAsync(cancellationToken: token);
+        var lifecycle = app.Services.GetRequiredService<IDataChannelLifecycle>();
+        var manager = app.Services.GetRequiredService<IDataChannelManager>();
+        var service = app.Services.GetServices<IHostedService>().OfType<DataChannelInitializerService>().Single();
+        Assert.Equal(DataChannelSetupState.Failed, Setup<FirstSetup>(lifecycle).State);
+        Assert.Equal(DataChannelSetupState.Running, Setup<SecondSetup>(lifecycle).State);
+        Assert.Equal(HostedServiceState.Degraded, service.RuntimeInfo.CurrentState);
+        probe.FailFirst = false;
+        await manager.Fetch("first")!.ReInitialize(token);
+        Assert.Equal(DataChannelSetupState.PartiallyRunning, Setup<FirstSetup>(lifecycle).State);
+        Assert.Contains("failure", Setup<FirstSetup>(lifecycle).Error);
+        Assert.Equal(HostedServiceState.Degraded, service.RuntimeInfo.CurrentState);
+        probe.Fail = false;
+        await manager.Fetch("failure")!.ReInitialize(token);
+        Assert.Equal(DataChannelSetupState.Running, Setup<FirstSetup>(lifecycle).State);
+        Assert.Equal(HostedServiceState.Running, service.RuntimeInfo.CurrentState);
+        Assert.Null(Setup<FirstSetup>(lifecycle).Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelledRetry_LeavesPreviouslyInitializedPeersRunning(bool singleChannel)
+    {
+        var probe = new Probe { AddFailingChannel = true, Fail = true, AddTail = true, FailTail = true };
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new Factory(probe).CreateAsync(cancellationToken: token);
+        var lifecycle = app.Services.GetRequiredService<IDataChannelLifecycle>();
+        var manager = app.Services.GetRequiredService<IDataChannelManager>();
+        var setup = Setup<FirstSetup>(lifecycle);
+        var error = await Assert.ThrowsAnyAsync<AggregateException>(() => lifecycle.StartSetupAsync(setup.Id, token));
+        Assert.Equal(2, error.InnerExceptions.Count);
+        probe.Fail = false;
+        probe.BlockTail = true;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var start = singleChannel ? manager.Fetch("tail")!.ReInitialize(cancellation.Token)
+            : lifecycle.StartSetupAsync(setup.Id, cancellation.Token);
+        try
+        {
+            await probe.TailBlocked.Task.WaitAsync(token);
+            Assert.True(manager.Fetch("tail")!.Pipe.IsInitializing);
+            Assert.Equal(DataChannelSetupState.PartiallyRunning, Setup<FirstSetup>(lifecycle).State);
+            Assert.Equal(!singleChannel, manager.Fetch("failure")!.Pipe.IsInitialized);
+        }
+        finally { await cancellation.CancelAsync(); }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+        Assert.Equal(["first"], probe.Open.Keys);
+        Assert.Equal(DataChannelSetupState.PartiallyRunning, Setup<FirstSetup>(lifecycle).State);
+        await lifecycle.StopSetupAsync(setup.Id, token);
+        Assert.Empty(probe.Open);
+        probe.BlockTail = probe.FailTail = false;
+        await lifecycle.RestartSetupAsync(setup.Id, token);
+        Assert.Equal(3, probe.Open.Count);
     }
 
     [Fact]
@@ -188,6 +263,12 @@ public sealed class DataChannelLifecycleTests
         public ConcurrentDictionary<string, bool> Open { get; } = new();
         public ConcurrentQueue<CancellationToken> CleanupTokens { get; } = new();
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ConcurrentDictionary<string, int> Starts { get; } = new();
+        public TaskCompletionSource TailBlocked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool AddTail;
+        public bool FailFirst;
+        public bool FailTail;
+        public bool BlockTail;
         public int SetupCalls;
         public bool AddFailingChannel;
         public bool Fail;
@@ -215,6 +296,7 @@ public sealed class DataChannelLifecycleTests
                 else pipeline.SetOuterEndpoint<ProbeEndpoint>();
             });
             if (_probe.AddFailingChannel) channels.Add("failure", pipeline => pipeline.SetOuterEndpoint<ProbeEndpoint>());
+            if (_probe.AddTail) channels.Add("tail", pipeline => pipeline.SetOuterEndpoint<ProbeEndpoint>());
         }
     }
 
@@ -230,7 +312,15 @@ public sealed class DataChannelLifecycleTests
     {
         public override async Task InitAsync(CancellationToken cancellationToken = default)
         {
+            probe.Starts.AddOrUpdate(Pipe.Id, 1, (_, count) => count + 1);
             probe.Open[Pipe.Id] = true;
+            if (Pipe.Id == "tail" && probe.BlockTail)
+            {
+                probe.TailBlocked.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            if (Pipe.Id == "first" && probe.FailFirst || Pipe.Id == "tail" && probe.FailTail)
+                throw new IOException("peer failed");
             probe.Entered.TrySetResult();
             if (probe.BlockInitialization) await Task.Delay(Timeout.Infinite, cancellationToken);
             if (Pipe.Id == "failure" && probe.Fail) throw new IOException("test initialization failed");
@@ -256,7 +346,7 @@ public sealed class DataChannelLifecycleTests
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class Factory(Probe probe, bool disabled = false) : MonicaTestApplicationFactory<DataChannelLifecycleTests>
+    private sealed class Factory(Probe probe, bool disabled = false, bool automatic = false) : MonicaTestApplicationFactory<DataChannelLifecycleTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");
@@ -264,8 +354,8 @@ public sealed class DataChannelLifecycleTests
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
             base.ConfigureHost(builder);
-            builder.Configuration["Application:AutonomousWork"] = "false";
-            builder.Services.AddHostedService<ForbiddenWorker>();
+            builder.Configuration["Application:AutonomousWork"] = automatic.ToString();
+            if (!automatic) builder.Services.AddHostedService<ForbiddenWorker>();
         }
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {

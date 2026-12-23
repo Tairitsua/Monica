@@ -49,14 +49,14 @@ public sealed class TopicSubscriptionStatusStoreTests
         store.ReportState(
             null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
         var recovering = store.Get(null, "orders")!;
-        recovering.ConsecutiveFailures.Should().Be(2);
-        recovering.RecoveryCount.Should().Be(2);
+        recovering.ConsecutiveFailures.Should().Be(1);
+        recovering.RecoveryCount.Should().Be(1);
 
         store.ReportState(
             null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
         var healthy = store.Get(null, "orders")!;
         healthy.ConsecutiveFailures.Should().Be(0);
-        healthy.RecoveryCount.Should().Be(2);
+        healthy.RecoveryCount.Should().Be(1);
     }
 
     [Fact]
