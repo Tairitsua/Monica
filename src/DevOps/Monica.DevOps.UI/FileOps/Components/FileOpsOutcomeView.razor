@@ -27,6 +27,6 @@
         FileOpsOperationKind.CreateDirectory => "Outcome:Created",
         FileOpsOperationKind.DeleteEntry or FileOpsOperationKind.DeleteSelection => "Outcome:Deleted",
         FileOpsOperationKind.Upload => "Outcome:Uploaded",
-        FileOpsOperationKind.Download or FileOpsOperationKind.DownloadSelection => "Outcome:DownloadStarted",
+        FileOpsOperationKind.Download => "Outcome:DownloadStarted",
         _ => "Outcome:Updated" }];
 }

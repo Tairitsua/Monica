@@ -8,7 +8,9 @@ public class FileOpsRuntimeConfig
 
     public string StartupPath { get; set; } = string.Empty;
 
-    public bool AllowWriteOperations { get; set; } = true;
+    /// <summary>Enables text saves, uploads and folder creation. Disabled by default.</summary>
+    /// <remarks>Deletion has a separate switch. Saves overwrite files in place without a version check or rollback.</remarks>
+    public bool AllowWriteOperations { get; set; }
 
     public bool AllowDeleteOperations { get; set; }
 

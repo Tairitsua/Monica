@@ -12,7 +12,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
     [Fact]
     public async Task SaveTextFileAsync_WhenClearingText_ShouldRequireAnExplicitEmptyString()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var path = Path.Combine(fixture.Root, "notes.txt");
         var token = TestContext.Current.CancellationToken;
         await File.WriteAllTextAsync(path, "keep", token);
@@ -36,7 +36,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
     [InlineData("unknown-fileops-test-encoding")]
     public async Task SaveTextFileAsync_WhenUtf8OrFallbackEncodingIsRequested_ShouldPersistRealTextAndReadFreshMetadata(string encodingName)
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var path = Path.Combine(fixture.Root, "rescue.txt");
         await File.WriteAllTextAsync(path, "Initial harmless text", new UTF8Encoding(false), TestContext.Current.CancellationToken);
         const string CONTENT = "First line\nHarmless 中文 text\n";
@@ -65,7 +65,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
     [Fact]
     public async Task ReadAndSaveTextFileAsync_WhenTextExceedsConfiguredLimit_ShouldFailWithoutReplacingExistingText()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         fixture.Configure(config => config.MaxTextFileSizeBytes = 4096);
         var large = Path.Combine(fixture.Root, "large.txt");
         var retained = Path.Combine(fixture.Root, "retained.txt");
@@ -90,7 +90,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
     [Fact]
     public async Task ReadTextFileAsync_WhenExtensionIsUnsupportedButBytesAreText_ShouldPreviewWhileSaveRemainsForbidden()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var path = Path.Combine(fixture.Root, "preview-only.bin");
         await File.WriteAllTextAsync(path, "Harmless plain text", new UTF8Encoding(false), TestContext.Current.CancellationToken);
 
@@ -112,7 +112,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
     [Fact]
     public async Task UploadAsync_WhenCopyFailsAfterWritingPrefix_ShouldReturnFailureAndLeaveActualTruncatedPartialOutput()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var path = Path.Combine(fixture.Root, "partial.txt");
         await File.WriteAllTextAsync(path, "Original content which is replaced by a partial write", TestContext.Current.CancellationToken);
         await using var input = new FailingUploadInput();

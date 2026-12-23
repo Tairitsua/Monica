@@ -124,9 +124,43 @@ public sealed class FileOpsWorkspaceServiceTests
     }
 
     [Fact]
-    public async Task BrowseAsync_WhenPreviewCapabilitiesDiffer_ShouldReportBoundedEvidence()
+    public async Task DefaultPolicy_WhenCallerHasWritePermission_ShouldAllowInspectionButRejectMutations()
     {
         using var fixture = new FileOpsFilesystemFixture();
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(fixture.Root, "notes.txt");
+        await File.WriteAllTextAsync(path, "original", token);
+
+        var browse = await fixture.Workspace.BrowseAsync(fixture.Root, token);
+        Assert.False(browse.CanCreateDirectory);
+        Assert.False(browse.CanUpload);
+        Assert.False(Assert.Single(browse.Entries).CanEditText);
+        var text = await fixture.Workspace.ReadTextFileAsync(path, token);
+        Assert.False(text.CanSave);
+        Assert.Equal("original", text.Content);
+        Assert.True(text.CanDownload);
+
+        var save = await fixture.Facade.SaveTextFileAsync(new() { Path = path, Content = "replacement" }, token);
+        Assert.Equal(ResultStatus.BadRequest, save.Status);
+        Assert.Equal("original", await File.ReadAllTextAsync(path, token));
+
+        var create = await Assert.ThrowsAsync<FileOpsOperationException>(() => fixture.Workspace.CreateDirectoryAsync(
+            new() { ParentPath = fixture.Root, DirectoryName = "new" }, token));
+        Assert.Equal(FileOpsMessageCode.WriteOperationsDisabled, create.MessageCode);
+        Assert.False(Directory.Exists(Path.Combine(fixture.Root, "new")));
+
+        await using var data = new MemoryStream("replacement"u8.ToArray());
+        var upload = await Assert.ThrowsAsync<FileOpsOperationException>(() => fixture.Transfer.SaveUploadAsync(
+            fixture.Root, "notes.txt", data.Length, data, overwrite: true, token));
+        Assert.Equal(FileOpsMessageCode.WriteOperationsDisabled, upload.MessageCode);
+        Assert.Equal(0, data.Position);
+        Assert.Equal("original", await File.ReadAllTextAsync(path, token));
+    }
+
+    [Fact]
+    public async Task BrowseAsync_WhenPreviewCapabilitiesDiffer_ShouldReportBoundedEvidence()
+    {
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var token = TestContext.Current.CancellationToken;
         var binary = Path.Combine(fixture.Root, "binary.json");
         var oversized = Path.Combine(fixture.Root, "oversized.json");

@@ -23,7 +23,6 @@
     "BatchDeleteFailed": "Failed to delete selected entries: {0}",
     "UploadFailed": "Failed to upload files into \"{0}\": {1}",
     "DownloadFailed": "Failed to download file \"{0}\": {1}",
-    "ArchiveDownloadFailed": "Failed to download selected entries: {0}",
     "ObserveFileFailed": "Could not observe file \"{0}\": {1}"
   },
   "GeneratedMessages": {

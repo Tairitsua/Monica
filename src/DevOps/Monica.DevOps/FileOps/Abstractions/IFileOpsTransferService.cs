@@ -14,13 +14,7 @@ public interface IFileOpsTransferService
     Task<FileOpsEntrySummary> SaveUploadAsync(string directoryPath, string fileName, long contentLength,
         Stream content, bool overwrite, CancellationToken cancellationToken = default);
 
-    /// <summary>Opens a downloadable file stream whose disposal belongs to the caller.</summary>
+    /// <summary>Opens one file under the current path and size limits. The caller owns the stream.</summary>
     /// <remarks>Metadata is a snapshot; the file can change after opening.</remarks>
     Task<FileOpsDownloadDescriptor> OpenDownloadAsync(string path, CancellationToken cancellationToken = default);
-
-    /// <summary>Creates a ZIP of the selected visible descendants and returns a caller-owned temporary stream.</summary>
-    /// <remarks>Policy limits each file, not total archive size or recursive entry count. Disposing the successful
-    /// stream removes its temporary archive; failed construction attempts clean up its temporary file.</remarks>
-    Task<FileOpsDownloadDescriptor> OpenArchiveDownloadAsync(FileOpsArchiveDownloadRequest request,
-        CancellationToken cancellationToken = default);
 }

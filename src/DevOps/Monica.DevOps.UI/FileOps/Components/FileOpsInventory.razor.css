@@ -162,15 +162,16 @@
     .fo-page .fo-table, .fo-page .fo-table tbody, .fo-page .fo-table tr, .fo-page .fo-table td { display: block; width: 100%; }
     .fo-page .fo-table tr {
         display: grid;
-        grid-template-columns: 32px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 4px 10px;
         padding: 12px 16px;
         border-bottom: 1px solid var(--mo-color-divider);
     }
+    .fo-page .fo-table tbody tr:has(.fo-col-check) { grid-template-columns: 32px minmax(0, 1fr); }
     .fo-page .fo-table tbody tr:last-child { border-bottom: 0; }
     .fo-page .fo-table td { padding: 0 !important; border: 0; width: auto; text-align: left !important; }
     .fo-page .fo-table td.fo-col-check { grid-row: 1 / span 3; align-self: start; padding-top: 3px !important; }
-    .fo-page .fo-table td.fo-col-name { grid-column: 2; }
-    .fo-page .fo-table td.fo-col-act { grid-column: 2; padding-top: 6px !important; }
+    .fo-page .fo-table td:not(.fo-col-check) { grid-column: -2; }
+    .fo-page .fo-table td.fo-col-act { padding-top: 6px !important; }
     .fo-page .fo-row-acts { justify-content: flex-start; }
 }
