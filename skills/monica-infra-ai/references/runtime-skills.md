@@ -14,6 +14,7 @@ builder.AddMonica(monica =>
 ```
 
 - **Discovery scope:** keep type discovery restricted to assemblies intended for agent exposure. Class skills stay inactive if their `IsEnabled` is false or any `RequiredModules` are absent, but every discovered class skill is still constructed. A constructor must therefore not require services that only its `RequiredModules` register; tools resolve them from the injected `IServiceProvider` when they run.
+- Ripgrep searches, listings and the built-in subprocess runner accept up to 4 MiB of decoded UTF-16 text per output stream before paging. Overflow fails the operation and requests process-tree termination. Narrow the directory or pattern. Never assume a failed script had no side effects.
 - **File skills & script execution:** `AddFileSkills(path)` scans up to two levels deep for `SKILL.md` and allows instruction/resource inspection without running scripts. Use `AddFileSkillsWithSubprocessRunner(path)` **only for trusted roots** where local subprocess execution is explicitly authorized.
 - **Read-only file access:** requires explicit `AddReadOnlyFileAccessRoot(name, path)` entries (duplicate names fail configuration).
 
