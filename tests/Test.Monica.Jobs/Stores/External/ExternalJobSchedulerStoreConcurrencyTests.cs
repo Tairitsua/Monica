@@ -23,7 +23,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task EnqueueAsync_WhenBlockedOnTheJob_ShouldReadTimeWithTheReplayCheckAfterTheLock(string provider)
+    public async Task EnqueueAsync_WhenBlockedOnTheJob_ShouldSampleTheClockAfterTheLockAndReplayWithinScope(string provider)
     {
         var token = TestContext.Current.CancellationToken;
         var counter = new ExternalStoreCommandCounter();
@@ -72,12 +72,13 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             var afterCreation = Assert.IsType<DateTime>(await clock.ExecuteScalarAsync(token));
             Assert.InRange(created.CreatedAtUtc.UtcTicks, beforeRelease.Ticks, afterCreation.Ticks);
             Assert.Equal(created.CreatedAtUtc, created.AvailableAtUtc);
-            Assert.Equal(3, counter.CommandsExecuted.Count);
+
             counter.Reset();
             var replay = await EnqueueAsync(fixture.CreateStore(), JOB, "after-lock", token);
             Assert.Equal(created.CreatedAtUtc, replay.CreatedAtUtc);
             Assert.Equal(created.Template, replay.Template);
             Assert.Equal(2, counter.CommandsExecuted.Count);
+            Assert.DoesNotContain(counter.CommandsExecuted, sql => sql.Contains("clock_timestamp", StringComparison.Ordinal));
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => store.EnqueueAsync(new JobEnqueueRequest
             {

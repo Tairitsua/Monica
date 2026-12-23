@@ -115,7 +115,7 @@ public sealed partial class EfCoreJobSchedulerStore
             }
 
             var admission = JobExecutionAdmission.Scheduled(materialization, template);
-            var state = await ReadAdmissionAsync(dbContext, admission.Request, token, cursor.MaxConcurrency);
+            var state = await ReadScheduleAdmissionAsync(dbContext, admission.Request, cursor.MaxConcurrency, token);
             var now = state.Now;
             if (expectedOccurrenceTicks > ToTicks(now))
             {
@@ -129,7 +129,7 @@ public sealed partial class EfCoreJobSchedulerStore
             // Advance from the store clock to coalesce missed occurrences.
             var nextOccurrence = cursorSchedule.GetNextOccurrence(now);
             var execution = state.Outstanding < cursor.MaxConcurrency
-                ? Enqueue(dbContext, admission, cursor, state)
+                ? await EnqueueAsync(dbContext, admission, cursor, token, state)
                 : null;
             if (execution is null)
             {
@@ -148,6 +148,29 @@ public sealed partial class EfCoreJobSchedulerStore
                 Cursor = ToCursor(cursor, template, cursorSchedule)
             };
         }, cancellationToken, skipLocked: true);
+    }
+
+    private readonly record struct ScheduleAdmission(DateTimeOffset Now, JobExecutionEntity? Existing, int Outstanding);
+
+    private async Task<ScheduleAdmission> ReadScheduleAdmissionAsync(
+        JobSchedulerDbContext db, JobEnqueueRequest request, int capacity, CancellationToken token)
+    {
+        var executions = db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey);
+        var active = executions.Where(row => row.OwnerKey == request.OwnerKey && row.JobKey == request.JobKey
+                && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+            .Select(row => row.InstanceId).Take(capacity);
+        if (UsesNativeRowLocks(db))
+        {
+            // Use one fresh statement after locking the job. The clock supplies a row even for a new ID.
+            return await DatabaseClockTicks(db)
+                .LeftJoin(executions, _ => request.InstanceId, row => row.InstanceId,
+                    (ticks, row) => new ScheduleAdmission(FromTicks(ticks), row, active.Count()))
+                .SingleAsync(token);
+        }
+
+        return new ScheduleAdmission(await GetUtcNowAsync(db, token),
+            await executions.SingleOrDefaultAsync(row => row.InstanceId == request.InstanceId, token),
+            await active.CountAsync(token));
     }
 
     private static void ClearCursor(JobDefinitionEntity entity)
