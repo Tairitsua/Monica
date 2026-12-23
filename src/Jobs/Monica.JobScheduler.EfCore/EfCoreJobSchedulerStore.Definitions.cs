@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Exceptions;
@@ -147,16 +148,10 @@ public sealed partial class EfCoreJobSchedulerStore
         JobSchedulerIdentity.ValidateJobKey(jobKey, nameof(jobKey));
         return ReadAsync(async (dbContext, token) =>
         {
-            var entity = await dbContext.Definitions.AsNoTracking().SingleOrDefaultAsync(
-                item => item.SchedulerScopeKey == schedulerScopeKey
-                        && item.OwnerKey == ownerKey
-                        && item.JobKey == jobKey,
-                token);
-            if (entity is null) return null;
-            var observed = await dbContext.SchedulerOwners.AsNoTracking()
-                .Where(row => row.SchedulerScopeKey == schedulerScopeKey && row.OwnerKey == ownerKey)
-                .Select(row => (long?)row.LastObservedAtUtcTicks).SingleOrDefaultAsync(token);
-            return ToDefinition(entity) with { LastObservedAtUtc = FromTicks(observed ?? entity.LastObservedAtUtcTicks) };
+            var match = dbContext.Definitions.AsNoTracking().Where(item => item.SchedulerScopeKey == schedulerScopeKey
+                && item.OwnerKey == ownerKey && item.JobKey == jobKey);
+            var row = await ObserveDefinitions(dbContext, match).SingleOrDefaultAsync(token);
+            return row?.ToModel();
         }, cancellationToken);
     }
 
@@ -166,30 +161,41 @@ public sealed partial class EfCoreJobSchedulerStore
         JobDefinitionQuery query,
         CancellationToken cancellationToken = default)
     {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
+        return ReadAsync(async (db, token) =>
+        {
+            var rows = OrderedDefinitions(db, schedulerScopeKey, query);
+            var page = await ReadPageAsync(rows, query.PageNumber, query.PageSize, token);
+            return new QueryResult<JobDefinition>(page.Items.ConvertAll(row => row.ToModel()), page.TotalCount);
+        }, cancellationToken);
+    }
+
+    private static IQueryable<ObservedDefinition> OrderedDefinitions(JobSchedulerDbContext db, string scope,
+        JobDefinitionQuery query)
+    {
+        ValidateIdentity(scope, nameof(scope));
         ArgumentNullException.ThrowIfNull(query);
         if (query.PageNumber < 1 || query.PageSize < 1)
-        {
             throw new ArgumentOutOfRangeException(nameof(query), "Page number and size must be positive.");
-        }
-        return ReadAsync(async (dbContext, token) =>
+
+        var filtered = FilterDefinitions(db, scope, query);
+        return ObserveDefinitions(db, OrderDefinitions(filtered, query));
+    }
+
+    private static IQueryable<ObservedDefinition> ObserveDefinitions(JobSchedulerDbContext db,
+        IQueryable<JobDefinitionEntity> definitions) =>
+        definitions.Select(job => new ObservedDefinition
         {
-            var filtered = FilterDefinitions(dbContext, schedulerScopeKey, query);
-            var totalCount = await filtered.CountAsync(token);
-            var ordered = OrderDefinitions(filtered, query);
-            var entities = await ordered
-                .Skip((query.PageNumber - 1) * query.PageSize)
-                .Take(query.PageSize)
-                .ToListAsync(token);
-            var owners = entities.Select(row => row.OwnerKey).Distinct().ToArray();
-            var observed = await dbContext.SchedulerOwners.AsNoTracking()
-                .Where(row => row.SchedulerScopeKey == schedulerScopeKey && owners.Contains(row.OwnerKey))
-                .ToDictionaryAsync(row => row.OwnerKey, row => row.LastObservedAtUtcTicks, token);
-            return new QueryResult<JobDefinition>(entities.Select(row => ToDefinition(row) with
-            {
-                LastObservedAtUtc = FromTicks(observed.GetValueOrDefault(row.OwnerKey, row.LastObservedAtUtcTicks))
-            }).ToList(), totalCount);
-        }, cancellationToken);
+            Job = job,
+            ObservedTicks = db.SchedulerOwners
+                .Where(owner => owner.SchedulerScopeKey == job.SchedulerScopeKey && owner.OwnerKey == job.OwnerKey)
+                .Select(owner => (long?)owner.LastObservedAtUtcTicks).FirstOrDefault() ?? job.LastObservedAtUtcTicks
+        });
+
+    private sealed class ObservedDefinition
+    {
+        public required JobDefinitionEntity Job { get; init; }
+        public long ObservedTicks { get; init; }
+        public JobDefinition ToModel() => ToDefinition(Job) with { LastObservedAtUtc = FromTicks(ObservedTicks) };
     }
 
     /// <inheritdoc />
@@ -298,7 +304,7 @@ public sealed partial class EfCoreJobSchedulerStore
     private static IOrderedQueryable<JobDefinitionEntity> Order<TKey>(
         IQueryable<JobDefinitionEntity> filtered,
         JobDefinitionQuery query,
-        System.Linq.Expressions.Expression<Func<JobDefinitionEntity, TKey>> selector) =>
+        Expression<Func<JobDefinitionEntity, TKey>> selector) =>
         query.SortDescending
             ? filtered.OrderByDescending(selector)
             : filtered.OrderBy(selector);

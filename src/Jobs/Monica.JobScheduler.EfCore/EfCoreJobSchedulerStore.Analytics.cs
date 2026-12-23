@@ -91,18 +91,9 @@ public sealed partial class EfCoreJobSchedulerStore
         var succeededCount = outcomes.GetValueOrDefault(JobExecutionState.Succeeded);
         var failedCount = outcomes.GetValueOrDefault(JobExecutionState.Failed);
         var completedTerminalCount = outcomeRows.Sum(static item => item.Count);
-        var recurringScheduleDispositionCount = outcomeRows
-            .Where(static item =>
-                item.Origin == JobExecutionOrigin.RecurringSchedule
-                && item.State is (JobExecutionState.Succeeded
-                    or JobExecutionState.Failed
-                    or JobExecutionState.Skipped))
-            .Sum(static item => item.Count);
-        var fulfilledRecurringScheduleCount = outcomeRows
-            .Where(static item =>
-                item.Origin == JobExecutionOrigin.RecurringSchedule
-                && item.State is (JobExecutionState.Succeeded or JobExecutionState.Failed))
-            .Sum(static item => item.Count);
+        var scheduledExecutionCount = outcomeRows
+            .Where(static item => item.Origin == JobExecutionOrigin.RecurringSchedule)
+            .Sum(static item => item.ExecutedCount);
         var executedTerminalCount = outcomeRows.Sum(static item => item.ExecutedCount);
         var duration = await GetDurationStatisticsAsync(dbContext, schedulerScopeKey, query, startTicks, endTicks, cancellationToken);
         var trend = await GetTrendAsync(
@@ -171,10 +162,7 @@ public sealed partial class EfCoreJobSchedulerStore
             ExecutedTerminalCount = executedTerminalCount,
             ExecutedThroughputPerHour = executedTerminalCount / (range.EndTimeUtc - range.StartTimeUtc).TotalHours,
             Reliability = JobExecutionAnalyticsMath.Ratio(succeededCount, succeededCount + failedCount),
-            RecurringScheduleDispositionCount = recurringScheduleDispositionCount,
-            RecurringScheduleFulfillment = JobExecutionAnalyticsMath.Ratio(
-                fulfilledRecurringScheduleCount,
-                recurringScheduleDispositionCount),
+            ScheduledExecutionCount = scheduledExecutionCount,
             Duration = duration,
             Trend = trend,
             TopJobsByVolume = topByVolume,

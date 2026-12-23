@@ -1048,6 +1048,11 @@ public sealed class JobSchedulerStoreContractTests
         var secondPage = await fixture.Store.QueryDefinitionsAsync(
             fixture.Scope,
             new JobDefinitionQuery { PageSize = 2, PageNumber = 2, SortField = JobDefinitionSortField.JobKey }, TestContext.Current.CancellationToken);
+        var beyondLast = await fixture.Store.QueryDefinitionsAsync(
+            fixture.Scope, new JobDefinitionQuery { PageSize = 2, PageNumber = 10 }, TestContext.Current.CancellationToken);
+        beyondLast.Items.Should().BeEmpty();
+        beyondLast.TotalCount.Should().Be(sortedByJobKey.TotalCount);
+        secondPage.TotalCount.Should().Be(sortedByJobKey.TotalCount);
         firstPage.Items.Select(definition => definition.Id)
             .Concat(secondPage.Items.Select(definition => definition.Id))
             .Should().Equal(sortedByJobKey.Items.Select(definition => definition.Id));
@@ -1056,7 +1061,7 @@ public sealed class JobSchedulerStoreContractTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecutionQueriesAndStatistics_ShouldStayBoundedAndFiltered(bool useEfCore)
+    public async Task ExecutionSummariesAndQueueCounts_ShouldStayBoundedAndFiltered(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(
@@ -1080,22 +1085,15 @@ public sealed class JobSchedulerStoreContractTests
         }, TestContext.Current.CancellationToken);
         byJob.TotalCount.Should().Be(1);
 
-        var statistics = await fixture.Store.GetExecutionStateStatisticsAsync(fixture.Scope, cancellationToken: TestContext.Current.CancellationToken);
-        statistics[JobExecutionState.Queued].Should().Be(2);
+        var statistics = await fixture.Store.GetQueueCountsAsync(fixture.Scope, cancellationToken: TestContext.Current.CancellationToken);
+        statistics.Queued.Should().Be(2);
 
-        var latest = await fixture.Store.GetLatestExecutionsAsync(
-            fixture.Scope,
-            StoreFixture.OWNER_A,
-            [new JobId(StoreFixture.OWNER_A, "jobs.beta"), new JobId(StoreFixture.OWNER_A, "jobs.missing")], TestContext.Current.CancellationToken);
-        latest[new JobId(StoreFixture.OWNER_A, "jobs.beta")]!.InstanceId.Should().Be("q-1");
-        latest[new JobId(StoreFixture.OWNER_A, "jobs.missing")].Should().BeNull();
-
-        Func<Task> mismatchedOwner = () => fixture.Store.GetLatestExecutionsAsync(
-            fixture.Scope,
-            StoreFixture.OWNER_A,
-            [new JobId(StoreFixture.OWNER_B, "jobs.beta")],
-            TestContext.Current.CancellationToken);
-        await mismatchedOwner.Should().ThrowAsync<ArgumentException>();
+        var latest = await fixture.Store.GetOperationalSummaryAsync(fixture.Scope,
+            new JobId(StoreFixture.OWNER_A, "jobs.beta"), TestContext.Current.CancellationToken);
+        latest!.LatestExecution!.InstanceId.Should().Be("q-1");
+        var otherOwner = await fixture.Store.GetOperationalSummaryAsync(fixture.Scope,
+            new JobId(StoreFixture.OWNER_B, "jobs.beta"), TestContext.Current.CancellationToken);
+        otherOwner.Should().BeNull();
     }
 
     [Theory]

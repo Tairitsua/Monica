@@ -196,7 +196,7 @@ public sealed class JobSchedulerStoreCleanupTests
         });
     }
 
-    private static async Task<IReadOnlyList<JobExecutionInstance>> QueryJobAsync(
+    private static async Task<IReadOnlyList<JobExecutionSummary>> QueryJobAsync(
         StoreFixture fixture, string owner, string job)
     {
         var page = await fixture.Store.QueryExecutionsAsync(new JobExecutionQuery

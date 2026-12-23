@@ -52,8 +52,8 @@ For operator commands through `JobSchedulerFacade`:
 ## Inspect runtime, history, and analytics
 
 - Call `JobSchedulerFacade.GetRuntimeOverviewAsync()` to inspect configuration, store identity, local readiness and published owners. On success, `result.Data.Coordination` contains the retained grants and the store's observation time when available. A null snapshot means no observation was captured. Reading the snapshot does not acquire or renew leases or expose fencing tokens.
-- `GetOverviewAsync()` returns a scope summary; `QueryOperationalSummariesAsync(new JobDefinitionQuery())` and `GetOperationalSummaryAsync(new JobId(ownerKey, jobKey))` show each definition's cursor, suspension state, latest execution, and active queue counts.
-- `QueryExecutionsAsync(query)` returns bounded pages (max 200). Lists, samples, operational summaries, overview and mutation responses expose `JobExecutionSummary` without arguments or free-form messages. `GetExecutionAsync(instanceId)` adds retained history metadata. Read `JobExecutionSensitiveDetail` separately for raw arguments, exceptions, log and cancellation messages. Local runtime failure messages stay in host diagnostics.
+- `GetOverviewAsync()` returns the first 500 definitions at most, their retained total and scope-wide queue counts. `QueryOperationalSummariesAsync(new JobDefinitionQuery())` and `GetOperationalSummaryAsync(new JobId(ownerKey, jobKey))` show each definition's cursor, suspension state, latest execution, and active queue counts.
+- `QueryExecutionsAsync(query)` returns bounded pages (max 200). Lists, samples, operational summaries and execution mutations expose `JobExecutionSummary` without arguments or free-form messages. `GetExecutionAsync(instanceId)` adds retained history metadata. Read `JobExecutionSensitiveDetail` separately for raw arguments, exceptions, log and cancellation messages. Local runtime failure messages stay in host diagnostics.
 - `GetExecutionSampleAsync(query)` reads up to 2,000 newest matching records in one bounded operation and explicitly reports truncation.
 - `GetExecutionDistributionAsync(query, bucketCount: 48)` (`bucketCount` 1–200) aggregates the full matching retained population before paging. It intentionally ignores `States`, sorting, and pagination so state facets remain comparable; `CompletedAfterUtc`/`CompletedBeforeUtc` switches bucketing from creation time to completion time.
 - `GetExecutionAnalyticsAsync(new JobExecutionAnalyticsQuery { StartTimeUtc, EndTimeUtc })` computes exact durable aggregates over `[start, end)` (hourly ranges capped at 31 days; daily ranges at 366 days).
@@ -64,7 +64,7 @@ Key diagnostic distinctions:
 - **Presence vs health:** `Running` is a persisted lease state across the scope, not proof of local worker readiness; definition presence does not imply worker health. Absent definitions remain inspectable and policy-editable, but cannot be triggered or run.
 - **Duration semantics:** only an uncompleted `Running` record measures elapsed duration to observation time; queued retries do not count waiting time as active duration.
 
-Capacity skips increment `JobDefinition.SkippedCount` and update `LastSkippedAtUtc`. The execution ledger and time-window analytics include historical skipped records only. Use the skip counter meter for new windowed totals.
+Capacity skips increment `JobDefinition.SkippedCount` and update `LastSkippedAtUtc`. The execution ledger and time-window analytics include historical skipped records only. `ScheduledExecutionCount` counts automatic runs that reached a terminal state during the selected period after starting, including cancellations after dispatch. Lifetime capacity skips cannot establish a dispatch rate for a time window. Use the `monica.jobscheduler.occurrences.skipped` counter to measure new skips over time.
 
 ## Policy overrides and definition maintenance
 

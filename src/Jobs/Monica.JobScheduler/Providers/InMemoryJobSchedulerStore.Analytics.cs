@@ -43,15 +43,6 @@ public sealed partial class InMemoryJobSchedulerStore
                 .ToArray();
             var succeededCount = CountState(completions, JobExecutionState.Succeeded);
             var failedCount = CountState(completions, JobExecutionState.Failed);
-            var recurringScheduleDispositions = completions.Where(static execution =>
-                    execution.Origin == JobExecutionOrigin.RecurringSchedule
-                    && execution.State is (JobExecutionState.Succeeded
-                        or JobExecutionState.Failed
-                        or JobExecutionState.Skipped))
-                .ToArray();
-            var recurringScheduleDispositionCount = recurringScheduleDispositions.LongLength;
-            var fulfilledRecurringScheduleCount = recurringScheduleDispositions.LongCount(static execution =>
-                execution.State is (JobExecutionState.Succeeded or JobExecutionState.Failed));
             var executed = completions.Where(static execution => execution.StartedAtUtc is not null).ToArray();
             var measurableExecutions = executed
                 .Where(static execution => execution.CompletedAtUtc >= execution.StartedAtUtc)
@@ -74,10 +65,8 @@ public sealed partial class InMemoryJobSchedulerStore
                 ExecutedTerminalCount = executed.LongLength,
                 ExecutedThroughputPerHour = executed.LongLength / hours,
                 Reliability = JobExecutionAnalyticsMath.Ratio(succeededCount, succeededCount + failedCount),
-                RecurringScheduleDispositionCount = recurringScheduleDispositionCount,
-                RecurringScheduleFulfillment = JobExecutionAnalyticsMath.Ratio(
-                    fulfilledRecurringScheduleCount,
-                    recurringScheduleDispositionCount),
+                ScheduledExecutionCount = executed.LongCount(static execution =>
+                    execution.Origin == JobExecutionOrigin.RecurringSchedule),
                 Duration = CreateDurationStatistics(durationTicks),
                 Trend = CreateTrend(range, completions),
                 TopJobsByVolume = CreateJobRanking(

@@ -380,35 +380,21 @@ public sealed partial class EfCoreJobSchedulerStore(
         }
     }
 
+    private static async Task<QueryResult<T>> ReadPageAsync<T>(IQueryable<T> ordered, int pageNumber, int pageSize,
+        CancellationToken token)
+    {
+        var offset = (pageNumber - 1) * pageSize;
+        var items = await ordered.Skip(offset).Take(pageSize).ToListAsync(token);
+
+        // A short nonempty page proves the total. An empty page beyond the first can overshoot it.
+        var count = items.Count < pageSize && (offset == 0 || items.Count > 0)
+            ? offset + items.Count
+            : await ordered.CountAsync(token);
+        return new QueryResult<T>(items, count);
+    }
+
     private static void ValidateIdentity(string value, string parameterName) =>
         JobSchedulerIdentity.ValidateStandard(value, parameterName);
-
-    /// <summary>
-    /// Builds an exact OR predicate over (OwnerKey, JobKey) identity pairs so a page mixing several owners and job
-    /// keys never matches the Cartesian cross product of the two independent key sets. Both persisted entity families
-    /// expose the same identity property names.
-    /// </summary>
-    private static Expression<Func<TEntity, bool>> CreateIdentityPredicate<TEntity>(
-        IReadOnlyCollection<JobId> identities)
-    {
-        var parameter = Expression.Parameter(typeof(TEntity), "item");
-        Expression? body = null;
-        foreach (var identity in identities)
-        {
-            var ownerMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.OwnerKey)),
-                Expression.Constant(identity.OwnerKey));
-            var jobMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.JobKey)),
-                Expression.Constant(identity.JobKey));
-            var identityMatch = Expression.AndAlso(ownerMatch, jobMatch);
-            body = body is null ? identityMatch : Expression.OrElse(body, identityMatch);
-        }
-
-        return Expression.Lambda<Func<TEntity, bool>>(
-            body ?? Expression.Constant(false),
-            parameter);
-    }
 
     /// <summary>
     /// Builds an exact OR predicate over (OwnerKey, JobKey, boundary) match rows so the second phase of a

@@ -93,7 +93,7 @@ public sealed class JobExecutionsPageStateTests
     {
         var boundary = new ExecutionStateTestBoundary();
         await using var state = boundary.CreatePage();
-        boundary.LoadExecutions = (_, _) => Task.FromException<global::Monica.JobScheduler.Models.QueryResult<JobExecutionInstance>>(
+        boundary.LoadExecutions = (_, _) => Task.FromException<global::Monica.JobScheduler.Models.QueryResult<JobExecutionSummary>>(
             new IOException("Ledger unavailable"));
         var failed = await state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
         Assert.Empty(Items(failed));
@@ -128,7 +128,7 @@ public sealed class JobExecutionsPageStateTests
         var acceptedLowerBound = Assert.IsType<DateTimeOffset>(acceptedQuery.CreatedAfterUtc);
         var acceptedObservation = state.ObservedAtUtc;
         boundary.Clock.Now = boundary.Clock.Now.AddMinutes(10);
-        boundary.LoadExecutions = (_, _) => Task.FromException<global::Monica.JobScheduler.Models.QueryResult<JobExecutionInstance>>(
+        boundary.LoadExecutions = (_, _) => Task.FromException<global::Monica.JobScheduler.Models.QueryResult<JobExecutionSummary>>(
             new IOException("Refresh failed"));
 
         var stale = await state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
@@ -320,7 +320,7 @@ public sealed class JobExecutionsPageStateTests
         await boundary.EnqueueAsync(ExecutionStateTestBoundary.ExactInstance, TestContext.Current.CancellationToken);
         var actual = await boundary.Store.QueryExecutionsAsync(new() { SchedulerScopeKey = ExecutionStateTestBoundary.Scope },
             TestContext.Current.CancellationToken);
-        var release = Signal<global::Monica.JobScheduler.Models.QueryResult<JobExecutionInstance>>();
+        var release = Signal<global::Monica.JobScheduler.Models.QueryResult<JobExecutionSummary>>();
         boundary.LoadExecutions = (_, _) => release.Task;
         var state = boundary.CreatePage();
         var load = state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);

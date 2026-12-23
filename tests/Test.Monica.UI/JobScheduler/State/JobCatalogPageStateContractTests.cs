@@ -217,7 +217,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.False(state.HasLoadedFacets);
         Assert.Empty(state.OwnerFacets);
         Assert.NotNull(state.FacetsError);
-        Assert.Equal("Failed to load the scheduler overview.", state.FacetsError);
+        Assert.Equal("Failed to query job operational summaries.", state.FacetsError);
 
         boundary.FacetFailure = null;
         await ObserveAsync(state.InitializeAsync());
@@ -230,7 +230,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.True(state.HasLoadedFacets);
         Assert.Same(accepted, state.OwnerFacets);
         Assert.NotNull(state.FacetsError);
-        Assert.Equal("Failed to load the scheduler overview.", state.FacetsError);
+        Assert.Equal("Failed to query job operational summaries.", state.FacetsError);
 
         var emptyBoundary = new SchedulerStateTestBoundary();
         await using var empty = emptyBoundary.CreateCatalog();

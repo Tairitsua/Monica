@@ -1,15 +1,17 @@
-using Monica.Testing.Authorization;
-using Monica.Core.Authorization;
-using NSubstitute;
+using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Monica.Core.Authorization;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
+using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Authorization;
+using NSubstitute;
 using Test.Monica.JobScheduler.Stores.Shared;
 using Xunit;
 
@@ -56,6 +58,7 @@ public sealed class JobSchedulerFacadeReadBudgetTests
         if (useEfCore)
         {
             Assert.Equal(2, counter.Commands.Count);
+            Assert.DoesNotContain(counter.Commands, sql => sql.Contains("JobArgs", StringComparison.Ordinal));
             Assert.Single(counter.Commands, sql => sql.Contains("COUNT(", StringComparison.OrdinalIgnoreCase));
         }
 
@@ -68,7 +71,7 @@ public sealed class JobSchedulerFacadeReadBudgetTests
     }
 
     [Fact]
-    public async Task GetOverviewAsync_WhenReadingThroughput_ShouldAggregateWithoutLoadingAnotherExecutionPage()
+    public async Task GetOverviewAsync_ShouldCountActiveWorkOnceWithoutReadingTheExecutionLedger()
     {
         var counter = new ReadCounter();
         await using var fixture = await StoreFixture.CreateAsync(true, NOW.AddDays(-2), counter);
@@ -81,9 +84,41 @@ public sealed class JobSchedulerFacadeReadBudgetTests
         var result = await CreateFacade(fixture).GetOverviewAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultStatus.Ok, result.Status);
-        Assert.Equal(1 / 24d, result.Data!.ExecutionsPerHourLast24h);
-        Assert.Equal(2, result.Data.ExecutionStateCounts[JobExecutionState.Queued]);
-        Assert.Single(counter.Commands, sql => sql.Contains("TemplateJson", StringComparison.Ordinal) && sql.Contains("JobExecutions", StringComparison.Ordinal));
+        Assert.Equal(new JobQueueCounts(2, 0), result.Data!.Queue);
+        Assert.Equal(2, counter.Commands.Count);
+        var command = Assert.Single(counter.Commands, sql => sql.Contains("JobExecutions", StringComparison.Ordinal));
+        Assert.Contains("COUNT(", command, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("TemplateJson", command);
+        Assert.DoesNotContain("JobArgs", command);
+    }
+
+    [Fact]
+    public async Task QueryOperationalSummaries_ShouldReadOnlyTheLatestIdentitiesForThePage()
+    {
+        var counter = new ReadCounter();
+        await using var fixture = await StoreFixture.CreateAsync(true, NOW, counter);
+        foreach (var owner in new[] { StoreFixture.OWNER_A, StoreFixture.OWNER_B })
+        {
+            await fixture.SyncAsync(owner, StoreFixture.TriggeredDeclaration("same-key"));
+            for (var i = 0; i < 4; i++)
+                await fixture.EnqueueTriggeredAsync(owner, "same-key", instanceId: $"{owner}-{i}");
+        }
+
+        counter.Commands.Clear();
+        var result = await CreateFacade(fixture).QueryOperationalSummariesAsync(
+            new JobDefinitionQuery { SortField = JobDefinitionSortField.OwnerKey },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal(2, result.Data!.TotalCount);
+        Assert.Equal(2, result.Data.Items.Count);
+        Assert.All(result.Data.Items, row =>
+        {
+            Assert.Equal(4, row.QueuedExecutionCount);
+            Assert.Equal($"{row.Definition.OwnerKey}-3", row.LatestExecution!.InstanceId);
+        });
+        Assert.Equal(2, counter.Commands.Count);
+        Assert.DoesNotContain(counter.Commands, sql => sql.Contains("JobArgs", StringComparison.Ordinal));
     }
 
     private static JobSchedulerFacade CreateFacade(StoreFixture fixture) => new(
@@ -95,13 +130,13 @@ public sealed class JobSchedulerFacadeReadBudgetTests
 
     private sealed class ReadCounter : DbCommandInterceptor
     {
-        internal List<string> Commands { get; } = [];
+        internal ConcurrentQueue<string> Commands { get; } = new();
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            Commands.Add(command.CommandText);
+            Commands.Enqueue(command.CommandText);
             return ValueTask.FromResult(result);
         }
     }

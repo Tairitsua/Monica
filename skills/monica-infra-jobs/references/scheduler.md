@@ -49,7 +49,7 @@ Chain `UseSchedulerScope(scopeKey)` after either store. The scope defaults to `D
 
 - **`UseInMemoryStore()`** loses state on restart and cannot coordinate multiple hosts.
 - **`UseEfCoreStore((_, db) => ...)`** (`Monica.JobScheduler.EfCore`) owns definition, policy, queue, lease, and history consistency across replicas. Apply `JobSchedulerDbContext` migrations before starting the host; no application UnitOfWork context is required. Production multi-replica deployments use PostgreSQL or an explicitly verified Vastbase/GaussDB provider (short read-committed transactions with native row locks); SQLite uses serializable fixture boundaries.
-- **`UseStore<TStore>()`** registers a custom `IJobSchedulerStore`. Use store time for grants, renewals and schedule windows. `GetScheduleWindowAsync` returns ordered `RecurringOccurrenceMaterialization.Create(key, version, occurrence)` requests and a check time. Recheck immediately after a full batch. Read policy under lock.
+- **`UseStore<TStore>()`** registers a custom `IJobSchedulerStore`. Use store time for grants, renewals and schedule windows. `GetScheduleWindowAsync` returns ordered `RecurringOccurrenceMaterialization.Create(key, version, occurrence)` requests and a check time. Recheck immediately after a full batch. Read policy under lock. Return `JobExecutionSummary` in lists and scope-wide `JobQueueCounts` for the overview.
 
 For a standalone host using `JobSchedulerDbContext`, verify a discovered definition after startup. See [durable workbench setup](scheduler-workbench.md#use-a-durable-store).
 

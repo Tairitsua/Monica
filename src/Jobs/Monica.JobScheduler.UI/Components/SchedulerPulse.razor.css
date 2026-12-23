@@ -48,6 +48,7 @@
 .scheduler-pulse__legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .scheduler-pulse__legend i { display: inline-block; flex: none; width: 1.5px; height: 12px; margin-inline: 7px; border-radius: 1px; background: var(--tone, var(--mo-color-text-muted)); }
 .scheduler-pulse__legend [data-state="failed"] i { width: 2px; height: 16px; }
+.scheduler-pulse__legend [data-state="queued"] i { width: 7px; height: 7px; border: 1.5px solid var(--tone); border-radius: 50%; background: transparent; }
 .scheduler-pulse__legend [data-state="skipped"] i { height: 8px; transform: translateY(3px); }
 .scheduler-pulse__legend [data-state="running"] i { position: relative; width: 11px; height: 6px; margin-inline: 0 5px; border-radius: 2px; }
 .scheduler-pulse__legend [data-state="running"] i::after { content: ''; position: absolute; right: -3px; top: 0; width: 6px; height: 6px; border-radius: 50%; background: inherit; }

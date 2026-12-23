@@ -19,21 +19,21 @@
                 <MoRichFinding Template="@L["Workspace:LedgerCountFinding"].Value"
                                       Values="@([CountMark(MatchingCount, MoVisualRole.Primary),
                                                   CountMark(distribution.StateTotals[JobExecutionState.Failed], MoVisualRole.Error),
-                                                  CountMark(distribution.StateTotals[JobExecutionState.Skipped], MoVisualRole.Warning)])" />
+                                                  CountMark(distribution.StateTotals[JobExecutionState.Cancelled], MoVisualRole.Neutral)])" />
             }
             @if (Query.OwnerKey is not null) { <code>@Query.OwnerKey</code> }
             @if (Query.JobKey is not null) { <code>@Query.JobKey</code> }
         </p>
     </div>
     @if(_error is not null) { <div class="ledger-trajectory__error"><div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@_error</div></div> }
-    @if(_distribution is {} capture)
+    @if (_distribution is { } capture)
     {
+        var outcomes = JobSchedulerUiPresentation.GetOutcomes(capture.StateTotals[JobExecutionState.Skipped] > 0);
         <header><div><h2>@L["Workspace:TrajectoryTitle"]</h2><p>@L[capture.UsesCompletionTime ? "Workspace:CompletedDistribution" : "Workspace:RecordedDistribution"]</p></div><span>@L["Workspace:IndependentPeaks"]</span></header>
         <div class="ledger-trajectory__lanes">
             <ExecutionBuckets Count="@capture.Buckets.Count" RangeSelected="range => _brush = range" @key="_version">
-                @for (var lane = 0; lane < OutcomeStates.Length; lane++)
+                @foreach (var state in outcomes)
                 {
-                    var state = OutcomeStates[lane];
                     var peak = capture.Buckets.Max(bucket => bucket.Counts[state]);
                     var muted = Query.States is { Count: > 0 } && !Query.States.Contains(state);
                     var label = L[$"ExecutionStates:{state}"];
@@ -47,7 +47,7 @@
                                 var count = bucket.Counts[state];
                                 var height = count == 0 ? 2 : Math.Max(4, count * 34d / peak);
                                 var description = $"{label} {count:N0} · {BucketLabel(index)}";
-                                <button type="button" data-bucket="@index" tabindex="@(lane == 0 && index == capture.Buckets.Count - 1 ? 0 : -1)"
+                                <button type="button" data-bucket="@index" tabindex="@(state == JobExecutionState.Succeeded && index == capture.Buckets.Count - 1 ? 0 : -1)"
                                         data-empty="@((count == 0).ToString().ToLowerInvariant())"
                                         data-current="@((_selected == index).ToString().ToLowerInvariant())"
                                         data-selected="@((_brush is {} range && index >= range.First && index <= range.Last).ToString().ToLowerInvariant())"
@@ -72,8 +72,8 @@
                 </div>
             </ExecutionBuckets>
         </div>
-        <div class="ledger-trajectory__active"><span>@L["Workspace:OtherStates"]</span><div>@foreach(var state in new[]{JobExecutionState.Running,JobExecutionState.Queued,JobExecutionState.Cancelled}) { <button type="button" data-state="@state.ToString().ToLowerInvariant()" aria-pressed="@((Query.States?.Contains(state)==true).ToString().ToLowerInvariant())" @onclick="@(() => StateSelected.InvokeAsync(state))"><i></i>@L[$"ExecutionStates:{state}"] <b>@capture.StateTotals[state]</b></button> }</div></div>
-        <div class="ledger-trajectory__readout"><span>@TimePresentation.FormatRange(capture.Buckets[_selected].StartTimeUtc,capture.Buckets[_selected].EndTimeUtc)</span>@foreach(var state in OutcomeStates) { <span data-state="@state.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{state}"] <b>@capture.Buckets[_selected].Counts[state]</b></span> }<small>@L["Workspace:ZoomHint"]</small></div>
+        <div class="ledger-trajectory__active"><span>@L["Workspace:OtherStates"]</span><div>@foreach(var state in ActiveStates) { <button type="button" data-state="@state.ToString().ToLowerInvariant()" aria-pressed="@((Query.States?.Contains(state)==true).ToString().ToLowerInvariant())" @onclick="@(() => StateSelected.InvokeAsync(state))"><i></i>@L[$"ExecutionStates:{state}"] <b>@capture.StateTotals[state]</b></button> }</div></div>
+        <div class="ledger-trajectory__readout"><span>@TimePresentation.FormatRange(capture.Buckets[_selected].StartTimeUtc,capture.Buckets[_selected].EndTimeUtc)</span>@foreach(var state in outcomes) { <span data-state="@state.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{state}"] <b>@capture.Buckets[_selected].Counts[state]</b></span> }<small>@L["Workspace:ZoomHint"]</small></div>
         @if(_brush is {} brush) { <div class="ledger-trajectory__selection"><span>@TimePresentation.FormatRange(capture.Buckets[brush.First].StartTimeUtc,capture.Buckets[brush.Last].EndTimeUtc)</span><a href="@RangeUrl(capture.Buckets[brush.First].StartTimeUtc,capture.Buckets[brush.Last].EndTimeUtc)">@L["Workspace:ZoomSelection"]</a><button type="button" @onclick="@(() => _brush=null)">@L["Common:Cancel"]</button></div> }
         <div class="ledger-trajectory__states" role="group" aria-label="@L["Executions:Filters:States"]"><button type="button" aria-pressed="@((Query.States is not {Count:>0}).ToString().ToLowerInvariant())" @onclick="@(() => AllStatesSelected.InvokeAsync())">@L["Executions:Filters:AnyState"] <b>@capture.StateTotals.Values.Sum().ToString("N0")</b></button>@foreach(var state in StateOrder) { <button type="button" data-state="@state.ToString().ToLowerInvariant()" aria-pressed="@((Query.States?.Contains(state)==true).ToString().ToLowerInvariant())" @onclick="@(() => StateSelected.InvokeAsync(state))"><i></i>@L[$"ExecutionStates:{state}"] <b>@capture.StateTotals[state].ToString("N0")</b></button> }</div>
         <details class="ledger-trajectory__data"><summary>@L["Workspace:BucketData"]</summary><div><table><thead><tr><th>@L["Workspace:Interval"]</th>@foreach(var state in StateOrder) { <th>@L[$"ExecutionStates:{state}"]</th> }</tr></thead><tbody>@foreach(var bucket in capture.Buckets) { <tr><td>@TimePresentation.FormatRange(bucket.StartTimeUtc,bucket.EndTimeUtc)</td>@foreach(var state in StateOrder) { <td>@bucket.Counts[state]</td> }</tr> }</tbody></table></div></details>
@@ -95,8 +95,8 @@
     /// <summary>Clears only the state selection.</summary>
     [Parameter] public EventCallback AllStatesSelected { get; set; }
     [Inject] private NavigationManager Navigation { get; set; } = null!;
-    private static readonly JobExecutionState[] OutcomeStates=[JobExecutionState.Succeeded,JobExecutionState.Failed,JobExecutionState.Skipped];
-    private static readonly JobExecutionState[] StateOrder=[JobExecutionState.Succeeded,JobExecutionState.Failed,JobExecutionState.Skipped,JobExecutionState.Running,JobExecutionState.Queued,JobExecutionState.Cancelled];
+    private static readonly JobExecutionState[] ActiveStates = [JobExecutionState.Running, JobExecutionState.Queued];
+    private static readonly JobExecutionState[] StateOrder = [.. JobSchedulerUiPresentation.GetOutcomes(hasSkipped: true), .. ActiveStates];
     private readonly OperationLifetime _lifetime=new();
     private JobExecutionQuery? _acceptedQuery;
     private JobExecutionDistribution? _distribution;

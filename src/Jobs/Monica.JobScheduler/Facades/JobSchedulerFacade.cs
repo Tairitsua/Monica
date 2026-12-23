@@ -38,9 +38,7 @@ public sealed partial class JobSchedulerFacade(
 {
     private const int MAX_PAGE_SIZE = 200;
     private const int EXECUTION_SAMPLE_LIMIT = 2000;
-    private const int RECENT_EXECUTION_COUNT = 12;
     private const int OVERVIEW_DEFINITION_LIMIT = 500;
-    private const int THROUGHPUT_WINDOW_HOURS = 24;
 
     private readonly string _schedulerScopeKey = options.Value.SchedulerScopeKey;
 
@@ -122,7 +120,7 @@ public sealed partial class JobSchedulerFacade(
             : new JobSchedulerStoreInfo { Kind = store.GetType().Name };
 
     /// <summary>
-    /// Captures persisted definitions, queue state, and recent execution activity for the configured scope.
+    /// Captures persisted definitions and active queue counts for the configured scope.
     /// </summary>
     /// <param name="cancellationToken">Cancels snapshot loading.</param>
     /// <returns>A snapshot with up to 500 definitions, their full retained count, and scope-wide queue counts.</returns>
@@ -138,33 +136,14 @@ public sealed partial class JobSchedulerFacade(
                     SortField = JobDefinitionSortField.OwnerKey
                 },
                 cancellationToken);
-            var statisticsTask = store.GetExecutionStateStatisticsAsync(
-                _schedulerScopeKey,
-                cancellationToken: cancellationToken);
-            var recentTask = store.QueryExecutionsAsync(
-                new JobExecutionQuery
-                {
-                    SchedulerScopeKey = _schedulerScopeKey,
-                    PageNumber = 1,
-                    PageSize = RECENT_EXECUTION_COUNT,
-                    SortField = JobExecutionSortField.CreatedAtUtc,
-                    SortDescending = true
-                },
-                cancellationToken);
-            var throughputTask = store.GetExecutionStateStatisticsAsync(
-                _schedulerScopeKey,
-                startTimeUtc: timeProvider.GetUtcNow().AddHours(-THROUGHPUT_WINDOW_HOURS),
-                cancellationToken: cancellationToken);
-
-            await Task.WhenAll(definitionsTask, statisticsTask, recentTask, throughputTask);
+            var queueTask = store.GetQueueCountsAsync(_schedulerScopeKey, cancellationToken);
+            await Task.WhenAll(definitionsTask, queueTask);
             var definitions = await definitionsTask;
             return new JobSchedulerOverview
             {
                 Definitions = definitions.Items,
                 TotalDefinitionCount = definitions.TotalCount,
-                ExecutionStateCounts = await statisticsTask,
-                RecentExecutions = (await recentTask).Items.ConvertAll(item => JobExecutionSummary.From(item)),
-                ExecutionsPerHourLast24h = (await throughputTask).Values.Sum(count => (long)count) / (double)THROUGHPUT_WINDOW_HOURS,
+                Queue = await queueTask,
                 CapturedAtUtc = timeProvider.GetUtcNow()
             };
         }, "load the scheduler overview", cancellationToken);
@@ -338,7 +317,7 @@ public sealed partial class JobSchedulerFacade(
             PageSize = Math.Clamp(query.PageSize, 1, MAX_PAGE_SIZE)
         };
         return ExecuteAsync(
-            () => QueryExecutionSummariesAsync(bounded, cancellationToken),
+            () => store.QueryExecutionsAsync(bounded, cancellationToken),
             "query job executions",
             cancellationToken);
     }
@@ -365,7 +344,7 @@ public sealed partial class JobSchedulerFacade(
             SortDescending = true
         };
         return ExecuteAsync(
-            () => QueryExecutionSummariesAsync(bounded, cancellationToken),
+            () => store.QueryExecutionsAsync(bounded, cancellationToken),
             "load the job execution sample",
             cancellationToken);
     }
@@ -408,13 +387,6 @@ public sealed partial class JobSchedulerFacade(
             PageNumber = Math.Max(1, query.PageNumber),
             PageSize = Math.Clamp(query.PageSize, 1, MAX_PAGE_SIZE)
         };
-    }
-
-    private async Task<QueryResult<JobExecutionSummary>> QueryExecutionSummariesAsync(
-        JobExecutionQuery query, CancellationToken cancellationToken)
-    {
-        var page = await store.QueryExecutionsAsync(query, cancellationToken);
-        return new(page.Items.ConvertAll(item => JobExecutionSummary.From(item)), page.TotalCount);
     }
 
     private async Task<Result<JobPolicyBatchUpdateResult>> UpdatePoliciesCoreAsync(

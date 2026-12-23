@@ -54,31 +54,17 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Queries executions through a bounded page. Returned execution snapshots omit audit history; callers that need
-    /// history must load a selected execution with <see cref="GetExecutionAsync"/>.
+    /// Queries a bounded page of execution summaries without job arguments or audit history.
+    /// Use <see cref="GetExecutionAsync"/> to load a selected execution with its retained details.
     /// </summary>
-    Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets execution counts grouped by state within an optional enqueue-time range.
+    /// Counts waiting and running work across the entire scope, independently of retained history.
     /// </summary>
-    Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets at most one newest execution summary for every distinct requested job key of one owner. Durable providers
-    /// keep each per-key read bounded, and returned snapshots omit audit history.
-    /// </summary>
-    Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default);
+    Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Selects the globally oldest terminal executions eligible under per-job count and age retention.

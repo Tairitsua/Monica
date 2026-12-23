@@ -158,7 +158,7 @@
     "DefinitionSample": "Based on {0:N0} of {1:N0} retained definitions",
     "FailureSignal": "Failure signals",
     "OverrunSignal": "Above sampled baseline",
-    "SkipSignal": "Frequent skips",
+    "CapacitySkipJobs": "Jobs skipped at capacity",
     "CalmFinding": "No listed attention signals appear in the loaded window. Retained history and future plans remain visible for review.",
     "Windows": {
       "15": "15 min",
@@ -228,7 +228,7 @@
     "RankVolume": "Volume",
     "RankingCount": "{0} of {1} ranked jobs",
     "PeakValue": "Peak {0}",
-    "BucketOutcomes": "{0} succeeded · {1} failed · {2} skipped",
+    "BucketOutcomes": "Outcomes in this interval",
     "TrendHint": "Each lane uses its own peak. Focus or hover to read an interval; select it to inspect records.",
     "PresentUnit": "present",
     "Intermittent": "Intermittent",
@@ -237,7 +237,7 @@
     "PulseWindow": "Completed in the last {0} · active work at capture",
     "DecidedReliability": "{0} of decided executions",
     "FailureJobs": "Across {0} ranked jobs",
-    "SkipFact": "Recorded without entering the queue",
+    "SkipFact": "Loaded jobs whose last skip was in this window",
     "LiveFact": "{0} queued · {1} observed workers",
     "GroupBy": "Group lanes",
     "ByStanding": "By standing",
@@ -292,11 +292,11 @@
     "PresentAbsent": "Present / absent",
     "RunningQueued": "Running / queued",
     "PublicationCount": "{0} of {1} owners",
-    "LedgerCountFinding": "{0} retained records match the current selection. Across the time window, {1} failed and {2} skipped. Select states to narrow the ledger.",
+    "LedgerCountFinding": "{0} retained records match the current selection. Across the time window, {1} failed and {2} were cancelled. Select states to narrow the ledger.",
     "CompletedDistribution": "Completion time · each lane uses its own scale. Click or drag an interval to zoom.",
     "RecordedDistribution": "Recorded time · each lane uses its own scale. Click or drag an interval to zoom.",
     "IndependentPeaks": "Independent scales",
-    "OtherStates": "Active / cancelled",
+    "OtherStates": "Active",
     "Peak": "Peak {0}",
     "ZoomHint": "Select an interval to zoom · Drag or use Shift + arrow keys to select a range",
     "ZoomSelection": "Zoom to selection",
@@ -409,7 +409,7 @@
     "Succeeded": "Succeeded",
     "Failed": "Failed",
     "Cancelled": "Cancelled",
-    "Skipped": "Skipped"
+    "Skipped": "Historical skips"
   },
   "JobTypes": {
     "Recurring": "Recurring",
@@ -830,9 +830,9 @@
     "Metrics": {
       "Reliability": "Success share",
       "Throughput": "Executed completions per hour",
-      "ScheduleFulfillment": "Recurring dispatch fulfillment",
+      "ScheduledExecutions": "Completed scheduled runs",
       "DecidedRuns": "Of {0} successful or failed completions",
-      "ScheduledDispositions": "Of {0} completed recurring dispositions; skipped occurrences were not dispatched",
+      "ScheduledExecutionsHint": "Excludes manual runs and capacity skips",
       "ExecutionSample": "{0} executed completions across {1} hours"
     },
     "Trend": {

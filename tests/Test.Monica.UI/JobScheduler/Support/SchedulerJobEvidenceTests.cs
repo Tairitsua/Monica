@@ -9,6 +9,28 @@ namespace Test.Monica.JobScheduler.UI.Support;
 public sealed class SchedulerJobEvidenceTests
 {
     [Theory]
+    [InlineData(-61, false)]
+    [InlineData(-60, true)]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    public void CapacitySkip_UsesTheDefinitionTimestampEvenWithoutLedgerRows(int minutes, bool expected)
+    {
+        var end = DateTimeOffset.UnixEpoch.AddHours(1);
+        var definition = new JobDefinition
+        {
+            SchedulerScopeKey = "scope", OwnerKey = "owner", IsPresent = true,
+            Declaration = new() { JobKey = "job", JobName = "Job", JobType = JobType.Recurring, CronExpression = "* * * * *" },
+            Policy = new() { Overrides = new(), ConcurrencyStamp = "stamp" },
+            LastSkippedAtUtc = end.AddMinutes(minutes), SkippedCount = 12
+        };
+
+        var evidence = SchedulerJobEvidence.Create(definition, [], end, isComplete: false);
+
+        Assert.Equal(expected, evidence.HadCapacitySkip(end.AddHours(-1), end));
+        Assert.False(evidence.NeedsAttention);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Create_WhenSeveralExecutionsRunConcurrently_ShouldAttributeOverrunsOnlyToMeasuredQualifyingAttempts(bool complete)

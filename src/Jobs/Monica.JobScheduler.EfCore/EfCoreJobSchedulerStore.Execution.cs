@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -51,7 +52,7 @@ public sealed partial class EfCoreJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    public Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -61,7 +62,6 @@ public sealed partial class EfCoreJobSchedulerStore
         {
             var filtered = FilterExecutions(dbContext, query);
 
-            var totalCount = await filtered.CountAsync(token);
             var ordered = query.SortField switch
             {
                 JobExecutionSortField.CreatedAtUtc => query.SortDescending
@@ -78,82 +78,44 @@ public sealed partial class EfCoreJobSchedulerStore
                     : filtered.OrderBy(item => item.CompletedAtUtcTicks).ThenBy(item => item.InstanceId),
                 _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortField, "Unsupported sort field.")
             };
-            var entities = await ordered
-                .Skip((query.PageNumber - 1) * query.PageSize)
-                .Take(query.PageSize)
-                .ToListAsync(token);
-            return new QueryResult<JobExecutionInstance>(entities.Select(ToExecution).ToList(), totalCount);
+            return await ReadPageAsync(ordered.Select(ExecutionSummary), query.PageNumber, query.PageSize, token);
         }, cancellationToken);
     }
 
+    private static readonly Expression<Func<JobExecutionEntity, JobExecutionSummary>> ExecutionSummary = e => new JobExecutionSummary
+    {
+        InstanceId = e.InstanceId,
+        Template = Deserialize<JobExecutionTemplate>(e.TemplateJson),
+        Origin = e.Origin,
+        RecurringOccurrenceUtc = FromTicks(e.RecurringOccurrenceUtcTicks),
+        SkipReason = e.SkipReason,
+        AvailableAtUtc = FromTicks(e.AvailableAtUtcTicks),
+        State = e.State,
+        CreatedAtUtc = FromTicks(e.CreatedAtUtcTicks),
+        StartedAtUtc = FromTicks(e.StartedAtUtcTicks),
+        CompletedAtUtc = FromTicks(e.CompletedAtUtcTicks),
+        ExecutionAttempt = e.ExecutionAttempt,
+        RetryAttempt = e.RetryAttempt,
+        LeaseLossCount = e.LeaseLossCount,
+        RunningWorkerInstanceId = e.RunningWorkerInstanceId,
+        LeaseExpiresAtUtc = FromTicks(e.LeaseExpiresAtUtcTicks),
+        CancellationRequestedAtUtc = FromTicks(e.CancellationRequestedAtUtcTicks)
+    };
+
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default)
+    public Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default)
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        return ReadAsync(async (dbContext, token) =>
+        return ReadAsync(async (context, token) =>
         {
-            var query = dbContext.Executions.AsNoTracking()
-                .Where(item => item.SchedulerScopeKey == schedulerScopeKey);
-            if (startTimeUtc is { } start)
-            {
-                var ticks = ToTicks(start);
-                query = query.Where(item => item.CreatedAtUtcTicks >= ticks);
-            }
-            if (endTimeUtc is { } end)
-            {
-                var ticks = ToTicks(end);
-                query = query.Where(item => item.CreatedAtUtcTicks <= ticks);
-            }
-
-            var grouped = await query.GroupBy(item => item.State)
+            var counts = await context.Executions.AsNoTracking()
+                .Where(row => row.SchedulerScopeKey == schedulerScopeKey
+                    && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+                .GroupBy(row => row.State)
                 .Select(group => new { State = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.State, item => item.Count, token);
-            return (IReadOnlyDictionary<JobExecutionState, int>)Enum.GetValues<JobExecutionState>()
-                .ToDictionary(state => state, state => grouped.GetValueOrDefault(state));
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ValidateIdentity(ownerKey, nameof(ownerKey));
-        ArgumentNullException.ThrowIfNull(jobIds);
-        var ids = jobIds.Distinct().ToArray();
-        foreach (var jobId in ids)
-        {
-            jobId.Validate();
-            if (!string.Equals(jobId.OwnerKey, ownerKey, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Requested job '{jobId}' belongs to owner '{jobId.OwnerKey}', not '{ownerKey}'.",
-                    nameof(jobIds));
-            }
-        }
-        return ReadAsync(async (dbContext, token) =>
-        {
-            var latest = new Dictionary<JobId, JobExecutionInstance?>(ids.Length);
-            foreach (var jobId in ids)
-            {
-                var entity = await dbContext.Executions.AsNoTracking()
-                    .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                                   && item.OwnerKey == ownerKey
-                                   && item.JobKey == jobId.JobKey)
-                    .OrderByDescending(item => item.CreatedAtUtcTicks)
-                    .ThenByDescending(item => item.InstanceId)
-                    .FirstOrDefaultAsync(token);
-                latest.Add(jobId, entity is null ? null : ToExecution(entity));
-            }
-
-            return (IReadOnlyDictionary<JobId, JobExecutionInstance?>)latest;
+                .ToDictionaryAsync(row => row.State, row => row.Count, token);
+            return new JobQueueCounts(counts.GetValueOrDefault(JobExecutionState.Queued),
+                counts.GetValueOrDefault(JobExecutionState.Running));
         }, cancellationToken);
     }
 

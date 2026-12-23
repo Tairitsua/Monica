@@ -65,8 +65,8 @@
     <dl class="scheduler-pulse__facts">
         <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:DecidedReliability",Reliability]</dd></div>
         <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</dd></div>
-        <div data-tone="warning"><dt><i></i>@L["ExecutionStates:Skipped"]</dt><dd>@Count(JobExecutionState.Skipped).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:SkipFact"]</dd></div>
-        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@StateCounts.GetValueOrDefault(JobExecutionState.Running)</dd><dd class="scheduler-pulse__note">@L["Workspace:LiveFact",StateCounts.GetValueOrDefault(JobExecutionState.Queued),Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</dd></div>
+        <div data-tone="warning"><dt><i></i>@L["Workspace:CapacitySkipJobs"]</dt><dd>@_jobs.Count(job => job.HadCapacitySkip(Start, _acceptedAt)).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:SkipFact"]</dd></div>
+        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@Queue.Running</dd><dd class="scheduler-pulse__note">@L["Workspace:LiveFact",Queue.Queued,Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</dd></div>
     </dl>
     <div class="scheduler-pulse__instrument">
         <header>
@@ -82,7 +82,7 @@
         @if (_error is not null) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@_error</div> }
         @if (_sample?.IsTruncated == true) { <p class="scheduler-pulse__limit">@L["Workspace:SampleTruncated"]</p> }
         <div class="scheduler-pulse__legend">
-            @foreach (var state in new[] { JobExecutionState.Succeeded, JobExecutionState.Failed, JobExecutionState.Skipped, JobExecutionState.Running })
+            @foreach (var state in _legendStates)
             {
                 <span data-state="@state.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{state}"]</span>
             }
@@ -252,7 +252,7 @@
     /// <summary>Gets the parent's accepted observation instant; a failed parent refresh leaves it frozen.</summary>
     [Parameter] public DateTimeOffset CapturedAtUtc { get; set; }
     /// <summary>Gets whole-scope state counts from the same accepted overview, independently of timeline sample bounds.</summary>
-    [Parameter, EditorRequired] public IReadOnlyDictionary<JobExecutionState, int> StateCounts { get; set; } = new Dictionary<JobExecutionState, int>();
+    [Parameter, EditorRequired] public JobQueueCounts Queue { get; set; }
     /// <summary>Gets the route-held window size in minutes.</summary>
     [Parameter] public int WindowMinutes { get; set; } = 60;
     /// <summary>Gets the route-held name, key or owner search.</summary>
@@ -266,6 +266,7 @@
     private CancellationTokenSource? _loadCancellation;
     private ExecutionDialogSession? _inspectors;
     private SchedulerExecutionSample? _sample;
+    private IReadOnlyList<JobExecutionState> _legendStates = [];
     private IReadOnlyList<SchedulerJobEvidence> _jobs = [];
     private int _acceptedDefinitionTotal;
     private bool DefinitionsTruncated => _jobs.Count < _acceptedDefinitionTotal;
@@ -350,7 +351,10 @@
                     var cursors = new Dictionary<JobId, JobOperationalSummary>();
                     for (var page = 1; page <= Math.Ceiling(definitions.Length / 200d); page++)
                     {
-                        var response = await Facade.QueryOperationalSummariesAsync(new JobDefinitionQuery { PageNumber = page, PageSize = 200 }, token);
+                        var response = await Facade.QueryOperationalSummariesAsync(new JobDefinitionQuery
+                        {
+                            PageNumber = page, PageSize = 200, SortField = JobDefinitionSortField.OwnerKey
+                        }, token);
                         if (RejectRead(response)) return;
                         var cursorPage = response.Data!;
                         foreach (var summary in cursorPage.Items) cursors[summary.Definition.Id] = summary;
@@ -366,6 +370,8 @@
                         _sample = sample;
                         _analytics = analytics;
                         _jobs = jobs;
+                        _legendStates = [.. JobSchedulerUiPresentation.GetOutcomes(sample.Records.Any(record => record.State == JobExecutionState.Skipped)),
+                            JobExecutionState.Running, JobExecutionState.Queued];
                         _acceptedDefinitionTotal = definitionTotal;
                         _cursors = cursors;
                         _hovered = null;
@@ -404,6 +410,7 @@
         _sample = null;
         _analytics = null;
         _jobs = [];
+        _legendStates = [];
         _acceptedDefinitionTotal = 0;
         _cursors = new Dictionary<JobId, JobOperationalSummary>();
         _hovered = null;
@@ -418,8 +425,7 @@
     [
         ("FailureSignal","error",_jobs.Count(job => job.FailureStreak > 0)),
         ("Intermittent","error",_jobs.Count(job => job.IsIntermittent)),
-        ("OverrunSignal","warning",_jobs.Count(job => job.IsOverrun)),
-        ("SkipSignal","warning",_jobs.Count(job => job.IsSkipping))
+        ("OverrunSignal","warning",_jobs.Count(job => job.IsOverrun))
     ];
     private string AxisZone
     {
@@ -477,11 +483,11 @@
     private RenderFragment JobMark(SchedulerJobEvidence job) =>
         @<MoValueMark Role="@(job.Tone switch { "error" => MoVisualRole.Error, "warning" => MoVisualRole.Warning, _ => MoVisualRole.Neutral })" Href="@JobUrl(job.Definition)">@job.Definition.EffectiveConfiguration.JobName</MoValueMark>;
     private RenderFragment ReasonText(SchedulerJobEvidence job) => @<text>@Reason(job)</text>;
-    private long Count(JobExecutionState state) => _analytics?.Trend.Sum(bucket => state switch { JobExecutionState.Succeeded => bucket.SucceededCount, JobExecutionState.Failed => bucket.FailedCount, JobExecutionState.Skipped => bucket.SkippedCount, _ => 0 }) ?? 0;
+    private long Count(JobExecutionState state) => _analytics?.Trend.Sum(bucket => state switch { JobExecutionState.Succeeded => bucket.SucceededCount, JobExecutionState.Failed => bucket.FailedCount, _ => 0 }) ?? 0;
     private string Reliability => Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed) > 0 ? (Count(JobExecutionState.Succeeded) / (double)(Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed))).ToString("P1") : "—";
     private IEnumerable<JobExecutionSummary> Active => _jobs.SelectMany(job => job.Records).Where(record => record.State is JobExecutionState.Running or JobExecutionState.Queued).DistinctBy(record => record.InstanceId);
     private string Kind(JobExecutionSummary record) => record.State == JobExecutionState.Skipped ? "skip" : record.State == JobExecutionState.Running || SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt)?.TotalMinutes > _acceptedMinutes / 250d ? "bar" : "tick";
-    private string Reason(SchedulerJobEvidence job) => job.FailureStreak > 0 ? L[job.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", job.FailureStreak] : job.IsOverrun ? L["Workspace:OverrunSignal"] : job.IsSkipping ? L["Workspace:SkipSignal"] : job.IsIntermittent ? L["Workspace:Intermittent"] : !job.Definition.IsPresent ? L["Workspace:Standings:absent"] : job.Definition.IsDisabled ? L["Workspace:Standings:paused"] : !job.IsAssessed ? L["Architecture:UnknownReason"] : job.Definition.EffectiveConfiguration.Schedule?.CronExpression ?? L["Workspace:Standings:ondemand"];
+    private string Reason(SchedulerJobEvidence job) => job.FailureStreak > 0 ? L[job.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", job.FailureStreak] : job.IsOverrun ? L["Workspace:OverrunSignal"] : job.IsIntermittent ? L["Workspace:Intermittent"] : !job.Definition.IsPresent ? L["Workspace:Standings:absent"] : job.Definition.IsDisabled ? L["Workspace:Standings:paused"] : !job.IsAssessed ? L["Architecture:UnknownReason"] : job.Definition.EffectiveConfiguration.Schedule?.CronExpression ?? L["Workspace:Standings:ondemand"];
     private IEnumerable<DateTimeOffset> NextPlans(JobDefinition definition)
     {
         if (!SchedulerOptions.Value.AutonomousWork || !definition.IsPresent || definition.IsDisabled

@@ -158,7 +158,7 @@
     "DefinitionSample": "基于已加载的 {0:N0} 个定义，共保留 {1:N0} 个",
     "FailureSignal": "失败信号",
     "OverrunSignal": "超出样本基线",
-    "SkipSignal": "频繁跳过",
+    "CapacitySkipJobs": "满载跳过作业数",
     "CalmFinding": "当前已载窗口未发现所列关注信号。计划与保留历史并列展示，便于核对下一步。",
     "Windows": {
       "15": "15 分钟",
@@ -228,7 +228,7 @@
     "RankVolume": "执行量",
     "RankingCount": "显示 {0} / {1} 个作业",
     "PeakValue": "峰值 {0}",
-    "BucketOutcomes": "{0} 成功 · {1} 失败 · {2} 跳过",
+    "BucketOutcomes": "区间执行结果",
     "TrendHint": "每条泳道独立按峰值缩放。聚焦或悬停读取区间，点击查看记录。",
     "PresentUnit": "已发布",
     "Intermittent": "间歇失败",
@@ -237,7 +237,7 @@
     "PulseWindow": "近 {0} 完成的执行 · 快照时正在处理的任务",
     "DecidedReliability": "占已执行结果 {0}",
     "FailureJobs": "涉及 {0} 个已排名作业",
-    "SkipFact": "已记录，未进入执行队列",
+    "SkipFact": "仅统计最近一次跳过在时段内的已加载作业",
     "LiveFact": "{0} 排队中 · {1} 个已观测工作者",
     "GroupBy": "时间轴分组",
     "ByStanding": "按状态",
@@ -292,11 +292,11 @@
     "PresentAbsent": "在场 / 缺席",
     "RunningQueued": "执行中 / 排队中",
     "PublicationCount": "显示 {0} / {1} 个所有者",
-    "LedgerCountFinding": "当前筛选匹配 {0} 条保留记录。此时间范围内有 {1} 次失败、{2} 次跳过，可按状态进一步筛选。",
+    "LedgerCountFinding": "当前筛选匹配 {0} 条保留记录。此时间范围内有 {1} 次失败、{2} 次取消，可按状态进一步筛选。",
     "CompletedDistribution": "按完成时间分布 · 各状态独立刻度，点击或拖选区间放大。",
     "RecordedDistribution": "按记录时间分布 · 各状态独立刻度，点击或拖选区间放大。",
     "IndependentPeaks": "独立刻度",
-    "OtherStates": "活动 / 取消",
+    "OtherStates": "未结束",
     "Peak": "峰值 {0}",
     "ZoomHint": "选择区间放大 · 拖动或按 Shift + 方向键选择范围",
     "ZoomSelection": "放大选中区间",
@@ -409,7 +409,7 @@
     "Succeeded": "成功",
     "Failed": "失败",
     "Cancelled": "已取消",
-    "Skipped": "已跳过"
+    "Skipped": "历史跳过"
   },
   "JobTypes": {
     "Recurring": "周期作业",
@@ -830,9 +830,9 @@
     "Metrics": {
       "Reliability": "成功占比",
       "Throughput": "每小时已执行完成数",
-      "ScheduleFulfillment": "周期调度派发达成率",
+      "ScheduledExecutions": "已结束的定时执行",
       "DecidedRuns": "基于 {0} 次成功或失败完成",
-      "ScheduledDispositions": "基于 {0} 个已完成周期调度结果；跳过的计划未派发",
+      "ScheduledExecutionsHint": "不含手动执行和满载跳过",
       "ExecutionSample": "{1} 小时内有 {0} 次已执行完成"
     },
     "Trend": {

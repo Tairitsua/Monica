@@ -74,10 +74,11 @@ Save policy and schedule changes separately. Both require `JobSchedulerPermissio
 
 ## Reading workbench evidence accurately
 
-Overview loads up to 500 definitions and 12 recent executions. `JobSchedulerOverview.TotalDefinitionCount` counts all retained definitions, including unpublished ones. When the sample is partial, the pulse shows its coverage beside the attention count. It samples up to 2,000 executions and hides the navigation badge if either sample is truncated. Queue counts still cover the scope.
+Overview returns up to 500 definitions. `JobSchedulerOverview.TotalDefinitionCount` includes unpublished definitions. `Queue.Queued` and `Queue.Running` cover the scope. Read the ledger with `QueryExecutionsAsync`. Pulse samples up to 2,000 executions and shows partial definition coverage beside the attention count. A truncated sample hides the navigation badge.
 
 Catalog filters and totals cover at most 2,000 definitions. Ledger pages hold at most 200 rows.
 
-- Readiness reflects local cycles. Check the blocked slot count when a worker degrades. Compare the local publication revision with the accepted revision in each owner’s publication details when troubleshooting a rollout. Running counts include remote owners. Publication timestamps show when startup declarations were checked. Use service discovery to assess replica health. The schedule panel shows cumulative capacity skips separately from historical execution outcomes.
+- Readiness reflects local cycles. Check the blocked slot count when a worker degrades. Compare the local publication revision with the accepted revision in each owner’s publication details when troubleshooting a rollout. Running counts include remote owners. Publication timestamps show when startup declarations were checked. Use service discovery to assess replica health.
+- The schedule panel shows lifetime capacity skips. Pulse counts loaded jobs whose most recent capacity skip falls in the selected window, once per job. Only historical skips appear in execution charts. The statistics page counts scheduled runs that finished in the window after starting, including cancellations after dispatch.
 - For registry heartbeats, reference `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage, call `AddJobSchedulerServiceDiscoveryInsight()` and grant `ServiceDiscovery.View`. Heartbeats cannot confirm scheduler membership or capacity.
 - Manual mode uses local memory and disables cleanup mutations. Cleanup receipts last for the visit. Check structured facade logs and the execution ledger for durable outcomes.

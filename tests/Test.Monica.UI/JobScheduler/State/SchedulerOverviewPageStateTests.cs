@@ -409,8 +409,7 @@ public sealed class SchedulerOverviewPageStateTests
     {
         Definitions = [],
         TotalDefinitionCount = 0,
-        ExecutionStateCounts = new Dictionary<global::Monica.JobScheduler.Models.Execution.JobExecutionState, int>(),
-        RecentExecutions = [],
+        Queue = default,
         CapturedAtUtc = capturedAt ?? InitialTime
     };
 

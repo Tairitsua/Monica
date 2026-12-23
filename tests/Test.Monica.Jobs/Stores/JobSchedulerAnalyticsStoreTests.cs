@@ -101,7 +101,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GetExecutionAnalyticsAsync_WhenRecurringDispositionsMixWithOtherOrigins_ShouldUseOnlyScheduledDispatchDenominator(bool useEfCore)
+    public async Task GetExecutionAnalyticsAsync_WhenOriginsMix_ShouldCountOnlyScheduledExecutionsThatStarted(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START);
         await fixture.SyncAsync(StoreFixture.OWNER_A,
@@ -118,8 +118,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
         skipped.Execution.Should().BeNull();
 
         var onlySkipped = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
-        onlySkipped.RecurringScheduleDispositionCount.Should().Be(0);
-        onlySkipped.RecurringScheduleFulfillment.Should().Be(0);
+        onlySkipped.ScheduledExecutionCount.Should().Be(0);
         onlySkipped.Reliability.Should().Be(0);
         onlySkipped.Duration.Count.Should().Be(0);
         var failedLease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, WORKER, ["jobs.recurring"])).Single();
@@ -140,12 +139,21 @@ public sealed class JobSchedulerAnalyticsStoreTests
 
         var snapshot = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
         snapshot.CompletedTerminalCount.Should().Be(4);
-        snapshot.RecurringScheduleDispositionCount.Should().Be(1);
-        snapshot.RecurringScheduleFulfillment.Should().Be(1);
+        snapshot.ScheduledExecutionCount.Should().Be(1);
         snapshot.Reliability.Should().BeApproximately(2.0 / 3, 0.0001);
         snapshot.ExecutedTerminalCount.Should().Be(3);
         snapshot.Duration.Count.Should().Be(3);
         snapshot.Duration.Minimum.Should().Be(TimeSpan.Zero);
+
+        fixture.Time.Advance(TimeSpan.FromHours(1));
+        await MaterializeAsync(fixture, cursor.CursorKey, "cancelled-after-start");
+        var started = (await fixture.ClaimAsync(StoreFixture.OWNER_A, WORKER, ["jobs.recurring"])).Single();
+        await fixture.Store.RequestCancellationAsync(fixture.Scope, started.Execution.InstanceId,
+            cancellationToken: TestContext.Current.CancellationToken);
+        await fixture.Store.ReleaseLeaseAsync(started.LeaseKey, TestContext.Current.CancellationToken);
+        var extended = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope,
+            query with { EndTimeUtc = RANGE_START.AddHours(5) }, TestContext.Current.CancellationToken);
+        extended.ScheduledExecutionCount.Should().Be(2);
     }
 
     [Theory]

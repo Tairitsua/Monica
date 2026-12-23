@@ -1,11 +1,14 @@
 @using System.Globalization
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
+@{
+    var outcomes = JobSchedulerUiPresentation.GetOutcomes(Snapshot.Trend.Any(bucket => bucket.SkippedCount > 0));
+}
 <section class="an-trend" aria-labelledby="an-trend-title">
     <header class="an-sectionhead"><div><h2 id="an-trend-title">@L["Analytics:Trend:Title"]</h2><p>@L["Analytics:Trend:Description"]</p></div><span>@L[Snapshot.BucketSize == JobExecutionAnalyticsBucketSize.Hour ? "Analytics:Trend:HourBuckets" : "Analytics:Trend:DayBuckets"]</span></header>
     <div class="an-lanes">
         <ExecutionBuckets Count="@Snapshot.Trend.Count" @key="Snapshot.Trend.Count">
-            @foreach (var state in States)
+            @foreach (var state in outcomes)
             {
                 var peak = Snapshot.Trend.Select(bucket => Count(bucket, state)).DefaultIfEmpty(0).Max();
                 var label = L[$"ExecutionStates:{state}"];
@@ -19,7 +22,7 @@
                             var value = Count(bucket, state);
                             var height = peak == 0 ? 0 : Math.Max(value > 0 ? 5 : 0, value * 100d / peak);
                             var description = Label(bucket, state);
-                            <a data-bucket="@column" tabindex="@(state == States[0] && column == Snapshot.Trend.Count - 1 ? 0 : -1)"
+                            <a data-bucket="@column" tabindex="@(state == JobExecutionState.Succeeded && column == Snapshot.Trend.Count - 1 ? 0 : -1)"
                                class="an-bar @(column == Selected ? "is-selected" : null) @(value == 0 ? "is-zero" : null)"
                                href="@Ledger(bucket, state)" title="@description" aria-label="@description"
                                @onfocus="@(() => { _hover = null; _selected = column; })"
@@ -41,8 +44,8 @@
     {
         <div class="an-readout" aria-live="polite">
             <time>@TimePresentation.FormatRange(current.StartTimeUtc,current.EndTimeUtc)</time>
-            <span class="an-readout-pills" role="group" aria-label="@L["Workspace:BucketOutcomes",current.SucceededCount,current.FailedCount,current.SkippedCount]">
-                @foreach (var state in States)
+            <span class="an-readout-pills" role="group" aria-label="@L["Workspace:BucketOutcomes"]">
+                @foreach (var state in outcomes)
                 {
                     var count = Count(current, state);
                     <span class="an-rpill @(count == 0 ? "is-zero" : null)" data-state="@state"><i aria-hidden="true"></i>@L[$"ExecutionStates:{state}"] <b>@count.ToString("N0")</b></span>
@@ -52,7 +55,34 @@
         </div>
     }
     <p class="an-chart-foot">@L["Workspace:TrendHint"]</p>
-    <details class="an-data"><summary>@L["Analytics:Trend:ViewData"]</summary><div class="an-bucket-table"><table><thead><tr><th>@L["Analytics:Trend:Interval"]</th>@foreach(var state in States.Append(JobExecutionState.Cancelled)) { <th>@L[$"ExecutionStates:{state}"]</th> }</tr></thead><tbody>@foreach(var bucket in Snapshot.Trend) { <tr><td>@TimePresentation.FormatRange(bucket.StartTimeUtc,bucket.EndTimeUtc)</td>@foreach(var state in States.Append(JobExecutionState.Cancelled)) { <td>@Count(bucket,state)</td> }</tr> }</tbody></table></div></details>
+    <details class="an-data">
+        <summary>@L["Analytics:Trend:ViewData"]</summary>
+        <div class="an-bucket-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>@L["Analytics:Trend:Interval"]</th>
+                        @foreach (var state in outcomes)
+                        {
+                            <th>@L[$"ExecutionStates:{state}"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var bucket in Snapshot.Trend)
+                    {
+                        <tr>
+                            <td>@TimePresentation.FormatRange(bucket.StartTimeUtc, bucket.EndTimeUtc)</td>
+                            @foreach (var state in outcomes)
+                            {
+                                <td>@Count(bucket, state)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
 </section>
 @code {
     /// <summary>Gets fixed completion buckets from one accepted analytics query.</summary>
@@ -61,7 +91,6 @@
     [Parameter] public string? Owner { get; set; }
     /// <summary>Gets the exact job carried into every interval drilldown.</summary>
     [Parameter] public string? Job { get; set; }
-    private static readonly JobExecutionState[] States=[JobExecutionState.Succeeded,JobExecutionState.Failed,JobExecutionState.Skipped];
     private int? _selected,_hover;
     private int Selected=>Math.Clamp(_hover??_selected??Snapshot.Trend.Count-1,0,Math.Max(0,Snapshot.Trend.Count-1));
     private JobExecutionAnalyticsBucket? Current=>Snapshot.Trend.ElementAtOrDefault(Selected);

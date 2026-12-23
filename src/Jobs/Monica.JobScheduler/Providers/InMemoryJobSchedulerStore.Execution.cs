@@ -60,7 +60,7 @@ public sealed partial class InMemoryJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    public Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -81,7 +81,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 .Select(ToSummary)
                 .ToList();
 
-            return Task.FromResult(new QueryResult<JobExecutionInstance>(page, totalCount));
+            return Task.FromResult(new QueryResult<JobExecutionSummary>(page, totalCount));
         }
     }
 
@@ -143,78 +143,21 @@ public sealed partial class InMemoryJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default)
+    public Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default)
     {
         JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
         cancellationToken.ThrowIfCancellationRequested();
-
         lock (_gate)
         {
-            var executions = _executionInstances.Values.Where(execution =>
-                string.Equals(execution.Template.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal));
-            if (startTimeUtc is { } start)
+            var queued = 0;
+            var running = 0;
+            foreach (var execution in _executionInstances.Values)
             {
-                var normalized = NormalizeUtc(start);
-                executions = executions.Where(execution => execution.CreatedAtUtc >= normalized);
+                if (execution.Template.SchedulerScopeKey != schedulerScopeKey) continue;
+                if (execution.State == JobExecutionState.Queued) queued++;
+                else if (execution.State == JobExecutionState.Running) running++;
             }
-
-            if (endTimeUtc is { } end)
-            {
-                var normalized = NormalizeUtc(end);
-                executions = executions.Where(execution => execution.CreatedAtUtc <= normalized);
-            }
-
-            var grouped = executions
-                .GroupBy(execution => execution.State)
-                .ToDictionary(group => group.Key, group => group.Count());
-            IReadOnlyDictionary<JobExecutionState, int> result = Enum
-                .GetValues<JobExecutionState>()
-                .ToDictionary(state => state, state => grouped.GetValueOrDefault(state));
-            return Task.FromResult(result);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default)
-    {
-        JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
-        JobSchedulerIdentity.ValidateStandard(ownerKey, nameof(ownerKey));
-        ArgumentNullException.ThrowIfNull(jobIds);
-        var requestedIds = jobIds.Distinct().ToArray();
-        foreach (var jobId in requestedIds)
-        {
-            jobId.Validate();
-            if (!string.Equals(jobId.OwnerKey, ownerKey, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Requested job '{jobId}' belongs to owner '{jobId.OwnerKey}', not '{ownerKey}'.",
-                    nameof(jobIds));
-            }
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            IReadOnlyDictionary<JobId, JobExecutionInstance?> result = requestedIds.ToDictionary(
-                jobId => jobId,
-                jobId => _executionInstances.Values
-                    .Where(execution =>
-                        string.Equals(execution.Template.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal)
-                        && string.Equals(execution.Template.OwnerKey, ownerKey, StringComparison.Ordinal)
-                        && string.Equals(execution.Template.JobKey, jobId.JobKey, StringComparison.Ordinal))
-                    .OrderByDescending(execution => execution.CreatedAtUtc)
-                    .ThenByDescending(execution => execution.InstanceId, StringComparer.Ordinal)
-                    .Select(ToSummary)
-                    .FirstOrDefault());
-            return Task.FromResult(result);
+            return Task.FromResult(new JobQueueCounts(queued, running));
         }
     }
 
@@ -400,7 +343,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 leases.Add(new JobExecutionLease
                 {
                     GrantedAtUtc = now,
-                    Execution = ToSummary(execution),
+                    Execution = CreateSnapshot(execution),
                     LeaseKey = new JobLeaseKey
                     {
                         SchedulerScopeKey = execution.Template.SchedulerScopeKey,
@@ -493,7 +436,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 return Task.FromResult(new JobCancellationResult
                 {
                     Status = JobCancellationStatus.AlreadyTerminal,
-                    Execution = ToSummary(execution)
+                    Execution = CreateSnapshot(execution)
                 });
             }
 
@@ -522,7 +465,7 @@ public sealed partial class InMemoryJobSchedulerStore
             return Task.FromResult(new JobCancellationResult
             {
                 Status = decision.Status,
-                Execution = ToSummary(execution)
+                Execution = CreateSnapshot(execution)
             });
         }
     }
@@ -590,7 +533,7 @@ public sealed partial class InMemoryJobSchedulerStore
                     now, execution.TimeoutObserved, execution.Template, execution.LeaseLossCount,
                     execution.RetryAttempt, execution.CancellationRequestedAtUtc.HasValue);
                 ApplyTransitionUnsafe(execution, transition, now);
-                recovered.Add(ToSummary(execution));
+                recovered.Add(CreateSnapshot(execution));
             }
 
             return Task.FromResult<IReadOnlyList<JobExecutionInstance>>(recovered);
@@ -605,7 +548,7 @@ public sealed partial class InMemoryJobSchedulerStore
         var key = new ExecutionKey(request.SchedulerScopeKey, request.InstanceId);
         if (_executionInstances.TryGetValue(key, out var existing))
         {
-            return admission.ResolveReplay(ToSummary(existing), existing.InitialAvailableAtUtc);
+            return admission.ResolveReplay(CreateSnapshot(existing), existing.InitialAvailableAtUtc);
         }
 
         var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(
@@ -633,7 +576,7 @@ public sealed partial class InMemoryJobSchedulerStore
             Message = request.EnqueueReason
         });
         _executionInstances.Add(key, execution);
-        return ToSummary(execution);
+        return CreateSnapshot(execution);
     }
 
     private int CountOutstandingExecutionsUnsafe(JobExecutionTemplate template, int capacity) =>
@@ -659,7 +602,7 @@ public sealed partial class InMemoryJobSchedulerStore
         return new JobAttemptCompletionResult
         {
             Status = JobAttemptCompletionStatus.Applied,
-            Execution = ToSummary(execution)
+            Execution = CreateSnapshot(execution)
         };
     }
 
@@ -766,10 +709,10 @@ public sealed partial class InMemoryJobSchedulerStore
     private static JobExecutionInstance ToSnapshot(StoredExecution execution) =>
         CreateSnapshot(execution, true);
 
-    private static JobExecutionInstance ToSummary(StoredExecution execution) =>
-        CreateSnapshot(execution, false);
+    private static JobExecutionSummary ToSummary(StoredExecution execution) =>
+        JobExecutionSummary.From(CreateSnapshot(execution));
 
-    private static JobExecutionInstance CreateSnapshot(StoredExecution execution, bool includeHistory)
+    private static JobExecutionInstance CreateSnapshot(StoredExecution execution, bool includeHistory = false)
     {
         return new JobExecutionInstance
         {
