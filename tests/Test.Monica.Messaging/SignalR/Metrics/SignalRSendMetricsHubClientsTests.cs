@@ -114,6 +114,7 @@ public sealed class SignalRSendMetricsHubClientsTests
 
     private static SignalRConnectionInfo Connection(string userId, string username) => new()
     {
+        HubType = typeof(Hub),
         ConnectionId = $"conn-{username}",
         ClaimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
         [
@@ -132,7 +133,7 @@ public sealed class SignalRSendMetricsHubClientsTests
             return connections;
         }
 
-        public void AddConnection(string connectionId, ClaimsPrincipal claimsPrincipal) => throw new NotSupportedException();
+        public void AddConnection(Type hubType, string connectionId, ClaimsPrincipal claimsPrincipal) => throw new NotSupportedException();
 
         public void RemoveConnection(string connectionId) => throw new NotSupportedException();
 

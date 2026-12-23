@@ -10,71 +10,22 @@ namespace Monica.SignalR.Abstractions;
 /// <typeparam name="TContract">The typed client contract exposed by the hub.</typeparam>
 /// <typeparam name="TUser">The application user projection used by the caller.</typeparam>
 public interface ISignalRHubOperator<TContract, TUser>
-    where TContract : ISignalRHubContract
+    where TContract : class, ISignalRHubContract
     where TUser : ICurrentUser
 {
     /// <summary>
-    /// Gets a client proxy used to invoke methods on connected clients.
+    /// Targets known users, groups, connection IDs or the whole hub through the configured
+    /// SignalR lifetime manager. A backplane can route these sends across instances.
     /// </summary>
     IHubClients<TContract> Clients { get; }
 
-    /// <summary>
-    /// Gets the SignalR group manager.
-    /// </summary>
+    /// <summary>Manages SignalR group membership.</summary>
     IGroupManager Groups { get; }
 
     /// <summary>
-    /// Gets all distinct connected users.
+    /// Selects authenticated connections to this hub on this instance only, even with a backplane.
+    /// Distributed handlers that select local recipients must receive events on each instance.
+    /// Send through each connection's Client to preserve the selection.
     /// </summary>
-    IReadOnlyList<TUser> GetUsers();
-
-    /// <summary>
-    /// Gets connected users that satisfy the supplied connection-aware predicate.
-    /// </summary>
-    IReadOnlyList<TUser> GetUsers(Func<SignalRConnectionInfo, TUser, bool> predicate);
-
-    /// <summary>
-    /// Gets connected users that satisfy the supplied user predicate.
-    /// </summary>
-    IReadOnlyList<TUser> GetUsers(Predicate<TUser> predicate);
-
-    /// <summary>
-    /// Gets the first connected user that matches the supplied user name.
-    /// </summary>
-    TUser? GetUser(string username);
-
-    /// <summary>
-    /// Gets a client proxy targeting the supplied users.
-    /// </summary>
-    TContract Users(IReadOnlyList<TUser> users);
-
-    /// <summary>
-    /// Gets a client proxy targeting the supplied connection.
-    /// </summary>
-    TContract User(SignalRConnectionInfo connectionInfo);
-
-    /// <summary>
-    /// Gets a client proxy targeting the supplied user.
-    /// </summary>
-    TContract User(TUser user);
-
-    /// <summary>
-    /// Gets a client proxy targeting users that satisfy the supplied connection-aware predicate.
-    /// </summary>
-    TContract Users(Func<SignalRConnectionInfo, TUser, bool> predicate);
-
-    /// <summary>
-    /// Gets a client proxy targeting users that satisfy the supplied user predicate.
-    /// </summary>
-    TContract Users(Predicate<TUser> predicate);
-
-    /// <summary>
-    /// Gets a snapshot of all tracked SignalR connections.
-    /// </summary>
-    IReadOnlyList<SignalRConnectionInfo> GetConnectionInfos();
-
-    /// <summary>
-    /// Determines whether the supplied user still has at least one active SignalR connection.
-    /// </summary>
-    bool IsUserStillOnline(TUser user);
+    SignalRLocalClients<TContract, TUser> Local { get; }
 }

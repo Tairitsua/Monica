@@ -585,7 +585,8 @@
           "src/Messaging/Monica.DataChannel.ActiveMQ",
           "src/Messaging/Monica.DataChannel.UI",
           "src/Messaging/Monica.SignalR",
-          "src/Messaging/Monica.SignalR.UI"
+          "src/Messaging/Monica.SignalR.UI",
+          "src/Tooling/Monica.Generators/Messaging"
         ]
       }
     },

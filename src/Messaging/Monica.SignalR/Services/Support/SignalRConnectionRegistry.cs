@@ -13,10 +13,11 @@ internal sealed class SignalRConnectionRegistry : ISignalRConnectionRegistry
     private readonly ConcurrentDictionary<string, SignalRConnectionInfo> _connections = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public void AddConnection(string connectionId, ClaimsPrincipal claimsPrincipal)
+    public void AddConnection(Type hubType, string connectionId, ClaimsPrincipal claimsPrincipal)
     {
         _connections[connectionId] = new SignalRConnectionInfo
         {
+            HubType = hubType,
             ConnectionId = connectionId,
             ClaimsPrincipal = claimsPrincipal
         };

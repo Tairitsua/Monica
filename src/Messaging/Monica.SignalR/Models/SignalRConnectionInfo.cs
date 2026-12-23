@@ -8,6 +8,9 @@ namespace Monica.SignalR.Models;
 /// </summary>
 public sealed class SignalRConnectionInfo
 {
+    /// <summary>Gets the concrete hub type that accepted the connection.</summary>
+    public required Type HubType { get; init; }
+
     /// <summary>
     /// Gets or sets the SignalR connection identifier.
     /// </summary>

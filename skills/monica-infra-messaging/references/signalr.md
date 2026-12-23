@@ -16,7 +16,33 @@ monica.AddSignalR()
 
 Pass `ISignalRConnectionRegistry` and `ILogger<UpdatesHub>` to the hub base constructor. After build run `app.UseMonica()` then `app.MapMonica()` as part of [host composition](../../monica-infra-hosting/references/host-composition.md). With Authentication, mapped hub routes enter the WebSocket query-token allowlist.
 
-Resolve `ISignalRHubOperator<IUpdatesClient, ICurrentUser>` through DI and select `Clients`, `User(...)`, `Users(...)` or `Groups`. User targeting needs a stable `ICurrentUser.Id`. A custom operator implements `ISignalRHubOperator<TContract,TUser>` with `TUser : ICurrentUser`.
+Resolve `ISignalRHubOperator<IUpdatesClient, ICurrentUser>` through DI. Use `Groups` to manage memberships. A custom operator implements `ISignalRHubOperator<TContract,TUser>` with `TUser : ICurrentUser`.
+
+## Choose the delivery scope
+
+For a known audience, let one replica handle the event. Target `hub.Clients.User(userId)`, `Users(ids)`, `Group(name)` or `All` directly. User IDs must match the configured SignalR user identifier. Configure a shared SignalR backplane for cross-instance delivery. Checking local presence first drops recipients connected elsewhere.
+
+When permissions, filters or reply versions depend on the connection, use [per-instance delivery](event-bus.md) on the distributed handler. Keep shared business effects in a separate competing handler. Wait for the instance subscriptions to report `IsTransportReady` before accepting clients.
+
+```csharp
+[ReceiveOnEachInstance]
+public sealed class DistributedEventHandlerUpdate(IUpdatesOperator hub)
+    : IDistributedEventHandler<Update>
+{
+    public async Task HandleEventAsync(Update update, CancellationToken cancellationToken)
+    {
+        foreach (var connection in hub.Local.Connections)
+        {
+            if (connection.GetState<Watch>() is { } watch && watch.Key == update.Key)
+                await connection.Client.ReceiveUpdate(update, watch.Version);
+        }
+    }
+}
+```
+
+`Local` reads authenticated connections tracked by this hub on this process. Each tab has its own `User` and saved state. `connection.Client` sends only to that tab. Sending to the user ID inside this loop would also reach other sessions and could duplicate or disclose filtered content. `Local.GetUsers()`, `GetUser(username)` and `IsUserOnline(userId)` are local presence queries even with a backplane.
+
+With `Monica.Generators`, `MO3001` warns when a distributed single or batch handler directly uses `Local` without `[ReceiveOnEachInstance]`. The analyzer checks the handler declaration, including inherited attributes. Review indirect calls through services separately.
 
 Detailed errors follow the [application debug policy](../../monica-infra-hosting/references/debug-mode.md), off by default. Conflicting global or mapped-hub options fail validation. Debug mode is independent of test tokens, send metrics and identifier capture.
 

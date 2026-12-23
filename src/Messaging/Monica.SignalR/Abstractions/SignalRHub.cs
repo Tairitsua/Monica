@@ -31,7 +31,7 @@ public abstract class SignalRHub<TContract>(
 
         if (Context.User?.Identity?.IsAuthenticated == true)
         {
-            connectionRegistry.AddConnection(Context.ConnectionId, Context.User);
+            connectionRegistry.AddConnection(GetType(), Context.ConnectionId, Context.User);
         }
 
         await base.OnConnectedAsync();

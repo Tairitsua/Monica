@@ -288,7 +288,7 @@ public sealed class SignalRDebugSessionTests
     public async Task LoadSnapshots_WhenReadsFail_ShouldKeepLastEvidenceAndRecoverToSuccessfulEmptyCaptures()
     {
         await using var scenario = new StateScenario();
-        scenario.Registry.AddConnection("connection-1", AuthenticatedUser());
+        scenario.Registry.AddConnection(typeof(FirstHub), "connection-1", AuthenticatedUser());
         await scenario.State.InitializeAsync();
         var hubsCapturedAt = scenario.State.HubsCapturedAtUtc;
         var usersCapturedAt = scenario.State.ConnectedUsersCapturedAtUtc;
@@ -343,7 +343,7 @@ public sealed class SignalRDebugSessionTests
         await scenario.State.LoadConnectedUsersAsync();
         scenario.State.IsConnectionNotObserved.Should().BeFalse();
         scenario.FacadeServices.IsAvailable = true;
-        scenario.Registry.AddConnection("connection-1", AuthenticatedUser());
+        scenario.Registry.AddConnection(typeof(FirstHub), "connection-1", AuthenticatedUser());
         await scenario.State.LoadConnectedUsersAsync();
         scenario.State.IsConnectionNotObserved.Should().BeFalse();
     }
@@ -443,8 +443,9 @@ public sealed class SignalRDebugSessionTests
     private sealed class RecordingRegistry : ISignalRConnectionRegistry
     {
         private readonly Dictionary<string, SignalRConnectionInfo> _connections = new(StringComparer.Ordinal);
-        public void AddConnection(string connectionId, ClaimsPrincipal claimsPrincipal) => _connections[connectionId] = new()
+        public void AddConnection(Type hubType, string connectionId, ClaimsPrincipal claimsPrincipal) => _connections[connectionId] = new()
         {
+            HubType = hubType,
             ConnectionId = connectionId,
             ClaimsPrincipal = claimsPrincipal
         };
