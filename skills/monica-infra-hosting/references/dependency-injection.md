@@ -4,7 +4,7 @@
 
 Register ordinary services on the owning domain, role or host `IServiceCollection`. Specify contracts, lifetimes and keys explicitly, e.g. `services.AddScoped<IReportReader, ReportReader>()`. Each descriptor owns disposal. Share a scoped dependency instead of returning one disposable from several factories.
 
-Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module that registers each building block.
+Enable the module that registers each building block. Check [assembly discovery](host-composition.md#select-discovery-and-http-exposure) when a type is missing.
 
 | Module | Default registration |
 | --- | --- |

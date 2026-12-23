@@ -107,7 +107,7 @@ Key execution defaults and traps:
 
 ### Commit application writes in one attempt
 
-Register `OrdersDbContext` with `AddRepositoryDbContext`. If the scoped `OrderHolds` service stages writes, declare the [transaction](../../monica-infra-persistence/references/transactions.md) on `ExecuteAsync`.
+Register `OrdersDbContext` with `AddRepository().AddDbContext`. If the scoped `OrderHolds` service stages writes, declare the [transaction](../../monica-infra-persistence/references/transactions.md) on `ExecuteAsync`.
 
 ```csharp
 using Monica.Core.Execution;

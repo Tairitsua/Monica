@@ -71,7 +71,7 @@ Ordinary appsettings files, environment variables, command-line values, and depl
 ### File and database stores
 
 - `UseFileConfigurationStore` persists the metadata, value, and audit state under `RootDirectory` using atomic file replacement.
-- `UseDbConfigurationStore(db => ...)` is provided by `Monica.Configuration.EfCore`. Configure the provider and connection using frozen Startup inputs. The host owns `ConfigurationDbContext` migrations. Apply them before accessing the store. A design-time factory that constructs the context directly supplies EF options and the native application scope’s `IServiceProvider`. Use the common [infrastructure table layout and migration-history policy](../../monica-infra-persistence/references/infrastructure-table-layout.md) in runtime and design-time configuration.
+- `UseDbConfigurationStore(db => ...)` from `Monica.Configuration.EfCore` registers `ConfigurationDbContext` with Repository. Skip a separate `AddDbContext<ConfigurationDbContext>` call. Configure the provider and connection using frozen Startup inputs. The host must apply migrations before accessing the store. A design-time factory that constructs the context directly supplies EF options and the native application scope’s `IServiceProvider`. Use the common [infrastructure table layout and migration-history policy](../../monica-infra-persistence/references/infrastructure-table-layout.md) in runtime and design-time configuration.
 - `AddManagedSeedJsonFile(path)` optionally provides the initial Store document for missing definitions in Automatic mode. It is a provisioning input, outside the runtime provider chain. Existing documents are reused.
 
 ### EF Core schema

@@ -1,6 +1,6 @@
 # Inspect Repository contexts and database evidence
 
-Register the [application's context and provider](repositories.md) through `AddRepositoryDbContext<TContext>()`. In the same web host reference `Monica.Repository.UI` and call `monica.AddRepositoryUI()` inside `AddMonica`. Only Repository registrations appear here. The module requires Repository, module-local localization and Console. Use `AddUIShell()` for the default Shell.
+Register the [application's context and provider](repositories.md) through `AddRepository().AddDbContext<TContext>(configure)`. In the same web host reference `Monica.Repository.UI` and call `monica.AddRepositoryUI()` inside `AddMonica`. Only Repository registrations appear here. The module requires Repository, module-local localization and Console. Use `AddUIShell()` for the default Shell.
 
 Use `Monica.Repository.UI.Pages` for host links. `RepositoryDashboardPage.PAGE_URL` opens the overview. `RepositoryActivityPage.PAGE_URL` and `RepositoryMigrationsPage.PAGE_URL` lead directly to the corresponding evidence for authorized operators.
 

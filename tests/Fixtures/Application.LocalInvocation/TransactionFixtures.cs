@@ -42,8 +42,8 @@ internal class TransactionFactory(bool sharedConnection = true, bool application
         builder.AddTestingOperations<TransactionManifest>();
         builder.AddEventBus().UseNoOpDistributedEventBus();
         builder.AddRepository()
-            .AddRepositoryDbContext<TransactionPrimaryContext>((_, options) => options.UseSqlite("Data Source=unused"))
-            .AddRepositoryDbContext<TransactionSecondaryContext>((services, options) =>
+            .AddDbContext<TransactionPrimaryContext>(options => options.UseSqlite("Data Source=unused"))
+            .AddDbContext<TransactionSecondaryContext>((services, options) =>
             {
                 if (sharedConnection) options.UseSqlite(services.GetRequiredService<TransactionPrimaryContext>().Database.GetDbConnection());
                 else options.UseSqlite("Data Source=unused");

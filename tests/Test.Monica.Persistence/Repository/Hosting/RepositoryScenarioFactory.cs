@@ -36,7 +36,7 @@ internal sealed class RepositoryScenarioFactory(
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         var repository = builder.AddRepository()
-            .AddRepositoryDbContext<TestRepositoryDbContext>((_, db) => db.UseSqlite("Data Source=unused"));
+            .AddDbContext<TestRepositoryDbContext>(db => db.UseSqlite("Data Source=unused"));
         configureRepository?.Invoke(repository);
         if (outbox)
         {

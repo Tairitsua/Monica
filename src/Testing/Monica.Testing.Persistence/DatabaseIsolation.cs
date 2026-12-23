@@ -12,7 +12,7 @@ public static class TestDatabaseServiceCollectionExtensions
 {
     /// <summary>
     /// Uses one named SQLite memory database per scenario host and context type. A host-owned keeper connection
-    /// preserves it while each scope obtains its own context/connection. Requires production AddRepositoryDbContext.
+    /// preserves it while each scope obtains its own context/connection. Requires production registration through <c>AddRepository().AddDbContext</c>.
     /// </summary>
     public static IServiceCollection UseTestDatabase<TDbContext>(this IServiceCollection services,
         Action<IServiceProvider, DbContextOptionsBuilder<TDbContext>>? configureOptions = null)

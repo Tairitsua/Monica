@@ -161,8 +161,8 @@ public sealed class SharedOutboxTests
             builder.AddHostedService(options => options.FailFastOnStartupError = true);
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             var repository = builder.AddRepository()
-                .AddRepositoryDbContext<FirstContext>((_, db) => db.UseSqlite(connection))
-                .AddRepositoryDbContext<SecondContext>((_, db) => db.UseSqlite(secondConnection ?? connection), DbContextProviderType.Default);
+                .AddDbContext<FirstContext>(db => db.UseSqlite(connection))
+                .AddDbContext<SecondContext>(db => db.UseSqlite(secondConnection ?? connection), DbContextProviderType.Default);
             repository.AddOutbox<FirstContext>(ConfigureOutbox);
             repository.AddOutbox<SecondContext>(options =>
             {

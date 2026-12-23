@@ -23,9 +23,9 @@ For application event and handler templates, follow `$monica-application-buildin
 Call `AddOutbox<OrdersDbContext>()` once per context and generate its EF migration:
 
 ```csharp
-var repository = monica.AddRepository()
-    .AddRepositoryDbContext<OrdersDbContext>((_, db) => db.UseSqlite(connectionString));
-repository.AddOutbox<OrdersDbContext>();
+monica.AddRepository()
+    .AddDbContext<OrdersDbContext>(db => db.UseSqlite(connectionString))
+    .AddOutbox<OrdersDbContext>();
 ```
 
 - `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport. For distributed delivery configure a transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.

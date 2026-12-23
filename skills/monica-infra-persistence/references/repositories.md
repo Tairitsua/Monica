@@ -12,16 +12,19 @@ For the context and narrow repository class shapes, use the application reposito
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
+using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 
 builder.AddMonica(monica =>
 {
     monica.AddRepository()
-        .AddRepositoryDbContext<OrdersDbContext>((_, db) => db.UseSqlite(connectionString));
+        .AddDbContext<OrdersDbContext>(db => db.UseSqlite(connectionString));
 });
 ```
 
-`OrdersDbContext` derives from `RepositoryDbContext<OrdersDbContext>`. `AddRepositoryDbContext` defaults to `DbContextProviderType.UnitOfWork` and requires `ModuleUnitOfWork` automatically. The single such context in a domain's core assembly is its [automatic transaction participant](transactions.md#domain-defaults-and-shared-connections). Keep commands and repositories in the same scope. For a store that saves outside a managed operation or participates only by explicit selection, use `DbContextProviderType.Default`. The registered `IDbContextFactory<T>` creates independent scopes for long-lived workers. Dispose factory-created contexts and apply migrations before the first write.
+`OrdersDbContext` derives from `RepositoryDbContext<OrdersDbContext>`. Call `AddDbContext` on the **Repository registration** to include repositories, a scoped provider and `IDbContextFactory<T>`. Use `(sp, db) => ...` for scoped dependencies. Dispose factory-created contexts, each of which owns a new scope.
+
+`DbContextProviderType.UnitOfWork` is the default and adds UnitOfWork automatically. A domain's sole participating context needs no `ForDomain` mapping. For joint writes use [one shared connection](transactions.md#domain-defaults-and-shared-connections). Use `DbContextProviderType.Default` for independent or explicitly selected stores. Apply migrations before the first write.
 
 Expose each aggregate as a public instance `DbSet<TEntity>`. For `IEntity` sets Monica registers transient `IRepository<TEntity>` and `IEfEntityStore<TEntity>` services against the scoped context. `IEntity<TKey>` also supplies both keyed contracts. Existing registrations take priority. Navigation-only entities receive no automatic repository.
 
@@ -93,7 +96,7 @@ The host must first register its context, then select exactly one singleton `IBu
 
 ```csharp
 monica.AddRepository()
-    .AddRepositoryDbContext<OrdersDbContext>((_, db) => ConfigureDatabase(db))
+    .AddDbContext<OrdersDbContext>(ConfigureDatabase)
     .UseBulkInsert<OrdersDbContext, ApplicationBulkInsertProvider>();
 ```
 

@@ -188,8 +188,8 @@ file sealed class EfCoreStoreFixture : StoreFixture
         await connection.OpenAsync();
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonica(monica => monica.AddRepository()
-            .AddRepositoryDbContext<JobSchedulerDbContext>(
-                (_, options) => options.UseSqlite(connection.ConnectionString).AddInterceptors(interceptors), DbContextProviderType.Default));
+            .AddDbContext<JobSchedulerDbContext>(
+                options => options.UseSqlite(connection.ConnectionString).AddInterceptors(interceptors), DbContextProviderType.Default));
         builder.Services.AddMonicaTestSeams();
         builder.Services.AddSingleton<TimeProvider>(time);
         var host = builder.Build();

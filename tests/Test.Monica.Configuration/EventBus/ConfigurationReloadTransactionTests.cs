@@ -147,8 +147,8 @@ public sealed class ConfigurationReloadTransactionTests
             });
             monica.AddBuildingBlocks();
             monica.AddRepository()
-                .AddRepositoryDbContext<FirstWriteContext>((_, options) => options.UseSqlite("Data Source=:memory:"))
-                .AddRepositoryDbContext<SecondWriteContext>((_, options) => options.UseSqlite("Data Source=:memory:"));
+                .AddDbContext<FirstWriteContext>(options => options.UseSqlite("Data Source=:memory:"))
+                .AddDbContext<SecondWriteContext>(options => options.UseSqlite("Data Source=:memory:"));
             monica.AddExecutionPipeline().AddBehavior<DeliveryProbeBehavior>(
                 descriptorFilter: descriptor => descriptor.Point == EventBusExecutionPoints.DistributedHandler,
                 lifetime: ServiceLifetime.Scoped);

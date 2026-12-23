@@ -116,15 +116,15 @@ public sealed class DeclaredOutboxTests
             monica.AddHostedService(options => options.FailFastOnStartupError = true);
             monica.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             monica.AddRepository()
-                .AddRepositoryDbContext<Writer>(ConfigureWriter)
-                .AddRepositoryDbContext<OtherWriter>(ConfigureWriter, DbContextProviderType.Default)
-                .AddRepositoryDbContext<Store>((_, db) => db.UseSqlite(connection), DbContextProviderType.Default)
+                .AddDbContext<Writer>(ConfigureWriter)
+                .AddDbContext<OtherWriter>(ConfigureWriter, DbContextProviderType.Default)
+                .AddDbContext<Store>(db => db.UseSqlite(connection), DbContextProviderType.Default)
                 .AddOutboxWriter<Writer, Store>(enableWorker: worker)
                 .AddSharedOutboxStore<Store>("application")
                 .AddOutboxWriter<OtherWriter, Store>(enableWorker: worker);
         }
 
-        private void ConfigureWriter(IServiceProvider services, DbContextOptionsBuilder db)
+        private void ConfigureWriter(DbContextOptionsBuilder db)
         {
             Interlocked.Increment(ref WriterContexts);
             db.UseSqlite(writerConnection ?? connection);

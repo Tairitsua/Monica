@@ -294,8 +294,8 @@ public sealed partial class ExternalOutboxLeaseTests
         builder.AddMonica(monica =>
         {
             monica.AddEventBus().UseNoOpDistributedEventBus();
-            monica.AddRepository().AddRepositoryDbContext<ExternalOutboxContext>(
-                (_, options) =>
+            monica.AddRepository().AddDbContext<ExternalOutboxContext>(
+                options =>
                 {
                     database.ConfigureDbContext(options);
                     configureDbContext?.Invoke(options);

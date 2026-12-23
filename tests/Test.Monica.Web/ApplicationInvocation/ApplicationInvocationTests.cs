@@ -512,12 +512,8 @@ public sealed class ApplicationInvocationTests
                 if (remoteOnly)
                     ((Dictionary<string, ApplicationPlacement>)options.Applications)["external"] = new() { Roles = ["ordering.external"] };
             });
-            builder.AddApplication();
             if (transactions)
-            {
-                builder.AddRepository().AddRepositoryDbContext<OrderingContext>((_, options) => options.UseSqlite("Data Source=unused"));
-                builder.AddUnitOfWork(options => options.ForDomain(DomainId.Ordering, typeof(OrderingContext)));
-            }
+                builder.AddRepository().AddDbContext<OrderingContext>(options => options.UseSqlite("Data Source=unused"));
             builder.AddResultEnvelope().UseResultFieldNames(names => names.Status = "code");
             var applicationInvocation = builder.AddApplicationInvocation();
             if (multipleHttpContributions)

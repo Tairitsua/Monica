@@ -86,7 +86,7 @@ public sealed class ContextAdapterOwnershipTests
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddMonicaTestSeams();
-        builder.AddMonica(monica => monica.AddRepository().AddRepositoryDbContext<OwnerContext>((_, db) => db.UseSqlite(connection)));
+        builder.AddMonica(monica => monica.AddRepository().AddDbContext<OwnerContext>(db => db.UseSqlite(connection)));
         return builder.Build();
     }
 

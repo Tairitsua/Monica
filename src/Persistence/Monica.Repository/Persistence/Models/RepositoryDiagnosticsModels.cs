@@ -5,7 +5,7 @@ namespace Monica.Repository.Persistence.Models;
 
 /// <summary>
 /// Describes a Repository DbContext registration captured when the host calls
-/// <c>AddRepositoryDbContext&lt;TDbContext&gt;</c>.
+/// <c>AddRepository().AddDbContext&lt;TDbContext&gt;</c>.
 /// </summary>
 public sealed record RepositoryDbContextRegistration
 {

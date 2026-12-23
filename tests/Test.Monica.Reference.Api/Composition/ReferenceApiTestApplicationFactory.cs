@@ -88,7 +88,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
                 ["reports"] = new() { Roles = [ReferenceRoles.OrderingReporting] }
             });
         if (Peer is not null)
-            builder.AddRepository().AddRepositoryDbContext<BacklogContext>((_, options) => options.UseSqlite("Data Source=unused"));
+            builder.AddRepository().AddDbContext<BacklogContext>(options => options.UseSqlite("Data Source=unused"));
         builder.AddApiClient().ConfigHttpClientRegisterProvider<PeerProvider>()
             .ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() => new PeerHandler(this)));
     }

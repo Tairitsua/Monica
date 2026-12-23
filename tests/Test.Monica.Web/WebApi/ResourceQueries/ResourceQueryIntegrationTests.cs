@@ -860,8 +860,8 @@ public sealed class ResourceQueryIntegrationTests
             builder.AddApplicationEndpoints();
             builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             builder.AddSwagger();
-            builder.AddRepository().AddResourceQueries().AddRepositoryDbContext<ResourceQueryContext>(
-                (_, options) => options.UseSqlite("Data Source=unused"));
+            builder.AddRepository().AddResourceQueries().AddDbContext<ResourceQueryContext>(
+                options => options.UseSqlite("Data Source=unused"));
         }
 
         protected override void ConfigureServices(IServiceCollection services)

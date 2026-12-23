@@ -26,7 +26,7 @@ internal sealed class SnapshotScenarioFactory(ProjectionProbe? probe = null, Sna
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         var repository = builder.AddRepository()
-            .AddRepositoryDbContext<SnapshotTestDbContext>((_, db) =>
+            .AddDbContext<SnapshotTestDbContext>(db =>
             {
                 db.UseSqlite($"Data Source={databasePath ?? "unused"};Pooling=False");
                 if (interceptor is not null) db.AddInterceptors(interceptor);

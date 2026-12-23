@@ -80,7 +80,7 @@ public sealed class OperationPersistenceTests
         var error = await Assert.ThrowsAnyAsync<Exception>(() =>
             new PersistenceFactory(current: null).CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains(nameof(OrderingContext), error.ToString());
-        Assert.Contains("AddRepositoryDbContext", error.ToString());
+        Assert.Contains("AddRepository().AddDbContext", error.ToString());
     }
 
     [Fact]
@@ -152,10 +152,10 @@ public sealed class OperationPersistenceTests
             builder.AddTestRouting();
             builder.AddEventBus().UseNoOpDistributedEventBus();
             var repository = builder.AddRepository()
-                .AddRepositoryDbContext<HostContext>((_, _) => throw new InvalidOperationException("The host store must not be selected."))
-                .AddRepositoryDbContext<OrderingHistoryContext>((_, db) => db.UseSqlite("Data Source=unused"), history);
+                .AddDbContext<HostContext>(_ => throw new InvalidOperationException("The host store must not be selected."))
+                .AddDbContext<OrderingHistoryContext>(db => db.UseSqlite("Data Source=unused"), history);
             if (current is { } mode)
-                repository.AddRepositoryDbContext<OrderingContext>((_, db) => db.UseSqlite("Data Source=unused"), mode)
+                repository.AddDbContext<OrderingContext>(db => db.UseSqlite("Data Source=unused"), mode)
                     .AddInbox<OrderingContext>();
             if (mapDomain)
                 builder.AddUnitOfWork(options => options.ForDomain(DomainId.Ordering, typeof(OrderingContext)));

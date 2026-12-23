@@ -17,10 +17,8 @@ using Monica.Modules;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddMonica(monica =>
 {
-    monica.ConfigureTypeDiscovery(options =>
-        options.Add("Domains.Ordering", "Roles.Ordering", "Platform.Protocol"));
     monica.AddApplicationInvocation();
-    monica.AddWebApi();
+    monica.AddApplicationEndpoints();
 });
 var app = builder.Build();
 app.UseMonica();
@@ -28,6 +26,6 @@ app.MapMonica();
 app.Run();
 ```
 
-The executable references its local roles and declares `[assembly: ApplicationHost]`. Set the AppId and role placement through the [application model](../../monica-infra-hosting/references/application-model.md). `AddApplicationEndpoints()` maps the local execution bindings for published operations. The [HTTP endpoint contract](endpoints-and-execution.md) describes exposure and admission.
+The executable uses project references for its local roles and declares `[assembly: ApplicationHost]`. Set the AppId and role placement through the [application model](../../monica-infra-hosting/references/application-model.md). `AddApplicationEndpoints()` maps the local execution bindings for published operations. The [HTTP endpoint contract](endpoints-and-execution.md) describes exposure and admission.
 
 Grant [permission rules](access-control.md) for protected operations and Swagger. See [host composition](../../monica-infra-hosting/references/host-composition.md) for the web and generic-host lifecycle.

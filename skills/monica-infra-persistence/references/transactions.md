@@ -56,7 +56,7 @@ Test both rejection and technical failure after a flush. Check the caller-safe r
 
 ## Domain defaults and shared connections
 
-With `AddApplicationModel()` or `AddApplicationEndpoints()`, automatic selection uses the operation's domain core assembly.
+With an application model (included by `AddApplicationInvocation()` and `AddApplicationEndpoints()`), automatic selection uses the operation's domain core assembly.
 
 | Eligible registrations in that domain | Automatic transaction |
 | --- | --- |
@@ -64,26 +64,35 @@ With `AddApplicationModel()` or `AddApplicationEndpoints()`, automatic selection
 | Several | Set `ForDomain` or the method's `ExecutionTransaction.DbContextTypes`. Ambiguity fails before the handler runs. |
 | None | Reads can proceed. A shared child may enlist the first participant. |
 
-For current and history contexts, select the primary. Composition validates its registration and domain ownership.
+Joint writes need the same relational provider and `DbConnection` instance. Equal connection strings alone cannot join two connections. For a typed caller with one context per domain, reuse one `SharedConnection` declaration.
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
+
+builder.AddMonica(monica =>
+{
+    monica.AddApplicationInvocation();
+    var repository = monica.AddRepository();
+    var ledger = repository.SharedConnection(
+        () => new SqliteConnection(connectionString),
+        (db, connection) => db.UseSqlite(connection));
+
+    repository.AddDbContext<OrdersDbContext>(ledger)
+        .AddDbContext<InventoryDbContext>(ledger);
+});
+```
+
+Each declaration creates one connection on first use per DI scope. Let DI dispose it. Use the contexts sequentially. For atomic writes, enlist both contexts in the same writable UnitOfWork.
+
+When one domain has both current and history contexts, select its primary explicitly. Composition validates its registration and domain ownership.
 
 ```csharp
 monica.AddUnitOfWork(options =>
 {
     options.ForDomain(ProductDomain.Ordering, typeof(OrderingDbContext));
-});
-```
-
-For atomic writes across contexts, share one scoped `DbConnection` instance and provider. A shared database name alone is insufficient. Configure each participating context against that instance.
-
-```csharp
-builder.Services.AddScoped(_ => new Microsoft.Data.Sqlite.SqliteConnection(connectionString));
-builder.AddMonica(monica =>
-{
-    monica.AddRepository()
-        .AddRepositoryDbContext<OrdersDbContext>((sp, db) =>
-            db.UseSqlite(sp.GetRequiredService<Microsoft.Data.Sqlite.SqliteConnection>()))
-        .AddRepositoryDbContext<InventoryDbContext>((sp, db) =>
-            db.UseSqlite(sp.GetRequiredService<Microsoft.Data.Sqlite.SqliteConnection>()));
 });
 ```
 

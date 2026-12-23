@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Execution;
+using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
@@ -88,45 +89,77 @@ public sealed class SharedTransactionTests
     [InlineData(true)]
     public async Task RunAsync_WhenContextsShareConnection_ShouldUseOneAtomicTransaction(bool fail)
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        using var host = CreateHost(connection, connection);
-        await using (var setup = host.Services.CreateAsyncScope())
-            await setup.ServiceProvider.GetRequiredService<TestRepositoryDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        await using (var operation = host.Services.CreateAsyncScope())
+        var token = TestContext.Current.CancellationToken;
+        var database = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var keeper = new SqliteConnection(database);
+        await keeper.OpenAsync(token);
+        await using var app = await new ConnectionFactory(database).CreateAsync(cancellationToken: token);
+        await using (var setup = app.CreateScope(token))
+            await setup.Resolve<TestRepositoryDbContext>().Database.EnsureCreatedAsync(token);
+
+        await using (var operation = app.CreateScope(token))
         {
-            var manager = operation.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+            var manager = operation.Resolve<IUnitOfWorkManager>();
             var execute = () => manager.RunAsync(async () =>
             {
-                var first = operation.ServiceProvider.GetRequiredService<TestRepositoryDbContext>();
-                var second = operation.ServiceProvider.GetRequiredService<SecondDbContext>();
+                var first = operation.Resolve<TestRepositoryDbContext>();
+                var second = operation.Resolve<SecondDbContext>();
                 first.Add(new HardDeleteRow { Title = "first" });
                 second.Add(new HardDeleteRow { Title = "second" });
-                await manager.Current!.FlushAsync(TestContext.Current.CancellationToken);
+                await manager.Current!.FlushAsync(token);
                 if (fail) throw new ApplicationException();
-            }, new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext), typeof(SecondDbContext)]),
-                TestContext.Current.CancellationToken);
+            }, new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext), typeof(SecondDbContext)]), token);
             if (fail) await Assert.ThrowsAsync<ApplicationException>(execute);
             else await execute();
         }
-        await using var verify = host.Services.CreateAsyncScope();
-        Assert.Equal(fail ? 0 : 2, await verify.ServiceProvider.GetRequiredService<TestRepositoryDbContext>()
-            .HardDeleteRows.CountAsync(TestContext.Current.CancellationToken));
+
+        await using var verify = app.CreateScope(token);
+        Assert.Equal(fail ? 0 : 2, await verify.Resolve<TestRepositoryDbContext>().HardDeleteRows.CountAsync(token));
     }
 
     [Fact]
     public async Task RunAsync_WhenConnectionsAreIndependent_ShouldRejectBeforeHandler()
     {
-        await using var first = new SqliteConnection("Data Source=:memory:");
-        await using var second = new SqliteConnection("Data Source=:memory:");
-        using var host = CreateHost(first, second);
-        await using var scope = host.Services.CreateAsyncScope();
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new ConnectionFactory("Data Source=:memory:", separate: true)
+            .CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
         var invoked = false;
-        await Assert.ThrowsAsync<NotSupportedException>(() => scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>()
+        var error = await Assert.ThrowsAsync<NotSupportedException>(() => scope.Resolve<IUnitOfWorkManager>()
             .RunAsync(() => { invoked = true; return Task.CompletedTask; },
-                new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext), typeof(SecondDbContext)]),
-                TestContext.Current.CancellationToken));
+                new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext), typeof(SecondDbContext)]), token));
+        Assert.Contains("SharedConnection", error.Message);
         Assert.False(invoked);
+    }
+
+    [Fact]
+    public async Task SharedConnection_WhenResolvingContexts_ShouldCreateAndDisposeOneConnectionPerScope()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var factory = new ConnectionFactory("Data Source=:memory:");
+        await using var app = await factory.CreateAsync(cancellationToken: token);
+        await using (var scope = app.CreateScope(token))
+        {
+            var contexts = scope.Resolve<IDbContextFactory<SecondDbContext>>();
+            Assert.Equal(0, factory.Created);
+            var first = scope.Resolve<TestRepositoryDbContext>().Database.GetDbConnection();
+            Assert.Same(first, scope.Resolve<SecondDbContext>().Database.GetDbConnection());
+            Assert.Equal(1, factory.Created);
+
+            await using (var owned = await contexts.CreateDbContextAsync(token))
+            await using (var other = app.CreateScope(token))
+            {
+                var second = other.Resolve<SecondDbContext>().Database.GetDbConnection();
+                Assert.NotSame(first, second);
+                Assert.NotSame(first, owned.Database.GetDbConnection());
+                Assert.NotSame(second, owned.Database.GetDbConnection());
+                Assert.Equal(3, factory.Created);
+            }
+
+            Assert.Equal(2, factory.Disposed);
+            await first.OpenAsync(token);
+        }
+        Assert.Equal(3, factory.Disposed);
     }
 
     [Fact]
@@ -469,6 +502,32 @@ public sealed class SharedTransactionTests
         Assert.Empty(await verify.ServiceProvider.GetRequiredService<TestRepositoryDbContext>().HardDeleteRows.ToListAsync(token));
     }
 
+    private sealed class ConnectionFactory(string connectionString, bool separate = false)
+        : MonicaTestApplicationFactory<ModuleRepository>
+    {
+        public int Created { get; private set; }
+        public int Disposed { get; private set; }
+
+        protected override void ConfigureMonica(IMonicaBuilder monica)
+        {
+            var repository = monica.AddRepository();
+            var ledger = repository.SharedConnection(CreateConnection, Configure);
+            var secondary = separate ? repository.SharedConnection(CreateConnection, Configure) : ledger;
+            repository.AddDbContext<TestRepositoryDbContext>(ledger)
+                .AddDbContext<SecondDbContext>(secondary);
+
+            static void Configure(DbContextOptionsBuilder db, SqliteConnection connection) => db.UseSqlite(connection);
+        }
+
+        private SqliteConnection CreateConnection()
+        {
+            Created++;
+            var connection = new SqliteConnection(connectionString);
+            connection.Disposed += (_, _) => Disposed++;
+            return connection;
+        }
+    }
+
     private static IHost CreateHost(SqliteConnection first, SqliteConnection second,
         DbContextProviderType secondParticipation = DbContextProviderType.UnitOfWork,
         bool withOutbox = false,
@@ -481,12 +540,12 @@ public sealed class SharedTransactionTests
         {
             if (withInbox) monica.ConfigureTypeDiscovery(options => options.Add(typeof(SharedInboxHandler).Assembly));
             var repository = monica.AddRepository()
-                .AddRepositoryDbContext<TestRepositoryDbContext>((_, db) =>
+                .AddDbContext<TestRepositoryDbContext>(db =>
                 {
                     db.UseSqlite(first);
                     if (observer is not null) db.AddInterceptors(observer);
                 }, firstParticipation)
-                .AddRepositoryDbContext<SecondDbContext>((_, db) =>
+                .AddDbContext<SecondDbContext>(db =>
                 {
                     db.UseSqlite(second);
                     if (observer is not null) db.AddInterceptors(observer);

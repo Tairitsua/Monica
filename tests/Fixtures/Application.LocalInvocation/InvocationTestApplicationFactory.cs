@@ -38,7 +38,6 @@ internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<C
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
-        builder.AddApplication();
         builder.AddAuthorization(options =>
         {
             options.AddPermissions("Testing", PermissionScope.Application, p =>
@@ -52,7 +51,7 @@ internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<C
         builder.AddTestingOperations<IdentityManifest>();
         builder.AddApplicationEndpoints();
         builder.ConfigureApplication(options => options.DebugMode = true);
-        builder.AddRepository().AddRepositoryDbContext<OperationDbContext>((_, options) => options.UseSqlite("Data Source=unused"));
+        builder.AddRepository().AddDbContext<OperationDbContext>(options => options.UseSqlite("Data Source=unused"));
     }
 
     protected override void ConfigureServices(IServiceCollection services)

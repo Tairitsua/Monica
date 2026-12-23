@@ -62,7 +62,7 @@ public static class ModuleJobSchedulerEfCoreRegistrationExtensions
         ArgumentNullException.ThrowIfNull(optionsAction);
 
         module.Require<ModuleRepository, ModuleRepositoryOption>(repository =>
-            repository.AddRepositoryDbContext<JobSchedulerDbContext>(optionsAction, DbContextProviderType.Default));
+            repository.AddDbContext<JobSchedulerDbContext>(optionsAction, DbContextProviderType.Default));
         module.ConfigureServices(context =>
         {
             context.Services.TryAddSingleton<EfCoreJobSchedulerStore>();

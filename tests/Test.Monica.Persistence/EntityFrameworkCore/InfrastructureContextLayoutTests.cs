@@ -68,9 +68,9 @@ public sealed class InfrastructureContextLayoutTests
         {
             monica.AddEventBus().UseNoOpDistributedEventBus();
             monica.AddRepository()
-                .AddRepositoryDbContext<ConfigurationDbContext>(Configure)
-                .AddRepositoryDbContext<JobSchedulerDbContext>(Configure)
-                .AddRepositoryDbContext<LayoutRepositoryContext>(Configure)
+                .AddDbContext<ConfigurationDbContext>(Configure)
+                .AddDbContext<JobSchedulerDbContext>(Configure)
+                .AddDbContext<LayoutRepositoryContext>(Configure)
                 .AddOutbox<LayoutRepositoryContext>(o =>
                 {
                     o.EnableWorker = false;
@@ -86,7 +86,7 @@ public sealed class InfrastructureContextLayoutTests
             services.Configure<ModuleJobSchedulerEfCoreOption>(o => o.LeaseTable.ExcludeFromMigrations = exclude);
         }
 
-        private void Configure(IServiceProvider _, DbContextOptionsBuilder options)
+        private void Configure(DbContextOptionsBuilder options)
         {
             switch (provider)
             {

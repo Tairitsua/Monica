@@ -4,7 +4,7 @@ Reference and import `Monica.Testing.Persistence` for the database helpers. For 
 
 ## Default SQLite Scenario
 
-Register the production context with `AddRepositoryDbContext` first, then call `services.UseTestDatabase<TContext>()` in the factory’s `ConfigureServices`. This replaces provider options while retaining the production context, provider, repository and transaction registration.
+Register the production context with `AddRepository().AddDbContext` first, then call `services.UseTestDatabase<TContext>()` in the factory’s `ConfigureServices`. This replaces provider options while retaining the production context, provider, repository and transaction registration.
 
 A host-owned keeper connection preserves a uniquely named in-memory SQLite database. Each operation resolves a fresh context and connection. A scoped `ITestApplicationInitializer` creates the schema before startup. Register dependent initializers after the database setup. Disposing the scenario releases the database; another scenario never shares it.
 

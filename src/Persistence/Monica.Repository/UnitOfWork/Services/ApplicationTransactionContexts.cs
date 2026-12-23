@@ -30,7 +30,7 @@ internal sealed class ApplicationTransactionContexts
             if (context.Assembly.GetName().Name != owner.AssemblyName)
                 throw new InvalidOperationException($"Transaction context '{context}' is not owned by domain '{domain}'.");
             if (!registered[owner.AssemblyName].Any(r => r.DbContextType == context))
-                throw new InvalidOperationException($"Transaction default '{context}' for domain '{domain}' requires AddRepositoryDbContext.");
+                throw new InvalidOperationException($"Transaction default '{context}' for domain '{domain}' requires AddRepository().AddDbContext<{context.Name}>(...).");
             defaults.Add(domain, [context]);
         }
 

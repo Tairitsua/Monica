@@ -131,7 +131,7 @@ public sealed class ExecutionTransactionPolicyTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddRepository()
-                .AddRepositoryDbContext<TestRepositoryDbContext>((_, options) => options.UseSqlite("Data Source=unused"));
+                .AddDbContext<TestRepositoryDbContext>(options => options.UseSqlite("Data Source=unused"));
             builder.AddExecutionPipeline();
         }
 

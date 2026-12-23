@@ -384,7 +384,8 @@ public sealed class UnitOfWorkManager(
         if (additional.Any(x => !ReferenceEquals(x.Database.GetDbConnection(), primary.Database.GetDbConnection())
                                || x.Database.ProviderName != primary.Database.ProviderName))
             throw new NotSupportedException("Shared transactions require the same DbConnection instance and relational provider. " +
-                "Use WithTransaction(ApiTransaction.Independent) for an independently committed API call.");
+                "Reuse one repository.SharedConnection(...) declaration for joint writes. " +
+                "Use WithTransaction(ApiTransaction.Independent) only for an independently committed call.");
         foreach (var context in additional)
             if (options.CommandTimeout is { } timeout) context.Database.SetCommandTimeout(timeout);
         if (_transaction is null)

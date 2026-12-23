@@ -7,7 +7,7 @@ builder.AddMonica(monica =>
 {
     monica.AddRepository()
         .AddResourceQueries()
-        .AddRepositoryDbContext<StockDbContext>((_, db) => db.UseSqlite(connectionString));
+        .AddDbContext<StockDbContext>(db => db.UseSqlite(connectionString));
     monica.AddApplicationEndpoints();
 });
 ```

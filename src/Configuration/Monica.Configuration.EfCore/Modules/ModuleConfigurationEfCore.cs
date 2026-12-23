@@ -63,7 +63,7 @@ public static class ModuleConfigurationEfCoreRegistrationExtensions
     public static ModuleRegistration<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption> UseDbContext(this ModuleRegistration<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption> module, Action<IServiceProvider, DbContextOptionsBuilder> optionsAction)
     {
         module.Require<ModuleRepository, ModuleRepositoryOption>(repository =>
-            repository.AddRepositoryDbContext<ConfigurationDbContext>(optionsAction, DbContextProviderType.Default));
+            repository.AddDbContext<ConfigurationDbContext>(optionsAction, DbContextProviderType.Default));
         module.SatisfyFeature(nameof(UseDbContext));
         return module;
     }

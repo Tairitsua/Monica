@@ -1,5 +1,6 @@
-using Monica.Core.Authorization.Models;
+using System.Data.Common;
 using System.Diagnostics.Metrics;
+using Monica.Core.Authorization.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus;
 using Monica.Locker.Leases;
@@ -116,13 +117,52 @@ public class ModuleRepository : MonicaModule<ModuleRepositoryOption>
 public static class ModuleRepositoryRegistrationExtensions
 {
     /// <summary>
-    /// Registers a repository DbContext and the scoped access services used by repositories and long-lived workers.
+    /// Creates a reusable EF provider configuration for contexts that must share one connection in a DI scope.
+    /// Pass the returned delegate to each participating <c>AddDbContext</c> registration on this host.
+    /// </summary>
+    /// <param name="module">The repository registration for the host.</param>
+    /// <param name="factory">Creates a fresh connection on first use in each scope. The scope owns its disposal.</param>
+    /// <param name="configure">Configure the same relational provider with the supplied connection, leaving ownership with DI.</param>
+    /// <typeparam name="TConnection">The provider's connection type.</typeparam>
+    /// <returns>An options callback bound to this declaration's scoped connection.</returns>
+    /// <remarks>
+    /// Each declaration is independent, even for identical connection strings. Factory-created contexts use
+    /// separate scopes. Sharing a connection does not start a transaction or permit concurrent use.
+    /// </remarks>
+    public static Action<IServiceProvider, DbContextOptionsBuilder> SharedConnection<TConnection>(
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module,
+        Func<TConnection> factory,
+        Action<DbContextOptionsBuilder, TConnection> configure)
+        where TConnection : DbConnection
+    {
+        var key = new object();
+        module.ConfigureServices(context => context.Services.AddKeyedScoped<TConnection>(key, (_, _) => factory()));
+        return (services, options) => configure(options, services.GetRequiredKeyedService<TConnection>(key));
+    }
+
+    /// <summary>
+    /// Registers a scoped repository context using the given EF provider configuration.
+    /// The default enables UnitOfWork and selects the domain's sole participating context automatically.
+    /// </summary>
+    /// <remarks>
+    /// Each context created by <see cref="IDbContextFactory{TContext}"/> owns a separate scope.
+    /// Use <c>SharedConnection</c> for multiple contexts participating in one physical transaction.
+    /// </remarks>
+    public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddDbContext<TDbContext>(
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module,
+        Action<DbContextOptionsBuilder> optionsAction,
+        DbContextProviderType dbContextProviderType = DbContextProviderType.UnitOfWork)
+        where TDbContext : RepositoryDbContext<TDbContext>
+        => module.AddDbContext<TDbContext>((_, options) => optionsAction(options), dbContextProviderType);
+
+    /// <summary>
+    /// Registers a repository context with access to scoped services while configuring the EF provider.
     /// </summary>
     /// <param name="module">The Repository module registration being configured.</param>
     /// <typeparam name="TDbContext">The repository DbContext type to register.</typeparam>
     /// <param name="optionsAction">Configures the EF Core provider and options for the DbContext.</param>
     /// <param name="dbContextProviderType">
-    /// Selects transaction participation. UnitOfWork is the default; Default is for independently managed stores.
+    /// Defaults to <see cref="DbContextProviderType.UnitOfWork"/>. Use <see cref="DbContextProviderType.Default"/> for independently managed stores.
     /// Both modes resolve the same directly registered scoped context.
     /// </param>
     /// <returns>The repository module registration for method chaining.</returns>
@@ -134,7 +174,10 @@ public static class ModuleRepositoryRegistrationExtensions
     /// from long-lived services. This host-owned factory replaces any earlier factory registration for the same
     /// context so the ownership guarantee cannot be bypassed accidentally.
     /// </remarks>
-    public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddRepositoryDbContext<TDbContext>(this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, Action<IServiceProvider, DbContextOptionsBuilder> optionsAction, DbContextProviderType dbContextProviderType = DbContextProviderType.UnitOfWork)
+    public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddDbContext<TDbContext>(
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module,
+        Action<IServiceProvider, DbContextOptionsBuilder> optionsAction,
+        DbContextProviderType dbContextProviderType = DbContextProviderType.UnitOfWork)
         where TDbContext : RepositoryDbContext<TDbContext>
     {
         if (dbContextProviderType == DbContextProviderType.UnitOfWork)

@@ -67,7 +67,7 @@ public sealed class RepositoryOptionsCompositionTests
     private sealed class Factory : MonicaTestApplicationFactory<ModuleRepository>
     {
         protected override void ConfigureMonica(IMonicaBuilder monica)
-            => monica.AddRepository().AddRepositoryDbContext<OptionsContext>((provider, options) =>
+            => monica.AddRepository().AddDbContext<OptionsContext>((provider, options) =>
                 options.UseSqlite(provider.GetRequiredService<Session>().Connection));
 
         protected override void ConfigureServices(IServiceCollection services)

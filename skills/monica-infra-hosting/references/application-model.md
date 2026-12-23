@@ -53,11 +53,7 @@ Supply the complete `Deployment:Applications` map in **one provider** or set `Mo
 }
 ```
 
-```csharp
-builder.AddMonica(monica => monica.AddApplicationModel());
-```
-
-Use [`AddApplicationInvocation()`](../../monica-infra-execution/references/invocation.md) for typed callers or [`AddApplicationEndpoints()`](../../monica-infra-web/references/endpoints-and-execution.md) for receivers. Both include the model.
+Use [`AddApplicationInvocation()`](../../monica-infra-execution/references/invocation.md) for typed callers and [`AddApplicationEndpoints()`](../../monica-infra-web/references/endpoints-and-execution.md) for receivers. Each brings in `AddApplication()` and `AddApplicationModel()` automatically. Select `AddApplicationModel(...)` explicitly for model options or a model-only host.
 
 - Every known product role needs exactly one owner. Roles assigned to the current `AppId` need local implementations. A pure caller can declare `Roles: []`.
 - The current `Application:AppId` selects an entry. Its `AppName` defaults to the AppId. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment. Configuration changes require restart.

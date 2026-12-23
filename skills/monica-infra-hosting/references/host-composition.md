@@ -44,7 +44,7 @@ A module can contribute a Managed definition through `DeclareManagedSettings<T>(
 
 ## Select discovery and HTTP exposure
 
-Register ordinary services explicitly on `IServiceCollection`. Use `monica.ConfigureTypeDiscovery(options => options.Add(typeof(OrderHandler).Assembly))` with a type from an assembly the host needs. Include all packaged domain cores and role implementations, even for roles placed elsewhere. Local calls can still need them. Include contract assemblies too, especially generic event definitions. Each module owns its discovery and registration rules.
+Register ordinary services on `IServiceCollection`. Discovery includes the executable and its reachable project references by default. Add missing assemblies, such as package implementations, with `monica.ConfigureTypeDiscovery(types => types.Add(typeof(OrderHandler).Assembly))`. Use `ExcludeDefault()` only for a complete custom scope. Include contracts, domain cores and packaged role implementations even for roles placed elsewhere. Local calls can still need them.
 
 On a supporting module registration, chain `UseManagementApi()` to select its optional management routes. Grant the required permissions separately. Unconfigured permissions deny access. Workbench registration alone does not select a management group. Check the [HTTP visibility rules](../../monica-infra-web/references/api-documentation-and-visibility.md) for feature-specific endpoints.
 

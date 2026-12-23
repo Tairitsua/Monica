@@ -122,7 +122,7 @@ public sealed class ChainTracingEfOptionsTests
         {
             monica.AddChainTracing().UseEntityFrameworkCoreTracing().UseEntityFrameworkCoreTracing();
             if (mode == "repository")
-                monica.AddRepository().AddRepositoryDbContext<RepositoryContext>((_, options) =>
+                monica.AddRepository().AddDbContext<RepositoryContext>(options =>
                     options.UseSqlite("Data Source=:memory:"));
         }
 
