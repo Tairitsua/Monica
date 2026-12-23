@@ -1,8 +1,5 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using System.Diagnostics.Metrics;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -44,7 +41,6 @@ internal sealed class JobSchedulingHostedService(
     private readonly HashSet<string> _published = new(StringComparer.Ordinal);
     private readonly Counter<long>? _skipped = meterFactory?.Create(Metrics.JobExecutionWorkerMetricNames.MeterName)
         .CreateCounter<long>("monica.jobscheduler.occurrences.skipped", "occurrences");
-    private TimeSpan _nextDelay;
     private readonly LeaseCoordinator? _historyCoordinator = historyCleanupLeases is null ? null : new(
         historyCleanupLeases.Store, schedulerOptions.Value.WorkerInstanceId, timeProvider, logger,
         CoordinatorOptions(schedulerOptions.Value), meterFactory);
@@ -72,9 +68,9 @@ internal sealed class JobSchedulingHostedService(
         {
             if (_options.AutonomousWork)
                 await Task.WhenAll(
-                    RunLoopAsync(Plane.Scheduling, ScheduleAsync, stoppingToken),
-                    RunLoopAsync(Plane.Recovery, RecoverAsync, stoppingToken),
-                    RunLoopAsync(Plane.History, CleanupHistoryAsync, stoppingToken));
+                    RunLoopAsync(Plane.Scheduling, stoppingToken),
+                    RunLoopAsync(Plane.Recovery, stoppingToken),
+                    RunLoopAsync(Plane.History, stoppingToken));
         }
         finally
         {
@@ -94,14 +90,19 @@ internal sealed class JobSchedulingHostedService(
         base.Dispose();
     }
 
-    private async Task RunLoopAsync(Plane plane, Func<CancellationToken, Task> cycle, CancellationToken stoppingToken)
+    private async Task RunLoopAsync(Plane plane, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            var delay = _options.SchedulingPollInterval;
             try
             {
-                if (plane == Plane.Scheduling) _nextDelay = _options.SchedulingPollInterval;
-                await cycle(stoppingToken);
+                switch (plane)
+                {
+                    case Plane.Scheduling: delay = await ScheduleAsync(stoppingToken); break;
+                    case Plane.Recovery: await RecoverAsync(stoppingToken); break;
+                    case Plane.History: await CleanupHistoryAsync(stoppingToken); break;
+                }
                 ReportCycle(plane, null);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -112,11 +113,10 @@ internal sealed class JobSchedulingHostedService(
             {
                 ReportCycle(plane, exception);
             }
-            var delay = _options.SchedulingPollInterval * (0.9 + Random.Shared.NextDouble() * 0.1);
             if (plane == Plane.Scheduling)
-                await runtimeState.WaitForScheduleAsync(_nextDelay, timeProvider, stoppingToken);
+                await runtimeState.WaitForScheduleAsync(delay, timeProvider, stoppingToken);
             else
-                await Task.Delay(delay, timeProvider, stoppingToken);
+                await Task.Delay(delay * (0.9 + Random.Shared.NextDouble() * 0.1), timeProvider, stoppingToken);
         }
     }
 
@@ -149,8 +149,9 @@ internal sealed class JobSchedulingHostedService(
         }
     }
 
-    internal async Task ScheduleAsync(CancellationToken cancellationToken)
+    internal async Task<TimeSpan> ScheduleAsync(CancellationToken cancellationToken)
     {
+        var delay = _options.SchedulingPollInterval;
         List<string>? failures = null;
         var owners = new List<string>();
         foreach (var snapshot in snapshots)
@@ -181,53 +182,52 @@ internal sealed class JobSchedulingHostedService(
         if (!_options.AutonomousWork)
         {
             runtimeState.SetScheduling(true, "The isolated local catalog is ready. Automatic scheduling is disabled.");
-            return;
+            return delay;
         }
 
         if (owners.Count > 0)
         {
+            var started = timeProvider.GetTimestamp();
             var window = await store.GetScheduleWindowAsync(_options.SchedulerScopeKey, owners,
                 _options.MaxRecurringMaterializationsPerCycle, cancellationToken);
-            if (window.NextDelay is { } delay) WakeAfter(delay);
-            foreach (var cursor in window.Due)
+            var nextCheck = window.NextCheckUtc;
+            foreach (var occurrence in window.Due)
             {
-                var owner = cursor.Key.OwnerKey;
+                var owner = occurrence.CursorKey.OwnerKey;
                 using var admission = AdmitOwner(owner);
                 if (admission is null) continue;
                 try
                 {
-                    var occurrence = cursor.NextOccurrenceUtc!.Value;
-                    var result = await store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
-                    {
-                        CursorKey = cursor.Key, ExpectedVersion = cursor.Version, ExpectedOccurrenceUtc = occurrence,
-                        InstanceId = CreateRecurringInstanceId(cursor.Key, occurrence)
-                    }, cancellationToken);
+                    var result = await store.TryMaterializeRecurringOccurrenceAsync(occurrence, cancellationToken);
                     if (result.Status == RecurringMaterializationStatus.Materialized) runtimeState.WakeWorker();
                     if (result.Status == RecurringMaterializationStatus.Skipped)
                         _skipped?.Add(1, new KeyValuePair<string, object?>("owner", owner),
-                            new KeyValuePair<string, object?>("job", cursor.Key.JobKey));
-                    if (result.Cursor is { NextOccurrenceUtc: { } next } updated)
-                        WakeAfter(next - updated.UpdatedAtUtc);
+                            new KeyValuePair<string, object?>("job", occurrence.CursorKey.JobKey));
+                    if (result.Cursor?.NextOccurrenceUtc is { } next && (nextCheck is null || next < nextCheck))
+                        nextCheck = next;
                 }
                 catch (Exception error) when (!cancellationToken.IsCancellationRequested)
                 {
                     (failures ??= []).Add($"{owner}: {error.Message}");
-                    Logger.LogError(error, "Could not advance {OwnerKey}/{JobKey}", owner, cursor.Key.JobKey);
+                    Logger.LogError(error, "Could not advance {OwnerKey}/{JobKey}", owner, occurrence.CursorKey.JobKey);
                 }
+            }
+
+            if (nextCheck is { } check)
+            {
+                // Use one store clock for every cursor, even a stale one. Processing a slow batch consumes
+                // the wait budget. The host clock is only used for monotonic elapsed time.
+                var remaining = check - window.ObservedAtUtc - timeProvider.GetElapsedTime(started);
+                var wake = (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero)
+                    + TimeSpan.FromMilliseconds(Random.Shared.Next(10, 101));
+                if (wake < delay) delay = wake;
             }
         }
         runtimeState.OwnerWarning = failures is null ? null : string.Join(" | ", failures);
         if (_published.Count == 0 && failures is not null)
             throw new InvalidOperationException($"All eligible scheduler owners failed. {runtimeState.OwnerWarning}");
         runtimeState.RecordOwnerSchedulingWork(timeProvider.GetUtcNow());
-    }
-
-    private void WakeAfter(TimeSpan delay)
-    {
-        if (delay >= _nextDelay) return;
-        var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(10, 101));
-        var target = (delay > TimeSpan.Zero ? delay : TimeSpan.Zero) + jitter;
-        if (target < _nextDelay) _nextDelay = target;
+        return delay;
     }
 
     internal async Task RecoverAsync(CancellationToken cancellationToken)
@@ -299,27 +299,5 @@ internal sealed class JobSchedulingHostedService(
                 "Scheduler history cleanup scan completed for scope {SchedulerScopeKey} by {WorkerInstanceId}; next scan at {NextCleanupUtc}.",
                 _options.SchedulerScopeKey, _options.WorkerInstanceId, _nextCleanupUtc);
         }
-    }
-
-    internal static string CreateRecurringInstanceId(
-        RecurringScheduleCursorKey key,
-        DateTimeOffset occurrence)
-    {
-        var payload = new StringBuilder()
-            .AppendLengthPrefixed(key.SchedulerScopeKey)
-            .AppendLengthPrefixed(key.OwnerKey)
-            .AppendLengthPrefixed(key.JobKey)
-            .Append('|')
-            .Append(occurrence.UtcTicks.ToString(CultureInfo.InvariantCulture))
-            .ToString();
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
-    }
-}
-
-file static class StringBuilderExtensions
-{
-    public static StringBuilder AppendLengthPrefixed(this StringBuilder builder, string value)
-    {
-        return builder.Append(value.Length).Append(':').Append(value);
     }
 }

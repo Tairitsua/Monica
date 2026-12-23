@@ -46,15 +46,16 @@ public sealed class JobSchedulerStoreContractTests
         var first = await fixture.SyncAsync(StoreFixture.OWNER_A, job);
         var queued = await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, job.JobKey);
         fixture.Time.Advance(TimeSpan.FromSeconds(3));
-        var previous = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey);
+        var previous = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, job.JobKey);
 
         var next = await fixture.SyncAsync(StoreFixture.OWNER_A, job with { MaxConcurrency = 2 });
-        var due = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey);
+        var due = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, job.JobKey);
         Assert.NotEqual(first.ManifestHash, next.ManifestHash);
-        Assert.True(due.Version > previous.Version);
-        Assert.Equal(previous.NextOccurrenceUtc, due.NextOccurrenceUtc);
-        Assert.Equal(2, due.Template.MaxConcurrency);
-        Assert.Equal(RecurringMaterializationStatus.Materialized, (await MaterializeDueAsync(fixture, due.Key)).Status);
+        Assert.True(due.ExpectedVersion > previous.ExpectedVersion);
+        Assert.Equal(previous.ExpectedOccurrenceUtc, due.ExpectedOccurrenceUtc);
+        var admitted = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(due, token);
+        Assert.Equal(RecurringMaterializationStatus.Materialized, admitted.Status);
+        Assert.Equal(2, admitted.Execution!.Template.MaxConcurrency);
 
         var claim = new JobClaimRequest
         {
@@ -768,8 +769,9 @@ public sealed class JobSchedulerStoreContractTests
         var definition = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", TestContext.Current.CancellationToken);
         var triggered = definition!.Declaration with { JobType = JobType.Triggered, CronExpression = null, JobArgsKey = "jobs.alphaArgs" };
         await fixture.SyncAsync(StoreFixture.OWNER_A, triggered);
-        var dueAfterRemoval = await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, StoreFixture.OWNER_A, 10, TestContext.Current.CancellationToken);
-        dueAfterRemoval.Should().BeEmpty();
+        var window = await fixture.Store.GetScheduleWindowAsync(fixture.Scope, [StoreFixture.OWNER_A], 10, TestContext.Current.CancellationToken);
+        window.Due.Should().BeEmpty();
+        window.NextCheckUtc.Should().BeNull();
     }
 
     [Theory]
@@ -783,12 +785,9 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(StoreFixture.OWNER_A);
         fixture.Time.Advance(TimeSpan.FromHours(1));
 
-        var due = await fixture.Store.GetDueRecurringSchedulesAsync(
-            fixture.Scope,
-            StoreFixture.OWNER_A,
-            10,
-            TestContext.Current.CancellationToken);
-        due.Should().BeEmpty();
+        var window = await fixture.Store.GetScheduleWindowAsync(fixture.Scope, [StoreFixture.OWNER_A], 10, TestContext.Current.CancellationToken);
+        window.Due.Should().BeEmpty();
+        window.NextCheckUtc.Should().BeNull();
     }
 
     [Theory]
@@ -800,18 +799,11 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *"));
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var due = await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, StoreFixture.OWNER_A, 10, TestContext.Current.CancellationToken);
-        due.Should().ContainSingle().Which.NextOccurrenceUtc.Should().Be(NOW.AddHours(1));
-
-        var cursor = due.Single();
+        var window = await fixture.Store.GetScheduleWindowAsync(fixture.Scope, [StoreFixture.OWNER_A], 10, TestContext.Current.CancellationToken);
         var occurrence = NOW.AddHours(1);
-        var materialization = new RecurringOccurrenceMaterialization
-        {
-            CursorKey = cursor.Key,
-            ExpectedVersion = cursor.Version,
-            ExpectedOccurrenceUtc = occurrence,
-            InstanceId = "alpha-occurrence-1"
-        };
+        var materialization = Assert.Single(window.Due) with { InstanceId = "alpha-occurrence-1" };
+        Assert.Equal(occurrence, materialization.ExpectedOccurrenceUtc);
+
         var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(materialization, TestContext.Current.CancellationToken);
         result.Status.Should().Be(RecurringMaterializationStatus.Materialized);
         result.Execution!.State.Should().Be(JobExecutionState.Queued);
@@ -842,7 +834,10 @@ public sealed class JobSchedulerStoreContractTests
             ExpectedOccurrenceUtc = occurrence.AddHours(1)
         }, TestContext.Current.CancellationToken);
         await otherOccurrence.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
-        (await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha")).Should().Be(result.Cursor);
+        var unchanged = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.alpha");
+        Assert.Equal(result.Cursor!.Version, unchanged.ExpectedVersion);
+        Assert.Equal(result.Cursor.NextOccurrenceUtc, unchanged.ExpectedOccurrenceUtc);
+        Assert.Equal(result.Cursor.Key, unchanged.CursorKey);
     }
 
     [Theory]
@@ -858,12 +853,9 @@ public sealed class JobSchedulerStoreContractTests
         // The first hourly occurrence is overdue, while two later occurrences have already elapsed. The store must
         // coalesce that backlog using its authoritative clock and leave the cursor at the first future occurrence.
         fixture.Time.Advance(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(30)));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-        var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.alpha");
+        var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(cursor with
         {
-            CursorKey = cursor.Key,
-            ExpectedVersion = cursor.Version,
-            ExpectedOccurrenceUtc = NOW.AddHours(1),
             InstanceId = "alpha-outage-occurrence"
         }, TestContext.Current.CancellationToken);
 
@@ -882,18 +874,15 @@ public sealed class JobSchedulerStoreContractTests
             cron: "0 0 * * * *"));
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.alpha");
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration(
             "jobs.alpha",
             cron: "0 30 * * * *",
             retryCount: 3));
 
         // Publication already advanced the version. A reader holding the old cursor cannot enqueue.
-        var stale = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
+        var stale = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(cursor with
         {
-            CursorKey = cursor.Key,
-            ExpectedVersion = cursor.Version,
-            ExpectedOccurrenceUtc = NOW.AddHours(1),
             InstanceId = "stale-declaration-occurrence"
         }, TestContext.Current.CancellationToken);
 
@@ -923,13 +912,14 @@ public sealed class JobSchedulerStoreContractTests
             StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *", maxConcurrency: 1));
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-        var first = await MaterializeDueAsync(fixture, cursor.Key);
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.alpha");
+        var first = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(cursor, TestContext.Current.CancellationToken);
         first.Status.Should().Be(RecurringMaterializationStatus.Materialized);
         first.Execution!.State.Should().Be(JobExecutionState.Queued);
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var second = await MaterializeDueAsync(fixture, cursor.Key);
+        var next = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.alpha");
+        var second = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(next, TestContext.Current.CancellationToken);
         second.Status.Should().Be(RecurringMaterializationStatus.Skipped);
         second.Execution.Should().BeNull();
         var job = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha",
@@ -1145,23 +1135,6 @@ public sealed class JobSchedulerStoreContractTests
             States = [JobExecutionState.Succeeded]
         }, TestContext.Current.CancellationToken);
         remaining.TotalCount.Should().Be(2);
-    }
-
-    private static async Task<RecurringMaterializationResult> MaterializeDueAsync(
-        StoreFixture fixture,
-        RecurringScheduleCursorKey key)
-    {
-        var due = (await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, key.OwnerKey, 10, TestContext.Current.CancellationToken))
-            .SingleOrDefault(cursor => cursor.Key.JobKey == key.JobKey)
-            ?? throw new InvalidOperationException($"Cursor '{key.JobKey}' is not due.");
-        var occurrence = due.NextOccurrenceUtc!.Value;
-        return await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
-        {
-            CursorKey = due.Key,
-            ExpectedVersion = due.Version,
-            ExpectedOccurrenceUtc = occurrence,
-            InstanceId = $"occurrence-{key.JobKey}-{occurrence.UtcTicks}"
-        }, TestContext.Current.CancellationToken);
     }
 
     [Theory]

@@ -327,6 +327,69 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
         });
     }
 
+    [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task Recovery_WhenOldestLeaseIsLocked_ShouldFillBatchAndRespectWorkerEvidence(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var counter = new ExternalStoreCommandCounter();
+        var fixture = await ExternalSchedulerStoreFixture.CreateWithPoolAsync(provider, token, 4, counter.Interceptors);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            var store = fixture.CreateStore();
+            var request = new ExpiredLeaseRecoveryRequest { SchedulerScopeKey = SCOPE, MaxCount = 2 };
+            await store.SyncOwnerSnapshotAsync(new(SCOPE, OWNER, [Declaration(JOB, 3)]), token);
+            for (var i = 0; i < 3; i++) await EnqueueAsync(store, JOB, $"execution-{i}", token);
+            var leases = (await store.ClaimAsync(ClaimRequest("worker") with { MaxCount = 3 }, token))
+                .ToDictionary(lease => lease.Execution.InstanceId);
+            var timeout = leases["execution-1"].LeaseKey;
+            var cancelled = leases["execution-2"].LeaseKey;
+            var duration = TimeSpan.FromMinutes(2);
+            counter.Reset();
+            var renewal = await store.RenewLeaseAsync(timeout, duration, token, timeoutObserved: true);
+            Assert.Equal(JobLeaseRenewalStatus.Active, renewal.Status);
+            Assert.Equal(duration, renewal.LeaseExpiresAtUtc - renewal.GrantedAtUtc);
+            Assert.Single(counter.CommandsExecuted);
+            Assert.Equal(0, counter.TransactionStarts);
+            // A later ordinary heartbeat cannot erase an observed timeout.
+            Assert.Equal(JobLeaseRenewalStatus.Active, (await store.RenewLeaseAsync(timeout, duration, token)).Status);
+            await store.RequestCancellationAsync(SCOPE, cancelled.InstanceId, cancellationToken: token);
+            Assert.Equal(JobLeaseRenewalStatus.CancellationRequested,
+                (await store.RenewLeaseAsync(cancelled, duration, token, timeoutObserved: true)).Status);
+
+            await using var connection = await fixture.Database.OpenConnectionAsync(token);
+            await using var expire = connection.CreateCommand();
+            expire.CommandText = """
+                UPDATE "JobExecutions" SET "LeaseExpiresAtUtcTicks" = 1 WHERE "State" = 'Running'
+                """;
+            Assert.Equal(3, await expire.ExecuteNonQueryAsync(token));
+            await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            await using var held = ExecutionCommand(connection, transaction, """
+                SELECT "InstanceId" FROM "JobExecutions"
+                WHERE "SchedulerScopeKey" = @scope AND "InstanceId" = @instance FOR UPDATE
+                """, "execution-0");
+            Assert.Equal("execution-0", await held.ExecuteScalarAsync(token));
+
+            counter.Reset();
+            var recovered = await store.RecoverExpiredLeasesAsync(request, token);
+            Assert.Equal(1, counter.TransactionStarts);
+            Assert.Collection(recovered,
+                row => { Assert.Equal(timeout.InstanceId, row.InstanceId); Assert.Equal(JobExecutionState.Failed, row.State); },
+                row => { Assert.Equal(cancelled.InstanceId, row.InstanceId); Assert.Equal(JobExecutionState.Cancelled, row.State); });
+            await transaction.RollbackAsync(token);
+            var retried = Assert.Single(await store.RecoverExpiredLeasesAsync(request, token));
+            Assert.Equal("execution-0", retried.InstanceId);
+            Assert.Equal(JobExecutionState.Queued, retried.State);
+            Assert.Equal(JobLeaseRenewalStatus.Lost, (await store.RenewLeaseAsync(timeout, duration, token)).Status);
+
+            counter.Reset();
+            Assert.Empty(await store.RecoverExpiredLeasesAsync(request, token));
+            Assert.Single(counter.CommandsExecuted);
+            Assert.Equal(0, counter.TransactionStarts);
+        });
+    }
+
     private static async Task ArrangeQueuedWorkAsync(
         IJobSchedulerStore store,
         int count,

@@ -115,10 +115,11 @@ public sealed partial class EfCoreJobSchedulerStore(
     private Task<TResult> WriteAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
-        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default) =>
+        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default,
+        Func<JobSchedulerDbContext, CancellationToken, Task<TResult>>? nativeStatement = null) =>
         RunStoreOperationAsync(operationName, operationName is nameof(RenewLeaseAsync) or nameof(CompleteAttemptAsync)
             or nameof(ReleaseLeaseAsync), (trace, token) => WriteCoreAsync(operation, token,
-                GetOperationTimeout(operationName), trace), cancellationToken, requestDeadline);
+                GetOperationTimeout(operationName), trace, nativeStatement), cancellationToken, requestDeadline);
 
     private TimeSpan GetOperationTimeout(string operationName) =>
         operationName is nameof(CompleteAttemptAsync) or nameof(ReleaseLeaseAsync)
@@ -186,7 +187,8 @@ public sealed partial class EfCoreJobSchedulerStore(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
         TimeSpan operationTimeout,
-        JobSchedulerStoreOperationTrace trace)
+        JobSchedulerStoreOperationTrace trace,
+        Func<JobSchedulerDbContext, CancellationToken, Task<TResult>>? nativeStatement)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -195,15 +197,19 @@ public sealed partial class EfCoreJobSchedulerStore(
             if (dbContext.Database.IsRelational()) dbContext.Database.SetCommandTimeout(operationTimeout);
             try
             {
+                var native = UsesNativeRowLocks(dbContext);
+                var statement = native ? nativeStatement : null;
                 trace.Enter("open-transaction");
-                await using var transaction = dbContext.Database.IsRelational()
+                await using var transaction = statement is null && dbContext.Database.IsRelational()
                     ? await dbContext.Database.BeginTransactionAsync(
-                        UsesNativeRowLocks(dbContext) ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
+                        native ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
                         cancellationToken)
                     : null;
                 try
                 {
                     trace.Enter("query");
+                    // One atomic SQL statement needs no client transaction or tracked changes.
+                    if (statement is not null) return await statement(dbContext, cancellationToken);
                     var result = await operation(dbContext, cancellationToken);
                     await TrimExecutionHistoryAsync(dbContext, cancellationToken);
                     SetMutationVersions(dbContext);

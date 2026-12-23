@@ -109,11 +109,11 @@ public sealed class JobSchedulerAnalyticsStoreTests
             StoreFixture.TriggeredDeclaration("jobs.triggered"));
         var query = new JobExecutionAnalyticsQuery { StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(4) };
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.recurring");
-        var first = await MaterializeAsync(fixture, cursor.Key, "scheduled-failed");
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.recurring");
+        var first = await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-failed");
         first.Execution!.State.Should().Be(JobExecutionState.Queued);
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var skipped = await MaterializeAsync(fixture, cursor.Key, "scheduled-skipped");
+        var skipped = await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-skipped");
         skipped.Status.Should().Be(RecurringMaterializationStatus.Skipped);
         skipped.Execution.Should().BeNull();
 
@@ -128,7 +128,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
             LeaseKey = failedLease.LeaseKey, Outcome = JobAttemptOutcome.Failed
         }, TestContext.Current.CancellationToken);
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        await MaterializeAsync(fixture, cursor.Key, "scheduled-cancelled");
+        await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-cancelled");
         await fixture.Store.RequestCancellationAsync(fixture.Scope, "scheduled-cancelled", cancellationToken: TestContext.Current.CancellationToken);
         await RunAndCompleteAsync(fixture, StoreFixture.OWNER_A, "jobs.triggered", "triggered-success", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
         await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, "jobs.recurring", "run-now-success");
@@ -359,14 +359,9 @@ public sealed class JobSchedulerAnalyticsStoreTests
     private static async Task<RecurringMaterializationResult> MaterializeAsync(
         StoreFixture fixture, RecurringScheduleCursorKey key, string instanceId)
     {
-        var due = (await fixture.Store.GetDueRecurringSchedulesAsync(
-            fixture.Scope, key.OwnerKey, 10, TestContext.Current.CancellationToken)).Single(item => item.Key.JobKey == key.JobKey);
-        var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
-        {
-            CursorKey = due.Key, ExpectedVersion = due.Version,
-            ExpectedOccurrenceUtc = due.NextOccurrenceUtc!.Value, InstanceId = instanceId
-        }, TestContext.Current.CancellationToken);
-        return result;
+        var due = await fixture.GetDueOccurrenceAsync(key.OwnerKey, key.JobKey);
+        return await fixture.Store.TryMaterializeRecurringOccurrenceAsync(
+            due with { InstanceId = instanceId }, TestContext.Current.CancellationToken);
     }
 
     private static async Task RunAndCompleteAsync(

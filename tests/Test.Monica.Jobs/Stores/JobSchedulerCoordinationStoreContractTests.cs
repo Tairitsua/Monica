@@ -50,7 +50,7 @@ public sealed class JobSchedulerCoordinationStoreContractTests
         var definition = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", token);
         definition.Should().NotBeNull();
         fixture.Time.Advance(TimeSpan.FromSeconds(30));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.beta");
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.beta");
 
         var repeated = await fixture.Store.SyncOwnerSnapshotAsync(Snapshot(snapshot.Declarations.Reverse().ToArray()), token);
 
@@ -64,9 +64,9 @@ public sealed class JobSchedulerCoordinationStoreContractTests
         var current = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", token);
         current!.Declaration.Should().Be(definition!.Declaration);
         current.Policy.Should().Be(definition.Policy);
-        var cursorAfter = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.beta");
-        cursorAfter.Version.Should().Be(cursor.Version);
-        cursorAfter.NextOccurrenceUtc.Should().Be(cursor.NextOccurrenceUtc);
+        var cursorAfter = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.beta");
+        cursorAfter.ExpectedVersion.Should().Be(cursor.ExpectedVersion);
+        cursorAfter.ExpectedOccurrenceUtc.Should().Be(cursor.ExpectedOccurrenceUtc);
         var owners = await fixture.Store.QueryOwnerSummariesAsync(fixture.Scope, token);
         owners.Should().ContainSingle().Which.LastObservedAtUtc.Should().Be(repeated.ObservedAtUtc);
     }
@@ -86,7 +86,7 @@ public sealed class JobSchedulerCoordinationStoreContractTests
             ScheduleOverride = new JobScheduleOverride { EndTimeUtc = new JobScheduleBoundaryOverride { Value = NOW.AddHours(1) } }
         });
         fixture.Time.Advance(TimeSpan.FromMinutes(1));
-        var before = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey);
+        var before = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, job.JobKey);
 
         Func<Task> publish = () => fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("jobs.alpha"),
             job with { StartTimeUtc = NOW.AddHours(2) });
@@ -95,7 +95,7 @@ public sealed class JobSchedulerCoordinationStoreContractTests
         (await fixture.Store.GetOwnerManifestHashAsync(fixture.Scope, StoreFixture.OWNER_A, token)).Should().Be(first.ManifestHash);
         (await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.old", token))!.IsPresent.Should().BeTrue();
         (await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", token)).Should().BeNull();
-        (await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey)).Should().Be(before);
+        (await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, job.JobKey)).Should().Be(before);
     }
 
     [Theory]

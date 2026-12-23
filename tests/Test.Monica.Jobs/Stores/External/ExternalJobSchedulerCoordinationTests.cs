@@ -81,14 +81,8 @@ public sealed class ExternalJobSchedulerCoordinationTests
                 successorWorker, TimeSpan.FromMinutes(2), token);
             successor.Should().NotBeNull();
             successor!.Identity.TermId.Should().NotBe(winner.Identity.TermId);
-            var dueCursor = (await first.GetDueRecurringSchedulesAsync(SCOPE, OWNER, 1, token))
-                .Should().ContainSingle().Subject;
-            var materialization = new RecurringOccurrenceMaterialization
-            {
-                CursorKey = dueCursor.Key,
-                ExpectedVersion = dueCursor.Version, ExpectedOccurrenceUtc = dueCursor.NextOccurrenceUtc!.Value,
-                InstanceId = "stale-owner-occurrence"
-            };
+            var materialization = Assert.Single((await first.GetScheduleWindowAsync(SCOPE, [OWNER], 1, token)).Due);
+            Assert.Equal(materialization, Assert.Single((await second.GetScheduleWindowAsync(SCOPE, [OWNER], 1, token)).Due));
             (await second.SyncOwnerSnapshotAsync(snapshot with { PublicationRevision = 2 }, token))
                 .ContentChanged.Should().BeFalse();
             (await first.SyncOwnerSnapshotAsync(snapshot, token)).Superseded.Should().BeTrue();
@@ -153,7 +147,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
             counter.Reset();
             var window = await store.GetScheduleWindowAsync(SCOPE, [OWNER, "another-owner"], 10, token);
             Assert.Empty(window.Due);
-            Assert.Null(window.NextDelay);
+            Assert.Null(window.NextCheckUtc);
             Assert.Equal(0, counter.TransactionStarts);
             Assert.DoesNotContain("FOR UPDATE", Assert.Single(counter.CommandsExecuted));
 

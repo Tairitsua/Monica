@@ -162,31 +162,23 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Repairs expired running work of every owner in the scope: work with a persisted cancellation request is
-    /// cancelled, an attempt that already exceeded its execution timeout or whose execution exhausted its
-    /// lease-loss budget receives a failed attempt (consuming retry policy), and the remaining work is requeued
-    /// for another claim.
+    /// Repairs at most the requested number of expired leases across all owners in the scope. Persisted
+    /// cancellation takes precedence. A worker-observed timeout or an exhausted lease-loss budget consumes
+    /// retry policy. Other losses requeue work. Relational providers may skip busy rows until a later pass.
     /// </summary>
     Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesAsync(
         ExpiredLeaseRecoveryRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Reads one bounded window across local owners. Every materialization rechecks the cursor under lock.</summary>
+    /// <summary>
+    /// Reads one bounded window across local owners, ordered by occurrence, owner and job. The store supplies
+    /// both timestamps and ready-to-submit requests. Every materialization rechecks the cursor under lock.
+    /// </summary>
     Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
         int maxCount, CancellationToken cancellationToken = default);
 
     /// <summary>Finds local owners with a due queue and free capacity. Results are advisory only.</summary>
     Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets due recurring cursors of one owner in deterministic occurrence-time order. A caller may repeatedly query
-    /// after advancing cursors to share a materialization budget fairly across the overdue set.
-    /// </summary>
-    Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        int maxCount,
         CancellationToken cancellationToken = default);
 
     /// <summary>
