@@ -365,7 +365,7 @@
     "ReadOnlyTitle": "View access only",
     "Ready": "Ready to browse",
     "ReadyExact": "Enter a full key name to read its payload from this provider.",
-    "ReadyScan": "Enter a glob pattern to scan a window of keys, or switch to exact lookup.",
+    "ReadyScan": "A scan counts every match, even when only some keys are shown. Use exact lookup if you know the key.",
     "Redis": "Redis",
     "RedisLegend": "Redis distributed",
     "RedisTarget": "Redis {0} · DB {1}",
