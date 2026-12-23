@@ -494,19 +494,6 @@ public sealed partial class EfCoreJobSchedulerStore
             : null;
     }
 
-    private static async Task<int> CountOutstandingExecutionsAsync(
-        JobSchedulerDbContext dbContext,
-        JobExecutionTemplate template,
-        int capacity,
-        CancellationToken cancellationToken)
-    {
-        return await dbContext.Executions.AsNoTracking()
-            .Where(item => item.SchedulerScopeKey == template.SchedulerScopeKey && item.OwnerKey == template.OwnerKey
-                           && item.JobKey == template.JobKey
-                           && (item.State == JobExecutionState.Queued || item.State == JobExecutionState.Running))
-            .Select(item => item.InstanceId).Take(capacity).CountAsync(cancellationToken);
-    }
-
     private JobAttemptCompletionResult CompleteAttempt(
         JobExecutionEntity? lockedExecution,
         JobAttemptCompletion completion,

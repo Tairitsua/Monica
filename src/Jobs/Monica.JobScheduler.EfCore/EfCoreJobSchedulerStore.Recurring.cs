@@ -85,7 +85,6 @@ public sealed partial class EfCoreJobSchedulerStore
         return WriteJobAsync(materialization.CursorKey.SchedulerScopeKey, materialization.CursorKey.OwnerKey,
             materialization.CursorKey.JobKey, async (dbContext, cursor, token) =>
         {
-            var now = await GetUtcNowAsync(dbContext, token);
             if (cursor is null || cursor.ScheduleJson.Length == 0)
             {
                 return new RecurringMaterializationResult
@@ -115,6 +114,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 };
             }
 
+            var (now, hasCapacity) = await ReadScheduleCapacityAsync(dbContext, cursor, token);
             if (expectedOccurrenceTicks > ToTicks(now))
             {
                 return new RecurringMaterializationResult
@@ -124,11 +124,9 @@ public sealed partial class EfCoreJobSchedulerStore
                 };
             }
 
-            // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
+            // Advance from the store clock to coalesce missed occurrences.
             var nextOccurrence = cursorSchedule.GetNextOccurrence(now);
-            var capacity = cursor.MaxConcurrency;
-            var outstandingCount = await CountOutstandingExecutionsAsync(dbContext, template, capacity, token);
-            var execution = outstandingCount < capacity
+            var execution = hasCapacity
                 ? await EnqueueAsync(dbContext, JobExecutionAdmission.Scheduled(materialization, template), cursor, token, now)
                 : null;
             if (execution is null)
@@ -148,6 +146,26 @@ public sealed partial class EfCoreJobSchedulerStore
                 Cursor = ToCursor(cursor, template, cursorSchedule)
             };
         }, cancellationToken, skipLocked: true);
+    }
+
+    private async Task<(DateTimeOffset Now, bool HasCapacity)> ReadScheduleCapacityAsync(
+        JobSchedulerDbContext db, JobDefinitionEntity job, CancellationToken token)
+    {
+        // Only the replica holding the current cursor needs the count. Read it in a fresh statement
+        // after taking the job lock so concurrent admissions are visible.
+        var active = db.Executions
+            .Where(row => row.SchedulerScopeKey == job.SchedulerScopeKey && row.OwnerKey == job.OwnerKey
+                          && row.JobKey == job.JobKey
+                          && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+            .Select(row => row.InstanceId).Take(job.MaxConcurrency);
+        if (UsesNativeRowLocks(db))
+        {
+            var state = await DatabaseClockTicks(db).Select(ticks => new { Ticks = ticks, Count = active.Count() })
+                .SingleAsync(token);
+            return (FromTicks(state.Ticks), state.Count < job.MaxConcurrency);
+        }
+
+        return (await GetUtcNowAsync(db, token), await active.CountAsync(token) < job.MaxConcurrency);
     }
 
     private static void ClearCursor(JobDefinitionEntity entity)

@@ -29,7 +29,8 @@ public sealed class ExternalJobSchedulerCoordinationTests
     public async Task TryAcquireAsync_WhenConnectionsRaceThenTakeOver_ShouldPreserveRevisionAndCursorFences(string provider)
     {
         var token = TestContext.Current.CancellationToken;
-        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
+        var counter = new ExternalStoreCommandCounter();
+        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token, counter.Interceptors);
         await ExternalSchedulerScenario.RunAsync(fixture, async () =>
         {
             var first = fixture.CreateStore();
@@ -87,13 +88,21 @@ public sealed class ExternalJobSchedulerCoordinationTests
                 .ContentChanged.Should().BeFalse();
             (await first.SyncOwnerSnapshotAsync(snapshot, token)).Superseded.Should().BeTrue();
             (await first.GetOwnerManifestHashAsync(SCOPE, OWNER, token)).Should().Be(published.ManifestHash);
-            var accepted = await second.TryMaterializeRecurringOccurrenceAsync(materialization with
-            {
-                InstanceId = "successor-owner-occurrence"
-            }, token);
-            accepted.Status.Should().Be(RecurringMaterializationStatus.Materialized);
+            var occurrence = materialization with { InstanceId = "successor-owner-occurrence" };
+            counter.Reset();
+            var contenders = await Task.WhenAll(
+                first.TryMaterializeRecurringOccurrenceAsync(occurrence, token),
+                second.TryMaterializeRecurringOccurrenceAsync(occurrence, token));
+            Assert.Single(contenders, result => result.Status == RecurringMaterializationStatus.Materialized);
+            Assert.Single(contenders, result => result.Status is RecurringMaterializationStatus.StaleCursor
+                or RecurringMaterializationStatus.CursorNotFound);
+            // The winning replica takes four commands. The other stops after its lock attempt.
+            Assert.Equal(5, counter.CommandsExecuted.Count);
+
+            counter.Reset();
             (await first.TryMaterializeRecurringOccurrenceAsync(materialization, token)).Status
                 .Should().Be(RecurringMaterializationStatus.StaleCursor);
+            Assert.Single(counter.CommandsExecuted);
             (await first.GetExecutionAsync(SCOPE, materialization.InstanceId, token)).Should().BeNull();
 
             async Task<LeaseGrant?> AcquireAsync(IJobSchedulerStore store, string worker)
