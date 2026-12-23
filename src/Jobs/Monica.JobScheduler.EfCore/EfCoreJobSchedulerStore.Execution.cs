@@ -414,32 +414,44 @@ public sealed partial class EfCoreJobSchedulerStore
         }, cancellationToken, requestDeadline: deadline.Token);
     }
 
-    private async Task<JobExecutionInstance> EnqueueAsync(
-        JobSchedulerDbContext dbContext,
-        JobExecutionAdmission admission,
-        JobDefinitionEntity? definition,
-        CancellationToken cancellationToken,
-        DateTimeOffset? observedAtUtc = null)
+    private readonly record struct AdmissionState(DateTimeOffset Now, JobExecutionEntity? Existing, int Outstanding);
+
+    private async Task<AdmissionState> ReadAdmissionAsync(
+        JobSchedulerDbContext db, JobEnqueueRequest request, CancellationToken token, int? scheduledCapacity = null)
     {
-        var request = admission.Request;
-        var executions = dbContext.Executions.AsNoTracking().Where(item =>
-            item.SchedulerScopeKey == request.SchedulerScopeKey);
-        JobExecutionEntity? existing;
-        if (observedAtUtc is null && UsesNativeRowLocks(dbContext))
+        var executions = db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey);
+        var active = scheduledCapacity is { } limit
+            ? executions.Where(row => row.OwnerKey == request.OwnerKey && row.JobKey == request.JobKey
+                  && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+                .Select(row => row.InstanceId).Take(limit)
+            : null;
+        if (UsesNativeRowLocks(db))
         {
-            // The job lock is already held. Return the admission clock even when this ID is new.
-            var observation = await DatabaseClockTicks(dbContext)
-                .LeftJoin(executions, _ => request.InstanceId, item => item.InstanceId,
-                    (ticks, item) => new { Ticks = ticks, Execution = item }).SingleAsync(cancellationToken);
-            existing = observation.Execution;
-            observedAtUtc = FromTicks(observation.Ticks);
-        }
-        else
-        {
-            existing = await executions.SingleOrDefaultAsync(item => item.InstanceId == request.InstanceId, cancellationToken);
+            // A fresh statement after taking the job lock observes concurrent admissions. The clock always
+            // contributes one row, including when this ID is new. Only scheduled occurrences need capacity.
+            var clock = DatabaseClockTicks(db);
+            var state = active is null
+                ? clock.Select(ticks => new { Ticks = ticks, Count = 0 })
+                : clock.Select(ticks => new { Ticks = ticks, Count = active.Count() });
+            return await state.LeftJoin(executions, _ => request.InstanceId, row => row.InstanceId,
+                    (value, row) => new AdmissionState(FromTicks(value.Ticks), row, value.Count))
+                .SingleAsync(token);
         }
 
-        if (existing is not null)
+        return new AdmissionState(await GetUtcNowAsync(db, token),
+            await executions.SingleOrDefaultAsync(row => row.InstanceId == request.InstanceId, token),
+            active is null ? 0 : await active.CountAsync(token));
+    }
+
+    private async Task<JobExecutionInstance> EnqueueAsync(
+        JobSchedulerDbContext db, JobExecutionAdmission admission, JobDefinitionEntity? definition, CancellationToken token)
+        => Enqueue(db, admission, definition, await ReadAdmissionAsync(db, admission.Request, token));
+
+    private JobExecutionInstance Enqueue(JobSchedulerDbContext dbContext, JobExecutionAdmission admission,
+        JobDefinitionEntity? definition, AdmissionState state)
+    {
+        var request = admission.Request;
+        if (state.Existing is { } existing)
         {
             var initialAvailability = admission.Origin == JobExecutionOrigin.Triggered && request.AvailableAtUtc.HasValue
                 ? ReadInitialAvailability(existing.TemplateJson)
@@ -452,7 +464,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 $"Job '{request.OwnerKey}/{request.JobKey}' is absent from the latest owner snapshot in scope '{request.SchedulerScopeKey}'.");
 
         var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(ToDefinition(definition));
-        var now = observedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
+        var now = state.Now;
         var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var entity = new JobExecutionEntity
         {

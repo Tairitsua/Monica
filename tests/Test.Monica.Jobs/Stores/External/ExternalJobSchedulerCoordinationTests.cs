@@ -96,8 +96,8 @@ public sealed class ExternalJobSchedulerCoordinationTests
             Assert.Single(contenders, result => result.Status == RecurringMaterializationStatus.Materialized);
             Assert.Single(contenders, result => result.Status is RecurringMaterializationStatus.StaleCursor
                 or RecurringMaterializationStatus.CursorNotFound);
-            // The winning replica takes four commands. The other stops after its lock attempt.
-            Assert.Equal(5, counter.CommandsExecuted.Count);
+            // The winning replica takes three commands. The other stops after its lock attempt.
+            Assert.Equal(4, counter.CommandsExecuted.Count);
 
             counter.Reset();
             (await first.TryMaterializeRecurringOccurrenceAsync(materialization, token)).Status
