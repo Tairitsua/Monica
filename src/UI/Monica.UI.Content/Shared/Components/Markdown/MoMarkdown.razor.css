@@ -3,7 +3,7 @@
     min-width: 0;
 }
 
-/* Shared block structure is global so RAG and Mermaid descriptions receive it without this wrapper. */
+/* Shared block structure is global so Mermaid descriptions receive it without this wrapper. */
 .mo-markdown-host ::deep .mo-markdown-body {
     min-width: 0;
     overflow-wrap: anywhere;

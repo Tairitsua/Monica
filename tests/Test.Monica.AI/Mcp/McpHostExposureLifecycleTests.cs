@@ -12,13 +12,13 @@ using Monica.AI.Mcp.Internal;
 using Monica.AI.Mcp.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Test.Monica.AI.Chat.Providers;
 
 namespace Test.Monica.AI.Mcp;
 
 public sealed class McpHostExposureLifecycleTests
 {
-    private const string LOOKUP = "knowledge-base-lookup";
     private static readonly TimeSpan STARTUP_TIMEOUT = TimeSpan.FromSeconds(15);
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class McpHostExposureLifecycleTests
         var exposure = host.Services.GetRequiredService<McpHostExposureState>();
         var observer = host.Services.GetRequiredService<StartupObserver>();
         var desired = new AgentCapabilityState();
-        desired.SetSkillMcpServerEnabled(LOOKUP, true);
+        desired.SetSkillMcpServerEnabled(ProviderCountSkill.NAME, true);
         exposure.HttpEndpointsMapped.Should().BeTrue();
         exposure.TryGetSnapshot().Should().BeNull();
 
@@ -66,10 +66,10 @@ public sealed class McpHostExposureLifecycleTests
             await startup.WaitAsync(STARTUP_TIMEOUT, ct);
             observer.Started.Should().BeTrue();
             observer.Snapshot.Should().BeSameAs(exposure.GetRequiredSnapshot());
-            exposure.GetRequiredSnapshot().IsServerExposed(LOOKUP.ToUpperInvariant()).Should().BeTrue();
+            exposure.GetRequiredSnapshot().IsServerExposed(ProviderCountSkill.NAME.ToUpperInvariant()).Should().BeTrue();
 
-            desired.SetSkillMcpServerEnabled(LOOKUP, false);
-            exposure.GetRequiredSnapshot().IsServerExposed(LOOKUP).Should().BeTrue();
+            desired.SetSkillMcpServerEnabled(ProviderCountSkill.NAME, false);
+            exposure.GetRequiredSnapshot().IsServerExposed(ProviderCountSkill.NAME).Should().BeTrue();
             store.LoadCalls.Should().Be(1);
             await host.StopAsync(ct);
         }
@@ -116,19 +116,19 @@ public sealed class McpHostExposureLifecycleTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
+        var factory = new McpTestApplicationFactory(files, skills: true,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous(),
             configureHost: builder =>
             {
                 builder.Configuration["Application:AutonomousWork"] = "false";
-                builder.Configuration[$"AI:Capabilities:SkillMcpServers:{LOOKUP}"] = "true";
+                builder.Configuration[$"AI:Capabilities:SkillMcpServers:{ProviderCountSkill.NAME}"] = "true";
             });
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
 
         application.Application.Application.AutonomousWork.Should().BeFalse();
         application.Services.GetServices<IHostedService>().Should().ContainSingle(service => service is McpHostExposureLifecycle);
-        application.Services.GetRequiredService<McpHostExposureState>().GetRequiredSnapshot().IsServerExposed(LOOKUP)
+        application.Services.GetRequiredService<McpHostExposureState>().GetRequiredSnapshot().IsServerExposed(ProviderCountSkill.NAME)
             .Should().BeTrue();
         File.Exists(files.Files.GetPath("capabilities.json.lock")).Should().BeFalse();
     }
@@ -141,7 +141,7 @@ public sealed class McpHostExposureLifecycleTests
         var source = Substitute.For<IAgentCapabilityStateSource>();
         source.LoadAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<AgentCapabilityState>(
             new InvalidDataException("Invalid managed state.")));
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
+        var factory = new McpTestApplicationFactory(files, skills: true,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         await Assert.ThrowsAsync<InvalidDataException>(() => factory.CreateAsync(seams => seams.With(source), ct));
@@ -158,14 +158,14 @@ public sealed class McpHostExposureLifecycleTests
         builder.Services.AddSingleton<IAgentCapabilityStateSource>(store);
         builder.Services.AddSingleton<StartupObserver>();
         builder.Services.AddHostedService(services => services.GetRequiredService<StartupObserver>());
-        builder.AddMonica(monica =>
+        builder.AddMonicaWithTestDiscovery(typeof(ProviderCountSkill).Assembly, McpTestApplicationFactory.IsTestSkill, monica =>
         {
             monica.ConfigureTypeDiscovery(options =>
             {
                 options.ExcludeDefault();
-                options.Add(typeof(ModuleMcp).Assembly);
+                options.Add(typeof(ModuleMcp).Assembly, typeof(ProviderCountSkill).Assembly);
             });
-            McpTestApplicationFactory.ConfigureModules(monica, files, knowledgeBase: true);
+            McpTestApplicationFactory.ConfigureModules(monica, files, skills: true);
             monica.AddAuthorization(auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
         });
         var host = builder.Build();

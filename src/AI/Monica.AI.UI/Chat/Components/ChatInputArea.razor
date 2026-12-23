@@ -1,4 +1,3 @@
-@using Monica.AI.KnowledgeBase.Models
 @using Microsoft.Extensions.Localization
 @using Monica.AI.AgentCapabilities.Models
 @using Monica.AI.UI.Localization
@@ -80,10 +79,6 @@
             <div class="input-actions-left">
                 <InputFile id="@_uploadId" class="file-input" data-attachment-input="" aria-label="@L["Workbench:Attach"]" OnChange="@HandleUploadAsync" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
                 <label class="mo-icon-button attachment-button" disabled="@(IsSending || IsUploading || Disabled)" for="@_uploadId" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]"><MoIcon Icon="@MoIcons.Paperclip" /></label>
-                @if (KnowledgeBases is { Count: > 0 })
-                {
-                    <KnowledgeBaseSelector KnowledgeBases="@KnowledgeBases" SelectedIds="@SelectedKnowledgeBaseIds" SelectedIdsChanged="@SelectedKnowledgeBaseIdsChanged" Disabled="@(IsSending || IsUploading || Disabled)" />
-                }
             </div>
             <div class="input-actions-right">
             <div class="input-context">
@@ -149,9 +144,6 @@
     [Parameter] public EventCallback<ChatSendRequest> OnSend { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback<(string ProviderId, string ModelName)> OnModelChanged { get; set; }
-    [Parameter] public IReadOnlyList<KnowledgeBase>? KnowledgeBases { get; set; }
-    [Parameter] public List<string> SelectedKnowledgeBaseIds { get; set; } = [];
-    [Parameter] public EventCallback<List<string>> SelectedKnowledgeBaseIdsChanged { get; set; }
 
     public string InputText { get; set; } = string.Empty;
     private ElementReference _composerRoot;

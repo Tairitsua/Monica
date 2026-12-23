@@ -1,19 +1,12 @@
 using Microsoft.Extensions.AI;
 
-namespace Monica.AI.RAG.Services;
+namespace Monica.AI.Providers.Fake;
 
 /// <summary>
 /// A fake embedding generator for testing and development.
 /// Generates random embedding vectors without requiring any external API or model.
 /// </summary>
-/// <remarks>
-/// This generator produces random vectors, meaning semantic similarity search
-/// will return arbitrary results. Use this for:
-/// - Unit and integration testing
-/// - CI/CD pipelines
-/// - Prototyping without API costs
-/// - Validating RAG infrastructure without a real embedding model
-/// </remarks>
+/// <remarks>Random vectors test the embedding pipeline without a remote model.</remarks>
 internal sealed class FakeEmbeddingGenerator(int dimensions = 384)
     : IEmbeddingGenerator<string, Embedding<float>>
 {

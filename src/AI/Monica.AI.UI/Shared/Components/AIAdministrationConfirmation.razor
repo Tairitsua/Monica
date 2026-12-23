@@ -1,26 +1,18 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
 <MoDialog FocusSelector="[data-ai-cancel]">
-    <TitleContent>
-        @if (Compact)
-        {
-            <KnowledgeOverlayHeading Title="@Title" Icon="@MoIcons.Warning" Role="MoVisualRole.Error" />
-        }
-        else { <MoDialogHeading Text="@Title" /> }
-    </TitleContent>
-    <ChildContent><div class="ai-confirmation-content @(Compact ? "is-compact" : null)"><p>@Description</p></div></ChildContent>
+    <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
+    <ChildContent><div class="ai-confirmation-content"><p>@Description</p></div></ChildContent>
     <FooterContent>
-        <div class="ai-confirmation-buttons @(Compact ? "is-compact" : null)">
-            <button type="button" class="mo-button" data-size="@(Compact ? "small" : null)" data-ai-cancel @onclick="Cancel">
+        <div class="ai-confirmation-buttons">
+            <button type="button" class="mo-button" data-ai-cancel @onclick="Cancel">
                 @L[ConfirmText is null ? "Common:Close" : "Common:Cancel"]
             </button>
             @if (ConfirmText is not null)
             {
-                <button type="button" class="mo-button" data-variant="filled" data-tone="error"
-                        data-size="@(Compact ? "small" : null)" @onclick="() => Dialog.Accept(true)">@ConfirmText</button>
+                <button type="button" class="mo-button" data-variant="filled" data-tone="error" @onclick="() => Dialog.Accept(true)">@ConfirmText</button>
             }
         </div>
     </FooterContent>
@@ -34,9 +26,6 @@
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
     /// <summary>Localized affirmative action. Omit it for an informational message.</summary>
     [Parameter] public string? ConfirmText { get; set; }
-
-    /// <summary>Applies compact workbench typography and spacing.</summary>
-    [Parameter] public bool Compact { get; set; }
 
     private void Cancel() => Dialog.Cancel();
 }

@@ -81,6 +81,8 @@ On success, `Authorized` takes precedence over the default child fragment. The c
 
 ## Contribute module navigation and routes
 
+Place AI tools under `BuiltInNavigationCategoryIds.AI` in the Intelligence section. Use `BuiltInNavigationCategoryIds.Documentation` for document browsers.
+
 Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Routing` and `Monica.UI.Icons`. This component declares `@page "/example-diagnostics"` and its module declares the operational permission `Example.View`.
 
 ```csharp

@@ -9,7 +9,7 @@ Trace from the work that acquires or uses a resource to the owner that retires i
 - **Disposal hangs or reports intermittent interop faults.** Distinguish route exit, a temporary disconnection and permanent circuit closure. Record whether a pending call can still receive a reply and what canceled it. Trace `ObjectDisposedException` on a locally owned reference back to its caller and disposer. Use the [Blazor interop contract](../../monica-ui-development/references/blazor-best-practices.md#23-choose-a-js-module-owner).
 - **A visit depends on work owned by a longer scope.** Follow DI registrations, factories, renderer subscriptions, polling and dialogs to their actual owners. Check what each dispose path waits for and whether it can wait on itself or a dialog decision that never completes. A disposable transient captured for the whole circuit or a component disposing borrowed state can explain cross-visit failures. See `$monica-architecture` → `references/page-state-pattern.md#borrow-circuit-state`.
 
-For Knowledge or Retrieval, hold a tokenless inventory read or delay renderer dispatch while leaving the page. Exercise selection A → B → A and check that a late result for the first A cannot update the current visit. With a confirmation open, verify the command's captured base or document and its post-action focus. See `$monica-infra-ai` → `references/knowledge-and-rag.md#page-owned-management-state`.
+Exercise selection A → B → A with a delayed read. The first result must never update the later visit. Check that an open confirmation keeps its original target.
 
 ## P1 — Interaction and browser state
 

@@ -5,12 +5,7 @@ using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
-using Monica.AI.RAG.Models;
-using Monica.AI.UI.Localization;
-using Monica.AI.UI.RAG.Components;
-using Monica.Testing.Localization;
 using Monica.UI.Shared.Components.Markdown;
 using Test.Monica.UI.ModuleSystem;
 using Xunit;
@@ -380,37 +375,6 @@ public sealed class MoMarkdownCodeTests
     }
 
     [Fact]
-    public async Task RagChunkRanges_ShouldGroupBlocksWithoutBreakingListsOrQuotes()
-    {
-        await using var context = CreateContext();
-        const string markdown = "Lead\n\n- First\n- Second\n\n> Quote A\n>\n> Quote B";
-        var first = markdown.IndexOf("First", StringComparison.Ordinal);
-        var second = markdown.IndexOf("Second", StringComparison.Ordinal);
-        var quoteA = markdown.IndexOf("Quote A", StringComparison.Ordinal);
-        var quoteB = markdown.IndexOf("Quote B", StringComparison.Ordinal);
-        ChunkHighlight[] chunks =
-        [
-            new() { Index = 3, Start = first, End = second },
-            new() { Index = 4, Start = first + 4, End = first + 5 },
-            new() { Index = 5, Start = second, End = second + 6 },
-            new() { Index = 6, Start = quoteA, End = quoteA + 7 },
-            new() { Index = 7, Start = quoteB, End = quoteB + 7 }
-        ];
-        var cut = context.Render<RAGChunkMarkdown>(parameters => parameters.Add(item => item.Value, markdown)
-            .Add(item => item.Chunks, chunks).Add(item => item.MatchedChunkIndex, 4));
-
-        cut.FindAll("ul > div").Should().BeEmpty();
-        cut.FindAll("ul > li").Should().HaveCount(2);
-        var overlap = cut.Find("ul > li > [data-rag-chunk-ids='3,4']");
-        overlap.GetAttribute("data-rag-chunk-target").Should().Be("true");
-        overlap.ClassList.Should().Contain("rag-chunk--overlap").And.Contain("rag-chunk--matched");
-        overlap.TextContent.Should().Be("First");
-        cut.Find("ul > li > [data-rag-chunk-ids='5']").TextContent.Should().Be("Second");
-        cut.Find("blockquote > [data-rag-chunk-ids='6']").TextContent.Should().Be("Quote A");
-        cut.Find("blockquote > [data-rag-chunk-ids='7']").TextContent.Should().Be("Quote B");
-    }
-
-    [Fact]
     public async Task RefusedClipboardWrite_ShouldReportFailureAndAllowRetry()
     {
         await using var context = CreateContext();
@@ -463,7 +427,6 @@ public sealed class MoMarkdownCodeTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
         return context;
     }
 

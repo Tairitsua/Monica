@@ -5,7 +5,7 @@ The `Monica.UI.Content` package owns this renderer and its browser assets. For h
 ## Components
 
 - `MoMarkdown.razor` owns style selection and document-aware asset URL resolution.
-- `MoMarkdownRenderer.cs` owns the cached Markdig document, block and inline rendering, and heading notifications. Its protected child-block traversal hook also supports source-range wrappers in the RAG reader.
+- `MoMarkdownRenderer.cs` owns the cached Markdig document, block and inline rendering, and heading notifications.
 - `MoMarkdownProps` configures links and heading/body typography; `MoMarkdownStyling` controls table presentation, link underlines, and code copy commands.
 - `MoMarkdownCodeBlock.razor` and `MoCodeSyntaxHighlighter.cs` render semantic syntax tokens directly from the source text. Unsupported languages remain plain text.
 - `MoMarkdownInlineCode.cs` and `MoMarkdownCopyButton.razor` make recognizable file paths copyable without modifying link labels or raw HTML spans.

@@ -1,4 +1,4 @@
-/* Native Markdown structure shared by every renderer, including RAG previews and named diagram views. */
+/* Native Markdown structure shared by every renderer, including named diagram views. */
 .mo-markdown-body {
     color: var(--mo-markdown-base-text);
     min-width: 0;

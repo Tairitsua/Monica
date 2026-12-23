@@ -80,8 +80,7 @@
                    CompactionThreshold="@(State.CurrentSession?.Settings.CompactionThreshold ?? .8)" RetainedTurns="@(State.CurrentSession?.Settings.RetainedTurns ?? 4)"
                    OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens" CompactionPreferencesChanged="@State.SetCompactionPreferencesAsync"
                    SessionId="@State.CurrentSessionId" Attachments="@State.Attachments" OnUpload="@State.UploadAttachmentsAsync" OnRemoveAttachment="@State.RemoveAttachmentAsync"
-                   CapabilityCandidates="@State.CapabilityCandidates" KnowledgeBases="@State.KnowledgeBases"
-                   SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBasesAsync"
+                   CapabilityCandidates="@State.CapabilityCandidates"
                    OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
     </div>
 </div>

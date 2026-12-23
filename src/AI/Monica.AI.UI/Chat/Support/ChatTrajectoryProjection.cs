@@ -99,11 +99,6 @@ internal sealed class ChatTrajectoryProjection
                 if (source.Steps.FirstOrDefault(step => step.Request is { IsCompaction: false }) is { Request: { } firstRequest } firstStep)
                 {
                     var timestamp = firstStep.StartedAt;
-                    if (firstRequest.KnowledgeBaseIds.Count > 0)
-                    {
-                        entries.Add(ContextRecord($"context:{firstStep.Id}:knowledge", source.Id, "Workspace:RecordedKnowledgeScope",
-                            string.Join(", ", firstRequest.KnowledgeBaseIds), timestamp));
-                    }
                     if (!string.IsNullOrWhiteSpace(firstRequest.Instructions))
                     {
                         var context = firstRequest.Messages.Where(message => message.Role == AIChatRole.System)

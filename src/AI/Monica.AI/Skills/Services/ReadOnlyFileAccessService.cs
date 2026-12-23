@@ -168,7 +168,7 @@ internal sealed class ReadOnlyFileAccessService(
         var effectiveOffset = Math.Max(0, offset);
         var effectiveMaxResults = Clamp(maxResults, 1, options.MaxResults, options.DefaultResults);
         var maxSearchLineCharacters = Math.Max(1, options.MaxSearchLineCharacters);
-        var args = BuildSearchArguments(pattern, searchPath, glob, ignoreCase, effectiveContextLines, maxSearchLineCharacters);
+        var args = BuildSearchArguments(pattern, searchPath, glob, ignoreCase, effectiveContextLines, maxSearchLineCharacters, root.ExcludedNames);
 
         var output = await RunRipgrepAsync(args, treatExitCodeOneAsSuccess: true, ct).ConfigureAwait(false);
         var parsed = ParseRipgrepSearch(output, root, effectiveOffset, effectiveMaxResults, maxSearchLineCharacters);
@@ -215,7 +215,7 @@ internal sealed class ReadOnlyFileAccessService(
 
         var effectiveOffset = Math.Max(0, offset);
         var effectiveMaxResults = Clamp(maxResults, 1, options.MaxResults, options.DefaultResults);
-        var args = BuildListArguments(listPath, glob);
+        var args = BuildListArguments(listPath, glob, root.ExcludedNames);
 
         var output = await RunRipgrepAsync(args, treatExitCodeOneAsSuccess: true, ct).ConfigureAwait(false);
         var entries = output
@@ -257,6 +257,7 @@ internal sealed class ReadOnlyFileAccessService(
     /// <param name="ignoreCase">Whether matching ignores case.</param>
     /// <param name="contextLines">Context lines before and after each match. Zero omits the option.</param>
     /// <param name="maxSearchLineCharacters">Maximum characters ripgrep prints for one matching line.</param>
+    /// <param name="excludedNames">Literal entry names excluded by the host for the selected root.</param>
     /// <returns>The operation arguments to pass to ripgrep, in order.</returns>
     /// <remarks>
     /// The <c>--</c> marker ends option parsing before the unchanged pattern and search path.
@@ -268,7 +269,8 @@ internal sealed class ReadOnlyFileAccessService(
         string? glob,
         bool ignoreCase,
         int contextLines,
-        int maxSearchLineCharacters)
+        int maxSearchLineCharacters,
+        IReadOnlyList<string>? excludedNames = null)
     {
         var args = new List<string>
         {
@@ -289,7 +291,7 @@ internal sealed class ReadOnlyFileAccessService(
             args.Add(contextLines.ToString());
         }
 
-        AddCommonFileFilterArguments(args, glob);
+        AddCommonFileFilterArguments(args, glob, excludedNames);
         args.Add("--");
         args.Add(pattern);
         args.Add(searchPath);
@@ -302,21 +304,23 @@ internal sealed class ReadOnlyFileAccessService(
     /// </summary>
     /// <param name="listPath">Absolute directory to list.</param>
     /// <param name="glob">Optional file glob filter.</param>
+    /// <param name="excludedNames">Literal entry names excluded by the host for the selected root.</param>
     /// <returns>The operation arguments to pass to ripgrep, in order.</returns>
     /// <remarks>
     /// The <c>--</c> marker ends option parsing before the list path.
     /// <see cref="BuildProcessStartInfo"/> prepends <c>--no-config</c> to ignore host configuration and rejects NUL characters.
     /// </remarks>
-    internal static IReadOnlyList<string> BuildListArguments(string listPath, string? glob)
+    internal static IReadOnlyList<string> BuildListArguments(string listPath, string? glob,
+        IReadOnlyList<string>? excludedNames = null)
     {
         var args = new List<string> { "--files" };
-        AddCommonFileFilterArguments(args, glob);
+        AddCommonFileFilterArguments(args, glob, excludedNames);
         args.Add("--");
         args.Add(listPath);
         return args;
     }
 
-    private static void AddCommonFileFilterArguments(List<string> args, string? glob)
+    private static void AddCommonFileFilterArguments(List<string> args, string? glob, IReadOnlyList<string>? excludedNames)
     {
         args.AddRange([
             "--hidden",
@@ -330,6 +334,10 @@ internal sealed class ReadOnlyFileAccessService(
             args.Add("--glob");
             args.Add(glob.Trim());
         }
+
+        // Later globs win. A caller's include pattern must never reopen a host exclusion.
+        foreach (var name in excludedNames ?? [])
+            args.AddRange(["--iglob", $"!**/{name}", "--iglob", $"!**/{name}/**"]);
     }
 
     /// <summary>
@@ -428,7 +436,7 @@ internal sealed class ReadOnlyFileAccessService(
             roots.Add(new ReadOnlyFileRoot(
                 registration.Name,
                 registration.Description,
-                EnsureTrailingDirectorySeparator(fullPath)));
+                EnsureTrailingDirectorySeparator(fullPath), registration.ExcludedNames));
         }
 
         return roots;
@@ -459,7 +467,7 @@ internal sealed class ReadOnlyFileAccessService(
         if (!IsInsideRoot(root, fullPath))
         {
             throw new UnauthorizedAccessException(
-                $"Path '{relativePath}' escapes configured root '{root.Name}'. Use only relative paths inside that root.");
+                $"Path '{relativePath}' is outside the allowed scope of root '{root.Name}'.");
         }
 
         EnsureNoReparseTraversal(root, fullPath);
@@ -484,12 +492,12 @@ internal sealed class ReadOnlyFileAccessService(
 
     private static bool IsInsideRoot(ReadOnlyFileRoot root, string fullPath)
     {
-        var normalized = Path.GetFullPath(fullPath);
-        return string.Equals(
-                   normalized.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                   root.FullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                   StringComparison.OrdinalIgnoreCase)
-               || normalized.StartsWith(root.FullPath, StringComparison.OrdinalIgnoreCase);
+        var relative = Path.GetRelativePath(root.FullPath, fullPath);
+        if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            return false;
+
+        return root.ExcludedNames.Count == 0 || !relative.Split(Path.DirectorySeparatorChar)
+            .Any(part => root.ExcludedNames.Contains(part, StringComparer.OrdinalIgnoreCase));
     }
 
     private static void EnsureNoReparseTraversal(ReadOnlyFileRoot root, string fullPath)
@@ -598,6 +606,12 @@ internal sealed class ReadOnlyFileAccessService(
                 continue;
             }
 
+            var fullPath = Path.GetFullPath(pathText.GetString() ?? string.Empty);
+            if (!IsInsideRoot(root, fullPath))
+            {
+                continue;
+            }
+
             if (seen++ < offset)
             {
                 continue;
@@ -607,12 +621,6 @@ internal sealed class ReadOnlyFileAccessService(
             {
                 truncated = true;
                 break;
-            }
-
-            var fullPath = Path.GetFullPath(pathText.GetString() ?? string.Empty);
-            if (!IsInsideRoot(root, fullPath))
-            {
-                continue;
             }
 
             var text = TrimLineEnding(textElement.GetString() ?? string.Empty);
@@ -663,7 +671,8 @@ internal sealed class ReadOnlyFileAccessService(
     private sealed record ReadOnlyFileRoot(
         string Name,
         string? Description,
-        string FullPath);
+        string FullPath,
+        IReadOnlyList<string> ExcludedNames);
 
     private sealed record RipgrepSearchParseResult(
         IReadOnlyList<ReadOnlyFileSearchLine> Results,

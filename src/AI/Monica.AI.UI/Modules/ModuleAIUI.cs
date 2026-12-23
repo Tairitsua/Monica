@@ -24,7 +24,7 @@ public static class ModuleAIUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configure AI UI module
+        /// Registers the AI Console for chat, provider settings, skills and MCP.
         /// </summary>
         public ModuleRegistration<ModuleAIUI, ModuleAIUIOption> AddAIUI(
             Action<ModuleAIUIOption>? action = null)
@@ -44,7 +44,6 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAI>();
-        module.Require<ModuleKnowledgeBase>();
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMcp>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -132,14 +131,4 @@ public class ModuleAIUIOption : ModuleOptions<ModuleAIUI>
     /// Enable auto-scroll to bottom on new messages
     /// </summary>
     public bool EnableAutoScroll { get; set; } = true;
-
-    /// <summary>
-    /// Default knowledge base IDs to pre-select in the chat UI.
-    /// </summary>
-    public List<string> DefaultKnowledgeBaseIds { get; set; } = [];
-
-    /// <summary>
-    /// Whether to show the knowledge base selector in the chat UI.
-    /// </summary>
-    public bool ShowKnowledgeBaseSelector { get; set; } = true;
 }

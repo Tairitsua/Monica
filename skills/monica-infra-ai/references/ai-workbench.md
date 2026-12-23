@@ -1,6 +1,6 @@
 # AI operator workbench
 
-`monica.AddAIUI()` adds the AI Assistant chat interface and administration pages to the Console document with knowledge-base, skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
+`monica.AddAIUI()` adds the AI Assistant chat interface and administration pages to the Console document with skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
 
 ## Routes and authorization
 
@@ -23,7 +23,7 @@ When embedding an editor in a custom interactive root, include the Console dialo
 
 Archive selection survives search changes. **Select visible** targets the displayed results. Restore is immediate. Before permanent deletion, review every selected title and archive time, including filtered-out conversations. If a command arrives after a selection change, verify the refreshed targets and retry.
 
-Enable editing separately for [providers](chat-and-providers.md#runtime-provider-configuration-and-probes), [skill and MCP switches](runtime-skills.md), [external clients](mcp.md#profile-storage-and-recovery) and [chunker routing](knowledge-and-rag.md). Each editor records the operator and the reviewed revision. Keep the pages read-only by leaving the corresponding options disabled. Review reload warnings before another edit.
+Enable editing separately for [providers](chat-and-providers.md#runtime-provider-configuration-and-probes), [skill and MCP switches](runtime-skills.md) and [external clients](mcp.md#profile-storage-and-recovery). Each editor records the operator and the reviewed revision. Keep the pages read-only by leaving the corresponding options disabled. Review reload warnings before another edit.
 
 Model discovery also preserves selections across filters. Updating the model list saves directly. In a provider draft, import first, review the updated list, then save the provider.
 

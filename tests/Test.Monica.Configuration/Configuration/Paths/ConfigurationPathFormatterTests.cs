@@ -11,11 +11,11 @@ public class ConfigurationPathFormatterTests
     [Fact]
     public void Format_WhenPropertyContainsSpecialCharacters_ShouldEscapeThem()
     {
-        var path = new LogicalPath([new PropertySegment(@"Rag.Options[main]\Name")]);
+        var path = new LogicalPath([new PropertySegment(@"App.Options[main]\Name")]);
 
         var formatted = ConfigurationPathFormatter.Format(path);
 
-        formatted.Should().Be(@"Rag\.Options\[main\]\\Name");
+        formatted.Should().Be(@"App\.Options\[main\]\\Name");
         ConfigurationPathFormatter.Parse(formatted).Should().Be(path);
     }
 

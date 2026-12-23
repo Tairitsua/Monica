@@ -124,7 +124,7 @@ public sealed class AIAdministrationDialogSessionTests
     {
         using var dialogs = new MoDialogs();
         await using var owner = new AIAdministrationDialogSession(dialogs);
-        var confirmation = owner.ConfirmAsync("Title", "Question", "Confirm", compact: true);
+        var confirmation = owner.ConfirmAsync("Title", "Question", "Confirm");
         var session = Assert.Single(dialogs.Active);
 
         if (accept) session.Accept(value);

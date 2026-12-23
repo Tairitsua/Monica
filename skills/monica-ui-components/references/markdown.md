@@ -11,7 +11,7 @@ A standalone .NET 10 Blazor document with `MapStaticAssets()` can resolve the fo
 <link rel="stylesheet" href="@Assets["_content/Monica.UI.Content/Monica.UI.Content.bundle.scp.css"]" />
 ```
 
-On a Monica host, register both paths from `MoContentAssets.StyleSheets` with `ModuleUIHostOption.AddStyleSheet` on each consuming surface. AI, Knowledge Base, Markdown and Swagger already do this for Console. Product opts in separately. Each document deduplicates its stylesheets. See `$monica-infra-ui` → `references/application-hosting.md`.
+On a Monica host, register both paths from `MoContentAssets.StyleSheets` with `ModuleUIHostOption.AddStyleSheet` on each consuming surface. AI chat, Markdown and Swagger already do this for Console. Product opts in separately. Each document deduplicates its stylesheets. See `$monica-infra-ui` → `references/application-hosting.md`.
 
 Prose, links and code render during SSR. Enable interactivity for callbacks, copy commands and diagrams. The browser loads copy support on first use and diagram assets only for enabled Mermaid content. Blocked clipboard writes show a localized error and leave the text selectable.
 

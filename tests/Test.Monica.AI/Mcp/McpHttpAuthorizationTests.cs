@@ -41,7 +41,7 @@ public sealed class McpHttpAuthorizationTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
+        var factory = new McpTestApplicationFactory(files, skills: true,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
@@ -50,7 +50,7 @@ public sealed class McpHttpAuthorizationTests
         exposure.HttpEndpointsMapped.Should().BeTrue();
         exposure.GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
-        using var response = await McpTestApplicationFactory.InitializeAsync(http, "knowledge-base-lookup", ct);
+        using var response = await McpTestApplicationFactory.InitializeAsync(http, ProviderCountSkill.NAME, ct);
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 

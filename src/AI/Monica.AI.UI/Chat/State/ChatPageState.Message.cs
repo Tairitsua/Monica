@@ -31,9 +31,6 @@ public sealed partial class ChatPageState
                 SetError(localizer["Workbench:DocumentUnsupported"]);
                 return;
             }
-            var runtimeResult = await chatFacade.UpdateRuntimeContextAsync(session, BuildRuntimeContext(SelectedKnowledgeBaseIds));
-            if (runtimeResult.IsFailure())
-            { SetError(runtimeResult.Message); return; }
             if (session.Messages.Count == 0)
                 _ = await chatFacade.RenameAsync(session, ChatProviderResolver.GenerateSessionTitle(
                     string.IsNullOrWhiteSpace(request.Message) ? _attachments[0].FileName : request.Message));

@@ -1,8 +1,6 @@
 using Monica.Core.Configuration;
 using System.Net;
 using Monica.AI.Chat.Facades;
-using Monica.AI.KnowledgeBase.Facades;
-using Monica.AI.RAG.Facades;
 using Monica.AI.Configuration.Facades;
 using Microsoft.AspNetCore.Routing;
 using Monica.Core.Authorization;
@@ -48,7 +46,7 @@ public sealed class McpCapabilityPersistenceTests
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         const string secret = "private-connection-header";
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true,
+        var factory = new McpTestApplicationFactory(files, skills: true,
             configureHost: builder => builder.Services.Configure<OptionsMcpClients>(options =>
                 options.Profiles.Add(new McpClientSettings
                 {
@@ -56,7 +54,7 @@ public sealed class McpCapabilityPersistenceTests
                     RequestHeaders = new McpRequestHeaders { ProtectedValue = secret }
                 })), management: auth =>
         {
-            if (ai) auth.For(AIPermissions.View, KnowledgeBasePermissions.View, RAGPermissions.View).AllowAnonymous();
+            if (ai) auth.For(AIPermissions.View).AllowAnonymous();
             if (mcp) auth.For(McpPermissions.View).AllowAnonymous();
         });
         await using var application = await factory.CreateAsync(cancellationToken: ct);
@@ -74,10 +72,6 @@ public sealed class McpCapabilityPersistenceTests
         (await scope.Resolve<AIConfigurationFacade>().GetAsync(ct)).Status.Should().Be(inspect);
         (await scope.Resolve<ChatFacade>().CreateSessionAsync(ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
         (await scope.Resolve<ChatHistoryFacade>().GetCatalogAsync(ct)).Status.Should().Be(ResultStatus.Unauthorized);
-        (await scope.Resolve<KnowledgeBaseFacade>().GetAllAsync()).Status.Should().Be(inspect);
-        (await scope.Resolve<KnowledgeBaseFacade>().DeleteAsync("missing")).Status.Should().Be(ResultStatus.Unauthorized);
-        (await scope.Resolve<RAGIndexingFacade>().GetCollectionReadinessAsync(ct: ct)).Status.Should().Be(inspect);
-        (await scope.Resolve<RAGIndexingFacade>().CancelBatchAsync("missing", ct)).Status.Should().Be(ResultStatus.Unauthorized);
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
         using var response = await http.GetAsync("/ai/providers", ct);
         response.StatusCode.Should().Be(ai ? HttpStatusCode.OK : HttpStatusCode.Unauthorized);
@@ -212,13 +206,13 @@ public sealed class McpCapabilityPersistenceTests
     [Theory]
     [InlineData("local")]
     [InlineData("code")]
-    [InlineData("knowledge-base-lookup")]
+    [InlineData(ProviderCountSkill.NAME)]
     public async Task SaveExternalProfileAsync_WhenNameIsProtected_ShouldRejectWithoutReadingStoresOrDiscovery(string name)
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         var store = Substitute.For<IOptionsEditor<OptionsMcpClients>>();
-        var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], knowledgeBase: true,
+        var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], skills: true,
             configureMcp: registration => registration.AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
         await using var application = await factory.CreateAsync(seams => seams.With(store), ct);
         await using var scope = application.CreateScope(ct);
@@ -234,12 +228,12 @@ public sealed class McpCapabilityPersistenceTests
     [Theory]
     [InlineData(" LOCAL ")]
     [InlineData(" CODE ")]
-    [InlineData(" knowledge-base-lookup ")]
+    [InlineData(" " + ProviderCountSkill.NAME + " ")]
     public async Task GetManagementInfoAsync_WhenPersistedNameConflictsWithProtectedEntry_ShouldRejectColdLoad(string name)
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], knowledgeBase: true,
+        var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], skills: true,
             configureHost: builder => builder.Services.Configure<OptionsMcpClients>(settings =>
                 settings.Profiles.Add(new McpClientSettings
                 {

@@ -16,7 +16,6 @@
   "Common": {
     "Actions": "操作",
     "Close": "关闭",
-    "Initializing": "初始化中",
     "NotAvailable": "不适用",
     "Null": "空值",
     "Unavailable": "不可用"
@@ -104,7 +103,6 @@
     "MoreModules": "更多页面",
     "Categories": {
       "AI": "AI 工作区",
-      "KnowledgeRetrieval": "知识与检索",
       "Documentation": "文档",
       "Configuration": "配置",
       "Infrastructure": "基础设施",
@@ -118,7 +116,6 @@
     },
     "CategoryDescriptions": {
       "AI": "与模型对话、比较服务提供方，并查看 AI 集成能力。",
-      "KnowledgeRetrieval": "组织知识库，追踪文档检索过程。",
       "Documentation": "阅读指南、参考资料与 Markdown 文档。",
       "Configuration": "检查托管配置，审阅配置变更。",
       "Infrastructure": "检查主机基础设施、开发工具与集成。",

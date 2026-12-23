@@ -46,6 +46,6 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Job never runs, stays queued, or fails GaussDB/Vastbase analytics casting | `$monica-infra-jobs` → `references/scheduler.md#troubleshooting` or `references/scheduler-operations.md#troubleshooting` |
 | Startup seeder hangs or readiness stays unhealthy | `$monica-infra-jobs` → `references/startup-seeding.md#readiness-and-operator-workbench` |
 | Logs, traces, metrics, or health evidence are missing | `$monica-infra-observability` → `references/logging.md`, `references/tracing.md`, `references/metrics.md` or `references/health-checks.md` |
-| AI provider, knowledge retrieval, runtime skill, or MCP fails | `$monica-infra-ai` → `references/chat-and-providers.md`, `references/knowledge-and-rag.md`, `references/runtime-skills.md` or `references/mcp.md` |
+| AI provider, file search, runtime skill, or MCP fails | `$monica-infra-ai` → `references/chat-and-providers.md`, `references/runtime-skills.md` or `references/mcp.md` |
 
 Confirm the root cause through the selected checks and verify the original operation after fixing it. When canonical skill edits are in scope, use `$monica-docs-authoring` to update the owning case and route.

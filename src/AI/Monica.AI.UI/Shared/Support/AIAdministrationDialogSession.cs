@@ -36,14 +36,13 @@ internal sealed class AIAdministrationDialogSession(MoDialogs dialogs) : IAsyncD
         return decision;
     }
 
-    internal async Task<bool> ConfirmAsync(string title, string description, string confirmText, bool compact = false) =>
+    internal async Task<bool> ConfirmAsync(string title, string description, string confirmText) =>
         await ShowAsync<AIAdministrationConfirmation>(title, new()
         {
             [nameof(AIAdministrationConfirmation.Title)] = title,
             [nameof(AIAdministrationConfirmation.Description)] = description,
-            [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText,
-            [nameof(AIAdministrationConfirmation.Compact)] = compact
-        }, new() { Width = compact ? "30rem" : "36rem" }) is { Accepted: true, Value: true };
+            [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText
+        }, new() { Width = "36rem" }) is { Accepted: true, Value: true };
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }

@@ -3,9 +3,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Chat.Support
 @using Monica.UI.Shared.Components.Markdown
-@using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
-@inject MoDialogs Dialogs
 @inject IJSRuntime JSRuntime
 @inject NavigationManager NavigationManager
 @inject MoNotifications Notices
@@ -104,34 +102,20 @@
     private string _editContent = string.Empty;
 
     private readonly OperationLifetime _operations = new();
-    private AIAdministrationDialogSession _dialogs = null!;
     private string? _originSessionId;
     private string? _originMessageId;
     private int _generation;
     private bool _copying;
     private bool _openingLink;
-    private Task? _retirement;
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        _dialogs = CreateDialogOwner();
-    }
-
-    private AIAdministrationDialogSession CreateDialogOwner() => new(Dialogs);
-
-    protected override Task OnParametersSetAsync()
-    {
-        if (_originSessionId == SessionId && _originMessageId == Message.Id) return Task.CompletedTask;
-        var firstIdentity = _originMessageId is null;
+        if (_originSessionId == SessionId && _originMessageId == Message.Id) return;
         _originSessionId = SessionId;
         _originMessageId = Message.Id;
         _generation++;
         _isEditing = false;
         _editContent = string.Empty;
-        if (firstIdentity || _operations.IsRetired) return Task.CompletedTask;
-        var previous = _dialogs;
-        _dialogs = CreateDialogOwner();
-        return _operations.RunAsync(_ => previous.DisposeAsync().AsTask());
     }
 
     private bool CanPublish(int generation) => !_operations.IsRetired && generation == _generation;
@@ -215,7 +199,6 @@
         }
         _openingLink = true;
         var generation = _generation;
-        var dialogs = _dialogs;
         try
         {
             await _operations.RunAsync(async token =>
@@ -228,19 +211,12 @@
                         await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank", "noopener,noreferrer");
                         return;
                     }
-                    if (TryResolveMarkdownSourcePath(targetUrl, out var sourcePath))
-                    {
-                        await dialogs.ShowAsync<ChatSourcePreviewDialog>(L["Chat:SourcePreview:Title"],
-                            new() { [nameof(ChatSourcePreviewDialog.SourcePath)] = sourcePath },
-                            new() { Width = "600px" });
-                        return;
-                    }
                     if (CanPublish(generation)) NavigationManager.NavigateTo(targetUrl);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception exception)
                 {
-                    await PublishAsync(generation, () => Notices.Publish($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", MoNoticeKind.Error));
+                    await PublishAsync(generation, () => Notices.Publish($"{L["Chat:Error:OpenLinkFailed"]}: {exception.Message}", MoNoticeKind.Error));
                 }
                 finally { _openingLink = false; }
             });
@@ -248,42 +224,10 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private static bool TryResolveMarkdownSourcePath(string rawUrl, out string sourcePath)
-    {
-        sourcePath = string.Empty;
-        if (string.IsNullOrWhiteSpace(rawUrl))
-        {
-            return false;
-        }
-
-        var trimmedUrl = rawUrl.Trim();
-        if (trimmedUrl.StartsWith('#') || trimmedUrl.StartsWith("//", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        // HTTP(S) has already been routed externally. Only local catalog paths reach preview.
-        if (!trimmedUrl.StartsWith('/') && Uri.TryCreate(trimmedUrl, UriKind.Absolute, out _)) return false;
-
-        var withoutFragment = trimmedUrl.Split(['#', '?'], 2)[0];
-        if (!withoutFragment.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        sourcePath = NormalizeSourcePath(withoutFragment);
-        return !string.IsNullOrWhiteSpace(sourcePath);
-    }
-
     private static bool IsExternalUrl(string targetUrl)
         => Uri.TryCreate(targetUrl, UriKind.Absolute, out var absoluteUri)
            && (string.Equals(absoluteUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
                || string.Equals(absoluteUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
 
-    private static string NormalizeSourcePath(string value)
-        => Uri.UnescapeDataString(value.Replace('\\', '/')).Trim().TrimStart('/');
-
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-    private async Task RetireAsync() => await Task.WhenAll(_operations.RetireAsync().AsTask(), _dialogs.DisposeAsync().AsTask());
-
+    public ValueTask DisposeAsync() => _operations.RetireAsync();
 }

@@ -7,7 +7,7 @@ namespace Monica.AI.Services.Support;
 public sealed record AIChatRuntimeContextKey<T>(string Name)
 {
     /// <summary>
-    /// Gets the stable key name. Use a module-qualified name such as <c>rag.knowledge-selection</c>.
+    /// Gets the stable key name. Use a module-qualified name such as <c>orders.region</c>.
     /// </summary>
     public string Name { get; } = string.IsNullOrWhiteSpace(Name)
         ? throw new ArgumentException("Runtime context key name cannot be empty.", nameof(Name))
