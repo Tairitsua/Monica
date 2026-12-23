@@ -65,7 +65,8 @@ public sealed class OperationalPolicyScheduleEditorTests
             draft.ProposedNextOccurrenceUtc.Should().Be(OBSERVED_AT.AddMinutes(5));
         });
 
-        clock.Advance(TimeSpan.FromMinutes(6));
+        // Serialize the clock jump with the preview loop's deadline calculation and timer registration.
+        await cut.InvokeAsync(() => clock.Advance(TimeSpan.FromMinutes(6)));
 
         cut.WaitForAssertion(() =>
         {
