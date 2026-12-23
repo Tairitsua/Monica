@@ -32,9 +32,19 @@ Validate external input, required configuration and lifecycle prerequisites wher
 | --- | --- |
 | Invalid configuration or unsupported operation | Reject at the owner with an actionable error before side effects. |
 | Expected business rejection | Follow the public result or exception contract. |
-| Failure or cancellation | Propagate it. Recovery needs a defined trigger, semantics, cost and stopping condition. An empty result cannot hide a failure. |
+| Failure or cancellation | Propagate it to the caller or supervisor. An empty result cannot hide a failure. Bound retry costs and define when to stop. |
 | Security, authorization, isolation, transaction integrity, concurrency, resource lifetime, ownership or protocol correctness at risk | Use the smallest effective check even for a rare failure. Keep external work and expensive I/O outside critical sections. |
 | Rare caller misuse outside a promised guarantee | Document responsibilities, supported behavior and pitfalls in XML and the owning skill. Avoid repeated hot-path checks and silent repairs. |
+
+## Limit the impact of failures
+
+Before blocking work, identify the guarantee at risk, the smallest affected scope and what proves recovery.
+
+- Accept routine changes without manual approval. Check only the contract each operation needs.
+- Keep independent work running. Isolate a role or stop a host only when narrower measures cannot protect the guarantee.
+- Base readiness on current ability to serve. Report failed refreshes and optional maintenance separately while required capabilities remain available.
+- Recover automatically on reliable evidence, even when idle. Leave unsafe replay decisions to the application.
+- Keep inspection non-destructive. Require explicit intent to rebuild or delete data.
 
 ## Scoped simplification workflow
 
