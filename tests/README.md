@@ -116,18 +116,25 @@ Source-generator tests are the exception to the host and BuildingBlock boundarie
 
 ## Opt-in native lease tests and measurements
 
-`Test.Monica.Jobs/Stores/External` contains native protocol and shared lease integration scenarios tagged `Category=ExternalDatabase`. They skip unless the explicit `MONICA_JOBSCHEDULER_TEST_POSTGRES` or `MONICA_JOBSCHEDULER_TEST_VASTBASE` connection setting is present. Use a dedicated test server with database create/drop privileges: the fixture creates uniquely named `monica_jobs_test_*` databases, caps the shared application pool at three connections, and removes only its own database. It never reads application connection configuration. The Vastbase fixture requires the actual supported G100 Build15 server; PostgreSQL is not a substitute for that validation.
+`Test.Monica.Jobs/Stores/External` contains native protocol and shared lease integration scenarios tagged `Category=ExternalDatabase`. They skip unless the explicit `MONICA_JOBSCHEDULER_TEST_POSTGRES` or `MONICA_JOBSCHEDULER_TEST_VASTBASE` connection setting is present. Use a dedicated test server with database create/drop privileges: the fixture creates uniquely named `monica_jobs_test_*` databases, defaults the shared application pool to three connections, and removes only its own database. It never reads application connection configuration. The Vastbase fixture requires the actual supported G100 Build15 server; PostgreSQL is not a substitute for that validation.
 
 ```powershell
 # Set the test connection through your environment before running these commands.
 dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'Category=ExternalDatabase'
 
-# Optional PostgreSQL measurements; use existing absolute output directories.
+# Optional scheduler measurements for each configured provider. Use a dedicated output directory.
+$env:MONICA_JOBSCHEDULER_PERF_DIR = (New-Item -ItemType Directory -Force .pending/scheduler-measurements).FullName
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalSchedulerWorkloadTests'
+Remove-Item Env:MONICA_JOBSCHEDULER_PERF_DIR
+
+# Optional PostgreSQL measurements. Use existing absolute output directories.
 $env:MONICA_LEASE_PERF_OUTPUT = Join-Path $PWD 'coordinator-measurements.json'
 $env:MONICA_OUTBOX_PERF_OUTPUT = Join-Path $PWD 'outbox-measurements.json'
 dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalCoordinatorPerformanceTests|FullyQualifiedName~Maintenance_WhenManyHostsShareTheTable'
 # Set MONICA_LEASE_PERF_UNRELATED_ROWS=10000 for the larger shared-table scenario.
 ```
+
+The scheduler workload uses an eight-connection pool, 29 owners and 40 future schedules. The idle replica case runs both scheduler and queue probes from nine separate stores sharing that pool. The other cases cover individual idle probes, admission, renewal with one or eight callers, recovery of 32 expired leases, concurrent probe/claim/completion, overview, catalog, short and full ledger pages, and execution analytics with and without completions. Each `scheduler-<provider>.json` records throughput, p50/p95 latency, EF command executions and explicit transaction starts. EF may batch several SQL statements in one command. Warm-up and preparation are excluded. Compare repeated runs on the same machine and isolated servers. Only correctness is asserted.
 
 The coordinator workload uses 1/4/16 store instances and 100 measured operations per instance after warmup. It records SQL commands, transactions, and latency percentiles. The Outbox workload uses independent real hosts sharing one native database, 4,000 expired plus 12,000 retained rows, and 512-byte bodies. It compares the previous uncoordinated cleanup algorithm (test-only reference) with the worker's first coordinated pass, including election, and verifies one status sample across replicas. Treat these as bounded regression measurements, not production sizing or steady-state throughput claims. See the recorded [shared-lease performance report](performance/shared-leases-2026-10-27/README.md).
 

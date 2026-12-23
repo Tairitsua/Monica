@@ -1,4 +1,5 @@
 @using Monica.EventBus.Models
+@using Monica.EventBus.UI.Models
 @using Monica.EventBus.UI.Support
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<EventBusResource> L
@@ -24,11 +25,26 @@
             <EventBusEvidenceField Label="@L["SubscriptionDetail:Runtime:LastMessageAt"]" Value="@FormatOptional(status.LastMessageReceivedAt)" />
             <EventBusEvidenceField Label="@L["SubscriptionDetail:Runtime:LastErrorAt"]" Value="@FormatOptional(status.LastErrorAt)" />
         </dl>
+        @if (SubscriptionViewModel.HasDeliveryProblem(status))
+        {
+            var recovering = status.State == TopicSubscriptionRuntimeState.Recovering;
+            <div class="callout @SubscriptionViewModel.GetRuntimeStateRole(status.State).ToCssClass()">
+                <span class="tile"><MoIcon Icon="@(recovering ? MoIcons.Warning : MoIcons.Error)" Size="16px" /></span>
+                <div>
+                    <b>@L["Inspector:CurrentIssue"]</b>
+                    @if (!string.IsNullOrWhiteSpace(status.StateMessage))
+                    {
+                        <span class="eb-te-errmsg">@status.StateMessage</span>
+                    }
+                    <p>@L[recovering ? "Inspector:RecoveringHelp" : status.State == TopicSubscriptionRuntimeState.Blocked
+                        ? "Inspector:BlockedHelp" : "Inspector:FailedHelp"]</p>
+                </div>
+            </div>
+        }
         @if (!string.IsNullOrWhiteSpace(status.LastErrorMessage))
         {
-            var failed = status.State == TopicSubscriptionRuntimeState.Failed;
-            <div class="callout mo-vl-role--@(failed ? "error" : "warning")">
-                <span class="tile"><MoIcon Icon="@(failed ? MoIcons.Error : MoIcons.Warning)" Size="16px" /></span>
+            <div class="callout mo-vl-role--warning">
+                <span class="tile"><MoIcon Icon="@MoIcons.Warning" Size="16px" /></span>
                 <div><b>@L["SubscriptionDetail:Runtime:LastError"]</b><span class="eb-te-errmsg">@status.LastErrorMessage</span><p>@L["Inspector:RetainedError"]</p></div>
             </div>
         }

@@ -17,10 +17,11 @@ namespace Monica.JobScheduler.UI.State;
 internal sealed class JobCatalogPageStateFactory(
     JobSchedulerFacade facade,
     PermissionViewState access,
+    TimeProvider clock,
     IStringLocalizer<JobSchedulerResource> localizer,
     SchedulerTimePresentation timePresentation)
 {
-    internal JobCatalogPageState Create(int pageSize) => new(facade, access, localizer, timePresentation, pageSize);
+    internal JobCatalogPageState Create(int pageSize) => new(facade, access, clock, localizer, timePresentation, pageSize);
 }
 
 /// <summary>
@@ -30,6 +31,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 {
     private readonly JobSchedulerFacade _facade;
     private readonly PermissionViewState _access;
+    private readonly TimeProvider _clock;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly OperationLifetime _lifetime = new();
@@ -41,12 +43,14 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     internal JobCatalogPageState(
         JobSchedulerFacade facade,
         PermissionViewState access,
+        TimeProvider clock,
         IStringLocalizer<JobSchedulerResource> localizer,
         SchedulerTimePresentation timePresentation,
         int pageSize)
     {
         _facade = facade;
         _access = access;
+        _clock = clock;
         _localizer = localizer;
         _timePresentation = timePresentation;
         PageSize = Math.Clamp(pageSize, 1, 200);
@@ -83,7 +87,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             if (elapsed is not null) return _localizer["Workspace:RunningFor", _timePresentation.FormatDuration(elapsed)];
             return _localizer["Workspace:OverrunSignal"];
         }
-        if (evidence?.IsSkipping == true) return _localizer["Workspace:SkipSignal"];
         if (evidence?.IsIntermittent == true) return _localizer["Workspace:Intermittent"];
         if (row.LatestExecution?.State == JobExecutionState.Failed) return _localizer["Workspace:LatestFailed"];
         return evidence?.IsAssessed != true ? _localizer["Architecture:UnknownReason"].Value : null;
@@ -591,16 +594,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 
     private async Task LoadFacetsAsync(CancellationToken cancellationToken)
     {
-        var result = await _facade.GetOverviewAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        var error = result.WithoutData();
-        var overview = result.Data;
-        if (result.IsFailure() || overview is null)
-        {
-            RejectFacets(error, "The scheduler overview was unavailable.");
-            return;
-        }
-
         var catalog = new List<JobOperationalSummary>();
         var total = 0;
         for (var pageNumber = 1; pageNumber <= 10; pageNumber++)
@@ -616,11 +609,12 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             catalog.AddRange(page.Items); total = page.TotalCount;
             if (catalog.Count >= total || page.Items.Count == 0) break;
         }
+        var observedAtUtc = _clock.GetUtcNow();
         var sampleResult = await SchedulerExecutionSample.LoadAsync(_facade, new JobExecutionQuery
         {
             SchedulerScopeKey = string.Empty,
-            CreatedAfterUtc = overview.CapturedAtUtc.AddHours(-1),
-            CreatedBeforeUtc = overview.CapturedAtUtc
+            CreatedAfterUtc = observedAtUtc.AddHours(-1),
+            CreatedBeforeUtc = observedAtUtc
         }, cancellationToken);
         if (sampleResult.AccessDenied())
         {
@@ -630,7 +624,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         // Unavailable history alone does not invalidate independently accepted definitions or latest executions.
         var sample = sampleResult.Data;
         var records = (sample?.Records ?? []).Concat(catalog.Select(row => row.LatestExecution).OfType<JobExecutionSummary>()).DistinctBy(record => record.InstanceId).ToLookup(record => new JobId(record.Template.OwnerKey, record.Template.JobKey));
-        var evidence = catalog.ToDictionary(row => row.Definition.Id, row => SchedulerJobEvidence.Create(row.Definition, records[row.Definition.Id], overview.CapturedAtUtc, sample is { IsTruncated: false }));
+        var evidence = catalog.ToDictionary(row => row.Definition.Id, row => SchedulerJobEvidence.Create(row.Definition, records[row.Definition.Id], observedAtUtc, sample is { IsTruncated: false }));
         var scopedDefinitions = catalog.Select(row => row.Definition)
             .Where(definition => PresentFilter is null || definition.IsPresent == PresentFilter)
             .ToArray();
@@ -649,7 +643,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             Evidence = evidence;
             IsCatalogTruncated = catalog.Count < total;
             Definitions = catalog.Select(row => row.Definition).ToArray();
-            ObservedAtUtc = overview.CapturedAtUtc;
+            ObservedAtUtc = observedAtUtc;
             JobTypeCounts = jobTypeCounts;
             HasLoadedFacets = true;
             FacetsError = null;

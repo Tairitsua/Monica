@@ -103,7 +103,6 @@ internal sealed class SeederGraph
         }
 
         var graph = new SeederGraph(nodes.MoveToImmutable());
-        graph.ValidateCriticality();
         graph.ValidateAcyclic();
         return graph;
     }
@@ -240,21 +239,6 @@ internal sealed class SeederGraph
             {
                 throw new InvalidOperationException(
                     $"Seeder '{GetTypeName(seederType)}' depends on undiscovered seeder '{GetTypeName(dependency)}'.");
-            }
-        }
-    }
-
-    private void ValidateCriticality()
-    {
-        foreach (var node in Nodes.Where(static node => node.Criticality == SeederCriticality.Required))
-        {
-            var optionalDependency = node.Dependencies
-                .Select(dependency => NodesByType[dependency])
-                .FirstOrDefault(static dependency => dependency.Criticality == SeederCriticality.Optional);
-            if (optionalDependency is not null)
-            {
-                throw new InvalidOperationException(
-                    $"Required seeder '{node.SeederTypeName}' cannot depend on optional seeder '{optionalDependency.SeederTypeName}'.");
             }
         }
     }

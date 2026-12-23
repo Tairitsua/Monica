@@ -54,54 +54,17 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Queries executions through a bounded page. Returned execution snapshots omit audit history; callers that need
-    /// history must load a selected execution with <see cref="GetExecutionAsync"/>.
+    /// Queries a bounded page of execution summaries without job arguments or audit history.
+    /// Use <see cref="GetExecutionAsync"/> to load a selected execution with its retained details.
     /// </summary>
-    Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets execution counts grouped by state within an optional enqueue-time range.
+    /// Counts waiting and running work across the entire scope, independently of retained history.
     /// </summary>
-    Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets at most one newest execution summary for every distinct requested job key of one owner. Durable providers
-    /// keep each per-key read bounded, and returned snapshots omit audit history.
-    /// </summary>
-    Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Selects the globally oldest terminal executions eligible under per-job count and age retention.
-    /// </summary>
-    /// <remarks>
-    /// The returned collection never exceeds <paramref name="maxDeletions"/>. A positive bound is required so durable
-    /// providers can evaluate arbitrarily large histories without materializing the entire terminal set. Definitions
-    /// without a supplied retention policy fall back to the orphan-retention bound.
-    /// </remarks>
-    Task<IReadOnlyList<string>> GetExecutionCleanupCandidatesAsync(
-        string schedulerScopeKey,
-        IReadOnlyDictionary<JobId, JobHistoryRetentionPolicy> retentionPolicies,
-        int maxRetainedOrphanedExecutions,
-        int maxDeletions,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Deletes terminal executions. Running or queued work is never deleted.
-    /// </summary>
-    Task<int> DeleteExecutionsAsync(
-        string schedulerScopeKey,
-        IEnumerable<string> instanceIds,
-        CancellationToken cancellationToken = default);
+    Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Atomically claims due work owned by the requesting host's owner while enforcing distributed concurrency for each <c>(SchedulerScopeKey, OwnerKey, JobKey)</c> definition identity.
@@ -162,31 +125,23 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Repairs expired running work of every owner in the scope: work with a persisted cancellation request is
-    /// cancelled, an attempt that already exceeded its execution timeout or whose execution exhausted its
-    /// lease-loss budget receives a failed attempt (consuming retry policy), and the remaining work is requeued
-    /// for another claim.
+    /// Repairs at most the requested number of expired leases across all owners in the scope. Persisted
+    /// cancellation takes precedence. A worker-observed timeout or an exhausted lease-loss budget consumes
+    /// retry policy. Other losses requeue work. Relational providers may skip busy rows until a later pass.
     /// </summary>
     Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesAsync(
         ExpiredLeaseRecoveryRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Reads one bounded window across local owners. Every materialization rechecks the cursor under lock.</summary>
+    /// <summary>
+    /// Reads one bounded window across local owners, ordered by occurrence, owner and job. The store supplies
+    /// both timestamps and ready-to-submit requests. Every materialization rechecks the cursor under lock.
+    /// </summary>
     Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
         int maxCount, CancellationToken cancellationToken = default);
 
     /// <summary>Finds local owners with a due queue and free capacity. Results are advisory only.</summary>
     Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets due recurring cursors of one owner in deterministic occurrence-time order. A caller may repeatedly query
-    /// after advancing cursors to share a materialization budget fairly across the overdue set.
-    /// </summary>
-    Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        int maxCount,
         CancellationToken cancellationToken = default);
 
     /// <summary>

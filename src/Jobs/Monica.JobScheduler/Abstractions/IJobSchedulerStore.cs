@@ -41,7 +41,9 @@ public interface IJobSchedulerStore : IJobDefinitionStore, IJobExecutionStore, I
     Task<JobCoordinatorSnapshot> GetCoordinatorSnapshotAsync(string schedulerScopeKey,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Runs one bounded history pass, returning a keyset continuation instead of rescanning the scope.</summary>
+    /// <summary>Deletes terminal executions under each job's stored count and age limits in a bounded pass.</summary>
+    /// <remarks>Jobs without a definition use the orphan limit. Resume after the last fully scanned job,
+    /// revisiting a partially cleared job before advancing. Queued and running executions are preserved.</remarks>
     Task<JobHistoryCleanupResult> CleanupHistoryAsync(JobHistoryCleanupRequest request,
         CancellationToken cancellationToken = default);
 

@@ -60,9 +60,13 @@
                                        aria-expanded="@((Session.IsDetailsOpen && Session.SelectedSeeder?.SeederTypeName == seeder.SeederTypeName) ? "true" : "false")">
                                         @seeder.SeederName
                                     </a>
-                                    @if (!seeder.ParticipatesInReadiness)
+                                    @if (!seeder.ParticipatesInReadiness || seeder.IsRoleQuarantined)
                                     {
-                                        <small class="seeder-participation-note">@L["Details:OutsideReadiness"]</small>
+                                        <small class="seeder-participation-note">@L.GetReadinessText(seeder)</small>
+                                    }
+                                    @if (seeder.IsInitialized && seeder.Status != SeederStatus.Succeeded)
+                                    {
+                                        <SeederStatusMark Text="@L["Details:Initialized"]" Tone="success" />
                                     }
                                 </div>
                                 <code class="seeder-ledger-type">@seeder.SeederTypeName</code>
@@ -73,7 +77,11 @@
                                             L["Table:DependenciesNamed", L.FormatSeederDependencyCount(seeder.Dependencies.Length), prerequisites])
                                     </span>
                                 </div>
-                                @if (seeder.Status is SeederStatus.Blocked or SeederStatus.Failed && seeder.ErrorMessage is { Length: > 0 } error)
+                                @if (L.GetDependencyReason(seeder, graph) is { } reason)
+                                {
+                                    <p class="seeder-ledger-diagnostic" title="@reason">@reason</p>
+                                }
+                                else if (seeder.Status is SeederStatus.Failed or SeederStatus.Cancelled && seeder.ErrorMessage is { Length: > 0 } error)
                                 {
                                     <p class="seeder-ledger-diagnostic" title="@error">@error</p>
                                 }
@@ -93,7 +101,7 @@
                             <td role="cell" data-label="@L["Table:Columns:Attempts"]" class="seeder-numeric">
                                 <span class="seeder-ledger-value @(seeder.MaxAttemptsSource == SeederPolicySource.SeederOverride ? "is-override" : null)"
                                       title="@L.FormatSeederAttemptsSummary(seeder.Attempts, seeder.MaxAttempts)">
-                                    @L["Table:AttemptsValue", seeder.Attempts, seeder.MaxAttempts]
+                                    @seeder.Attempts
                                 </span>
                             </td>
                             <td role="cell" data-label="@L["Table:Columns:Duration"]" class="seeder-numeric">

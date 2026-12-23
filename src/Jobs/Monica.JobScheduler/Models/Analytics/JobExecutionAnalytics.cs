@@ -196,18 +196,10 @@ public sealed record JobExecutionAnalyticsSnapshot
     public double Reliability { get; init; }
 
     /// <summary>
-    /// Gets the number of completed recurring-schedule occurrences whose terminal state is succeeded, failed, or
-    /// skipped. Triggered executions, operator run-now executions, and cancelled schedule occurrences are excluded.
+    /// Counts automatic runs that reached a terminal state in this window after starting.
+    /// Includes cancellations after dispatch. Excludes capacity skips, run-now requests and cancellations before the first start.
     /// </summary>
-    public long RecurringScheduleDispositionCount { get; init; }
-
-    /// <summary>
-    /// Gets the fraction of completed recurring-schedule dispositions that entered execution instead of being skipped.
-    /// Successful and failed scheduled executions both count as fulfilled because the scheduler delivered the
-    /// occurrence to a worker. Returns zero when <see cref="RecurringScheduleDispositionCount"/> is zero. Triggered
-    /// executions, operator run-now executions, and cancelled schedule occurrences are excluded.
-    /// </summary>
-    public double RecurringScheduleFulfillment { get; init; }
+    public long ScheduledExecutionCount { get; init; }
 
     /// <summary>
     /// Gets recorded elapsed-duration statistics for measured executions completed in the range.

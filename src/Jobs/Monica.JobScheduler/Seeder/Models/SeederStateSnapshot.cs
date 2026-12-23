@@ -58,33 +58,23 @@ public sealed record SeederStateSnapshot
     /// <summary>Gets the number of seeders in a terminal state.</summary>
     public int CompletedCount => SucceededCount + FailedCount + BlockedCount + CancelledCount;
 
-    /// <summary>Gets the number of required seeders that have not succeeded.</summary>
+    /// <summary>Gets the number of automatic required seeders still awaiting their first success outside quarantined roles.</summary>
     public int RequiredUnsuccessfulCount => Seeders.Count(static seeder =>
         seeder.ParticipatesInReadiness && !seeder.IsRoleQuarantined &&
-        seeder.Criticality == SeederCriticality.Required && seeder.Status != SeederStatus.Succeeded);
+        seeder.Criticality == SeederCriticality.Required && !seeder.IsInitialized);
 
     /// <summary>Gets the number of optional seeders that ended unsuccessfully.</summary>
     public int OptionalUnsuccessfulCount => Seeders.Count(static seeder =>
         seeder.Criticality == SeederCriticality.Optional &&
         seeder.Status is SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled);
 
-    /// <summary>Gets the current Seeder contribution to application readiness.</summary>
-    public SeederReadinessStatus ReadinessStatus
-    {
-        get
-        {
-            if (Status is SeederRunStatus.Aborting or SeederRunStatus.Aborted || RequiredUnsuccessfulCount > 0 ||
-                Seeders.Any(static seeder => !seeder.IsRoleQuarantined && seeder.FailureBehavior == SeederFailureBehavior.FailFast &&
-                    seeder.Status == SeederStatus.Failed))
-            {
-                return SeederReadinessStatus.Unhealthy;
-            }
+    /// <summary>Gets the number of unsuccessful latest executions, including refreshes and manual runs.</summary>
+    public int UnsuccessfulCount => FailedCount + BlockedCount + CancelledCount;
 
-            return OptionalUnsuccessfulCount > 0
-                ? SeederReadinessStatus.Degraded
-                : SeederReadinessStatus.Healthy;
-        }
-    }
+    /// <summary>Gets the current Seeder contribution to application readiness, independently of batch cancellation.</summary>
+    public SeederReadinessStatus ReadinessStatus => RequiredUnsuccessfulCount > 0
+        ? SeederReadinessStatus.Unhealthy
+        : UnsuccessfulCount > 0 ? SeederReadinessStatus.Degraded : SeederReadinessStatus.Healthy;
 
     /// <summary>Gets whether startup or the latest batch finished. This does not imply that held seeders succeeded.</summary>
     public bool IsCompleted => Status is SeederRunStatus.Succeeded or

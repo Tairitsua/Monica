@@ -72,6 +72,35 @@ public sealed class JobSchedulerAnalyticsStoreTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task GetExecutionAnalyticsAsync_WhenRankingsDiffer_ShouldResolveEachWinnerAndItsCapturedName(bool useEfCore)
+    {
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START);
+        const string owner = StoreFixture.OWNER_A;
+        var volume = StoreFixture.TriggeredDeclaration("jobs.volume") with { JobName = "Earlier name" };
+        var failed = StoreFixture.TriggeredDeclaration("jobs.failed");
+        var slow = StoreFixture.TriggeredDeclaration("jobs.slow");
+        var other = StoreFixture.TriggeredDeclaration("jobs.z");
+        await fixture.SyncAsync(owner, volume, failed, slow, other);
+        await RunAndCompleteAsync(fixture, owner, volume.JobKey, "z-volume", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
+        await fixture.SyncAsync(owner, volume with { JobName = "Selected name" }, failed, slow, other);
+        await RunAndCompleteAsync(fixture, owner, volume.JobKey, "a-volume", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
+        await RunAndCompleteAsync(fixture, owner, failed.JobKey, "failure", JobAttemptOutcome.Failed, TimeSpan.Zero);
+        await RunAndCompleteAsync(fixture, owner, slow.JobKey, "slow", JobAttemptOutcome.Succeeded, TimeSpan.FromMinutes(1));
+        await RunAndCompleteAsync(fixture, owner, other.JobKey, "also-slow", JobAttemptOutcome.Succeeded, TimeSpan.FromMinutes(1));
+
+        var result = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, new JobExecutionAnalyticsQuery
+        {
+            StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(1), TopJobLimit = 1, SlowestExecutionLimit = 1
+        }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Selected name", Assert.Single(result.TopJobsByVolume).JobName);
+        Assert.Equal(failed.JobKey, Assert.Single(result.TopJobsByFailures).JobKey);
+        Assert.Equal("slow", Assert.Single(result.SlowestExecutions).InstanceId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task GetExecutionAnalyticsAsync_WhenCompletionsMeetWindowEdges_ShouldUseHalfOpenBucketsAndKeepEmptyIntervals(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START.AddMinutes(-1));
@@ -101,7 +130,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GetExecutionAnalyticsAsync_WhenRecurringDispositionsMixWithOtherOrigins_ShouldUseOnlyScheduledDispatchDenominator(bool useEfCore)
+    public async Task GetExecutionAnalyticsAsync_WhenOriginsMix_ShouldCountOnlyScheduledExecutionsThatStarted(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START);
         await fixture.SyncAsync(StoreFixture.OWNER_A,
@@ -109,17 +138,16 @@ public sealed class JobSchedulerAnalyticsStoreTests
             StoreFixture.TriggeredDeclaration("jobs.triggered"));
         var query = new JobExecutionAnalyticsQuery { StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(4) };
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.recurring");
-        var first = await MaterializeAsync(fixture, cursor.Key, "scheduled-failed");
+        var cursor = await fixture.GetDueOccurrenceAsync(StoreFixture.OWNER_A, "jobs.recurring");
+        var first = await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-failed");
         first.Execution!.State.Should().Be(JobExecutionState.Queued);
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        var skipped = await MaterializeAsync(fixture, cursor.Key, "scheduled-skipped");
+        var skipped = await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-skipped");
         skipped.Status.Should().Be(RecurringMaterializationStatus.Skipped);
         skipped.Execution.Should().BeNull();
 
         var onlySkipped = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
-        onlySkipped.RecurringScheduleDispositionCount.Should().Be(0);
-        onlySkipped.RecurringScheduleFulfillment.Should().Be(0);
+        onlySkipped.ScheduledExecutionCount.Should().Be(0);
         onlySkipped.Reliability.Should().Be(0);
         onlySkipped.Duration.Count.Should().Be(0);
         var failedLease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, WORKER, ["jobs.recurring"])).Single();
@@ -128,7 +156,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
             LeaseKey = failedLease.LeaseKey, Outcome = JobAttemptOutcome.Failed
         }, TestContext.Current.CancellationToken);
         fixture.Time.Advance(TimeSpan.FromHours(1));
-        await MaterializeAsync(fixture, cursor.Key, "scheduled-cancelled");
+        await MaterializeAsync(fixture, cursor.CursorKey, "scheduled-cancelled");
         await fixture.Store.RequestCancellationAsync(fixture.Scope, "scheduled-cancelled", cancellationToken: TestContext.Current.CancellationToken);
         await RunAndCompleteAsync(fixture, StoreFixture.OWNER_A, "jobs.triggered", "triggered-success", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
         await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, "jobs.recurring", "run-now-success");
@@ -140,12 +168,21 @@ public sealed class JobSchedulerAnalyticsStoreTests
 
         var snapshot = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
         snapshot.CompletedTerminalCount.Should().Be(4);
-        snapshot.RecurringScheduleDispositionCount.Should().Be(1);
-        snapshot.RecurringScheduleFulfillment.Should().Be(1);
+        snapshot.ScheduledExecutionCount.Should().Be(1);
         snapshot.Reliability.Should().BeApproximately(2.0 / 3, 0.0001);
         snapshot.ExecutedTerminalCount.Should().Be(3);
         snapshot.Duration.Count.Should().Be(3);
         snapshot.Duration.Minimum.Should().Be(TimeSpan.Zero);
+
+        fixture.Time.Advance(TimeSpan.FromHours(1));
+        await MaterializeAsync(fixture, cursor.CursorKey, "cancelled-after-start");
+        var started = (await fixture.ClaimAsync(StoreFixture.OWNER_A, WORKER, ["jobs.recurring"])).Single();
+        await fixture.Store.RequestCancellationAsync(fixture.Scope, started.Execution.InstanceId,
+            cancellationToken: TestContext.Current.CancellationToken);
+        await fixture.Store.ReleaseLeaseAsync(started.LeaseKey, TestContext.Current.CancellationToken);
+        var extended = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope,
+            query with { EndTimeUtc = RANGE_START.AddHours(5) }, TestContext.Current.CancellationToken);
+        extended.ScheduledExecutionCount.Should().Be(2);
     }
 
     [Theory]
@@ -359,14 +396,9 @@ public sealed class JobSchedulerAnalyticsStoreTests
     private static async Task<RecurringMaterializationResult> MaterializeAsync(
         StoreFixture fixture, RecurringScheduleCursorKey key, string instanceId)
     {
-        var due = (await fixture.Store.GetDueRecurringSchedulesAsync(
-            fixture.Scope, key.OwnerKey, 10, TestContext.Current.CancellationToken)).Single(item => item.Key.JobKey == key.JobKey);
-        var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
-        {
-            CursorKey = due.Key, ExpectedVersion = due.Version,
-            ExpectedOccurrenceUtc = due.NextOccurrenceUtc!.Value, InstanceId = instanceId
-        }, TestContext.Current.CancellationToken);
-        return result;
+        var due = await fixture.GetDueOccurrenceAsync(key.OwnerKey, key.JobKey);
+        return await fixture.Store.TryMaterializeRecurringOccurrenceAsync(
+            due with { InstanceId = instanceId }, TestContext.Current.CancellationToken);
     }
 
     private static async Task RunAndCompleteAsync(

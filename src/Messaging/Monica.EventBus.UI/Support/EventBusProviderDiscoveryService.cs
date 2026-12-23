@@ -124,7 +124,7 @@ public class EventBusProviderDiscoveryService(
 
         foreach (var topic in topics)
         {
-            if (topic.State is not (TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed)) continue;
+            if (!SubscriptionViewModel.HasDeliveryProblem(topic)) continue;
             if (byKey.TryGetValue((EventSubscriptionScope.Distributed, topic.ServiceKey), out var provider))
                 provider.UnhealthyTopicCount++;
         }

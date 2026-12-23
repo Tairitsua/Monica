@@ -22,24 +22,28 @@ internal sealed class SeederScheduler(
     ILogger<SeederScheduler> logger,
     IHostApplicationLifetime? applicationLifetime = null,
     IRoleHealthStateProvider? roles = null,
-    IRoleFaultCoordinator? roleFaults = null) : ISeederExecutor, IRoleLifecycleParticipant
+    IRoleFaultCoordinator? roleFaults = null,
+    IRoleProbeStateSink? probes = null) : ISeederExecutor, IRoleLifecycleParticipant
 {
     private readonly Monica.Modules.ModuleSeederOption _options = options.Value;
     private readonly ConcurrentDictionary<string, RoleWorkAdmission> _roleAdmissions = new(StringComparer.Ordinal);
     private int _batchRunning;
     private volatile bool _startupFinished;
+    private Action<SeederStateSnapshot>? _reportBatch;
 
     public Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken) =>
         _roleAdmissions.GetOrAdd(roleId, static _ => new()).CloseAndDrainAsync().WaitAsync(cancellationToken);
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    public async Task RunAsync(CancellationToken cancellationToken, Action<SeederStateSnapshot>? reportBatch = null)
     {
         EnterBatch();
         try
         {
             if (_startupFinished) return;
+            _reportBatch = reportBatch;
             var selected = graph.Nodes.Where(node => state.GetStatus(node.SeederType) == SeederStatus.Pending).ToArray();
             await RunBatchAsync(selected, cancellationToken).ConfigureAwait(false);
+            if (!cancellationToken.IsCancellationRequested) _reportBatch?.Invoke(state.GetSnapshot());
         }
         finally
         {
@@ -56,26 +60,28 @@ internal sealed class SeederScheduler(
         try
         {
             if (!_startupFinished)
-                throw new InvalidOperationException("Automatic seeder startup has not completed. Try again after startup.");
+                throw new SeederAdmissionException("Automatic seeder startup has not completed. Try again after startup.");
             var target = graph.Nodes.FirstOrDefault(node => node.SeederTypeName == seederTypeName)
-                ?? throw new InvalidOperationException($"Seeder '{seederTypeName}' does not belong to this host's graph.");
+                ?? throw new SeederAdmissionException($"Seeder '{seederTypeName}' does not belong to this host's graph.");
             var selected = new Dictionary<Type, SeederDescriptor>();
             void Include(SeederDescriptor node)
             {
                 if (GetQuarantinedRole(node) is { } role) throw new RoleUnavailableException(role);
                 if (node.Activation == ActivationMode.Disabled)
-                    throw new InvalidOperationException($"Seeder '{node.SeederTypeName}' is disabled in this application's placement.");
+                    throw new SeederAdmissionException($"Seeder '{node.SeederTypeName}' is disabled in this application's placement.");
                 if (!selected.TryAdd(node.SeederType, node)) return;
                 foreach (var dependency in node.Dependencies)
-                    if (!state.IsSucceeded(dependency)) Include(graph.NodesByType[dependency]);
+                    if (!state.IsInitialized(dependency)) Include(graph.NodesByType[dependency]);
             }
             Include(target);
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken, applicationLifetime?.ApplicationStopping ?? CancellationToken.None);
             lifetime.Token.ThrowIfCancellationRequested();
             await RunBatchAsync(selected.Values, lifetime.Token).ConfigureAwait(false);
+            var snapshot = state.GetSnapshot();
+            if (applicationLifetime?.ApplicationStopping.IsCancellationRequested != true) _reportBatch?.Invoke(snapshot);
             cancellationToken.ThrowIfCancellationRequested();
-            return state.GetSnapshot();
+            return snapshot;
         }
         finally
         {
@@ -86,7 +92,7 @@ internal sealed class SeederScheduler(
     private void EnterBatch()
     {
         if (Interlocked.CompareExchange(ref _batchRunning, 1, 0) != 0)
-            throw new SeederBatchInProgressException();
+            throw new SeederAdmissionException("A seeder batch is already running. Wait for it to finish before starting another.");
     }
 
     private async Task RunBatchAsync(IEnumerable<SeederDescriptor> selected, CancellationToken cancellationToken)
@@ -126,7 +132,7 @@ internal sealed class SeederScheduler(
             var finished = await WaitForFinishedSeedersAsync(running).ConfigureAwait(false);
             var failFastTrigger = finished
                 .Where(static execution =>
-                    execution.Result.Status == SeederStatus.Failed && !execution.Result.ConfinedToRole &&
+                    execution.Result.Status == SeederStatus.Failed && execution.RoleId is null &&
                     execution.Descriptor.FailureBehavior == SeederFailureBehavior.FailFast)
                 .OrderBy(static execution => execution.Descriptor.SeederTypeName, StringComparer.Ordinal)
                 .FirstOrDefault();
@@ -147,6 +153,16 @@ internal sealed class SeederScheduler(
             }
 
             ApplyResults(finished, running);
+            foreach (var failure in finished.Where(static item => item.RoleId is not null &&
+                         item.Result.Status == SeederStatus.Failed &&
+                         item.Descriptor.FailureBehavior == SeederFailureBehavior.FailFast))
+            {
+                // Cancel only this role's work in this batch. No admission gate is closed for a later retry.
+                BlockDependents(pending);
+                foreach (var active in running.Values.Where(item => item.RoleId == failure.RoleId))
+                    await SignalAbortAsync(active.RoleCancellation!, failure.Descriptor).ConfigureAwait(false);
+                CancelPending(pending, $"Role batch was aborted by '{failure.Descriptor.SeederTypeName}'.", failure.RoleId);
+            }
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -165,9 +181,24 @@ internal sealed class SeederScheduler(
         CancellationTokenSource runCancellation,
         SeederDescriptor trigger)
     {
+        await SignalAbortAsync(runCancellation, trigger).ConfigureAwait(false);
+        // Publish results as each scope drains, preserving individual completion times.
+        while (running.Count > 0)
+        {
+            var drained = await WaitForFinishedSeedersAsync(running).ConfigureAwait(false);
+            ApplyResults(drained, running);
+            BlockDependents(pending);
+        }
+
+        CancelPending(pending, $"Seeder run was aborted by fail-fast seeder '{trigger.SeederTypeName}'.");
+        state.MarkSchedulerAborted();
+    }
+
+    private async Task SignalAbortAsync(CancellationTokenSource cancellation, SeederDescriptor trigger)
+    {
         try
         {
-            await runCancellation.CancelAsync().ConfigureAwait(false);
+            await cancellation.CancelAsync().ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -178,20 +209,6 @@ internal sealed class SeederScheduler(
                 "Seeder fail-fast trigger {SeederTypeName} encountered an error while signalling cancellation.",
                 trigger.SeederTypeName);
         }
-
-        // Fail-fast is cooperative: apply each completed result as it drains so live diagnostics retain the
-        // individual seeder's terminal timing instead of inheriting the slowest in-flight operation's duration.
-        while (running.Count > 0)
-        {
-            var drained = await WaitForFinishedSeedersAsync(running).ConfigureAwait(false);
-            ApplyResults(drained, running);
-            BlockDependents(pending);
-        }
-
-        CancelPending(
-            pending,
-            $"Seeder run was aborted by fail-fast seeder '{trigger.SeederTypeName}'.");
-        state.MarkSchedulerAborted();
     }
 
     private void ScheduleReadySeeders(
@@ -243,7 +260,7 @@ internal sealed class SeederScheduler(
         return running.Values.Any(static execution =>
             execution.Descriptor.FailureBehavior == SeederFailureBehavior.FailFast &&
             execution.Task.IsCompletedSuccessfully &&
-            execution.Task.Result.Status == SeederStatus.Failed && !execution.Task.Result.ConfinedToRole);
+            execution.Task.Result.Status == SeederStatus.Failed);
     }
 
     private string? GetQuarantinedRole(SeederDescriptor descriptor) =>
@@ -251,7 +268,7 @@ internal sealed class SeederScheduler(
 
     private bool IsReady(SeederDescriptor descriptor)
     {
-        return descriptor.Dependencies.All(dependency => state.GetStatus(dependency) == SeederStatus.Succeeded);
+        return descriptor.Dependencies.All(state.IsInitialized);
     }
 
     private void Start(
@@ -261,9 +278,11 @@ internal sealed class SeederScheduler(
         CancellationToken cancellationToken)
     {
         pending.Remove(descriptor.SeederType);
-        running.Add(
-            descriptor.SeederType,
-            new RunningSeeder(descriptor, ExecuteWithRetryAsync(descriptor, cancellationToken)));
+        var role = roles?.GetRoleId(descriptor.SeederType);
+        if (role is not null && !roles!.IsRoleActive(role)) role = null;
+        var roleCancellation = role is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var task = ExecuteWithRetryAsync(descriptor, role, roleCancellation?.Token ?? cancellationToken);
+        running.Add(descriptor.SeederType, new RunningSeeder(descriptor, role, roleCancellation, task));
     }
 
     private static async Task<CompletedSeeder[]> WaitForFinishedSeedersAsync(
@@ -286,7 +305,7 @@ internal sealed class SeederScheduler(
         for (var index = 0; index < finished.Length; index++)
         {
             completed[index] = new CompletedSeeder(
-                finished[index].Descriptor,
+                finished[index].Descriptor, finished[index].RoleId,
                 await finished[index].Task.ConfigureAwait(false));
         }
 
@@ -299,7 +318,9 @@ internal sealed class SeederScheduler(
     {
         foreach (var execution in completed)
         {
-            running.Remove(execution.Descriptor.SeederType);
+            running.Remove(execution.Descriptor.SeederType, out var active);
+            active!.RoleCancellation?.Dispose();
+            ReportOutcome(execution.Descriptor, execution.Result.Status);
             switch (execution.Result.Status)
             {
                 case SeederStatus.Succeeded:
@@ -326,12 +347,17 @@ internal sealed class SeederScheduler(
         }
     }
 
+    private void ReportOutcome(SeederDescriptor descriptor, SeederStatus status)
+    {
+        if (probes is not null && roles?.GetRoleId(descriptor.SeederType) is { } role)
+            probes.Report(role, $"seeder:{descriptor.SeederTypeName}", status != SeederStatus.Succeeded);
+    }
+
     private async Task<SeederExecutionResult> ExecuteWithRetryAsync(
         SeederDescriptor descriptor,
+        string? role,
         CancellationToken cancellationToken)
     {
-        var role = roles?.GetRoleId(descriptor.SeederType);
-        if (role is not null && !roles!.IsRoleActive(role)) role = null;
         for (var attempt = 1; attempt <= descriptor.MaxAttempts; attempt++)
         {
             var admission = role is null ? null : _roleAdmissions.GetOrAdd(role, static _ => new()).TryEnter();
@@ -368,14 +394,11 @@ internal sealed class SeederScheduler(
                         attempt,
                         descriptor.MaxAttempts,
                         descriptor.FailureBehavior);
-                    if (role is not null && roleFaults is not null)
+                    if (role is not null && roleFaults is not null &&
+                        descriptor.SeederType.IsDefined(typeof(RoleCriticalResourceAttribute), inherit: true))
                     {
-                        var critical = descriptor.Criticality == SeederCriticality.Required
-                            || descriptor.FailureBehavior == SeederFailureBehavior.FailFast
-                            || descriptor.SeederType.IsDefined(typeof(RoleCriticalResourceAttribute), inherit: true);
-                        roleFaults.ReportRuntimeResourceFault(role, critical,
+                        roleFaults.ReportRuntimeResourceFault(role, true,
                             RoleFaultRecord.ForResource(RoleFaultStage.SeederExecution, descriptor.SeederType));
-                        return new SeederExecutionResult(SeederStatus.Failed, exception, ConfinedToRole: true);
                     }
                     return new SeederExecutionResult(SeederStatus.Failed, exception);
                 }
@@ -435,7 +458,7 @@ internal sealed class SeederScheduler(
                          .ToArray())
             {
                 var unsuccessfulDependencies = descriptor.Dependencies
-                    .Where(dependency => state.GetStatus(dependency) is
+                    .Where(dependency => !state.IsInitialized(dependency) && state.GetStatus(dependency) is
                         SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled)
                     .Select(dependency => graph.NodesByType[dependency].SeederTypeName)
                     .ToArray();
@@ -446,30 +469,32 @@ internal sealed class SeederScheduler(
 
                 pending.Remove(descriptor.SeederType);
                 state.MarkBlocked(descriptor.SeederType, unsuccessfulDependencies);
+                ReportOutcome(descriptor, SeederStatus.Blocked);
                 changed = true;
             }
         } while (changed);
     }
 
-    private void CancelPending(Dictionary<Type, SeederDescriptor> pending, string message)
+    private void CancelPending(Dictionary<Type, SeederDescriptor> pending, string message, string? roleId = null)
     {
-        foreach (var descriptor in pending.Values.OrderBy(static descriptor => descriptor.SeederTypeName, StringComparer.Ordinal))
+        foreach (var descriptor in pending.Values.ToArray())
         {
+            if (roleId is not null && roles?.GetRoleId(descriptor.SeederType) != roleId) continue;
+            pending.Remove(descriptor.SeederType);
             state.MarkCancelled(descriptor.SeederType, message);
+            ReportOutcome(descriptor, SeederStatus.Cancelled);
         }
-
-        pending.Clear();
     }
 
-    private sealed record RunningSeeder(SeederDescriptor Descriptor, Task<SeederExecutionResult> Task);
+    private sealed record RunningSeeder(SeederDescriptor Descriptor, string? RoleId,
+        CancellationTokenSource? RoleCancellation, Task<SeederExecutionResult> Task);
 
-    private sealed record CompletedSeeder(SeederDescriptor Descriptor, SeederExecutionResult Result);
+    private sealed record CompletedSeeder(SeederDescriptor Descriptor, string? RoleId, SeederExecutionResult Result);
 
-    private sealed record SeederExecutionResult(SeederStatus Status, Exception? Exception, bool ConfinedToRole = false)
+    private sealed record SeederExecutionResult(SeederStatus Status, Exception? Exception)
     {
         public static SeederExecutionResult Succeeded { get; } = new(SeederStatus.Succeeded, null);
     }
 }
 
-internal sealed class SeederBatchInProgressException()
-    : InvalidOperationException("A seeder batch is already running. Wait for it to finish before starting another.");
+internal sealed class SeederAdmissionException(string message) : InvalidOperationException(message);

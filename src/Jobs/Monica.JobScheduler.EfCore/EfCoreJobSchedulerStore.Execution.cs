@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -11,7 +12,6 @@ namespace Monica.JobScheduler.EfCore;
 
 public sealed partial class EfCoreJobSchedulerStore
 {
-    private const int CLEANUP_DEFINITION_PAGE_SIZE = 256;
     private const string INITIAL_AVAILABILITY_PROPERTY = "initialAvailableAtUtc";
 
     /// <inheritdoc />
@@ -44,14 +44,14 @@ public sealed partial class EfCoreJobSchedulerStore
         ValidateIdentity(instanceId, nameof(instanceId));
         return ReadAsync(async (dbContext, token) =>
         {
-            var entity = await LoadExecutionAsync(
-                dbContext, schedulerScopeKey, instanceId, includeHistory: true, token);
+            var entity = await dbContext.Executions.AsNoTracking().Include(item => item.History)
+                .SingleOrDefaultAsync(item => item.SchedulerScopeKey == schedulerScopeKey && item.InstanceId == instanceId, token);
             return entity is null ? null : ToExecutionDetail(entity);
         }, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    public Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -61,7 +61,6 @@ public sealed partial class EfCoreJobSchedulerStore
         {
             var filtered = FilterExecutions(dbContext, query);
 
-            var totalCount = await filtered.CountAsync(token);
             var ordered = query.SortField switch
             {
                 JobExecutionSortField.CreatedAtUtc => query.SortDescending
@@ -78,242 +77,44 @@ public sealed partial class EfCoreJobSchedulerStore
                     : filtered.OrderBy(item => item.CompletedAtUtcTicks).ThenBy(item => item.InstanceId),
                 _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortField, "Unsupported sort field.")
             };
-            var entities = await ordered
-                .Skip((query.PageNumber - 1) * query.PageSize)
-                .Take(query.PageSize)
-                .ToListAsync(token);
-            return new QueryResult<JobExecutionInstance>(entities.Select(ToExecution).ToList(), totalCount);
+            return await ReadPageAsync(ordered.Select(ExecutionSummary), query.PageNumber, query.PageSize, token);
         }, cancellationToken);
     }
 
+    private static readonly Expression<Func<JobExecutionEntity, JobExecutionSummary>> ExecutionSummary = e => new JobExecutionSummary
+    {
+        InstanceId = e.InstanceId,
+        Template = Deserialize<JobExecutionTemplate>(e.TemplateJson),
+        Origin = e.Origin,
+        RecurringOccurrenceUtc = FromTicks(e.RecurringOccurrenceUtcTicks),
+        SkipReason = e.SkipReason,
+        AvailableAtUtc = FromTicks(e.AvailableAtUtcTicks),
+        State = e.State,
+        CreatedAtUtc = FromTicks(e.CreatedAtUtcTicks),
+        StartedAtUtc = FromTicks(e.StartedAtUtcTicks),
+        CompletedAtUtc = FromTicks(e.CompletedAtUtcTicks),
+        ExecutionAttempt = e.ExecutionAttempt,
+        RetryAttempt = e.RetryAttempt,
+        LeaseLossCount = e.LeaseLossCount,
+        RunningWorkerInstanceId = e.RunningWorkerInstanceId,
+        LeaseExpiresAtUtc = FromTicks(e.LeaseExpiresAtUtcTicks),
+        CancellationRequestedAtUtc = FromTicks(e.CancellationRequestedAtUtcTicks)
+    };
+
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default)
+    public Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default)
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        return ReadAsync(async (dbContext, token) =>
+        return ReadAsync(async (context, token) =>
         {
-            var query = dbContext.Executions.AsNoTracking()
-                .Where(item => item.SchedulerScopeKey == schedulerScopeKey);
-            if (startTimeUtc is { } start)
-            {
-                var ticks = ToTicks(start);
-                query = query.Where(item => item.CreatedAtUtcTicks >= ticks);
-            }
-            if (endTimeUtc is { } end)
-            {
-                var ticks = ToTicks(end);
-                query = query.Where(item => item.CreatedAtUtcTicks <= ticks);
-            }
-
-            var grouped = await query.GroupBy(item => item.State)
+            var counts = await context.Executions.AsNoTracking()
+                .Where(row => row.SchedulerScopeKey == schedulerScopeKey
+                    && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+                .GroupBy(row => row.State)
                 .Select(group => new { State = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.State, item => item.Count, token);
-            return (IReadOnlyDictionary<JobExecutionState, int>)Enum.GetValues<JobExecutionState>()
-                .ToDictionary(state => state, state => grouped.GetValueOrDefault(state));
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ValidateIdentity(ownerKey, nameof(ownerKey));
-        ArgumentNullException.ThrowIfNull(jobIds);
-        var ids = jobIds.Distinct().ToArray();
-        foreach (var jobId in ids)
-        {
-            jobId.Validate();
-            if (!string.Equals(jobId.OwnerKey, ownerKey, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Requested job '{jobId}' belongs to owner '{jobId.OwnerKey}', not '{ownerKey}'.",
-                    nameof(jobIds));
-            }
-        }
-        return ReadAsync(async (dbContext, token) =>
-        {
-            var latest = new Dictionary<JobId, JobExecutionInstance?>(ids.Length);
-            foreach (var jobId in ids)
-            {
-                var entity = await dbContext.Executions.AsNoTracking()
-                    .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                                   && item.OwnerKey == ownerKey
-                                   && item.JobKey == jobId.JobKey)
-                    .OrderByDescending(item => item.CreatedAtUtcTicks)
-                    .ThenByDescending(item => item.InstanceId)
-                    .FirstOrDefaultAsync(token);
-                latest.Add(jobId, entity is null ? null : ToExecution(entity));
-            }
-
-            return (IReadOnlyDictionary<JobId, JobExecutionInstance?>)latest;
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<string>> GetExecutionCleanupCandidatesAsync(
-        string schedulerScopeKey,
-        IReadOnlyDictionary<JobId, JobHistoryRetentionPolicy> retentionPolicies,
-        int maxRetainedOrphanedExecutions,
-        int maxDeletions,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(retentionPolicies);
-        if (maxRetainedOrphanedExecutions < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxRetainedOrphanedExecutions),
-                maxRetainedOrphanedExecutions,
-                "Orphan retention cannot be negative.");
-        }
-        if (maxDeletions < 1)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxDeletions),
-                maxDeletions,
-                "The cleanup result bound must be greater than zero.");
-        }
-
-        return ReadAsync(async (dbContext, token) =>
-        {
-            var now = await GetUtcNowAsync(dbContext, token);
-            var candidates = new Dictionary<string, long>(StringComparer.Ordinal);
-            var definitionOffset = 0;
-            while (true)
-            {
-                // Definitions are paged independently from execution rows. Each per-definition query below is also
-                // capped by the global result bound, so no cleanup pass materializes an unbounded terminal history.
-                var definitions = await TerminalExecutions(dbContext, schedulerScopeKey)
-                    .Select(item => new { item.OwnerKey, item.JobKey })
-                    .Distinct()
-                    .OrderBy(item => item.OwnerKey)
-                    .ThenBy(item => item.JobKey)
-                    .Skip(definitionOffset)
-                    .Take(CLEANUP_DEFINITION_PAGE_SIZE)
-                    .ToArrayAsync(token);
-                foreach (var definition in definitions)
-                {
-                    var terminal = TerminalExecutions(dbContext, schedulerScopeKey)
-                        .Where(item => item.OwnerKey == definition.OwnerKey && item.JobKey == definition.JobKey);
-                    var jobId = new JobId(definition.OwnerKey, definition.JobKey);
-                    var hasPolicy = retentionPolicies.TryGetValue(jobId, out var policy);
-                    var maxRecords = hasPolicy ? policy!.MaxRecords : maxRetainedOrphanedExecutions;
-                    if (maxRecords > 0)
-                    {
-                        var terminalCount = await terminal.CountAsync(token);
-                        var countCandidateCount = Math.Min(maxDeletions, terminalCount - maxRecords);
-                        if (countCandidateCount > 0)
-                        {
-                            var countCandidates = await OldestCleanupCandidates(terminal)
-                                .Take(countCandidateCount)
-                                .ToArrayAsync(token);
-                            MergeCleanupCandidates(candidates, countCandidates, maxDeletions);
-                        }
-                    }
-
-                    if (hasPolicy && policy!.MaxDays is > 0)
-                    {
-                        var cutoffTicks = ToTicks(now.AddDays(-policy.MaxDays.Value));
-                        var ageCandidates = await OldestCleanupCandidates(terminal.Where(item =>
-                                (item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks) < cutoffTicks))
-                            .Take(maxDeletions)
-                            .ToArrayAsync(token);
-                        MergeCleanupCandidates(candidates, ageCandidates, maxDeletions);
-                    }
-                }
-
-                if (definitions.Length < CLEANUP_DEFINITION_PAGE_SIZE)
-                {
-                    break;
-                }
-
-                definitionOffset += definitions.Length;
-            }
-
-            return (IReadOnlyList<string>)candidates
-                .OrderBy(static pair => pair.Value)
-                .ThenBy(static pair => pair.Key, StringComparer.Ordinal)
-                .Select(static pair => pair.Key)
-                .ToArray();
-        }, cancellationToken);
-    }
-
-    private static IQueryable<JobExecutionEntity> TerminalExecutions(
-        JobSchedulerDbContext dbContext,
-        string schedulerScopeKey) =>
-        dbContext.Executions.AsNoTracking()
-            .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                           && (item.State == JobExecutionState.Succeeded
-                               || item.State == JobExecutionState.Failed
-                               || item.State == JobExecutionState.Cancelled
-                               || item.State == JobExecutionState.Skipped));
-
-    private static IQueryable<ExecutionCleanupCandidate> OldestCleanupCandidates(
-        IQueryable<JobExecutionEntity> terminal) =>
-        terminal
-            .OrderBy(item => item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks)
-            .ThenBy(item => item.InstanceId)
-            .Select(item => new ExecutionCleanupCandidate
-            {
-                InstanceId = item.InstanceId,
-                SortTicks = item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks
-            });
-
-    private static void MergeCleanupCandidates(
-        Dictionary<string, long> selected,
-        IEnumerable<ExecutionCleanupCandidate> additions,
-        int maxDeletions)
-    {
-        foreach (var addition in additions)
-        {
-            selected[addition.InstanceId] = addition.SortTicks;
-        }
-        if (selected.Count <= maxDeletions)
-        {
-            return;
-        }
-
-        var retained = selected
-            .OrderBy(static pair => pair.Value)
-            .ThenBy(static pair => pair.Key, StringComparer.Ordinal)
-            .Take(maxDeletions)
-            .ToArray();
-        selected.Clear();
-        foreach (var pair in retained)
-        {
-            selected.Add(pair.Key, pair.Value);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<int> DeleteExecutionsAsync(
-        string schedulerScopeKey,
-        IEnumerable<string> instanceIds,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(instanceIds);
-        var ids = instanceIds.Distinct(StringComparer.Ordinal).ToArray();
-        return WriteAsync(async (dbContext, token) =>
-        {
-            var executions = await dbContext.Executions
-                .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                               && ids.Contains(item.InstanceId)
-                               && (item.State == JobExecutionState.Succeeded
-                                   || item.State == JobExecutionState.Failed
-                                   || item.State == JobExecutionState.Cancelled
-                                   || item.State == JobExecutionState.Skipped))
-                .ToListAsync(token);
-            dbContext.Executions.RemoveRange(executions);
-            return executions.Count;
+                .ToDictionaryAsync(row => row.State, row => row.Count, token);
+            return new JobQueueCounts(counts.GetValueOrDefault(JobExecutionState.Queued),
+                counts.GetValueOrDefault(JobExecutionState.Running));
         }, cancellationToken);
     }
 
@@ -345,31 +146,20 @@ public sealed partial class EfCoreJobSchedulerStore
         {
             while (leases.Count < request.MaxCount && visited.Count < request.GetCandidateBudget())
             {
-                var checkedJobs = visited.Count;
-                var batch = await WriteAsync(async (context, token) =>
+                var (jobKey, batch) = await WriteAsync<(string?, IReadOnlyList<JobExecutionLease>)>(async (context, token) =>
                 {
                     var job = await LockClaimJobAsync(context, request, afterJob ?? string.Empty, visited, token);
-                    if (job is null)
-                    {
-                        return Array.Empty<JobExecutionLease>();
-                    }
-                    afterJob = job.JobKey;
-                    visited.Add(job.JobKey);
+                    if (job is null) return (null, []);
+                    var candidates = await LockQueuedAsync(context, job, request, request.MaxCount - leases.Count, token);
+                    if (candidates.Count == 0) return (job.JobKey, []);
+
                     var now = await GetUtcNowAsync(context, token);
                     var nowTicks = ToTicks(now);
-                    // READ COMMITTED takes a fresh snapshot in this second statement. A concurrent claim
-                    // may have committed between the initial candidate scan and acquisition of the job lock.
-                    var running = await context.Executions.AsNoTracking().Where(row =>
-                            row.SchedulerScopeKey == request.SchedulerScopeKey && row.OwnerKey == request.OwnerKey
-                            && row.JobKey == job.JobKey && row.State == JobExecutionState.Running)
-                        .Take(job.MaxConcurrency).CountAsync(token);
-                    var available = Math.Min(request.MaxCount - leases.Count, job.MaxConcurrency - running);
-                    if (available <= 0) return Array.Empty<JobExecutionLease>();
-                    var candidates = await LockQueuedAsync(context, job, request, nowTicks, available, token);
                     var claimed = new List<JobExecutionLease>(candidates.Count);
                     foreach (var execution in candidates)
                     {
-                        if (!request.Accepts(Deserialize<JobExecutionTemplate>(execution.TemplateJson))) continue;
+                        var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
+                        if (!request.Accepts(template)) continue;
                         execution.TimeoutObservedAtUtcTicks = null;
                         execution.State = JobExecutionState.Running;
                         execution.StartedAtUtcTicks = nowTicks;
@@ -385,7 +175,7 @@ public sealed partial class EfCoreJobSchedulerStore
                         claimed.Add(new JobExecutionLease
                         {
                             GrantedAtUtc = now,
-                            Execution = ToExecution(execution),
+                            Execution = ToExecution(execution, template),
                             LeaseKey = new JobLeaseKey
                             {
                                 SchedulerScopeKey = execution.SchedulerScopeKey,
@@ -395,13 +185,13 @@ public sealed partial class EfCoreJobSchedulerStore
                             }
                         });
                     }
-                    return claimed.ToArray();
+                    return (job.JobKey, claimed);
                 }, cancellationToken, requestDeadline: deadline.Token);
-                if (afterJob is not null)
-                {
-                    _claimPositions[positionKey] = afterJob;
-                }
-                if (batch.Length == 0 && visited.Count == checkedJobs) break;
+
+                if (jobKey is null) break;
+                // Only a committed claim can advance the round-robin position, including across transaction retries.
+                visited.Add(jobKey);
+                _claimPositions[positionKey] = afterJob = jobKey;
                 leases.AddRange(batch);
             }
         }
@@ -444,7 +234,54 @@ public sealed partial class EfCoreJobSchedulerStore
                 GrantedAtUtc = now,
                 LeaseExpiresAtUtc = FromTicks(expiryTicks)
             };
-        }, cancellationToken);
+        }, cancellationToken, nativeStatement: (context, token) =>
+            RenewLeaseStatementAsync(context, leaseKey, leaseDuration, timeoutObserved, token));
+    }
+
+    private static async Task<JobLeaseRenewalResult> RenewLeaseStatementAsync(
+        JobSchedulerDbContext context, JobLeaseKey key, TimeSpan duration, bool timeoutObserved, CancellationToken token)
+    {
+        // A waiting worker may have lost its lease by the time the lock is granted. Sample the volatile clock
+        // exactly once after FOR UPDATE, and use that same instant for the fence, grant and timeout evidence.
+        var table = TableSql<JobExecutionEntity>(context);
+        var sql = $$"""
+            WITH held AS (
+                SELECT "InstanceId", "LeaseExpiresAtUtcTicks" FROM {{table}}
+                WHERE "SchedulerScopeKey" = {0} AND "InstanceId" = {1}
+                    AND "State" = 'Running' AND "RunningWorkerInstanceId" = {2}
+                    AND "ExecutionLeaseToken" = {3} FOR UPDATE
+            ), grant_time AS (
+                SELECT "InstanceId", "LeaseExpiresAtUtcTicks",
+                    {{DATABASE_CLOCK_TICKS_SQL}} AS "Observed"
+                FROM held
+            )
+            UPDATE {{table}} AS e SET
+                "LeaseExpiresAtUtcTicks" = g."Observed" + {4},
+                "TimeoutObservedAtUtcTicks" = CASE WHEN {5}
+                    THEN COALESCE(e."TimeoutObservedAtUtcTicks", g."Observed") ELSE e."TimeoutObservedAtUtcTicks" END,
+                "ConcurrencyToken" = {6}
+            FROM grant_time g
+            WHERE e."SchedulerScopeKey" = {0} AND e."InstanceId" = g."InstanceId"
+                AND g."LeaseExpiresAtUtcTicks" > g."Observed"
+            RETURNING e."LeaseExpiresAtUtcTicks" AS "Expiry", (e."CancellationRequestedAtUtcTicks" IS NOT NULL) AS "Cancelled"
+            """;
+        var rows = await context.Database.SqlQueryRaw<RenewalRow>(sql, key.SchedulerScopeKey, key.InstanceId,
+            key.WorkerInstanceId, key.LeaseToken, duration.Ticks, timeoutObserved, NewVersion()).ToListAsync(token);
+        if (rows.Count == 0) return new JobLeaseRenewalResult { Status = JobLeaseRenewalStatus.Lost };
+
+        var row = rows.Single();
+        return new JobLeaseRenewalResult
+        {
+            Status = row.Cancelled ? JobLeaseRenewalStatus.CancellationRequested : JobLeaseRenewalStatus.Active,
+            GrantedAtUtc = FromTicks(row.Expiry - duration.Ticks),
+            LeaseExpiresAtUtc = FromTicks(row.Expiry)
+        };
+    }
+
+    private sealed class RenewalRow
+    {
+        public long Expiry { get; set; }
+        public bool Cancelled { get; set; }
     }
 
     /// <inheritdoc />
@@ -544,54 +381,37 @@ public sealed partial class EfCoreJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesAsync(
+    public async Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesAsync(
         ExpiredLeaseRecoveryRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         request.Validate();
-        return RecoverExpiredLeasesCoreAsync(request, cancellationToken);
-    }
-
-    private async Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesCoreAsync(
-        ExpiredLeaseRecoveryRequest request,
-        CancellationToken cancellationToken)
-    {
         using var deadline = StartDeadline(cancellationToken, _operationTimeout);
-        var candidates = await ReadAsync(async (context, token) =>
+        if (!await ReadAsync((context, token) => HasExpiredLeasesAsync(context, request.SchedulerScopeKey, token),
+                cancellationToken, requestDeadline: deadline.Token))
+            return [];
+
+        return await WriteAsync<IReadOnlyList<JobExecutionInstance>>(async (context, token) =>
         {
-            var nowTicks = ToTicks(await GetUtcNowAsync(context, token));
-            return await context.Executions.AsNoTracking()
-                .Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey && row.State == JobExecutionState.Running
-                              && row.LeaseExpiresAtUtcTicks <= nowTicks)
-                .OrderBy(row => row.LeaseExpiresAtUtcTicks).ThenBy(row => row.InstanceId)
-                .Select(row => row.InstanceId).Take(request.MaxCount).ToArrayAsync(token);
-        }, cancellationToken, requestDeadline: deadline.Token);
-        var recovered = new List<JobExecutionInstance>();
-        foreach (var instance in candidates)
-        {
-            var result = await WriteExecutionAsync(request.SchedulerScopeKey, instance, async (dbContext, execution, token) =>
+            var expired = await LockExpiredLeasesAsync(context, request, token);
+            if (expired.Count == 0) return [];
+
+            var now = await GetUtcNowAsync(context, token);
+            var nowTicks = ToTicks(now);
+            var recovered = new List<JobExecutionInstance>(expired.Count);
+            foreach (var execution in expired)
             {
-                var now = await GetUtcNowAsync(dbContext, token);
-                var nowTicks = ToTicks(now);
-                if (execution is null || execution.State != JobExecutionState.Running
-                    || execution.LeaseExpiresAtUtcTicks is not { } expiryTicks || expiryTicks > nowTicks)
-                {
-                    return null;
-                }
+                if (execution.LeaseExpiresAtUtcTicks is not { } expiry || expiry > nowTicks) continue;
                 var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
                 var transition = request.ResolveOutcome(
                     now, execution.TimeoutObservedAtUtcTicks.HasValue, template, execution.LeaseLossCount,
                     execution.RetryAttempt, execution.CancellationRequestedAtUtcTicks.HasValue);
                 ApplyTransition(execution, transition, now);
-                return ToExecution(execution, template);
-            }, cancellationToken, operationName: nameof(RecoverExpiredLeasesAsync), requestDeadline: deadline.Token, skipLocked: true);
-            if (result is not null)
-            {
-                recovered.Add(result);
+                recovered.Add(ToExecution(execution, template));
             }
-        }
-        return recovered;
+            return recovered;
+        }, cancellationToken, requestDeadline: deadline.Token);
     }
 
     private async Task<JobExecutionInstance> EnqueueAsync(
@@ -599,11 +419,16 @@ public sealed partial class EfCoreJobSchedulerStore
         JobExecutionAdmission admission,
         JobDefinitionEntity? definition,
         CancellationToken cancellationToken,
-        DateTimeOffset? materializedAtUtc = null)
+        ScheduleAdmission? scheduled = null)
     {
         var request = admission.Request;
-        var existing = await LoadExecutionAsync(
-            dbContext, request.SchedulerScopeKey, request.InstanceId, includeHistory: false, cancellationToken);
+        // An explicit enqueue can return a replay without reading the clock. A scheduled occurrence
+        // already inspected the ID and capacity together after locking its cursor.
+        var existing = scheduled is { } observed
+            ? observed.Existing
+            : await dbContext.Executions.AsNoTracking().SingleOrDefaultAsync(
+                row => row.SchedulerScopeKey == request.SchedulerScopeKey && row.InstanceId == request.InstanceId,
+                cancellationToken);
         if (existing is not null)
         {
             var initialAvailability = admission.Origin == JobExecutionOrigin.Triggered && request.AvailableAtUtc.HasValue
@@ -617,7 +442,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 $"Job '{request.OwnerKey}/{request.JobKey}' is absent from the latest owner snapshot in scope '{request.SchedulerScopeKey}'.");
 
         var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(ToDefinition(definition));
-        var now = materializedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
+        var now = scheduled?.Now ?? await GetUtcNowAsync(dbContext, cancellationToken);
         var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var entity = new JobExecutionEntity
         {
@@ -657,19 +482,6 @@ public sealed partial class EfCoreJobSchedulerStore
         return snapshot.RootElement.TryGetProperty(INITIAL_AVAILABILITY_PROPERTY, out var value)
             ? value.GetDateTimeOffset()
             : null;
-    }
-
-    private static async Task<int> CountOutstandingExecutionsAsync(
-        JobSchedulerDbContext dbContext,
-        JobExecutionTemplate template,
-        int capacity,
-        CancellationToken cancellationToken)
-    {
-        return await dbContext.Executions.AsNoTracking()
-            .Where(item => item.SchedulerScopeKey == template.SchedulerScopeKey && item.OwnerKey == template.OwnerKey
-                           && item.JobKey == template.JobKey
-                           && (item.State == JobExecutionState.Queued || item.State == JobExecutionState.Running))
-            .Select(item => item.InstanceId).Take(capacity).CountAsync(cancellationToken);
     }
 
     private JobAttemptCompletionResult CompleteAttempt(
@@ -729,22 +541,6 @@ public sealed partial class EfCoreJobSchedulerStore
         && execution.ExecutionLeaseToken == key.LeaseToken
         && expiresAt > ToTicks(now)
             ? execution : null;
-
-    private static Task<JobExecutionEntity?> LoadExecutionAsync(
-        JobSchedulerDbContext dbContext,
-        string schedulerScopeKey,
-        string instanceId,
-        bool includeHistory,
-        CancellationToken cancellationToken)
-    {
-        var query = dbContext.Executions.AsNoTracking();
-        if (includeHistory)
-        {
-            query = query.Include(item => item.History);
-        }
-        return query.SingleOrDefaultAsync(item =>
-            item.SchedulerScopeKey == schedulerScopeKey && item.InstanceId == instanceId, cancellationToken);
-    }
 
     private static void ClearExecutionLease(JobExecutionEntity entity)
     {
@@ -820,12 +616,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 WorkerInstanceId = item.WorkerInstanceId
             }).ToArray()
         };
-
-    private sealed class ExecutionCleanupCandidate
-    {
-        public required string InstanceId { get; init; }
-        public long SortTicks { get; init; }
-    }
 
     private static bool IsTerminal(JobExecutionState state) =>
         state is JobExecutionState.Succeeded

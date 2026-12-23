@@ -2,8 +2,6 @@ using AwesomeAssertions;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
-using Monica.JobScheduler.Services.Support;
-using Monica.Locker.Leases;
 using Test.Monica.JobScheduler.Stores.Shared;
 using Xunit;
 
@@ -159,6 +157,29 @@ public sealed class JobSchedulerStoreCleanupTests
         result.CompletedScan.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanupHistoryAsync_WhenAgeAndCountOverlap_ShouldDeleteEachEligibleExecutionOnce(bool useEfCore)
+    {
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, _now);
+        const string owner = StoreFixture.OWNER_A;
+        const string job = "jobs.overlap";
+        await fixture.SyncAsync(owner, StoreFixture.TriggeredDeclaration(job));
+        await CompleteExecutionsAsync(fixture, owner, job, 3, "old");
+        fixture.Time.Advance(TimeSpan.FromDays(2));
+        await CompleteExecutionsAsync(fixture, owner, job, 1, "recent");
+        await SetRetentionAsync(fixture, owner, job, maxRecords: 2, maxDays: 1);
+
+        // Two executions exceed the count limit. The age limit also includes the third old execution.
+        var request = CleanupRequest(fixture) with { MaxDeletions = 3 };
+        var result = await fixture.Store.CleanupHistoryAsync(request, TestContext.Current.CancellationToken);
+
+        result.DeletedCount.Should().Be(3);
+        result.CompletedScan.Should().BeTrue();
+        (await QueryJobAsync(fixture, owner, job)).Should().ContainSingle().Which.InstanceId.Should().Be("recent-0");
+    }
+
     private static JobHistoryCleanupRequest CleanupRequest(StoreFixture fixture) => new()
     {
         SchedulerScopeKey = fixture.Scope,
@@ -196,7 +217,7 @@ public sealed class JobSchedulerStoreCleanupTests
         });
     }
 
-    private static async Task<IReadOnlyList<JobExecutionInstance>> QueryJobAsync(
+    private static async Task<IReadOnlyList<JobExecutionSummary>> QueryJobAsync(
         StoreFixture fixture, string owner, string job)
     {
         var page = await fixture.Store.QueryExecutionsAsync(new JobExecutionQuery

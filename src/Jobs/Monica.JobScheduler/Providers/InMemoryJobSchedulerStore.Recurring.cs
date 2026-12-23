@@ -12,11 +12,6 @@ public sealed partial class InMemoryJobSchedulerStore
     private readonly Dictionary<DefinitionKey, RecurringScheduleCursor> _recurringCursors = [];
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
-        string schedulerScopeKey, string ownerKey, int maxCount, CancellationToken cancellationToken = default) =>
-        (await GetScheduleWindowAsync(schedulerScopeKey, [ownerKey], maxCount, cancellationToken)).Due;
-
-    /// <inheritdoc />
     public Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey,
         IReadOnlyCollection<string> ownerKeys, int maxCount, CancellationToken cancellationToken = default)
     {
@@ -30,10 +25,11 @@ public sealed partial class InMemoryJobSchedulerStore
                     && ownerKeys.Contains(cursor.Key.OwnerKey) && !cursor.IsSuspended && cursor.NextOccurrenceUtc.HasValue)
                 .OrderBy(cursor => cursor.NextOccurrenceUtc).ThenBy(cursor => cursor.Key.OwnerKey, StringComparer.Ordinal)
                 .ThenBy(cursor => cursor.Key.JobKey, StringComparer.Ordinal).Take(maxCount).ToArray();
-            var due = rows.TakeWhile(cursor => cursor.NextOccurrenceUtc <= now).ToArray();
-            var delay = rows.Length == due.Length ? (rows.Length == maxCount ? TimeSpan.Zero : (TimeSpan?)null)
-                : rows[due.Length].NextOccurrenceUtc - now;
-            return Task.FromResult(new JobScheduleWindow(due, delay));
+            var due = rows.TakeWhile(cursor => cursor.NextOccurrenceUtc <= now)
+                .Select(cursor => RecurringOccurrenceMaterialization.Create(cursor.Key, cursor.Version, cursor.NextOccurrenceUtc!.Value))
+                .ToArray();
+            var next = rows.Length > due.Length ? rows[due.Length].NextOccurrenceUtc : due.Length == maxCount ? now : null;
+            return Task.FromResult(new JobScheduleWindow(due, now, next));
         }
     }
 

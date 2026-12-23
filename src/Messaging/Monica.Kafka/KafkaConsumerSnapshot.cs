@@ -6,11 +6,33 @@ public readonly record struct KafkaDeliveryPrefix(int Count, int Filtered = 0);
 /// <summary>One visibly blocked partition, which remains unacknowledged until endpoint reinitialization.</summary>
 public sealed record KafkaBlockedPartition(string Topic, int Partition, long Offset, string Reason);
 
+/// <summary>The effective consumer state, including partition and checkpoint failures.</summary>
+public enum KafkaConsumerState
+{
+    /// <summary>Waiting for the group to confirm assignment.</summary>
+    Starting,
+    /// <summary>Group membership is established. A shared member can be idle with no partitions.</summary>
+    Polling,
+    /// <summary>The transport or an unconfirmed checkpoint requires recovery.</summary>
+    Recovering,
+    /// <summary>Delivery or dead-letter handoff will be retried.</summary>
+    Retrying,
+    /// <summary>A partition requires intervention. Other partitions can continue.</summary>
+    Blocked,
+    /// <summary>Polling ended normally.</summary>
+    Stopped,
+    /// <summary>Cleanup failed and the consumer cannot be replaced safely.</summary>
+    Failed
+}
+
 /// <summary>A detached bounded-input snapshot; it contains no credentials or live clients.</summary>
 public sealed record KafkaConsumerSnapshot(
-    string State, int AssignedPartitions, int PausedPartitions, int BufferedMessages, int ActiveWorkers,
+    KafkaConsumerState State, int AssignedPartitions, int PausedPartitions, int BufferedMessages, int ActiveWorkers,
     long ReceivedMessages, long ProcessedMessages, long CommittedMessages, IReadOnlyList<KafkaBlockedPartition> BlockedPartitions)
 {
+    /// <summary>Gets whether this member can serve its group. Per-instance receivers also need an assigned partition.</summary>
+    public bool IsAvailable => State == KafkaConsumerState.Polling;
+
     /// <summary>Bytes retained in the application budget, including active and retired deliveries.</summary>
     public long BufferedBytes { get; init; }
     /// <summary>Owned partitions currently held for input-buffer pressure, excluding drain and failure fences.</summary>

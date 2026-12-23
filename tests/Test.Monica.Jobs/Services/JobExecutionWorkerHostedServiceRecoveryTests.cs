@@ -84,6 +84,53 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         await store.Received(1).ReleaseLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task TimeoutDuringRenewal_ShouldPersistEvidenceImmediatelyAfterThePendingGrant()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new ControllableTimeProvider(NOW);
+        var probe = new CancellationProbe();
+        using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
+        var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
+        var store = Substitute.For<IJobSchedulerStore>();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<JobLeaseRenewalResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.RenewLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>(), Arg.Any<bool>())
+            .Returns(call =>
+            {
+                if (!call.Arg<bool>())
+                {
+                    entered.TrySetResult();
+                    return pending.Task;
+                }
+                observed.TrySetResult();
+                return Task.FromResult(CreateActiveRenewal());
+            });
+        var (worker, _) = CreateWorker(store, [definition], host.Services.GetRequiredService<IServiceScopeFactory>(),
+            null, timeProvider: time);
+        var task = worker.ExecuteLeaseAsync(CreateLease(definition.Declaration.JobKey, TimeSpan.FromSeconds(16)), token);
+        try
+        {
+            await probe.Started.Task.WaitAsync(Budget, token);
+            time.Advance(TimeSpan.FromSeconds(15));
+            await entered.Task.WaitAsync(Budget, token);
+            time.Advance(TimeSpan.FromSeconds(1));
+            await probe.Cancelled.Task.WaitAsync(Budget, token);
+            Assert.False(observed.Task.IsCompleted);
+            pending.SetResult(CreateActiveRenewal());
+            // A crash before the next regular heartbeat must not turn an observed timeout into a normal loss.
+            await observed.Task.WaitAsync(Budget, token);
+        }
+        finally
+        {
+            pending.TrySetResult(CreateActiveRenewal());
+            probe.Release.TrySetResult();
+            await task.WaitAsync(Budget, token);
+        }
+        await store.Received(1).RenewLeaseAsync(Arg.Any<JobLeaseKey>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>(), true);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

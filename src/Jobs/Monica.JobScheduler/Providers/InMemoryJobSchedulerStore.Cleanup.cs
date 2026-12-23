@@ -11,7 +11,8 @@ public sealed partial class InMemoryJobSchedulerStore
         JobHistoryCleanupRequest request,
         CancellationToken cancellationToken = default)
     {
-        ValidateCleanupRequest(request);
+        ArgumentNullException.ThrowIfNull(request);
+        request.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         var elapsed = Stopwatch.StartNew();
         JobId[] jobs;
@@ -104,20 +105,5 @@ public sealed partial class InMemoryJobSchedulerStore
             LastScannedJob = lastScanned,
             CompletedScan = jobs.Length <= request.MaxJobs && scanned == jobs.Length
         });
-    }
-
-    private static void ValidateCleanupRequest(JobHistoryCleanupRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ValidateIdentity(request.SchedulerScopeKey, nameof(request.SchedulerScopeKey));
-        request.AfterJob?.Validate();
-        ArgumentOutOfRangeException.ThrowIfLessThan(request.MaxJobs, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(request.MaxDeletions, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxRetainedOrphanedExecutions);
-        if (request.TimeBudget <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "The cleanup time budget must be positive.");
-        }
-
     }
 }

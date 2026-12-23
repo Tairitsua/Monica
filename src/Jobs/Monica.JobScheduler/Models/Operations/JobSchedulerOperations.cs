@@ -91,6 +91,33 @@ public sealed record JobOperationalSummary
     /// Gets the total number of non-terminal queued and running executions for the definition.
     /// </summary>
     public int ActiveExecutionCount => QueuedExecutionCount + RunningExecutionCount;
+
+    internal static JobOperationalSummary Create(JobDefinition definition, bool hasCursor,
+        JobRecurringScheduleSuspensionReason reasons, DateTimeOffset? nextOccurrence,
+        JobExecutionSummary? latest, int queued, int running)
+    {
+        var recurring = definition.Declaration.JobType == JobType.Recurring;
+        if (!recurring) reasons = JobRecurringScheduleSuspensionReason.None;
+        else if (definition.IsDisabled) reasons |= JobRecurringScheduleSuspensionReason.OperatorPolicy;
+        var status = (recurring, reasons, hasCursor, nextOccurrence) switch
+        {
+            (false, _, _, _) => JobRecurringScheduleStatus.NotRecurring,
+            (_, not JobRecurringScheduleSuspensionReason.None, _, _) => JobRecurringScheduleStatus.Suspended,
+            (_, _, false, _) => JobRecurringScheduleStatus.AwaitingSynchronization,
+            (_, _, _, null) => JobRecurringScheduleStatus.Exhausted,
+            _ => JobRecurringScheduleStatus.Scheduled
+        };
+        return new JobOperationalSummary
+        {
+            Definition = definition,
+            RecurringScheduleStatus = status,
+            SuspensionReasons = reasons,
+            NextOccurrenceUtc = status == JobRecurringScheduleStatus.Scheduled ? nextOccurrence : null,
+            LatestExecution = latest,
+            QueuedExecutionCount = queued,
+            RunningExecutionCount = running
+        };
+    }
 }
 
 /// <summary>
@@ -204,7 +231,7 @@ public sealed record JobPolicyBatchUpdateResult
 }
 
 /// <summary>
-/// Provides one bounded operational snapshot of the scheduler scope: definitions, queue state, and recent activity.
+/// Provides a bounded definition sample and scope-wide queue counts.
 /// </summary>
 public sealed record JobSchedulerOverview
 {
@@ -220,19 +247,9 @@ public sealed record JobSchedulerOverview
     public required int TotalDefinitionCount { get; init; }
 
     /// <summary>
-    /// Gets queue counts grouped by durable execution state.
+    /// Gets queue counts across the scope, including work outside the definition sample.
     /// </summary>
-    public required IReadOnlyDictionary<JobExecutionState, int> ExecutionStateCounts { get; init; }
-
-    /// <summary>
-    /// Gets a bounded newest-first execution activity sample.
-    /// </summary>
-    public required IReadOnlyList<JobExecutionSummary> RecentExecutions { get; init; }
-
-    /// <summary>
-    /// Gets the average number of executions admitted per hour over the trailing 24 hours.
-    /// </summary>
-    public double ExecutionsPerHourLast24h { get; init; }
+    public required JobQueueCounts Queue { get; init; }
 
     /// <summary>
     /// Gets when the operational snapshot finished loading.

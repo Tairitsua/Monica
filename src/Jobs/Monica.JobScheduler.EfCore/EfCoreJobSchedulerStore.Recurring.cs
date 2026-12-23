@@ -12,75 +12,59 @@ namespace Monica.JobScheduler.EfCore;
 public sealed partial class EfCoreJobSchedulerStore
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
-        string schedulerScopeKey, string ownerKey, int maxCount, CancellationToken cancellationToken = default) =>
-        (await GetScheduleWindowAsync(schedulerScopeKey, [ownerKey], maxCount, cancellationToken)).Due;
-
-    /// <inheritdoc />
     public Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey,
         IReadOnlyCollection<string> ownerKeys, int maxCount, CancellationToken cancellationToken = default)
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
         ArgumentOutOfRangeException.ThrowIfLessThan(maxCount, 1);
         var keys = ownerKeys.Distinct(StringComparer.Ordinal).ToArray();
-        if (keys.Length == 0) return Task.FromResult(new JobScheduleWindow([], null));
+        if (keys.Length == 0) return Task.FromResult(new JobScheduleWindow([], default, null));
         return ReadAsync(async (db, token) =>
         {
+            List<ScheduleRow> rows;
             if (UsesNativeRowLocks(db))
             {
-                // One clock sample and one round trip across all owners. Future jobs only contribute their
-                // earliest timestamp; never transfer a dormant catalog's serialized templates on each poll.
-                var args = new List<object> { schedulerScopeKey, maxCount };
-                args.AddRange(keys);
-                var list = string.Join(",", Enumerable.Range(2, keys.Length).Select(Placeholder));
-                var sql = $"""
-                    WITH plans AS (
-                        SELECT "OwnerKey", "JobKey", "NextOccurrenceUtcTicks" AS "Due", "CursorVersion",
-                               "UpdatedAtUtcTicks", "TemplateJson", "ScheduleJson", {DATABASE_STATEMENT_TICKS_SQL} AS "Observed"
-                        FROM {TableSql<JobDefinitionEntity>(db)}
-                        WHERE "SchedulerScopeKey" = {Placeholder(0)} AND "OwnerKey" IN ({list})
-                          AND "IsPresent" AND "SuspensionReasons" = 0 AND "NextOccurrenceUtcTicks" IS NOT NULL
-                    )
-                    SELECT "OwnerKey", "JobKey", "Due", "CursorVersion", "UpdatedAtUtcTicks", "Observed",
-                           CASE WHEN "Due" <= "Observed" THEN "TemplateJson" ELSE '' END AS "TemplateJson",
-                           CASE WHEN "Due" <= "Observed" THEN "ScheduleJson" ELSE '' END AS "ScheduleJson"
-                    FROM plans
-                    ORDER BY "Due", "OwnerKey", "JobKey" LIMIT {Placeholder(1)}
+                // No policy or execution template crosses the wire on a poll, even for overdue jobs.
+                var sql = $$"""
+                    SELECT "OwnerKey", "JobKey", "NextOccurrenceUtcTicks" AS "Due", "CursorVersion",
+                           {{DATABASE_STATEMENT_TICKS_SQL}} AS "Observed"
+                    FROM {{TableSql<JobDefinitionEntity>(db)}}
+                    WHERE "SchedulerScopeKey" = {0} AND "OwnerKey" = ANY ({2})
+                        AND "IsPresent" AND "SuspensionReasons" = 0 AND "NextOccurrenceUtcTicks" IS NOT NULL
+                    ORDER BY "NextOccurrenceUtcTicks", "OwnerKey", "JobKey" LIMIT {1}
                     """;
-                var rows = await db.Database.SqlQueryRaw<ScheduleRow>(sql, args.ToArray()).ToListAsync(token);
-                var due = new List<RecurringScheduleCursor>();
-                foreach (var row in rows)
-                {
-                    if (row.Due > row.Observed)
-                        return new JobScheduleWindow(due, TimeSpan.FromTicks(row.Due - row.Observed));
-                    due.Add(new RecurringScheduleCursor
+                rows = await db.Database.SqlQueryRaw<ScheduleRow>(sql, schedulerScopeKey, maxCount, keys).ToListAsync(token);
+            }
+            else
+            {
+                var ticks = ToTicks(UtcNow);
+                rows = await db.Definitions.AsNoTracking()
+                    .Where(job => job.SchedulerScopeKey == schedulerScopeKey && keys.Contains(job.OwnerKey)
+                        && job.IsPresent && job.SuspensionReasons == JobRecurringScheduleSuspensionReason.None
+                        && job.NextOccurrenceUtcTicks != null)
+                    .OrderBy(job => job.NextOccurrenceUtcTicks).ThenBy(job => job.OwnerKey).ThenBy(job => job.JobKey)
+                    .Take(maxCount).Select(job => new ScheduleRow
                     {
-                        Key = new() { SchedulerScopeKey = schedulerScopeKey, OwnerKey = row.OwnerKey, JobKey = row.JobKey },
-                        Version = row.CursorVersion, NextOccurrenceUtc = FromTicks(row.Due),
-                        UpdatedAtUtc = FromTicks(row.UpdatedAtUtcTicks),
-                        Template = Deserialize<JobExecutionTemplate>(row.TemplateJson),
-                        Schedule = Deserialize<RecurringScheduleDefinition>(row.ScheduleJson)
-                    });
-                }
-                return new JobScheduleWindow(due, due.Count == maxCount ? TimeSpan.Zero : null);
+                        OwnerKey = job.OwnerKey, JobKey = job.JobKey, Due = job.NextOccurrenceUtcTicks!.Value,
+                        CursorVersion = job.CursorVersion, Observed = ticks
+                    }).ToListAsync(token);
             }
 
-            var now = UtcNow;
-            var jobs = await db.Definitions.AsNoTracking()
-                .Where(job => job.SchedulerScopeKey == schedulerScopeKey && keys.Contains(job.OwnerKey)
-                    && job.IsPresent && job.SuspensionReasons == JobRecurringScheduleSuspensionReason.None
-                    && job.NextOccurrenceUtcTicks != null)
-                .OrderBy(job => job.NextOccurrenceUtcTicks).ThenBy(job => job.OwnerKey).ThenBy(job => job.JobKey)
-                .Take(maxCount).ToListAsync(token);
-            var cursors = jobs.TakeWhile(job => job.NextOccurrenceUtcTicks <= ToTicks(now)).Select(ToCursor).ToList();
-            var delay = cursors.Count == jobs.Count
-                ? (jobs.Count == maxCount ? TimeSpan.Zero : (TimeSpan?)null)
-                : FromTicks(jobs[cursors.Count].NextOccurrenceUtcTicks) - now;
-            return new JobScheduleWindow(cursors, delay);
+            if (rows.Count == 0) return new JobScheduleWindow([], default, null);
+            var now = FromTicks(rows[0].Observed);
+            var due = new List<RecurringOccurrenceMaterialization>();
+            foreach (var row in rows)
+            {
+                if (row.Due > row.Observed) return new JobScheduleWindow(due, now, FromTicks(row.Due));
+                var key = new RecurringScheduleCursorKey
+                {
+                    SchedulerScopeKey = schedulerScopeKey, OwnerKey = row.OwnerKey, JobKey = row.JobKey
+                };
+                due.Add(RecurringOccurrenceMaterialization.Create(key, row.CursorVersion, FromTicks(row.Due)));
+            }
+            return new JobScheduleWindow(due, now, due.Count == maxCount ? now : null);
         }, cancellationToken);
     }
-
-    private static string Placeholder(int position) => "{" + position + "}";
 
     private sealed class ScheduleRow
     {
@@ -88,10 +72,7 @@ public sealed partial class EfCoreJobSchedulerStore
         public string JobKey { get; set; } = "";
         public long Due { get; set; }
         public long CursorVersion { get; set; }
-        public long UpdatedAtUtcTicks { get; set; }
         public long Observed { get; set; }
-        public string TemplateJson { get; set; } = "";
-        public string ScheduleJson { get; set; } = "";
     }
 
     /// <inheritdoc />
@@ -104,7 +85,6 @@ public sealed partial class EfCoreJobSchedulerStore
         return WriteJobAsync(materialization.CursorKey.SchedulerScopeKey, materialization.CursorKey.OwnerKey,
             materialization.CursorKey.JobKey, async (dbContext, cursor, token) =>
         {
-            var now = await GetUtcNowAsync(dbContext, token);
             if (cursor is null || cursor.ScheduleJson.Length == 0)
             {
                 return new RecurringMaterializationResult
@@ -134,6 +114,9 @@ public sealed partial class EfCoreJobSchedulerStore
                 };
             }
 
+            var admission = JobExecutionAdmission.Scheduled(materialization, template);
+            var state = await ReadScheduleAdmissionAsync(dbContext, admission.Request, cursor.MaxConcurrency, token);
+            var now = state.Now;
             if (expectedOccurrenceTicks > ToTicks(now))
             {
                 return new RecurringMaterializationResult
@@ -143,12 +126,10 @@ public sealed partial class EfCoreJobSchedulerStore
                 };
             }
 
-            // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
+            // Advance from the store clock to coalesce missed occurrences.
             var nextOccurrence = cursorSchedule.GetNextOccurrence(now);
-            var capacity = cursor.MaxConcurrency;
-            var outstandingCount = await CountOutstandingExecutionsAsync(dbContext, template, capacity, token);
-            var execution = outstandingCount < capacity
-                ? await EnqueueAsync(dbContext, JobExecutionAdmission.Scheduled(materialization, template), cursor, token, now)
+            var execution = state.Outstanding < cursor.MaxConcurrency
+                ? await EnqueueAsync(dbContext, admission, cursor, token, state)
                 : null;
             if (execution is null)
             {
@@ -167,6 +148,29 @@ public sealed partial class EfCoreJobSchedulerStore
                 Cursor = ToCursor(cursor, template, cursorSchedule)
             };
         }, cancellationToken, skipLocked: true);
+    }
+
+    private readonly record struct ScheduleAdmission(DateTimeOffset Now, JobExecutionEntity? Existing, int Outstanding);
+
+    private async Task<ScheduleAdmission> ReadScheduleAdmissionAsync(
+        JobSchedulerDbContext db, JobEnqueueRequest request, int capacity, CancellationToken token)
+    {
+        var executions = db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey);
+        var active = executions.Where(row => row.OwnerKey == request.OwnerKey && row.JobKey == request.JobKey
+                && (row.State == JobExecutionState.Queued || row.State == JobExecutionState.Running))
+            .Select(row => row.InstanceId).Take(capacity);
+        if (UsesNativeRowLocks(db))
+        {
+            // Use one fresh statement after locking the job. The clock supplies a row even for a new ID.
+            return await DatabaseClockTicks(db)
+                .LeftJoin(executions, _ => request.InstanceId, row => row.InstanceId,
+                    (ticks, row) => new ScheduleAdmission(FromTicks(ticks), row, active.Count()))
+                .SingleAsync(token);
+        }
+
+        return new ScheduleAdmission(await GetUtcNowAsync(db, token),
+            await executions.SingleOrDefaultAsync(row => row.InstanceId == request.InstanceId, token),
+            await active.CountAsync(token));
     }
 
     private static void ClearCursor(JobDefinitionEntity entity)

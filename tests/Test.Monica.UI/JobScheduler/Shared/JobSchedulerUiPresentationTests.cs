@@ -18,6 +18,14 @@ public sealed class JobSchedulerUiPresentationTests
     }
 
     [Fact]
+    public void GetOutcomes_ShouldIncludeCancellationsAndOnlyShowRecordedSkips()
+    {
+        var outcomes = JobSchedulerUiPresentation.GetOutcomes(hasSkipped: false);
+        outcomes.Should().Equal(JobExecutionState.Succeeded, JobExecutionState.Failed, JobExecutionState.Cancelled);
+        JobSchedulerUiPresentation.GetOutcomes(hasSkipped: true).Should().Equal(outcomes.Append(JobExecutionState.Skipped));
+    }
+
+    [Fact]
     public void ShortIdentity_ShouldBoundDiagnosticIdentityWithoutChangingShortValues()
     {
         JobSchedulerUiPresentation.ShortIdentity("short").Should().Be("short");

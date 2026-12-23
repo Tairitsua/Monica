@@ -8,6 +8,15 @@ namespace Monica.JobScheduler.UI.Shared;
 /// </summary>
 internal static class JobSchedulerUiPresentation
 {
+    private static readonly JobExecutionState[] Outcomes =
+        [JobExecutionState.Succeeded, JobExecutionState.Failed, JobExecutionState.Cancelled];
+
+    private static readonly JobExecutionState[] OutcomesWithSkips = [.. Outcomes, JobExecutionState.Skipped];
+
+    // Capacity skips no longer create executions. Older ledgers can still contain them.
+    internal static IReadOnlyList<JobExecutionState> GetOutcomes(bool hasSkipped) =>
+        hasSkipped ? OutcomesWithSkips : Outcomes;
+
     internal static string GetStateTone(JobExecutionState state) => state switch
     {
         JobExecutionState.Queued => "default",

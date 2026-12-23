@@ -68,6 +68,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         public required Type EventType { get; init; }
         public required HashSet<EventSubscriptionId> SubscriptionIds { get; init; }
         public bool RequiresBatchReceiving { get; set; }
+        public string? StateMessage { get; set; }
         public TopicSubscriptionRuntimeState RuntimeState { get; set; } = TopicSubscriptionRuntimeState.Subscribing;
     }
 
@@ -396,11 +397,13 @@ public abstract class EventBusSubscriptionHostedServiceBase(
             }
 
             subscription.RuntimeState = state;
+            subscription.StateMessage = $"Owner '{group.WorkloadOwner ?? "<unowned>"}' reported {message}";
             foreach (var id in subscription.SubscriptionIds)
                 if (SubscriptionManager.GetById(id) is EventSubscription entry)
                     entry.SetTransportReady(state == TopicSubscriptionRuntimeState.Healthy);
-            ReportTopicState(group.TopicName,
-                $"Owner '{group.WorkloadOwner ?? "<unowned>"}': {message}", exception);
+            if (exception is not null)
+                TopicStatusStore.ReportError(ServiceKey, group.TopicName, subscription.StateMessage, exception);
+            ReportTopicState(group.TopicName);
         }
     }
 
@@ -408,26 +411,24 @@ public abstract class EventBusSubscriptionHostedServiceBase(
     {
         lock (_topicLock)
         {
-            ReportTopicState(topicName, $"External subscription owners changed for topic {topicName}");
+            ReportTopicState(topicName);
         }
     }
 
-    private void ReportTopicState(string topicName, string message, Exception? exception = null)
+    private void ReportTopicState(string topicName)
     {
-        var states = _topicSubscriptions
+        var worst = _topicSubscriptions
             .Where(entry => entry.Key.TopicName == topicName)
-            .Select(entry => entry.Value.RuntimeState)
-            .ToArray();
-        var state = states.Length == 0
-            ? TopicSubscriptionRuntimeState.Stopped
-            : states.MaxBy(StateSeverity);
-        TopicStatusStore.ReportState(ServiceKey, topicName, ProviderKind, state,
-            $"{message}; {states.Length} active owner group(s).", exception);
+            .Select(entry => entry.Value)
+            .MaxBy(subscription => StateSeverity(subscription.RuntimeState));
+        TopicStatusStore.ReportState(ServiceKey, topicName, ProviderKind,
+            worst?.RuntimeState ?? TopicSubscriptionRuntimeState.Stopped, worst?.StateMessage);
     }
 
     private static int StateSeverity(TopicSubscriptionRuntimeState state) => state switch
     {
-        TopicSubscriptionRuntimeState.Failed => 4,
+        TopicSubscriptionRuntimeState.Failed => 5,
+        TopicSubscriptionRuntimeState.Blocked => 4,
         TopicSubscriptionRuntimeState.Recovering => 3,
         TopicSubscriptionRuntimeState.Subscribing => 2,
         TopicSubscriptionRuntimeState.Healthy => 1,

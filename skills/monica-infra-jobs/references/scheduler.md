@@ -49,7 +49,7 @@ Chain `UseSchedulerScope(scopeKey)` after either store. The scope defaults to `D
 
 - **`UseInMemoryStore()`** loses state on restart and cannot coordinate multiple hosts.
 - **`UseEfCoreStore((_, db) => ...)`** (`Monica.JobScheduler.EfCore`) owns definition, policy, queue, lease, and history consistency across replicas. Apply `JobSchedulerDbContext` migrations before starting the host; no application UnitOfWork context is required. Production multi-replica deployments use PostgreSQL or an explicitly verified Vastbase/GaussDB provider (short read-committed transactions with native row locks); SQLite uses serializable fixture boundaries.
-- **Custom store:** `UseStore<TStore>()` must satisfy the full `IJobSchedulerStore` contract, including store-authoritative `GrantedAtUtc`/`LeaseExpiresAtUtc` timestamps on execution lease grants and renewals.
+- **`UseStore<TStore>()`** registers a custom `IJobSchedulerStore`. Use store time for grants, renewals and schedule windows. `GetScheduleWindowAsync` returns ordered `RecurringOccurrenceMaterialization.Create(key, version, occurrence)` requests and a check time. Recheck immediately after a full batch. Read policy under lock. Return `JobExecutionSummary` in lists and scope-wide `JobQueueCounts` for the overview.
 
 For a standalone host using `JobSchedulerDbContext`, verify a discovered definition after startup. See [durable workbench setup](scheduler-workbench.md#use-a-durable-store).
 
@@ -138,9 +138,9 @@ The four tables are `JobSchedulerOwners` (accepted revision), `JobDefinitions` (
 
 ## Coordinator leases and worker supervision
 
-One probe checks all local owners. Idle claims back off with jitter from 250 ms to `WorkerPollInterval` (5 s). Local enqueue and completion wake workers. Scheduling wakes at the next occurrence or `SchedulingPollInterval` (5 s), whichever comes first.
+One probe checks all local owners. Idle claims back off with jitter from 250 ms to `WorkerPollInterval` (5 s). Local enqueue and completion wake workers. Scheduling wakes at the next occurrence or `SchedulingPollInterval` (5 s), whichever comes first. Time spent processing the window consumes the remaining delay to the next occurrence.
 
-Each replica can advance a due cursor. A transaction checks its version and occurrence, checks outstanding work, then advances and either enqueues or counts a capacity skip. Claims lock the job before counting running attempts in a second statement. A locked execution is skipped during a claim. Renewals and outcomes lock only the execution. Scope maintenance uses a shared lease to reduce duplicate recovery scans. `HistoryCleanupLeaseStore` optionally selects another lease store for history scans.
+Each replica can advance a due cursor. One transaction validates version, occurrence and capacity, advances the cursor and enqueues or counts a skip. Claims lock the job before counting running attempts in a second statement. A locked execution is skipped during a claim. Renewals and outcomes lock only the execution. Renewals evaluate expiry after taking the lock. One maintenance lease per scope limits duplicate scans. PostgreSQL and Vastbase recover expired executions in one bounded transaction, skipping locked rows before applying the limit. `HistoryCleanupLeaseStore` optionally selects another lease store for history scans.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Each replica can advance a due cursor. A transaction checks its version and occu
 
 ## Readiness and failure handling
 
-- Operator cancellation, attempt timeout and host stop request cooperative cancellation. A live attempt continues renewing until business code and cancellation callbacks return, ownership expires or the host deadline arrives. Set `HostOptions.ShutdownTimeout` to cover cleanup and settlement within the container grace period.
+- Operator cancellation, attempt timeout and host stop request cooperative cancellation. When an in-flight renewal succeeds after a timeout, the worker immediately reports the timeout. A live attempt continues renewing until business code and cancellation callbacks return, ownership expires or the host deadline arrives. Set `HostOptions.ShutdownTimeout` to cover cleanup and settlement within the container grace period.
 - Expired grants are never revived by late responses. A stopped worker releases cooperative cancellation for redelivery. Durable operator cancellation takes precedence. Recovery charges a business timeout only when a worker recorded that timeout. Unobserved downtime counts as lease loss. Use idempotent side effects because a process can die after an external write and before settlement.
 - Check `LocalPlane.BlockedSlots` and `monica.job-scheduler` health. Blocked slots degrade health. If all are blocked the check is unhealthy. Ordinary saturation stays healthy. Workers never terminate the host.
 - Collect `Monica.JobScheduler.Worker` and `Monica.JobScheduler.Store` meters. Track `monica.jobscheduler.occurrences.skipped` for time-window capacity skips. The catalog shows lifetime totals since tracking began.

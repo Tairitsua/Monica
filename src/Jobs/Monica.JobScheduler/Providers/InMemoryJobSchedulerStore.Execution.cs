@@ -60,7 +60,7 @@ public sealed partial class InMemoryJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<QueryResult<JobExecutionInstance>> QueryExecutionsAsync(
+    public Task<QueryResult<JobExecutionSummary>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -81,7 +81,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 .Select(ToSummary)
                 .ToList();
 
-            return Task.FromResult(new QueryResult<JobExecutionInstance>(page, totalCount));
+            return Task.FromResult(new QueryResult<JobExecutionSummary>(page, totalCount));
         }
     }
 
@@ -143,191 +143,21 @@ public sealed partial class InMemoryJobSchedulerStore
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobExecutionState, int>> GetExecutionStateStatisticsAsync(
-        string schedulerScopeKey,
-        DateTimeOffset? startTimeUtc = null,
-        DateTimeOffset? endTimeUtc = null,
-        CancellationToken cancellationToken = default)
+    public Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default)
     {
         JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
         cancellationToken.ThrowIfCancellationRequested();
-
         lock (_gate)
         {
-            var executions = _executionInstances.Values.Where(execution =>
-                string.Equals(execution.Template.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal));
-            if (startTimeUtc is { } start)
+            var queued = 0;
+            var running = 0;
+            foreach (var execution in _executionInstances.Values)
             {
-                var normalized = NormalizeUtc(start);
-                executions = executions.Where(execution => execution.CreatedAtUtc >= normalized);
+                if (execution.Template.SchedulerScopeKey != schedulerScopeKey) continue;
+                if (execution.State == JobExecutionState.Queued) queued++;
+                else if (execution.State == JobExecutionState.Running) running++;
             }
-
-            if (endTimeUtc is { } end)
-            {
-                var normalized = NormalizeUtc(end);
-                executions = executions.Where(execution => execution.CreatedAtUtc <= normalized);
-            }
-
-            var grouped = executions
-                .GroupBy(execution => execution.State)
-                .ToDictionary(group => group.Key, group => group.Count());
-            IReadOnlyDictionary<JobExecutionState, int> result = Enum
-                .GetValues<JobExecutionState>()
-                .ToDictionary(state => state, state => grouped.GetValueOrDefault(state));
-            return Task.FromResult(result);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyDictionary<JobId, JobExecutionInstance?>> GetLatestExecutionsAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        IEnumerable<JobId> jobIds,
-        CancellationToken cancellationToken = default)
-    {
-        JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
-        JobSchedulerIdentity.ValidateStandard(ownerKey, nameof(ownerKey));
-        ArgumentNullException.ThrowIfNull(jobIds);
-        var requestedIds = jobIds.Distinct().ToArray();
-        foreach (var jobId in requestedIds)
-        {
-            jobId.Validate();
-            if (!string.Equals(jobId.OwnerKey, ownerKey, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Requested job '{jobId}' belongs to owner '{jobId.OwnerKey}', not '{ownerKey}'.",
-                    nameof(jobIds));
-            }
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            IReadOnlyDictionary<JobId, JobExecutionInstance?> result = requestedIds.ToDictionary(
-                jobId => jobId,
-                jobId => _executionInstances.Values
-                    .Where(execution =>
-                        string.Equals(execution.Template.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal)
-                        && string.Equals(execution.Template.OwnerKey, ownerKey, StringComparison.Ordinal)
-                        && string.Equals(execution.Template.JobKey, jobId.JobKey, StringComparison.Ordinal))
-                    .OrderByDescending(execution => execution.CreatedAtUtc)
-                    .ThenByDescending(execution => execution.InstanceId, StringComparer.Ordinal)
-                    .Select(ToSummary)
-                    .FirstOrDefault());
-            return Task.FromResult(result);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<string>> GetExecutionCleanupCandidatesAsync(
-        string schedulerScopeKey,
-        IReadOnlyDictionary<JobId, JobHistoryRetentionPolicy> retentionPolicies,
-        int maxRetainedOrphanedExecutions,
-        int maxDeletions,
-        CancellationToken cancellationToken = default)
-    {
-        JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(retentionPolicies);
-        if (maxRetainedOrphanedExecutions < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxRetainedOrphanedExecutions),
-                maxRetainedOrphanedExecutions,
-                "Orphan retention cannot be negative.");
-        }
-        if (maxDeletions < 1)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxDeletions),
-                maxDeletions,
-                "The cleanup result bound must be greater than zero.");
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            var now = UtcNow;
-            var candidates = new Dictionary<string, StoredExecution>(StringComparer.Ordinal);
-            var terminalGroups = _executionInstances.Values
-                .Where(execution =>
-                    string.Equals(execution.Template.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal)
-                    && IsTerminal(execution.State))
-                .GroupBy(execution => new JobId(execution.Template.OwnerKey, execution.Template.JobKey));
-
-            foreach (var group in terminalGroups)
-            {
-                var ordered = group
-                    .OrderByDescending(execution => execution.CompletedAtUtc ?? execution.CreatedAtUtc)
-                    .ThenByDescending(execution => execution.InstanceId, StringComparer.Ordinal)
-                    .ToArray();
-                var hasPolicy = retentionPolicies.TryGetValue(group.Key, out var policy);
-                var maxRecords = hasPolicy
-                    ? policy!.MaxRecords
-                    : maxRetainedOrphanedExecutions;
-                var cutoff = hasPolicy && policy!.MaxDays is > 0
-                    ? now.AddDays(-policy.MaxDays.Value)
-                    : (DateTimeOffset?)null;
-
-                if (maxRecords > 0)
-                {
-                    MergeCleanupCandidatesUnsafe(
-                        candidates,
-                        ordered.Skip(maxRecords)
-                            .OrderBy(execution => execution.CompletedAtUtc ?? execution.CreatedAtUtc)
-                            .ThenBy(execution => execution.InstanceId, StringComparer.Ordinal)
-                            .Take(maxDeletions),
-                        maxDeletions);
-                }
-
-                if (cutoff is { } cutoffUtc)
-                {
-                    MergeCleanupCandidatesUnsafe(
-                        candidates,
-                        ordered.Where(execution =>
-                                (execution.CompletedAtUtc ?? execution.CreatedAtUtc) < cutoffUtc)
-                            .OrderBy(execution => execution.CompletedAtUtc ?? execution.CreatedAtUtc)
-                            .ThenBy(execution => execution.InstanceId, StringComparer.Ordinal)
-                            .Take(maxDeletions),
-                        maxDeletions);
-                }
-            }
-
-            IReadOnlyList<string> result = candidates
-                .Values
-                .OrderBy(execution => execution.CompletedAtUtc ?? execution.CreatedAtUtc)
-                .ThenBy(execution => execution.InstanceId, StringComparer.Ordinal)
-                .Select(execution => execution.InstanceId)
-                .ToArray();
-            return Task.FromResult(result);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<int> DeleteExecutionsAsync(
-        string schedulerScopeKey,
-        IEnumerable<string> instanceIds,
-        CancellationToken cancellationToken = default)
-    {
-        JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(instanceIds);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            var deleted = 0;
-            foreach (var instanceId in instanceIds.Distinct(StringComparer.Ordinal))
-            {
-                JobSchedulerIdentity.ValidateStandard(instanceId, nameof(instanceIds));
-                var key = new ExecutionKey(schedulerScopeKey, instanceId);
-                if (_executionInstances.TryGetValue(key, out var execution)
-                    && IsTerminal(execution.State)
-                    && _executionInstances.Remove(key))
-                {
-                    deleted++;
-                }
-            }
-
-            return Task.FromResult(deleted);
+            return Task.FromResult(new JobQueueCounts(queued, running));
         }
     }
 
@@ -400,7 +230,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 leases.Add(new JobExecutionLease
                 {
                     GrantedAtUtc = now,
-                    Execution = ToSummary(execution),
+                    Execution = CreateSnapshot(execution),
                     LeaseKey = new JobLeaseKey
                     {
                         SchedulerScopeKey = execution.Template.SchedulerScopeKey,
@@ -493,7 +323,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 return Task.FromResult(new JobCancellationResult
                 {
                     Status = JobCancellationStatus.AlreadyTerminal,
-                    Execution = ToSummary(execution)
+                    Execution = CreateSnapshot(execution)
                 });
             }
 
@@ -522,7 +352,7 @@ public sealed partial class InMemoryJobSchedulerStore
             return Task.FromResult(new JobCancellationResult
             {
                 Status = decision.Status,
-                Execution = ToSummary(execution)
+                Execution = CreateSnapshot(execution)
             });
         }
     }
@@ -590,7 +420,7 @@ public sealed partial class InMemoryJobSchedulerStore
                     now, execution.TimeoutObserved, execution.Template, execution.LeaseLossCount,
                     execution.RetryAttempt, execution.CancellationRequestedAtUtc.HasValue);
                 ApplyTransitionUnsafe(execution, transition, now);
-                recovered.Add(ToSummary(execution));
+                recovered.Add(CreateSnapshot(execution));
             }
 
             return Task.FromResult<IReadOnlyList<JobExecutionInstance>>(recovered);
@@ -605,7 +435,7 @@ public sealed partial class InMemoryJobSchedulerStore
         var key = new ExecutionKey(request.SchedulerScopeKey, request.InstanceId);
         if (_executionInstances.TryGetValue(key, out var existing))
         {
-            return admission.ResolveReplay(ToSummary(existing), existing.InitialAvailableAtUtc);
+            return admission.ResolveReplay(CreateSnapshot(existing), existing.InitialAvailableAtUtc);
         }
 
         var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(
@@ -633,7 +463,7 @@ public sealed partial class InMemoryJobSchedulerStore
             Message = request.EnqueueReason
         });
         _executionInstances.Add(key, execution);
-        return ToSummary(execution);
+        return CreateSnapshot(execution);
     }
 
     private int CountOutstandingExecutionsUnsafe(JobExecutionTemplate template, int capacity) =>
@@ -659,7 +489,7 @@ public sealed partial class InMemoryJobSchedulerStore
         return new JobAttemptCompletionResult
         {
             Status = JobAttemptCompletionStatus.Applied,
-            Execution = ToSummary(execution)
+            Execution = CreateSnapshot(execution)
         };
     }
 
@@ -766,10 +596,10 @@ public sealed partial class InMemoryJobSchedulerStore
     private static JobExecutionInstance ToSnapshot(StoredExecution execution) =>
         CreateSnapshot(execution, true);
 
-    private static JobExecutionInstance ToSummary(StoredExecution execution) =>
-        CreateSnapshot(execution, false);
+    private static JobExecutionSummary ToSummary(StoredExecution execution) =>
+        JobExecutionSummary.From(CreateSnapshot(execution));
 
-    private static JobExecutionInstance CreateSnapshot(StoredExecution execution, bool includeHistory)
+    private static JobExecutionInstance CreateSnapshot(StoredExecution execution, bool includeHistory = false)
     {
         return new JobExecutionInstance
         {
@@ -816,32 +646,6 @@ public sealed partial class InMemoryJobSchedulerStore
     private static DefinitionKey DefinitionKeyOf(JobExecutionTemplate template)
     {
         return new DefinitionKey(template.SchedulerScopeKey, template.OwnerKey, template.JobKey);
-    }
-
-    private static void MergeCleanupCandidatesUnsafe(
-        Dictionary<string, StoredExecution> selected,
-        IEnumerable<StoredExecution> additions,
-        int maxDeletions)
-    {
-        foreach (var addition in additions)
-        {
-            selected[addition.InstanceId] = addition;
-        }
-        if (selected.Count <= maxDeletions)
-        {
-            return;
-        }
-
-        var retained = selected.Values
-            .OrderBy(execution => execution.CompletedAtUtc ?? execution.CreatedAtUtc)
-            .ThenBy(execution => execution.InstanceId, StringComparer.Ordinal)
-            .Take(maxDeletions)
-            .ToArray();
-        selected.Clear();
-        foreach (var execution in retained)
-        {
-            selected.Add(execution.InstanceId, execution);
-        }
     }
 
     private readonly record struct ExecutionKey(string SchedulerScopeKey, string InstanceId);

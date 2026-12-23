@@ -308,7 +308,7 @@ public sealed class EventBusMonitorService(
             };
 
             stats.UnhealthyTopics = _topicStatusStore.GetAll()
-                .Count(t => t.State is TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed);
+                .Count(SubscriptionViewModel.HasDeliveryProblem);
 
             logger.LogDebug("Generated statistics: Total={Total}, Active={Active}, Unhealthy={Unhealthy}",
                 stats.TotalSubscriptions, stats.ActiveSubscriptions, stats.UnhealthySubscriptions);

@@ -6,10 +6,10 @@
 
 @{
     var run = Graph.Run;
-    var required = run.Seeders.Count(seeder => seeder.ParticipatesInReadiness && seeder.Criticality == SeederCriticality.Required);
+    var required = run.Seeders.Count(SeederGraphView.IsRequiredForReadiness);
     var ready = required - run.RequiredUnsuccessfulCount;
     var population = required != 0 ? required : Graph.Lanes.Count;
-    var numerator = required != 0 ? ready : Graph.Lanes.Count(seeder => seeder.Status == SeederStatus.Succeeded);
+    var numerator = required != 0 ? ready : Graph.Lanes.Count(seeder => seeder.IsInitialized);
     var unit = required != 0 ? L["Overview:OfRequired", required]
         : population != 0 ? L["Overview:OfParticipating", population]
         : L["Overview:OfDiscovered", run.TotalCount];
@@ -119,25 +119,13 @@
     private RenderFragment Finding(int ready, int required)
     {
         var run = Graph.Run;
-        var failure = run.Seeders
-            .Where(seeder => seeder.Status == SeederStatus.Failed &&
-                (seeder.FailureBehavior == SeederFailureBehavior.FailFast ||
-                 seeder.Criticality == SeederCriticality.Required && seeder.ParticipatesInReadiness))
-            .Select(seeder => (Seeder: seeder, Blocked: Graph.GetBlockedDescendants(seeder).ToArray()))
-            .OrderByDescending(item => item.Blocked.Length)
-            .ThenBy(item => item.Seeder.CompletedAtUtc)
-            .FirstOrDefault();
-        var optional = run.Seeders.FirstOrDefault(seeder => seeder != failure.Seeder &&
-            seeder.Criticality == SeederCriticality.Optional &&
-            seeder.Status is SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled);
-        var running = run.Seeders.FirstOrDefault(seeder => seeder.Status == SeederStatus.Running);
 
         if (run.Status == SeederRunStatus.Waiting)
         {
             return FindingText("Finding:Waiting", Mark(required, MoVisualRole.Info));
         }
 
-        if (run.Status is SeederRunStatus.Aborting or SeederRunStatus.Aborted)
+        if (run.RequiredUnsuccessfulCount > 0 && run.Status is SeederRunStatus.Aborting or SeederRunStatus.Aborted)
         {
             return FindingText("Finding:Aborted", Mark(run.RequiredUnsuccessfulCount, MoVisualRole.Error),
                 Mark(run.BlockedCount, MoVisualRole.Warning), Mark(run.CancelledCount, MoVisualRole.Neutral));
@@ -145,6 +133,7 @@
 
         if (run.Status == SeederRunStatus.Running)
         {
+            var running = run.Seeders.FirstOrDefault(seeder => seeder.Status == SeederStatus.Running);
             return running is null
                 ? FindingText("Finding:Scheduling", Mark(ready, MoVisualRole.Success), Mark(required, MoVisualRole.Neutral))
                 : FindingText("Finding:Running", Mark(run.RunningCount, MoVisualRole.Info),
@@ -152,8 +141,30 @@
                     Mark(ready, MoVisualRole.Success), Mark(required, MoVisualRole.Neutral));
         }
 
+        if (run.ReadinessStatus == SeederReadinessStatus.Healthy)
+        {
+            return FindingText("Finding:Ready", Mark(ready, MoVisualRole.Success));
+        }
+
+        var unsuccessful = run.Seeders.Where(seeder =>
+            seeder.Status is SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled);
+        if (run.ReadinessStatus == SeederReadinessStatus.Degraded)
+        {
+            var example = unsuccessful.First();
+            return FindingText("Finding:Degraded", Mark(ready, MoVisualRole.Success),
+                Mark(run.UnsuccessfulCount, MoVisualRole.Warning),
+                Mark(example.SeederName, MoVisualRole.Warning, example.SeederTypeName));
+        }
+
+        var missing = run.Seeders.Where(seeder => SeederGraphView.IsRequiredForReadiness(seeder) && !seeder.IsInitialized);
+        var failure = missing.Where(seeder => seeder.Status == SeederStatus.Failed)
+            .Select(seeder => (Seeder: seeder, Blocked: Graph.GetBlockedDescendants(seeder).ToArray()))
+            .OrderByDescending(item => item.Blocked.Length)
+            .ThenBy(item => item.Seeder.CompletedAtUtc)
+            .FirstOrDefault();
         if (failure.Seeder is { } root)
         {
+            var optional = unsuccessful.FirstOrDefault(seeder => seeder.Criticality == SeederCriticality.Optional);
             var blocked = failure.Blocked;
             var attempts = Graph.GetBatchAttempts(root).Count();
             return @<text>
@@ -174,16 +185,10 @@
             </text>;
         }
 
-        if (run.ReadinessStatus == SeederReadinessStatus.Unhealthy)
-        {
-            return FindingText("Finding:Unready", Mark(run.RequiredUnsuccessfulCount, MoVisualRole.Error));
-        }
-
-        return optional is null
-            ? FindingText("Finding:Ready", Mark(ready, MoVisualRole.Success))
-            : FindingText("Finding:Degraded", Mark(ready, MoVisualRole.Success),
-                Mark(run.OptionalUnsuccessfulCount, MoVisualRole.Warning),
-                Mark(optional.SeederName, MoVisualRole.Warning, optional.SeederTypeName));
+        var waiting = missing.First();
+        return FindingText("Finding:Unready", Mark(run.RequiredUnsuccessfulCount, MoVisualRole.Error),
+            Mark(waiting.SeederName, MoVisualRole.Warning, waiting.SeederTypeName),
+            Mark(L.GetText(waiting.Status), MoVisualRole.Warning));
     }
 
     private RenderFragment FindingText(string key, params RenderFragment[] values) =>

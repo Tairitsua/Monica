@@ -12,6 +12,38 @@ namespace Test.Monica.EventBus.Kafka.Providers.ConfluentKafka;
 
 public class KafkaEventBusSubscriptionHostedServiceTests
 {
+    [Theory]
+    [InlineData(KafkaConsumerState.Starting, false, 0, TopicSubscriptionRuntimeState.Subscribing)]
+    [InlineData(KafkaConsumerState.Polling, false, 0, TopicSubscriptionRuntimeState.Healthy)]
+    [InlineData(KafkaConsumerState.Polling, true, 0, TopicSubscriptionRuntimeState.Subscribing)]
+    [InlineData(KafkaConsumerState.Polling, true, 1, TopicSubscriptionRuntimeState.Healthy)]
+    [InlineData(KafkaConsumerState.Blocked, true, 1, TopicSubscriptionRuntimeState.Blocked)]
+    [InlineData(KafkaConsumerState.Retrying, true, 1, TopicSubscriptionRuntimeState.Recovering)]
+    [InlineData(KafkaConsumerState.Recovering, false, 1, TopicSubscriptionRuntimeState.Recovering)]
+    [InlineData(KafkaConsumerState.Failed, false, 0, TopicSubscriptionRuntimeState.Failed)]
+    public void RuntimeState_RequiresAssignmentAndDistinguishesIntervention(KafkaConsumerState state, bool instance,
+        int assigned, TopicSubscriptionRuntimeState expected)
+    {
+        var snapshot = new KafkaConsumerSnapshot(state, assigned, 0, 0, 0, 0, 0, 0, []);
+        Assert.Equal(expected, KafkaEventBusSubscriptionHostedService.GetRuntimeState(snapshot, instance));
+    }
+
+    [Fact]
+    public void ResolveInstancePositions_MissingOrInvalidOffsetsCannotOpenAdmission()
+    {
+        var client = Substitute.For<IConsumer<byte[], byte[]>>();
+        var partition = new TopicPartition("events", 0);
+        var timeout = TimeSpan.FromSeconds(1);
+        client.Committed(Arg.Any<IEnumerable<TopicPartition>>(), timeout).Returns([]);
+        Assert.Throws<InvalidOperationException>(() =>
+            KafkaEventBusSubscriptionHostedService.ResolveInstancePositions(client, [partition], timeout));
+        client.Committed(Arg.Any<IEnumerable<TopicPartition>>(), timeout).Returns([new(partition, Offset.Unset)]);
+        client.QueryWatermarkOffsets(partition, timeout).Returns(new WatermarkOffsets(Offset.Unset, Offset.Unset));
+        Assert.Throws<InvalidOperationException>(() =>
+            KafkaEventBusSubscriptionHostedService.ResolveInstancePositions(client, [partition], timeout));
+        client.DidNotReceive().Commit(Arg.Any<IEnumerable<TopicPartitionOffset>>());
+    }
+
     [Fact]
     public void ResolveInstancePositions_WhenOnlyOnePartitionIsNew_ShouldPersistOnlyItsInitialTail()
     {

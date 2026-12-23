@@ -2,7 +2,6 @@ using System.Data;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
-using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -83,17 +82,15 @@ public sealed partial class EfCoreJobSchedulerStore(
                 || providerName.Contains("Postgre", StringComparison.OrdinalIgnoreCase)
                 || providerName.Contains("Gauss", StringComparison.OrdinalIgnoreCase)))
         {
-            var databaseTime = await dbContext.Database
-                // CURRENT_TIMESTAMP is fixed at transaction start on PostgreSQL-family providers. Policy schedule
-                // replacement needs wall-clock database time after any lock wait so its prospective cursor cannot
-                // admit an occurrence that became historical while the transaction was waiting.
-                .SqlQuery<DateTime>($"SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS \"Value\"")
-                .SingleAsync(cancellationToken);
-            return new DateTimeOffset(DateTime.SpecifyKind(databaseTime, DateTimeKind.Utc));
+            return FromTicks(await DatabaseClockTicks(dbContext).SingleAsync(cancellationToken));
         }
 
         return UtcNow;
     }
+
+    // A numeric projection avoids a session time zone cast when EF composes the clock with another query.
+    private static IQueryable<long> DatabaseClockTicks(JobSchedulerDbContext context) =>
+        context.Database.SqlQueryRaw<long>($"SELECT {DATABASE_CLOCK_TICKS_SQL} AS \"Value\"");
 
     private Task<TResult> ReadAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
@@ -115,10 +112,11 @@ public sealed partial class EfCoreJobSchedulerStore(
     private Task<TResult> WriteAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
-        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default) =>
+        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default,
+        Func<JobSchedulerDbContext, CancellationToken, Task<TResult>>? nativeStatement = null) =>
         RunStoreOperationAsync(operationName, operationName is nameof(RenewLeaseAsync) or nameof(CompleteAttemptAsync)
             or nameof(ReleaseLeaseAsync), (trace, token) => WriteCoreAsync(operation, token,
-                GetOperationTimeout(operationName), trace), cancellationToken, requestDeadline);
+                GetOperationTimeout(operationName), trace, nativeStatement), cancellationToken, requestDeadline);
 
     private TimeSpan GetOperationTimeout(string operationName) =>
         operationName is nameof(CompleteAttemptAsync) or nameof(ReleaseLeaseAsync)
@@ -186,7 +184,8 @@ public sealed partial class EfCoreJobSchedulerStore(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
         TimeSpan operationTimeout,
-        JobSchedulerStoreOperationTrace trace)
+        JobSchedulerStoreOperationTrace trace,
+        Func<JobSchedulerDbContext, CancellationToken, Task<TResult>>? nativeStatement)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -195,15 +194,19 @@ public sealed partial class EfCoreJobSchedulerStore(
             if (dbContext.Database.IsRelational()) dbContext.Database.SetCommandTimeout(operationTimeout);
             try
             {
+                var native = UsesNativeRowLocks(dbContext);
+                var statement = native ? nativeStatement : null;
                 trace.Enter("open-transaction");
-                await using var transaction = dbContext.Database.IsRelational()
+                await using var transaction = statement is null && dbContext.Database.IsRelational()
                     ? await dbContext.Database.BeginTransactionAsync(
-                        UsesNativeRowLocks(dbContext) ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
+                        native ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
                         cancellationToken)
                     : null;
                 try
                 {
                     trace.Enter("query");
+                    // One atomic SQL statement needs no client transaction or tracked changes.
+                    if (statement is not null) return await statement(dbContext, cancellationToken);
                     var result = await operation(dbContext, cancellationToken);
                     await TrimExecutionHistoryAsync(dbContext, cancellationToken);
                     SetMutationVersions(dbContext);
@@ -374,76 +377,23 @@ public sealed partial class EfCoreJobSchedulerStore(
         }
     }
 
+    private static async Task<QueryResult<T>> ReadPageAsync<T>(IQueryable<T> ordered, int pageNumber, int pageSize,
+        CancellationToken token)
+    {
+        var offset = (pageNumber - 1) * pageSize;
+        // A scalar count shares the page snapshot and is independent of each row. An overshot
+        // page has no row to carry it, so only that case requires a second query.
+        var rows = await ordered.Skip(offset).Take(pageSize)
+            .Select(item => new { Item = item, Total = ordered.Count() })
+            .ToListAsync(token);
+        if (rows.Count == 0)
+        {
+            return new QueryResult<T>([], offset == 0 ? 0 : await ordered.CountAsync(token));
+        }
+
+        return new QueryResult<T>(rows.ConvertAll(row => row.Item), rows[0].Total);
+    }
+
     private static void ValidateIdentity(string value, string parameterName) =>
         JobSchedulerIdentity.ValidateStandard(value, parameterName);
-
-    /// <summary>
-    /// Builds an exact OR predicate over (OwnerKey, JobKey) identity pairs so a page mixing several owners and job
-    /// keys never matches the Cartesian cross product of the two independent key sets. Both persisted entity families
-    /// expose the same identity property names.
-    /// </summary>
-    private static Expression<Func<TEntity, bool>> CreateIdentityPredicate<TEntity>(
-        IReadOnlyCollection<JobId> identities)
-    {
-        var parameter = Expression.Parameter(typeof(TEntity), "item");
-        Expression? body = null;
-        foreach (var identity in identities)
-        {
-            var ownerMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.OwnerKey)),
-                Expression.Constant(identity.OwnerKey));
-            var jobMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.JobKey)),
-                Expression.Constant(identity.JobKey));
-            var identityMatch = Expression.AndAlso(ownerMatch, jobMatch);
-            body = body is null ? identityMatch : Expression.OrElse(body, identityMatch);
-        }
-
-        return Expression.Lambda<Func<TEntity, bool>>(
-            body ?? Expression.Constant(false),
-            parameter);
-    }
-
-    /// <summary>
-    /// Builds an exact OR predicate over (OwnerKey, JobKey, boundary) match rows so the second phase of a
-    /// two-phase latest-per-group lookup fetches only the aggregated winners. Correlated "latest per group"
-    /// subqueries are not translated reliably by every EF provider — GaussDB returned ungrouped rows, crashing
-    /// keyed lookups — so winners are first reduced with plain GROUP BY aggregates and then matched by exact
-    /// equality.
-    /// </summary>
-    private static Expression<Func<JobExecutionEntity, bool>> CreateBoundaryPredicate(
-        IEnumerable<(JobId Identity, long Boundary)> boundaries,
-        Expression<Func<JobExecutionEntity, long>> boundarySelector)
-    {
-        var parameter = Expression.Parameter(typeof(JobExecutionEntity), "item");
-        var boundary = new ParameterRebinder(boundarySelector.Parameters[0], parameter)
-            .Visit(boundarySelector.Body)!;
-        Expression? body = null;
-        foreach (var (identity, value) in boundaries)
-        {
-            var ownerMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.OwnerKey)),
-                Expression.Constant(identity.OwnerKey));
-            var jobMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.JobKey)),
-                Expression.Constant(identity.JobKey));
-            var boundaryMatch = Expression.Equal(boundary, Expression.Constant(value));
-            var match = Expression.AndAlso(Expression.AndAlso(ownerMatch, jobMatch), boundaryMatch);
-            body = body is null ? match : Expression.OrElse(body, match);
-        }
-
-        return Expression.Lambda<Func<JobExecutionEntity, bool>>(
-            body ?? Expression.Constant(false),
-            parameter);
-    }
-
-    /// <summary>
-    /// Rebinds one lambda parameter onto another so a selector body composes into a larger predicate.
-    /// </summary>
-    private sealed class ParameterRebinder(ParameterExpression source, ParameterExpression target)
-        : ExpressionVisitor
-    {
-        protected override Expression VisitParameter(ParameterExpression node) =>
-            node == source ? target : node;
-    }
 }

@@ -255,24 +255,55 @@ public sealed class JobSchedulingHostedServiceTests
     [Fact]
     public void CreateRecurringInstanceId_ShouldPreserveFieldBoundaries()
     {
-        var first = JobSchedulingHostedService.CreateRecurringInstanceId(
+        var first = RecurringOccurrenceMaterialization.Create(
             new RecurringScheduleCursorKey
             {
                 SchedulerScopeKey = "scope|owner",
                 OwnerKey = "job",
                 JobKey = "key"
             },
-            NOW);
-        var second = JobSchedulingHostedService.CreateRecurringInstanceId(
+            1, NOW).InstanceId;
+        var second = RecurringOccurrenceMaterialization.Create(
             new RecurringScheduleCursorKey
             {
                 SchedulerScopeKey = "scope",
                 OwnerKey = "owner|job",
                 JobKey = "key"
             },
-            NOW);
+            1, NOW).InstanceId;
 
         first.Should().NotBe(second);
+    }
+
+    [Theory]
+    [InlineData(600)]
+    [InlineData(1600)]
+    public async Task ScheduleAsync_WhenProcessingTakesTime_ShouldOnlyWaitForTheRemainingStoreDelay(int elapsedMs)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new ControllableTimeProvider(NOW.AddHours(8));
+        var store = Substitute.For<IJobSchedulerStore>();
+        store.CoordinatorLeases.Returns(new InMemoryJobSchedulerStore(time).CoordinatorLeases);
+        var key = new RecurringScheduleCursorKey { SchedulerScopeKey = StoreFixture.SCOPE, OwnerKey = StoreFixture.OWNER_A, JobKey = "tick" };
+        var due = RecurringOccurrenceMaterialization.Create(key, 1, NOW);
+        store.SyncOwnerSnapshotAsync(Arg.Any<JobOwnerSnapshot>(), token).Returns(new JobDefinitionSyncResult());
+        store.GetScheduleWindowAsync(StoreFixture.SCOPE, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), token)
+            .Returns(new JobScheduleWindow([due], NOW, NOW.AddSeconds(1)));
+        store.TryMaterializeRecurringOccurrenceAsync(due, token).Returns(_ =>
+        {
+            time.Advance(TimeSpan.FromMilliseconds(elapsedMs));
+            return new RecurringMaterializationResult { Status = RecurringMaterializationStatus.CursorNotFound };
+        });
+        var job = new LocalJobDefinition
+        {
+            OwnerKey = StoreFixture.OWNER_A, Declaration = StoreFixture.RecurringDeclaration("tick"), JobClrType = typeof(object)
+        };
+        using var service = CreateService(store, [job], time);
+
+        var delay = await service.ScheduleAsync(token);
+
+        var remaining = Math.Max(0, 1000 - elapsedMs);
+        Assert.InRange(delay.TotalMilliseconds, remaining + 10, remaining + 100);
     }
 
     [Fact]

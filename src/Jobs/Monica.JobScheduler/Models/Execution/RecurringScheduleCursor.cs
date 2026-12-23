@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Utils;
 
@@ -252,6 +255,22 @@ public sealed record RecurringOccurrenceMaterialization
     /// Gets the deterministic execution identifier assigned to this occurrence.
     /// </summary>
     public required string InstanceId { get; init; }
+
+    /// <summary>
+    /// Builds the same occurrence identity on every replica. The cursor version fences stale writes, but
+    /// republishing a declaration does not change the identity of an occurrence at the same instant.
+    /// </summary>
+    public static RecurringOccurrenceMaterialization Create(
+        RecurringScheduleCursorKey key, long version, DateTimeOffset occurrence)
+    {
+        var payload = string.Create(CultureInfo.InvariantCulture,
+            $"{key.SchedulerScopeKey.Length}:{key.SchedulerScopeKey}{key.OwnerKey.Length}:{key.OwnerKey}{key.JobKey.Length}:{key.JobKey}|{occurrence.UtcTicks}");
+        return new RecurringOccurrenceMaterialization
+        {
+            CursorKey = key, ExpectedVersion = version, ExpectedOccurrenceUtc = occurrence,
+            InstanceId = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload)))
+        };
+    }
 
     internal void Validate()
     {

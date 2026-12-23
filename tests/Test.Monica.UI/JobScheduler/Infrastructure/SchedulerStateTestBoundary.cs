@@ -41,12 +41,6 @@ internal sealed class SchedulerStateTestBoundary
 
     internal SchedulerStateTestBoundary()
     {
-        Boundary.QueryDefinitionsAsync(Arg.Any<string>(), Arg.Any<JobDefinitionQuery>(), Arg.Any<CancellationToken>())
-            .Returns(call => FacetFailure is { } failure
-                ? Task.FromException<QueryResult<JobDefinition>>(failure)
-                : Store.QueryDefinitionsAsync(call.ArgAt<string>(0), call.ArgAt<JobDefinitionQuery>(1), call.ArgAt<CancellationToken>(2)));
-        Boundary.GetExecutionStateStatisticsAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset?>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
-            .Returns(call => Store.GetExecutionStateStatisticsAsync(call.ArgAt<string>(0), call.ArgAt<DateTimeOffset?>(1), call.ArgAt<DateTimeOffset?>(2), call.ArgAt<CancellationToken>(3)));
         Boundary.QueryExecutionsAsync(Arg.Any<JobExecutionQuery>(), Arg.Any<CancellationToken>())
             .Returns(call => Store.QueryExecutionsAsync(call.ArgAt<JobExecutionQuery>(0), call.ArgAt<CancellationToken>(1)));
         Boundary.QueryOperationalSummariesAsync(Arg.Any<string>(), Arg.Any<JobDefinitionQuery>(), Arg.Any<CancellationToken>())
@@ -55,6 +49,7 @@ internal sealed class SchedulerStateTestBoundary
                 var query = call.ArgAt<JobDefinitionQuery>(1);
                 var token = call.ArgAt<CancellationToken>(2);
                 CatalogQueries.Add(query);
+                if (FacetFailure is { } failure) return Task.FromException<QueryResult<JobOperationalSummary>>(failure);
                 return LoadCatalog?.Invoke(query, token) ?? Store.QueryOperationalSummariesAsync(call.ArgAt<string>(0), query, token);
             });
         Boundary.GetOperationalSummaryAsync(Arg.Any<string>(), Arg.Any<JobId>(), Arg.Any<CancellationToken>())
@@ -75,7 +70,7 @@ internal sealed class SchedulerStateTestBoundary
             new JobSchedulerRuntimeState(), NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
     }
 
-    internal JobCatalogPageState CreateCatalog() => new(_facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync).View, _localizer,
+    internal JobCatalogPageState CreateCatalog() => new(_facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync).View, TimeProvider.System, _localizer,
         new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), 20);
     internal JobDefinitionDetailPageState CreateDetail(JobId? id = null) => new(_facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync).View, TimeProvider.System,
         new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), _localizer, id ?? new JobId(Owner, Job));

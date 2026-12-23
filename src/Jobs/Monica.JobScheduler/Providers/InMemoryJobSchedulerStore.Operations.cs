@@ -17,13 +17,7 @@ public sealed partial class InMemoryJobSchedulerStore
         jobId.Validate();
         var page = await QueryOperationalSummariesAsync(
             schedulerScopeKey,
-            new JobDefinitionQuery
-            {
-                OwnerKey = jobId.OwnerKey,
-                JobKey = jobId.JobKey,
-                PageNumber = 1,
-                PageSize = 1
-            },
+            new JobDefinitionQuery { OwnerKey = jobId.OwnerKey, JobKey = jobId.JobKey },
             cancellationToken);
         return page.Items.SingleOrDefault();
     }
@@ -65,10 +59,10 @@ public sealed partial class InMemoryJobSchedulerStore
                 .GroupBy(static execution => new JobId(execution.Template.OwnerKey, execution.Template.JobKey))
                 .ToDictionary(
                     static group => group.Key,
-                    static group => JobExecutionSummary.From(ToSummary(group
+                    static group => ToSummary(group
                         .OrderByDescending(static execution => execution.CreatedAtUtc)
                         .ThenByDescending(static execution => execution.InstanceId, StringComparer.Ordinal)
-                        .First())));
+                        .First()));
             var activeCounts = executions
                 .Where(static execution => execution.State is JobExecutionState.Queued or JobExecutionState.Running)
                 .GroupBy(static execution => (execution.Template.OwnerKey, execution.Template.JobKey, execution.State))
@@ -78,63 +72,14 @@ public sealed partial class InMemoryJobSchedulerStore
             {
                 var jobId = definition.Id;
                 _recurringCursors.TryGetValue(DefinitionKeyOf(definition), out var cursor);
-                var suspensionReasons = GetRecurringSuspensionReasons(definition, cursor);
-                var recurringStatus = GetRecurringStatus(definition, cursor, suspensionReasons);
-                return new JobOperationalSummary
-                {
-                    Definition = definition,
-                    RecurringScheduleStatus = recurringStatus,
-                    SuspensionReasons = suspensionReasons,
-                    NextOccurrenceUtc = recurringStatus == JobRecurringScheduleStatus.Scheduled
-                        ? cursor!.NextOccurrenceUtc
-                        : null,
-                    LatestExecution = latestExecutions.GetValueOrDefault(jobId),
-                    QueuedExecutionCount = activeCounts.GetValueOrDefault(
-                        (jobId.OwnerKey, jobId.JobKey, JobExecutionState.Queued)),
-                    RunningExecutionCount = activeCounts.GetValueOrDefault(
-                        (jobId.OwnerKey, jobId.JobKey, JobExecutionState.Running))
-                };
+                return JobOperationalSummary.Create(definition, cursor is not null,
+                    cursor?.SuspensionReasons ?? JobRecurringScheduleSuspensionReason.None, cursor?.NextOccurrenceUtc,
+                    latestExecutions.GetValueOrDefault(jobId),
+                    activeCounts.GetValueOrDefault((jobId.OwnerKey, jobId.JobKey, JobExecutionState.Queued)),
+                    activeCounts.GetValueOrDefault((jobId.OwnerKey, jobId.JobKey, JobExecutionState.Running)));
             }).ToList();
 
             return Task.FromResult(new QueryResult<JobOperationalSummary>(summaries, ordered.Length));
         }
-    }
-
-    private static JobRecurringScheduleStatus GetRecurringStatus(
-        JobDefinition definition,
-        RecurringScheduleCursor? cursor,
-        JobRecurringScheduleSuspensionReason suspensionReasons)
-    {
-        if (definition.Declaration.JobType != JobType.Recurring)
-        {
-            return JobRecurringScheduleStatus.NotRecurring;
-        }
-        if (suspensionReasons != JobRecurringScheduleSuspensionReason.None)
-        {
-            return JobRecurringScheduleStatus.Suspended;
-        }
-        if (cursor is null)
-        {
-            return JobRecurringScheduleStatus.AwaitingSynchronization;
-        }
-
-        return cursor.NextOccurrenceUtc is null
-            ? JobRecurringScheduleStatus.Exhausted
-            : JobRecurringScheduleStatus.Scheduled;
-    }
-
-    private static JobRecurringScheduleSuspensionReason GetRecurringSuspensionReasons(
-        JobDefinition definition,
-        RecurringScheduleCursor? cursor)
-    {
-        if (definition.Declaration.JobType != JobType.Recurring)
-        {
-            return JobRecurringScheduleSuspensionReason.None;
-        }
-
-        var reasons = cursor?.SuspensionReasons ?? JobRecurringScheduleSuspensionReason.None;
-        return definition.IsDisabled
-            ? reasons | JobRecurringScheduleSuspensionReason.OperatorPolicy
-            : reasons;
     }
 }

@@ -34,7 +34,7 @@ internal sealed class ExecutionStateTestBoundary
     internal List<JobExecutionQuery> Queries { get; } = [];
     internal List<string> DetailIds { get; } = [];
     internal List<string> CancellationIds { get; } = [];
-    internal Func<JobExecutionQuery, CancellationToken, Task<QueryResult<JobExecutionInstance>>>? LoadExecutions { get; set; }
+    internal Func<JobExecutionQuery, CancellationToken, Task<QueryResult<JobExecutionSummary>>>? LoadExecutions { get; set; }
     internal Func<string, CancellationToken, Task<JobExecutionInstance?>>? LoadDetail { get; set; }
     internal Func<string, CancellationToken, Task<JobCancellationResult>>? CancelExecution { get; set; }
 

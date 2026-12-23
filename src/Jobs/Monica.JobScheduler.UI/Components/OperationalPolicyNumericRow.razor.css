@@ -1,9 +1,0 @@
-.numeric-policy-row { --numeric-muted: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 14px; min-width: 0; padding: 14px 0; border-top: 1px solid var(--mo-color-border); color: var(--mo-color-text); }
-.numeric-policy-row > div { min-width: 0; }
-.numeric-policy-row__label { font-size: .85rem; font-weight: 500; }
-.numeric-policy-row__override { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; padding: 12px; border-radius: 6px; background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)); }
-.numeric-policy-row__override > .mo-icon-button { color: color-mix(in srgb, var(--mo-color-accent) 25%, var(--mo-color-text)); padding: 6px; }
-.numeric-policy-row__override small { color: var(--numeric-muted); }
-.numeric-policy-row code { font-family: var(--mo-font-family-mono); font-size: .85rem; overflow-wrap: anywhere; }
-@container policy-section (max-width: 760px) { .numeric-policy-row { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; } .numeric-policy-row > div:not(.numeric-policy-row__label)::before { display: block; margin-bottom: 5px; color: var(--numeric-muted); content: attr(data-label); font-size: .77rem; } }
-@container policy-section (max-width: 760px) { .numeric-policy-row__override::before { grid-column: 1 / -1; } }

@@ -153,10 +153,11 @@ internal abstract class TransientComponentProxyBase(
 internal class TransientPipeEndpointProxy(IServiceScopeFactory serviceScopeFactory, Type componentType, ChannelSide entranceType, object? metadata)
     : TransientComponentProxyBase(serviceScopeFactory, componentType, metadata), ICommunicationEndpoint
 {
-    private readonly SemaphoreSlim _initLock = new(1, 1);
-    private readonly SemaphoreSlim _disposeLock = new(1, 1);
-    private bool _isInit;
-    private bool _isDisposed;
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private AsyncServiceScope? _lifecycleScope;
+    private ICommunicationEndpoint? _owner;
+    private Exception? _scopeFailure;
+    private volatile bool _initialized;
 
     public ChannelPipeline Pipe { get; set; } = null!;
     public void CollectException(Exception exception, object? source = null, string? description = null, ILogger? logger = null)
@@ -172,7 +173,7 @@ internal class TransientPipeEndpointProxy(IServiceScopeFactory serviceScopeFacto
 
     public async Task ReceiveDataAsync(ChannelDataContext data)
     {
-        using var scope = ServiceScopeFactory.CreateScope();
+        await using var scope = ServiceScopeFactory.CreateAsyncScope();
         var instance = CreateInstance<IPipelineEndpoint>(scope.ServiceProvider);
         instance.Pipe = Pipe;
         instance.EntranceType = EntranceType;
@@ -190,55 +191,50 @@ internal class TransientPipeEndpointProxy(IServiceScopeFactory serviceScopeFacto
 
     public async Task InitAsync(CancellationToken cancellationToken = default)
     {
-        if (_isInit)
-            return;
-
-        await _initLock.WaitAsync(cancellationToken);
+        await _lifecycle.WaitAsync(cancellationToken);
         try
         {
-            if (_isInit)
-                return;
-
-            using var scope = ServiceScopeFactory.CreateScope();
-            var instance = CreateInstance<IPipelineEndpoint>(scope.ServiceProvider);
-            instance.Pipe = Pipe;
-            instance.EntranceType = EntranceType;
-
-            if (instance is ICommunicationEndpoint communicationCore)
+            if (_initialized) return;
+            await ReleaseAsync();
+            if (typeof(ICommunicationEndpoint).IsAssignableFrom(ComponentType))
             {
-                await communicationCore.InitAsync(cancellationToken);
+                _lifecycleScope = ServiceScopeFactory.CreateAsyncScope();
+                _owner = CreateInstance<ICommunicationEndpoint>(_lifecycleScope.Value.ServiceProvider);
+                _owner.Pipe = Pipe;
+                _owner.EntranceType = EntranceType;
+                await _owner.InitAsync(cancellationToken);
             }
-            _isInit = true;
-            _isDisposed = false;
+            _initialized = true;
         }
-        finally
-        {
-            _initLock.Release();
-        }
+        finally { _lifecycle.Release(); }
     }
 
     public async Task DisposeAsync(CancellationToken cancellationToken = default)
     {
-        if (_isDisposed)
-            return;
+        await _lifecycle.WaitAsync(cancellationToken);
+        try { await ReleaseAsync(); }
+        finally { _lifecycle.Release(); }
+    }
 
-        await _disposeLock.WaitAsync(cancellationToken);
-        try
+    private async Task ReleaseAsync()
+    {
+        _initialized = false;
+        if (_scopeFailure is not null) throw _scopeFailure;
+        if (_owner is not null)
         {
-            if (_isDisposed)
-                return;
-
-            _isDisposed = true;
-            _isInit = false;
-
-            using var scope = ServiceScopeFactory.CreateScope();
-            var instance = CreateInstance<ICommunicationEndpoint>(scope.ServiceProvider);
-            await instance.DisposeAsync(cancellationToken);
+            await _owner.DisposeAsync();
+            _owner = null;
         }
-        finally
+        if (_lifecycleScope is not { } scope) return;
+        try { await scope.DisposeAsync(); }
+        catch (Exception failure)
         {
-            _disposeLock.Release();
+            // DI scopes can report success on a second disposal without retrying the failed service.
+            _scopeFailure = new InvalidOperationException(
+                $"Failed to release the scope for '{ComponentType.Name}'. Restart the host before reopening the channel.", failure);
+            throw _scopeFailure;
         }
+        _lifecycleScope = null;
     }
 
     /// <summary>
@@ -259,12 +255,8 @@ internal class TransientPipeEndpointProxy(IServiceScopeFactory serviceScopeFacto
     /// <returns>A task that represents the asynchronous send operation.</returns>
     public async Task SendDataAsync(ChannelDataContext data)
     {
-        if (!_isInit)
-        {
-            await InitAsync();
-        }
-
-        using var scope = ServiceScopeFactory.CreateScope();
+        if (!_initialized) throw new InvalidOperationException($"Endpoint '{ComponentType.Name}' is not initialized.");
+        await using var scope = ServiceScopeFactory.CreateAsyncScope();
         var instance = CreateInstance<ICommunicationEndpoint>(scope.ServiceProvider);
         instance.Pipe = Pipe;
         instance.EntranceType = EntranceType;

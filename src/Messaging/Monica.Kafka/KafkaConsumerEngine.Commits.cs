@@ -55,13 +55,21 @@ public sealed partial class KafkaConsumerEngine
 
     private void Revoke(IConsumer<byte[], byte[]>? consumer, IReadOnlyList<TopicPartition> partitions)
     {
+        // Close admission before a final commit or the next assignment's position lookup can block.
+        _state = KafkaConsumerState.Starting;
+        _checkCoordinatorAt = null;
+        PublishSnapshot();
         try
         {
             if (consumer is null) return;
             CompleteWorkers();
             FlushOffsets(consumer, force: true, finalAttempt: true, partitions: partitions);
         }
-        finally { Retire(partitions); }
+        finally
+        {
+            Retire(partitions);
+            _state = KafkaConsumerState.Starting;
+        }
     }
 
     private void FlushOffsets(IConsumer<byte[], byte[]> consumer, bool force, bool finalAttempt = false,
@@ -104,7 +112,7 @@ public sealed partial class KafkaConsumerEngine
 
     private void Confirm(OffsetCheckpoint checkpoint)
     {
-        _state = "Polling";
+        MarkPolling();
         _uncommitted -= checkpoint.Count;
         _committed += checkpoint.Count;
         var processed = checkpoint.Count - checkpoint.Skipped - checkpoint.DeadLettered - checkpoint.Filtered;

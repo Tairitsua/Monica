@@ -22,7 +22,7 @@ Resolve `ISignalRHubOperator<IUpdatesClient, ICurrentUser>` through DI. Use `Gro
 
 For a known audience, let one replica handle the event. Target `hub.Clients.User(userId)`, `Users(ids)`, `Group(name)` or `All` directly. User IDs must match the configured SignalR user identifier. Configure a shared SignalR backplane for cross-instance delivery. Checking local presence first drops recipients connected elsewhere.
 
-When permissions, filters or reply versions depend on the connection, use [per-instance delivery](event-bus.md) on the distributed handler. Keep shared business effects in a separate competing handler. Wait for the instance subscriptions to report `IsTransportReady` before accepting clients.
+When permissions, filters or reply versions depend on the connection, use [per-instance delivery](event-bus.md) on the distributed handler. Keep shared business effects in a separate competing handler. Before accepting clients, wait for `IsTransportReady` on the instance subscriptions required from the moment of connection. Decide which other streams can tolerate a missed update.
 
 ```csharp
 [ReceiveOnEachInstance]

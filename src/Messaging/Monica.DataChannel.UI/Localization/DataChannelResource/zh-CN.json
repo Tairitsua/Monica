@@ -33,9 +33,11 @@
       "Stopped": "已停止",
       "Starting": "正在启动",
       "Running": "已初始化",
+      "PartiallyRunning": "部分运行",
       "Stopping": "正在停止",
       "Failed": "失败"
     },
+    "PartialHelp": "部分通道已运行。修复错误后，在宿主中调用 StartSetupAsync，仅重试尚未启动的通道。",
     "Modes": {
       "Automatic": "自动运行",
       "Manual": "手动运行",
@@ -514,7 +516,7 @@
     "Retained": "{0} 条异常",
     "Inspect": "检查",
     "Guide": "按方向独立编号。点击节点或组件名查看阶段详情。",
-    "Setups": "运行组合 {0} / {1} · 挂起 {2}",
+    "Setups": "全部运行的组合 {0} / {1} · 部分运行 {2} · 挂起 {3}",
     "LocalReady": "本地已初始化",
     "MissingStep": "当前快照中找不到这个组件，请从列表中重新选择。"
   },

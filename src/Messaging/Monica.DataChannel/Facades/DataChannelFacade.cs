@@ -32,7 +32,7 @@ public sealed class DataChannelFacade(
     /// <summary>Explicitly starts one eligible setup; unrelated autonomous resources remain held.</summary>
     /// <param name="id">Exact identity from <see cref="GetSetupsAsync"/>.</param>
     /// <param name="cancellationToken">Cancels admission and initialization; rollback always drains.</param>
-    /// <returns>Success after initialization, or the lifecycle failure.</returns>
+    /// <returns>Success when all channels initialized, or a failure identifying partial startup. Successful peers stay live.</returns>
     public Task<Result> StartSetupAsync(string id, CancellationToken cancellationToken = default) =>
         ExecuteSetupAsync(id, () => lifecycle.StartSetupAsync(id, cancellationToken), cancellationToken);
 
@@ -62,7 +62,8 @@ public sealed class DataChannelFacade(
         catch (Exception exception)
         {
             logger.LogError(exception, "DataChannel setup operation failed for {SetupId}.", id);
-            return Result.Failure("The channel setup operation failed.");
+            return Result.Failure(exception is ChannelStartupException startup
+                ? startup.Summary : "The channel setup operation failed.");
         }
     }
 

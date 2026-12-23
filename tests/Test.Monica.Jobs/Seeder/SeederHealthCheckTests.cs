@@ -53,7 +53,7 @@ public sealed class SeederHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckHealthAsync_WhenOptionalFailFastSeederIsAborting_ShouldBeUnhealthyWithTriggerData()
+    public async Task CheckHealthAsync_WhenOptionalFailFastSeederIsAborting_ShouldBeDegradedWithTriggerData()
     {
         var state = CreateOptionalFailFastState(aborted: false);
         var check = new SeederHealthCheck(state);
@@ -62,7 +62,7 @@ public sealed class SeederHealthCheckTests
             new HealthCheckContext(),
             TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Status.Should().Be(HealthStatus.Degraded);
         result.Data["requiredUnsuccessful"].Should().Be(0);
         result.Data["optionalUnsuccessful"].Should().Be(1);
         result.Data["runStatus"].Should().Be(nameof(SeederRunStatus.Aborting));
@@ -70,7 +70,7 @@ public sealed class SeederHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckHealthAsync_WhenOptionalFailFastSeederIsAborted_ShouldBeUnhealthyWithTriggerData()
+    public async Task CheckHealthAsync_WhenOptionalFailFastSeederIsAborted_ShouldBeDegradedWithTriggerData()
     {
         var state = CreateOptionalFailFastState(aborted: true);
         var check = new SeederHealthCheck(state);
@@ -79,7 +79,7 @@ public sealed class SeederHealthCheckTests
             new HealthCheckContext(),
             TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Status.Should().Be(HealthStatus.Degraded);
         result.Data["requiredUnsuccessful"].Should().Be(0);
         result.Data["optionalUnsuccessful"].Should().Be(1);
         result.Data["runStatus"].Should().Be(nameof(SeederRunStatus.Aborted));

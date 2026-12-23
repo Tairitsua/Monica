@@ -8,9 +8,9 @@ public enum SeederReadinessStatus
     /// <summary>No Seeder state currently prevents readiness or reports degradation.</summary>
     Healthy,
 
-    /// <summary>Only unsuccessful optional Seeders contribute operational degradation.</summary>
+    /// <summary>Startup requirements are satisfied, but a latest execution failed, was blocked or was cancelled.</summary>
     Degraded,
 
-    /// <summary>A required Seeder is incomplete or unsuccessful, or FailFast aborted the run.</summary>
+    /// <summary>An automatic required seeder has yet to initialize.</summary>
     Unhealthy
 }

@@ -76,9 +76,9 @@ internal abstract class StoreFixture : IAsyncDisposable
         MaxExecutionTimeout = TimeSpan.FromMinutes(5)
     };
 
-    internal async Task<RecurringScheduleCursor> GetDueCursorAsync(string ownerKey, string jobKey) =>
-        (await Store.GetDueRecurringSchedulesAsync(SCOPE, ownerKey, 10, TestContext.Current.CancellationToken))
-            .Single(cursor => cursor.Key.JobKey == jobKey);
+    internal async Task<RecurringOccurrenceMaterialization> GetDueOccurrenceAsync(string ownerKey, string jobKey) =>
+        (await Store.GetScheduleWindowAsync(SCOPE, [ownerKey], 10, TestContext.Current.CancellationToken))
+            .Due.Single(occurrence => occurrence.CursorKey.JobKey == jobKey);
 
     internal Task<JobExecutionInstance> EnqueueTriggeredAsync(
         string ownerKey,

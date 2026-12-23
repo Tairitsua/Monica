@@ -55,41 +55,19 @@ internal sealed class SeederBackgroundService(
         }
 
         RecordState("Scheduling the seeder dependency graph.", HostedServiceState.Executing);
-        await scheduler.RunAsync(stoppingToken).ConfigureAwait(false);
+        await scheduler.RunAsync(stoppingToken, ReportBatch).ConfigureAwait(false);
+    }
 
-        if (stoppingToken.IsCancellationRequested)
+    private void ReportBatch(SeederStateSnapshot snapshot)
+    {
+        var state = snapshot.ReadinessStatus switch
         {
-            return;
-        }
-
-        var snapshot = seederState.GetSnapshot();
-        if (snapshot.Status == SeederRunStatus.Aborted)
-        {
-            RecordState(
-                $"Seeder run was aborted by fail-fast seeder '{snapshot.FailFastTriggerSeederTypeName}'.",
-                HostedServiceState.Faulted);
-            return;
-        }
-
-        if (snapshot.RequiredUnsuccessfulCount > 0)
-        {
-            RecordState(
-                $"Seeder run completed with {snapshot.RequiredUnsuccessfulCount} unsuccessful required seeders.",
-                HostedServiceState.Faulted);
-        }
-        else if (snapshot.OptionalUnsuccessfulCount > 0)
-        {
-            RecordState(
-                $"Seeder run completed with {snapshot.OptionalUnsuccessfulCount} unsuccessful optional seeders.",
-                HostedServiceState.Degraded);
-        }
-        else
-        {
-            RecordState(
-                $"Seeder startup batch completed: {snapshot.SucceededCount} succeeded, " +
-                $"{snapshot.HeldCount} held for explicit execution, {snapshot.DisabledCount} disabled by placement.",
-                HostedServiceState.Running);
-        }
+            SeederReadinessStatus.Unhealthy => HostedServiceState.Faulted,
+            SeederReadinessStatus.Degraded => HostedServiceState.Degraded,
+            _ => HostedServiceState.Running
+        };
+        RecordState($"Seeder batch {snapshot.Status}. {snapshot.RequiredUnsuccessfulCount} required initializations outstanding, " +
+            $"{snapshot.UnsuccessfulCount} unsuccessful latest executions, {snapshot.HeldCount} held, {snapshot.DisabledCount} disabled.", state);
     }
 
     private static async Task WaitForApplicationStartedAsync(
