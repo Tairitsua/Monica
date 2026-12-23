@@ -4,7 +4,7 @@
 
 `layout/mo-reset.css` scopes its baseline to `<html data-mo-surface="console">`. Use `:where()` to keep headings, native controls, focus, disabled and hidden states easy to override. Native fields inherit typography. Product supplies its own baseline.
 
-The Console document imports `_content/Monica.UI.Console/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
+Render `<ThemeStartup />` in the static Console head before the first stylesheet. Load `themes/mo-palette.css` before `mo-theme-main.css` through separate `@Assets` links under `_content/Monica.UI.Console/css/` so each gets its own fingerprint. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
 
 Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
 

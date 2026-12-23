@@ -11,8 +11,8 @@
     overflow-wrap: anywhere;
 }
 
-.shell-page-state[data-tone="warning"] { --status-color: var(--mo-color-warning-solid, light-dark(#8b510b, #ffbf68)); }
-.shell-page-state[data-tone="error"] { --status-color: var(--mo-color-error-solid, light-dark(#b32540, #ff899a)); }
+.shell-page-state[data-tone="warning"] { --status-color: var(--mo-color-warning-solid, var(--mo-host-warning)); }
+.shell-page-state[data-tone="error"] { --status-color: var(--mo-color-error-solid, var(--mo-host-error)); }
 .shell-page-state__surface { display: grid; justify-items: center; gap: 1.125rem; text-align: center; }
 .shell-page-state svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .shell-page-state__mark {

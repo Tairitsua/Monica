@@ -1,5 +1,18 @@
 .mo-host-document { margin: 0; }
 
+/* Product pages and startup failures can render without a Console palette. */
+:root {
+    --mo-host-error: color-mix(in srgb, crimson 60%, CanvasText);
+    --mo-host-warning: color-mix(in srgb, darkorange 55%, CanvasText);
+}
+
+@supports (color: light-dark(red, blue)) {
+    :root {
+        --mo-host-error: light-dark(#b32540, #ff899a);
+        --mo-host-warning: light-dark(#8b510b, #ffbf68);
+    }
+}
+
 .mo-host-status {
     position: absolute;
     width: 1px;
@@ -21,12 +34,11 @@
     overflow-wrap: anywhere;
 }
 
-/* The static document also serves Product and startup failures before the Console is available. */
 .mo-host-recovery {
     --ink: var(--mo-color-text, CanvasText);
     --paper: var(--mo-color-surface, Canvas);
     --line: var(--mo-color-input-border, color-mix(in srgb, CanvasText 20%, Canvas));
-    --role: var(--mo-color-error-solid, light-dark(#b32540, #ff899a));
+    --role: var(--mo-color-error-solid, var(--mo-host-error));
     display: none;
     position: fixed;
     z-index: 10000;
@@ -112,7 +124,7 @@
 .mo-host-recovery .dismiss svg { width: 1.125rem; height: 1.125rem; }
 .mo-host-recovery .dismiss:enabled:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 
-#components-reconnect-modal { --role: var(--mo-color-warning-solid, light-dark(#8b510b, #ffbf68)); }
+#components-reconnect-modal { --role: var(--mo-color-warning-solid, var(--mo-host-warning)); }
 #components-reconnect-modal[data-connection]:not([data-connection="hide"]) { display: block; }
 #components-reconnect-modal :is([data-state], [data-retry], [data-reload]) { display: none; }
 #components-reconnect-modal:is([data-connection="show"], [data-connection="retrying"]) {

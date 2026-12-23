@@ -1,9 +1,5 @@
-/* Monica Theme Main Entry Point */
-/* This is the main CSS file that pulls in all theme-related CSS */
-
-/* Offline typography defaults are available to every theme. */
+/* ConsoleDocument loads the palette separately so it has its own asset fingerprint. */
 @import url('./mo-fonts.css');
-@import url('./themes/mo-palette.css');
 
 /* Shared shell layout primitives */
 @import url('./layout/mo-navbar.css');
