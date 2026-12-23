@@ -1,32 +1,176 @@
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
-<section class="rt-owners" aria-labelledby="rt-owners-heading">
-    <header class="rt-heading"><span class="tile" data-role="primary"><MoIcon Icon="@MoIcons.Package" Size="18px"/></span><div><h2 id="rt-owners-heading">@L["Runtime:Owners:Title"]</h2><p>@L[Overview.Configuration.AutonomousWork ? "Workspace:PublicationsDescription" : "Runtime:Coordination:ManualOwners"]</p></div><b>@Overview.Owners.Count</b></header>
-    <p>@L["Runtime:Owners:Description"]</p>
-    <div class="rt-toolbar">
-        <MoQuerySearch Label="@L["Workspace:SearchOwners"]" Query="@Search" />
-    </div>
-    <table class="rt-owner-table"><thead><tr><th>@L["Runtime:Owners:Owner"]</th><th>@L["Runtime:Owners:Liveness"]</th><th>@L["Workspace:PresentAbsent"]</th><th>@L["Workspace:RunningQueued"]</th></tr></thead><tbody>@foreach(var owner in Visible)
-    {
-        <tr><td data-label="@L["Runtime:Owners:Owner"]"><a class="rt-owner-name" href="@CatalogUrl(owner.OwnerKey)">@owner.OwnerKey <MoIcon Icon="@MoIcons.ArrowRight" Size="13px"/></a><details class="rt-manifest"><summary><MoIcon Icon="@MoIcons.ChevronRight" Size="12px" />@L["Runtime:Coordination:Publication"]</summary><dl>
-            <dt>@L["Runtime:Coordination:PublishedAt"]</dt><dd>@(owner.ManifestPublishedAtUtc is null ? L["Runtime:Coordination:Unavailable"] : TimePresentation.FormatTimestamp(owner.ManifestPublishedAtUtc))</dd>
-            <dt>@L["Runtime:Coordination:AcceptedRevision"]</dt><dd>@(owner.PublicationRevision?.ToString() ?? L["Runtime:Coordination:Unversioned"].Value)</dd>
-            <dt>@L["Runtime:Coordination:ManifestHash"]</dt><dd>@(owner.ManifestHash ?? L["Runtime:Coordination:Unavailable"])</dd>
-        </dl><p>@L["Runtime:Coordination:PublicationNote"]</p></details></td><td data-label="@L["Runtime:Owners:Liveness"]"><time datetime="@owner.LastObservedAtUtc.ToString("O")">@TimePresentation.FormatTimestamp(owner.LastObservedAtUtc)</time></td><td data-label="@L["Workspace:PresentAbsent"]"><span class="rt-count-pair"><a href="@CatalogUrl(owner.OwnerKey)">@owner.PresentCount</a><span>/</span><a href="@(CatalogUrl(owner.OwnerKey)+"&present=false")">@owner.AbsentCount</a></span></td><td data-label="@L["Workspace:RunningQueued"]"><span class="rt-count-pair"><a class="@(owner.RunningCount > 0 ? "rt-count-active" : null)" href="@ExecutionUrl(owner.OwnerKey,JobExecutionState.Running)">@owner.RunningCount</a><span>/</span><a href="@ExecutionUrl(owner.OwnerKey,JobExecutionState.Queued)">@owner.QueuedCount</a></span></td></tr>
-    }</tbody></table>
-    @if(!Visible.Any()) { <p class="rt-empty">@L["Runtime:Owners:Empty"]</p> }
-    <footer class="rt-table-foot"><span>@L["Workspace:PublicationCount",Visible.Count(),Overview.Owners.Count]</span></footer>
-</section>
-@code {
-    /// <summary>Gets the exact durable definition-publication snapshot.</summary>
-    [Parameter,EditorRequired] public JobSchedulerRuntimeOverview Overview { get; set; } = null!;
-    /// <summary>The current owner key filter from the runtime route.</summary>
-    [Parameter] public string? Search { get; set; }
-    private IEnumerable<JobOwnerSummary> Visible => Overview.Owners
-        .Where(owner => owner.OwnerKey.Contains(Search ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-        .OrderByDescending(owner => owner.RunningCount)
-        .ThenBy(owner => owner.OwnerKey, StringComparer.Ordinal);
 
-    private static string CatalogUrl(string owner) => $"job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}";
-    private static string ExecutionUrl(string owner,JobExecutionState state) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty,OwnerKey=owner,States=[state] });
+<section class="runtime-panel publications" aria-label="@L["Runtime:Owners:Title"]">
+    <div class="runtime-toolbar">
+        <div class="mo-vl-segment" role="group" aria-label="@L["Runtime:Owners:Filter"]">
+            @Choice("all", L["Runtime:Owners:All"], _scope.Length)
+            @Choice("local", L["Runtime:Owners:Local"], _scope.Count(IsLocal))
+            @Choice("absent", L["Runtime:Owners:WithAbsent"], _scope.Count(HasAbsent))
+            @Choice("active", L["Runtime:Owners:WithWork"], _scope.Count(HasWork))
+        </div>
+        @if (!string.IsNullOrEmpty(Publication))
+        {
+            <button type="button" class="mo-button mo-vl-button publication-filter" data-variant="outlined" data-size="small"
+                    data-mo-reset-keys="publication q show" data-mo-replace aria-label="@L["Runtime:Owners:ClearOwner", Publication]">
+                @Publication <MoIcon Icon="@MoIcons.Close" Size="14px" />
+            </button>
+        }
+        else
+        {
+            <div class="runtime-search"><MoQuerySearch Label="@L["Runtime:Owners:Search"]" Query="@Search" /></div>
+        }
+    </div>
+    @if (_visible.Length > 0)
+    {
+        <div class="publication-row publication-head" aria-hidden="true">
+            <span>@L["Runtime:Owners:Owner"]</span>
+            <span>@L["Runtime:Owners:Definitions"]</span>
+            <span>@L["Runtime:Owners:Running"]</span>
+            <span>@L["Runtime:Owners:Queued"]</span>
+            <span>@L["Runtime:Coordination:AcceptedRevision"]</span>
+            <span>@L["Runtime:Coordination:PublishedAt"]</span>
+        </div>
+        @foreach (var owner in _visible)
+        {
+            var key = owner.OwnerKey;
+            var local = IsLocal(owner);
+            var behind = SchedulerRuntimePresentation.IsBehind(Overview, owner);
+            <article class="publication-row" @key="key" aria-label="@key">
+                <div>
+                    <a class="publication-owner" aria-label="@L["Runtime:Owners:Catalog", key]" href="@($"job-scheduler/catalog?owner={Uri.EscapeDataString(key)}")">@MoIdentifier.Wrap(key)<MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
+                    @if (local) { <small class="publication-local">@L["Runtime:Owners:Local"]</small> }
+                </div>
+                <div data-label="@L["Runtime:Owners:Definitions"]">
+                    <span class="mo-visually-hidden">@L["Runtime:Owners:Definitions"]</span>
+                    <b>@owner.PresentCount</b> /
+                    @if (owner.AbsentCount > 0)
+                    {
+                        <a class="publication-absent" aria-label="@L["Runtime:Owners:Cleanup", key, owner.AbsentCount]"
+                           href="@($"job-scheduler/cleanup?owner={Uri.EscapeDataString(key)}")">@owner.AbsentCount</a>
+                    }
+                    else { <text>0</text> }
+                </div>
+                @ExecutionCount(key, JobExecutionState.Running, owner.RunningCount, L["Runtime:Owners:Running"], L["Runtime:Owners:OpenRunning", key, owner.RunningCount])
+                @ExecutionCount(key, JobExecutionState.Queued, owner.QueuedCount, L["Runtime:Owners:Queued"], L["Runtime:Owners:OpenQueued", key, owner.QueuedCount])
+                <div data-label="@L["Runtime:Coordination:AcceptedRevision"]">
+                    <span class="mo-visually-hidden">@L["Runtime:Coordination:AcceptedRevision"]</span>
+                    @Revision(owner.PublicationRevision)
+                    @if (local && Overview.Configuration.AutonomousWork)
+                    {
+                        <small class="@(behind ? "publication-behind" : "publication-revision")">
+                            @L["Runtime:Owners:LocalValue", Revision(Overview.Configuration.PublicationRevision)]
+                        </small>
+                    }
+                </div>
+                <div data-label="@L["Runtime:Coordination:PublishedAt"]">
+                    <span class="mo-visually-hidden">@L["Runtime:Coordination:PublishedAt"]</span>
+                    @if (owner.ManifestPublishedAtUtc is { } published)
+                    {
+                        <time datetime="@published.ToString("O")">@TimePresentation.FormatTimestamp(published)</time>
+                    }
+                    else { <text>—</text> }
+                </div>
+                @if (behind)
+                {
+                    <p class="publication-comparison"><MoIcon Icon="@MoIcons.Warning" Size="15px" />
+                        @if (Overview.Configuration.PublicationRevision is { } revision)
+                        {
+                            @L["Runtime:Owners:Behind", revision, Revision(owner.PublicationRevision)]
+                        }
+                        else { @L["Runtime:Owners:MissingRevision", Revision(owner.PublicationRevision)] }
+                    </p>
+                }
+                @if (owner.ManifestHash is { Length: > 0 } hash)
+                {
+                    <details class="publication-manifest">
+                        <summary>@L["Runtime:Coordination:ManifestHash"] <code>@(hash[..Math.Min(8, hash.Length)])</code></summary>
+                        <div><code>@hash</code><MoCopyButton Value="@hash" Label="@L["Runtime:Owners:CopyHash"]" /></div>
+                    </details>
+                }
+            </article>
+        }
+    }
+    else if (Overview.Owners.Count > 0)
+    {
+        <div class="runtime-empty" role="status">
+            <h3>@L["Runtime:Owners:NoMatch"]</h3>
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-mo-reset-keys="q publication show" data-mo-replace>
+                @L["Runtime:Reset"]
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="runtime-empty" role="status">
+            <h3>@L["Runtime:Owners:Empty"]</h3>
+            <p>@L["Runtime:Owners:EmptyDescription"]</p>
+        </div>
+    }
+    <p class="publication-source"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Runtime:Coordination:PublicationNote"]</p>
+</section>
+
+@code {
+    /// <summary>Gets the accepted durable publications and the serving host's local configuration.</summary>
+    [Parameter, EditorRequired] public JobSchedulerRuntimeOverview Overview { get; set; } = null!;
+
+    /// <summary>Gets the case-insensitive partial owner key from the runtime route.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>Gets an exact, case-sensitive owner key from a publication link.</summary>
+    [Parameter] public string? Publication { get; set; }
+
+    /// <summary>Gets the optional inventory filter applied after the owner key search.</summary>
+    [Parameter] public string? Show { get; set; }
+
+    private JobOwnerSummary[] _scope = [];
+    private JobOwnerSummary[] _visible = [];
+    private string Filter => Show is "local" or "absent" or "active" ? Show : "all";
+
+    protected override void OnParametersSet()
+    {
+        var query = Search?.Trim() ?? string.Empty;
+        _scope = Overview.Owners
+            .Where(owner => (string.IsNullOrEmpty(Publication) || owner.OwnerKey == Publication) &&
+                            owner.OwnerKey.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(IsLocal)
+            .ThenByDescending(owner => owner.RunningCount)
+            .ThenByDescending(owner => owner.QueuedCount)
+            .ThenBy(owner => owner.OwnerKey, StringComparer.Ordinal)
+            .ToArray();
+        _visible = Filter switch
+        {
+            "local" => _scope.Where(IsLocal).ToArray(),
+            "absent" => _scope.Where(HasAbsent).ToArray(),
+            "active" => _scope.Where(HasWork).ToArray(),
+            _ => _scope
+        };
+    }
+
+    private bool IsLocal(JobOwnerSummary owner) => SchedulerRuntimePresentation.IsLocal(Overview, owner);
+    private static bool HasAbsent(JobOwnerSummary owner) => owner.AbsentCount > 0;
+    private static bool HasWork(JobOwnerSummary owner) => owner.RunningCount > 0 || owner.QueuedCount > 0;
+    private string Revision(long? value) => value?.ToString() ?? L["Runtime:Coordination:Unversioned"].Value;
+
+    private RenderFragment Choice(string key, string label, int count) =>
+        @<button type="button" data-mo-query-key="show" value="@(key == "all" ? "" : key)" data-mo-replace
+                 aria-pressed="@(Filter == key ? "true" : "false")">
+            @label <span>@count</span>
+        </button>;
+
+    private RenderFragment ExecutionCount(string owner, JobExecutionState state, int count, string label, string description) =>
+        @<div data-label="@label">
+            @if (count > 0)
+            {
+                <a class="publication-work" data-state="@state" aria-label="@description" href="@ExecutionUrl(owner, state)">@count</a>
+            }
+            else
+            {
+                <span class="mo-visually-hidden">@label</span><span class="publication-zero">0</span>
+            }
+        </div>;
+
+    private static string ExecutionUrl(string owner, JobExecutionState state) =>
+        SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey = string.Empty, OwnerKey = owner, States = [state] }) + "&range=all";
 }

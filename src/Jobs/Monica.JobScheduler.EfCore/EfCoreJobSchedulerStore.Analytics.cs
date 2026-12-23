@@ -87,7 +87,7 @@ public sealed partial class EfCoreJobSchedulerStore
             : await GetDurationStatisticsAsync(dbContext, schedulerScopeKey, query, startTicks, endTicks, cancellationToken);
         var rankings = completedTerminalCount == 0
             ? new AnalyticsRankings([], [], [])
-            : await GetJobRankingsAsync(completions, query, cancellationToken);
+            : await GetJobRankingsAsync(completions, query, range, cancellationToken);
 
         return new JobExecutionAnalyticsSnapshot
         {
@@ -192,8 +192,13 @@ public sealed partial class EfCoreJobSchedulerStore
                 group.LongCount(item => item.WasExecuted),
                 group.LongCount(item => item.WasExecuted && item.Origin == JobExecutionOrigin.RecurringSchedule)))
             .ToArrayAsync(cancellationToken);
+        return (FillTrend(range, rows), rows.Sum(row => row.ScheduledCount));
+    }
+
+    private static JobExecutionAnalyticsBucket[] FillTrend(JobExecutionAnalyticsRange range, IEnumerable<AnalyticsTrendRow> rows)
+    {
         var byBucket = rows.ToDictionary(static item => item.BucketIndex);
-        var buckets = Enumerable.Range(0, range.BucketCount).Select(index =>
+        return Enumerable.Range(0, range.BucketCount).Select(index =>
         {
             byBucket.TryGetValue(index, out var row);
             var start = range.StartTimeUtc.AddTicks(range.BucketDuration.Ticks * index);
@@ -208,11 +213,11 @@ public sealed partial class EfCoreJobSchedulerStore
                 ExecutedTerminalCount = row?.ExecutedTerminalCount ?? 0
             };
         }).ToArray();
-        return (buckets, rows.Sum(row => row.ScheduledCount));
     }
 
     private static async Task<AnalyticsRankings> GetJobRankingsAsync(
-        IQueryable<JobExecutionEntity> completions, JobExecutionAnalyticsQuery query, CancellationToken cancellationToken)
+        IQueryable<JobExecutionEntity> completions, JobExecutionAnalyticsQuery query,
+        JobExecutionAnalyticsRange range, CancellationToken cancellationToken)
     {
         var grouped = await completions
             .GroupBy(item => new { item.OwnerKey, item.JobKey })
@@ -264,6 +269,31 @@ public sealed partial class EfCoreJobSchedulerStore
         var winners = await completions.Where(row => ids.Contains(row.InstanceId)).Select(ExecutionSummary)
             .ToDictionaryAsync(row => row.InstanceId, cancellationToken);
 
+        if (query.IncludeJobTrends)
+        {
+            // Restrict the second aggregate to the exact winning pairs, even when owners share a job key.
+            var keys = volume.Concat(failures).Select(job => new JobId(job.OwnerKey, job.JobKey)).Distinct().ToArray();
+            var start = ToTicks(range.StartTimeUtc);
+            var width = range.BucketDuration.Ticks;
+            var rows = await WhereJobIds(completions, keys)
+                .Select(row => new { row.OwnerKey, row.JobKey, Offset = row.CompletedAtUtcTicks!.Value - start,
+                    row.State, WasExecuted = row.StartedAtUtcTicks != null })
+                .GroupBy(row => new { row.OwnerKey, row.JobKey, Index = (long)((decimal)(row.Offset - row.Offset % width) / width) })
+                .Select(group => new
+                {
+                    group.Key.OwnerKey, group.Key.JobKey, group.Key.Index,
+                    Succeeded = group.LongCount(row => row.State == JobExecutionState.Succeeded),
+                    Failed = group.LongCount(row => row.State == JobExecutionState.Failed),
+                    Skipped = group.LongCount(row => row.State == JobExecutionState.Skipped),
+                    Cancelled = group.LongCount(row => row.State == JobExecutionState.Cancelled),
+                    Executed = group.LongCount(row => row.WasExecuted)
+                }).ToListAsync(cancellationToken);
+            var byJob = rows.ToLookup(row => new JobId(row.OwnerKey, row.JobKey),
+                row => new AnalyticsTrendRow(row.Index, row.Succeeded, row.Failed, row.Skipped, row.Cancelled, row.Executed, 0));
+            foreach (var key in keys)
+                selected[key].Trend = FillTrend(range, byJob[key]);
+        }
+
         JobExecutionAnalyticsJobRank Rank(AnalyticsJobRankRow job) => new()
         {
             JobName = winners[job.LatestId!].Template.JobName,
@@ -272,7 +302,8 @@ public sealed partial class EfCoreJobSchedulerStore
             SucceededCount = job.SucceededCount,
             FailedCount = job.FailedCount,
             SkippedCount = job.SkippedCount,
-            CancelledCount = job.CancelledCount
+            CancelledCount = job.CancelledCount,
+            Trend = job.Trend
         };
 
         return new AnalyticsRankings(volume.Select(Rank).ToArray(), failures.Select(Rank).ToArray(),
@@ -307,6 +338,7 @@ public sealed partial class EfCoreJobSchedulerStore
 
     private sealed class AnalyticsJobRankRow
     {
+        public JobExecutionAnalyticsBucket[] Trend { get; set; } = [];
         public required string OwnerKey { get; init; }
         public required string JobKey { get; init; }
         public long SucceededCount { get; init; }

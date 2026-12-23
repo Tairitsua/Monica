@@ -1,9 +1,11 @@
+@inject NavigationManager Navigation
+@inject SchedulerTimePresentation TimePresentation
 @inject IStringLocalizer<JobSchedulerResource> L
 <section class="catalog-filter" aria-label="@L["Catalog:Filters:AriaLabel"]">
     <div class="catalog-filter__states" role="group" aria-label="@L["Workspace:Standing"]">
         @foreach (var standing in new[] { "all", "attention", "unknown", "healthy", "ondemand", "paused", "absent" })
         {
-            <button type="button" class="catalog-filter__state" data-tone="@Tone(standing)" data-standing="@standing" data-zero="@((StandingCounts.GetValueOrDefault(standing) == 0).ToString().ToLowerInvariant())" aria-pressed="@(((Standing ?? "all") == standing).ToString().ToLowerInvariant())" @onclick="@(() => StandingSelected.InvokeAsync(standing == "all" ? null : standing))">
+            <button type="button" class="catalog-filter__state" data-tone="@Tone(standing)" data-standing="@standing" data-zero="@((StandingCounts.GetValueOrDefault(standing) == 0).ToString().ToLowerInvariant())" aria-pressed="@(((Standing ?? "all") == standing).ToString().ToLowerInvariant())" @onclick="@(() => StandingSelected.InvokeAsync(standing == "all" || standing == Standing ? null : standing))">
                 @if (standing != "all") { <i aria-hidden="true"></i> }<span>@L[$"Workspace:Standings:{standing}"]</span><small>@StandingCounts.GetValueOrDefault(standing)</small>
             </button>
         }
@@ -33,19 +35,31 @@
         <label class="catalog-filter__sort">
             <span>@L["Workspace:SortLabel"]</span>
             <select class="mo-input" @bind:get="Sort" @bind:set="SortSelected.InvokeAsync">
-                @foreach (var sort in new[] { "attention", "name", "owner", "next" })
+                @foreach (var sort in new[] { "attention", "capacity", "name", "owner", "next" })
                 {
                     <option value="@sort">@L[$"Workspace:Sorts:{sort}"]</option>
                 }
             </select>
         </label>
     </div>
-    @if (OwnerId is not null || Cadence is not null || Standing is not null || SelectedDisabledState is not null || !string.IsNullOrEmpty(SearchText) || SelectedJobType is not null)
+    @if (Slot is not null || Present is not null || OwnerId is not null || Cadence is not null || Standing is not null || SelectedDisabledState is not null || !string.IsNullOrEmpty(SearchText) || SelectedJobType is not null)
     {
-        <div class="catalog-filter__active">@if (Cadence is not null) { <span>@L[$"Workspace:Cadences:{Cadence}"]</span> }<button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ResetRequested"><MoIcon Icon="@MoIcons.Close" />@L["Catalog:Actions:Reset"]</button></div>
+        <div class="catalog-filter__active">
+            @if (Slot is not null) { @Chip("slot", JobCatalogCursor.Label(Slot, TimePresentation, L)) }
+            @if (SelectedDisabledState is { } disabled) { @Chip("paused", L[disabled ? "Catalog:Disabled" : "Catalog:Enabled"]) }
+            @if (Present is { } present) { @Chip("present", L[present ? "JobDetail:Contract:Present" : "Workspace:Standings:absent"]) }
+            @if (OwnerId is not null) { @Chip("owner", OwnerId) }
+            @if (Cadence is not null) { @Chip("cadence", SchedulerCadence.Buckets.Contains(Cadence) ? L[$"Workspace:Cadences:{Cadence}"].Value : Cadence) }
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ResetRequested">@L["Catalog:Actions:Reset"]</button>
+        </div>
     }
 </section>
 @code {
+    private RenderFragment Chip(string key, string value) => @<a href="@JobCatalogCursor.FilterUrl(Navigation, key, null)" aria-label="@L["Catalog:RemoveFilter", value]">@value <MoIcon Icon="@MoIcons.Close" Size="12px" /></a>;
+    /// <summary>Gets the current exact cursor filter, including a pinned time no longer in the snapshot.</summary>
+    [Parameter] public string? Slot { get; set; }
+    /// <summary>Gets the optional publication scope.</summary>
+    [Parameter] public bool? Present { get; set; }
     [Parameter] public string? SearchText { get; set; }
     [Parameter] public EventCallback<string?> SearchTextChanged { get; set; }
     [Parameter] public string? OwnerId { get; set; }

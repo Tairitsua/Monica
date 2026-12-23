@@ -1,4 +1,3 @@
-using Monica.JobScheduler.UI.Components;
 using Microsoft.AspNetCore.Components;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
@@ -30,6 +29,9 @@ public partial class JobDefinitionCleanupContent
     private JobId? _inspectedId;
     private const int PAGE_SIZE = 20;
     private bool _disposed;
+    private bool _includeQueued;
+    private bool HasQueue => _state?.Snapshot?.Counts.GetValueOrDefault(JobDefinitionCleanupState.Queued) > 0;
+
     private Task? _retirement;
     private SchedulerDialogSession<JobId[]>? _cleanupDialog;
     private SchedulerDialogSession<string>? _ownerDialog;
@@ -92,6 +94,7 @@ public partial class JobDefinitionCleanupContent
         if (_disposed || _loadedQuery != query) return false;
         if (_state is { IsStale: false, Snapshot: { } snapshot })
         {
+            if (!HasQueue) _includeQueued = false;
             var last = 1 + Math.Max(0, snapshot.TotalCount - 1) / PAGE_SIZE;
             if (query.PageNumber > last)
             {
@@ -119,7 +122,7 @@ public partial class JobDefinitionCleanupContent
     private void Navigate(Dictionary<string, object?> values) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(values));
     private void SelectReady(JobDefinitionCleanupSnapshot snapshot)
     {
-        if (_state?.Shows(snapshot) == true) _state.SelectReadyPage();
+        if (_state?.Shows(snapshot) == true) _state.SelectReadyPage(_includeQueued);
     }
     private void ClearSelection(JobDefinitionCleanupPageState.CleanupSelection selection)
     {
@@ -141,8 +144,30 @@ public partial class JobDefinitionCleanupContent
     private string RowClass(JobDefinitionCleanupItem item) => _state?.Selected.Contains(item.Id) == true ? "cleanup-row is-selected" : "cleanup-row";
     private string Label(JobDefinitionCleanupState state) => DefinitionCleanupPresentation.Label(L, state);
     private string Reason(JobDefinitionCleanupState state) => DefinitionCleanupPresentation.Reason(L, state);
-    private static string Ledger(JobId id) => SchedulerRouteBuilder.Ledger(new()
-        { SchedulerScopeKey = string.Empty, OwnerKey = id.OwnerKey, JobKey = id.JobKey });
+    private static string Name(JobDefinitionCleanupItem item) => item.Definition?.EffectiveConfiguration.JobName ?? item.Id.JobKey;
+    private int Added(JobDefinitionCleanupItem item) => item.CanRemove(_includeQueued) ? item.QueuedCount : 0;
+
+    private string Finding(IReadOnlyList<JobDefinitionCleanupItem> shown)
+    {
+        if (shown.Count == 0) return L["Cleanup:NoneShown"];
+        var history = shown.Sum(item => item.HistoryCount);
+        var cancellations = shown.Sum(item => (long)item.QueuedCount);
+        return cancellations > 0 ? L["Cleanup:Projection", history, cancellations]
+            : history > 0 ? L["Cleanup:Baseline", history] : L["Cleanup:NoHistory"];
+    }
+
+    private string ShortReason(JobDefinitionCleanupItem item) => item.State switch
+    {
+        JobDefinitionCleanupState.Queued => L[_includeQueued ? "Cleanup:CancelShort" : "Cleanup:QueuedCount", item.QueuedCount],
+        JobDefinitionCleanupState.Running when item.RunningCount > 0 => L["Cleanup:RunningCount", item.RunningCount],
+        JobDefinitionCleanupState.Running => L["Cleanup:LeaseCount", item.ActiveLeaseCount],
+        _ => Label(item.State)
+    };
+
+    private string ColumnLabel(JobDefinitionCleanupItem item, bool selected) =>
+        L[selected ? "Cleanup:SelectedColumn" : "Cleanup:Column", Name(item), item.Id.OwnerKey, Label(item.State),
+            ShortReason(item), L[item.CanRemove(_includeQueued) ? "Cleanup:RemoveLegend" : "Cleanup:KeepLegend"], item.HistoryCount + Added(item)];
+
     private string Timestamp(JobDefinitionCleanupItem item) =>
         (item.Definition?.IsPresent == true ? item.Definition.LastObservedAtUtc : item.Definition?.AbsentSinceUtc) is { } instant
             ? Clock.FormatTimestamp(instant) : L["Cleanup:Unknown"];
@@ -160,6 +185,7 @@ public partial class JobDefinitionCleanupContent
     private MoDialogSession OpenCleanupDialog(JobId[] ids) => Dialogs.Open<DefinitionCleanupDialog>(L["Cleanup:Preview"],
         new Dictionary<string, object?> {
             [nameof(DefinitionCleanupDialog.Ids)] = ids,
+            [nameof(DefinitionCleanupDialog.Outside)] = ids.Except(_state!.Snapshot!.Items.Select(item => item.Id)).ToHashSet(),
             [nameof(DefinitionCleanupDialog.OperationError)] = (Func<string?>)(() => _state?.OperationError),
             [nameof(DefinitionCleanupDialog.Preview)] = (Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>>)_state!.PreviewAsync,
             [nameof(DefinitionCleanupDialog.Apply)] = (Func<JobDefinitionCleanupPlan, Task<JobDefinitionMaintenanceResult?>>)_state.RemoveAsync

@@ -64,10 +64,10 @@ internal sealed class JobDefinitionCleanupPageState(JobSchedulerFacade facade, P
         else if (CanRemove(id) && _selected.Count < JobDefinitionCleanupRequest.MAX_DEFINITIONS) _selected.Add(id);
     });
 
-    internal void SelectReadyPage() => _lifetime.TryApply(() =>
+    internal void SelectReadyPage(bool includeQueued = false) => _lifetime.TryApply(() =>
     {
         foreach (var item in Snapshot?.Items ?? [])
-            if (CanRemove(item.Id) && item.State == JobDefinitionCleanupState.Ready && _selected.Count < JobDefinitionCleanupRequest.MAX_DEFINITIONS)
+            if (CanRemove(item.Id) && item.CanRemove(includeQueued) && _selected.Count < JobDefinitionCleanupRequest.MAX_DEFINITIONS)
                 _selected.Add(item.Id);
     });
 

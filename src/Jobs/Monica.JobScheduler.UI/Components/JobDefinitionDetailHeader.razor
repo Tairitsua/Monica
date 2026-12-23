@@ -5,6 +5,7 @@
 @using Monica.JobScheduler.UI.Localization
 
 @inject IStringLocalizer<JobSchedulerResource> L
+@inject SchedulerTimePresentation TimePresentation
 
 <header class="job-detail-header">
     <div class="job-detail-header__main">
@@ -50,7 +51,7 @@
                     @if (Definition.Declaration.JobType == JobType.Recurring)
                     {
                         <span title="@ToggleDisabledTooltip" class="job-detail-header__semantic-action" data-tone="@(IsOperatorPaused ? "success" : "warning")">
-                                <button type="button" class="mo-button" data-variant="outlined" disabled="@IsMutating" @onclick="OnToggleDisabled" aria-description="@ToggleDisabledTooltip"><MoIcon Icon="@(IsOperatorPaused ? MoIcons.PlayCircle : MoIcons.PauseCircle)" />
+                                <button type="button" class="mo-button" data-variant="outlined" disabled="@(IsMutating || !Definition.IsPresent || JobSchedulerUiPresentation.IsManualOnlySuppressed(Summary))" @onclick="OnToggleDisabled" aria-description="@ToggleDisabledTooltip"><MoIcon Icon="@(IsOperatorPaused ? MoIcons.PlayCircle : MoIcons.PauseCircle)" />
                                     @(IsOperatorPaused ? L["Workspace:ResumeSchedule"] : L["Workspace:PauseSchedule"])
                                 </button>
                             </span>
@@ -62,7 +63,28 @@
             </div>
         </div>
     </div>
-
+    <div class="job-detail-header__capacity">
+        <span><MoIcon Icon="@MoIcons.Layers" Size="15px" />@L["Policy:Fields:MaxConcurrency"] <b>@Definition.EffectiveConfiguration.MaxConcurrency</b></span>
+        <span>@L["ExecutionStates:Running"] <b>@Summary.RunningExecutionCount</b></span>
+        <span>@L["ExecutionStates:Queued"] <b>@Summary.QueuedExecutionCount</b></span>
+        @if (Definition.Declaration.JobType == JobType.Recurring)
+        {
+            <span><MoIcon Icon="@MoIcons.SkipNext" Size="15px" />@L["Architecture:CapacitySkips"] <b>@Definition.SkippedCount.ToString("N0")</b></span>
+            @if (Definition.LastSkippedAtUtc is { } last)
+            {
+                <span>@L["Architecture:LastCapacitySkip"] <time datetime="@last.ToString("O")">@TimePresentation.FormatTimestamp(last)</time></span>
+            }
+            <small>@L["JobDetail:Header:SkipNote"]</small>
+        }
+    </div>
+    @if (!Definition.IsPresent || IsManualSuppressed || IsPolicyDisabled)
+    {
+        <p class="job-detail-header__admission">
+            <MoIcon Icon="@MoIcons.Info" Size="14px" />
+            @L[!Definition.IsPresent ? "Architecture:ScheduleHelp:Unpublished" : IsManualSuppressed ? "Catalog:Lifecycle:ManualSuppressedDescription"
+                : Definition.Declaration.JobType == JobType.Recurring ? "Architecture:ScheduleHelp:Suspended" : "Catalog:Lifecycle:TriggeredDisabledDescription"]
+        </p>
+    }
 </header>
 
 @code {
@@ -70,11 +92,13 @@
     [Parameter] public JobExecutionActivitySlice RecentActivity { get; set; } = JobExecutionActivitySlice.Empty;
     /// <summary>Gets the accepted observation instant used to assess running durations.</summary>
     [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
-    private SchedulerJobEvidence Evidence => SchedulerJobEvidence.Create(Definition, RecentActivity.Items, ObservedAtUtc,
+    private SchedulerJobEvidence Evidence { get; set; } = null!;
+    protected override void OnParametersSet() => Evidence = SchedulerJobEvidence.Create(Definition, RecentActivity.Items, ObservedAtUtc,
         RecentActivity.Error is null && RecentActivity.Items.Count >= RecentActivity.TotalCount);
-    private string Standing => !Definition.IsPresent ? "absent" : IsPolicyDisabled ? "paused" : Evidence.NeedsAttention ? "attention"
+    private string Standing => !Definition.IsPresent ? "absent" : IsPolicyDisabled || IsManualSuppressed ? "paused" : Evidence.NeedsAttention || Summary.LatestExecution?.State == JobExecutionState.Failed ? "attention"
         : !Evidence.IsAssessed ? "unknown" : Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy";
-    private string StandingTone => Evidence.Tone;
+    private string StandingTone => Standing == "paused" ? "paused"
+        : Standing == "attention" && Summary.LatestExecution?.State == JobExecutionState.Failed ? "error" : Evidence.Tone;
 
     /// <summary>
     /// Gets the operational snapshot rendered by this header.

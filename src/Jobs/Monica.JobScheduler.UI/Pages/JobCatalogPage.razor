@@ -6,7 +6,7 @@
 <SchedulerWorkspace Title="@L["Workspace:Pages:Catalog:Title"]"
                     Description="@L["Workspace:Pages:Catalog:Description"]"
                     ActivePanelIndex="1">
-    <JobCatalogContent Present="@Present" Owner="@Owner" InitialType="@Type" InitialDisabled="@Disabled" InitialSearch="@Search" InitialStanding="@Standing" InitialCadence="@Cadence" InitialSort="@Sort" InitialInstanceId="@InstanceId" />
+    <JobCatalogContent Present="@Present" Owner="@Owner" InitialType="@Type" InitialDisabled="@Disabled" InitialSearch="@Search" InitialStanding="@Standing" InitialCadence="@Cadence" InitialSort="@Sort" Map="@Map" InitialSlot="@Slot" InitialInstanceId="@InstanceId" />
 </SchedulerWorkspace>
 
 @code {
@@ -14,14 +14,18 @@
     [SupplyParameterFromQuery(Name = "standing")] public string? Standing { get; set; }
     /// <summary>Gets the schedule cadence filter selected in the composition map.</summary>
     [SupplyParameterFromQuery(Name = "cadence")] public string? Cadence { get; set; }
-    /// <summary>Gets attention, name, owner or next-occurrence ordering.</summary>
+    /// <summary>Gets the catalog composition view. Omission shows the next-occurrence clock.</summary>
+    [SupplyParameterFromQuery(Name = "map")] public string? Map { get; set; }
+    /// <summary>Gets a next-occurrence Unix millisecond timestamp or an unscheduled cursor status.</summary>
+    [SupplyParameterFromQuery(Name = "slot")] public string? Slot { get; set; }
+    /// <summary>Gets attention, latest capacity skip, name, owner or next-occurrence ordering.</summary>
     [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
     public const string PAGE_URL = "/job-scheduler/catalog";
 
     /// <summary>
-    /// Gets or sets the presence deep-link filter. Present definitions are the default;
+    /// Gets or sets the presence deep-link filter. The default includes every retained definition and
     /// false initially selects absent definitions of every job type.
-    /// Changing either query identity retires the previous catalog and its native dialogs.
+    /// Changing the query clears the page selection.
     /// </summary>
     [SupplyParameterFromQuery(Name = "present")]
     public bool? Present { get; set; }

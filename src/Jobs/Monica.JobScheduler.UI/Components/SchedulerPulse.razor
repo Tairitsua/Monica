@@ -15,235 +15,240 @@
 @inject TimeProvider TimeProvider
 @implements IAsyncDisposable
 
-<section class="scheduler-pulse" aria-labelledby="scheduler-pulse-title" style="@($"--pl-now:{Position(_acceptedAt)}%")">
-    <div class="scheduler-pulse__decision">
-        <div>
-            <p>
-                @L["Workspace:AttentionJobs"]
-                @if (DefinitionsTruncated)
-                {
-                    <span> · @L["Workspace:DefinitionSample", _jobs.Count, _acceptedDefinitionTotal]</span>
-                }
-            </p>
-            <div class="scheduler-pulse__value">
-                @(AttentionCount?.ToString("N0") ?? "—")
-                @if (_sample is not null)
-                {
-                    <small>/ @_jobs.Count(job => job.Definition.IsPresent) @L["Workspace:PresentUnit"]</small>
-                }
-            </div>
-            <div class="scheduler-pulse__reasons">
-                @foreach (var signal in Signals)
-                {
-                    <span data-tone="@signal.Tone" class="@(signal.Count == 0 ? "is-zero" : null)"><i></i>@L[$"Workspace:{signal.Key}"] <b>@signal.Count</b></span>
-                }
-            </div>
-        </div>
-        <p class="scheduler-pulse__finding">
-            @if (_sample is null) { @L["Common:Loading"] }
-            else if (_jobs.FirstOrDefault(job => job.NeedsAttention) is {} worst)
+<div class="pulse-review">
+    @if (_error is not null) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@_error</div> }
+    @if (_review is { } captured)
+    {
+        <SchedulerExecutionReview @ref="_reviewPanel" Capture="captured" Minutes="_minutes" Busy="_loading"
+                                  Inspect="InspectAsync" Track="Track" Live="ShowLive" />
+    }
+    else if (_loading)
+    {
+        <div role="status"><span class="mo-spinner" aria-hidden="true"></span> @L["Common:Loading"]</div>
+    }
+</div>
+@if (_review is not null)
+{
+    <div class="review-switch">
+        <div class="pulse-seg" role="group" aria-label="@L["Review:Explore"]">
+            @foreach (var pane in Panes)
             {
-                @AttentionFinding(worst)@(" ")
-                @foreach (var job in _jobs.Where(job => job.NeedsAttention && job != worst).Take(2))
-                {
-                    @AttentionFinding(job)@(" ")
-                }
+                <button type="button" aria-pressed="@(ActivePane == pane ? "true" : "false")" @onclick="() => ChangePane(pane)">@L[$"Review:Panes:{pane}"]</button>
             }
-            else if (_jobs.Any(job => !job.IsAssessed)) { @L["Architecture:UnknownNote"] }
-            else { @L["Workspace:CalmFinding"] }
-        </p>
+        </div>
+        <button type="button" class="mo-button" data-variant="text" @onclick="BackAsync"><MoIcon Icon="@MoIcons.ArrowUp" Size="15px" />@L["Review:Back"]</button>
     </div>
-    <div class="scheduler-pulse__scope">
-        <span><MoIcon Icon="@MoIcons.Clock" Size="15px" /> @L["Workspace:PulseWindow",L[$"Workspace:Windows:{_minutes}"]]</span>
-        <div class="pulse-seg" role="group" aria-label="@L["Analytics:Range:Title"]">
-            @foreach (var minutes in new[] { 15, 60, 360 })
+    @if (ActivePane == "live")
+    {
+        <div class="pulse-seg" role="group" aria-label="@L["Review:Live"]">
+            @foreach (var state in new JobExecutionState?[] { null, JobExecutionState.Running, JobExecutionState.Queued })
             {
-                <button type="button" aria-pressed="@((_minutes == minutes).ToString().ToLowerInvariant())" data-mo-query-key="window" value="@(minutes switch { 15 => "15m", 360 => "6h", _ => "1h" })">@L[$"Workspace:Windows:{minutes}"]</button>
+                <button type="button" aria-pressed="@(LiveFilter == state ? "true" : "false")" @onclick="() => ChangePane(ActivePane, state)">
+                    @(state is null ? L["Review:All"] : L[$"ExecutionStates:{state}"])
+                </button>
             }
         </div>
-    </div>
-    <dl class="scheduler-pulse__facts">
-        <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:DecidedReliability",Reliability]</dd></div>
-        <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</dd></div>
-        <div data-tone="warning"><dt><i></i>@L["Workspace:CapacitySkipJobs"]</dt><dd>@_jobs.Count(job => job.HadCapacitySkip(Start, _acceptedAt)).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:SkipFact"]</dd></div>
-        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@Queue.Running</dd><dd class="scheduler-pulse__note">@L["Workspace:LiveFact",Queue.Queued,Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</dd></div>
-    </dl>
-    <div class="scheduler-pulse__instrument">
-        <header>
-            <div><h2 id="scheduler-pulse-title">@L["Workspace:PulseTitle"]</h2><p>@L["Workspace:PulseDescription"]</p></div>
-            <div class="pulse-controls">
-                <div class="pulse-seg" role="group" aria-label="@L["Workspace:GroupBy"]">
-                    <button type="button" aria-pressed="@((!_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=false)">@L["Workspace:ByStanding"]</button>
-                    <button type="button" aria-pressed="@((_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=true)">@L["Workspace:ByOwner"]</button>
-                </div>
-                <MoQuerySearch Label="@L["Workspace:PulseSearch"]" Query="@Search" />
-            </div>
-        </header>
-        @if (_error is not null) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@_error</div> }
-        @if (_sample?.IsTruncated == true) { <p class="scheduler-pulse__limit">@L["Workspace:SampleTruncated"]</p> }
-        <div class="scheduler-pulse__legend">
-            @foreach (var state in _legendStates)
+        <section class="pulse-panel" tabindex="-1" @ref="_livePanel">
+            <header><span class="pulse-panel__tile" data-tone="info"><MoIcon Icon="@MoIcons.Pulse" Size="16px"/></span><div><h2>@L["Workspace:RunningNow"]</h2><p>@L["Workspace:RunningNowDescription"]</p></div><div class="pulse-running__header-meta"><b class="pulse-count">@Active.Count()</b>
+                @if (Active.Any(record => record.State == JobExecutionState.Running))
+                {
+                    <span class="pulse-running__legend"><span><i></i>@L["Workspace:MedianLabel"]</span><span><i class="is-p95"></i>@L["Analytics:Duration:P95"]</span></span>
+                }
+            </div></header>
+            @if (_review.ActiveRead < _review.ActiveTotal)
             {
-                <span data-state="@state.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{state}"]</span>
+                <a class="scheduler-pulse__limit" href="job-scheduler/executions?range=all">@L["Review:ActiveLimit", _review.ActiveRead, _review.ActiveTotal]</a>
             }
-            <span><i class="is-plan"></i>@L["Workspace:Planned"]</span>
-            <span class="pulse-timezone">@TimePresentation.FormatTimestamp(_acceptedAt)</span>
-            <span class="pulse-projected"><i aria-hidden="true"></i>@L["Workspace:ProjectedAxis"]</span>
-        </div>
-        <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@(_loading ? "true" : "false")">
-            <div class="scheduler-pulse__axis">
-                <span title="@ClockFormatter.TimeZone.DisplayName">@AxisZone</span>
-                <div>
-                    @foreach (var at in AxisTicks)
-                    {
-                        if (SchedulerPulseAxis.MinimumLabelTrackWidth(PositionPercent(at), PositionPercent(_acceptedAt)) is { } width)
-                        {
-                            <span data-min-track="@width" style="@($"left:{Position(at)}%")">@ClockFormatter.Format(at,"HH:mm")</span>
-                        }
-                    }
-                    <b><i aria-hidden="true"></i>@L["Workspace:Now"] <time>@TimePresentation.FormatClock(_acceptedAt)</time></b>
-                </div>
-                <span>@L["Workspace:Next"]</span>
-            </div>
-            @foreach (var group in Groups)
-            {
-                var expanded = Expanded(group.Key);
-                var groupNext = group.SelectMany(job => NextPlans(job.Definition)).Order().Cast<DateTimeOffset?>().FirstOrDefault();
-                <div class="scheduler-pulse__row @(expanded ? "is-group" : "is-merged")">
-                    <button class="scheduler-pulse__group" type="button" aria-expanded="@expanded.ToString().ToLowerInvariant()" @onclick="@(() => Toggle(group.Key))">
-                        <span class="scheduler-pulse__group-name"><MoIcon Icon="@(expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px"/>
-                            @if (!_byOwner) { <i data-tone="@GroupTone(group.Key)"></i> }
-                            <b>@GroupLabel(group.Key)</b><small>@group.Count()</small>
+            <ul class="pulse-running">
+                @foreach (var record in Active)
+                {
+                    var running = record.State == JobExecutionState.Running;
+                    var tone = IsOverrun(record) ? "warning" : "info";
+                    <li><button type="button" data-tone="@tone" class="@(running ? null : "is-queued")" @onclick="@(() => InspectAsync(record.InstanceId))">
+                        <span class="pulse-running__id"><b>@JobSchedulerUiPresentation.GetJobDisplayName(record.Template)</b><small><span>@record.Template.OwnerKey</span>@if (record.RunningWorkerInstanceId is {} worker) { <span>@worker</span> }</small></span>
+                        <span class="pulse-running__end">
+                            @if (running && IsOverrun(record) && Quantile(record,.5) is { Ticks: > 0 } median
+                                && SchedulerTimePresentation.GetExecutionDuration(record,_acceptedAt) is { } elapsed)
+                            {
+                                <span class="pulse-running__overrun">@L["Workspace:OverrunMultiple", (elapsed.TotalMilliseconds / median.TotalMilliseconds).ToString("0.#")]</span>
+                            }
+                            <strong>@(running ? Elapsed(record) : L["ExecutionStates:Queued"])</strong>
+                            <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" Class="pulse-running__chevron" />
                         </span>
-                        @if (!expanded) { <span class="scheduler-pulse__merged-note">@L["Workspace:MergedJobs",group.Count()]</span> }
-                    </button>
-                    <div class="scheduler-pulse__track">
-                        @GridLines
-                        @if (!expanded)
+                        @if (running)
                         {
-                            @foreach (var record in VisibleRecords(group.SelectMany(job => job.Records))) { @ExecutionMark(record) }
-                            @foreach (var at in group.SelectMany(job => Plans(job.Definition)).Distinct()) { @PlanMark(at) }
+                            <span class="pulse-running__track"><i style="@($"width:{Progress(record)}")"></i>
+                                @if (Quantile(record,.5) is {} p50) { <span class="pulse-running__marker" style="@($"left:{Progress(record,p50)}")" title="@L["Analytics:Duration:P50"]"></span> }
+                                @if (Quantile(record,.95) is {} p95) { <span class="pulse-running__marker is-p95" style="@($"left:{Progress(record,p95)}")" title="@L["Analytics:Duration:P95"]"></span> }
+                            </span>
+                            <span class="pulse-running__caption"><span>@L["Analytics:Duration:P50"] <b>@TimePresentation.FormatDuration(Quantile(record,.5))</b></span><span>@L["Analytics:Duration:P95"] <b>@TimePresentation.FormatDuration(Quantile(record,.95))</b></span>@if (record.LeaseExpiresAtUtc is {} lease) { <span>@L["Workspace:LeaseUntil",TimePresentation.FormatClock(lease)]</span> }</span>
+                        }
+                    </button></li>
+                }
+            </ul>
+            @if (!Active.Any()) { <p class="pulse-empty">@L[LiveFilter is null ? "Workspace:NoLive" : "Review:NoMatchingLive"]</p> }
+        </section>
+    }
+    else if (ActivePane == "due")
+    {
+        var steady = _jobs.Select(item => item.Definition)
+            .Where(job => SchedulerCadence.Bucket(job, _acceptedAt) == "sub" && NextPlans(job).Any()).ToArray();
+        var arrivals = Arrivals.ToArray();
+        <section class="pulse-panel">
+            <header><span class="pulse-panel__tile is-neutral"><MoIcon Icon="@MoIcons.CalendarDays" Size="16px"/></span><div><h2>@L["Workspace:ArrivalBoard"]</h2><p>@L["Workspace:ArrivalDescription"]</p></div></header>
+            @if (steady.Length > 0)
+            {
+                <div class="pulse-steady"><span>@L["Workspace:SteadyJobs"]</span>
+                    @foreach (var job in steady)
+                    {
+                        <a href="@JobUrl(job)" title="@job.EffectiveConfiguration.Schedule?.CronExpression">@job.EffectiveConfiguration.JobName</a>
+                    }
+                </div>
+            }
+            <ol class="pulse-arrivals">
+                @foreach (var arrival in arrivals)
+                {
+                    <li>
+                        <span class="pulse-arrivals__node" aria-hidden="true"><i></i></span>
+                        <span class="pulse-arrivals__when"><b>@TimePresentation.FormatClock(arrival.Key)</b><small>@L["Workspace:DueIn",TimePresentation.FormatDuration(arrival.Key-_acceptedAt)]</small></span>
+                        <span class="pulse-arrivals__jobs">
+                            @foreach (var item in arrival.Take(3))
+                            {
+                                var attention = _jobs.FirstOrDefault(job => job.Definition.Id == item.Job.Id && job.NeedsAttention);
+                                <a class="@(attention is null ? null : "has-attention")" data-tone="@attention?.Tone" href="@JobUrl(item.Job)">
+                                    @if (attention is not null) { <i aria-hidden="true"></i> }
+                                    @item.Job.EffectiveConfiguration.JobName
+                                </a>
+                            }
+                            @if (arrival.Count()>3) { <small>+@(arrival.Count()-3)</small> }
+                        </span>
+                    </li>
+                }
+            </ol>
+            @if (arrivals.Length == 0 && steady.Length == 0) { <p class="pulse-empty">@L["Workspace:NoArrivals"]</p> }
+        </section>
+    }
+    else
+    {
+        <section class="scheduler-pulse" aria-labelledby="scheduler-pulse-title" style="@($"--pl-now:{Position(_acceptedAt)}%")">
+            <div class="scheduler-pulse__instrument">
+                <header>
+                    <div><h2 id="scheduler-pulse-title">@L["Workspace:PulseTitle"]</h2><p>@L["Workspace:PulseDescription"]</p></div>
+                    <div class="pulse-controls">
+                        <div class="pulse-seg" role="group" aria-label="@L["Workspace:GroupBy"]">
+                            <button type="button" aria-pressed="@((!_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=false)">@L["Workspace:ByStanding"]</button>
+                            <button type="button" aria-pressed="@((_byOwner).ToString().ToLowerInvariant())" @onclick="@(() => _byOwner=true)">@L["Workspace:ByOwner"]</button>
+                        </div>
+                        @if (_pinned is null)
+                        {
+                            <MoQuerySearch Label="@L["Workspace:PulseSearch"]" Query="@Search" />
                         }
                     </div>
-                    <span class="scheduler-pulse__tail">
-                        @if (!expanded && groupNext is {} groupNextAt) { <small>@L["Workspace:Next"]</small><b>@TimePresentation.FormatClock(groupNextAt)</b> }
-                        else if (!expanded) { <b class="is-dim">—</b> }
-                    </span>
-                </div>
-                @if (expanded)
+                </header>
+                @if (_pinned is { } pinned)
                 {
-                    @foreach (var job in group)
+                    <div class="pulse-pinned">
+                        <MoIcon Icon="@MoIcons.ScanSearch" Size="15px" />
+                        <button type="button" class="mo-button" data-variant="text" @onclick="() => InspectAsync(pinned.InstanceId)">@RecordLabel(pinned)</button>
+                        <button type="button" class="mo-button" data-variant="text" @onclick="() => _pinned = null">@L["Review:Release"] <MoIcon Icon="@MoIcons.Close" Size="13px" /></button>
+                    </div>
+                }
+                @if (_review.Sample.IsTruncated) { <p class="scheduler-pulse__limit">@L["Workspace:SampleTruncated"]</p> }
+                <div class="scheduler-pulse__legend">
+                    @foreach (var state in _legendStates)
                     {
-                        var next = NextPlans(job.Definition).Cast<DateTimeOffset?>().FirstOrDefault();
-                        <div class="scheduler-pulse__row is-job">
-                            <a class="scheduler-pulse__job" href="@JobUrl(job.Definition)" title="@job.Definition.EffectiveConfiguration.JobName">
-                                <b>@job.Definition.EffectiveConfiguration.JobName</b>
-                                <small>
-                                    <span data-tone="@job.Tone" title="@Reason(job)">@Reason(job)</span>
-                                    @if (!_byOwner) { <span class="scheduler-pulse__owner" title="@job.Definition.OwnerKey">@job.Definition.OwnerKey</span> }
-                                </small>
-                            </a>
+                        <span data-state="@state.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{state}"]</span>
+                    }
+                    <span><i class="is-plan"></i>@L["Workspace:Planned"]</span>
+                    <span class="pulse-timezone">@TimePresentation.FormatTimestamp(_acceptedAt)</span>
+                    <span class="pulse-projected"><i aria-hidden="true"></i>@L["Workspace:ProjectedAxis"]</span>
+                </div>
+                <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@(_loading ? "true" : "false")">
+                    <div class="scheduler-pulse__axis">
+                        <span title="@ClockFormatter.TimeZone.DisplayName">@AxisZone</span>
+                        <div>
+                            @foreach (var at in AxisTicks)
+                            {
+                                if (SchedulerPulseAxis.MinimumLabelTrackWidth(PositionPercent(at), PositionPercent(_acceptedAt)) is { } width)
+                                {
+                                    <span data-min-track="@width" style="@($"left:{Position(at)}%")">@ClockFormatter.Format(at,"HH:mm")</span>
+                                }
+                            }
+                            <b><i aria-hidden="true"></i>@L["Workspace:Now"] <time>@TimePresentation.FormatClock(_acceptedAt)</time></b>
+                        </div>
+                        <span>@L["Workspace:Next"]</span>
+                    </div>
+                    @foreach (var group in Groups)
+                    {
+                        var expanded = Expanded(group.Key);
+                        var groupNext = group.SelectMany(job => NextPlans(job.Definition)).Order().Cast<DateTimeOffset?>().FirstOrDefault();
+                        <div class="scheduler-pulse__row @(expanded ? "is-group" : "is-merged")">
+                            <button class="scheduler-pulse__group" type="button" aria-expanded="@expanded.ToString().ToLowerInvariant()" @onclick="@(() => Toggle(group.Key))">
+                                <span class="scheduler-pulse__group-name"><MoIcon Icon="@(expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px"/>
+                                    @if (!_byOwner) { <i data-tone="@GroupTone(group.Key)"></i> }
+                                    <b>@GroupLabel(group.Key)</b><small>@group.Count()</small>
+                                </span>
+                                @if (!expanded) { <span class="scheduler-pulse__merged-note">@L["Workspace:MergedJobs",group.Count()]</span> }
+                            </button>
                             <div class="scheduler-pulse__track">
                                 @GridLines
-                                @foreach (var record in VisibleRecords(job.Records)) { @ExecutionMark(record) }
-                                @foreach (var at in Plans(job.Definition)) { @PlanMark(at) }
-                                @if (PriorExecution(job) is {} prior)
+                                @if (!expanded)
                                 {
-                                    <button type="button" class="scheduler-pulse__prior" data-state="@prior.State.ToString().ToLowerInvariant()" title="@($"{L["Workspace:BeforeWindow"]} · {RecordLabel(prior)}")" @onclick="@(() => InspectAsync(prior.InstanceId))"><MoIcon Icon="@MoIcons.ChevronLeft" Size="13px"/><span>@L["Workspace:BeforeWindow"]</span><b>@L[$"ExecutionStates:{prior.State}"]</b><time>@TimePresentation.FormatClock(prior.CompletedAtUtc ?? prior.CreatedAtUtc)</time></button>
+                                    @foreach (var record in VisibleRecords(group.SelectMany(job => job.Records))) { @ExecutionMark(record) }
+                                    @foreach (var at in group.SelectMany(job => Plans(job.Definition)).Distinct()) { @PlanMark(at) }
                                 }
                             </div>
                             <span class="scheduler-pulse__tail">
-                                @if (next is {} nextAt) { <small>@L["Workspace:Next"]</small><b>@TimePresentation.FormatClock(nextAt)</b> }
-                                else if (job.Definition.Declaration.JobType == JobType.Triggered && job.Records.FirstOrDefault() is {} last) { <small>@L["Workspace:Last"]</small><b>@TimePresentation.FormatClock(last.CreatedAtUtc)</b> }
-                                else { <b class="is-dim">—</b> }
+                                @if (!expanded && groupNext is {} groupNextAt) { <small>@L["Workspace:Next"]</small><b>@TimePresentation.FormatClock(groupNextAt)</b> }
+                                else if (!expanded) { <b class="is-dim">—</b> }
                             </span>
                         </div>
-                    }
-                }
-            }
-            @if (!FilteredJobs.Any()) { <p class="scheduler-pulse__empty">@L["Catalog:Empty"]</p> }
-        </div>
-        <div class="scheduler-pulse__readout">
-            @if (_hovered is {} hovered)
-            {
-                <i data-state="@hovered.State.ToString().ToLowerInvariant()"></i><b>@JobSchedulerUiPresentation.GetJobDisplayName(hovered.Template)</b><span>@L[$"ExecutionStates:{hovered.State}"]</span><span>@TimePresentation.FormatClock(hovered.CreatedAtUtc)</span><strong>@TimePresentation.FormatExecutionDuration(hovered,_acceptedAt)</strong>
-            }
-            else { <i></i>@L["Workspace:PulseHint"] }
-        </div>
-    </div>
-    <SchedulerHistoryCoverage Embedded="true" />
-</section>
-<div class="scheduler-pulse__lower">
-    <section class="pulse-panel">
-        <header><span class="pulse-panel__tile" data-tone="info"><MoIcon Icon="@MoIcons.Pulse" Size="16px"/></span><div><h2>@L["Workspace:RunningNow"]</h2><p>@L["Workspace:RunningNowDescription"]</p></div><div class="pulse-running__header-meta"><b class="pulse-count">@Active.Count()</b>
-            @if (Active.Any(record => record.State == JobExecutionState.Running))
-            {
-                <span class="pulse-running__legend"><span><i></i>@L["Workspace:MedianLabel"]</span><span><i class="is-p95"></i>@L["Analytics:Duration:P95"]</span></span>
-            }
-        </div></header>
-        <ul class="pulse-running">
-            @foreach (var record in Active)
-            {
-                var running = record.State == JobExecutionState.Running;
-                var tone = IsOverrun(record) ? "warning" : "info";
-                <li><button type="button" data-tone="@tone" class="@(running ? null : "is-queued")" @onclick="@(() => InspectAsync(record.InstanceId))">
-                    <span class="pulse-running__id"><b>@JobSchedulerUiPresentation.GetJobDisplayName(record.Template)</b><small><span>@record.Template.OwnerKey</span>@if (record.RunningWorkerInstanceId is {} worker) { <span>@worker</span> }</small></span>
-                    <span class="pulse-running__end">
-                        @if (running && IsOverrun(record) && Quantile(record,.5) is { Ticks: > 0 } median
-                            && SchedulerTimePresentation.GetExecutionDuration(record,_acceptedAt) is { } elapsed)
+                        @if (expanded)
                         {
-                            <span class="pulse-running__overrun">@L["Workspace:OverrunMultiple", (elapsed.TotalMilliseconds / median.TotalMilliseconds).ToString("0.#")]</span>
+                            @foreach (var job in group)
+                            {
+                                var next = NextPlans(job.Definition).Cast<DateTimeOffset?>().FirstOrDefault();
+                                <div class="scheduler-pulse__row is-job">
+                                    <a class="scheduler-pulse__job" href="@JobUrl(job.Definition)" title="@job.Definition.EffectiveConfiguration.JobName">
+                                        <b>@job.Definition.EffectiveConfiguration.JobName</b>
+                                        <small>
+                                            <span data-tone="@job.Tone" title="@Reason(job)">@Reason(job)</span>
+                                            @if (!_byOwner) { <span class="scheduler-pulse__owner" title="@job.Definition.OwnerKey">@job.Definition.OwnerKey</span> }
+                                        </small>
+                                    </a>
+                                    <div class="scheduler-pulse__track">
+                                        @GridLines
+                                        @foreach (var record in VisibleRecords(job.Records)) { @ExecutionMark(record) }
+                                        @foreach (var at in Plans(job.Definition)) { @PlanMark(at) }
+                                        @if (PriorExecution(job) is {} prior)
+                                        {
+                                            <button type="button" class="scheduler-pulse__prior" data-state="@prior.State.ToString().ToLowerInvariant()" title="@($"{L["Workspace:BeforeWindow"]} · {RecordLabel(prior)}")" @onclick="@(() => InspectAsync(prior.InstanceId))"><MoIcon Icon="@MoIcons.ChevronLeft" Size="13px"/><span>@L["Workspace:BeforeWindow"]</span><b>@L[$"ExecutionStates:{prior.State}"]</b><time>@TimePresentation.FormatClock(prior.CompletedAtUtc ?? prior.CreatedAtUtc)</time></button>
+                                        }
+                                    </div>
+                                    <span class="scheduler-pulse__tail">
+                                        @if (next is {} nextAt) { <small>@L["Workspace:Next"]</small><b>@TimePresentation.FormatClock(nextAt)</b> }
+                                        else if (job.Definition.Declaration.JobType == JobType.Triggered && job.Records.FirstOrDefault() is {} last) { <small>@L["Workspace:Last"]</small><b>@TimePresentation.FormatClock(last.CreatedAtUtc)</b> }
+                                        else { <b class="is-dim">—</b> }
+                                    </span>
+                                </div>
+                            }
                         }
-                        <strong>@(running ? Elapsed(record) : L["ExecutionStates:Queued"])</strong>
-                        <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" Class="pulse-running__chevron" />
-                    </span>
-                    @if (running)
+                    }
+                    @if (!FilteredJobs.Any()) { <p class="scheduler-pulse__empty">@L["Catalog:Empty"]</p> }
+                </div>
+                <div class="scheduler-pulse__readout" tabindex="-1" @ref="_readout">
+                    @if (_hovered is {} hovered)
                     {
-                        <span class="pulse-running__track"><i style="@($"width:{Progress(record)}")"></i>
-                            @if (Quantile(record,.5) is {} p50) { <span class="pulse-running__marker" style="@($"left:{Progress(record,p50)}")" title="@L["Analytics:Duration:P50"]"></span> }
-                            @if (Quantile(record,.95) is {} p95) { <span class="pulse-running__marker is-p95" style="@($"left:{Progress(record,p95)}")" title="@L["Analytics:Duration:P95"]"></span> }
-                        </span>
-                        <span class="pulse-running__caption"><span>@L["Analytics:Duration:P50"] <b>@TimePresentation.FormatDuration(Quantile(record,.5))</b></span><span>@L["Analytics:Duration:P95"] <b>@TimePresentation.FormatDuration(Quantile(record,.95))</b></span>@if (record.LeaseExpiresAtUtc is {} lease) { <span>@L["Workspace:LeaseUntil",TimePresentation.FormatClock(lease)]</span> }</span>
+                        <i data-state="@hovered.State.ToString().ToLowerInvariant()"></i><b>@JobSchedulerUiPresentation.GetJobDisplayName(hovered.Template)</b><span>@L[$"ExecutionStates:{hovered.State}"]</span><span>@TimePresentation.FormatClock(hovered.CreatedAtUtc)</span><strong>@TimePresentation.FormatExecutionDuration(hovered,_acceptedAt)</strong>
                     }
-                </button></li>
-            }
-        </ul>
-        @if (!Active.Any()) { <p class="pulse-empty">@L["Workspace:NoLive"]</p> }
-    </section>
-    <section class="pulse-panel">
-        <header><span class="pulse-panel__tile is-neutral"><MoIcon Icon="@MoIcons.CalendarDays" Size="16px"/></span><div><h2>@L["Workspace:ArrivalBoard"]</h2><p>@L["Workspace:ArrivalDescription"]</p></div></header>
-        @if (Definitions.Any(job => NextPlans(job).Any() && SchedulerCadence.Bucket(job,_acceptedAt) == "sub"))
-        {
-            <div class="pulse-steady"><span>@L["Workspace:SteadyJobs"]</span>
-                @foreach (var job in Definitions.Where(job => NextPlans(job).Any() && SchedulerCadence.Bucket(job,_acceptedAt) == "sub"))
-                {
-                    <a href="@JobUrl(job)" title="@job.EffectiveConfiguration.Schedule?.CronExpression">@job.EffectiveConfiguration.JobName</a>
-                }
+                    else { <i></i>@L["Workspace:PulseHint"] }
+                </div>
             </div>
-        }
-        <ol class="pulse-arrivals">
-            @foreach (var arrival in Arrivals)
-            {
-                <li>
-                    <span class="pulse-arrivals__node" aria-hidden="true"><i></i></span>
-                    <span class="pulse-arrivals__when"><b>@TimePresentation.FormatClock(arrival.Key)</b><small>@L["Workspace:DueIn",TimePresentation.FormatDuration(arrival.Key-_acceptedAt)]</small></span>
-                    <span class="pulse-arrivals__jobs">
-                        @foreach (var item in arrival.Take(3))
-                        {
-                            var attention = _jobs.FirstOrDefault(job => job.Definition.Id == item.Job.Id && job.NeedsAttention);
-                            <a class="@(attention is null ? null : "has-attention")" data-tone="@attention?.Tone" href="@JobUrl(item.Job)">
-                                @if (attention is not null) { <i aria-hidden="true"></i> }
-                                @item.Job.EffectiveConfiguration.JobName
-                            </a>
-                        }
-                        @if (arrival.Count()>3) { <small>+@(arrival.Count()-3)</small> }
-                    </span>
-                </li>
-            }
-        </ol>
-        @if (!Arrivals.Any()) { <p class="pulse-empty">@L["Workspace:NoArrivals"]</p> }
-    </section>
-</div>
+            <SchedulerHistoryCoverage Embedded="true" />
+        </section>
+    }
+}
+
 @code {
     /// <summary>Gets the caller's accepted definition sample. Definition publication is not a worker heartbeat.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<JobDefinition> Definitions { get; set; } = [];
@@ -260,21 +265,26 @@
     /// <summary>Gets the explicit refresh generation, independently of automatic overview captures.</summary>
     [Parameter] public int RefreshVersion { get; set; }
     [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
-    private int? AttentionCount => _sample is null ? null : _jobs.Count(job => job.NeedsAttention && job.Definition.IsPresent && !job.Definition.IsDisabled);
+    [SupplyParameterFromQuery(Name = "pane")] private string? Pane { get; set; }
+    [SupplyParameterFromQuery(Name = "live")] private string? Live { get; set; }
+    private static readonly string[] Panes = ["timeline", "live", "due"];
+    private string ActivePane => Pane is "live" or "due" ? Pane : "timeline";
+    private JobExecutionState? LiveFilter => Live switch { "running" => JobExecutionState.Running, "queued" => JobExecutionState.Queued, _ => null };
+    private SchedulerReviewSnapshot? _review;
+    private SchedulerExecutionReview? _reviewPanel;
+    private ElementReference _livePanel, _readout;
+    private string? _focusPane;
+    private JobExecutionSummary? _pinned;
     private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private CancellationTokenSource? _loadCancellation;
     private ExecutionDialogSession? _inspectors;
-    private SchedulerExecutionSample? _sample;
     private IReadOnlyList<JobExecutionState> _legendStates = [];
-    private IReadOnlyList<SchedulerJobEvidence> _jobs = [];
-    private int _acceptedDefinitionTotal;
-    private bool DefinitionsTruncated => _jobs.Count < _acceptedDefinitionTotal;
+    private IReadOnlyList<SchedulerJobEvidence> _jobs => _review?.Jobs ?? [];
     private IReadOnlyDictionary<JobId, JobOperationalSummary> _cursors = new Dictionary<JobId, JobOperationalSummary>();
     private int _minutes = 60, _acceptedMinutes = 60, _version;
     private bool _loading, _byOwner;
     private JobExecutionSummary? _hovered;
-    private JobExecutionAnalyticsSnapshot? _analytics;
     private readonly Dictionary<string, bool> _expanded = new();
     private string? _error;
     private DateTimeOffset _requestedAt, _acceptedAt;
@@ -282,10 +292,53 @@
     private int _requestedRefreshVersion;
     private DateTimeOffset Start => _acceptedAt.AddMinutes(-_acceptedMinutes);
     private DateTimeOffset End => _acceptedAt.AddMinutes(_acceptedMinutes switch { 15 => 5, 360 => 60, 1440 => 240, _ => 15 });
-    private IEnumerable<SchedulerJobEvidence> FilteredJobs => _jobs.Where(job => string.IsNullOrEmpty(Search)
+    private IEnumerable<SchedulerJobEvidence> FilteredJobs => _pinned is { } pinned
+        ? _jobs.Where(job => job.Definition.Id == new JobId(pinned.Template.OwnerKey, pinned.Template.JobKey))
+        : _jobs.Where(job => string.IsNullOrEmpty(Search)
         || job.Definition.EffectiveConfiguration.JobName.Contains(Search, StringComparison.CurrentCultureIgnoreCase)
         || job.Definition.OwnerKey.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || job.Definition.Declaration.JobKey.Contains(Search, StringComparison.OrdinalIgnoreCase));
+
+    private void ChangePane(string pane, JobExecutionState? state = null, bool clearSearch = false)
+    {
+        if (pane != "timeline") _pinned = null;
+        var query = new Dictionary<string, object?>
+        {
+            ["pane"] = pane == "timeline" ? null : pane,
+            ["live"] = state?.ToString().ToLowerInvariant()
+        };
+        if (clearSearch) query["q"] = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
+    }
+
+    private void ShowLive(JobExecutionState state)
+    {
+        _focusPane = "live";
+        ChangePane("live", state);
+    }
+
+    private void Track(JobExecutionSummary record)
+    {
+        var job = _jobs.First(item => item.Definition.Id == new JobId(record.Template.OwnerKey, record.Template.JobKey));
+        var key = _byOwner ? job.Definition.OwnerKey : Standing(job);
+        _expanded[$"{_byOwner}:{key}"] = true;
+        _hovered = record;
+        _pinned = record;
+        _focusPane = "timeline";
+        ChangePane("timeline", clearSearch: true);
+    }
+
+    private async Task BackAsync()
+    {
+        if (_reviewPanel is not null) await _reviewPanel.FocusHeadingAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusPane != ActivePane || _review is null) return;
+        _focusPane = null;
+        await (ActivePane == "timeline" ? _readout : _livePanel).FocusAsync();
+    }
 
     protected override void OnInitialized() => _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), LoadAsync);
     protected override Task OnParametersSetAsync()
@@ -313,10 +366,11 @@
         var version = ++_version;
         var at = CapturedAtUtc;
         var minutes = _minutes;
+        var queue = Queue;
         var definitions = Definitions.ToArray();
         var definitionTotal = TotalDefinitionCount;
         if (_acceptedMinutes != minutes) ClearSnapshot();
-        if (_sample is null) { _acceptedAt = at; _acceptedMinutes = minutes; }
+        if (_review is null) { _acceptedAt = at; _acceptedMinutes = minutes; }
         _loading = true;
         var authorized = false;
         try
@@ -367,14 +421,12 @@
                     _lifetime.TryApply(() =>
                     {
                         if (version != _version) return;
-                        _sample = sample;
-                        _analytics = analytics;
-                        _jobs = jobs;
+                        _review = new(jobs, definitionTotal, sample, analytics, queue, active.TotalCount, active.Items);
                         _legendStates = [.. JobSchedulerUiPresentation.GetOutcomes(sample.Records.Any(record => record.State == JobExecutionState.Skipped)),
                             JobExecutionState.Running, JobExecutionState.Queued];
-                        _acceptedDefinitionTotal = definitionTotal;
                         _cursors = cursors;
-                        _hovered = null;
+                        _pinned = _pinned is null ? null : jobs.SelectMany(job => job.Records).FirstOrDefault(record => record.InstanceId == _pinned.InstanceId);
+                        _hovered = _pinned;
                         _acceptedAt = at;
                         _acceptedMinutes = minutes;
                         _error = null;
@@ -390,7 +442,7 @@
             if (ReferenceEquals(_loadCancellation, cancellation)) _loadCancellation = null;
             _lifetime.TryApply(() => { if (version == _version) _loading = false; });
             if (!_lifetime.IsRetired && version == _version && Workspace is { } workspace)
-                await workspace.ReportNavBadgeAsync(DefinitionsTruncated || _sample?.IsTruncated == true ? null : AttentionCount);
+                await workspace.ReportNavBadgeAsync(_review is { IsLimited: false } complete ? complete.Attention.Length : null);
         }
 
         bool RejectRead(IResultEnvelope response)
@@ -407,11 +459,9 @@
     }
     private void ClearSnapshot()
     {
-        _sample = null;
-        _analytics = null;
-        _jobs = [];
+        _review = null;
+        _pinned = null;
         _legendStates = [];
-        _acceptedDefinitionTotal = 0;
         _cursors = new Dictionary<JobId, JobOperationalSummary>();
         _hovered = null;
     }
@@ -421,12 +471,6 @@
         try { await _lifetime.RunAsync(async token => { if ((await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed && !_lifetime.IsRetired) await inspectors.OpenAsync(id); }); }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
     }
-    private IEnumerable<(string Key, string Tone, int Count)> Signals =>
-    [
-        ("FailureSignal","error",_jobs.Count(job => job.FailureStreak > 0)),
-        ("Intermittent","error",_jobs.Count(job => job.IsIntermittent)),
-        ("OverrunSignal","warning",_jobs.Count(job => job.IsOverrun))
-    ];
     private string AxisZone
     {
         get
@@ -457,7 +501,7 @@
         return (latest.CompletedAtUtc ?? latest.CreatedAtUtc) < Start ? latest : null;
     }
     private RenderFragment GridLines => @<text>@foreach (var at in AxisTicks) { <i class="scheduler-pulse__gridline" style="@($"left:{Position(at)}%")"></i> }</text>;
-    private RenderFragment ExecutionMark(JobExecutionSummary record) => @<button type="button" class="scheduler-pulse__mark" data-state="@record.State.ToString().ToLowerInvariant()" data-kind="@Kind(record)" style="@MarkStyle(record)" title="@RecordLabel(record)" aria-label="@RecordLabel(record)" @onmouseenter="@(() => _hovered=record)" @onfocus="@(() => _hovered=record)" @onclick="@(() => InspectAsync(record.InstanceId))"></button>;
+    private RenderFragment ExecutionMark(JobExecutionSummary record) => @<button type="button" class="scheduler-pulse__mark" data-pinned="@(_pinned?.InstanceId == record.InstanceId ? "true" : null)" data-state="@record.State.ToString().ToLowerInvariant()" data-kind="@Kind(record)" style="@MarkStyle(record)" title="@RecordLabel(record)" aria-label="@RecordLabel(record)" @onmouseenter="@(() => _hovered=record)" @onfocus="@(() => _hovered=record)" @onclick="@(() => InspectAsync(record.InstanceId))"></button>;
     private RenderFragment PlanMark(DateTimeOffset at) => @<span class="scheduler-pulse__plan" style="@($"left:{Position(at)}%")" title="@TimePresentation.FormatTimestamp(at)"></span>;
     private double PositionPercent(DateTimeOffset at) => Math.Clamp((at - Start).TotalMilliseconds / (End - Start).TotalMilliseconds * 100, 0, 100);
     private string Position(DateTimeOffset at) => PositionPercent(at).ToString("0.###", CultureInfo.InvariantCulture);
@@ -474,18 +518,22 @@
         .OrderBy(group => _byOwner ? 0 : group.Key switch { "attention" => 0, "unknown" => 1, "healthy" => 2, "ondemand" => 3, _ => 4 });
     private static string GroupTone(string key) => key switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
     private static string Standing(SchedulerJobEvidence job) => !job.Definition.IsPresent || job.Definition.IsDisabled ? "inactive" : job.NeedsAttention ? "attention" : !job.IsAssessed ? "unknown" : job.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy";
-    private bool Expanded(string key) => _expanded.GetValueOrDefault($"{_byOwner}:{key}", _byOwner || key is "attention" or "unknown" or "inactive");
-    private void Toggle(string key) => _expanded[$"{_byOwner}:{key}"] = !Expanded(key);
+    private bool Expanded(string key) => _pinned is not null || _expanded.GetValueOrDefault($"{_byOwner}:{key}", _byOwner || key is "attention" or "unknown" or "inactive");
+    private void Toggle(string key)
+    {
+        _expanded[$"{_byOwner}:{key}"] = !Expanded(key);
+        _pinned = null;
+    }
     private string GroupLabel(string key) => _byOwner ? key : L[$"Workspace:PulseGroups:{key}"];
     private string JobUrl(JobDefinition job) => JobSchedulerUiUrls.JobDefinition(job.Id, Navigation);
-    private RenderFragment AttentionFinding(SchedulerJobEvidence job) =>
-        @<MoRichFinding Template="@L["Workspace:JobAttentionFinding"].Value" Values="@([JobMark(job), ReasonText(job)])" />;
-    private RenderFragment JobMark(SchedulerJobEvidence job) =>
-        @<MoValueMark Role="@(job.Tone switch { "error" => MoVisualRole.Error, "warning" => MoVisualRole.Warning, _ => MoVisualRole.Neutral })" Href="@JobUrl(job.Definition)">@job.Definition.EffectiveConfiguration.JobName</MoValueMark>;
-    private RenderFragment ReasonText(SchedulerJobEvidence job) => @<text>@Reason(job)</text>;
-    private long Count(JobExecutionState state) => _analytics?.Trend.Sum(bucket => state switch { JobExecutionState.Succeeded => bucket.SucceededCount, JobExecutionState.Failed => bucket.FailedCount, _ => 0 }) ?? 0;
-    private string Reliability => Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed) > 0 ? (Count(JobExecutionState.Succeeded) / (double)(Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed))).ToString("P1") : "—";
-    private IEnumerable<JobExecutionSummary> Active => _jobs.SelectMany(job => job.Records).Where(record => record.State is JobExecutionState.Running or JobExecutionState.Queued).DistinctBy(record => record.InstanceId);
+    private IEnumerable<JobExecutionSummary> Active
+    {
+        get
+        {
+            var records = _review?.Active ?? [];
+            return LiveFilter is { } state ? records.Where(record => record.State == state) : records;
+        }
+    }
     private string Kind(JobExecutionSummary record) => record.State == JobExecutionState.Skipped ? "skip" : record.State == JobExecutionState.Running || SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt)?.TotalMinutes > _acceptedMinutes / 250d ? "bar" : "tick";
     private string Reason(SchedulerJobEvidence job) => job.FailureStreak > 0 ? L[job.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", job.FailureStreak] : job.IsOverrun ? L["Workspace:OverrunSignal"] : job.IsIntermittent ? L["Workspace:Intermittent"] : !job.Definition.IsPresent ? L["Workspace:Standings:absent"] : job.Definition.IsDisabled ? L["Workspace:Standings:paused"] : !job.IsAssessed ? L["Architecture:UnknownReason"] : job.Definition.EffectiveConfiguration.Schedule?.CronExpression ?? L["Workspace:Standings:ondemand"];
     private IEnumerable<DateTimeOffset> NextPlans(JobDefinition definition)
@@ -499,10 +547,10 @@
         return new[] { next }.Concat(CronPolicyEditor.Evaluate(schedule.CronExpression, schedule.TimeZoneId,
             schedule.StartTimeUtc, schedule.EndTimeUtc, next).Occurrences.Select(item => item.Utc)).Distinct();
     }
-    private IEnumerable<IGrouping<DateTimeOffset, (JobDefinition Job, DateTimeOffset At)>> Arrivals => Definitions.Where(job => SchedulerCadence.Bucket(job, _acceptedAt) != "sub").SelectMany(job => NextPlans(job).Select(at => (Job: job, At: at))).OrderBy(item => item.At).GroupBy(item => item.At).Take(5);
+    private IEnumerable<IGrouping<DateTimeOffset, (JobDefinition Job, DateTimeOffset At)>> Arrivals => _jobs.Select(item => item.Definition).Where(job => SchedulerCadence.Bucket(job, _acceptedAt) != "sub").SelectMany(job => NextPlans(job).Select(at => (Job: job, At: at))).OrderBy(item => item.At).GroupBy(item => item.At).Take(5);
     private string Elapsed(JobExecutionSummary record) => SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt) is {} duration ? TimePresentation.FormatDuration(duration) : "—";
     private IReadOnlyList<TimeSpan> Durations(JobExecutionSummary record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.Records.Where(item => item.IsTerminal).Select(item => SchedulerTimePresentation.GetExecutionDuration(item, _acceptedAt)).OfType<TimeSpan>().Order().ToArray() ?? [];
-    private TimeSpan? Quantile(JobExecutionSummary record, double quantile) { var values = Durations(record); return _sample?.IsTruncated != false || values.Count < 3 ? null : values[Math.Clamp((int)Math.Ceiling(values.Count * quantile)-1,0,values.Count-1)]; }
+    private TimeSpan? Quantile(JobExecutionSummary record, double quantile) { var values = Durations(record); return _review?.Sample.IsTruncated != false || values.Count < 3 ? null : values[Math.Clamp((int)Math.Ceiling(values.Count * quantile)-1,0,values.Count-1)]; }
     private string Progress(JobExecutionSummary record, TimeSpan? value = null)
     {
         var elapsed = SchedulerTimePresentation.GetExecutionDuration(record,_acceptedAt)?.TotalMilliseconds ?? 0;

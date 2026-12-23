@@ -51,6 +51,25 @@ public sealed partial class InMemoryJobSchedulerStore
                 .Select(static execution => (execution.CompletedAtUtc!.Value - execution.StartedAtUtc!.Value).Ticks)
                 .Order()
                 .ToArray();
+            var jobs = completions.ToLookup(static execution =>
+                new JobId(execution.Template.OwnerKey, execution.Template.JobKey));
+            var rankings = jobs.Select(group => new JobExecutionAnalyticsJobRank
+            {
+                JobName = group.OrderByDescending(static execution => execution.CompletedAtUtc)
+                    .ThenBy(static execution => execution.InstanceId, StringComparer.Ordinal).First().Template.JobName,
+                OwnerKey = group.Key.OwnerKey,
+                JobKey = group.Key.JobKey,
+                SucceededCount = CountState(group, JobExecutionState.Succeeded),
+                FailedCount = CountState(group, JobExecutionState.Failed),
+                SkippedCount = CountState(group, JobExecutionState.Skipped),
+                CancelledCount = CountState(group, JobExecutionState.Cancelled)
+            }).OrderBy(row => row.OwnerKey, StringComparer.Ordinal).ThenBy(row => row.JobKey, StringComparer.Ordinal).ToArray();
+
+            JobExecutionAnalyticsJobRank WithTrend(JobExecutionAnalyticsJobRank job) =>
+                query.IncludeJobTrends
+                    ? job with { Trend = CreateTrend(range, jobs[new JobId(job.OwnerKey, job.JobKey)]) }
+                    : job;
+
             var hours = (range.EndTimeUtc - range.StartTimeUtc).TotalHours;
 
             return Task.FromResult(new JobExecutionAnalyticsSnapshot
@@ -69,16 +88,10 @@ public sealed partial class InMemoryJobSchedulerStore
                     execution.Origin == JobExecutionOrigin.RecurringSchedule),
                 Duration = CreateDurationStatistics(durationTicks),
                 Trend = CreateTrend(range, completions),
-                TopJobsByVolume = CreateJobRanking(
-                    completions,
-                    query.TopJobLimit,
-                    static item => item.CompletedTerminalCount,
-                    requirePositiveMetric: false),
-                TopJobsByFailures = CreateJobRanking(
-                    completions,
-                    query.TopJobLimit,
-                    static item => item.FailedCount,
-                    requirePositiveMetric: true),
+                TopJobsByVolume = rankings.OrderByDescending(job => job.CompletedTerminalCount)
+                    .Take(query.TopJobLimit).Select(WithTrend).ToArray(),
+                TopJobsByFailures = rankings.Where(job => job.FailedCount > 0).OrderByDescending(job => job.FailedCount)
+                    .Take(query.TopJobLimit).Select(WithTrend).ToArray(),
                 SlowestExecutions = measurableExecutions
                     .GroupBy(
                         static execution => new JobId(
@@ -141,7 +154,7 @@ public sealed partial class InMemoryJobSchedulerStore
 
     private static IReadOnlyList<JobExecutionAnalyticsBucket> CreateTrend(
         JobExecutionAnalyticsRange range,
-        IReadOnlyCollection<StoredExecution> completions)
+        IEnumerable<StoredExecution> completions)
     {
         var grouped = completions
             .GroupBy(execution => Math.Min(
@@ -165,43 +178,6 @@ public sealed partial class InMemoryJobSchedulerStore
                     ExecutedTerminalCount = bucket.LongCount(static execution => execution.StartedAtUtc is not null)
                 };
             })
-            .ToArray();
-    }
-
-    private static IReadOnlyList<JobExecutionAnalyticsJobRank> CreateJobRanking(
-        IEnumerable<StoredExecution> completions,
-        int limit,
-        Func<JobExecutionAnalyticsJobRank, long> metric,
-        bool requirePositiveMetric)
-    {
-        var rows = completions
-            .GroupBy(static execution => new JobId(
-                execution.Template.OwnerKey,
-                execution.Template.JobKey))
-            .Select(group => new JobExecutionAnalyticsJobRank
-            {
-                JobName = group
-                    .OrderByDescending(static execution => execution.CompletedAtUtc)
-                    .ThenBy(static execution => execution.InstanceId, StringComparer.Ordinal)
-                    .First()
-                    .Template.JobName,
-                OwnerKey = group.Key.OwnerKey,
-                JobKey = group.Key.JobKey,
-                SucceededCount = CountState(group, JobExecutionState.Succeeded),
-                FailedCount = CountState(group, JobExecutionState.Failed),
-                SkippedCount = CountState(group, JobExecutionState.Skipped),
-                CancelledCount = CountState(group, JobExecutionState.Cancelled)
-            });
-        if (requirePositiveMetric)
-        {
-            rows = rows.Where(item => metric(item) > 0);
-        }
-
-        return rows
-            .OrderByDescending(metric)
-            .ThenBy(static item => item.OwnerKey, StringComparer.Ordinal)
-            .ThenBy(static item => item.JobKey, StringComparer.Ordinal)
-            .Take(limit)
             .ToArray();
     }
 

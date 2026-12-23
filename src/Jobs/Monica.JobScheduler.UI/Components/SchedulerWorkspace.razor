@@ -6,6 +6,7 @@
 
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
+@inject Monica.UI.Shared.Services.MoTimeFormatter DisplayClock
 @inject IOptions<ModuleJobSchedulerOption> SchedulerOptions
 @inject JobSchedulerFacade Facade
 @inject AuthenticationStateProvider Authentication
@@ -20,12 +21,19 @@
 <div class="scheduler-page-frame">
 <div class="scheduler-workspace mo-page-shell mo-page-shell--full-width">
     <div class="scheduler-workspace__header">
-        <span class="scheduler-workspace__seal" aria-hidden="true"><MoIcon Icon="@CurrentIcon" Size="1.5rem" /></span>
-        <MoPageMasthead Title="@Title" Crumb="@L["Workspace:Eyebrow"]">
+        <MoPageMasthead Title="@Title" Icon="@CurrentIcon" SealAccent="true">
             <Meta>
-                <span class="scheduler-workspace__readiness" data-manual="@((!SchedulerOptions.Value.AutonomousWork).ToString().ToLowerInvariant())" data-ready="@(_ready?.ToString().ToLowerInvariant())" title="@L["Runtime:Plane:LocalOnly"]"><i aria-hidden="true"></i>@L[!SchedulerOptions.Value.AutonomousWork ? "Runtime:Identity:ManualMode" : _ready is true ? ActivePanelIndex == 4 ? "Workspace:LocalLoopsReady" : "Workspace:LoopsReady" : _ready is false ? "Workspace:LoopsPending" : "Workspace:ReadinessUnknown"]</span>
+                <a class="scheduler-workspace__readiness" href="@(ActivePanelIndex == 4 ? null : "job-scheduler/runtime")"
+                   data-tone="@ReadinessTone" title="@L["Runtime:Plane:LocalOnly"]">
+                    <i aria-hidden="true"></i>@ReadinessText
+                    @if (ActivePanelIndex != 4) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
+                </a>
                 <span class="scheduler-workspace__scope">@L["Workspace:Scope", SchedulerOptions.Value.SchedulerScopeKey]</span>
-                <span class="scheduler-workspace__zone" title="@TimePresentation.TimeZoneDisplayName">@L["Workspace:TimeZone", TimePresentation.TimeZoneId]</span>
+                <span class="scheduler-workspace__zone" title="@DisplayClock.TimeZone.DisplayName">@L["Review:DisplayZone", DisplayClock.FormatZoneLabel(_readinessCapture)]</span>
+                @if (DisplayClock.TimeZone.Id != TimePresentation.TimeZoneId)
+                {
+                    <span class="scheduler-workspace__zone" title="@TimePresentation.TimeZoneDisplayName">@L["Review:CronZone", TimePresentation.TimeZoneId]</span>
+                }
             </Meta>
             <Actions><SectionOutlet SectionId="@_actionsKey" /></Actions>
         </MoPageMasthead>
@@ -49,7 +57,6 @@
                 <a href="@Navigation.Uri" aria-current="page"><MoIcon Icon="@MoIcons.FileText" Size="1.25rem" /><span>@L["Pages:JobDetail:Title"]</span></a>
             }
         </MoWorkbenchNavigation>
-        <span class="scheduler-workspace__nav-note"><MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Workspace:RetainedScopeNote"]</span>
     </div>
 
     <div class="scheduler-workspace__content">
@@ -77,7 +84,7 @@
         ++_identityVersion;
         ++_readinessVersion;
         _readinessCapture = null;
-        _ready = null;
+        _plane = null;
         _runningCount = _pageBadgeCount = null;
         _runtimeOwnerKeys = [];
         StateHasChanged();
@@ -128,18 +135,40 @@
     private readonly object _actionsKey = new();
     private string CurrentIcon => ActivePanelIndex == 0 ? MoIcons.CalendarCheck : ROUTES[Math.Clamp(ActivePanelIndex, 0, ROUTES.Length - 1)].Icon;
     private readonly OperationLifetime _lifetime = new();
-    private bool? _ready;
+    private JobSchedulerLocalPlaneSnapshot? _plane;
+    private int _concurrency;
+    private string ReadinessTone => !SchedulerOptions.Value.AutonomousWork || _plane is null ? "neutral"
+        : _plane.BlockedSlots > 0 && _plane.BlockedSlots >= _concurrency ? "error"
+        : _plane.BlockedSlots > 0 || !_plane.SchedulingReady || !_plane.WorkerReady ? "warning" : "success";
+    private string ReadinessText => !SchedulerOptions.Value.AutonomousWork ? L["Runtime:Identity:ManualMode"]
+        : _plane is null ? L["Workspace:ReadinessUnknown"]
+        : _plane.BlockedSlots > 0 ? L["Review:WaitingSlots", _plane.BlockedSlots]
+        : L[_plane.SchedulingReady && _plane.WorkerReady ? "Workspace:LocalLoopsReady" : "Workspace:LoopsPending"];
     private int? _runningCount;
     private int? _pageBadgeCount;
     private IReadOnlyList<string> _runtimeOwnerKeys = [];
     private DateTimeOffset? _readinessCapture;
     private int _readinessVersion;
 
-    internal async Task ObserveCaptureAsync(DateTimeOffset? capturedAtUtc)
+    private void AcceptRuntime(JobSchedulerRuntimeOverview? overview)
     {
-        if (_lifetime.IsRetired || capturedAtUtc is null || capturedAtUtc == _readinessCapture) return;
+        _plane = overview?.LocalPlane;
+        _concurrency = overview?.Configuration.WorkerConcurrency ?? 0;
+        _runningCount = overview?.Owners.Sum(owner => owner.RunningCount);
+        _runtimeOwnerKeys = overview?.Owners.Select(owner => owner.OwnerKey).ToArray() ?? [];
+    }
+
+    internal async Task ObserveCaptureAsync(DateTimeOffset? capturedAtUtc, JobSchedulerRuntimeOverview? runtimeOverview)
+    {
+        if (_lifetime.IsRetired || capturedAtUtc == _readinessCapture) return;
         _readinessCapture = capturedAtUtc;
         var version = ++_readinessVersion;
+        if (ActivePanelIndex == 4 || capturedAtUtc is null)
+        {
+            AcceptRuntime(runtimeOverview);
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
         try
         {
             await _lifetime.RunAsync(async token =>
@@ -148,10 +177,7 @@
                 _lifetime.TryApply(() =>
                 {
                     if (version != _readinessVersion) return;
-                    var overview = result.IsFailure() ? null : result.Data;
-                    _ready = overview is null ? null : overview.LocalPlane.SchedulingReady && overview.LocalPlane.WorkerReady;
-                    _runningCount = overview?.Owners.Sum(owner => owner.RunningCount);
-                    _runtimeOwnerKeys = overview?.Owners.Select(owner => owner.OwnerKey).ToArray() ?? [];
+                    AcceptRuntime(result.IsFailure() ? null : result.Data);
                 });
             });
             if (!_lifetime.IsRetired) await InvokeAsync(StateHasChanged);
@@ -161,7 +187,7 @@
         {
             if (_lifetime.TryApply(() =>
                 {
-                    if (version == _readinessVersion) { _ready = null; _runningCount = null; _runtimeOwnerKeys = []; }
+                    if (version == _readinessVersion) AcceptRuntime(null);
                 })) await InvokeAsync(StateHasChanged);
         }
         if (!_lifetime.IsRetired && version == _readinessVersion && RuntimeOwnersChanged.HasDelegate)
@@ -178,7 +204,7 @@
                 changed = true;
                 ++_readinessVersion;
                 _readinessCapture = null;
-                _ready = null;
+                _plane = null;
                 _runningCount = null;
                 _pageBadgeCount = null;
                 _runtimeOwnerKeys = [];

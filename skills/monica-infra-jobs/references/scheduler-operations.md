@@ -60,6 +60,7 @@ For operator commands through `JobSchedulerFacade`:
 
 Key diagnostic distinctions:
 - **Created vs completed cohorts:** in analytics, `StateTotals` counts executions **created** in `[start, end)`, whereas terminal outcomes, trends, rankings, and durations measure records **completed** in that window.
+- **Compare job trends:** set `JobExecutionAnalyticsQuery.IncludeJobTrends = true` for a time comparison of ranked jobs. Each volume and failure row then includes `Trend` aligned to the snapshot's completion buckets, including zero-count intervals. The owner and job key together identify the row. The default is false and leaves each row's trend empty, saving the additional grouped read.
 - **Attempts vs retries:** `ExecutionAttempt` counts worker claims, while `RetryAttempt` counts failures that consumed retries; they are not a progress ratio.
 - **Presence vs health:** `Running` is a persisted lease state across the scope, not proof of local worker readiness; definition presence does not imply worker health. Absent definitions remain inspectable and policy-editable, but cannot be triggered or run.
 - **Duration semantics:** only an uncompleted `Running` record measures elapsed duration to observation time; queued retries do not count waiting time as active duration.

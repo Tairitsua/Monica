@@ -2,9 +2,9 @@
 .analytics-scope__controls{display:flex;gap:10px}
 .analytics-scope__field{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .analytics-scope__field>span{font-size:12px;color:var(--mo-color-text-muted)}
-.analytics-scope__field select{flex:1;min-width:0;min-height:32px;font-size:12.5px}
+.analytics-scope__field select{flex:1;min-width:0;min-height:33px;text-overflow:ellipsis;font-size:12.5px}
 .analytics-scope p{margin-top:7px;color:var(--mo-color-text-muted);font-size:10.5px;line-height:1.7}
 .analytics-scope p[hidden]{display:none}
-@media(max-width:500px){.analytics-scope__controls{flex-direction:column}
+@container scheduler (max-width: 600px){.analytics-scope__controls{flex-direction:column}
 .analytics-scope__field>span{width:60px}
 }

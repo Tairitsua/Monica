@@ -28,24 +28,37 @@
                 {
                     <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
                 }
+                @{ var standings = _state.StandingCounts; }
+                @if (standings.GetValueOrDefault("unknown") > 0 && _state.Standing != "unknown")
+                {
+                    <div class="catalog-evidence-notice">
+                        <MoIcon Icon="@MoIcons.Info" Size="17px" />
+                        <div>
+                            <b>@L["Architecture:EvidenceTitle"]</b>
+                            <p>@L["Architecture:EvidenceBody", standings["unknown"]]</p>
+                            <a href="@JobCatalogCursor.FilterUrl(Navigation, "standing", "unknown")">@L["Architecture:InspectUnknown"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+                        </div>
+                    </div>
+                }
                 @if (_state.HasLoadedFacets)
                 {
-                    <SchedulerCatalogComposition Definitions="@_state.Definitions" Tones="@_state.Evidence.ToDictionary(pair => pair.Key, pair => pair.Value.Tone)" Catalog="@_state.Catalog" Truncated="@_state.IsCatalogTruncated" Standing="@_state.Standing" Cadence="@_state.Cadence" ObservedAtUtc="@_state.ObservedAtUtc.GetValueOrDefault()" />
-                }
-                @if (_state.StandingCounts.GetValueOrDefault("unknown") > 0)
-                {
-                    <div class="catalog-evidence-notice"><MoIcon Icon="@MoIcons.Info" Size="17px" /><div><b>@L["Architecture:EvidenceTitle"]</b><p>@L["Architecture:EvidenceBody", _state.StandingCounts.GetValueOrDefault("unknown")]</p><a href="job-scheduler/catalog?standing=unknown">@L["Architecture:InspectUnknown"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a></div></div>
+                    <SchedulerCatalogComposition Catalog="@_state.Catalog" Items="@_state.CompositionFor(Map)"
+                                                 Tone="@_state.StandingToneOf" Standing="@_state.StandingOf" Bucket="@_state.CadenceOf"
+                                                 Truncated="@_state.IsCatalogTruncated" Owner="@_state.OwnerId"
+                                                 Cadence="@_state.Cadence" Map="@Map" Slot="@_state.Slot" />
                 }
                 <JobCatalogOperationalTable @ref="_catalogTable"
                                             ServerData="@_state.LoadTableAsync"
-                                            SelectedJobIds="@_state.SelectedJobIds" CanEdit="@_state.CanEdit"
+                                            SelectedJobIds="@_state.SelectedJobIds" CanEdit="@_state.CanSelect"
                                             TotalCount="@_state.TotalCount"
                                             PageSize="@_state.PageSize" StandingResolver="@_state.StandingOf"
-                                            StandingDetailResolver="@_state.StandingDetailOf" StandingToneResolver="@_state.StandingToneOf"
+                                            Findings="@_state.Findings" Slot="@_state.Slot" ObservedAtUtc="@_state.ObservedAtUtc" StandingToneResolver="@_state.StandingToneOf"
                                             PageSizeOptions="@_state.PageSizeOptions"
                                             IsMutating="@_state.IsMutating"
                                             IsQueryFailed="@(_state.Error is not null)"
-                                            EmptyText="@(_state.HasLoadedFacets && _state.JobTypeCounts.Values.Sum() == 0 ? L["Catalog:NoDefinitions"].Value : null)"
+                                            EmptyText="@(_state.HasLoadedFacets && _state.Slot is { } slot && !_state.IsCatalogTruncated && !_state.Catalog.Any(row => JobCatalogCursor.Key(row) == slot)
+                                                ? L["Catalog:Clock:Expired"].Value
+                                                : _state.HasLoadedFacets && _state.JobTypeCounts.Values.Sum() == 0 ? L["Catalog:NoDefinitions"].Value : null)"
                                             SelectionContent="@(_state.HasSelection ? RenderSelectionToolbar(_state) : null)"
                                             AllRecurringSelectionChanged="SetAllRecurringSelection"
                                             SelectionToggled="ToggleSelection"
@@ -61,7 +74,7 @@
                                           JobTypeCounts="@_state.JobTypeCounts"
                                           HasFacetEvidence="@_state.HasLoadedFacets"
                                           JobTypeSelected="SelectJobTypeAsync"
-                                          Standing="@_state.Standing" StandingCounts="@_state.StandingCounts" StandingSelected="SelectStandingAsync" Sort="@_state.CatalogSort" SortSelected="SelectSortAsync" Cadence="@_state.Cadence" SelectedDisabledState="@_state.SelectedDisabledState"
+                                          Standing="@_state.Standing" StandingCounts="@standings" Present="@Present" Slot="@_state.Slot" StandingSelected="SelectStandingAsync" Sort="@_state.CatalogSort" SortSelected="SelectSortAsync" Cadence="@_state.Cadence" SelectedDisabledState="@_state.SelectedDisabledState"
                                           DisabledStateSelected="SelectDisabledStateAsync"
                                           IsLoading="@(_state.IsLoading || _state.IsMutating)"
                                           SearchRequested="SearchAsync"
@@ -101,7 +114,11 @@
     [Parameter] public string? InitialCadence { get; set; }
     /// <summary>Gets route-held inventory ordering.</summary>
     [Parameter] public string? InitialSort { get; set; }
-    private (bool?, string?, string?, bool?, string?, string?, string?, string?) _filters;
+    /// <summary>Gets the current presentation without resetting the inventory or its selection.</summary>
+    [Parameter] public string? Map { get; set; }
+    /// <summary>Gets the route-held exact cursor or unscheduled status filter.</summary>
+    [Parameter] public string? InitialSlot { get; set; }
+    private (bool?, string?, string?, bool?, string?, string?, string?, string?, string?) _filters;
     private void ApplyRoute()
     {
         if (_state is not { } state) return;
@@ -110,10 +127,11 @@
         state.SearchText = InitialSearch;
         state.SelectedJobType = Enum.TryParse<JobType>(InitialType, true, out var type) && Enum.IsDefined(type) ? type : null;
         state.SelectedDisabledState = InitialDisabled;
-        state.Standing = InitialStanding;
+        state.Standing = InitialStanding == "all" ? null : InitialStanding;
         state.Cadence = InitialCadence;
-        state.CatalogSort = InitialSort ?? "attention";
-        _filters = (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort);
+        state.Slot = InitialSlot;
+        state.CatalogSort = InitialSort is "capacity" or "name" or "owner" or "next" ? InitialSort : "attention";
+        _filters = (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort, InitialSlot);
     }
     private JobCatalogPageState? _state;
     private JobCatalogOperationalTable? _catalogTable;
@@ -132,10 +150,6 @@
         _triggerDialogs = new(OpenTriggerDialog, CompleteTriggerAsync);
         _state = PageStateFactory.Create(UiOptions.Value.DefaultPageSize);
         _state.Changed += OnStateChangedAsync;
-        _state.ApplyInitialQuery(Present, Owner);
-        _state.SelectedJobType = Enum.TryParse<JobType>(InitialType, true, out var type) && Enum.IsDefined(type) ? type : null;
-        _state.SelectedDisabledState = InitialDisabled;
-        _state.SearchText = InitialSearch;
         ApplyRoute();
         await _state.InitializeAsync();
     }
@@ -143,7 +157,7 @@
     protected override async Task OnParametersSetAsync()
     {
         if (_disposed || _state is not { } state) return;
-        if (_filters != (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort))
+        if (_filters != (Present, Owner, InitialType, InitialDisabled, InitialSearch, InitialStanding, InitialCadence, InitialSort, InitialSlot))
         {
             ApplyRoute(); state.Search(); await ReloadFromFirstPageAsync();
         }
@@ -194,8 +208,8 @@
         </div>
         <div class="catalog-selection__actions">
             <button type="button" class="mo-button" data-variant="text" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => { if (state.IsCurrent(selection)) state.SelectAllRecurring(false); })">@L["Catalog:Selection:Clear"]</button>
-            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
-            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@(state.IsMutating || state.IsLoading || state.HasManualOnlySuppressedSelection || selection.Jobs.All(row => row.Definition.IsDisabled))" @onclick="@(() => ApplyBatchDisabledAsync(selection, true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@(state.IsMutating || state.IsLoading || selection.Jobs.All(row => !row.Definition.IsDisabled))" @onclick="@(() => ApplyBatchDisabledAsync(selection, false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
         </div>
     </section>;
 
@@ -218,13 +232,18 @@
     private async Task RefreshCatalogAsync()
     {
         if (_state is not { } state || _disposed) return;
-        try { await state.RefreshCompositionAsync(); await ReloadTableAsync(); }
+        try { await (_catalogTable is null ? state.RefreshCompositionAsync() : ReloadTableAsync()); }
         catch (OperationCanceledException) when (_disposed || state.IsDisposed) { }
     }
 
     private async Task ResetAsync()
     {
-        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobCatalogPage.PAGE_URL.TrimStart('/')); return; }
+        var url = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["owner"] = null, ["type"] = null, ["paused"] = null, ["present"] = null, ["q"] = null,
+            ["standing"] = null, ["cadence"] = null, ["slot"] = null
+        });
+        if (url != Navigation.Uri) { Navigation.NavigateTo(url); return; }
         _state?.Reset();
         await ReloadFromFirstPageAsync();
     }
@@ -317,8 +336,8 @@
     {
         var state = _state;
         if (state is null || _disposed || _batchDialogs is null || !state.IsCurrent(selection)) return;
-        var selected = selection.Jobs;
-        if (selected.Count == 0) return;
+        var selected = selection.Jobs.Where(row => row.Definition.IsDisabled != disabled).ToArray();
+        if (selected.Length == 0) return;
         if (disabled && selected.Any(JobSchedulerUiPresentation.IsManualOnlySuppressed))
         {
             Notifications.Publish(L["Catalog:Batch:PauseUnavailableManual"], MoNoticeKind.Info);
@@ -334,9 +353,8 @@
             L[request.Disabled ? "Catalog:Batch:PauseMessage" : "Catalog:Batch:ResumeMessage"],
             L[request.Disabled ? "Catalog:Actions:PauseSelected" : "Catalog:Actions:ResumeSelected"],
             L["Common:Cancel"], danger: request.Disabled,
-            target: request.Summaries is [var job]
-                ? job.Definition.EffectiveConfiguration.JobName
-                : L["Catalog:Selection:Count", request.Summaries.Count].Value);
+            target: string.Join(Environment.NewLine, request.Summaries.Select(row =>
+                $"{row.Definition.EffectiveConfiguration.JobName} · {row.Definition.OwnerKey} / {row.Definition.Declaration.JobKey}")));
 
     private async Task CompleteBatchAsync(CatalogBatchRequest request, MoDialogOutcome confirmation)
     {

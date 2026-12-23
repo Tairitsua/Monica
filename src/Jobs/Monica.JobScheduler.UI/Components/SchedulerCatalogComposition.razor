@@ -1,124 +1,286 @@
+@using System.Globalization
+@using Monica.UI.Shared.Services
 @inject NavigationManager Navigation
-@using Monica.UI.Shared.Components.Visual
+@inject MoTimeFormatter Time
+@inject SchedulerTimePresentation TimePresentation
 @inject IStringLocalizer<JobSchedulerResource> L
-<section class="catalog-composition" aria-labelledby="catalog-composition-title">
-    <div class="catalog-composition__decision">
-        <div><p id="catalog-composition-title">@L["Workspace:Inventory"]</p><MoDisplayValue Value="@_present.Count.ToString()" Unit="@L["Workspace:PublishedDefinitions"]" /><small>@L["Workspace:DefinitionBreakdown", _recurring, _present.Count - _recurring, Definitions.Count - _present.Count]</small></div>
-        <p class="catalog-composition__finding">
-            <MoRichFinding Template="@L["Workspace:CatalogOwners"].Value" Values="@([CountMark(_present.Count, MoVisualRole.Primary), CountMark(_owners.Length)])" />@(" ")
-            @if (_largestOwner is { } largest)
+
+<section class="catalog-composition" aria-label="@L["Workspace:Inventory"]">
+    <header>
+        <nav aria-label="@L["Workspace:OwnerCadence"]">
+            @foreach (var view in new[] { "clock", "rhythm", "matrix" })
             {
-                <MoRichFinding Template="@L["Workspace:CatalogOwnerCount"].Value" Values="@([OwnerMark(largest), CountMark(_present.Count(d => d.OwnerKey == largest))])" />@(" ")
+                <a href="@FilterUrl("map", view == "clock" ? null : view)" aria-current="@(View == view ? "true" : null)">@L[$"Catalog:Map:{view}"]</a>
             }
-            @if (_failures > 0)
-            {
-                <MoRichFinding Template="@L["Workspace:CatalogFailures"].Value" Values="@([CountMark(_failures, MoVisualRole.Error)])" />@(" ")
-            }
-            @if (_slow > 0)
-            {
-                <MoRichFinding Template="@L["Workspace:CatalogSlow"].Value" Values="@([CountMark(_slow, MoVisualRole.Error)])" />@(" ")
-            }
-            @if (_never > 0)
-            {
-                <MoRichFinding Template="@L["Workspace:CatalogNever"].Value" Values="@([CountMark(_never, MoVisualRole.Primary)])" />
-            }
-        </p>
-    </div>
-    @if (!_expanded)
+        </nav>
+        <p>@L["Catalog:Tally", Catalog.Count, _recurring, _present - _recurring, Catalog.Count - _present]</p>
+    </header>
+    @if (View == "clock")
     {
-        <div class="catalog-composition__spectrum">
-            <header class="catalog-composition__spectrum-head">
-                <span>@L["Workspace:CadenceSpectrum"]</span>
-                @Legend
-            </header>
-            <div class="catalog-composition__cadences" role="group" aria-label="@L["Workspace:CadenceSpectrum"]">
-                @foreach (var bucket in SchedulerCadence.Buckets)
+        @if (_slots.Length > 0)
+        {
+            var current = _hovered ?? _focused ?? _initial;
+            var reading = _slots[current];
+            <div class="catalog-clock">
+                <a class="catalog-clock__reading" href="@SlotUrl(reading.Key)" title="@L["Catalog:Clock:Filter"]"
+                   aria-current="@(Slot == reading.Key ? "true" : null)">
+                    <span>@L[_slots.Length > 1 && current == _peak && Slot != reading.Key ? "Catalog:Clock:Peak" : "Catalog:Clock:Focus"] <time>@Time.FormatDate(reading.At)</time></span>
+                    <strong>@Time.Format(reading.At, "HH:mm")<small>@Time.Format(reading.At, "':'ss")</small></strong>
+                    <span>
+                        <b>@L["Catalog:Clock:Group", reading.Rows.Length]</b>
+                        @if (reading.Attention > 0) { <span>@L["Catalog:Clock:Attention", reading.Attention]</span> }
+                        <MoIcon Icon="@(Slot == reading.Key ? MoIcons.Close : MoIcons.ArrowDown)" Size="14px" />
+                    </span>
+                </a>
+                @if (_slots.Length == 1)
                 {
-                    var definitions = Definitions.Where(d => _buckets.GetValueOrDefault(d.Id) == bucket).ToArray();
-                    if (definitions.Length == 0) continue;
-                    var active = Cadence == bucket;
-                    <div class="catalog-composition__cadence @(active ? "is-active" : null)">
-                        <div class="catalog-composition__cadence-bar" aria-hidden="true">
-                            @foreach (var role in definitions.GroupBy(Tone))
-                            {
-                                <span data-tone="@role.Key" style="@($"flex-grow:{role.Count()}")"></span>
-                            }
-                        </div>
-                        <a href="@FilterUrl("cadence", active ? null : bucket)" aria-current="@(active ? "true" : null)"><span>@L[$"Workspace:Cadences:{bucket}"]</span><b>@definitions.Length.ToString("N0")</b></a>
-                        <div class="catalog-composition__marks">@foreach (var definition in definitions) { @Mark(definition) }</div>
+                    <div class="catalog-clock__single">
+                        @foreach (var row in reading.Rows.Take(3))
+                        {
+                            <a href="@JobSchedulerUiUrls.JobDefinition(row.Definition.Id, Navigation)" title="@row.Definition.Declaration.JobKey">
+                                <code>@row.Definition.OwnerKey</code>
+                                <b>@row.Definition.EffectiveConfiguration.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></b>
+                                <small>@L[$"Workspace:Standings:{Standing(row)}"]</small>
+                            </a>
+                        }
+                        @if (reading.Rows.Length > 3) { <a href="@SlotUrl(reading.Key)">+@(reading.Rows.Length - 3)</a> }
                     </div>
+                }
+                else
+                {
+                    <div @key="_links" class="catalog-clock__columns" role="group" aria-label="@L["Catalog:Clock:Keyboard"]"
+                         @onmouseleave="@(() => _hovered = null)" style="@($"--unit:{_unit}px")">
+                        @for (var i = 0; i < _slots.Length; i++)
+                        {
+                            var index = i;
+                            var slot = _slots[index];
+                            var day = Time.Format(slot.At, "MM-dd");
+                            var first = index == 0 || day != Time.Format(_slots[index - 1].At, "MM-dd");
+                            var label = $"{Time.Format(slot.At)} · {L["Catalog:Clock:Group", slot.Rows.Length]} · {L["Catalog:Clock:Attention", slot.Attention]}";
+                            <a @ref="_links[index]" class="catalog-clock__slot @(first ? "is-first" : null) @(index == current ? "is-reading" : null)"
+                               href="@SlotUrl(slot.Key)" aria-current="@(Slot == slot.Key ? "true" : null)" tabindex="@(index == (_focused ?? _initial) ? 0 : -1)"
+                               title="@label" aria-label="@label" @onmouseenter="@(() => _hovered = index)"
+                               @onfocus="@(() => Focus(index))" @onblur="@(() => _focused = null)" @onkeydown="@(e => MoveAsync(e, index))">
+                                <span class="catalog-clock__tower" aria-hidden="true">
+                                    <b>@slot.Rows.Length</b>
+                                    @foreach (var row in slot.Rows) { <i data-tone="@Tone(row)"></i> }
+                                </span>
+                                <time>@Time.Format(slot.At, "HH:mm:ss")</time>
+                                <small>@(first || index == current ? day : null)</small>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+            @if (_slots.Length > 5)
+            {
+                <div class="catalog-clock__step">
+                    <button type="button" aria-label="@L["Catalog:Clock:Earlier"]" disabled="@(current == 0)" @onclick="@(() => StepAsync(current - 5))"><MoIcon Icon="@MoIcons.ChevronLeft" Size="14px" /></button>
+                    <span>@(current + 1) / @_slots.Length</span>
+                    <button type="button" aria-label="@L["Catalog:Clock:Later"]" disabled="@(current + 1 == _slots.Length)" @onclick="@(() => StepAsync(current + 5))"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></button>
+                </div>
+            }
+        }
+        else { <p class="catalog-composition__empty">@L[Items.Count > 0 ? "Catalog:Clock:Waiting" : "Catalog:Empty"]</p> }
+        <div class="catalog-clock__scale">
+            @if (_slots.Length > 0)
+            {
+                <b>@L["Catalog:Clock:Scheduled", _slots.Sum(slot => slot.Rows.Length)]</b>
+                <span>@L["Catalog:Clock:Notice"]</span>
+                @Legend
+            }
+            <div class="catalog-clock__rest" role="group" aria-label="@L["Catalog:Clock:Unscheduled"]">
+                @foreach (var group in _rest)
+                {
+                    <a href="@SlotUrl(group.Key)" aria-current="@(Slot == group.Key ? "true" : null)">
+                        @JobCatalogCursor.Label(group.Key, TimePresentation, L) <b>@group.Count()</b>
+                    </a>
                 }
             </div>
         </div>
     }
-    <button class="catalog-composition__toggle" type="button" aria-expanded="@((_expanded).ToString().ToLowerInvariant())" @onclick="@(() => _expanded = !_expanded)"><span><MoIcon Icon="@MoIcons.Grid" Size="1rem" /><b>@L["Workspace:OwnerCadence"]</b><small>@L["Workspace:MapDescription"]</small></span><span>@L[_expanded ? "Workspace:CollapseMap" : "Workspace:ExpandMap"]<MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="1rem" /></span></button>
-    @if (_expanded)
+    else if (Items.Count == 0) { <p class="catalog-composition__empty">@L["Catalog:Empty"]</p> }
+    else if (View == "rhythm")
     {
-        <div class="catalog-composition__matrix">
-            @Legend
-            <table><thead><tr><th>@L["Catalog:Columns:Owner"]</th>@foreach(var bucket in SchedulerCadence.Buckets) { <th><a href="@FilterUrl("cadence", Cadence == bucket ? null : bucket)" aria-current="@(Cadence == bucket ? "true" : null)">@L[$"Workspace:Cadences:{bucket}"]</a></th> }<th></th></tr></thead><tbody>@foreach(var owner in _owners)
+        <div @key="_links" class="catalog-composition__cadences">
+            @foreach (var bucket in _buckets)
             {
-                <tr><th><a href="@FilterUrl("owner", owner)">@owner</a></th>@foreach(var bucket in SchedulerCadence.Buckets) { <td data-label="@L[$"Workspace:Cadences:{bucket}"]"><div class="catalog-composition__marks">@foreach(var definition in Definitions.Where(d => d.OwnerKey == owner && _buckets.GetValueOrDefault(d.Id) == bucket)) { @Mark(definition) }</div></td> }<td class="catalog-composition__total">@Definitions.Count(d => d.OwnerKey == owner)</td></tr>
-            }</tbody></table>
+                var group = _marks.Where(mark => mark.Bucket == bucket).ToArray();
+                <div class="catalog-composition__cadence">
+                    <a href="@CadenceUrl(bucket)" aria-current="@(Cadence == bucket ? "true" : null)">@L[$"Workspace:Cadences:{bucket}"] <b>@group.Length</b></a>
+                    <div class="catalog-composition__marks">@foreach (var mark in group) { @MarkLink(mark) }</div>
+                </div>
+            }
+        </div>
+        <div class="catalog-composition__caption"><span>@L["Workspace:CadenceSpectrum"]</span>@Legend</div>
+    }
+    else
+    {
+        <div class="catalog-composition__caption"><span>@L["Workspace:MapDescription"] · @L["Catalog:MatrixHelp"]</span>@Legend</div>
+        <div @key="_links" class="catalog-composition__matrix">
+            <table aria-label="@L["Workspace:OwnerCadence"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Catalog:Columns:Owner"]</th>
+                        @foreach (var bucket in _buckets)
+                        {
+                            <th scope="col"><a href="@CadenceUrl(bucket)" aria-current="@(Cadence == bucket ? "true" : null)">@L[$"Workspace:Cadences:{bucket}"]</a></th>
+                        }
+                        <th scope="col" aria-label="@L["Catalog:Title"]"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var owner in _marks.GroupBy(mark => mark.Row.Definition.OwnerKey))
+                    {
+                        var cells = owner.ToLookup(mark => mark.Bucket);
+                        <tr>
+                            <th scope="row"><a href="@FilterUrl("owner", Owner == owner.Key ? null : owner.Key)" aria-current="@(Owner == owner.Key ? "true" : null)">@owner.Key</a></th>
+                            @foreach (var bucket in _buckets)
+                            {
+                                <td class="@(Cadence == bucket || Owner == owner.Key ? "is-active" : null)">
+                                    <div class="catalog-composition__marks">@foreach (var mark in cells[bucket]) { @MarkLink(mark) }</div>
+                                </td>
+                            }
+                            <td class="catalog-composition__total">@owner.Count()</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     }
     @if (Truncated) { <footer>@L["Workspace:CatalogTruncated"]</footer> }
 </section>
+
 @code {
-    /// <summary>Gets the accepted definition capture shared with the inventory.</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<JobDefinition> Definitions { get; set; } = [];
-    /// <summary>Gets the accepted operational summaries, including exact latest execution evidence.</summary>
-    [Parameter] public IReadOnlyList<JobOperationalSummary> Catalog { get; set; } = [];
-    /// <summary>Gets semantic mark roles derived from the same loaded execution sample.</summary>
-    [Parameter] public IReadOnlyDictionary<JobId,string> Tones { get; set; } = new Dictionary<JobId,string>();
-    /// <summary>Gets the selected standing.</summary>
-    [Parameter] public string? Standing { get; set; }
+    /// <summary>Gets every accepted retained definition for the unfiltered tally.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<JobOperationalSummary> Catalog { get; set; } = [];
+    /// <summary>Gets the rows in the current view with its own facet excluded.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<JobOperationalSummary> Items { get; set; } = [];
+    /// <summary>Maps a row to its assessment role.</summary>
+    [Parameter, EditorRequired] public Func<JobOperationalSummary, string> Tone { get; set; } = null!;
+    /// <summary>Gets the operational standing used by the inventory.</summary>
+    [Parameter, EditorRequired] public Func<JobOperationalSummary, string> Standing { get; set; } = null!;
+    /// <summary>Gets the cadence evaluated once at capture.</summary>
+    [Parameter, EditorRequired] public Func<JobOperationalSummary, string> Bucket { get; set; } = null!;
+    /// <summary>Gets the current map mode. The default is the exact occurrence clock.</summary>
+    [Parameter] public string? Map { get; set; }
+    /// <summary>Gets the selected occurrence key or missing-cursor reason.</summary>
+    [Parameter] public string? Slot { get; set; }
+    /// <summary>Gets the selected owner.</summary>
+    [Parameter] public string? Owner { get; set; }
     /// <summary>Gets the selected cadence.</summary>
     [Parameter] public string? Cadence { get; set; }
     /// <summary>Gets whether the definition capture reached its disclosed bound.</summary>
     [Parameter] public bool Truncated { get; set; }
-    /// <summary>Gets the snapshot instant for calendar-aware cadence projection.</summary>
-    [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
+
     private static readonly (string Tone, string Key)[] LEGEND =
     [
-        ("error", "Workspace:FailureSignal"),
-        ("warning", "Workspace:CadenceWarning"),
-        ("success", "Workspace:Standings:healthy"),
-        ("primary", "Workspace:Standings:ondemand"),
-        ("paused", "Workspace:Standings:paused"),
-        ("absent", "Workspace:Standings:absent"),
+        ("error", "Workspace:FailureSignal"), ("warning", "Workspace:CadenceWarning"),
+        ("success", "Workspace:Standings:healthy"), ("primary", "Workspace:Standings:ondemand"),
+        ("paused", "Workspace:Standings:paused"), ("absent", "Workspace:Standings:absent"),
         ("neutral", "Workspace:Standings:unknown")
     ];
     private RenderFragment Legend => @<div class="catalog-composition__legend">
-        @foreach (var item in LEGEND)
+        @foreach (var item in LEGEND.Where(item => _tones.Contains(item.Tone)))
         {
             <span><i data-tone="@item.Tone" aria-hidden="true"></i>@L[item.Key]</span>
         }
     </div>;
-    private bool _expanded;
-    private int _recurring, _failures, _slow, _never;
-    private List<JobDefinition> _present = [];
-    private string[] _owners = [];
-    private string? _largestOwner;
-    private Dictionary<JobId,string> _buckets = [];
+    private RenderFragment MarkLink(Mark mark) => @<a @ref="_links[mark.Index]" class="catalog-composition__mark"
+        href="@JobSchedulerUiUrls.JobDefinition(mark.Row.Definition.Id, Navigation)" data-tone="@Tone(mark.Row)"
+        title="@Label(mark.Row)" aria-label="@Label(mark.Row)" tabindex="@(mark.Index == _initial ? 0 : -1)"
+        @onfocus="@(() => _initial = mark.Index)" @onkeydown="@(e => MoveAsync(e, mark.Index))"></a>;
+
+    private sealed record ClockGroup(string Key, DateTimeOffset At, JobOperationalSummary[] Rows, int Attention);
+    private sealed record Mark(int Index, int OwnerIndex, string Bucket, JobOperationalSummary Row);
+    private string View => Map is "matrix" or "rhythm" ? Map : "clock";
+    private int _present, _recurring, _initial, _peak;
+    private int? _focused, _hovered;
+    private string _unit = "10";
+    private ClockGroup[] _slots = [];
+    private IGrouping<string, JobOperationalSummary>[] _rest = [];
+    private ElementReference[] _links = [];
+    private HashSet<string> _tones = [];
+    private List<Mark> _marks = [];
+    private string[] _buckets = [];
+
     protected override void OnParametersSet()
     {
-        _present = Definitions.Where(d => d.IsPresent).ToList();
-        _recurring = _present.Count(d => d.Declaration.JobType == JobType.Recurring);
-        _owners = Definitions.GroupBy(d => d.OwnerKey,StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key,StringComparer.Ordinal).Select(g => g.Key).ToArray();
-        _largestOwner = _present.GroupBy(d => d.OwnerKey,StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key,StringComparer.Ordinal).Select(g => g.Key).FirstOrDefault();
-        _buckets = Definitions.ToDictionary(d => d.Id,d => SchedulerCadence.Bucket(d,ObservedAtUtc));
-        var failing = Catalog.Where(row => row.LatestExecution?.State == JobExecutionState.Failed).ToArray();
-        _failures = failing.Length;
-        _slow = failing.Count(row => row.Definition.EffectiveConfiguration.RetryCount == 0 && _buckets.GetValueOrDefault(row.Definition.Id) is "1h" or "hours" or "1d" or "1mo");
-        _never = Catalog.Count(row => row.Definition.IsPresent && row.Definition.Declaration.JobType == JobType.Triggered && row.LatestExecution is null);
+        _present = Catalog.Count(row => row.Definition.IsPresent);
+        _recurring = Catalog.Count(row => row.Definition.IsPresent && row.Definition.Declaration.JobType == JobType.Recurring);
+        _hovered = _focused = null;
+        _initial = 0;
+        var rows = Items.OrderByDescending(row => Standing(row) == "attention")
+            .ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture);
+        if (View == "clock")
+        {
+            var groups = rows.GroupBy(JobCatalogCursor.Key).ToArray();
+            static bool HasCursor(IGrouping<string, JobOperationalSummary> group) => group.First() is
+                { Definition.IsPresent: true, RecurringScheduleStatus: JobRecurringScheduleStatus.Scheduled, NextOccurrenceUtc: not null };
+            _slots = groups.Where(HasCursor)
+                .Select(group => new ClockGroup(group.Key, group.First().NextOccurrenceUtc!.Value, group.ToArray(), group.Count(row => Standing(row) == "attention")))
+                .OrderBy(group => group.At).ToArray();
+            _rest = groups.Where(group => !HasCursor(group))
+                .OrderByDescending(group => group.Count()).ToArray();
+            if (_slots.Length != 0)
+            {
+                _peak = Array.IndexOf(_slots, _slots.MaxBy(slot => slot.Rows.Length));
+                var pinned = Array.FindIndex(_slots, group => group.Key == Slot);
+                _initial = pinned < 0 ? _peak : pinned;
+                _unit = Math.Min(10, 66d / _slots[_peak].Rows.Length).ToString("0.####", CultureInfo.InvariantCulture);
+            }
+            _tones = _slots.SelectMany(group => group.Rows).Select(Tone).ToHashSet();
+            if (_links.Length != _slots.Length) _links = new ElementReference[_slots.Length];
+            return;
+        }
+
+        _tones = Items.Select(Tone).ToHashSet();
+        var buckets = Items.ToLookup(Bucket);
+        _buckets = SchedulerCadence.Buckets.Where(bucket => buckets.Contains(bucket) || bucket == Cadence).ToArray();
+        _marks = [];
+        if (View == "matrix")
+        {
+            var index = 0;
+            foreach (var owner in rows.GroupBy(row => row.Definition.OwnerKey).OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.Ordinal))
+            {
+                var cells = owner.ToLookup(Bucket);
+                foreach (var bucket in _buckets)
+                    foreach (var row in cells[bucket]) _marks.Add(new Mark(_marks.Count, index, bucket, row));
+                index++;
+            }
+        }
+        else
+        {
+            foreach (var bucket in _buckets)
+                foreach (var row in buckets[bucket]) _marks.Add(new Mark(_marks.Count, 0, bucket, row));
+        }
+        if (_links.Length != _marks.Count) _links = new ElementReference[_marks.Count];
     }
-    private string Tone(JobDefinition definition) => !definition.IsPresent ? "absent" : definition.IsDisabled ? "paused" : Tones.GetValueOrDefault(definition.Id) ?? "neutral";
-    private string Label(JobDefinition definition) => $"{definition.EffectiveConfiguration.JobName} · {definition.OwnerKey}";
-    private string FilterUrl(string key,string? value) => Navigation.GetUriWithQueryParameters(new Dictionary<string,object?> { [key] = value, ["instanceId"] = null });
-    private RenderFragment CountMark(int value, MoVisualRole role = MoVisualRole.Neutral) =>
-        @<MoValueMark Role="@(value == 0 ? MoVisualRole.Neutral : role)">@value.ToString("N0")</MoValueMark>;
-    private RenderFragment OwnerMark(string owner) =>
-        @<MoValueMark Role="MoVisualRole.Neutral" Href="@FilterUrl("owner", owner)">@owner</MoValueMark>;
-    private RenderFragment Mark(JobDefinition definition) => @<a class="catalog-composition__mark" data-tone="@Tone(definition)" href="@JobSchedulerUiUrls.JobDefinition(definition.Id,Navigation)" title="@Label(definition)" aria-label="@Label(definition)"></a>;
+
+    private void Focus(int index) { _hovered = null; _focused = index; }
+    private Task StepAsync(int index) => _links[Math.Clamp(index, 0, _links.Length - 1)].FocusAsync().AsTask();
+
+    private async Task MoveAsync(KeyboardEventArgs args, int index)
+    {
+        int? target = args.Key switch
+        {
+            "ArrowLeft" => index - 1, "ArrowRight" => index + 1,
+            "Home" => 0, "End" => _links.Length - 1, _ => null
+        };
+        if (View == "matrix" && args.Key is "ArrowDown" or "ArrowUp")
+        {
+            var current = _marks[index];
+            var row = current.OwnerIndex + (args.Key == "ArrowDown" ? 1 : -1);
+            var column = Array.IndexOf(_buckets, current.Bucket);
+            target = _marks.Where(mark => mark.OwnerIndex == row)
+                .MinBy(mark => Math.Abs(Array.IndexOf(_buckets, mark.Bucket) - column))?.Index;
+        }
+        if (target is { } next && next >= 0 && next < _links.Length) await StepAsync(next);
+    }
+
+    private string Label(JobOperationalSummary row) =>
+        $"{row.Definition.EffectiveConfiguration.JobName} · {row.Definition.OwnerKey} · {row.Definition.Declaration.JobKey} · {L[$"Workspace:Standings:{Standing(row)}"]}";
+    private string SlotUrl(string key) => FilterUrl("slot", Slot == key ? null : key);
+    private string CadenceUrl(string bucket) => FilterUrl("cadence", Cadence == bucket ? null : bucket);
+    private string FilterUrl(string key, string? value) => JobCatalogCursor.FilterUrl(Navigation, key, value);
 }

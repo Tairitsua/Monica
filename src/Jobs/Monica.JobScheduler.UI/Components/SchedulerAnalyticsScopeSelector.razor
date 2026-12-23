@@ -18,16 +18,16 @@
         </label>
         <label class="analytics-scope__field">
             <span>@L["Executions:Columns:Definition"]</span>
-            <select class="mo-input" @bind:get="@(Job ?? string.Empty)" @bind:set="SelectJobAsync"
+            <select class="mo-input" @bind:get="@SelectedJob" @bind:set="SelectJobAsync"
                     disabled="@(_loading || CapturedAtUtc is null)">
                 <option value="">@L["Workspace:AllJobs"]</option>
                 @foreach (var definition in Jobs)
                 {
-                    <option value="@definition.Declaration.JobKey">@definition.EffectiveConfiguration.JobName</option>
+                    <option value="@JobValue(definition)">@definition.EffectiveConfiguration.JobName@(Owner is null ? $" · {definition.OwnerKey}" : null)</option>
                 }
-                @if (Job is not null && !Jobs.Any(definition => definition.Declaration.JobKey == Job))
+                @if (Job is not null && (Owner is null || !Jobs.Any(definition => definition.Declaration.JobKey == Job)))
                 {
-                    <option value="@Job">@Job</option>
+                    <option value="@SelectedJob" disabled>@Job</option>
                 }
             </select>
         </label>
@@ -43,7 +43,7 @@
     /// <summary>Gets the callback that changes owner and clears its dependent job selection.</summary>
     [Parameter] public EventCallback<string?> OwnerChanged { get; set; }
     /// <summary>Gets the callback that persists an exact logical job key.</summary>
-    [Parameter] public EventCallback<string?> JobChanged { get; set; }
+    [Parameter] public EventCallback<JobId?> JobChanged { get; set; }
     /// <summary>Gets the accepted analytics observation that requests fresh, independently sampled definition choices.</summary>
     [Parameter] public DateTimeOffset? CapturedAtUtc { get; set; }
 
@@ -56,7 +56,6 @@
     private IEnumerable<string> Owners => _definitions.Select(definition => definition.OwnerKey)
         .Concat(Owner is null ? [] : new[] { Owner }).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
     private IEnumerable<JobDefinition> Jobs => _definitions.Where(definition => Owner is null || definition.OwnerKey == Owner)
-        .DistinctBy(definition => definition.Declaration.JobKey, StringComparer.Ordinal)
         .OrderBy(definition => definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture);
 
     protected override async Task OnParametersSetAsync()
@@ -88,7 +87,16 @@
     }
 
     private Task SelectOwnerAsync(string? value) => OwnerChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
-    private Task SelectJobAsync(string? value) => JobChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
+    private string SelectedJob => Job is null ? string.Empty : JobValue(Owner ?? string.Empty, Job);
+    private static string JobValue(JobDefinition definition) => JobValue(definition.OwnerKey, definition.Declaration.JobKey);
+    private static string JobValue(string owner, string job) => $"{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(job)}";
+
+    private Task SelectJobAsync(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return JobChanged.InvokeAsync(null);
+        var selected = Jobs.FirstOrDefault(definition => JobValue(definition) == value);
+        return selected is null ? Task.CompletedTask : JobChanged.InvokeAsync(new JobId(selected.OwnerKey, selected.Declaration.JobKey));
+    }
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => ValueTask.CompletedTask);
 }

@@ -25,3 +25,14 @@
 .job-detail-header__status[data-tone=error]{--tone:var(--mo-color-error)}
 .job-detail-header__status>i{flex:none;width:7px;height:7px;background:var(--tone);border-radius:2px}
 .job-detail-header__actions .mo-button[data-variant="outlined"]{border-color:var(--mo-color-input-border)}
+
+.job-detail-header__eyebrow { overflow-wrap:anywhere; }
+.job-detail-header__capacity, .job-detail-header__admission, .job-detail-header__capacity span {
+    display:flex; align-items:center; gap:6px; font-size:12px; line-height:1.55; color:var(--mo-color-text-muted);
+}
+.job-detail-header__capacity { gap:6px 18px; flex-wrap:wrap; margin-top:16px; }
+.job-detail-header__capacity span { flex-wrap:wrap; }
+.job-detail-header__capacity b, .job-detail-header__capacity time { color:var(--mo-color-text); font:550 12px var(--mo-font-family-mono); }
+.job-detail-header__capacity small { font-size:11.5px; }
+.job-detail-header__admission { margin:10px 0 0; }
+.job-detail-header__admission ::deep .mo-icon { flex:none; }

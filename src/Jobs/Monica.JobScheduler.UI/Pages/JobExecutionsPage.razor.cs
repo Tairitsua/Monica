@@ -32,9 +32,9 @@ public partial class JobExecutionsPage
     [SupplyParameterFromQuery(Name = "owner")] public string? InitialOwner { get; set; }
     /// <summary>Gets the exact job scope carried by a cross-page drilldown.</summary>
     [SupplyParameterFromQuery(Name = "job")] public string? InitialJob { get; set; }
-    /// <summary>Gets the inclusive UTC creation bound as an exact offset-qualified ISO instant or Unix milliseconds.</summary>
+    /// <summary>Gets the inclusive UTC query bound as an exact offset-qualified ISO instant or Unix milliseconds.</summary>
     [SupplyParameterFromQuery(Name = "from")] public string? InitialFrom { get; set; }
-    /// <summary>Gets the exclusive UTC creation bound as an exact offset-qualified ISO instant or Unix milliseconds.</summary>
+    /// <summary>Gets the exclusive UTC query bound as an exact offset-qualified ISO instant or Unix milliseconds.</summary>
     [SupplyParameterFromQuery(Name = "to")] public string? InitialTo { get; set; }
     /// <summary>Gets the route-held case-insensitive identifier search.</summary>
     [SupplyParameterFromQuery(Name = "q")] public string? InitialSearch { get; set; }
@@ -42,4 +42,16 @@ public partial class JobExecutionsPage
     [SupplyParameterFromQuery(Name = "range")] public string? InitialRange { get; set; }
     /// <summary>Gets the interval basis. Analytics uses completed; ordinary entry uses creation.</summary>
     [SupplyParameterFromQuery(Name = "time")] public string? InitialTime { get; set; }
+
+    [SupplyParameterFromQuery(Name = "fromDay")] private string? FirstDay { get; set; }
+
+    [SupplyParameterFromQuery(Name = "toDay")] private string? LastDay { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")] private string? Sort { get; set; }
+
+    [SupplyParameterFromQuery(Name = "dir")] private string? Direction { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")] private string? Page { get; set; }
+
+    [SupplyParameterFromQuery(Name = "size")] private string? Size { get; set; }
 }

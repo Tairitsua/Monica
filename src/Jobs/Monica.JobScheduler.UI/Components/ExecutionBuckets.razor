@@ -1,4 +1,4 @@
-<mo-execution-buckets style="--bucket-count:@Count" data-select-range="@RangeSelected.HasDelegate" @onchange="SelectRangeAsync">
+<mo-execution-buckets style="--bucket-count:@Count" data-select-range="@(RangeSelected.HasDelegate ? "true" : null)" @onchange="SelectRangeAsync">
     @ChildContent
 </mo-execution-buckets>
 
@@ -8,7 +8,7 @@
     /// <summary>Gets the number of intervals in each outcome lane of this snapshot.</summary>
     [Parameter, EditorRequired] public int Count { get; set; }
 
-    /// <summary>Gets one lane per outcome followed by the common time axis.</summary>
+    /// <summary>Gets the aligned state and job links, or the single interactive ledger strip.</summary>
     /// <remarks>Each interval carries a zero-based data-bucket. Only the initial focus target has tabindex zero.</remarks>
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
 

@@ -14,7 +14,10 @@ internal static class JobPolicyOverridePresentation
         + (overrides.MaxExecutionTimeoutOverride is not null ? 1 : 0)
         + (overrides.MaxRetainedHistoryRecords is not null ? 1 : 0)
         + (overrides.MaxRetentionDays is not null ? 1 : 0)
-        + (overrides.ScheduleOverride?.CronExpression is not null ? 1 : 0)
+        + ScheduleCount(overrides);
+
+    internal static int ScheduleCount(JobPolicyOverrides overrides) =>
+        (overrides.ScheduleOverride?.CronExpression is not null ? 1 : 0)
         + (overrides.ScheduleOverride?.StartTimeUtc is not null ? 1 : 0)
         + (overrides.ScheduleOverride?.EndTimeUtc is not null ? 1 : 0);
 }

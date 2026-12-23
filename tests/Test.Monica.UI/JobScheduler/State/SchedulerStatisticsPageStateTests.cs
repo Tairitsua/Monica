@@ -425,15 +425,16 @@ public sealed class SchedulerStatisticsPageStateTests
     }
 
     [Fact]
-    public void CreateQuery_WhenBuildingAnalyticsRequest_ShouldRequestTopTenRankingsAndSlowExecutions()
+    public void CreateQuery_WhenBuildingAnalyticsRequest_ShouldRequestTwentyRankedJobsAndSixLongestExecutions()
     {
         var query = SchedulerStatisticsPageState.CreateQuery(
             SchedulerAnalyticsTimeRange.Last24Hours,
             new DateTimeOffset(2026, 8, 14, 4, 15, 0, TimeSpan.Zero),
             CreatePresentation(CreateFixedTimeZone()));
 
-        query.TopJobLimit.Should().Be(10);
-        query.SlowestExecutionLimit.Should().Be(10);
+        query.IncludeJobTrends.Should().BeTrue();
+        query.TopJobLimit.Should().Be(20);
+        query.SlowestExecutionLimit.Should().Be(6);
     }
 
     private static SchedulerTimePresentation CreatePresentation(TimeZoneInfo timeZone) => new(

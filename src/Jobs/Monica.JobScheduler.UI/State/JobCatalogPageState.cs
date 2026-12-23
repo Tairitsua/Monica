@@ -60,65 +60,110 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     internal event Func<Task>? Changed;
 
     internal IReadOnlyList<JobOperationalSummary> Summaries { get; private set; } = [];
-    internal IReadOnlyList<JobDefinition> Definitions { get; private set; } = [];
     internal IReadOnlyList<JobOperationalSummary> Catalog { get; private set; } = [];
     internal IReadOnlyDictionary<JobId, SchedulerJobEvidence> Evidence { get; private set; } = new Dictionary<JobId, SchedulerJobEvidence>();
     internal string? Standing { get; set; }
     internal string? Cadence { get; set; }
     internal string CatalogSort { get; set; } = "attention";
     internal bool IsCatalogTruncated { get; private set; }
-    internal IReadOnlyDictionary<string, int> StandingCounts => new[] { "all", "attention", "unknown", "healthy", "ondemand", "paused", "absent" }
-        .ToDictionary(key => key, key => Catalog.Count(row => Matches(row, exceptStanding: true) && (key == "all" || StandingOf(row) == key)));
-    internal string StandingOf(JobOperationalSummary row) => !row.Definition.IsPresent ? "absent" : row.Definition.IsDisabled ? "paused"
+    internal string? Slot { get; set; }
+    private Dictionary<JobId, string> _cadences = [];
+    internal string CadenceOf(JobOperationalSummary row) => _cadences[row.Definition.Id];
+
+    internal IReadOnlyDictionary<string, int> StandingCounts
+    {
+        get
+        {
+            var counts = new Dictionary<string, int>();
+            var query = CurrentQuery();
+            foreach (var row in Catalog.Where(row => Matches(row, query, null, Cadence, Slot)))
+            {
+                var standing = StandingOf(row);
+                counts[standing] = counts.GetValueOrDefault(standing) + 1;
+                counts["all"] = counts.GetValueOrDefault("all") + 1;
+            }
+            return counts;
+        }
+    }
+
+    internal IReadOnlyList<JobOperationalSummary> CompositionFor(string? map)
+    {
+        if (map == "matrix") return Catalog;
+        var query = CurrentQuery();
+        var rhythm = map == "rhythm";
+        return Catalog.Where(row => Matches(row, query, Standing, rhythm ? null : Cadence, rhythm ? Slot : null)).ToArray();
+    }
+
+    internal string StandingOf(JobOperationalSummary row) => !row.Definition.IsPresent ? "absent"
+        : row.Definition.IsDisabled || JobSchedulerUiPresentation.IsManualSuppressed(row) ? "paused"
         : Evidence.GetValueOrDefault(row.Definition.Id)?.NeedsAttention == true || row.LatestExecution?.State == JobExecutionState.Failed ? "attention"
         : Evidence.GetValueOrDefault(row.Definition.Id)?.IsAssessed != true ? "unknown"
         : row.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy";
-    internal string StandingToneOf(JobOperationalSummary row) => StandingOf(row) == "attention" && row.LatestExecution?.State == JobExecutionState.Failed
-        ? "error" : Evidence.GetValueOrDefault(row.Definition.Id)?.Tone ?? "neutral";
-    internal string? StandingDetailOf(JobOperationalSummary row)
-    {
-        if (!row.Definition.IsPresent || row.Definition.IsDisabled) return null;
-        var evidence = Evidence.GetValueOrDefault(row.Definition.Id);
-        if (evidence?.FailureStreak > 0) return _localizer[evidence.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", evidence.FailureStreak];
-        if (evidence?.IsOverrun == true && ObservedAtUtc is { } observed)
-        {
-            var elapsed = evidence.Records.Where(record => record.State == JobExecutionState.Running)
-                .Select(record => SchedulerTimePresentation.GetExecutionDuration(record, observed)).Max();
-            if (elapsed is not null) return _localizer["Workspace:RunningFor", _timePresentation.FormatDuration(elapsed)];
-            return _localizer["Workspace:OverrunSignal"];
-        }
-        if (evidence?.IsIntermittent == true) return _localizer["Workspace:Intermittent"];
-        if (row.LatestExecution?.State == JobExecutionState.Failed) return _localizer["Workspace:LatestFailed"];
-        return evidence?.IsAssessed != true ? _localizer["Architecture:UnknownReason"].Value : null;
-    }
-    private bool Matches(JobOperationalSummary row, bool exceptStanding = false) => Matches(row,
-        new JobDefinitionQuery
-        {
-            OwnerKey = OwnerId,
-            IsPresent = PresentFilter,
-            JobType = SelectedJobType,
-            IsDisabled = SelectedDisabledState,
-            SearchText = SearchText
-        }, Standing, Cadence, exceptStanding);
 
-    private bool Matches(JobOperationalSummary row, JobDefinitionQuery query, string? standing, string? cadence, bool exceptStanding = false)
+    internal string StandingToneOf(JobOperationalSummary row) => StandingOf(row) switch
+    {
+        "paused" => "paused",
+        "attention" when row.LatestExecution?.State == JobExecutionState.Failed => "error",
+        _ => Evidence.GetValueOrDefault(row.Definition.Id)?.Tone ?? "neutral"
+    };
+
+    internal IEnumerable<(string Text, string Tone, string InstanceId)> Findings(JobOperationalSummary row)
+    {
+        if (StandingOf(row) != "attention" || !Evidence.TryGetValue(row.Definition.Id, out var evidence)) yield break;
+        if (evidence.FailureStreak > 0)
+        {
+            var failure = evidence.Records.First(record => record.State == JobExecutionState.Failed);
+            yield return (_localizer[evidence.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak",
+                evidence.FailureStreak], "error", failure.InstanceId);
+        }
+        else if (row.LatestExecution is { State: JobExecutionState.Failed } latest)
+            yield return (_localizer["Workspace:LatestFailed"], "error", latest.InstanceId);
+        else if (evidence.IsIntermittent)
+            yield return (_localizer["Workspace:Intermittent"], "error",
+                evidence.Records.First(record => record.State == JobExecutionState.Failed).InstanceId);
+
+        if (!evidence.IsOverrun || ObservedAtUtc is not { } observed) yield break;
+        foreach (var record in evidence.Records.Where(record => evidence.OverrunExecutionIds.Contains(record.InstanceId)))
+        {
+            var elapsed = SchedulerTimePresentation.GetExecutionDuration(record, observed);
+            yield return (_localizer["Workspace:RunningFor", _timePresentation.FormatDuration(elapsed)], "warning", record.InstanceId);
+        }
+    }
+
+    private JobDefinitionQuery CurrentQuery() => new()
+    {
+        OwnerKey = OwnerId,
+        IsPresent = PresentFilter,
+        JobType = SelectedJobType,
+        IsDisabled = SelectedDisabledState,
+        SearchText = SearchText?.Trim(),
+        PageNumber = PageNumber,
+        PageSize = PageSize
+    };
+
+    private bool Matches(JobOperationalSummary row, JobDefinitionQuery query, string? standing, string? cadence, string? slot)
     {
         var definition = row.Definition;
         return (query.OwnerKey is null || definition.OwnerKey == query.OwnerKey)
             && (query.IsPresent is null || definition.IsPresent == query.IsPresent)
             && (query.JobType is null || definition.Declaration.JobType == query.JobType)
             && (query.IsDisabled is null || definition.IsDisabled == query.IsDisabled)
-            && (exceptStanding || standing is null || standing == "all" || StandingOf(row) == standing)
-            && (cadence is null || SchedulerCadence.Bucket(definition, ObservedAtUtc ?? DateTimeOffset.UtcNow) == cadence)
-            && (string.IsNullOrWhiteSpace(query.SearchText) || new[] { definition.EffectiveConfiguration.JobName, definition.Declaration.JobKey, definition.OwnerKey }
-                .Any(value => value.Contains(query.SearchText, StringComparison.CurrentCultureIgnoreCase)));
+            && (standing is null or "all" || StandingOf(row) == standing)
+            && (cadence is null || CadenceOf(row) == cadence)
+            && (slot is null || JobCatalogCursor.Key(row) == slot)
+            && (string.IsNullOrEmpty(query.SearchText)
+                || definition.EffectiveConfiguration.JobName.Contains(query.SearchText, StringComparison.CurrentCultureIgnoreCase)
+                || definition.Declaration.JobKey.Contains(query.SearchText, StringComparison.CurrentCultureIgnoreCase)
+                || definition.OwnerKey.Contains(query.SearchText, StringComparison.CurrentCultureIgnoreCase));
     }
+
     internal DateTimeOffset? ObservedAtUtc { get; private set; }
     internal IReadOnlyList<KeyValuePair<string, int>> OwnerFacets { get; private set; } = [];
     internal IReadOnlyDictionary<JobType, int> JobTypeCounts { get; private set; } =
         new Dictionary<JobType, int>();
     private HashSet<JobId> _editable = [];
-    internal bool CanEdit(JobOperationalSummary row) => _editable.Contains(row.Definition.Id);
+    private bool CanEdit(JobOperationalSummary row) => _editable.Contains(row.Definition.Id);
+    internal bool CanSelect(JobOperationalSummary row) => row.Definition.IsPresent && CanEdit(row);
     internal IReadOnlySet<JobId> SelectedJobIds => _selectedJobIds;
     internal IReadOnlyList<JobOperationalSummary> SelectedRecurringSummaries => Summaries
         .Where(summary => summary.Definition.Declaration.JobType == JobType.Recurring
@@ -280,23 +325,15 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             PageNumber = Math.Max(1, page.Number);
             PageSize = Math.Clamp(page.Size, 1, 200);
             version = ++_loadVersion;
-            query = new JobDefinitionQuery
-            {
-                SearchText = SearchText,
-                OwnerKey = OwnerId,
-                IsPresent = PresentFilter,
-                JobType = SelectedJobType,
-                IsDisabled = SelectedDisabledState,
-                PageNumber = PageNumber,
-                PageSize = PageSize
-            };
+            query = CurrentQuery();
         });
+        var slot = Slot;
         var standing = Standing;
         var cadence = Cadence;
         var sort = CatalogSort;
         return _lifetime.RunAsync(async token =>
         {
-            var result = await LoadAsync(query!, standing, cadence, sort, version, token);
+            var result = await LoadAsync(query!, standing, cadence, slot, sort, version, token);
             token.ThrowIfCancellationRequested();
             return result;
         }, requestCancellation);
@@ -321,7 +358,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         _selectedJobIds.Clear();
         if (selected)
         {
-            foreach (var summary in Summaries.Where(CanEdit))
+            foreach (var summary in Summaries.Where(CanSelect))
             {
                 _selectedJobIds.Add(summary.Definition.Id);
             }
@@ -339,7 +376,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         }
 
         var updatedDefinition = items[index].Definition with { Policy = policy };
-        Catalog = Catalog.Select(row => row.Definition.Id == jobId ? row with { Definition = updatedDefinition } : row).ToArray();
         Evidence = Evidence.ToDictionary(pair => pair.Key, pair => pair.Key == jobId ? pair.Value with { Definition = updatedDefinition } : pair.Value);
         var isRecurring = updatedDefinition.Declaration.JobType == JobType.Recurring;
         var suspensionReasons = isRecurring
@@ -358,8 +394,8 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             SuspensionReasons = suspensionReasons,
             NextOccurrenceUtc = isRecurring ? null : items[index].NextOccurrenceUtc
         };
+        Catalog = Catalog.Select(row => row.Definition.Id == jobId ? items[index] : row).ToArray();
         Summaries = items;
-        Definitions = Definitions.Select(definition => definition.Id == jobId ? definition with { Policy = policy } : definition).ToArray();
     }
 
     internal Task<Result<JobPolicy>> SetDisabledAsync(JobOperationalSummary summary, bool disabled) =>
@@ -522,7 +558,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     }
 
     private async Task<QueryResult<JobOperationalSummary>> LoadAsync(
-        JobDefinitionQuery query, string? standing, string? cadence, string sort, int version, CancellationToken cancellationToken)
+        JobDefinitionQuery query, string? standing, string? cadence, string? slot, string sort, int version, CancellationToken cancellationToken)
     {
         await _loadGate.WaitAsync(cancellationToken);
         try
@@ -536,15 +572,25 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             }
             await LoadFacetsAsync(cancellationToken);
             if (FacetsError is not null) throw new InvalidOperationException(FacetsError);
-            var candidates = Catalog.Where(row => Matches(row, query, standing, cadence));
+            var candidates = Catalog.Where(row => Matches(row, query, standing, cadence, slot));
             var ordered = sort switch
             {
                 "name" => candidates.OrderBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture),
-                "owner" => candidates.OrderBy(row => row.Definition.OwnerKey, StringComparer.Ordinal).ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture),
-                "next" => candidates.OrderBy(row => row.NextOccurrenceUtc ?? DateTimeOffset.MaxValue),
-                _ => candidates.OrderBy(row => Array.IndexOf(new[] { "attention", "unknown", "healthy", "ondemand", "paused", "absent" }, StandingOf(row))).ThenByDescending(row => Evidence.GetValueOrDefault(row.Definition.Id)?.FailureStreak ?? 0).ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture)
+                "owner" => candidates.OrderBy(row => row.Definition.OwnerKey, StringComparer.Ordinal)
+                    .ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture),
+                _ => (sort switch
+                {
+                    "capacity" => candidates.OrderByDescending(row => row.Definition.LastSkippedAtUtc),
+                    "next" => candidates.OrderBy(row => row.NextOccurrenceUtc ?? DateTimeOffset.MaxValue),
+                    _ => candidates.OrderBy(_ => 0)
+                }).ThenBy(row => StandingOf(row) switch
+                {
+                    "attention" => 0, "unknown" => 1, "healthy" => 2, "ondemand" => 3, "paused" => 4, _ => 5
+                }).ThenByDescending(row => Evidence[row.Definition.Id].FailureStreak)
+                  .ThenBy(row => row.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture)
             };
-            var matches = ordered.ToArray();
+            var matches = ordered.ThenBy(row => row.Definition.OwnerKey, StringComparer.Ordinal)
+                .ThenBy(row => row.Definition.Declaration.JobKey, StringComparer.Ordinal).ToArray();
             var offset = (long)(query.PageNumber - 1) * query.PageSize;
             var page = new QueryResult<JobOperationalSummary>(
                 offset >= matches.Length ? [] : matches.Skip((int)offset).Take(query.PageSize).ToList(),
@@ -625,6 +671,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         var sample = sampleResult.Data;
         var records = (sample?.Records ?? []).Concat(catalog.Select(row => row.LatestExecution).OfType<JobExecutionSummary>()).DistinctBy(record => record.InstanceId).ToLookup(record => new JobId(record.Template.OwnerKey, record.Template.JobKey));
         var evidence = catalog.ToDictionary(row => row.Definition.Id, row => SchedulerJobEvidence.Create(row.Definition, records[row.Definition.Id], observedAtUtc, sample is { IsTruncated: false }));
+        var cadences = catalog.ToDictionary(row => row.Definition.Id, row => SchedulerCadence.Bucket(row.Definition, observedAtUtc));
         var scopedDefinitions = catalog.Select(row => row.Definition)
             .Where(definition => PresentFilter is null || definition.IsPresent == PresentFilter)
             .ToArray();
@@ -640,9 +687,9 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         {
             OwnerFacets = ownerFacets;
             Catalog = catalog;
+            _cadences = cadences;
             Evidence = evidence;
             IsCatalogTruncated = catalog.Count < total;
-            Definitions = catalog.Select(row => row.Definition).ToArray();
             ObservedAtUtc = observedAtUtc;
             JobTypeCounts = jobTypeCounts;
             HasLoadedFacets = true;
@@ -669,8 +716,8 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         Error = null;
         _selectedJobIds.Clear();
         OwnerFacets = [];
-        Definitions = [];
         Catalog = [];
+        _cadences = [];
         Evidence = new Dictionary<JobId, SchedulerJobEvidence>();
         ObservedAtUtc = null;
         JobTypeCounts = new Dictionary<JobType, int>();
@@ -680,7 +727,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 
     private void RetainVisibleSelection()
     {
-        _selectedJobIds.IntersectWith(_editable);
+        _selectedJobIds.IntersectWith(Summaries.Where(CanSelect).Select(row => row.Definition.Id));
     }
 
     private async Task<(bool IsAuthorized, string? Error)> EnsureAuthorizedAsync(CancellationToken cancellationToken)

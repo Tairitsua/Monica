@@ -243,6 +243,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
             "30d" => ExecutionTimeRange.Last30Days,
             _ => ExecutionTimeRange.All
         };
+        CustomStartDate = CustomEndDate = null;
         _completedTime = completedTime;
         _routeOwner = ownerKey;
         _routeJob = jobKey;
@@ -414,6 +415,9 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
                 intent.EndDate is { } endDate ? _timePresentation.GetStartOfSchedulerCalendarDayUtc(endDate.AddDays(1)).AddTicks(-1) : null),
             _ => (null, null)
         };
+        // Fix both the list and its distribution to the admitted instant. Exact future bounds stay explicit.
+        if (intent.TimeRange == ExecutionTimeRange.Custom && intent.EndDate == _timePresentation.ToSchedulerWallTime(admittedAtUtc).Date)
+            range.End = admittedAtUtc;
         return new()
         {
             SchedulerScopeKey = string.Empty,
@@ -422,7 +426,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
             SearchText = intent.SearchText,
             States = intent.States.Count == 0 ? null : intent.States,
             CreatedAfterUtc = intent.CompletedTime ? null : range.Start,
-            CreatedBeforeUtc = intent.CompletedTime ? null : range.End,
+            CreatedBeforeUtc = intent.CompletedTime ? null : range.End ?? admittedAtUtc,
             CompletedAfterUtc = intent.CompletedTime ? range.Start ?? DateTimeOffset.MinValue : null,
             CompletedBeforeUtc = intent.CompletedTime ? range.End ?? admittedAtUtc : null,
             PageNumber = intent.PageNumber,

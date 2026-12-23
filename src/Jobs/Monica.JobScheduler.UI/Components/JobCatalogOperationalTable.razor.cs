@@ -1,7 +1,6 @@
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
-using Microsoft.JSInterop;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
@@ -11,7 +10,6 @@ using Monica.JobScheduler.UI.Executions.State;
 using Monica.JobScheduler.UI.Executions.Support;
 using Monica.JobScheduler.UI.Shared;
 using Monica.JobScheduler.UI.Support;
-using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Components;
@@ -29,12 +27,6 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     [Inject]
     private SchedulerTimePresentation TimePresentation { get; set; } = null!;
-
-    [Inject]
-    private IJSRuntime JsRuntime { get; set; } = null!;
-
-    [Inject]
-    private MoNotifications Notifications { get; set; } = null!;
 
     [Inject]
     private MoDialogs Dialogs { get; set; } = null!;
@@ -122,19 +114,21 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     /// <summary>Gets the standing derived from the accepted catalog capture.</summary>
     [Parameter] public Func<JobOperationalSummary, string>? StandingResolver { get; set; }
-    /// <summary>Gets a specific attention reason or secondary explanation from the accepted bounded evidence.</summary>
-    [Parameter] public Func<JobOperationalSummary, string?>? StandingDetailResolver { get; set; }
+    /// <summary>Gets the attention findings and the exact execution behind each finding.</summary>
+    [Parameter] public Func<JobOperationalSummary, IEnumerable<(string Text, string Tone, string InstanceId)>>? Findings { get; set; }
+    /// <summary>Gets the selected cursor filter.</summary>
+    [Parameter] public string? Slot { get; set; }
+    /// <summary>Gets the accepted capture instant for countdowns and in-progress durations.</summary>
+    [Parameter] public DateTimeOffset? ObservedAtUtc { get; set; }
     /// <summary>Gets the semantic tone of the accepted finding, including warning-level overrun and skip signals.</summary>
     [Parameter] public Func<JobOperationalSummary, string>? StandingToneResolver { get; set; }
     private string RowTone(JobOperationalSummary row) => StandingToneResolver?.Invoke(row) ?? StandingTone(CatalogStanding(row));
     private string CatalogStanding(JobOperationalSummary row) => StandingResolver?.Invoke(row) ?? (!row.Definition.IsPresent ? "absent" : row.Definition.IsDisabled ? "paused" : row.LatestExecution?.State == JobExecutionState.Failed ? "attention" : row.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy");
     private static string StandingTone(string standing) => standing switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
+    private bool _showKeys;
     private readonly OperationLifetime _operations = new();
     private SchedulerPaging<JobOperationalSummary> _paging = null!;
     private ExecutionDialogSession? _dialogs;
-    private int _disposed;
-
-    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     /// <summary>Tests the current page's resource-specific policy decision for selection and editing.</summary>
     [Parameter, EditorRequired] public Func<JobOperationalSummary, bool> CanEdit { get; set; } = null!;
@@ -184,83 +178,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private Task DispatchAsync<T>(long revision, EventCallback<T> callback, T value) =>
         !IsMutating && _paging.IsCurrent(revision) ? callback.InvokeAsync(value) : Task.CompletedTask;
 
-    private Task OpenLatestExecutionAsync(long revision, string instanceId) => !_paging.IsCurrent(revision) ? Task.CompletedTask
+    private Task OpenExecutionAsync(long revision, string instanceId) => !_paging.IsCurrent(revision) ? Task.CompletedTask
         : ExecutionSelected.HasDelegate ? ExecutionSelected.InvokeAsync(instanceId)
         : _dialogs is null ? Task.CompletedTask : _dialogs.OpenAsync(instanceId);
-
-    private async Task CopyJobKeyAsync(string jobKey)
-    {
-        if (IsDisposed) return;
-        try { await _operations.RunAsync(token => CopyJobKeyCoreAsync(jobKey, token)); }
-        catch (OperationCanceledException) when (IsDisposed) { }
-    }
-
-    private async Task CopyJobKeyCoreAsync(string jobKey, CancellationToken cancellationToken)
-    {
-        bool copied;
-        try
-        {
-            copied = await JsRuntime.InvokeAsync<bool>(
-                "MoClipboard.copyText",
-                cancellationToken,
-                jobKey);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (JSException)
-        {
-            copied = false;
-        }
-
-        if (IsDisposed) return;
-        Notifications.Publish(
-            copied ? L["Catalog:Actions:CopiedKey"] : L["Catalog:Actions:CopyKeyFailed"],
-            copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
-    }
-
-    private string GetNextRunStatusLabel(JobOperationalSummary summary) => summary.RecurringScheduleStatus switch
-    {
-        JobRecurringScheduleStatus.AwaitingSynchronization => L["Catalog:ScheduleStatus:Awaiting"],
-        JobRecurringScheduleStatus.Suspended => GetLifecycleLabel(summary),
-        JobRecurringScheduleStatus.Exhausted => L["Catalog:ScheduleStatus:Exhausted"],
-        _ => L["Catalog:OnDemand"]
-    };
-
-    private string GetNextRunTooltip(DateTimeOffset nextOccurrenceUtc)
-    {
-        var remaining = nextOccurrenceUtc - TimeProvider.GetUtcNow();
-        if (remaining <= TimeSpan.Zero)
-        {
-            return L["Catalog:NextRun:DueNow"];
-        }
-
-        return L["Catalog:NextRun:In", TimePresentation.FormatDuration(remaining)];
-    }
-
-    private string GetLifecycleLabel(JobOperationalSummary summary)
-    {
-        if (!IsRecurring(summary))
-        {
-            return summary.Definition.IsDisabled ? L["Catalog:Disabled"] : L["Catalog:Enabled"];
-        }
-
-        var operatorPaused = IsOperatorPaused(summary);
-        var manualSuppressed = IsManualSuppressed(summary);
-        return (operatorPaused, manualSuppressed) switch
-        {
-            (true, true) => L["Catalog:Lifecycle:OperatorAndManual"],
-            (true, false) => L["Catalog:Lifecycle:OperatorPaused"],
-            (false, true) => L["Catalog:Lifecycle:ManualSuppressed"],
-            _ => summary.RecurringScheduleStatus switch
-            {
-                JobRecurringScheduleStatus.AwaitingSynchronization => L["Catalog:ScheduleStatus:Awaiting"],
-                JobRecurringScheduleStatus.Exhausted => L["Catalog:ScheduleStatus:Exhausted"],
-                _ => L["Catalog:Lifecycle:Automatic"]
-            }
-        };
-    }
 
     private string GetLifecycleDescription(JobOperationalSummary summary)
     {
@@ -305,23 +225,13 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private static bool IsRecurring(JobOperationalSummary summary) =>
         summary.Definition.Declaration.JobType == JobType.Recurring;
 
-    private static string StandingTone(JobOperationalSummary summary) => !summary.Definition.IsPresent || summary.Definition.IsDisabled ? "neutral"
-        : summary.LatestExecution?.State == JobExecutionState.Failed ? "error"
-        : summary.RunningExecutionCount > 0 ? "info" : IsRecurring(summary) ? "success" : "primary";
-
-    private string StandingLabel(JobOperationalSummary summary) => !summary.Definition.IsPresent ? L["Catalog:AbsentDefinition"]
-        : summary.Definition.IsDisabled ? L["Catalog:Policy:Paused"]
-        : summary.LatestExecution?.State == JobExecutionState.Failed ? L["Workspace:LatestFailed"]
-        : summary.RunningExecutionCount > 0 ? L["ExecutionStates:Running"] : GetLifecycleLabel(summary);
-
     private string GetDetailHref(JobOperationalSummary summary) =>
         JobSchedulerUiUrls.JobDefinition(summary.Definition.Id, Navigation);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        Interlocked.Exchange(ref _disposed, 1);
-        // Close the native inspector promptly, then drain every admitted native/interop caller.
+        // Close the inspector before draining in-flight page reads.
         var dialogRetirement = _dialogs?.DisposeAsync() ?? ValueTask.CompletedTask;
         return _operations.RetireAsync(() => dialogRetirement);
     }

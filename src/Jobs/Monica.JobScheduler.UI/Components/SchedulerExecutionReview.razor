@@ -1,0 +1,364 @@
+@using Monica.JobScheduler.UI.Executions.Support
+@inject IStringLocalizer<JobSchedulerResource> L
+@inject SchedulerTimePresentation Clock
+@inject NavigationManager Navigation
+
+@{
+    var from = Capture.Analytics.StartTimeUtc;
+    var end = Capture.Analytics.EndTimeUtc;
+    var decided = Capture.Succeeded + Capture.Failed;
+    var selected = _selected;
+}
+<section class="jo-page jo-review" aria-labelledby="review-heading" aria-busy="@Busy.ToString().ToLowerInvariant()">
+    <header class="jo-toolbar">
+        <div class="jo-label">
+            <h2 id="review-heading" tabindex="-1" @ref="_heading">@L["Review:Heading"]</h2>
+            <span class="mono"><MoIcon Icon="@MoIcons.Clock" Size="14px" />@Clock.FormatListTimestamp(from, end) – @Clock.FormatClock(end)</span>
+            <button type="button" class="jo-disclose" aria-expanded="@Pressed(_criteria)" @onclick="() => _criteria = !_criteria">
+                @L["Review:Criteria"] <MoIcon Icon="@(_criteria ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" />
+            </button>
+        </div>
+        <div class="jo-window" role="group" aria-label="@L["Analytics:Range:Title"]">
+            @foreach (var minutes in new[] { 15, 60, 360, 1440 })
+            {
+                <button type="button" aria-pressed="@Pressed(Minutes == minutes)" @onclick="() => ChangeWindow(minutes)">@L[$"Workspace:Windows:{minutes}"]</button>
+            }
+        </div>
+    </header>
+    @if (_criteria)
+    {
+        <div class="jo-rules">
+            @foreach (var key in Filters)
+            {
+                <section><h3>@Label(key)</h3><p>@L[$"Review:Rule:{key}"]</p></section>
+            }
+            <p class="jo-rules-end">@L["Review:CoverageRule"]</p>
+        </div>
+    }
+    @if (Capture.IsLimited)
+    {
+        <div class="jo-partial" role="status">
+            <MoIcon Icon="@MoIcons.Warning" Size="15px" />
+            @L["Review:Limited", Capture.Loaded, Capture.DefinitionTotal, Capture.ActiveRead, Capture.ActiveTotal]
+        </div>
+    }
+    <div class="jo-main">
+        <div class="jo-attention">
+            <button class="jo-decision" type="button" @onclick="() => SelectMode(Attention)">
+                <span>@L["Review:Attention"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span>
+                <span class="jo-figure">@Capture.Attention.Length<small>/ @Capture.Population</small></span>
+                <small>@L["Review:Population"]</small>
+            </button>
+            <div class="jo-filter">
+                @foreach (var key in Filters)
+                {
+                    var count = Capture.Rows[key].Length;
+                    <button class="jo-signal role-@Tone(key) @(count == 0 ? "is-empty" : null)" type="button" data-filter="@key"
+                            aria-pressed="@Pressed(_mode == key)" @onclick="() => SelectMode(_mode == key ? Attention : key)">
+                        <i aria-hidden="true"></i><span>@Label(key)</span><b class="mono">@count</b>
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="jo-ensemble">
+            <div class="jo-mode">
+                <div>
+                    <h3>@Label(_mode)</h3><span class="count">@Capture.Rows[_mode].Length</span>
+                    @if (Signal is not null)
+                    {
+                        <button type="button" class="jo-clear" @onclick="() => SelectMode(Attention)" aria-label="@L["Review:Clear"]"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
+                    }
+                    @if (_mode != "active" && Capture.Rows["active"].Length > 0)
+                    {
+                        <button type="button" class="jo-active" @onclick="ShowActive">@Label("active")</button>
+                    }
+                </div>
+                @if (_pages > 1)
+                {
+                    <div class="jo-step">
+                        <button type="button" disabled="@(_page <= 1)" aria-label="@L["Review:Previous"]" @onclick="() => ChangePage(_page - 1)"><MoIcon Icon="@MoIcons.ChevronLeft" Size="15px" /></button>
+                        <span class="mono">@_page / @_pages</span>
+                        <button type="button" disabled="@(_page >= _pages)" aria-label="@L["Review:Next"]" @onclick="() => ChangePage(_page + 1)"><MoIcon Icon="@MoIcons.ChevronRight" Size="15px" /></button>
+                    </div>
+                }
+                <div class="jo-key">
+                    @foreach (var state in States)
+                    {
+                        if (state == JobExecutionState.Skipped && Capture.Skipped == 0) continue;
+                        <span>@Mark(state)@StateLabel(state)</span>
+                    }
+                </div>
+            </div>
+            @if (Capture.Attention.Length == 0 && Signal is null)
+            {
+                <p class="jo-calm"><MoIcon Icon="@MoIcons.Info" Size="15px" />@L[Capture.Rows["unknown"].Length == 0 ? "Review:Calm" : "Review:Incomplete"]</p>
+            }
+            @if (_visible.Length == 0)
+            {
+                <div class="jo-no">@L["Review:NoRows"]</div>
+            }
+            else
+            {
+                <ExecutionBuckets Count="12">
+                    <div class="jo-row jo-head">
+                        <span>@L["Review:Job"]</span>
+                        <span>@L["Review:Recent"] <b><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /> @L["Review:Newest"]</b></span>
+                        <span>@L["Review:Reason"]</span>
+                    </div>
+                    @foreach (var job in _visible)
+                    {
+                        var def = job.Definition;
+                        var records = job.Records;
+                        var visible = Math.Min(12, records.Count);
+                        <div @key="def.Id" class="jo-row jo-lane @(_chosen == job ? "is-chosen" : null)">
+                            <a class="jo-job" href="@JobUrl(job)" title="@def.Declaration.JobKey">
+                                <b>@def.EffectiveConfiguration.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></b>
+                                <span class="mono">@def.OwnerKey</span>
+                            </a>
+                            <div class="jo-trace" role="group" aria-label="@def.EffectiveConfiguration.JobName" data-lane="@(visible > 0 ? "true" : null)">
+                                @for (var i = visible; i < 12; i++)
+                                {
+                                    <span class="jo-blank" aria-hidden="true"></span>
+                                }
+                                @for (var column = 12 - visible; column < 12; column++)
+                                {
+                                    var entry = records[11 - column];
+                                    var caption = Caption(entry);
+                                    <button @key="entry.InstanceId" type="button" data-bucket="@column"
+                                            class="jo-node is-@entry.State role-@Role(entry.State) @(selected == entry ? "is-read" : null)"
+                                            title="@caption" aria-label="@caption" tabindex="@(entry.InstanceId == _tabId ? 0 : -1)"
+                                            @onfocus="() => Read(job, entry, true)" @onmouseenter="() => Read(job, entry, false)"
+                                            @onclick="() => Inspect.InvokeAsync(entry.InstanceId)">@Mark(entry.State)</button>
+                                }
+                            </div>
+                            <div class="jo-basis">
+                                @if (!job.NeedsAttention)
+                                {
+                                    <span class="jo-muted">@(job.IsAssessed ? L["Review:Observed", records.Count] : Label("unknown"))</span>
+                                }
+                                @foreach (var key in Reasons(job))
+                                {
+                                    var reason = Evidence(job, key);
+                                    <button type="button" class="jo-reason role-@Tone(key)" @onclick="() => Inspect.InvokeAsync(reason.InstanceId)">
+                                        <b>@Label(key) <MoIcon Icon="@MoIcons.ChevronRight" Size="12px" /></b><span>@Reason(job, key, reason)</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </ExecutionBuckets>
+                @if (selected is not null)
+                {
+                    <div class="jo-reading">
+                        <button type="button" class="jo-run" @onclick="() => Inspect.InvokeAsync(selected.InstanceId)" title="@Caption(selected)">
+                            @Mark(selected.State)
+                            <span class="jo-status role-@Role(selected.State)">@StateLabel(selected.State)</span>
+                            <span class="mono">#@ShortId(selected.InstanceId)</span>
+                            <span>@L["Review:Created"] <b class="mono">@Clock.FormatListTimestamp(selected.CreatedAtUtc, end)</b></span>
+                            <span class="mono">@Clock.FormatExecutionDuration(selected, end)</span>
+                            <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+                        </button>
+                        <button type="button" class="jo-track" @onclick="() => Track.InvokeAsync(selected)"><MoIcon Icon="@MoIcons.ScanSearch" Size="15px" />@L["Review:Locate"]</button>
+                        <button class="jo-detail @(selected.State == JobExecutionState.Failed ? "jo-error" : null)" type="button" @onclick="() => Inspect.InvokeAsync(selected.InstanceId)">
+                            <MoIcon Icon="@(selected.State == JobExecutionState.Failed ? MoIcons.Warning : MoIcons.Layers)" Size="15px" />
+                            <code>@JobSchedulerUiPresentation.GetJobDisplayName(selected.Template) · @L[$"ExecutionOrigins:{selected.Origin}"] · @L["Review:Attempts",selected.ExecutionAttempt,selected.RetryAttempt]</code>
+                            <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                        </button>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+    <div class="jo-coverage">
+        <div class="jo-sample">
+            <MoIcon Icon="@MoIcons.Layers" Size="14px" />
+            <span>@L["Review:Sample", Capture.Sample.Records.Count, Capture.Sample.TotalCount]</span>
+            @if (Capture.Carried > 0) { <span>· @L["Review:Carried", Capture.Carried]</span> }
+            <button type="button" class="jo-skips" aria-expanded="@Pressed(_skips)" @onclick="() => _skips = !_skips">
+                <MoIcon Icon="@MoIcons.SkipNext" Size="15px" />@L["Review:Skips", Capture.Capacity.Length]
+                <MoIcon Icon="@(_skips ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" />
+            </button>
+        </div>
+        @if (_skips)
+        {
+            <div class="jo-skip-info"><p>@L["Review:SkipRule"]</p>
+                <a href="job-scheduler/catalog?sort=capacity">@L["Review:Catalog"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+            </div>
+            @foreach (var job in Capture.Capacity)
+            {
+                <a class="jo-skip-row" href="@JobUrl(job)">
+                    <b>@job.Definition.EffectiveConfiguration.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></b>
+                    <span class="mono">@job.Definition.OwnerKey</span>
+                    <span>@L["Review:LastSkip"] <time class="mono">@Clock.FormatTimestamp(job.Definition.LastSkippedAtUtc)</time></span>
+                    <span>@L["Review:Cumulative", job.Definition.SkippedCount]</span>
+                </a>
+            }
+        }
+    </div>
+    <section aria-label="@L["Review:Totals"]" class="jo-totals">
+        <div class="jo-rate @(decided > 0 ? "role-success" : "role-neutral")">
+            <span>@L["Review:Rate"]</span>
+            <strong class="mono">@(decided > 0 ? $"{100d * Capture.Succeeded / decided:N1}%" : "—")</strong>
+            <span class="mono">@Capture.Succeeded.ToString("N0") / @decided.ToString("N0")</span>
+        </div>
+        <div class="jo-block">
+            <span>@L["Review:Completed"]</span>
+            <div class="jo-outcomes">
+                @Completion(JobExecutionState.Succeeded, Capture.Succeeded)
+                @Completion(JobExecutionState.Failed, Capture.Failed)
+                @if (Capture.Skipped > 0) { @Completion(JobExecutionState.Skipped, Capture.Skipped) }
+                @Completion(JobExecutionState.Cancelled, Capture.Cancelled)
+            </div>
+        </div>
+        <div class="jo-block">
+            <span>@L["Review:Live"]</span>
+            <div class="jo-outcomes">
+                <button type="button" class="jo-result role-info" @onclick="() => Live.InvokeAsync(JobExecutionState.Running)">@Reading(JobExecutionState.Running, Capture.Queue.Running)</button>
+                <button type="button" class="jo-result role-neutral" @onclick="() => Live.InvokeAsync(JobExecutionState.Queued)">@Reading(JobExecutionState.Queued, Capture.Queue.Queued)</button>
+            </div>
+        </div>
+    </section>
+</section>
+
+@code {
+    /// <summary>Gets the latest accepted set of bounded records and complete interval counters.</summary>
+    [Parameter, EditorRequired] public SchedulerReviewSnapshot Capture { get; set; } = null!;
+    /// <summary>Gets the duration of the selected window in minutes.</summary>
+    [Parameter] public int Minutes { get; set; }
+    /// <summary>Gets whether the host is refreshing the evidence.</summary>
+    [Parameter] public bool Busy { get; set; }
+    /// <summary>Opens the authorized inspector for an exact execution.</summary>
+    [Parameter] public EventCallback<string> Inspect { get; set; }
+    /// <summary>Locates the selected record in the timeline.</summary>
+    [Parameter] public EventCallback<JobExecutionSummary> Track { get; set; }
+    /// <summary>Opens the current running or queued population.</summary>
+    [Parameter] public EventCallback<JobExecutionState> Live { get; set; }
+
+    [SupplyParameterFromQuery(Name = "signal")] private string? Signal { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? Page { get; set; }
+
+    private const string Attention = "attention";
+    private const int PageSize = 5;
+    private static readonly string[] Filters = ["failing", "flaky", "long", "unknown"];
+    private static readonly JobExecutionState[] States = [JobExecutionState.Succeeded, JobExecutionState.Failed,
+        JobExecutionState.Skipped, JobExecutionState.Running, JobExecutionState.Queued, JobExecutionState.Cancelled];
+
+    private ElementReference _heading;
+    private bool _criteria, _skips;
+    private string _mode = Attention;
+    private int _page, _pages;
+    private string? _tabId;
+    private SchedulerJobEvidence[] _visible = [];
+    private SchedulerJobEvidence? _chosen;
+    private JobExecutionSummary? _selected;
+
+    internal ValueTask FocusHeadingAsync() => _heading.FocusAsync();
+
+    protected override void OnParametersSet()
+    {
+        var requested = Signal is not null && Capture.Rows.ContainsKey(Signal) ? Signal : Attention;
+        var mode = requested == Attention && Capture.Attention.Length == 0 ? "active" : requested;
+        var rows = Capture.Rows[mode];
+        _pages = Math.Max(1, (rows.Length + PageSize - 1) / PageSize);
+        var page = int.TryParse(Page, out var parsed) ? Math.Clamp(parsed, 1, _pages) : 1;
+        var retain = _mode == mode && _page == page;
+        (_mode, _page) = (mode, page);
+        _visible = rows.Skip((page - 1) * PageSize).Take(PageSize).ToArray();
+        var records = _visible.SelectMany(job => job.Records.Take(12)).ToArray();
+        var selected = retain ? records.FirstOrDefault(entry => entry.InstanceId == _selected?.InstanceId) : null;
+        _chosen = selected is null ? _visible.FirstOrDefault(job => job.Records.Count > 0)
+            : _visible.First(job => job.Records.Contains(selected));
+        if (selected is null && _chosen is not null)
+        {
+            var reason = Reasons(_chosen).FirstOrDefault();
+            selected = reason is null ? null : Evidence(_chosen, reason);
+            if (selected is null || !_chosen.Records.Take(12).Contains(selected))
+                selected = _chosen.Records[0];
+        }
+        _selected = selected;
+        if (!retain || !records.Any(entry => entry.InstanceId == _tabId)) _tabId = selected?.InstanceId;
+    }
+
+    private void Read(SchedulerJobEvidence job, JobExecutionSummary record, bool focused)
+    {
+        (_chosen, _selected) = (job, record);
+        if (focused) _tabId = record.InstanceId;
+    }
+
+    private void ChangeWindow(int minutes) => Query(new() { ["window"] = minutes switch { 15 => "15m", 360 => "6h", 1440 => "24h", _ => null }, ["page"] = null });
+    private void ShowActive() => SelectMode("active");
+    private void SelectMode(string mode) => Query(new() { ["signal"] = mode == Attention ? null : mode, ["page"] = null });
+    private void ChangePage(int page) => Query(new() { ["page"] = page > 1 ? page : null });
+    private void Query(Dictionary<string, object?> changes) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(changes), replace: true);
+    private string JobUrl(SchedulerJobEvidence job) => JobSchedulerUiUrls.JobDefinition(job.Definition.Id, Navigation);
+    private string Caption(JobExecutionSummary entry) => $"{JobSchedulerUiPresentation.GetJobDisplayName(entry.Template)} · {StateLabel(entry.State)} · {Clock.FormatTimestamp(entry.CreatedAtUtc)} · {entry.InstanceId}";
+    private string StateLabel(JobExecutionState state) => L[$"ExecutionStates:{state}"];
+    private string Label(string key) => L[$"Review:Signals:{key}"];
+    private static string ShortId(string id) => id[..Math.Min(8, id.Length)];
+    private static string Pressed(bool pressed) => pressed ? "true" : "false";
+    private static string Tone(string key) => key switch { "failing" or "flaky" => "error", "long" => "warning", _ => "neutral" };
+    private static string Role(JobExecutionState state) => state switch
+    {
+        JobExecutionState.Failed => "error",
+        JobExecutionState.Succeeded => "success",
+        JobExecutionState.Running => "info",
+        JobExecutionState.Skipped => "warning",
+        _ => "neutral"
+    };
+
+    private IEnumerable<string> Reasons(SchedulerJobEvidence job) => Filters.Where(key => key switch
+    {
+        "failing" => job.FailureStreak > 0,
+        "flaky" => job.IsIntermittent,
+        "long" => job.IsOverrun,
+        _ => false
+    }).OrderByDescending(key => key == _mode);
+
+    private static JobExecutionSummary Evidence(SchedulerJobEvidence job, string key) =>
+        job.Records.First(entry => key == "long" ? job.OverrunExecutionIds.Contains(entry.InstanceId) : entry.State == JobExecutionState.Failed);
+
+    private string Reason(SchedulerJobEvidence job, string key, JobExecutionSummary record) => key switch
+    {
+        "long" => Clock.FormatExecutionDuration(record, Capture.Analytics.EndTimeUtc),
+        "flaky" => L["Review:Failures", job.Records.Count(r => r.State == JobExecutionState.Failed),
+            job.Records.Count(r => r.State is JobExecutionState.Succeeded or JobExecutionState.Failed)],
+        _ => L[job.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", job.FailureStreak]
+    };
+
+    private RenderFragment Reading(JobExecutionState state, long count) =>
+        @<text><span>@StateLabel(state)</span><strong class="mono">@count.ToString("N0")</strong></text>;
+
+    private RenderFragment Completion(JobExecutionState state, long count)
+    {
+        var from = Capture.Analytics.StartTimeUtc;
+        var to = Capture.Analytics.EndTimeUtc;
+        var link = SchedulerRouteBuilder.Ledger(new JobExecutionQuery
+            { SchedulerScopeKey = string.Empty, States = [state], CompletedAfterUtc = from, CompletedBeforeUtc = to }, from, to);
+        return @<a class="jo-result role-@Role(state)" href="@link" title="@L["Workspace:OpenLedger"]">@Reading(state, count)</a>;
+    }
+
+    private static RenderFragment Mark(JobExecutionState state) =>
+        @<svg class="jo-mark is-@state role-@Role(state)" viewBox="0 0 20 20" aria-hidden="true">
+            @switch (state)
+            {
+                case JobExecutionState.Succeeded:
+                    <circle cx="10" cy="10" r="7.4" /><path d="m6.8 10 2.3 2.2 4.4-4.5" />
+                    break;
+                case JobExecutionState.Failed:
+                    <rect x="2" y="2" width="16" height="16" rx="4" /><path d="m7.3 7.3 5.4 5.4 m-5.4 0 5.4-5.4" />
+                    break;
+                case JobExecutionState.Skipped:
+                    <rect x="3.3" y="3.3" width="13.4" height="13.4" rx="2.7" transform="rotate(45 10 10)" /><path d="M7.7 12.3l4.6-4.6" />
+                    break;
+                case JobExecutionState.Running:
+                    <circle cx="10" cy="10" r="7.5" /><path d="M9 7.5 12 10l-3 2.5z" />
+                    break;
+                case JobExecutionState.Queued:
+                    <circle cx="10" cy="10" r="7.5" /><path d="M10 6v4l3 2" />
+                    break;
+                default:
+                    <circle cx="10" cy="10" r="7.5" /><path d="M7 10h6" />
+                    break;
+            }
+        </svg>;
+}

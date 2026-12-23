@@ -1,0 +1,22 @@
+<svg viewBox="0 0 54 34" class="cleanup-archive" aria-hidden="true">
+    @for (var i = 0; i < Count + Added; i++)
+    {
+        var x = 1 + i % 6 * 9;
+        var y = 27 - i / 6 * 9;
+        if (i < Count)
+        {
+            <rect x="@x" y="@y" width="6.5" height="6.5" rx="1.4" />
+        }
+        else
+        {
+            <path transform="@($"translate({x} {y})")" d="M3.3 0l3.6 3.3 -3.6 3.6 -3.6 -3.6Z" />
+        }
+    }
+</svg>
+
+@code {
+    /// <summary>Gets retained terminal records. Render this grid only for up to 24 records including additions.</summary>
+    [Parameter, EditorRequired] public long Count { get; set; }
+    /// <summary>Gets the possible additional cancellations under the displayed assumption.</summary>
+    [Parameter] public int Added { get; set; }
+}

@@ -384,8 +384,9 @@ public sealed class SchedulerStatisticsPageState : IAsyncDisposable
             BucketSize = bucketSize,
             OwnerKey = ownerKey,
             JobKey = jobKey,
-            TopJobLimit = 10,
-            SlowestExecutionLimit = 10
+            IncludeJobTrends = true,
+            TopJobLimit = 20,
+            SlowestExecutionLimit = 6
         };
     }
 

@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Models;
@@ -103,26 +102,15 @@ public sealed partial class EfCoreJobSchedulerStore
         };
     }
 
-    private static IQueryable<TEntity> WhereCleanupIds<TEntity>(IQueryable<TEntity> query, IReadOnlyList<JobId> ids)
-    {
-        var row = Expression.Parameter(typeof(TEntity), "row");
-        Expression predicate = Expression.Constant(false);
-        foreach (var id in ids)
-            predicate = Expression.OrElse(predicate, Expression.AndAlso(
-                Expression.Equal(Expression.Property(row, "OwnerKey"), Expression.Constant(id.OwnerKey)),
-                Expression.Equal(Expression.Property(row, "JobKey"), Expression.Constant(id.JobKey))));
-        return query.Where(Expression.Lambda<Func<TEntity, bool>>(predicate, row));
-    }
-
     private async Task<IReadOnlyList<JobDefinitionCleanupItem>> ReadCleanupItemsAsync(JobSchedulerDbContext db,
         string scope, IReadOnlyList<JobId> ids, DateTimeOffset now, CancellationToken token)
     {
-        var definitions = WhereCleanupIds(db.Definitions.Where(row => row.SchedulerScopeKey == scope), ids);
+        var definitions = WhereJobIds(db.Definitions.Where(row => row.SchedulerScopeKey == scope), ids);
         var rows = await CleanupRows(db, definitions).ToListAsync(token);
         var items = rows.Select(row => row.ToItem()).ToDictionary(item => item.Id);
         var queueIds = items.Values.Where(item => item.CanRemove(true)
                 && item.QueuedCount <= JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS).Select(item => item.Id).ToArray();
-        var queued = await WhereCleanupIds(db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == scope
+        var queued = await WhereJobIds(db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == scope
                 && row.State == JobExecutionState.Queued), queueIds)
             .OrderBy(row => row.OwnerKey).ThenBy(row => row.JobKey).ThenBy(row => row.InstanceId)
             .Select(row => new { row.OwnerKey, row.JobKey, row.InstanceId })
@@ -159,7 +147,7 @@ public sealed partial class EfCoreJobSchedulerStore
         {
             var query = db.Definitions.Where(row => row.SchedulerScopeKey == scope);
             if (owner is not null) query = query.Where(row => row.OwnerKey == owner);
-            if (ids is not null) query = WhereCleanupIds(query, ids);
+            if (ids is not null) query = WhereJobIds(query, ids);
             await query.OrderBy(row => row.OwnerKey).ThenBy(row => row.JobKey).ToListAsync(token);
             return;
         }
@@ -204,7 +192,7 @@ public sealed partial class EfCoreJobSchedulerStore
             if (current.Any(item => !item.CanRemove(cancelQueued))
                 || current.Sum(item => (long)item.QueuedCount) > JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS)
                 return new JobDefinitionMaintenanceResult { Status = JobDefinitionMaintenanceStatus.Blocked, AtUtc = now };
-            var queued = await WhereCleanupIds(db.Executions.Where(row => row.SchedulerScopeKey == schedulerScopeKey
+            var queued = await WhereJobIds(db.Executions.Where(row => row.SchedulerScopeKey == schedulerScopeKey
                 && row.State == JobExecutionState.Queued), ids).ToListAsync(token);
             foreach (var execution in queued)
             {
@@ -214,7 +202,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
                     "Queued execution cancelled by definition cleanup", null, JobExecutionState.Queued, JobExecutionState.Cancelled);
             }
-            db.Definitions.RemoveRange(await WhereCleanupIds(db.Definitions.Where(row => row.SchedulerScopeKey == schedulerScopeKey), ids).ToListAsync(token));
+            db.Definitions.RemoveRange(await WhereJobIds(db.Definitions.Where(row => row.SchedulerScopeKey == schedulerScopeKey), ids).ToListAsync(token));
             return new JobDefinitionMaintenanceResult
             {
                 Status = JobDefinitionMaintenanceStatus.Applied, AtUtc = now, Definitions = ids,

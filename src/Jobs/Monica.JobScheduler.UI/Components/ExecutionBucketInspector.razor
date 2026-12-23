@@ -1,0 +1,186 @@
+@inject JobSchedulerFacade Facade
+@inject PermissionViewState Access
+@inject IStringLocalizer<JobSchedulerResource> L
+@inject SchedulerTimePresentation TimePresentation
+@implements IAsyncDisposable
+
+@if (_error is not null)
+{
+    <div class="lg-empty-lens" role="alert">@_error</div>
+}
+else if (_execution is { } execution)
+{
+    var name = JobSchedulerUiPresentation.GetJobDisplayName(execution.Template);
+    <div class="lg-example">
+        <div class="lg-subject">
+            <div class="lg-ex-head">
+                <span class="status" data-state="@execution.State">@L[$"ExecutionStates:{execution.State}"]</span>
+                <span class="mono lg-place">@((_index + 1).ToString("N0")) / @Count.ToString("N0")</span>
+                <span class="lg-arrows">
+                    <button type="button" class="icon-btn" aria-label="@L["Executions:Trajectory:PreviousRecord"]"
+                            disabled="@(_loading || _index == 0)" @onclick="@(() => SelectAsync(_index - 1))">
+                        <MoIcon Icon="@MoIcons.ChevronLeft" Size="15px" />
+                    </button>
+                    <button type="button" class="icon-btn" aria-label="@L["Executions:Trajectory:NextRecord"]"
+                            disabled="@(_loading || _index + 1 >= Count)" @onclick="@(() => SelectAsync(_index + 1))">
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
+                    </button>
+                </span>
+            </div>
+            <button type="button" class="lg-subject-name" @onclick="@(() => InspectRequested.InvokeAsync(execution))">@name</button>
+            <small class="mono">@execution.Template.OwnerKey</small>
+            @if (Partial)
+            {
+                <button type="button" class="lg-expand" disabled="@_loading" @onclick="@(() => ReadAsync(0))">
+                    @L["Executions:Trajectory:ReadInterval", _total.ToString("N0")]
+                </button>
+            }
+        </div>
+        <div class="lg-trace">
+            @if (execution.RecurringOccurrenceUtc is { } planned)
+            {
+                @Point(L["Workspace:Planned"], planned)
+            }
+            @Point(L["Workspace:RecordedTime"], execution.CreatedAtUtc, !Completed)
+            @Point(L["ExecutionDetail:Started"], execution.StartedAtUtc)
+            @Point(L["Workspace:CompletedTime"], execution.CompletedAtUtc, Completed)
+        </div>
+        <div class="lg-verify">
+            <div class="lg-elapsed">
+                <strong class="mono">@TimePresentation.FormatDuration(SchedulerTimePresentation.GetExecutionDuration(execution, ObservedAtUtc))</strong>
+                <small>@(execution.State == JobExecutionState.Running ? L["Workspace:Captured"] : L[$"ExecutionOrigins:{execution.Origin}"])</small>
+            </div>
+            <button type="button" class="mo-button" data-variant="outlined"
+                    aria-label="@L["Executions:Actions:OpenDetailsFor", name, execution.InstanceId]"
+                    @onclick="@(() => InspectRequested.InvokeAsync(execution))">
+                @L["ExecutionDetail:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="lg-empty-lens" role="status">
+        @if (_total == 0)
+        {
+            @L["Executions:Trajectory:Empty"]
+        }
+        else
+        {
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading"
+                    @onclick="@(() => ReadAsync(0))">@L["Executions:Trajectory:ReadInterval", _total.ToString("N0")]</button>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Gets the pinned interval within the accepted distribution. The caller keys this component by bucket.</summary>
+    [Parameter, EditorRequired] public JobExecutionDistributionBucket Bucket { get; set; } = null!;
+    /// <summary>Gets the accepted state selection, identity filters and clock.</summary>
+    [Parameter, EditorRequired] public JobExecutionQuery Query { get; set; } = null!;
+    /// <summary>Gets the accepted observation used to freeze running durations.</summary>
+    [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
+    /// <summary>Gets the current page for immediate local examples without additional server reads.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<JobExecutionSummary> PageRecords { get; set; } = [];
+    /// <summary>Opens the shared inspector with the exact selected execution identity.</summary>
+    [Parameter] public EventCallback<JobExecutionSummary> InspectRequested { get; set; }
+
+    internal static readonly JobExecutionState[] StatePriority = [JobExecutionState.Failed, JobExecutionState.Running,
+        JobExecutionState.Queued, JobExecutionState.Cancelled, JobExecutionState.Skipped, JobExecutionState.Succeeded];
+    private readonly OperationLifetime _lifetime = new();
+    private JobExecutionSummary[] _local = [];
+    private JobExecutionSummary? _execution;
+    private int _index;
+    private long _total;
+    private bool _remote, _loading;
+    private string? _error;
+    private bool Completed => Query.CompletedAfterUtc is not null || Query.CompletedBeforeUtc is not null;
+    private long Count => _remote ? _total : _local.Length;
+    private bool Partial => !_remote && _local.Length < _total;
+    private bool Selected(JobExecutionState state) => Query.States is not { Count: > 0 } || Query.States.Contains(state);
+    private DateTimeOffset? Timestamp(JobExecutionSummary execution) => Completed ? execution.CompletedAtUtc : execution.CreatedAtUtc;
+
+    protected override void OnInitialized()
+    {
+        _total = StatePriority.Where(Selected).Sum(state => Bucket.Counts[state]);
+        _local = PageRecords.Where(row => Timestamp(row) is { } at && at >= Bucket.StartTimeUtc && at < Bucket.EndTimeUtc)
+            .OrderBy(row => Array.IndexOf(StatePriority, row.State)).ThenByDescending(Timestamp).ToArray();
+        _execution = _local.FirstOrDefault();
+    }
+
+    private Task SelectAsync(int index)
+    {
+        if (_remote) return ReadAsync(index);
+        _execution = _local[index];
+        _index = index;
+        return Task.CompletedTask;
+    }
+
+    private async Task ReadAsync(int index)
+    {
+        if (_lifetime.IsRetired || _loading) return;
+        _loading = true;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed)
+                {
+                    _lifetime.TryApply(() => _error = L["Access:DeniedDescription"]);
+                    return;
+                }
+                // State totals locate the requested example without fetching or sorting the whole interval.
+                var offset = index;
+                foreach (var state in StatePriority.Where(Selected))
+                {
+                    var count = Bucket.Counts[state];
+                    if (offset >= count)
+                    {
+                        offset -= (int)count;
+                        continue;
+                    }
+                    var query = Query with
+                    {
+                        States = [state],
+                        PageNumber = offset + 1,
+                        PageSize = 1,
+                        SortField = Completed ? JobExecutionSortField.CompletedAtUtc : JobExecutionSortField.CreatedAtUtc,
+                        SortDescending = true,
+                        CreatedAfterUtc = Completed ? null : Bucket.StartTimeUtc,
+                        CreatedBeforeUtc = Completed ? null : Bucket.EndTimeUtc.AddTicks(-1),
+                        CompletedAfterUtc = Completed ? Bucket.StartTimeUtc : null,
+                        CompletedBeforeUtc = Completed ? Bucket.EndTimeUtc.AddTicks(-1) : null
+                    };
+                    var result = await Facade.QueryExecutionsAsync(query, token);
+                    token.ThrowIfCancellationRequested();
+                    _lifetime.TryApply(() =>
+                    {
+                        if (result.IsFailure() || result.Data is not { } page)
+                            _error = result.DisplayMessage(L) ?? L["Executions:SnapshotUnavailable"].Value;
+                        else if (page.TotalCount != count || page.Items.Count == 0)
+                            _error = L["Executions:Trajectory:Changed"];
+                        else
+                        {
+                            _remote = true;
+                            _execution = page.Items[0];
+                            _index = index;
+                        }
+                    });
+                    return;
+                }
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        catch (Exception exception) { _lifetime.TryApply(() => _error = exception.Message); }
+        finally { _lifetime.TryApply(() => _loading = false); }
+    }
+
+    private RenderFragment Point(string label, DateTimeOffset? at, bool primary = false) =>
+        @<div class="lg-point @(primary ? "is-clock" : null) @(at is null ? "is-absent" : null)">
+            <i></i><span>@label</span>
+            <time class="mono" title="@TimePresentation.FormatExecutionTimestamp(at)">@(at is null ? "—" : TimePresentation.FormatTimestamp(at))</time>
+        </div>;
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => ValueTask.CompletedTask);
+}

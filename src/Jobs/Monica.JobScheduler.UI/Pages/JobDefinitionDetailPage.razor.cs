@@ -2,6 +2,7 @@ using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
+using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Models.Operations;
@@ -37,12 +38,16 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     /// <summary>Gets the route-held evidence, schedule or policy workspace selection.</summary>
     [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
 
+    /// <summary>Gets the exact execution to inspect in the context of this owner and job.</summary>
+    [SupplyParameterFromQuery(Name = "instanceId")] public string? InstanceId { get; set; }
+
     /// <summary>Gets the optional schedule-editor deep link.</summary>
     [SupplyParameterFromQuery(Name = "edit")] public string? Edit { get; set; }
     /// <summary>Gets the internal scheduler route whose filters are restored by the dossier's back link.</summary>
     [SupplyParameterFromQuery(Name = "return")] public string? Return { get; set; }
 
     [Inject] private JobDefinitionDetailPageStateFactory PageStateFactory { get; set; } = null!;
+    [Inject] private JobSchedulerFacade Facade { get; set; } = null!;
     [Inject] private PermissionViewState Permissions { get; set; } = null!;
     [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
@@ -60,8 +65,8 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     private int _stateVersion;
     private bool _disposed;
     private object? _commandAdmission;
-    private bool _initialScheduleOpened;
-    private string? _appliedEditor;
+    private bool _openedRouteDialog;
+    private (string? Edit, string? InstanceId) _appliedDialog;
     private string ReturnUrl => JobSchedulerUiUrls.ReturnLink(Navigation, Return);
     private string SelectedView => View is "schedule" or "policy" ? View : "evidence";
 
@@ -69,34 +74,71 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_initialScheduleOpened || Edit != "cron" || PageState?.Summary is null || _dialogs is null || _disposed) return;
-        _initialScheduleOpened = true;
-        var state = PageState;
-        var resource = state.Summary.Definition.Resource();
+        if (_openedRouteDialog || _disposed || _dialogs is null || PageState is not { IsAuthorized: true, Summary: { } summary } state
+            || _commandAdmission is not null || state.IsMutating) return;
+        var requested = _appliedDialog;
+        if (requested.Edit != "cron" && string.IsNullOrWhiteSpace(requested.InstanceId)) return;
+        _openedRouteDialog = true;
+        bool IsCurrent() => !_disposed && ReferenceEquals(PageState, state) && state.IsAuthorized && requested == _appliedDialog;
         try
         {
             await _lifetime.RunAsync(async token =>
             {
-                var access = await Permissions.EvaluateAsync(JobSchedulerPermissions.UpdatePolicy, resource, token);
-                if (_disposed || !ReferenceEquals(PageState, state)) return;
-                if (access.IsAllowed) await OpenDialogAsync(DetailDialogKind.Schedule);
-                else Notifications.Publish(L["Access:ActionDenied"], MoNoticeKind.Info);
+                if (requested.Edit == "cron")
+                {
+                    var access = await Permissions.EvaluateAsync(JobSchedulerPermissions.UpdatePolicy, summary.Definition.Resource(), token);
+                    if (!IsCurrent()) return;
+                    if (access.IsAllowed) await OpenDialogAsync(DetailDialogKind.Schedule);
+                    else Notifications.Publish(L["Access:ActionDenied"], MoNoticeKind.Info);
+                    return;
+                }
+
+                var id = requested.InstanceId!;
+                if (summary.LatestExecution?.InstanceId != id && !state.RecentActivity.Items.Any(record => record.InstanceId == id)
+                    && !state.RecentFailureActivity.Items.Any(record => record.InstanceId == id)
+                    && !state.RunningActivity.Items.Any(record => record.InstanceId == id))
+                {
+                    // A bookmarked record can outlive the forty-row sample. Verify its exact job before opening it.
+                    var result = await Facade.GetExecutionAsync(id, token);
+                    if (!IsCurrent()) return;
+                    if (result.IsFailure() || result.Data?.Template is not { } template ||
+                        template.OwnerKey != state.JobId.OwnerKey || template.JobKey != state.JobId.JobKey)
+                    {
+                        Notifications.Publish(result.WithoutData().DisplayMessage(L) ?? L["ExecutionDetail:NotFound"], MoNoticeKind.Warning);
+                        ClearExecutionRoute();
+                        return;
+                    }
+                }
+                if (IsCurrent()) await OpenDialogAsync(DetailDialogKind.Execution, id);
             });
         }
         catch (OperationCanceledException) when (_disposed) { }
     }
+
+    private void ClearExecutionRoute() =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("instanceId", (string?)null), replace: true);
 
     private string PageTitleText => PageState?.Summary?.Definition.EffectiveConfiguration.JobName ?? L["JobDetail:PageTitle"];
 
     protected override async Task OnParametersSetAsync()
     {
         if (_disposed) return;
-        var closeSchedule = _appliedEditor == "cron" && Edit != "cron";
-        if (_appliedEditor != Edit) { _appliedEditor = Edit; _initialScheduleOpened = false; }
+        var route = Navigation.ToBaseRelativePath(Navigation.Uri);
+        const string LEGACY_PREFIX = "job-scheduler/catalog/";
+        if (route.StartsWith(LEGACY_PREFIX, StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("job-scheduler/jobs/" + route[LEGACY_PREFIX.Length..], replace: true);
+            return;
+        }
+
+        var previousDialog = _appliedDialog;
+        _appliedDialog = (Edit, InstanceId);
+        var changed = previousDialog != _appliedDialog;
+        if (changed) _openedRouteDialog = false;
         var jobId = new JobId(OwnerKey, JobKey);
         if (PageState?.JobId == jobId)
         {
-            if (closeSchedule)
+            if (changed && (previousDialog.Edit == "cron" || previousDialog.InstanceId is not null))
             {
                 var state = PageState;
                 var previous = _dialogs;
@@ -113,7 +155,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
 
     private async Task ReplaceStateAsync(JobId jobId)
     {
-        _initialScheduleOpened = false;
+        _openedRouteDialog = false;
         var version = Interlocked.Increment(ref _stateVersion);
         var previousState = PageState;
         var previousHandler = _stateChangedHandler;
@@ -160,8 +202,12 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     }
     private Task OpenPolicyAsync() => OpenDialogAsync(DetailDialogKind.Policy);
     private Task OpenTriggerAsync() => OpenDialogAsync(DetailDialogKind.Trigger);
-    private Task OpenExecutionDetailsAsync(string instanceId) => string.IsNullOrWhiteSpace(instanceId)
-        ? Task.CompletedTask : OpenDialogAsync(DetailDialogKind.Execution, instanceId);
+    private Task OpenExecutionDetailsAsync(string instanceId)
+    {
+        if (!_disposed && !string.IsNullOrWhiteSpace(instanceId))
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("instanceId", instanceId));
+        return Task.CompletedTask;
+    }
 
     private Task OpenDialogAsync(DetailDialogKind kind, string? instanceId = null)
     {
@@ -194,6 +240,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         if (!IsCurrentStateVersion(request.Version) || !ReferenceEquals(PageState, request.State)) return;
         if (request.Kind == DetailDialogKind.Schedule && Edit == "cron") Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("edit", (string?)null), replace: true);
         var refresh = request.Kind == DetailDialogKind.Execution;
+        if (refresh && InstanceId == request.InstanceId) ClearExecutionRoute();
         if (request.Kind is DetailDialogKind.Policy or DetailDialogKind.Schedule && result is { Accepted: true, Value: not null })
         {
             Notifications.Publish(L["Policy:Saved"], MoNoticeKind.Success);

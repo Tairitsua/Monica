@@ -4,7 +4,7 @@
 @inject IOptions<ModuleJobSchedulerOption> Options
 @implements IAsyncDisposable
 
-<MoDialog Class="cleanup-decision-surface" DismissOnBackdrop="false" Width="47.5rem" Dismissible="@(!_busy)" DismissRequested="Back" FocusSelector="[data-scheduler-back]">
+<MoDialog Class="cleanup-decision-surface" DismissOnBackdrop="false" Width="670px" Dismissible="@(!_busy)" DismissRequested="Back" FocusSelector="[data-scheduler-back]">
     <TitleContent>
         <div class="cleanup-decision-heading mo-vl-role--primary"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ListChecks" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:Preview"]</h2><p>@L["Cleanup:PreviewDescription"]</p></div></div>
     </TitleContent>
@@ -22,20 +22,42 @@
                 {
                     <label class="cleanup-check">
                         <input type="checkbox" class="mo-check" checked="@_cancelQueued"
-                               disabled="@(_busy || !_canCancel)" @onchange="e => QueueChoiceAsync(e.Value is true)" />
+                               disabled="@(_busy || _needsRebuild || !_canCancel)" @onchange="e => QueueChoiceAsync(e.Value is true)" />
                         <span><b class="cleanup-choice-label">@L["Cleanup:CancelQueued"]</b><small class="cleanup-choice-help">@L["Cleanup:CancelQueuedHelp"]</small></span>
                     </label>
                     @if (!_canCancel) { <p>@L["Access:ActionDenied"]</p> }
                 }
+                @if (Outside.Count > 0) { <p class="cleanup-outside">@L["Cleanup:Outside", Outside.Count]</p> }
                 <ul class="cleanup-plan-list">
                     @foreach (var item in plan.Items)
                     {
-                        <li><div><b>@(item.Definition?.Declaration.JobName ?? item.Id.JobKey)</b><code>@item.Id.OwnerKey / @item.Id.JobKey</code></div><div><span class="cleanup-status @((item.CanRemove(plan.CancelQueued) ? MoVisualRole.Success : MoVisualRole.Warning).ToCssClass())">@(item.CanRemove(plan.CancelQueued) ? L["Cleanup:WillRemove"] : L["Cleanup:Protected"])</span><small>@(item.CanRemove(plan.CancelQueued) ? L["Cleanup:HistoryKept"] : DefinitionCleanupPresentation.Reason(L, item.State))</small></div></li>
+                        var eligible = item.CanRemove(plan.CancelQueued);
+                        <li @key="item.Id">
+                            <div>
+                                <b>@(item.Definition?.EffectiveConfiguration.JobName ?? item.Id.JobKey)</b>
+                                <code>@item.Id.OwnerKey / @item.Id.JobKey</code>
+                                @if (_rejectedStates is not null && _rejectedStates.TryGetValue(item.Id, out var prior) && prior != item.State)
+                                {
+                                    <small>@DefinitionCleanupPresentation.Label(L, prior) → @DefinitionCleanupPresentation.Label(L, item.State)</small>
+                                }
+                                @if (Outside.Contains(item.Id)) { <small class="cleanup-outside">@L["Cleanup:HiddenSelection"]</small> }
+                            </div>
+                            <div>
+                                <span class="cleanup-status @((eligible ? MoVisualRole.Success : MoVisualRole.Warning).ToCssClass())">
+                                    @L[eligible ? "Cleanup:WillRemove" : "Cleanup:Protected"]
+                                </span>
+                                @if (eligible)
+                                {
+                                    <small>@(item.QueuedCount > 0 ? L["Cleanup:Projection", item.HistoryCount, item.QueuedCount] : L["Cleanup:RetainedCount", item.HistoryCount])</small>
+                                }
+                                else { <small>@DefinitionCleanupPresentation.Reason(L, item.State)</small> }
+                            </div>
+                        </li>
                     }
                 </ul>
                 <p class="cleanup-plan-note">@L["Cleanup:ConsequenceBody"]</p>
                 @if (!plan.WithinCancellationLimit) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Cleanup:CancellationLimit", JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS]</div> }
-                <label class="cleanup-check"><input type="checkbox" class="mo-check" @bind="_acknowledged" disabled="@_busy" />@L["Cleanup:Acknowledge"]</label>
+                <label class="cleanup-check"><input type="checkbox" class="mo-check" @bind="_acknowledged" disabled="@(_busy || _needsRebuild || !plan.WithinCancellationLimit || plan.Eligible.Count == 0)" />@L["Cleanup:Acknowledge"]</label>
             }
             @if (_busy) { <progress class="mo-progress" aria-label="@L["Cleanup:Loading"]"></progress> }
             @if (_error is not null)
@@ -54,6 +76,8 @@
 @code {
     /// <summary>Gets the exact selection frozen before dialog admission.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<JobId> Ids { get; set; } = [];
+    /// <summary>Gets the selected identities outside the inventory page when the decision was opened.</summary>
+    [Parameter] public IReadOnlySet<JobId> Outside { get; set; } = new HashSet<JobId>();
     /// <summary>Gets the authorized, route-owned preview producer. It must drain when its route retires.</summary>
     [Parameter, EditorRequired] public Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>> Preview { get; set; } = null!;
     /// <summary>Gets the authorized producer that atomically rechecks the accepted preview.</summary>
@@ -64,6 +88,7 @@
     private readonly OperationLifetime _lifetime = new();
     private JobId[] _ids = [];
     private JobDefinitionCleanupPlan? _plan;
+    private Dictionary<JobId, JobDefinitionCleanupState>? _rejectedStates;
     private bool _busy, _cancelQueued, _acknowledged, _needsRebuild, _canCancel;
     private string? _error;
     private bool CanConfirm => (!_cancelQueued || _canCancel) && !_busy && !_needsRebuild && _acknowledged && _plan is { WithinCancellationLimit: true } plan && plan.Eligible.Count > 0;
@@ -76,9 +101,14 @@
         await RebuildAsync();
     }
 
-    private Task QueueChoiceAsync(bool value) { _cancelQueued = value; return RebuildAsync(); }
-    private Task RebuildAsync() => RunAsync(async token =>
+    private Task QueueChoiceAsync(bool value) => _needsRebuild || !_canCancel ? Task.CompletedTask : LoadPlanAsync(value);
+
+    private Task RebuildAsync() => LoadPlanAsync(false);
+
+    private Task LoadPlanAsync(bool cancelQueued) => RunAsync(async token =>
     {
+        _cancelQueued = cancelQueued;
+        _acknowledged = false;
         var canCancel = true;
         foreach (var id in _ids)
         {
@@ -87,7 +117,7 @@
             canCancel = false;
             break;
         }
-        var plan = !_cancelQueued || canCancel ? await Preview(_ids, _cancelQueued) : null;
+        var plan = !cancelQueued || canCancel ? await Preview(_ids, cancelQueued) : null;
         _lifetime.TryApply(() =>
         {
             _canCancel = canCancel;
@@ -105,8 +135,11 @@
             if (result?.Status == JobDefinitionMaintenanceStatus.Applied) Dialog.Accept(result);
             else _lifetime.TryApply(() =>
             {
-                _acknowledged = false; _needsRebuild = true;
-                if (result is null) _plan = null;
+                _acknowledged = false;
+                _needsRebuild = true;
+                _rejectedStates = result?.Status == JobDefinitionMaintenanceStatus.Changed
+                    ? exact.Items.ToDictionary(item => item.Id, item => item.State) : null;
+                _plan = null;
                 _error = result?.Status == JobDefinitionMaintenanceStatus.Changed ? L["Cleanup:Changed"]
                     : result?.Status == JobDefinitionMaintenanceStatus.Blocked ? L["Cleanup:Blocked"] : OperationError?.Invoke() ?? L["Cleanup:Unavailable"].Value;
             });

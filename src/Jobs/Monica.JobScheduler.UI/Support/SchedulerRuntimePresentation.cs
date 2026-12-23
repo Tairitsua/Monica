@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.UI.Localization;
 using System.Globalization;
 
@@ -9,6 +10,15 @@ namespace Monica.JobScheduler.UI.Support;
 /// </summary>
 internal static class SchedulerRuntimePresentation
 {
+    internal static bool IsLocal(JobSchedulerRuntimeOverview overview, JobOwnerSummary owner) =>
+        overview.Configuration.OwnerKeys.Contains(owner.OwnerKey, StringComparer.Ordinal);
+
+    // Matching revisions cannot establish a hash conflict without the local declaration manifest.
+    internal static bool IsBehind(JobSchedulerRuntimeOverview overview, JobOwnerSummary owner) =>
+        overview.Configuration.AutonomousWork && owner.PublicationRevision is { } accepted &&
+        (overview.Configuration.PublicationRevision is not { } local || local < accepted) &&
+        IsLocal(overview, owner);
+
     /// <summary>
     /// Formats one interval with the largest natural unit from days down to milliseconds.
     /// </summary>

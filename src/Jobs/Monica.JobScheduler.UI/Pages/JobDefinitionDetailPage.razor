@@ -49,8 +49,6 @@
                         <section class="job-detail-page__signature"><JobDefinitionDetailHeader Summary="@summary" RecentActivity="@state.RecentActivity" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" IsRefreshing="@(state.IsLoading || _commandAdmission is not null)" IsMutating="@(state.IsMutating || _commandAdmission is not null)"
                                                    OnRefresh="RefreshAsync" OnInspectSchedule="OpenScheduleInspectorAsync" OnEditPolicy="OpenPolicyAsync"
                                                    OnToggleDisabled="ToggleDisabledAsync" OnRunNow="RunRecurringNowAsync" OnTrigger="OpenTriggerAsync" />
-                        <SchedulerJobFinding Summary="@summary" Recent="@state.RecentActivity" />
-                        <SchedulerJobTrajectory Recent="@state.RecentActivity" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" LedgerUrl="@LedgerUrl(summary.Definition)" ExecutionSelected="OpenExecutionDetailsAsync" /></section>
                         <div class="job-detail-page__viewbar">
                             <div role="group" aria-label="@L["JobDetail:PageTitle"]" class="job-detail-page__views">
                                 @foreach (var view in new[] { "evidence", "schedule", "policy" })
@@ -60,28 +58,66 @@
                             </div>
                             <a href="@($"job-scheduler/statistics?owner={Uri.EscapeDataString(summary.Definition.OwnerKey)}&job={Uri.EscapeDataString(summary.Definition.Declaration.JobKey)}")">@L["Workspace:Navigation:Statistics"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="1rem" /></a>
                         </div>
+                        </section>
                         @if (SelectedView == "schedule")
                         {
                             <section class="job-detail-page__schedule"><JobDefinitionSchedulePanel Summary="@summary" OnInspectSchedule="OpenScheduleInspectorAsync" />
-                            @if(summary.Definition.Declaration.JobType == JobType.Recurring) { <SchedulerSchedulePreview Definition="@summary.Definition" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" /> }</section>
+                            @if(summary.Definition.Declaration.JobType == JobType.Recurring) { <SchedulerSchedulePreview Definition="@summary.Definition" NextOccurrenceUtc="@(summary.Definition.IsPresent ? summary.NextOccurrenceUtc : null)" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" /> }</section>
                         }
                         else if (SelectedView == "policy")
                         {
-                            <JobDefinitionContractPanel Definition="@summary.Definition" OnEdit="OpenPolicyAsync" />
+                            <JobDefinitionContractPanel @key="summary.Definition.Id" Definition="@summary.Definition" Recent="@state.RecentActivity"
+                                                        OnEdit="OpenPolicyAsync" ExecutionSelected="OpenExecutionDetailsAsync"
+                                                        OnSchedule="@(() => SelectView("schedule"))" />
                         }
                         else
                         {
-                        <SchedulerHistoryCoverage Sample="@state.RecentActivity" />
+                        <section class="job-detail-page__signature">
+                            <SchedulerJobFinding Summary="@summary" Recent="@state.RecentActivity" />
+                            <SchedulerJobTrajectory @key="summary.Definition.Id" Summary="@summary" Recent="@state.RecentActivity"
+                                                    ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())"
+                                                    LedgerUrl="@LedgerUrl(summary.Definition)" ExecutionSelected="OpenExecutionDetailsAsync" />
+                            <SchedulerHistoryCoverage Embedded="true" Sample="@state.RecentActivity" />
+                        </section>
                         <div class="job-detail-page__evidence-grid">
                             <div class="job-detail-page__main-evidence">
-                                @if(summary.LatestExecution is not { State: JobExecutionState.Running or JobExecutionState.Queued or JobExecutionState.Failed })
+                                @if (summary.ActiveExecutionCount > 0 || state.RunningActivity.Items.Count > 0 || state.RunningActivity.Error is not null)
                                 {
-                                    <section class="job-detail-panel"><header><div><h2>@L["JobDetail:LatestExecution:Title"]</h2><p>@L["Workspace:LatestEvidenceDescription"]</p></div><MoIcon Icon="@MoIcons.Receipt" Size="18px"/></header>@if(summary.LatestExecution is {} latest) { <SchedulerJobEvidenceRow Execution="@latest" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> } else { <p class="job-detail-page__empty">@L["Catalog:History:NeverRun"]</p> }</section>
+                                    var active = state.RunningActivity.Items.Concat(state.RecentActivity.Items.Where(record => record.State == JobExecutionState.Queued))
+                                        .DistinctBy(record => record.InstanceId).ToArray();
+                                    <section class="job-detail-panel">
+                                        <header>
+                                            <div>
+                                                <h2>@L["JobDetail:Header:ActiveExecutions"] <small>@summary.ActiveExecutionCount</small></h2>
+                                                <p>@L["Workspace:ActiveEvidenceDescription"]</p>
+                                            </div>
+                                            <a href="@ActiveLedgerUrl(summary.Definition)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                                        </header>
+                                        @if (state.RunningActivity.Error is { } runningError)
+                                        {
+                                            <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@runningError</div>
+                                        }
+                                        @foreach (var record in active.Take(5))
+                                        {
+                                            <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" />
+                                        }
+                                        @if (active.Length < summary.ActiveExecutionCount || active.Length > 5)
+                                        {
+                                            <p class="job-detail-page__empty">@L["JobDetail:Activity:Partial", Math.Min(5, active.Length)]</p>
+                                        }
+                                    </section>
                                 }
-                                @if(state.RunningActivity.Items.Count > 0 || state.RunningActivity.Error is not null)
-                                {
-                                    <section class="job-detail-panel"><header><div><h2>@L["Workspace:RunningNow"] <small>@state.RunningActivity.TotalCount</small></h2><p>@L["Workspace:ActiveEvidenceDescription"]</p></div></header>@if(state.RunningActivity.Error is {} runningError) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@runningError</div> }@foreach(var record in state.RunningActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }</section>
-                                }
+                                <section class="job-detail-panel">
+                                    <header>
+                                        <div><h2>@L["JobDetail:LatestExecution:Title"]</h2><p>@L["Workspace:LatestEvidenceDescription"]</p></div>
+                                        <MoIcon Icon="@MoIcons.Receipt" Size="18px" />
+                                    </header>
+                                    @if (summary.LatestExecution is { } latest)
+                                    {
+                                        <SchedulerJobEvidenceRow Execution="@latest" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" />
+                                    }
+                                    else { <p class="job-detail-page__empty">@L["Catalog:History:NeverRun"]</p> }
+                                </section>
                                 <section class="job-detail-panel"><header><div><h2>@L["JobDetail:Activity:FailuresTitle"]</h2><p>@L["Workspace:FailureEvidenceDescription"]</p></div><a href="@LedgerUrl(summary.Definition,true)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></header>@if(state.RecentFailureActivity.Error is {} failureError) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@failureError</div> }@foreach(var record in state.RecentFailureActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }@if(state.RecentFailureActivity.Items.Count == 0 && state.RecentFailureActivity.Error is null) { <p class="job-detail-page__empty">@L["JobDetail:Activity:FailuresEmpty"]</p> }</section>
                             </div>
                             <aside class="job-detail-page__side-evidence">
@@ -98,7 +134,7 @@
                                     @if (state.AnalyticsError is {} analyticsError) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@analyticsError</div> }
                                 </section>
                                 <section class="job-detail-page__reading"><p>@L["Workspace:RetainedHistory"]</p><b>@state.RecentActivity.TotalCount.ToString("N0") @L["Workspace:RecordsUnit"]</b><small>@L["Workspace:RetainedHistoryDescription"]</small><div><span>@L["Policy:Fields:MaxRecords"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords == 0 ? L["Policy:Values:NoLimit"] : summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords.ToString())</b></div><div><span>@L["Policy:Fields:MaxDays"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetentionDays is {} days ? L["Policy:Values:Days",days] : L["Policy:Values:NoLimit"])</b></div></section>
-                                <section class="job-detail-page__reading"><p>@L["JobDetail:Contract:DefinitionObserved"]</p><b>@TimePresentation.FormatTimestamp(summary.Definition.LastObservedAtUtc)</b><small>@L["Workspace:DefinitionObservationNote"]</small><a href="@($"job-scheduler/runtime?q={Uri.EscapeDataString(summary.Definition.OwnerKey)}")">@L["Workspace:Navigation:Runtime"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></section>
+                                <section class="job-detail-page__reading"><p>@L["JobDetail:Contract:DefinitionObserved"]</p><b>@TimePresentation.FormatTimestamp(summary.Definition.LastObservedAtUtc)</b><small>@L["Workspace:DefinitionObservationNote"]</small><a href="@($"job-scheduler/runtime?publication={Uri.EscapeDataString(summary.Definition.OwnerKey)}&view=owners")">@L["Workspace:Navigation:Runtime"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></section>
                             </aside>
                         </div>
                         }
@@ -117,5 +153,10 @@
 </SchedulerWorkspace>
 
 @code {
+    private static string ActiveLedgerUrl(JobDefinition definition) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery
+    {
+        SchedulerScopeKey = string.Empty, OwnerKey = definition.OwnerKey, JobKey = definition.Declaration.JobKey,
+        States = [JobExecutionState.Queued, JobExecutionState.Running]
+    });
     private static string LedgerUrl(JobDefinition definition,bool failed=false) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty,OwnerKey=definition.OwnerKey,JobKey=definition.Declaration.JobKey,States=failed ? [JobExecutionState.Failed] : null });
 }

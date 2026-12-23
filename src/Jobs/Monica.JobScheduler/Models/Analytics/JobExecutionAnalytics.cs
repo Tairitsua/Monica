@@ -70,6 +70,12 @@ public sealed record JobExecutionAnalyticsQuery
     public int TopJobLimit { get; init; } = 8;
 
     /// <summary>
+    /// Gets whether ranked jobs include completion buckets aligned with the overall trend.
+    /// Disabled by default to avoid a separate grouped read when only totals are needed.
+    /// </summary>
+    public bool IncludeJobTrends { get; init; }
+
+    /// <summary>
     /// Gets the maximum number of exact owner/job pairs represented by their longest measured completion.
     /// </summary>
     public int SlowestExecutionLimit { get; init; } = 10;
@@ -336,6 +342,12 @@ public sealed record JobExecutionAnalyticsJobRank
     /// into multiple rows.
     /// </remarks>
     public required string JobName { get; init; }
+
+    /// <summary>
+    /// Gets the completion buckets for this owner and job, including empty intervals.
+    /// Empty unless <see cref="JobExecutionAnalyticsQuery.IncludeJobTrends"/> was requested.
+    /// </summary>
+    public IReadOnlyList<JobExecutionAnalyticsBucket> Trend { get; init; } = [];
 
     /// <summary>
     /// Gets the stable owner identity of the ranked job.

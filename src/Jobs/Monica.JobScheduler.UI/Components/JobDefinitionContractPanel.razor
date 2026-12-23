@@ -16,30 +16,83 @@
             <button type="button" class="mo-button" data-variant="outlined" @onclick="OnEdit"><MoIcon Icon="@MoIcons.Sliders" />@L["Workspace:EditPolicy"]</button>
         </SchedulerAction>
     </header>
-    <div class="job-contract-panel__comparison">
-        <div class="job-contract-panel__columns" aria-hidden="true">
-            <span>@L["JobDetail:Contract:PolicyTitle"]</span>
-            <span>@L["Policy:Provenance:Declared"]</span>
-            <span>@L["Policy:Provenance:Override"]</span>
-            <span>@L["Policy:Provenance:Effective"]</span>
-        </div>
-        <dl>
-            @foreach (var fact in PolicyFacts)
+    @{
+        var facts = PolicyFacts;
+        var explicitCount = facts.Count(fact => fact.IsExplicit);
+        var selected = _eligible.FirstOrDefault(record => record.InstanceId == _selectedId) ?? _eligible.FirstOrDefault();
+    }
+    <div class="job-contract-panel__grid">
+        <div class="job-contract-panel__comparison">
+            <div class="job-contract-panel__filters" role="group" aria-label="@L["JobDetail:Contract:PolicyTitle"]">
+                <button type="button" aria-pressed="@(_onlyOverrides ? "false" : "true")" @onclick="@(() => _onlyOverrides = false)">@L["JobDetail:Contract:AllFields"]</button>
+                <button type="button" aria-pressed="@(_onlyOverrides ? "true" : "false")" @onclick="@(() => _onlyOverrides = true)">@L["JobDetail:Contract:ExplicitFields", explicitCount]</button>
+                @if (Definition.Declaration.JobType == JobType.Recurring)
+                {
+                    <button type="button" @onclick="OnSchedule"><MoIcon Icon="@MoIcons.CalendarDays" Size="14px" />@L["Workspace:Views:schedule"]</button>
+                }
+            </div>
+            <div class="job-contract-panel__columns" aria-hidden="true">
+                <span>@L["JobDetail:Contract:PolicyTitle"]</span>
+                <span>@L["Policy:Provenance:Declared"]</span>
+                <span>@L["Policy:Provenance:Override"]</span>
+                <span>@L["Policy:Provenance:Effective"]</span>
+            </div>
+            <dl>
+                @foreach (var fact in facts.Where(fact => !_onlyOverrides || fact.IsExplicit))
+                {
+                    <div class="job-contract-panel__row @(fact.IsExplicit ? "is-override" : null)">
+                        <dt>
+                            @fact.Label
+                            @if (fact.Help is { } help)
+                            {
+                                <SchedulerInfo Text="@help" />
+                            }
+                        </dt>
+                        <dd class="job-contract-panel__declared" data-label="@L["Policy:Provenance:Declared"]">@fact.Declared</dd>
+                        <dd class="job-contract-panel__override" data-label="@L["Policy:Provenance:Override"]"><span class="@(fact.IsExplicit ? "job-contract-panel__explicit" : "job-contract-panel__inherited")">@fact.Override</span></dd>
+                        <dd class="job-contract-panel__effective" data-label="@L["Policy:Provenance:Effective"]">@fact.Effective</dd>
+                    </div>
+                }
+            </dl>
+            @if (_onlyOverrides && explicitCount == 0)
             {
-                <div class="job-contract-panel__row @(fact.IsExplicit ? "is-override" : null)">
-                    <dt>
-                        @fact.Label
-                        @if (fact.Help is { } help)
-                        {
-                            <SchedulerInfo Text="@help" />
-                        }
-                    </dt>
-                    <dd class="job-contract-panel__declared" data-label="@L["Policy:Provenance:Declared"]">@fact.Declared</dd>
-                    <dd class="job-contract-panel__override" data-label="@L["Policy:Provenance:Override"]"><span class="@(fact.IsExplicit ? "job-contract-panel__explicit" : "job-contract-panel__inherited")">@fact.Override</span></dd>
-                    <dd class="job-contract-panel__effective" data-label="@L["Policy:Provenance:Effective"]">@fact.Effective</dd>
-                </div>
+                <p class="job-contract-panel__notice">@L["JobDetail:Contract:NoOverrides"]</p>
             }
-        </dl>
+        </div>
+        <aside class="job-contract-panel__captured">
+            <h3>@L["ExecutionDetail:PolicySnapshot"]</h3>
+            @if (selected is not null)
+            {
+                var template = selected.Template;
+                var effective = Definition.EffectiveConfiguration;
+                <select class="mo-input" aria-label="@L["JobDetail:Contract:ChooseRecord"]" value="@selected.InstanceId"
+                        @onchange="@(e => _selectedId = e.Value?.ToString())">
+                    @foreach (var record in _eligible)
+                    {
+                        <option value="@record.InstanceId">@TimePresentation.FormatExecutionTimestamp(record.CreatedAtUtc) · @record.InstanceId</option>
+                    }
+                </select>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        @onclick="@(() => ExecutionSelected.InvokeAsync(selected.InstanceId))">
+                    @L[$"ExecutionStates:{selected.State}"] · @L["JobDetail:Contract:Inspect"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                </button>
+                <table aria-label="@L["ExecutionDetail:PolicySnapshot"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["JobDetail:Contract:PolicyTitle"]</th>
+                            <th scope="col">@L["JobDetail:Contract:AtAdmission"]</th>
+                            <th scope="col">@L["Policy:Provenance:Effective"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @Comparison(L["Policy:Fields:RetryCount"], Number(template.RetryCount), Number(effective.RetryCount), template.RetryCount != effective.RetryCount)
+                        @Comparison(L["Policy:Fields:ExecutionTimeout"], TimePresentation.FormatPreciseDuration(template.MaxExecutionTimeout), TimePresentation.FormatPreciseDuration(effective.MaxExecutionTimeout), template.MaxExecutionTimeout != effective.MaxExecutionTimeout)
+                    </tbody>
+                </table>
+                <p class="job-contract-panel__notice">@L["ExecutionDetail:CapturedPolicyNotice"]</p>
+            }
+            else { <p class="job-contract-panel__notice">@L[Recent.Error is null ? "JobDetail:Contract:NoAdmissions" : "Architecture:SampleUnavailable"]</p> }
+        </aside>
     </div>
     <section class="job-contract-panel__identity" aria-labelledby="job-identity-heading">
         <h3 id="job-identity-heading">@L["JobDetail:Contract:IdentityTitle"]</h3>
@@ -68,6 +121,27 @@
     /// </summary>
     [Parameter]
     public EventCallback OnEdit { get; set; }
+
+    /// <summary>Gets the newest retained records for selecting an immutable admission template.</summary>
+    [Parameter, EditorRequired] public JobExecutionActivitySlice Recent { get; set; } = JobExecutionActivitySlice.Empty;
+    /// <summary>Opens the exact retained execution in the page-owned inspector.</summary>
+    [Parameter] public EventCallback<string> ExecutionSelected { get; set; }
+    /// <summary>Switches to the independent schedule provenance view.</summary>
+    [Parameter] public EventCallback OnSchedule { get; set; }
+
+    private bool _onlyOverrides;
+    private string? _selectedId;
+    private JobExecutionSummary[] _eligible = [];
+
+    protected override void OnParametersSet() =>
+        _eligible = Recent.Items.Where(record => record.State != JobExecutionState.Skipped).ToArray();
+
+    private RenderFragment Comparison(string field, string captured, string current, bool changed) =>
+        @<tr class="@(changed ? "is-changed" : null)">
+            <th scope="row">@field @if (changed) { <small>@L["JobDetail:Contract:Changed"]</small> }</th>
+            <td>@captured</td>
+            <td>@current</td>
+        </tr>;
 
     private IReadOnlyList<PolicyFact> PolicyFacts
     {

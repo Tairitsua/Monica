@@ -12,6 +12,7 @@
 
 @implements IAsyncDisposable
 
+<MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Overview:PageTitle"]</PageTitle>
 
 <SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Overview:Title"]"
@@ -51,8 +52,6 @@
                     <SchedulerPulse Definitions="@overview.Definitions" TotalDefinitionCount="@overview.TotalDefinitionCount"
                                     CapturedAtUtc="@overview.CapturedAtUtc" Queue="@overview.Queue" RefreshVersion="@_manualRefreshVersion"
                                     WindowMinutes="@WindowMinutes" Search="@Search" />
-
-
                 }
             </div>
         </SchedulerAccessBoundary>
@@ -68,7 +67,7 @@
     private readonly object _lifetimeGate = new();
     private TaskCompletionSource? _retirement;
 
-    /// <summary>Gets the route-held diagnostic window (15m, 1h, 6h).</summary>
+    /// <summary>Gets the route-held diagnostic window (15m, 1h, 6h, 24h).</summary>
     [SupplyParameterFromQuery(Name = "window")] public string? Window { get; set; }
     /// <summary>Gets the route-held pulse name, key or owner filter.</summary>
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }

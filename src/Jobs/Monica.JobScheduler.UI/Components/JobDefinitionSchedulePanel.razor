@@ -13,18 +13,40 @@
             </SchedulerAction>
         }
     </header>
-    <div class="job-schedule-panel__cursor"><SchedulerScheduleState Summary="@Summary" /></div>
-    @if(Declaration.JobType==JobType.Recurring)
+    <div class="job-schedule-panel__comparison">
+        <div class="job-schedule-panel__cursor">
+            <SchedulerScheduleState Summary="@Summary" />
+            @if (Declaration.JobType == JobType.Recurring && (IsManualSuppressed || IsOperatorPaused))
+            {
+                <p class="job-schedule-panel__notice">@ScheduleStatusDescription</p>
+            }
+        </div>
+        @if (Declaration.JobType == JobType.Recurring)
+        {
+            <div class="job-schedule-panel__rule">
+                <h3>@L["Policy:Provenance:Effective"] · @L["JobDetail:Schedule:CronExpression"]</h3>
+                <code>@Schedule.CronExpression</code>
+                <CronDescriptionBadge Expression="@Schedule.CronExpression" ShowExpression="false" ResolveDescription="true" />
+                <dl>
+                    <div><dt>@L["JobDetail:Schedule:TimeZone"]</dt><dd><code>@Schedule.TimeZoneId</code></dd></div>
+                    <div><dt>@L["Policy:Provenance:Declared"]</dt><dd><code>@Declaration.CronExpression</code></dd></div>
+                    <div><dt>@L["Policy:Provenance:Override"]</dt><dd><code>@(Overrides?.CronExpression ?? L["Policy:InheritDefault"])</code></dd></div>
+                </dl>
+            </div>
+        }
+        else
+        {
+            <dl><div><dt>@L["JobDetail:Contract:ArgumentsKey"]</dt><dd><code>@(Declaration.JobArgsKey ?? L["Catalog:Triggered:NoArguments"])</code></dd></div></dl>
+        }
+    </div>
+    @if (Declaration.JobType == JobType.Recurring)
     {
-        <dl><div><dt>@L["JobDetail:Schedule:CronExpression"]</dt><dd><code>@Schedule.CronExpression</code><CronDescriptionBadge Expression="@Schedule.CronExpression" ShowExpression="false" ResolveDescription="true" /></dd></div><div><dt>@L["JobDetail:Schedule:TimeZone"]</dt><dd><code>@Schedule.TimeZoneId</code></dd></div><div><dt>@L["Policy:Provenance:Declared"]</dt><dd><code>@Declaration.CronExpression</code></dd></div><div><dt>@L["Policy:Provenance:Override"]</dt><dd><code>@(Summary.Definition.Policy.Overrides.ScheduleOverride?.CronExpression ?? L["Policy:InheritDefault"])</code></dd></div><div><dt>@L["Architecture:StartBound"]</dt><dd>@(Schedule.StartTimeUtc is {} start ? TimePresentation.FormatScheduleTimestamp(start) : L["Architecture:Unbounded"])</dd></div><div><dt>@L["Architecture:EndBound"]</dt><dd>@(Schedule.EndTimeUtc is {} end ? TimePresentation.FormatScheduleTimestamp(end) : L["Architecture:Unbounded"])</dd></div></dl>
         <dl>
-            <div><dt>@L["Architecture:CapacitySkips"]</dt><dd>@Summary.Definition.SkippedCount</dd></div>
-            <div><dt>@L["Architecture:LastCapacitySkip"]</dt>
-                <dd>@(Summary.Definition.LastSkippedAtUtc is { } last ? TimePresentation.FormatTimestamp(last) : "—")</dd></div>
+            @Boundary(L["Architecture:StartBound"], Schedule.StartTimeUtc, Declaration.StartTimeUtc, Overrides?.StartTimeUtc)
+            @Boundary(L["Architecture:EndBound"], Schedule.EndTimeUtc, Declaration.EndTimeUtc, Overrides?.EndTimeUtc)
         </dl>
-        @if(IsManualSuppressed || IsOperatorPaused || !Summary.Definition.IsPresent) { <p class="job-schedule-panel__notice">@ScheduleStatusDescription</p> }
+        <p class="job-schedule-panel__notice">@L["JobDetail:Schedule:Inclusive"]</p>
     }
-    else { <dl><div><dt>@L["JobDetail:Contract:ArgumentsKey"]</dt><dd><code>@Declaration.JobArgsKey</code></dd></div></dl> }
 </section>
 @code {
     /// <summary>
@@ -47,13 +69,19 @@
 
     private bool IsManualSuppressed => JobSchedulerUiPresentation.IsManualSuppressed(Summary);
 
-    private string ScheduleStatusLabel => (IsOperatorPaused, IsManualSuppressed) switch
-    {
-        (true, true) => L["Catalog:Lifecycle:OperatorAndManual"],
-        (true, false) => L["Catalog:Lifecycle:OperatorPaused"],
-        (false, true) => L["Catalog:Lifecycle:ManualSuppressed"],
-        _ => L[$"RecurringScheduleStatuses:{Summary.RecurringScheduleStatus}"]
-    };
+    private JobScheduleOverride? Overrides => Summary.Definition.Policy.Overrides.ScheduleOverride;
+    private string FormatBoundary(DateTimeOffset? value) => value is { } at
+        ? TimePresentation.FormatScheduleTimestamp(at) : L["Architecture:Unbounded"];
+
+    private RenderFragment Boundary(string label, DateTimeOffset? effective, DateTimeOffset? declared, JobScheduleBoundaryOverride? change) =>
+        @<div>
+            <dt>@label</dt>
+            <dd>
+                <b>@FormatBoundary(effective)</b>
+                <small>@L["Policy:Provenance:Declared"] · @FormatBoundary(declared)</small>
+                <small>@L["Policy:Provenance:Override"] · @(change is null ? L["Policy:InheritDefault"] : change.Value is null ? L["Policy:Values:Cleared"] : FormatBoundary(change.Value))</small>
+            </dd>
+        </div>;
 
     private string ScheduleStatusDescription => (IsOperatorPaused, IsManualSuppressed) switch
     {

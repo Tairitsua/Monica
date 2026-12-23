@@ -63,8 +63,18 @@ public sealed class JobSchedulerAnalyticsStoreTests
 
         var owner = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
         owner.SlowestExecutions.Select(item => item.InstanceId).Should().Equal("a-alpha", "b-beta");
+        Assert.All(owner.TopJobsByVolume, job => Assert.Empty(job.Trend));
         var allOwners = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope,
-            query with { OwnerKey = null, SlowestExecutionLimit = 3 }, TestContext.Current.CancellationToken);
+            query with { OwnerKey = null, EndTimeUtc = RANGE_START.AddHours(2), SlowestExecutionLimit = 3, IncludeJobTrends = true },
+            TestContext.Current.CancellationToken);
+        var alpha = allOwners.TopJobsByVolume.Where(job => job.JobKey == "jobs.alpha").ToDictionary(job => job.OwnerKey);
+        alpha[StoreFixture.OWNER_A].Trend.Select(bucket => bucket.FailedCount).Should().Equal(1, 0);
+        alpha[StoreFixture.OWNER_B].Trend.Select(bucket => bucket.FailedCount).Should().Equal(0, 0);
+        Assert.All(allOwners.TopJobsByVolume.Concat(allOwners.TopJobsByFailures), job =>
+        {
+            job.Trend.Select(bucket => bucket.StartTimeUtc).Should().Equal(allOwners.Trend.Select(bucket => bucket.StartTimeUtc));
+            Assert.Equal(job.CompletedTerminalCount, job.Trend.Sum(bucket => bucket.CompletedTerminalCount));
+        });
         allOwners.SlowestExecutions.Select(item => item.InstanceId).Should().Equal("a-alpha", "b-beta", "b-owner-alpha");
         allOwners.SlowestExecutions.Select(item => new JobId(item.OwnerKey, item.JobKey)).Should().OnlyHaveUniqueItems();
     }
@@ -90,11 +100,13 @@ public sealed class JobSchedulerAnalyticsStoreTests
 
         var result = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, new JobExecutionAnalyticsQuery
         {
-            StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(1), TopJobLimit = 1, SlowestExecutionLimit = 1
+            StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(1), TopJobLimit = 1, SlowestExecutionLimit = 1,
+            IncludeJobTrends = true
         }, TestContext.Current.CancellationToken);
 
         Assert.Equal("Selected name", Assert.Single(result.TopJobsByVolume).JobName);
         Assert.Equal(failed.JobKey, Assert.Single(result.TopJobsByFailures).JobKey);
+        Assert.Equal(1, Assert.Single(result.TopJobsByFailures[0].Trend).FailedCount);
         Assert.Equal("slow", Assert.Single(result.SlowestExecutions).InstanceId);
     }
 

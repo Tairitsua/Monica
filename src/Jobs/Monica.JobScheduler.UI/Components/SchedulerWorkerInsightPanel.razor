@@ -1,163 +1,95 @@
-@using Monica.JobScheduler.UI.Localization
 @using Monica.JobScheduler.UI.Abstractions
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 
-<section class="runtime-workers" aria-labelledby="runtime-workers-heading">
-    <header class="runtime-workers__heading">
-        <MoIcon Icon="@MoIcons.MonitorDevices" aria-hidden="true" Size="1.5rem" />
+<section class="runtime-panel registry" aria-labelledby="runtime-registry-heading">
+    <header class="runtime-heading">
+        <MoIcon Icon="@MoIcons.Network" Size="18px" />
         <div>
-            <h2 id="runtime-workers-heading">@L["Runtime:Workers:Title"]</h2>
+            <h2 id="runtime-registry-heading">@L["Runtime:Workers:Title"]</h2>
             <p>@L["Runtime:Workers:Description"]</p>
-            @if (HasWorkerInsight && HasLoadedWorkerInsight && WorkerInsightObservedAtUtc is { } acceptedAt)
-            {
-                <div class="runtime-workers__accepted">
-                    <time datetime="@acceptedAt.ToString("O")">@L["Runtime:Workers:ObservationAccepted", TimePresentation.FormatTimestamp(acceptedAt)]</time>
-                </div>
-            }
         </div>
     </header>
-
     @if (!HasWorkerInsight)
     {
-        <div class="runtime-workers__hint" role="note">
-            <MoIcon Icon="@MoIcons.Puzzle" aria-hidden="true" Size="1.5rem" />
-            <div>
-                <p>@L["Runtime:Workers:Hint"]</p>
-                <code>AddJobSchedulerServiceDiscoveryInsight()</code>
-            </div>
+        <div class="registry-note" role="note">
+            <MoIcon Icon="@MoIcons.Puzzle" Size="18px" />
+            <div><h3>@L["Runtime:Workers:Missing"]</h3><p>@L["Runtime:Workers:Hint"]</p><code>AddJobSchedulerServiceDiscoveryInsight()</code></div>
         </div>
     }
     else
     {
         @if (IsWorkerInsightFailed)
         {
-            <div class="runtime-workers__failure" data-retained="@HasLoadedWorkerInsight.ToString().ToLowerInvariant()">
-                <div class="mo-alert" role="alert" data-tone="@(HasLoadedWorkerInsight ? "warning" : "error")"><MoIcon Icon="@(HasLoadedWorkerInsight ? MoIcons.Warning : MoIcons.Error)" />
-                    <p>@L["Runtime:Workers:LoadFailed", FailureMessage]</p>
-                    @if (HasLoadedWorkerInsight)
-                    {
-                        <p>@L["Runtime:Workers:Retained"]</p>
-                    }
+            <div class="registry-failure mo-alert" role="alert" data-tone="warning">
+                <MoIcon Icon="@MoIcons.Warning" Size="18px" />
+                <div>
+                    <h3>@L[HasLoadedWorkerInsight ? "Runtime:Workers:RefreshFailed" : "Runtime:Workers:InitialFailed"]</h3>
+                    <p>@L[HasLoadedWorkerInsight ? "Runtime:Workers:Retained" : "Runtime:Workers:UnknownCount"]</p>
+                    <p>@FailureMessage</p>
                 </div>
             </div>
         }
-        @if (!HasLoadedWorkerInsight)
+        @if (HasLoadedWorkerInsight)
         {
-            @if (!IsWorkerInsightFailed)
+            <p class="registry-scope">@L["Runtime:Workers:Scope"]</p>
+            <div class="runtime-toolbar">
+                <span class="registry-accepted">
+                    @if (WorkerInsightObservedAtUtc is { } acceptedAt)
+                    {
+                        @L["Runtime:Workers:ObservationAccepted"]
+                        <time datetime="@acceptedAt.ToString("O")">@TimePresentation.FormatTimestamp(acceptedAt)</time>
+                    }
+                </span>
+                <div class="runtime-search"><MoQuerySearch Label="@L["Runtime:Workers:Search"]" Query="@Search" QueryKey="registryQ" /></div>
+            </div>
+            @foreach (var worker in _visible)
             {
-                <div class="runtime-workers__empty" role="status">
-                    <MoIcon Icon="@MoIcons.Hourglass" aria-hidden="true" Size="1.5rem" />
-                    <p>@L["Runtime:Workers:Pending"]</p>
+                <article class="registry-row" @key="(worker.AppId, worker.InstanceId)">
+                    <div>
+                        <b>@MoIdentifier.Wrap(worker.ProjectName)</b>
+                        <span class="registry-id">
+                            <span>@MoIdentifier.Wrap(worker.InstanceId)</span>
+                            <MoCopyButton Value="@worker.InstanceId" Label="@L["Workspace:CopyId"]" />
+                        </span>
+                        <small>@worker.AppName @if (worker.AppName != worker.AppId) { <code>@worker.AppId</code> }</small>
+                    </div>
+                    <div>
+                        <span class="mo-vl-status mo-vl-role--@StatusRole(worker.Status)">
+                            <i class="mo-vl-status-dot"></i>
+                            @(IsWorkerInsightFailed ? L["Runtime:Workers:Stored"].Value : StatusText(worker.Status))
+                        </span>
+                        <small>@L["Runtime:Workers:Heartbeat"] · <time datetime="@worker.LastHeartbeatUtc.ToString("O")">@TimePresentation.FormatTimestamp(worker.LastHeartbeatUtc)</time></small>
+                        <small>@L["Runtime:Workers:Registered"] · <time datetime="@worker.RegisteredAtUtc.ToString("O")">@TimePresentation.FormatTimestamp(worker.RegisteredAtUtc)</time></small>
+                    </div>
+                    <div>
+                        <span class="mo-vl-capsule mo-vl-role--@(worker.IsLeader ? "primary" : "neutral")">
+                            @L[worker.IsLeader ? "Runtime:Workers:IsLeader" : "Runtime:Workers:NotLeader"]
+                        </span>
+                        @foreach (var address in worker.ListeningAddresses)
+                        {
+                            <small><code>@address</code></small>
+                        }
+                        @if (worker.ListeningAddresses.Count == 0) { <small>@L["Runtime:Workers:NoAddresses"]</small> }
+                    </div>
+                </article>
+            }
+            @if (_visible.Count == 0)
+            {
+                <div class="runtime-empty" role="status">
+                    <p>@L[Workers.Count > 0 ? "Runtime:Workers:NoMatch" : "Runtime:Workers:Empty"]</p>
+                    @if (!string.IsNullOrEmpty(Search))
+                    {
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                                data-mo-reset-keys="registryQ" data-mo-replace>@L["Runtime:Reset"]</button>
+                    }
                 </div>
             }
         }
-        else
+        else if (!IsWorkerInsightFailed)
         {
-            <div class="runtime-workers__table">
-                <table class="mo-table" aria-labelledby="runtime-workers-heading">
-                    <colgroup>
-                        <col class="runtime-workers__identity-column" />
-                        <col class="runtime-workers__observation-column" />
-                        <col class="runtime-workers__addresses-column" />
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th scope="col">@L["Runtime:Workers:Instance"]</th>
-                            <th scope="col">@L["Runtime:Workers:Status"]</th>
-                            <th scope="col">@L["Runtime:Workers:Addresses"]</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var worker in Workers)
-                        {
-                            <tr @key="(worker.AppId, worker.InstanceId)">
-                                <td data-label="@L["Runtime:Workers:Instance"]">
-                                    <div class="runtime-workers__identity">
-                                        <strong>@worker.AppName</strong>
-                                        <dl>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:AppId"]</dt>
-                                                <dd><code>@worker.AppId</code></dd>
-                                            </div>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:Owner"]</dt>
-                                                <dd><code>@worker.ProjectName</code></dd>
-                                            </div>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:InstanceId"]</dt>
-                                                <dd><code>@worker.InstanceId</code></dd>
-                                            </div>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:Leader"]</dt>
-                                                <dd>
-                                                    @if (worker.IsLeader)
-                                                    {
-                                                        <span class="runtime-workers__leader">
-                                                            <MoIcon Icon="@MoIcons.Star" aria-hidden="true" Size="1.5rem" />
-                                                            @L["Runtime:Workers:IsLeader"]
-                                                        </span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="runtime-workers__not-leader">@L["Runtime:Workers:NotLeader"]</span>
-                                                    }
-                                                </dd>
-                                            </div>
-                                        </dl>
-                                    </div>
-                                </td>
-                                <td data-label="@L["Runtime:Workers:Status"]">
-                                    <div class="runtime-workers__observation">
-                                        <span class="runtime-workers__status" data-status="@worker.Status.ToString().ToLowerInvariant()">
-                                            <MoIcon Icon="@StatusIcon(worker.Status)" aria-hidden="true" Size="1.5rem" />
-                                            @StatusText(worker.Status)
-                                        </span>
-                                        <dl>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:Heartbeat"]</dt>
-                                                <dd>
-                                                    <time datetime="@worker.LastHeartbeatUtc.ToString("O")">@TimePresentation.FormatTimestamp(worker.LastHeartbeatUtc)</time>
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt>@L["Runtime:Workers:Registered"]</dt>
-                                                <dd>
-                                                    <time datetime="@worker.RegisteredAtUtc.ToString("O")">@TimePresentation.FormatTimestamp(worker.RegisteredAtUtc)</time>
-                                                </dd>
-                                            </div>
-                                        </dl>
-                                    </div>
-                                </td>
-                                <td data-label="@L["Runtime:Workers:Addresses"]">
-                                    <div class="runtime-workers__addresses">
-                                        @if (worker.ListeningAddresses.Count == 0)
-                                        {
-                                            <p>@L["Runtime:Workers:NoAddresses"]</p>
-                                        }
-                                        else
-                                        {
-                                            @foreach (var address in worker.ListeningAddresses)
-                                            {
-                                                <code>@address</code>
-                                            }
-                                        }
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                        @if (Workers.Count == 0)
-                        {
-                            <tr><td class="runtime-workers__no-records" colspan="3">
-                                <div class="runtime-workers__empty">
-                                    <MoIcon Icon="@MoIcons.MonitorDevices" aria-hidden="true" Size="1.5rem" />
-                                    <p>@L["Runtime:Workers:Empty"]</p>
-                                </div>
-                            </td></tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+            <div class="runtime-empty" role="status">@L["Runtime:Workers:Pending"]</div>
         }
     }
 </section>
@@ -187,9 +119,7 @@
     /// <summary>Gets or sets when the displayed optional-provider list was successfully accepted by its owner.</summary>
     /// <remarks>
     /// The caller owns authorization, independent refresh and retirement. This acceptance is not the producer's
-    /// heartbeat-classification instant. The former <c>CapturedAtUtc</c> parameter is removed: consumers must stop
-    /// supplying the unrelated core runtime capture and pass this list's own nullable acceptance observation.
-    /// Heartbeat and registration timestamps are displayed absolutely; no new age or status is invented here.
+    /// heartbeat-classification instant. Heartbeat and registration timestamps are displayed absolutely; no new age or status is invented here.
     /// </remarks>
     [Parameter]
     public DateTimeOffset? WorkerInsightObservedAtUtc { get; set; }
@@ -206,11 +136,26 @@
         _ => L["Runtime:Workers:Unavailable"]
     };
 
-    private static string StatusIcon(JobSchedulerWorkerInstanceStatus status) => status switch
+    /// <summary>Gets the filter applied only to the last accepted registry list.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    private IReadOnlyList<JobSchedulerWorkerInstanceView> _visible = [];
+
+    protected override void OnParametersSet()
     {
-        JobSchedulerWorkerInstanceStatus.Online => MoIcons.Success,
-        JobSchedulerWorkerInstanceStatus.Unhealthy => MoIcons.Clock,
-        JobSchedulerWorkerInstanceStatus.Offline => MoIcons.CloudOff,
-        _ => MoIcons.Help
+        var query = Search?.Trim();
+        _visible = string.IsNullOrEmpty(query) ? Workers : Workers.Where(worker =>
+            worker.ProjectName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            worker.InstanceId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            worker.AppName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            worker.AppId.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private string StatusRole(JobSchedulerWorkerInstanceStatus status) => IsWorkerInsightFailed ? "neutral" : status switch
+    {
+        JobSchedulerWorkerInstanceStatus.Online => "success",
+        JobSchedulerWorkerInstanceStatus.Unhealthy => "warning",
+        JobSchedulerWorkerInstanceStatus.Offline => "error",
+        _ => "neutral"
     };
 }

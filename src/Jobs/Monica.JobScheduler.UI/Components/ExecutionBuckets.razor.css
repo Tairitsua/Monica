@@ -1,5 +1,1 @@
-mo-execution-buckets {
-    display: block;
-    overflow-x: auto;
-    scroll-padding-inline-start: calc(var(--label-width) + var(--label-gap));
-}
+mo-execution-buckets { display: block; min-width: 0; }

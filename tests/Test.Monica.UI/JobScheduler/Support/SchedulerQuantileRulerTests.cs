@@ -1,4 +1,3 @@
-using Monica.JobScheduler.Models.Analytics;
 using Monica.JobScheduler.UI.Support;
 using Xunit;
 
@@ -7,71 +6,50 @@ namespace Test.Monica.JobScheduler.UI.Support;
 public sealed class SchedulerQuantileRulerTests
 {
     [Fact]
-    public void Place_WhenMeasurementsSpanOrdersOfMagnitude_ShouldUseLogOnePlusAcrossActualBounds()
+    public void Position_WhenMeasurementsSpanOrdersOfMagnitude_ShouldProjectEqualRatiosEqually()
     {
-        var pins = SchedulerQuantileRuler.Place(new JobExecutionDurationStatistics
-        {
-            Count = 100,
-            Minimum = TimeSpan.FromMilliseconds(9),
-            Maximum = TimeSpan.FromMilliseconds(99999),
-            P50 = TimeSpan.FromMilliseconds(99),
-            P90 = TimeSpan.FromMilliseconds(999),
-            P95 = TimeSpan.FromMilliseconds(9999),
-            P99 = TimeSpan.FromMilliseconds(99999)
-        });
+        var ruler = new SchedulerQuantileRuler(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(100000));
 
-        Assert.Equal(new[] { 50, 90, 95, 99 }, pins.Select(pin => pin.Percentile));
-        Assert.Equal(new[] { 25d, 50d, 75d, 100d }, pins.Select(pin => Math.Round(pin.Position, 8)));
-        Assert.All(pins, pin => Assert.Equal(0, pin.Lane));
+        Assert.True(ruler.Logarithmic);
+        Assert.Equal(2d, ruler.Position(ruler.Minimum));
+        Assert.Equal(26d, ruler.Position(TimeSpan.FromMilliseconds(100)), 8);
+        Assert.Equal(50d, ruler.Position(TimeSpan.FromMilliseconds(1000)), 8);
+        Assert.Equal(74d, ruler.Position(TimeSpan.FromMilliseconds(10000)), 8);
+        Assert.Equal(98d, ruler.Position(ruler.Maximum));
+    }
+
+    [Theory]
+    [InlineData(0, 1000)]
+    [InlineData(100, 999)]
+    public void Position_WhenMinimumIsZeroOrRatioBelowTen_ShouldUseLinearScale(int minimum, int maximum)
+    {
+        var ruler = new SchedulerQuantileRuler(TimeSpan.FromMilliseconds(minimum), TimeSpan.FromMilliseconds(maximum));
+        Assert.False(ruler.Logarithmic);
+        Assert.Equal(50d, ruler.Position((ruler.Minimum + ruler.Maximum) / 2));
     }
 
     [Fact]
-    public void Place_WhenAdjacentQuantilesCluster_ShouldAlternateSidesAndUseAdditionalTiers()
+    public void Position_WhenRatioReachesTen_ShouldUseLogarithmicScale()
     {
-        var pins = SchedulerQuantileRuler.Place(new JobExecutionDurationStatistics
-        {
-            Count = 4,
-            Minimum = TimeSpan.Zero,
-            Maximum = TimeSpan.FromMilliseconds(10000),
-            P50 = TimeSpan.FromMilliseconds(1000),
-            P90 = TimeSpan.FromMilliseconds(1100),
-            P95 = TimeSpan.FromMilliseconds(1200),
-            P99 = TimeSpan.FromMilliseconds(1250)
-        });
+        var ruler = new SchedulerQuantileRuler(TimeSpan.FromTicks(1), TimeSpan.FromTicks(10));
+        Assert.True(ruler.Logarithmic);
+    }
 
-        Assert.Equal(new[] { 0, 1, 2, 3 }, pins.Select(pin => pin.Lane));
-        Assert.Equal(4, pins.Select(pin => pin.Lane).Distinct().Count());
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void Position_WhenAllDurationsAreEqual_ShouldCenterCoincidentPins(int seconds)
+    {
+        var duration = TimeSpan.FromSeconds(seconds);
+        Assert.Equal(50d, new SchedulerQuantileRuler(duration, duration).Position(duration));
     }
 
     [Fact]
-    public void Place_WhenAllDurationsAreZero_ShouldCenterAndSeparateCoincidentPins()
+    public void Create_WhenMeasurementsAreUnavailable_ShouldNotInventBounds()
     {
-        var pins = SchedulerQuantileRuler.Place(new JobExecutionDurationStatistics
-        {
-            Count = 1,
-            Minimum = TimeSpan.Zero,
-            Maximum = TimeSpan.Zero,
-            P50 = TimeSpan.Zero,
-            P90 = TimeSpan.Zero,
-            P95 = TimeSpan.Zero,
-            P99 = TimeSpan.Zero
-        });
-
-        Assert.All(pins, pin => Assert.Equal(50d, pin.Position));
-        Assert.Equal(new[] { 0, 1, 2, 3 }, pins.Select(pin => pin.Lane));
-    }
-
-    [Fact]
-    public void Place_WhenMeasurementsAreUnavailable_ShouldNotInventPins()
-    {
-        Assert.Empty(SchedulerQuantileRuler.Place(new()));
-        Assert.Empty(SchedulerQuantileRuler.Place(new() { Count = 2, Minimum = TimeSpan.Zero, P50 = TimeSpan.Zero }));
-        var pins = SchedulerQuantileRuler.Place(new JobExecutionDurationStatistics
-        {
-            Count = 2, Minimum = TimeSpan.Zero, Maximum = TimeSpan.FromSeconds(1), P50 = TimeSpan.Zero
-        });
-        var pin = Assert.Single(pins);
-        Assert.Equal(50, pin.Percentile);
-        Assert.Equal(0d, pin.Position);
+        Assert.Null(SchedulerQuantileRuler.Create(new()));
+        Assert.Null(SchedulerQuantileRuler.Create(new() { Count = 2, Minimum = TimeSpan.Zero, P50 = TimeSpan.Zero }));
+        var actual = SchedulerQuantileRuler.Create(new() { Count = 2, Minimum = TimeSpan.Zero, Maximum = TimeSpan.FromSeconds(1) });
+        Assert.Equal(new SchedulerQuantileRuler(TimeSpan.Zero, TimeSpan.FromSeconds(1)), actual);
     }
 }

@@ -68,23 +68,31 @@
                         {
                             <p class="statistics-page__retained">@L["Analytics:Window:Retained", L[$"Analytics:Range:{loadedRange}"]]</p>
                         }
-                        <SchedulerAnalyticsDashboard Snapshot="@acceptedSnapshot" InspectExecution="InspectAsync" Owner="@Owner" Job="@Job">
-<FilterContent>
-<div class="statistics-window__controls">
-                            <div class="statistics-window__presets" role="group" aria-label="@L["Analytics:Range:Title"]">
-                                @foreach (var range in new[] { SchedulerAnalyticsTimeRange.Last24Hours, SchedulerAnalyticsTimeRange.Last7Days, SchedulerAnalyticsTimeRange.Last30Days })
-                                {
-                                    <button type="button" class="@(state.TimeRange == range ? "is-selected" : null)"
-                                            aria-pressed="@((state.TimeRange == range ? "true" : "false").ToString().ToLowerInvariant())"
-                                            @onclick="@(() => SelectRangeAsync(range))">@L[$"Analytics:Range:{range}"]</button>
-                                }
-                                <SchedulerInfo Text="@L["Analytics:Range:Description", TimePresentation.TimeZoneId]" Label="@L["Analytics:Range:Title"]" />
-                            </div>
 
-                            <SchedulerAnalyticsScopeSelector Owner="@Owner" Job="@Job" OwnerChanged="SelectOwner" JobChanged="SelectJob" CapturedAtUtc="@state.ObservedAtUtc" />
-                        </div>
-</FilterContent>
-</SchedulerAnalyticsDashboard>
+                        <SchedulerAnalyticsDashboard Snapshot="@acceptedSnapshot" InspectExecution="InspectAsync"
+                                                     RankByVolume="@(Rank == "volume")">
+                            <FilterContent>
+                                <div class="statistics-window__controls">
+                                    <div class="statistics-window__presets" role="group" aria-label="@L["Analytics:Range:Title"]"
+                                         title="@L["Analytics:Range:Description", TimePresentation.TimeZoneId]">
+                                        @foreach (var range in Presets)
+                                        {
+                                            <button type="button" aria-pressed="@(state.TimeRange == range ? "true" : "false")"
+                                                    @onclick="@(() => SelectRangeAsync(range))">@L[$"Analytics:Range:{range}"]</button>
+                                        }
+                                    </div>
+                                    <SchedulerAnalyticsScopeSelector Owner="@Owner" Job="@Job" OwnerChanged="SelectOwner"
+                                                                     JobChanged="SelectJob" CapturedAtUtc="@state.ObservedAtUtc" />
+                                    @if (Owner is not null || Job is not null)
+                                    {
+                                        <button type="button" class="mo-button" data-variant="text"
+                                                aria-label="@L["Executions:Actions:Reset"]" @onclick="@(() => SelectOwner(null))">
+                                            <MoIcon Icon="@MoIcons.Close" Size="15px" />
+                                        </button>
+                                    }
+                                </div>
+                            </FilterContent>
+                        </SchedulerAnalyticsDashboard>
                     }
                 </SchedulerAccessBoundary>
             }
@@ -108,9 +116,16 @@
     [SupplyParameterFromQuery(Name = "owner")] public string? Owner { get; set; }
     /// <summary>Gets the exact job carried by an entity drilldown.</summary>
     [SupplyParameterFromQuery(Name = "job")] public string? Job { get; set; }
-    /// <summary>Gets the route-held 24h, 7d or 30d preset.</summary>
+    /// <summary>Gets the route-held today, 24h, 7d or 30d preset.</summary>
     [SupplyParameterFromQuery(Name = "range")] public string? Range { get; set; }
 
+    /// <summary>Gets the optional volume ranking. The default ranks failures where available.</summary>
+    [SupplyParameterFromQuery(Name = "rank")] public string? Rank { get; set; }
+
+    private static readonly SchedulerAnalyticsTimeRange[] Ranges =
+        [SchedulerAnalyticsTimeRange.Last24Hours, SchedulerAnalyticsTimeRange.Last7Days, SchedulerAnalyticsTimeRange.Last30Days];
+    private IEnumerable<SchedulerAnalyticsTimeRange> Presets => RouteRange == SchedulerAnalyticsTimeRange.Today
+        ? Ranges.Prepend(SchedulerAnalyticsTimeRange.Today) : Ranges;
     private SchedulerAnalyticsTimeRange RouteRange => Range switch { "7d" => SchedulerAnalyticsTimeRange.Last7Days, "30d" => SchedulerAnalyticsTimeRange.Last30Days, "today" => SchedulerAnalyticsTimeRange.Today, _ => SchedulerAnalyticsTimeRange.Last24Hours };
 
     protected override async Task OnInitializedAsync()
@@ -150,7 +165,8 @@
 
     private void SelectOwner(string? owner) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
         new Dictionary<string, object?> { ["owner"] = owner, ["job"] = null }));
-    private void SelectJob(string? job) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("job", job));
+    private void SelectJob(JobId? job) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
+        new Dictionary<string, object?> { ["owner"] = job?.OwnerKey ?? Owner, ["job"] = job?.JobKey }));
 
     private async Task RunStateAsync(Func<SchedulerStatisticsPageState, Task> operation)
     {

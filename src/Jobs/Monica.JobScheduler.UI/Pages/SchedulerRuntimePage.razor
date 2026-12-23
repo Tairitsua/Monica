@@ -6,15 +6,14 @@
 @using Monica.JobScheduler.UI.Support
 
 @inject SchedulerRuntimePageStateFactory PageStateFactory
-@inject IOptions<ModuleJobSchedulerUIOption> UiOptions
+@inject NavigationManager Navigation
 @inject IStringLocalizer<JobSchedulerResource> L
-@inject SchedulerTimePresentation TimePresentation
 
 @implements IAsyncDisposable
 
 <PageTitle>@L["Runtime:PageTitle"]</PageTitle>
 
-<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Runtime:Title"]"
+<SchedulerWorkspace @ref="_workspace" CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Runtime:Title"]"
                     Description="@L["Workspace:Pages:Runtime:Description"]"
                     ActivePanelIndex="4">
     @if (_state is { } state)
@@ -38,7 +37,8 @@
             else
             {
                 <SchedulerAccessBoundary AccessChecked="@state.AccessChecked" IsAuthorized="@state.IsAuthorized">
-                    <SchedulerSnapshotActions CapturedAtUtc="@state.Overview?.CapturedAtUtc" IsLoading="@state.IsLoading" RefreshRequested="RefreshAsync" />
+                    <SchedulerSnapshotActions CapturedAtUtc="@state.Overview?.CapturedAtUtc" RuntimeOverview="@state.Overview"
+                                              IsLoading="@state.IsLoading" RefreshRequested="RefreshAsync" />
 
                     @if (state.IsLoading)
                     {
@@ -46,10 +46,38 @@
                     }
                     @if (state.Overview is { } overview)
                     {
-                        <SchedulerRuntimeLocalPlaneCard Overview="@overview" />
-                        <SchedulerCoordinationPanel Overview="@overview" />
-                        <SchedulerOwnerInsightTable Overview="@overview" Search="@Search" />
-                        <SchedulerRuntimeConfigurationPanel Overview="@overview" />
+                        var view = ActiveView(state);
+                        <SchedulerRuntimeLocalPlaneCard Overview="@overview" OpenDiagnostics="OpenDiagnosticsAsync" />
+                        <section class="runtime-evidence" aria-label="@L["Runtime:Views:Sources"]">
+                            <div class="runtime-views" role="group" aria-label="@L["Runtime:Views:Label"]">
+                                @ViewButton("owners", MoIcons.Package, L["Runtime:Views:Owners"], view,
+                                    overview.Owners.Count.ToString(), overview.Owners.Any(owner => SchedulerRuntimePresentation.IsBehind(overview, owner)))
+                                @ViewButton("registry", MoIcons.Network, L["Runtime:Views:Registry"], view,
+                                    state.HasLoadedWorkerInsight ? state.Workers.Count.ToString() : "—", state.IsWorkerInsightFailed)
+                                @ViewButton("config", MoIcons.Settings, L["Runtime:Views:Configuration"], view)
+                                <button type="button" @ref="_hostView" data-mo-query-key="view" value="host" data-mo-replace
+                                        aria-pressed="@(view == "host" ? "true" : "false")">
+                                    <MoIcon Icon="@MoIcons.Server" Size="15px" />
+                                    @L["Runtime:Views:Host"]
+                                    @if (SchedulerCoordinationPresentation.RequiresAttention(overview)) { @Attention }
+                                </button>
+                            </div>
+                            @switch (view)
+                            {
+                                case "host":
+                                    <SchedulerCoordinationPanel Overview="@overview" />
+                                    break;
+                                case "config":
+                                    <SchedulerRuntimeConfigurationPanel Overview="@overview" />
+                                    break;
+                                case "registry":
+                                    @Registry(state)
+                                    break;
+                                default:
+                                    <SchedulerOwnerInsightTable Overview="@overview" Search="@Search" Publication="@Publication" Show="@Show" />
+                                    break;
+                            }
+                        </section>
                     }
                     else if (state.IsQueryFailed && !state.IsLoading)
                     {
@@ -58,17 +86,8 @@
                             <h2>@L["Runtime:Observation:Unavailable"]</h2>
                             <p>@L["Runtime:Observation:UnavailableDescription"]</p>
                         </div>
+                        @Registry(state)
                     }
-                    @if (!state.IsLoading || state.HasLoadedWorkerInsight || !state.HasWorkerInsight)
-                    {
-                        <SchedulerWorkerInsightPanel Workers="@state.Workers"
-                                                     HasWorkerInsight="@state.HasWorkerInsight"
-                                                     HasLoadedWorkerInsight="@state.HasLoadedWorkerInsight"
-                                                     IsWorkerInsightFailed="@state.IsWorkerInsightFailed"
-                                                     WorkerInsightError="@state.WorkerInsightError"
-                                                     WorkerInsightObservedAtUtc="@state.WorkerInsightObservedAtUtc" />
-                    }
-
                 </SchedulerAccessBoundary>
             }
         </div>
@@ -77,11 +96,15 @@
 
 @code {
     /// <summary>Gets the owner search preserved in the runtime route.</summary>
-    [SupplyParameterFromQuery(Name="q")] public string? Search { get; set; }
-    /// <summary>Gets the logical owner used to focus the coordination evidence table.</summary>
-    [SupplyParameterFromQuery(Name="coordinator")] public string? Coordinator { get; set; }
-    /// <summary>Gets the coordination relation filter, evaluated at the accepted store observation.</summary>
-    [SupplyParameterFromQuery(Name="lease")] public string? Lease { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
+    /// <summary>Gets the exact owner key selected by a publication link.</summary>
+    [SupplyParameterFromQuery(Name = "publication")] public string? Publication { get; set; }
+    /// <summary>Gets the publication inventory filter, independent of the local slot counts.</summary>
+    [SupplyParameterFromQuery(Name = "show")] public string? Show { get; set; }
+    /// <summary>Gets the project, service or instance search applied only to the registry.</summary>
+    [SupplyParameterFromQuery(Name = "registryQ")] public string? RegistrySearch { get; set; }
+    /// <summary>Gets the requested runtime evidence source.</summary>
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
     /// <summary>Gets the route for serving-host runtime and separately sourced registry observations.</summary>
     public const string PAGE_URL = "/job-scheduler/runtime";
 
@@ -89,6 +112,44 @@
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private SchedulerRuntimePageState? _state;
+    private SchedulerWorkspace? _workspace;
+
+    private ElementReference _hostView;
+
+    private string ActiveView(SchedulerRuntimePageState state) => View switch
+    {
+        "owners" or "registry" or "config" or "host" => View,
+        _ when Publication is not null || Search is not null || Show is not null => "owners",
+        _ when RegistrySearch is not null || state.IsWorkerInsightFailed || !state.HasWorkerInsight => "registry",
+        _ => "owners"
+    };
+
+    private async Task OpenDiagnosticsAsync()
+    {
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("view", "host"), replace: true);
+        await _hostView.FocusAsync();
+    }
+
+    private RenderFragment Attention => @<span class="runtime-views__attention" title="@L["Runtime:Views:Attention"]">
+        <MoIcon Icon="@MoIcons.Info" Size="14px" />
+        <span class="mo-visually-hidden">@L["Runtime:Views:Attention"]</span>
+    </span>;
+
+    private RenderFragment ViewButton(string key, string icon, string label, string active, string? count = null, bool alert = false) =>
+        @<button type="button" data-mo-query-key="view" value="@key" data-mo-replace aria-pressed="@(active == key ? "true" : "false")">
+            <MoIcon Icon="@icon" Size="15px" />
+            @label
+            @if (count is not null) { <span class="runtime-views__count">@count</span> }
+            @if (alert) { @Attention }
+        </button>;
+
+    private RenderFragment Registry(SchedulerRuntimePageState state) =>
+        @<SchedulerWorkerInsightPanel Workers="@state.Workers" Search="@RegistrySearch"
+                                     HasWorkerInsight="@state.HasWorkerInsight"
+                                     HasLoadedWorkerInsight="@state.HasLoadedWorkerInsight"
+                                     IsWorkerInsightFailed="@state.IsWorkerInsightFailed"
+                                     WorkerInsightError="@state.WorkerInsightError"
+                                     WorkerInsightObservedAtUtc="@state.WorkerInsightObservedAtUtc" />;
 
     protected override async Task OnInitializedAsync()
     {
@@ -99,8 +160,11 @@
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
     }
 
-    private Task OnStateChangedAsync() => _lifetime.IsRetired ? Task.CompletedTask : InvokeAsync(() =>
+    private Task OnStateChangedAsync() => _lifetime.IsRetired ? Task.CompletedTask : InvokeAsync(async () =>
     {
+        // Authorization faults use the retry panel instead of the access boundary.
+        if (_state is { AccessChecked: false, IsQueryFailed: true } && _workspace is not null)
+            await _workspace.ClearAccessEvidenceAsync();
         if (!_lifetime.IsRetired) StateHasChanged();
     });
 

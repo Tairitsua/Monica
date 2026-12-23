@@ -46,7 +46,19 @@
                         <tr @key="execution.InstanceId" class="@(execution.InstanceId == SelectedInstanceId ? "is-selected" : null)">
                             <td data-label="@L["Executions:Columns:State"]"><button type="button" class="execution-ledger__state" data-state="@execution.State.ToString().ToLowerInvariant()" disabled="@(CommandsDisabled || _paging.Loading)" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(revision, execution))"><i></i>@L[$"ExecutionStates:{execution.State}"]</button></td>
                             <td class="execution-ledger__job-cell"><div class="execution-ledger__identity"><a class="execution-ledger__name" title="@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)" href="@JobSchedulerUiUrls.JobDefinition(new JobId(execution.Template.OwnerKey, execution.Template.JobKey), Navigation)">@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)</a><small class="execution-ledger__owner" title="@execution.Template.OwnerKey">@execution.Template.OwnerKey</small></div></td>
-                            <td data-label="@TimeColumn"><div class="execution-ledger__recorded"><time datetime="@RowTimestamp(execution)?.ToString("O")">@TimePresentation.FormatTimestamp(RowTimestamp(execution))</time><small>@L[$"ExecutionOrigins:{execution.Origin}"]</small></div></td>
+                            <td data-label="@TimeColumn">
+                                <div class="execution-ledger__recorded">
+                                    <time datetime="@RowTimestamp(execution)?.ToString("O")"
+                                          title="@TimePresentation.FormatExecutionTimestamp(RowTimestamp(execution))">
+                                        @TimePresentation.FormatTimestamp(RowTimestamp(execution))
+                                    </time>
+                                    @if (SecondaryTime(execution) is { } secondary)
+                                    {
+                                        <small>@secondary.Label · @(secondary.Value is null ? "—" : TimePresentation.FormatTimestamp(secondary.Value))</small>
+                                    }
+                                    <small>@L[$"ExecutionOrigins:{execution.Origin}"]</small>
+                                </div>
+                            </td>
                             <td class="execution-ledger__number" data-label="@L["Executions:Columns:Duration"]">
                                 <div class="execution-ledger__duration" data-state="@execution.State.ToString().ToLowerInvariant()">
                                     <span>@FormatDuration(execution)</span>
@@ -83,7 +95,7 @@
         @if (HasLoadedSnapshot && _paging.Total > 0)
         {
             <SchedulerPager Page="_paging.Current" Sizes="PageSizeOptions" SizeLabel="@L["Executions:Filters:PageSize"]"
-                            Total="_paging.Total" Disabled="@(IsLoading || _paging.Loading || CommandsDisabled)" PageChanged="NavigateAsync" />
+                            Total="_paging.Total" Disabled="@(IsLoading || _paging.Loading || CommandsDisabled)" PageChanged="ChangePageAsync" />
         }
     </div>
 </section>

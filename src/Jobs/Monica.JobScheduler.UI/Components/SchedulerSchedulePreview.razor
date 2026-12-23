@@ -9,14 +9,15 @@
     {
         <ol>@foreach (var (occurrence, index) in _preview.Occurrences.Select((value, index) => (value, index)))
         {
-            <li class="@(index == 0 ? "is-first" : null)">
-                <div class="schedule-preview__top"><span class="schedule-preview__ordinal">@(index + 1)</span><span>@L[index == 0 ? "Workspace:Next" : "Workspace:Planned"]</span></div>
+            var isCursor = occurrence.Utc == NextOccurrenceUtc;
+            <li class="@(isCursor ? "is-first" : null)">
+                <div class="schedule-preview__top"><span class="schedule-preview__ordinal">@(index + 1)</span><span>@L[isCursor ? "JobDetail:Schedule:MatchesCursor" : index == 0 ? "Workspace:Next" : "Workspace:Planned"]</span></div>
                 <time datetime="@occurrence.Utc.ToString("O")">@TimePresentation.FormatScheduleTimestamp(occurrence.Utc)</time>
                 <span class="schedule-preview__delta">@L["Workspace:DueIn", TimePresentation.FormatDuration(occurrence.Utc > ObservedAtUtc ? occurrence.Utc - ObservedAtUtc : TimeSpan.Zero)]</span>
             </li>
         }</ol>
     }
-    else { <p class="schedule-preview__empty">@L["JobDetail:Schedule:NoNextOccurrence"]</p> }
+    else { <p class="schedule-preview__empty">@L["JobDetail:Schedule:NoMatch"]</p> }
     <p class="schedule-preview__notice">@L["Workspace:PlanNotice"]</p>
 </section>
 
@@ -25,10 +26,12 @@
     [Parameter, EditorRequired] public JobDefinition Definition { get; set; } = null!;
     /// <summary>Gets the observation instant from which prospective occurrences are calculated.</summary>
     [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
+    /// <summary>Gets the independently stored next occurrence. Coincidence does not guarantee admission.</summary>
+    [Parameter] public DateTimeOffset? NextOccurrenceUtc { get; set; }
     private CronPolicyEvaluation? _preview;
     protected override void OnParametersSet()
     {
-        _preview = Definition.IsPresent && !Definition.IsDisabled && Definition.EffectiveConfiguration.Schedule is { } schedule
+        _preview = Definition.EffectiveConfiguration.Schedule is { } schedule
             ? CronPolicyEditor.Evaluate(schedule.CronExpression, schedule.TimeZoneId, schedule.StartTimeUtc, schedule.EndTimeUtc, ObservedAtUtc)
             : null;
     }

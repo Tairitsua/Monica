@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Visual
 @using Monica.JobScheduler.UI.Localization
 
 @{ var revision = _paging.Revision; }
@@ -5,6 +6,10 @@
     <header class="catalog-table__heading">
         <div><h2 id="catalog-table-title">@L["Catalog:Title"]</h2><span class="catalog-table__count">@L["Workspace:Matches", TotalCount]</span></div>
         <div class="catalog-table__heading-actions">
+            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                    aria-pressed="@(_showKeys ? "true" : "false")" @onclick="@(() => _showKeys = !_showKeys)">
+                <MoIcon Icon="@MoIcons.Code" Size="14px" />@L[_showKeys ? "Catalog:HideKeys" : "Catalog:ShowKeys"]
+            </button>
             @if (_paging.Rows.Any(CanEdit))
             {
                 <label><input @key="revision" class="mo-check" type="checkbox" checked="@AreAllRecurringSelected"
@@ -37,8 +42,13 @@
                 {
                     var definition = context.Definition;
                     var effective = definition.EffectiveConfiguration;
-                    var overrideCount = JobPolicyOverridePresentation.Count(definition.Policy.Overrides);
-                    <tr @key="definition.Id">
+                    var scheduleChanges = JobPolicyOverridePresentation.ScheduleCount(definition.Policy.Overrides);
+                    var policyChanges = JobPolicyOverridePresentation.Count(definition.Policy.Overrides) - scheduleChanges;
+                    var detailHref = GetDetailHref(context);
+                    var scheduleHref = detailHref + "&view=schedule";
+                    var key = JobCatalogCursor.Key(context);
+                    var observed = ObservedAtUtc ?? TimeProvider.GetUtcNow();
+                    <tr @key="definition.Id" class="@(SelectedJobIds.Contains(definition.Id) ? "is-selected" : null)">
                         <td class="catalog-table__selection-cell">
                             @if (CanEdit(context)) { <input class="mo-check" type="checkbox" checked="@SelectedJobIds.Contains(definition.Id)"
                                     disabled="@(IsMutating || _paging.Loading)" aria-label="@L["Catalog:Selection:SelectJob", effective.JobName]"
@@ -46,56 +56,98 @@
                         </td>
                         <td class="catalog-table__definition-cell">
                             <div class="catalog-table__identity">
-                                <div class="catalog-table__identity-line"><i data-tone="@RowTone(context)"></i><a class="catalog-table__identity-name" href="@GetDetailHref(context)">@effective.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
+                                <div class="catalog-table__identity-line"><i data-tone="@RowTone(context)"></i><a class="catalog-table__identity-name" href="@detailHref" title="@definition.Declaration.JobKey">@effective.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                                 </div>
                                 <div class="catalog-table__identity-meta">
-                                    <a class="catalog-table__owner" href="@($"job-scheduler/catalog?owner={Uri.EscapeDataString(definition.OwnerKey)}")">@definition.OwnerKey</a>
-                                    @if (overrideCount > 0)
-                                    {
-                                        <span class="catalog-table__override">@L[overrideCount == 1 ? "Workspace:OverrideCountSingle" : "Workspace:OverrideCount", overrideCount]</span>
-                                    }
+                                    <a class="catalog-table__owner" href="@JobCatalogCursor.FilterUrl(Navigation, "owner", definition.OwnerKey)">@definition.OwnerKey</a>
                                 </div>
+                                @if (_showKeys)
+                                {
+                                    <div class="catalog-table__key">
+                                        <code>@definition.Declaration.JobKey</code>
+                                        <MoCopyButton Value="@definition.Declaration.JobKey" Label="@L["Workspace:CopyJobKey"]" />
+                                    </div>
+                                }
                             </div>
                         </td>
                         <td class="catalog-table__plan-cell" data-label="@L["Catalog:Columns:Schedule"]">
                             <div class="catalog-table__stack">
-                                @if (IsRecurring(context)) { <span>@GetCronDescription(context)</span><code class="catalog-table__cron" title="@effective.Schedule!.CronExpression">@effective.Schedule!.CronExpression</code> }
-                                else { <span>@L["Catalog:OnDemand"]</span><code>@(definition.Declaration.JobArgsKey ?? L["Catalog:Triggered:NoArguments"])</code> }
+                                @if (IsRecurring(context))
+                                {
+                                    <a class="catalog-table__plan" href="@scheduleHref">@GetCronDescription(context)</a>
+                                    <code class="catalog-table__cron" title="@effective.Schedule!.CronExpression">@effective.Schedule!.CronExpression</code>
+                                }
+                                else
+                                {
+                                    <a class="catalog-table__plan" href="@scheduleHref">@L["Catalog:OnDemand"]</a>
+                                    <details><summary>@L["JobDetail:Contract:ArgumentsKey"]</summary><code>@(definition.Declaration.JobArgsKey ?? L["Catalog:Triggered:NoArguments"])</code></details>
+                                }
+                                @if (scheduleChanges > 0)
+                                {
+                                    <a class="catalog-table__override" href="@scheduleHref"><MoIcon Icon="@MoIcons.CalendarDays" Size="12px" />@L["Catalog:ScheduleOverrides", scheduleChanges]</a>
+                                }
+                                @if (policyChanges > 0)
+                                {
+                                    <a class="catalog-table__override" href="@(detailHref + "&view=policy")"><MoIcon Icon="@MoIcons.Sliders" Size="12px" />@L["Catalog:PolicyOverrides", policyChanges]</a>
+                                }
                             </div>
                         </td>
                         <td class="catalog-table__standing-cell" data-label="@L["Workspace:Standing"]">
-                            @{ var standing = CatalogStanding(context); var reason = StandingDetailResolver?.Invoke(context); var specificReason = standing == "attention" && !string.IsNullOrWhiteSpace(reason); }
-                            <div class="catalog-table__stack" data-tone="@RowTone(context)">
-                                <span class="catalog-table__standing @(specificReason ? "is-reason" : null)" data-tone="@RowTone(context)" title="@GetLifecycleDescription(context)"><i></i>@(specificReason ? reason : L[$"Workspace:Standings:{standing}"].Value)</span>
-                                @if (specificReason)
+                            @{ var standing = CatalogStanding(context); }
+                            <div class="catalog-table__stack">
+                                @if (standing == "attention" && Findings is not null)
                                 {
+                                    @foreach (var finding in Findings(context))
+                                    {
+                                        <button type="button" class="catalog-table__standing is-reason" data-tone="@finding.Tone"
+                                                disabled="@_paging.Loading" title="@finding.InstanceId"
+                                                @onclick="@(() => OpenExecutionAsync(revision, finding.InstanceId))">
+                                            @finding.Text <MoIcon Icon="@MoIcons.ChevronRight" Size="12px" />
+                                        </button>
+                                    }
                                     <small class="catalog-table__reason">@L[$"Workspace:Standings:{standing}"]</small>
                                 }
-                                else if (!string.IsNullOrWhiteSpace(reason))
+                                else
                                 {
-                                    <small class="catalog-table__reason">@reason</small>
+                                    <span class="catalog-table__standing" data-tone="@RowTone(context)" title="@GetLifecycleDescription(context)"><i></i>@L[$"Workspace:Standings:{standing}"]</span>
+                                    @if (standing == "unknown") { <small class="catalog-table__reason">@L["Architecture:UnknownReason"]</small> }
+                                }
+                                @if (definition.LastSkippedAtUtc is { } skipped)
+                                {
+                                    <a class="catalog-table__capacity" href="@detailHref" title="@L["Architecture:LastCapacitySkip"]">
+                                        <span><MoIcon Icon="@MoIcons.SkipNext" Size="13px" />@L["Catalog:TotalSkips", definition.SkippedCount]</span>
+                                        <time datetime="@skipped.ToString("O")">@TimePresentation.FormatTimestamp(skipped)</time>
+                                    </a>
                                 }
                             </div>
                         </td>
                         <td class="catalog-table__evidence-cell" data-label="@L["Catalog:Columns:LastRun"]">
                             @if (context.LatestExecution is { } latest)
                             {
-                                <button type="button" class="catalog-table__latest" disabled="@_paging.Loading" title="@latest.InstanceId" aria-label="@L["Executions:Actions:OpenDetailsFor", effective.JobName, latest.InstanceId]" @onclick="@(() => OpenLatestExecutionAsync(revision, latest.InstanceId))">
+                                <button type="button" class="catalog-table__latest" disabled="@_paging.Loading" title="@latest.InstanceId" aria-label="@L["Executions:Actions:OpenDetailsFor", effective.JobName, latest.InstanceId]" @onclick="@(() => OpenExecutionAsync(revision, latest.InstanceId))">
                                     <span class="catalog-table__latest-state" data-state="@latest.State.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{latest.State}"] <MoIcon Icon="@MoIcons.ChevronRight" Size=".75rem" /></span>
-                                    <time datetime="@latest.CreatedAtUtc.ToString("O")" title="@TimePresentation.FormatTimestamp(latest.CreatedAtUtc)">@TimePresentation.FormatListTimestamp(latest.CreatedAtUtc, TimeProvider.GetUtcNow())</time>
-                                    <span class="catalog-table__duration"><small>@L["Executions:Columns:Duration"]</small><b>@TimePresentation.FormatExecutionDuration(latest, TimeProvider.GetUtcNow())</b></span>
+                                    <time datetime="@latest.CreatedAtUtc.ToString("O")" title="@TimePresentation.FormatTimestamp(latest.CreatedAtUtc)">@TimePresentation.FormatListTimestamp(latest.CreatedAtUtc, observed)</time>
+                                    <span class="catalog-table__duration"><small>@L["Executions:Columns:Duration"]</small><b>@TimePresentation.FormatExecutionDuration(latest, observed)</b></span>
                                 </button>
                             }
                             else { <span class="catalog-table__never-run">@L["Catalog:History:NeverRun"]</span> }
                         </td>
                         <td class="catalog-table__next-cell" data-label="@L["Catalog:Columns:NextRun"]">
-                            <SchedulerScheduleState Summary="@context" Compact="true" />
+                            @if (definition.IsPresent && context.RecurringScheduleStatus == JobRecurringScheduleStatus.Scheduled && context.NextOccurrenceUtc is { } next)
+                            {
+                                <a class="catalog-table__next" href="@JobCatalogCursor.FilterUrl(Navigation, "slot", Slot == key ? null : key)"
+                                   aria-current="@(Slot == key ? "true" : null)" title="@L["Catalog:Clock:Filter"]">
+                                    <time datetime="@next.ToString("O")">@TimePresentation.FormatTimestamp(next)</time>
+                                    <small>@(next <= observed ? L["Catalog:NextRun:DueNow"] : L["Catalog:NextRun:In", TimePresentation.FormatDuration(next - observed)])</small>
+                                </a>
+                            }
+                            else { <SchedulerScheduleState Summary="@context" Compact="true" /> }
                         </td>
                         <td class="catalog-table__actions-cell" data-label="@L["Catalog:Columns:Actions"]">
                             <div class="catalog-table__row-actions">
                                 @if (IsRecurring(context))
                                 {
-                                    <button type="button" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || !CanEdit(context))" title="@(CanEdit(context) ? GetToggleDisabledTooltip(context) : L["Access:ActionDenied"])" aria-label="@($"{GetToggleDisabledLabel(context)} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, DisabledStateToggled, context))"><MoIcon Icon="@(IsOperatorPaused(context) ? MoIcons.PlayCircle : MoIcons.PauseCircle)" Size="13px" />@GetToggleDisabledLabel(context)</button>
+                                    <button type="button" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || JobSchedulerUiPresentation.IsManualOnlySuppressed(context) || !CanEdit(context))" title="@(!definition.IsPresent ? L["Architecture:ScheduleHelp:Unpublished"] : CanEdit(context) ? GetToggleDisabledTooltip(context) : L["Access:ActionDenied"])" aria-label="@($"{GetToggleDisabledLabel(context)} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, DisabledStateToggled, context))"><MoIcon Icon="@(IsOperatorPaused(context) ? MoIcons.PlayCircle : MoIcons.PauseCircle)" Size="13px" />@GetToggleDisabledLabel(context)</button>
                                 }
                                 <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@definition.Resource()">
                                     <button type="button" class="is-primary" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || (!IsRecurring(context) && definition.IsDisabled))" aria-label="@($"{L["Catalog:Actions:Run"]} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, RunRequested, context))"><MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]</button>

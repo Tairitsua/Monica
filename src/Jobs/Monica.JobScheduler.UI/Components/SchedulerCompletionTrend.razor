@@ -1,82 +1,176 @@
-@using System.Globalization
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
-@{
-    var outcomes = JobSchedulerUiPresentation.GetOutcomes(Snapshot.Trend.Any(bucket => bucket.SkippedCount > 0));
-}
-<section class="an-trend" aria-labelledby="an-trend-title">
-    <header class="an-sectionhead"><div><h2 id="an-trend-title">@L["Analytics:Trend:Title"]</h2><p>@L["Analytics:Trend:Description"]</p></div><span>@L[Snapshot.BucketSize == JobExecutionAnalyticsBucketSize.Hour ? "Analytics:Trend:HourBuckets" : "Analytics:Trend:DayBuckets"]</span></header>
-    <div class="an-lanes">
-        <ExecutionBuckets Count="@Snapshot.Trend.Count" @key="Snapshot.Trend.Count">
-            @foreach (var state in outcomes)
+@inject NavigationManager Navigation
+
+<section class="an-matrix" data-volume="@(Volume ? "true" : "false")" aria-labelledby="an-trend-title">
+    <header class="an-sectionhead">
+        <h2 id="an-trend-title">@L["Analytics:Trend:Title"]</h2>
+        @if (_shared is { } shared)
+        {
+            <button type="button" class="an-together" aria-pressed="@(_highlight ? "true" : "false")"
+                    title="@L["Analytics:Trend:CommonHint"]" @onclick="ToggleHighlight">
+                <MoIcon Icon="@(_highlight ? MoIcons.Check : MoIcons.Focus)" Size="14px" />
+                @L["Analytics:Trend:Common", shared.Jobs.Count, shared.Periods.Length]
+            </button>
+        }
+        <div class="seg" role="group" aria-label="@L["Workspace:RankingTitle"]">
+            <button type="button" disabled="@(!HasFailures)" aria-pressed="@(Volume ? "false" : "true")"
+                    @onclick="@(() => SetRank(false))">@L["Workspace:RankFailures"]</button>
+            <button type="button" aria-pressed="@(Volume ? "true" : "false")"
+                    @onclick="@(() => SetRank(true))">@L["Workspace:RankVolume"]</button>
+        </div>
+    </header>
+    <div class="an-axis">
+        <span class="an-axis-name">@L[Snapshot.BucketSize == JobExecutionAnalyticsBucketSize.Hour ? "Analytics:Trend:HourBuckets" : "Analytics:Trend:DayBuckets"]</span>
+        <div class="an-tick-line">
+            <span>@TimePresentation.FormatChartTimestamp(Snapshot.StartTimeUtc)</span>
+            <span>@TimePresentation.FormatChartTimestamp(Snapshot.StartTimeUtc + (Snapshot.EndTimeUtc - Snapshot.StartTimeUtc) / 2)</span>
+            <span>@TimePresentation.FormatChartTimestamp(Snapshot.EndTimeUtc)</span>
+        </div>
+        <span class="an-axis-peak">@L["Workspace:IndependentPeaks"]</span>
+    </div>
+    <ExecutionBuckets Count="@Snapshot.Trend.Count">
+        <div class="an-lanes">
+            @foreach (var lane in _lanes)
             {
-                var peak = Snapshot.Trend.Select(bucket => Count(bucket, state)).DefaultIfEmpty(0).Max();
-                var label = L[$"ExecutionStates:{state}"];
-                <div class="an-lane" data-state="@state">
-                    <div class="an-lane-name"><span><i></i>@label</span><small>@L["Workspace:PeakValue", peak]</small></div>
-                    <div class="an-bars" role="group" aria-label="@label">
-                        @for (var index = 0; index < Snapshot.Trend.Count; index++)
-                        {
-                            var column = index;
-                            var bucket = Snapshot.Trend[column];
-                            var value = Count(bucket, state);
-                            var height = peak == 0 ? 0 : Math.Max(value > 0 ? 5 : 0, value * 100d / peak);
-                            var description = Label(bucket, state);
-                            <a data-bucket="@column" tabindex="@(state == JobExecutionState.Succeeded && column == Snapshot.Trend.Count - 1 ? 0 : -1)"
-                               class="an-bar @(column == Selected ? "is-selected" : null) @(value == 0 ? "is-zero" : null)"
-                               href="@Ledger(bucket, state)" title="@description" aria-label="@description"
-                               @onfocus="@(() => { _hover = null; _selected = column; })"
-                               @onmouseenter="@(() => _hover = column)" @onmouseleave="@(() => _hover = null)">
-                                <i style="@($"height:{height.ToString("0.###", CultureInfo.InvariantCulture)}%")"></i>
-                            </a>
-                        }
+                var label = L[$"ExecutionStates:{lane.State}"];
+                <div class="an-lane" data-state="@lane.State">
+                    <a class="an-lane-name" href="@Snapshot.Ledger(lane.State)">
+                        <span class="status">@label</span><b>@lane.Count.ToString("N0")</b>
+                    </a>
+                    <div class="an-bars" data-lane>@Cells(lane)</div>
+                    <div class="an-lane-peak">
+                        <span>@L["Workspace:PeakValue", lane.Peak.ToString("N0")]</span>
+                        <button type="button" class="an-find-peak" disabled="@(lane.Peak == 0)"
+                                aria-label="@($"{label} · {L["Analytics:Trend:Jump"]}")" @onclick="@(() => Select(lane, lane.PeakIndex))">
+                            <MoIcon Icon="@MoIcons.Crosshair" Size="14px" />@L["Analytics:Trend:Jump"]
+                        </button>
                     </div>
                 </div>
             }
-            <div class="an-axis">
-                <span>@ShortTime(Snapshot.StartTimeUtc)</span>
-                <span>@ShortTime(Snapshot.StartTimeUtc + (Snapshot.EndTimeUtc - Snapshot.StartTimeUtc) / 2)</span>
-                <span>@ShortTime(Snapshot.EndTimeUtc)</span>
-            </div>
-        </ExecutionBuckets>
-    </div>
-    @if (Current is { } current)
-    {
-        <div class="an-readout" aria-live="polite">
-            <time>@TimePresentation.FormatRange(current.StartTimeUtc,current.EndTimeUtc)</time>
-            <span class="an-readout-pills" role="group" aria-label="@L["Workspace:BucketOutcomes"]">
-                @foreach (var state in outcomes)
-                {
-                    var count = Count(current, state);
-                    <span class="an-rpill @(count == 0 ? "is-zero" : null)" data-state="@state"><i aria-hidden="true"></i>@L[$"ExecutionStates:{state}"] <b>@count.ToString("N0")</b></span>
-                }
-            </span>
-            <a href="@Ledger(current,null)">@L["Workspace:OpenRecords"] <MoIcon Icon="@MoIcons.ArrowRight" Size=".875rem" /></a>
         </div>
-    }
-    <p class="an-chart-foot">@L["Workspace:TrendHint"]</p>
+        <div class="an-readout">
+            <div class="an-column-nav">
+                <button type="button" disabled="@(_column == 0)" aria-label="@L["Analytics:Trend:Previous"]"
+                        @onclick="@(() => Select(_row, _column - 1))"><MoIcon Icon="@MoIcons.ChevronLeft" Size="14px" /></button>
+                <span class="an-when">@TimePresentation.FormatRange(Current.StartTimeUtc, Current.EndTimeUtc)</span>
+                <button type="button" disabled="@(_column == Snapshot.Trend.Count - 1)" aria-label="@L["Analytics:Trend:Next"]"
+                        @onclick="@(() => Select(_row, _column + 1))"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></button>
+            </div>
+            <div class="an-target" aria-live="polite" aria-atomic="true">
+                @if (_row.Job is { } focused)
+                {
+                    <span class="an-subject">@focused.JobName</span>
+                    <a class="an-quantity" href="@_row.Cells[_column].Href">
+                        @MetricLabel <b>@_row.Cells[_column].Value.ToString("N0")</b><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                    </a>
+                }
+                else
+                {
+                    @foreach (var lane in _lanes)
+                    {
+                        <a class="an-state-total @(lane == _row ? "is-active" : null)" href="@lane.Cells[_column].Href">
+                            @L[$"ExecutionStates:{lane.State}"] <b>@lane.Cells[_column].Value.ToString("N0")</b>
+                        </a>
+                    }
+                }
+            </div>
+            <a class="an-open-all" href="@Snapshot.Ledger(bucket: Current)">@L["Workspace:OpenRecords"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+        </div>
+        @if (_highlight)
+        {
+            <p class="an-comparison" role="status">@L["Analytics:Trend:CommonHint"]</p>
+        }
+        <div class="an-rank-head">
+            <div class="an-dot-legend">
+                @if (_areaPeak > 0)
+                {
+                    <span><i class="an-volume-dot"></i><i class="an-volume-dot is-large"></i>@L[Volume ? "Analytics:Trend:AreaVolume" : "Analytics:Trend:AreaFailed"]
+                        <b>@L["Workspace:PeakValue", _areaPeak.ToString("N0")]</b></span>
+                    @if (!Volume)
+                    {
+                        <span><i class="an-hollow-dot"></i>@L["Analytics:Trend:WithoutFailure"]</span>
+                    }
+                    <span><i class="an-absent-dot"></i>@L["Analytics:Trend:WithoutCompletion"]</span>
+                }
+            </div>
+            <span>@MetricLabel</span><span>@L["Analytics:Metrics:Reliability"]</span>
+        </div>
+        <ol class="an-ranked">
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var job = row.Job!;
+                var decided = job.SucceededCount + job.FailedCount;
+                var count = Volume ? job.CompletedTerminalCount : job.FailedCount;
+                <li class="an-rank-row @(row == _row ? "is-active" : null) @(IsPeer(row) ? "is-peer" : null)">
+                    <div class="an-rank-label">
+                        <span class="an-position">@((i + 1).ToString("00"))</span>
+                        <a class="an-jobname" title="@($"{job.OwnerKey} / {job.JobKey}")"
+                           href="@JobSchedulerUiUrls.JobDefinition(new JobId(job.OwnerKey, job.JobKey), Navigation)">
+                            <span>@job.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></span>
+                            <small>@job.OwnerKey</small>
+                        </a>
+                    </div>
+                    @if (row.Cells.Length > 0)
+                    {
+                        <div class="an-dots" data-lane>@Cells(row)</div>
+                    }
+                    else
+                    {
+                        <span class="an-dots">@L["Common:NotAvailable"]</span>
+                    }
+                    <div class="an-job-values">
+                        <a class="an-rank-value" href="@Snapshot.Ledger(RankState, job: job)"
+                           aria-label="@($"{job.JobName} · {MetricLabel} · {count:N0} / {Denominator:N0}")">
+                            <span class="an-mobile-label">@MetricLabel</span>
+                            <b>@count.ToString("N0")</b><small>@SchedulerAnalyticsPresentation.Share(count, Denominator)</small>
+                            <span class="an-contribution"><i style="@FormattableString.Invariant($"width:{count * 100d / Denominator:0.####}%")"></i></span>
+                        </a>
+                        <a class="an-job-rate" href="@Snapshot.Ledger(job: job, decided: true)"
+                           aria-label="@($"{job.JobName} · {L["Analytics:Metrics:Reliability"]} · {job.SucceededCount:N0} / {decided:N0}")">
+                            <span class="an-mobile-label">@L["Analytics:Metrics:Reliability"]</span>
+                            <b>@SchedulerAnalyticsPresentation.Share(job.SucceededCount, decided)</b>
+                            <small>@job.SucceededCount.ToString("N0") / @decided.ToString("N0")</small>
+                        </a>
+                    </div>
+                </li>
+            }
+        </ol>
+    </ExecutionBuckets>
+    <footer class="an-rank-footer">
+        <span>@L["Workspace:RankingCount", _rows.Count, Ranking.Count]</span>
+        @if (Ranking.Count > INITIAL_ROWS)
+        {
+            <button type="button" class="mo-button" data-variant="text" aria-expanded="@(_expanded ? "true" : "false")"
+                    @onclick="ToggleRows">@L[_expanded ? "Workspace:CollapseJobs" : "Workspace:ShowAllJobs", Ranking.Count]</button>
+        }
+        <span class="an-help">@L["Workspace:TrendHint"]</span>
+    </footer>
+    <div class="an-notes">@L["Analytics:Trend:Description"]</div>
     <details class="an-data">
         <summary>@L["Analytics:Trend:ViewData"]</summary>
         <div class="an-bucket-table">
             <table>
-                <thead>
-                    <tr>
-                        <th>@L["Analytics:Trend:Interval"]</th>
-                        @foreach (var state in outcomes)
-                        {
-                            <th>@L[$"ExecutionStates:{state}"]</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var bucket in Snapshot.Trend)
+                <thead><tr>
+                    <th scope="col">@L["Analytics:Trend:Interval"]</th>
+                    @foreach (var lane in _lanes)
                     {
+                        <th scope="col">@L[$"ExecutionStates:{lane.State}"]</th>
+                    }
+                    <th scope="col">@L["Analytics:Trend:Total"]</th>
+                </tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Snapshot.Trend.Count; i++)
+                    {
+                        var bucket = Snapshot.Trend[i];
                         <tr>
                             <td>@TimePresentation.FormatRange(bucket.StartTimeUtc, bucket.EndTimeUtc)</td>
-                            @foreach (var state in outcomes)
+                            @foreach (var lane in _lanes)
                             {
-                                <td>@Count(bucket, state)</td>
+                                <td><a href="@lane.Cells[i].Href" aria-label="@lane.Cells[i].Label">@lane.Cells[i].Value.ToString("N0")</a></td>
                             }
+                            <td><a href="@Snapshot.Ledger(bucket: bucket)">@bucket.CompletedTerminalCount.ToString("N0")</a></td>
                         </tr>
                     }
                 </tbody>
@@ -84,18 +178,30 @@
         </div>
     </details>
 </section>
+
 @code {
-    /// <summary>Gets fixed completion buckets from one accepted analytics query.</summary>
-    [Parameter,EditorRequired] public JobExecutionAnalyticsSnapshot Snapshot { get; set; } = null!;
-    /// <summary>Gets the exact owner carried into every interval drilldown.</summary>
-    [Parameter] public string? Owner { get; set; }
-    /// <summary>Gets the exact job carried into every interval drilldown.</summary>
-    [Parameter] public string? Job { get; set; }
-    private int? _selected,_hover;
-    private int Selected=>Math.Clamp(_hover??_selected??Snapshot.Trend.Count-1,0,Math.Max(0,Snapshot.Trend.Count-1));
-    private JobExecutionAnalyticsBucket? Current=>Snapshot.Trend.ElementAtOrDefault(Selected);
-    private static long Count(JobExecutionAnalyticsBucket b,JobExecutionState state)=>state switch { JobExecutionState.Succeeded=>b.SucceededCount,JobExecutionState.Failed=>b.FailedCount,JobExecutionState.Skipped=>b.SkippedCount,_=>b.CancelledCount };
-    private string Label(JobExecutionAnalyticsBucket b,JobExecutionState state)=>$"{L[$"ExecutionStates:{state}"]}: {Count(b,state)} · {TimePresentation.FormatRange(b.StartTimeUtc,b.EndTimeUtc)}";
-    private string ShortTime(DateTimeOffset at)=>TimePresentation.FormatChartTimestamp(at);
-    private string Ledger(JobExecutionAnalyticsBucket b,JobExecutionState? state)=>SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty,OwnerKey=Owner,JobKey=Job,States=state is {} value ? new[]{value}:null,CompletedAfterUtc=b.StartTimeUtc,CompletedBeforeUtc=b.EndTimeUtc.AddTicks(-1) },b.StartTimeUtc,b.EndTimeUtc);
+    private RenderFragment Cells(MatrixRow row) => @<text>
+        @foreach (var cell in row.Cells)
+        {
+            var selected = _column == cell.Index;
+            var current = selected && _row == row;
+            var matched = IsPeer(row) && _shared!.Periods.Contains(cell.Index);
+            <a class="an-bar @(row.Job is null ? null : "an-dotcell") @(selected ? "is-selected" : null) @(current ? "is-current" : null) @(cell.Value == 0 ? "is-zero" : null) @(matched ? "is-matched" : null)"
+               href="@cell.Href" title="@cell.Label" aria-label="@cell.Label" tabindex="@(current ? 0 : -1)"
+               data-bucket="@cell.Index" @onfocus="@(() => Select(row, cell.Index))" @onmouseenter="@(() => Select(row, cell.Index))">
+                @if (row.Job is null)
+                {
+                    <i style="@FormattableString.Invariant($"height:{cell.Value * 100d / Math.Max(1, row.Peak):0.####}%")"></i>
+                }
+                else if (cell.Value > 0)
+                {
+                    <i class="an-volume-dot" style="@FormattableString.Invariant($"--factor:{Math.Sqrt((double)cell.Value / _areaPeak):0.######}")"></i>
+                }
+                else
+                {
+                    <i class="@(cell.Completed ? "an-hollow-dot" : "an-absent-dot")"></i>
+                }
+            </a>
+        }
+    </text>;
 }

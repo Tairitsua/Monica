@@ -1,60 +1,105 @@
-// The element owns focus and pointer gestures. Only completed ranges cross the circuit.
+// Keep each chart at one tab stop. The analytics matrix uses native links and the ledger pins whole intervals.
 customElements.define("mo-execution-buckets", class extends HTMLElement {
     constructor() {
         super();
-        let anchor;
-        const button = event => event.target.closest("[data-bucket]");
-        const select = (from, to) => {
-            this.value = Math.min(from, to) + ":" + Math.max(from, to);
-            this.dispatchEvent(new Event("change", { bubbles: true }));
-        };
-        this.addEventListener("pointerdown", event => {
-            if (this.hasAttribute("data-select-range") && event.button === 0) anchor = button(event)?.dataset.bucket;
-        });
-        this.addEventListener("pointercancel", () => anchor = undefined);
-        this.addEventListener("pointerup", event => {
-            const end = button(event)?.dataset.bucket;
-            if (anchor != null && end != null && anchor !== end) select(anchor, end);
-            anchor = undefined;
-        });
-        this.addEventListener("focusin", event => {
-            const target = button(event);
-            if (!target) return;
-            this.querySelector('[tabindex="0"]').tabIndex = -1;
-            target.tabIndex = 0;
-        });
-        this.addEventListener("keydown", event => {
-            if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-            const current = button(event);
-            if (!current) return;
-            const row = current.parentElement;
-            const lane = row.parentElement;
-            const atColumn = parent => parent?.querySelector('[data-bucket="' + current.dataset.bucket + '"]');
-            let next;
-            switch (event.key) {
-                case "ArrowLeft": next = current.previousElementSibling; break;
-                case "ArrowRight": next = current.nextElementSibling; break;
-                case "ArrowUp": next = atColumn(lane.previousElementSibling); break;
-                case "ArrowDown": next = atColumn(lane.nextElementSibling); break;
-                case "Home": next = row.firstElementChild; break;
-                case "End": next = row.lastElementChild; break;
-                default: return;
-            }
+        this.addEventListener("keydown", event => this.move(event));
+        this.addEventListener("pointerdown", event => this.begin(event));
+        this.addEventListener("pointermove", event => this.preview(event));
+        this.addEventListener("pointerup", event => this.end(event));
+        this.addEventListener("pointercancel", () => this.clearDrag());
+        this.addEventListener("click", event => {
+            if (!this.suppressClick || event.detail === 0) return;
+            this.suppressClick = false;
             event.preventDefault();
-            if (!next) return;
-            if (this.hasAttribute("data-select-range") && event.shiftKey) {
-                anchor ??= current.dataset.bucket;
-                select(anchor, next.dataset.bucket);
-            } else {
-                anchor = undefined;
-            }
-            next.focus({ preventScroll: true });
-            next.scrollIntoView({ block: "nearest", inline: "nearest" });
-        });
+            event.stopPropagation();
+        }, true);
     }
 
-    connectedCallback() {
-        // The readout starts at the latest interval, at the end of the strip.
-        requestAnimationFrame(() => this.scrollLeft = this.scrollWidth);
+    move(event) {
+        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        const cell = event.target.closest("[data-bucket]");
+        if (!cell) return;
+        const strip = this.hasAttribute("data-select-range");
+        const row = cell.parentElement;
+        const cells = row.children;
+        const column = Number(cell.dataset.bucket);
+        const step = strip && event.shiftKey ? 10 : 1;
+        let next;
+        switch (event.key) {
+            case "ArrowLeft": next = cells[Math.max(0, column - step)]; break;
+            case "ArrowRight": next = cells[Math.min(cells.length - 1, column + step)]; break;
+            case "Home": next = row.querySelector("[data-bucket]"); break;
+            case "End": next = row.querySelector("[data-bucket]:last-of-type") ?? cells[cells.length - 1]; break;
+            case "Escape":
+                if (!strip) return;
+                next = row.querySelector("[data-initial]");
+                break;
+            case "ArrowUp":
+            case "ArrowDown": {
+                const delta = event.key === "ArrowUp" ? -1 : 1;
+                if (strip) {
+                    for (let i = column + delta; cells[i]; i += delta) {
+                        if (cells[i].hasAttribute("data-failure")) { next = cells[i]; break; }
+                    }
+                } else {
+                    const lanes = Array.from(this.querySelectorAll("[data-lane]"))
+                        .filter(lane => lane.querySelector("[data-bucket]"));
+                    const neighbor = lanes[lanes.indexOf(row) + delta];
+                    next = neighbor?.querySelector('[data-bucket="' + column + '"]') ?? neighbor?.querySelector("[data-bucket]");
+                }
+                break;
+            }
+            default: return;
+        }
+        event.preventDefault();
+        if (!next?.hasAttribute("data-bucket") || next === cell) return;
+        next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (strip && !next.hasAttribute("data-current")) next.click();
+    }
+
+    begin(event) {
+        if (!this.hasAttribute("data-select-range") || event.button !== 0 || !event.isPrimary) return;
+        const cell = event.target.closest("[data-bucket]");
+        if (!cell) return;
+        this.suppressClick = false;
+        this.row = cell.parentElement;
+        this.anchor = this.position(event);
+        cell.setPointerCapture(event.pointerId);
+    }
+
+    position(event) {
+        const box = this.row.getBoundingClientRect();
+        return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    }
+
+    preview(event) {
+        if (!this.row || !event.isPrimary) return;
+        const current = this.position(event);
+        const count = this.row.children.length;
+        const bucket = fraction => Math.min(count - 1, Math.floor(fraction * count));
+        const first = bucket(Math.min(this.anchor, current));
+        const last = bucket(Math.max(this.anchor, current));
+        const active = Math.abs(current - this.anchor) * this.row.clientWidth > 5 && first !== last;
+        this.selection = active ? [first, last] : null;
+        this.row.style.setProperty("--brush-left", first * 100 / count + "%");
+        this.row.style.setProperty("--brush-width", active ? (last - first + 1) * 100 / count + "%" : "0");
+    }
+
+    clearDrag() {
+        this.row?.style.removeProperty("--brush-left");
+        this.row?.style.removeProperty("--brush-width");
+        this.selection = this.row = null;
+    }
+
+    end(event) {
+        if (!this.row || !event.isPrimary) return;
+        this.preview(event);
+        const selection = this.selection;
+        this.clearDrag();
+        if (!selection) return;
+        this.suppressClick = true;
+        this.value = selection.join(":");
+        this.dispatchEvent(new Event("change", { bubbles: true }));
     }
 });

@@ -1,6 +1,7 @@
 using System.Data;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -396,4 +397,15 @@ public sealed partial class EfCoreJobSchedulerStore(
 
     private static void ValidateIdentity(string value, string parameterName) =>
         JobSchedulerIdentity.ValidateStandard(value, parameterName);
+
+    private static IQueryable<TEntity> WhereJobIds<TEntity>(IQueryable<TEntity> query, IReadOnlyList<JobId> ids)
+    {
+        var row = Expression.Parameter(typeof(TEntity), "row");
+        Expression predicate = Expression.Constant(false);
+        foreach (var id in ids)
+            predicate = Expression.OrElse(predicate, Expression.AndAlso(
+                Expression.Equal(Expression.Property(row, "OwnerKey"), Expression.Constant(id.OwnerKey)),
+                Expression.Equal(Expression.Property(row, "JobKey"), Expression.Constant(id.JobKey))));
+        return query.Where(Expression.Lambda<Func<TEntity, bool>>(predicate, row));
+    }
 }

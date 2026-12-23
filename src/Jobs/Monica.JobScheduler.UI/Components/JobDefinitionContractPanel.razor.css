@@ -29,7 +29,7 @@
 .job-contract-panel__copy code { min-width:0; }
 .job-contract-panel__copy ::deep .mo-copy-button { flex:none; }
 .job-contract-panel code { font-family: var(--mo-font-family-mono); font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
-@container job-contract (max-width: 540px) {
+@container job-contract (max-width: 680px) {
     .job-contract-panel__columns { display: none; }
     .job-contract-panel__row { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "field field" "declared effective" "override override"; gap: 6px 12px; padding: 10px 2px 12px; }
     .job-contract-panel__row dt { grid-area: field; }
@@ -45,3 +45,22 @@
     .job-contract-panel__heading { flex-wrap: wrap; }
 }
 @container scheduler-page (max-width: 980px) { .job-contract-panel__identity dl { grid-template-columns: minmax(0, 1fr); } }
+
+.job-contract-panel__grid { display:grid; grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr); gap:22px; align-items:start; }
+.job-contract-panel__filters { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 12px; }
+.job-contract-panel__filters button { display:inline-flex; align-items:center; gap:5px; padding:6px 10px; color:var(--mo-color-text-muted); font-size:12px; border-radius:6px; background:transparent; cursor:pointer; }
+.job-contract-panel__filters button:hover, .job-contract-panel__filters button[aria-pressed=true] { background:var(--mo-color-surface-muted); color:var(--mo-color-text); }
+.job-contract-panel__captured { min-width:0; padding-left:20px; border-left:1px solid var(--mo-color-divider); }
+.job-contract-panel__captured h3 { margin:5px 0 12px; font-size:14px; font-weight:600; }
+.job-contract-panel__captured select { width:100%; min-width:0; font-size:12px; }
+.job-contract-panel__captured button { margin:6px 0; }
+.job-contract-panel__captured table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+.job-contract-panel__captured :is(td,th) { padding:9px 6px; text-align:start; overflow-wrap:anywhere; border-bottom:1px solid var(--mo-color-divider); }
+.job-contract-panel__captured th { font-weight:500; color:var(--mo-color-text-muted); }
+.job-contract-panel__captured .is-changed { background:color-mix(in srgb,var(--mo-color-accent) 7%,var(--mo-color-surface)); }
+.job-contract-panel__captured .is-changed small { display:block; font-size:11px; color:var(--mo-color-accent); }
+.job-contract-panel__notice { margin:14px 0 0; font-size:12px; line-height:1.6; color:var(--mo-color-text-muted); }
+@container job-contract (max-width:970px) {
+    .job-contract-panel__grid { grid-template-columns:minmax(0,1fr); }
+    .job-contract-panel__captured { padding:16px 0 0; border-left:0; border-top:1px solid var(--mo-color-divider); }
+}
