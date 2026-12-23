@@ -87,7 +87,7 @@ public sealed partial class EfCoreJobSchedulerStore
                     ? 0
                     : await terminal.Where(item => selected.Contains(item.InstanceId)).ExecuteDeleteAsync(token);
                 return new HistoryCleanupBatch(removed, candidates.Count > remaining);
-            }, cancellationToken, request.CoordinatorLease);
+            }, cancellationToken);
             deleted += batch.DeletedCount;
             if (batch.HasMoreCandidates)
             {
@@ -121,7 +121,6 @@ public sealed partial class EfCoreJobSchedulerStore
             throw new ArgumentOutOfRangeException(nameof(request), "The cleanup time budget must be positive.");
         }
 
-        request.CoordinatorLease?.ValidatePartition(request.SchedulerScopeKey, "maintenance");
     }
 
     private readonly record struct HistoryCleanupBatch(int DeletedCount, bool HasMoreCandidates);

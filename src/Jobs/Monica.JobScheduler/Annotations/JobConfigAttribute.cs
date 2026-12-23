@@ -2,7 +2,7 @@ namespace Monica.JobScheduler.Annotations;
 
 /// <summary>
 /// Consolidated attribute for configuring job metadata and behavior.
-/// Apply this attribute to classes inheriting from RecurringJob or TriggeredJob{TParam}
+/// Apply this attribute to classes implementing IJob or IJob{TArgs}
 /// to override default configuration values.
 /// All properties are optional - if not specified, defaults from ModuleJobSchedulerOption or
 /// system defaults will be used.
@@ -19,15 +19,18 @@ namespace Monica.JobScheduler.Annotations;
 ///     StartTime = "2025-01-01T00:00:00",
 ///     EndTime = "2025-12-31T23:59:59"
 /// )]
-/// public class DailyReportJob : RecurringJob
+/// public class DailyReportJob : IJob
 /// {
-///     public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+///     public Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 /// }
 /// </code>
 /// </example>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public class JobConfigAttribute : Attribute
 {
+    /// <summary>Stable job identity. Defaults to the full CLR type name.</summary>
+    public string? JobKey { get; set; }
+
     /// <summary>
     /// Gets or sets the human-readable name for the job.
     /// If not specified, defaults to the job type's simple name.
@@ -72,7 +75,7 @@ public class JobConfigAttribute : Attribute
 
     /// <summary>
     /// Gets or sets the cron expression for recurring job scheduling.
-    /// Only applicable for RecurringJob. Ignored for TriggeredJob.
+    /// Applies to parameterless scheduled jobs.
     /// Supports second-level precision using 6-field cron syntax: "second minute hour day month dayOfWeek"
     /// Examples: "*/10 * * * * *" (every 10 seconds), "0 */5 * * * *" (every 5 minutes),
     ///           "0 0 8 * * *" (every day at 8 AM), "0 30 9 * * 1-5" (weekdays at 9:30 AM)
@@ -81,7 +84,7 @@ public class JobConfigAttribute : Attribute
 
     /// <summary>
     /// Gets or sets the earliest time this recurring job should start executing.
-    /// Only applicable for RecurringJob. Ignored for TriggeredJob.
+    /// Applies to parameterless scheduled jobs.
     /// If not specified, the job can execute immediately based on cron schedule.
     /// Format: ISO 8601 date-time string (e.g., "2025-01-01T00:00:00")
     /// Example: [JobConfig(StartTime = "2025-01-01T00:00:00")]
@@ -90,7 +93,7 @@ public class JobConfigAttribute : Attribute
 
     /// <summary>
     /// Gets or sets the latest time this recurring job should stop executing.
-    /// Only applicable for RecurringJob. Ignored for TriggeredJob.
+    /// Applies to parameterless scheduled jobs.
     /// If not specified, the job will continue executing indefinitely based on cron schedule.
     /// Format: ISO 8601 date-time string (e.g., "2025-12-31T23:59:59")
     /// Example: [JobConfig(EndTime = "2025-12-31T23:59:59")]

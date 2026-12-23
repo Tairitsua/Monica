@@ -27,17 +27,18 @@ public sealed class JobDefinitionCleanupContractTests
         fixture.Time.Advance(TimeSpan.FromHours(1));
 
         var snapshot = await fixture.Store.QueryDefinitionCleanupAsync(fixture.Scope,
-            new JobDefinitionCleanupQuery { State = JobDefinitionCleanupState.Ready, PageSize = 1 }, TimeSpan.FromMinutes(1), Token);
+            new JobDefinitionCleanupQuery { State = JobDefinitionCleanupState.Ready, PageSize = 1 }, Token);
         snapshot.Items.Should().ContainSingle(item => item.Id.JobKey == "ready");
         snapshot.TotalCount.Should().Be(1);
         snapshot.ScopeDefinitionCount.Should().Be(4);
-        snapshot.Counts.Values.Should().OnlyContain(count => count == 1);
-        snapshot.Owners.Should().Equal(StoreFixture.OWNER_A, StoreFixture.OWNER_B);
+        snapshot.Counts[JobDefinitionCleanupState.OwnerUnconfirmed].Should().Be(0);
+        snapshot.Counts.Values.Sum().Should().Be(3);
+        snapshot.Owners.Should().Equal(StoreFixture.OWNER_A);
         var preview = await fixture.Store.PreviewDefinitionCleanupAsync(fixture.Scope,
             [new(StoreFixture.OWNER_B, "still-published")], true, Token);
-        preview.Items[0].State.Should().Be(JobDefinitionCleanupState.OwnerUnconfirmed);
+        preview.Items[0].State.Should().Be(JobDefinitionCleanupState.Published);
         preview.Eligible.Should().BeEmpty();
-        var otherScope = await fixture.Store.QueryDefinitionCleanupAsync("other-scope", new(), TimeSpan.FromMinutes(1), Token);
+        var otherScope = await fixture.Store.QueryDefinitionCleanupAsync("other-scope", new(), Token);
         otherScope.TotalCount.Should().Be(0);
     }
 
@@ -114,13 +115,6 @@ public sealed class JobDefinitionCleanupContractTests
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("retired"));
         await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "retired", instanceId: "retained-queue");
-        var leases = fixture.Store.CoordinatorLeases;
-        var grant = (await leases.TryAcquireAsync(new(fixture.Scope, "jobscheduler:owner:" + StoreFixture.OWNER_A),
-            "publisher", TimeSpan.FromMinutes(2), Token))!;
-        var active = await fixture.Store.PreviewOwnerRetirementAsync(fixture.Scope, StoreFixture.OWNER_A, Token);
-        active.HasActivePublisher.Should().BeTrue();
-        (await fixture.Store.RetireOwnerAsync(fixture.Scope, StoreFixture.OWNER_A, active.Stamp, Token)).Status.Should().Be(JobDefinitionMaintenanceStatus.Blocked);
-        await leases.TryReleaseAsync(grant.Identity, Token);
         var stopped = await fixture.Store.PreviewOwnerRetirementAsync(fixture.Scope, StoreFixture.OWNER_A, Token);
         fixture.Time.Advance(TimeSpan.FromSeconds(1));
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("retired"));

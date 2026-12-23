@@ -18,7 +18,7 @@
                 <p class="cleanup-choice-help">@L["Cleanup:LastObserved"] · @Clock.FormatTimestamp(preview.LastObservedAtUtc)</p>
                 @if (!preview.CanRetire)
                 {
-                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L[preview.HasActivePublisher ? "Cleanup:PublisherActive" : "Cleanup:RetirementBlocked"]</div>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Cleanup:RetirementBlocked"]</div>
                 }
                 <label class="cleanup-check"><input type="checkbox" class="mo-check" @bind="_stopped" disabled="@_busy" />@L["Cleanup:PublishersStopped"]</label>
                 <label class="mo-field">

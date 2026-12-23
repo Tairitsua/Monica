@@ -1,3 +1,4 @@
+using Monica.JobScheduler.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Monica.JobScheduler.Models;
@@ -6,7 +7,7 @@ namespace Monica.JobScheduler.Models;
 /// Provides execution context for job execution.
 /// Contains all necessary information for both recurring and triggered jobs.
 /// </summary>
-public class JobExecutionContext
+public sealed class JobExecutionContext : IJobExecutionContext
 {
     /// <summary>
     /// Gets the durable execution identifier being executed.
@@ -39,4 +40,12 @@ public class JobExecutionContext
     /// </summary>
     internal Func<string, LogLevel, Exception?, CancellationToken, Task> WriteExecutionLogAsync { get; init; } =
         static (_, _, _, _) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task RecordExecutionLogAsync(string message, LogLevel logLevel = LogLevel.Information,
+        Exception? exception = null, CancellationToken cancellationToken = default)
+    {
+        if (exception is null) ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        return WriteExecutionLogAsync(message, logLevel, exception, cancellationToken);
+    }
 }

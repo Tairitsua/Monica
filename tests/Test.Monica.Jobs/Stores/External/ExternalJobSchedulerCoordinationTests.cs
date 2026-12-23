@@ -26,7 +26,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task TryAcquireAsync_WhenConnectionsRaceThenTakeOver_ShouldFenceTheOldOwnerMutations(string provider)
+    public async Task TryAcquireAsync_WhenConnectionsRaceThenTakeOver_ShouldPreserveRevisionAndCursorFences(string provider)
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
@@ -40,7 +40,6 @@ public sealed class ExternalJobSchedulerCoordinationTests
             start.SetResult();
             var attempts = await Task.WhenAll(firstAttempt, secondAttempt);
             var winner = attempts.OfType<LeaseGrant>().Should().ContainSingle().Subject;
-            var winnerKey = JobCoordinatorLeaseAdapter.ToKey(winner.Identity);
             var successorWorker = winner.Identity.HolderId == "first-worker" ? "second-worker" : "first-worker";
             var snapshot = new JobOwnerSnapshot(SCOPE, OWNER,
             [
@@ -49,7 +48,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
                     JobKey = JOB, JobName = JOB, JobType = JobType.Recurring,
                     CronExpression = "* * * * * *", TimeZoneId = "UTC"
                 }
-            ]) { CoordinatorLease = winnerKey };
+            ]) { PublicationRevision = 1 };
             var published = await first.SyncOwnerSnapshotAsync(snapshot, token);
             var summary = await first.GetOperationalSummaryAsync(SCOPE, new JobId(OWNER, JOB), token);
 
@@ -68,7 +67,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
                 await using var due = connection.CreateCommand();
                 due.CommandTimeout = 5;
                 due.CommandText = """
-                    UPDATE "JobRecurringCursors" SET "NextOccurrenceUtcTicks" = @due
+                    UPDATE "JobDefinitions" SET "NextOccurrenceUtcTicks" = @due
                     WHERE "SchedulerScopeKey" = @scope AND "OwnerKey" = @owner AND "JobKey" = @job
                     """;
                 AddParameter(due, "due", summary!.NextOccurrenceUtc!.Value.AddMinutes(-1).UtcTicks);
@@ -81,29 +80,27 @@ public sealed class ExternalJobSchedulerCoordinationTests
             var successor = await second.CoordinatorLeases.TryAcquireAsync(RESOURCE,
                 successorWorker, TimeSpan.FromMinutes(2), token);
             successor.Should().NotBeNull();
-            var successorKey = JobCoordinatorLeaseAdapter.ToKey(successor!.Identity);
             successor!.Identity.TermId.Should().NotBe(winner.Identity.TermId);
             var dueCursor = (await first.GetDueRecurringSchedulesAsync(SCOPE, OWNER, 1, token))
                 .Should().ContainSingle().Subject;
             var materialization = new RecurringOccurrenceMaterialization
             {
-                CoordinatorLease = winnerKey, CursorKey = dueCursor.Key,
+                CursorKey = dueCursor.Key,
                 ExpectedVersion = dueCursor.Version, ExpectedOccurrenceUtc = dueCursor.NextOccurrenceUtc!.Value,
                 InstanceId = "stale-owner-occurrence"
             };
-            Func<Task> stalePublish = () => first.SyncOwnerSnapshotAsync(snapshot, token);
-            Func<Task> staleMaterialize = () => first.TryMaterializeRecurringOccurrenceAsync(materialization, token);
-            await stalePublish.Should().ThrowAsync<InvalidOperationException>();
-            await staleMaterialize.Should().ThrowAsync<InvalidOperationException>();
-            (await first.GetExecutionAsync(SCOPE, materialization.InstanceId, token)).Should().BeNull();
-            (await first.GetOwnerManifestHashAsync(SCOPE, OWNER, token)).Should().Be(published.ManifestHash);
-            (await second.SyncOwnerSnapshotAsync(snapshot with { CoordinatorLease = successorKey }, token))
+            (await second.SyncOwnerSnapshotAsync(snapshot with { PublicationRevision = 2 }, token))
                 .ContentChanged.Should().BeFalse();
+            (await first.SyncOwnerSnapshotAsync(snapshot, token)).Superseded.Should().BeTrue();
+            (await first.GetOwnerManifestHashAsync(SCOPE, OWNER, token)).Should().Be(published.ManifestHash);
             var accepted = await second.TryMaterializeRecurringOccurrenceAsync(materialization with
             {
-                CoordinatorLease = successorKey, InstanceId = "successor-owner-occurrence"
+                InstanceId = "successor-owner-occurrence"
             }, token);
             accepted.Status.Should().Be(RecurringMaterializationStatus.Materialized);
+            (await first.TryMaterializeRecurringOccurrenceAsync(materialization, token)).Status
+                .Should().Be(RecurringMaterializationStatus.StaleCursor);
+            (await first.GetExecutionAsync(SCOPE, materialization.InstanceId, token)).Should().BeNull();
 
             async Task<LeaseGrant?> AcquireAsync(IJobSchedulerStore store, string worker)
             {
@@ -152,6 +149,13 @@ public sealed class ExternalJobSchedulerCoordinationTests
             }, token);
             claimed.Should().BeEmpty();
             AssertOneReadOnlySelect(counter);
+
+            counter.Reset();
+            var window = await store.GetScheduleWindowAsync(SCOPE, [OWNER, "another-owner"], 10, token);
+            Assert.Empty(window.Due);
+            Assert.Null(window.NextDelay);
+            Assert.Equal(0, counter.TransactionStarts);
+            Assert.DoesNotContain("FOR UPDATE", Assert.Single(counter.CommandsExecuted));
 
             var holder = await store.CoordinatorLeases.TryAcquireAsync(RESOURCE,
                 "holder-worker", TimeSpan.FromMinutes(2), token);

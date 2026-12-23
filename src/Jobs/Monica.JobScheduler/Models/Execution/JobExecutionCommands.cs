@@ -27,6 +27,9 @@ public sealed record JobEnqueueRequest
     /// </summary>
     public required string JobKey { get; init; }
 
+    /// <summary>When supplied by a typed producer, must match the accepted argument contract for new work.</summary>
+    public string? ExpectedJobArgsKey { get; init; }
+
     /// <summary>
     /// Gets the serialized triggered-job arguments.
     /// </summary>

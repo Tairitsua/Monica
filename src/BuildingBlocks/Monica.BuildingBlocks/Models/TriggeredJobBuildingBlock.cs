@@ -34,7 +34,7 @@ public class TriggeredJobBuildingBlock : BuildingBlock
     internal static BuildingBlock Create(
         BusinessTypeShape shape,
         BuildingBlockCatalog catalog,
-        Type jobArgsType)
+        Type? jobArgsType)
     {
         var unit = new TriggeredJobBuildingBlock(shape, catalog);
         unit.CheckMode();

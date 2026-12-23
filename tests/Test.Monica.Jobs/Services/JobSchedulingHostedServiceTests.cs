@@ -39,13 +39,14 @@ public sealed class JobSchedulingHostedServiceTests
         };
         using var service = CreateService(store, [job], time, activation: new EmptySelectedRole());
 
+        store.SyncOwnerSnapshotAsync(Arg.Any<JobOwnerSnapshot>(), Arg.Any<CancellationToken>()).Returns(new JobDefinitionSyncResult());
         await service.ScheduleAsync(TestContext.Current.CancellationToken);
 
         await store.Received(1).SyncOwnerSnapshotAsync(Arg.Is<JobOwnerSnapshot>(x =>
             x.OwnerKey == StoreFixture.OWNER_A && x.Declarations.Count == 0), Arg.Any<CancellationToken>());
         await store.Received(1).SyncOwnerSnapshotAsync(Arg.Is<JobOwnerSnapshot>(x =>
             x.OwnerKey == StoreFixture.OWNER_B && x.Declarations.Count == 1), Arg.Any<CancellationToken>());
-        await store.DidNotReceive().GetDueRecurringSchedulesAsync(Arg.Any<string>(), Arg.Any<string>(),
+        await store.DidNotReceive().GetScheduleWindowAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(),
             Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
@@ -107,7 +108,7 @@ public sealed class JobSchedulingHostedServiceTests
     }
 
     [Fact]
-    public async Task RuntimeQuarantine_ReleasesOwnerCoordinatorWithoutAnotherPollAndPreservesDurableManifest()
+    public async Task RuntimeQuarantine_DrainsPublicationAndPreservesDurableManifest()
     {
         var token = TestContext.Current.CancellationToken;
         var time = new StoreFixture.ManualTimeProvider(NOW);
@@ -139,16 +140,11 @@ public sealed class JobSchedulingHostedServiceTests
         await entered.Task.WaitAsync(token);
         activation.SuspendedWorkloadOwners.Returns([StoreFixture.OWNER_A]);
         var retiring = service.OnRoleQuarantinedAsync("role", token);
-        var resource = new LeaseResource(StoreFixture.SCOPE, JobCoordinatorLeaseAdapter.PREFIX + "owner:" + StoreFixture.OWNER_A);
-        try
-        {
-            Assert.False(retiring.IsCompleted);
-            Assert.Null(await store.CoordinatorLeases.TryAcquireAsync(resource, "healthy-replica", TimeSpan.FromMinutes(1), token));
-        }
+        try { Assert.False(retiring.IsCompleted); }
         finally { finish.TrySetResult(); }
         await Task.WhenAll(scheduling, retiring);
-        var lease = await store.CoordinatorLeases.TryAcquireAsync(resource, "healthy-replica", TimeSpan.FromMinutes(1), token);
-        Assert.NotNull(lease);
+        await service.ScheduleAsync(token);
+        await boundary.Received(1).SyncOwnerSnapshotAsync(Arg.Any<JobOwnerSnapshot>(), Arg.Any<CancellationToken>());
         Assert.True((await store.GetDefinitionAsync(StoreFixture.SCOPE, StoreFixture.OWNER_A, "jobs.alpha", token))!.IsPresent);
     }
 
@@ -322,7 +318,7 @@ public sealed class JobSchedulingHostedServiceTests
     }
 
     [Fact]
-    public async Task ScheduleAsync_WhenTheManifestIsUnchangedAtTheSnapshotInterval_ShouldPreserveCursorState()
+    public async Task ScheduleAsync_ShouldPublishOnceAndPreservePolicyAcrossIdleCycles()
     {
         var time = new StoreFixture.ManualTimeProvider(NOW);
         var store = new InMemoryJobSchedulerStore(time);
@@ -336,7 +332,6 @@ public sealed class JobSchedulingHostedServiceTests
         {
             SchedulerScopeKey = StoreFixture.SCOPE,
             ProjectName = StoreFixture.OWNER_A,
-            SnapshotSyncInterval = TimeSpan.FromSeconds(5),
             CoordinatorLeaseDuration = TimeSpan.FromMinutes(1),
             EnableHistoryCleanup = false
         };
@@ -359,7 +354,7 @@ public sealed class JobSchedulingHostedServiceTests
         beforeInterval!.RecurringScheduleStatus.Should().Be(JobRecurringScheduleStatus.Suspended);
         beforeInterval.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.OperatorPolicy);
 
-        time.Advance(options.SnapshotSyncInterval);
+        time.Advance(TimeSpan.FromHours(1));
         await service.ScheduleAsync(TestContext.Current.CancellationToken);
 
         var afterInterval = await store.GetOperationalSummaryAsync(
@@ -369,7 +364,7 @@ public sealed class JobSchedulingHostedServiceTests
         afterInterval!.RecurringScheduleStatus.Should().Be(JobRecurringScheduleStatus.Suspended);
         afterInterval.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.OperatorPolicy);
         var owners = await store.QueryOwnerSummariesAsync(StoreFixture.SCOPE, TestContext.Current.CancellationToken);
-        owners.Should().ContainSingle().Which.LastObservedAtUtc.Should().Be(NOW.Add(options.SnapshotSyncInterval));
+        owners.Should().ContainSingle().Which.LastObservedAtUtc.Should().Be(NOW);
     }
 
     [Fact]
@@ -496,7 +491,7 @@ public sealed class JobSchedulingHostedServiceTests
     }
 
     [Fact]
-    public async Task ScheduleAsync_WhenTwoReplicasShareAnOwner_ShouldScheduleExclusivelyWhileTheStandbyMaintainsRemovedOwnerWork()
+    public async Task ScheduleAsync_WhenTwoReplicasShareAnOwner_ShouldAdvanceOnceAndMaintainRemovedOwnerWork()
     {
         var token = TestContext.Current.CancellationToken;
         var time = new StoreFixture.ManualTimeProvider(NOW);
@@ -553,7 +548,7 @@ public sealed class JobSchedulingHostedServiceTests
             SchedulerScopeKey = StoreFixture.SCOPE,
             OwnerKey = StoreFixture.OWNER_A
         }, token);
-        beforeHolder.TotalCount.Should().Be(0);
+        beforeHolder.TotalCount.Should().Be(1);
         await first.ScheduleAsync(token);
         await second.ScheduleAsync(token);
         var afterHolder = await store.QueryExecutionsAsync(new JobExecutionQuery
@@ -645,92 +640,6 @@ public sealed class JobSchedulingHostedServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ScheduleAsync_WhenOneOwnerCycleCrossesGrantWindows_ShouldContinueOnlyWithTheOriginalGeneration(bool expiresBeforeRenewal)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var time = new ControllableTimeProvider(NOW);
-        var durable = new InMemoryJobSchedulerStore(time);
-        var boundary = Substitute.For<IJobSchedulerStore>();
-        var mutationTokens = new List<string>();
-        boundary.CoordinatorLeases.Returns(durable.CoordinatorLeases);
-        var elapsed = TimeSpan.Zero;
-        async Task AdvanceOperationAsync()
-        {
-            if (expiresBeforeRenewal && mutationTokens.Count == 1)
-            {
-                time.AdvanceAfterPause(TimeSpan.FromSeconds(31));
-                return;
-            }
-            for (var step = 0; step < 2; step++)
-            {
-                await time.WaitForTimerAsync(elapsed + TimeSpan.FromSeconds(10), token);
-                time.Advance(TimeSpan.FromSeconds(10));
-                elapsed += TimeSpan.FromSeconds(10);
-                await time.WaitForTimerAsync(elapsed + TimeSpan.FromSeconds(10), token);
-            }
-        }
-        boundary.SyncOwnerSnapshotAsync(Arg.Any<JobOwnerSnapshot>(), Arg.Any<CancellationToken>())
-            .Returns(async call =>
-            {
-                var command = call.Arg<JobOwnerSnapshot>();
-                var result = await durable.SyncOwnerSnapshotAsync(command, call.Arg<CancellationToken>());
-                mutationTokens.Add(command.CoordinatorLease!.LeaseToken);
-                await AdvanceOperationAsync();
-                return result;
-            });
-        boundary.GetDueRecurringSchedulesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(call => durable.GetDueRecurringSchedulesAsync(call.ArgAt<string>(0), call.ArgAt<string>(1),
-                call.Arg<int>(), call.Arg<CancellationToken>()));
-        boundary.TryMaterializeRecurringOccurrenceAsync(Arg.Any<RecurringOccurrenceMaterialization>(), Arg.Any<CancellationToken>())
-            .Returns(async call =>
-            {
-                var command = call.Arg<RecurringOccurrenceMaterialization>();
-                await AdvanceOperationAsync();
-                var result = await durable.TryMaterializeRecurringOccurrenceAsync(command, call.Arg<CancellationToken>());
-                mutationTokens.Add(command.CoordinatorLease!.LeaseToken);
-                return result;
-            });
-        var definitions = Enumerable.Range(0, 3).Select(index => new LocalJobDefinition
-        {
-            OwnerKey = StoreFixture.OWNER_A,
-            Declaration = StoreFixture.RecurringDeclaration($"long-cycle-{index}", cron: "*/10 * * * * *"),
-            JobClrType = typeof(object)
-        }).ToArray();
-        using var service = CreateService(boundary, definitions, time, configuredOptions: new ModuleJobSchedulerOption
-        {
-            SchedulerScopeKey = StoreFixture.SCOPE, ProjectName = StoreFixture.OWNER_A,
-            WorkerInstanceId = "long-cycle-worker", CoordinatorLeaseDuration = TimeSpan.FromSeconds(30),
-            MaxRecurringMaterializationsPerCycle = 2, EnableHistoryCleanup = false
-        });
-
-        if (expiresBeforeRenewal)
-        {
-            Func<Task> cycle = () => service.ScheduleAsync(token);
-            await cycle.Should().ThrowAsync<Exception>().Where(error => (error is InvalidOperationException) || (error is OperationCanceledException));
-            mutationTokens.Should().ContainSingle();
-            (await durable.QueryExecutionsAsync(new JobExecutionQuery
-            {
-                SchedulerScopeKey = StoreFixture.SCOPE, OwnerKey = StoreFixture.OWNER_A
-            }, token)).Items.Should().BeEmpty();
-            return;
-        }
-
-        await service.ScheduleAsync(token);
-
-        mutationTokens.Should().HaveCount(3);
-        mutationTokens.Distinct(StringComparer.Ordinal).Should().ContainSingle();
-        time.GetUtcNow().Should().Be(NOW.AddSeconds(60));
-        (await durable.QueryExecutionsAsync(new JobExecutionQuery
-        {
-            SchedulerScopeKey = StoreFixture.SCOPE, OwnerKey = StoreFixture.OWNER_A
-        }, token)).Items.Should().HaveCount(2);
-        (await durable.GetCoordinatorSnapshotAsync(StoreFixture.SCOPE, token)).Coordinators
-            .Should().ContainSingle().Which.ExpiresAtUtc.Should().BeAfter(time.GetUtcNow());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public async Task ExternalHistoryCoordination_ShouldNeverReplaceExecutionRecoveryFencing(bool unavailable)
     {
         var token = TestContext.Current.CancellationToken;
@@ -758,13 +667,12 @@ public sealed class JobSchedulingHostedServiceTests
         else
         {
             await service.CleanupHistoryAsync(token);
-            await boundary.Received(1).CleanupHistoryAsync(Arg.Is<JobHistoryCleanupRequest>(request => request.CoordinatorLease == null),
+            await boundary.Received(1).CleanupHistoryAsync(Arg.Any<JobHistoryCleanupRequest>(),
                 Arg.Any<CancellationToken>());
             Assert.Single((await external.GetSnapshotAsync("database-a", "jobscheduler:history:", token)).Leases);
         }
         await service.RecoverAsync(token);
-        await boundary.Received(1).RecoverExpiredLeasesAsync(Arg.Is<ExpiredLeaseRecoveryRequest>(request =>
-            request.CoordinatorLease != null && request.CoordinatorLease.CoordinatorKey == "maintenance"), Arg.Any<CancellationToken>());
+        await boundary.Received(1).RecoverExpiredLeasesAsync(Arg.Any<ExpiredLeaseRecoveryRequest>(), Arg.Any<CancellationToken>());
         Assert.Single((await durable.CoordinatorLeases.GetSnapshotAsync(StoreFixture.SCOPE, "jobscheduler:maintenance", token)).Leases);
     }
 

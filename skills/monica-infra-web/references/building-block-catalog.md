@@ -11,6 +11,8 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
 | What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
 
+For a job missing from the expected category, check the execution contract. The catalog recognizes `IJob` with `JobConfig.CronSchedule` as recurring. A parameterless `IJob` without a schedule and a typed `IJob<TArgs>` are triggered jobs. Only the typed form has a payload type. See `$monica-infra-jobs` → `references/scheduler.md#declare-recurring-and-triggered-jobs`.
+
 ## Read and share enum reference entries
 
 `BuildingBlocksFacade.GetEnumReferenceAsync()` reads public enums from the host's discovered business assemblies. The page retains its last successful capture if refresh fails. Search requires all terms to match one entry in the assembly, enum, or member pane. Share a selection through `q`, `assembly`, `enum`, and `member`. For colliding short names, the page links using full identities. Copy commands provide the assembly identity, enum name, member name, or member list in declaration order.

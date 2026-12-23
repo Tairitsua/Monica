@@ -25,8 +25,8 @@ public interface IJobDefinitionStore
     /// Present declarations are upserted without overwriting operator policy. Definitions of the same owner missing
     /// from the snapshot are marked absent. Repeating an identical snapshot is idempotent and only refreshes the
     /// owner observation row. A changed snapshot replaces the declarations, concurrency limits and recurring
-    /// cursors in one atomic operation. The coordinator's complete snapshot is authoritative. Drain incompatible
-    /// writers before deployment because a later coordinator can publish its own version.
+    /// cursors atomically. Versioned snapshots reject regressions, including unversioned writers.
+    /// If no revision is provided, stop incompatible writers before switching to a new declaration set.
     /// </remarks>
     Task<JobDefinitionSyncResult> SyncOwnerSnapshotAsync(
         JobOwnerSnapshot snapshot,

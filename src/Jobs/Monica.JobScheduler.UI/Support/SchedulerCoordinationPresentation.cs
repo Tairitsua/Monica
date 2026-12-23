@@ -18,14 +18,9 @@ internal static class SchedulerCoordinationPresentation
     {
         if (!overview.Configuration.AutonomousWork) return ("manual", 0);
         if (overview.Configuration.OwnerKeys.Count == 0) return ("none", 0);
-        if (overview.Coordination is null) return ("unobserved", 0);
-        var rows = overview.Coordination.Coordinators.Where(row => Owner(row) is { } owner
-            && overview.Configuration.OwnerKeys.Contains(owner, StringComparer.Ordinal)).ToArray();
-        var local = rows.Count(row => State(row, overview) == "active");
-        if (local > 0) return ("active", local);
-        var expired = rows.Count(row => State(row, overview) == "expired");
-        if (expired > 0) return ("expired", expired);
-        return rows.Length == overview.Configuration.OwnerKeys.Count ? ("standby", rows.Length) : ("unobserved", 0);
+        return overview.LocalPlane.SchedulingReady
+            ? ("active", overview.Configuration.OwnerKeys.Count)
+            : ("unobserved", 0);
     }
 
     internal static string MaintenanceDuty(JobSchedulerRuntimeOverview overview)

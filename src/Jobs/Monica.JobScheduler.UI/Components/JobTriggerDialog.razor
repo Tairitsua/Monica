@@ -42,14 +42,17 @@
                                 </div>
                             </dl>
 
-                            <section class="trigger-dialog__payload" aria-labelledby="trigger-payload-heading">
-                                <h4 id="trigger-payload-heading">@L["Trigger:PayloadSection"]</h4>
-                                <div class="trigger-dialog__json-field">
-                                    <MoJson Value="@_jobArgs" ValueChanged="SetJobArgs" ReadOnly="false" Rows="7" Label="@L["Trigger:Arguments"]" Disabled="@_isSubmitting" />
-                                    <small style="color:var(--mo-color-text-muted)">@GetArgumentsHelp()</small>
-                                    @if (_argumentsError is not null) { <small role="alert" style="color:var(--mo-color-error)">@_argumentsError</small> }
-                                </div>
-                            </section>
+                            @if (Definition.Declaration.JobArgsKey is not null)
+                            {
+                                <section class="trigger-dialog__payload" aria-labelledby="trigger-payload-heading">
+                                    <h4 id="trigger-payload-heading">@L["Trigger:PayloadSection"]</h4>
+                                    <div class="trigger-dialog__json-field">
+                                        <MoJson Value="@_jobArgs" ValueChanged="SetJobArgs" ReadOnly="false" Rows="7" Label="@L["Trigger:Arguments"]" Disabled="@_isSubmitting" />
+                                        <small style="color:var(--mo-color-text-muted)">@GetArgumentsHelp()</small>
+                                        @if (_argumentsError is not null) { <small role="alert" style="color:var(--mo-color-error)">@_argumentsError</small> }
+                                    </div>
+                                </section>
+                            }
 
                             <section class="trigger-dialog__availability" aria-labelledby="trigger-availability-heading">
                                 <div class="trigger-dialog__availability-heading">
@@ -181,7 +184,7 @@
             {
                 OwnerKey = Definition.OwnerKey,
                 JobKey = Definition.Declaration.JobKey,
-                JobArgs = _jobArgs,
+                JobArgs = Definition.Declaration.JobArgsKey is null ? null : _jobArgs,
                 AvailableAtUtc = availableAtUtc,
                 InstanceId = _instanceId
             };
@@ -220,6 +223,7 @@
 
     private bool TryValidateArguments()
     {
+        if (Definition.Declaration.JobArgsKey is null) return true;
         if (string.IsNullOrWhiteSpace(_jobArgs))
         {
             _argumentsError = L["Trigger:ArgumentsRequired"];

@@ -196,14 +196,12 @@ public sealed record JobOwnerRetirementPreview
     public int RunningCount { get; init; }
     /// <summary>Gets unreleased execution capacity.</summary>
     public int ActiveLeaseCount { get; init; }
-    /// <summary>Gets whether a publication coordinator is currently leased.</summary>
-    public bool HasActivePublisher { get; init; }
     /// <summary>Gets the protected publication revision, including unchanged-manifest observations.</summary>
     public string Stamp => CleanupFingerprint.Create(SchedulerScopeKey, OwnerKey, ManifestHash, LastObservedAtUtc, RetiredAtUtc,
-        DefinitionCount, QueuedCount, RunningCount, ActiveLeaseCount, HasActivePublisher);
+        DefinitionCount, QueuedCount, RunningCount, ActiveLeaseCount);
     /// <summary>Determines whether confirmed publisher shutdown can retire this owner.</summary>
     public bool CanRetire => ManifestHash is not null && RetiredAtUtc is null && DefinitionCount > 0
-        && !HasActivePublisher && RunningCount == 0 && ActiveLeaseCount == 0;
+        && RunningCount == 0 && ActiveLeaseCount == 0;
 }
 
 internal static class CleanupFingerprint

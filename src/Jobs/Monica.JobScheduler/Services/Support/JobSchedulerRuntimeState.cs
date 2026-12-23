@@ -1,3 +1,5 @@
+using System.Threading.Channels;
+
 namespace Monica.JobScheduler.Services.Support;
 
 /// <summary>
@@ -10,7 +12,28 @@ public sealed class JobSchedulerRuntimeState
     internal volatile string? CleanupWarning;
     private int _schedulingReady;
     private int _workerReady;
-    private int _workerAdmissionPaused;
+    private int _blockedSlots;
+    internal int WorkerCapacity { get; set; }
+    private readonly Channel<byte> _work = CreateSignal();
+    private readonly Channel<byte> _schedule = CreateSignal();
+
+    private static Channel<byte> CreateSignal() => Channel.CreateBounded<byte>(1);
+
+    internal void WakeWorker() => _work.Writer.TryWrite(0);
+    internal void WakeScheduler() => _schedule.Writer.TryWrite(0);
+    internal Task WaitForWorkAsync(TimeSpan delay, TimeProvider clock, CancellationToken token) =>
+        WaitAsync(_work, delay, clock, token);
+    internal Task WaitForScheduleAsync(TimeSpan delay, TimeProvider clock, CancellationToken token) =>
+        WaitAsync(_schedule, delay, clock, token);
+
+    private static async Task WaitAsync(Channel<byte> signal, TimeSpan delay, TimeProvider clock, CancellationToken token)
+    {
+        using var timeout = new CancellationTokenSource(delay, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, token);
+        try { await signal.Reader.ReadAsync(linked.Token); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+    }
+
     private int _inFlightExecutions;
     private string? _schedulingMessage;
     private string? _workerMessage;
@@ -39,8 +62,8 @@ public sealed class JobSchedulerRuntimeState
     /// </summary>
     public bool WorkerReady => Volatile.Read(ref _workerReady) != 0;
 
-    /// <summary>Gets whether claims are temporarily paused for bounded store cleanup or recovery backoff.</summary>
-    public bool WorkerAdmissionPaused => Volatile.Read(ref _workerAdmissionPaused) != 0;
+    /// <summary>Slots waiting for overdue cancellation, provider I/O or an attempt that lost its lease.</summary>
+    public int BlockedSlots => Volatile.Read(ref _blockedSlots);
 
     /// <summary>Gets the scheduling plane's latest readiness message, when one was recorded.</summary>
     public string? SchedulingMessage => Volatile.Read(ref _schedulingMessage);
@@ -56,15 +79,9 @@ public sealed class JobSchedulerRuntimeState
     internal bool SetScheduling(bool ready, string message) =>
         SetState(ref _schedulingReady, ref _schedulingMessage, ready, message);
 
-    internal bool SetWorker(bool ready, string message)
-    {
-        if (ready) SetWorkerAdmissionPaused(false);
-        return SetState(ref _workerReady, ref _workerMessage, ready, message);
-    }
-
-    internal void SetWorkerAdmissionPaused(bool paused) => Volatile.Write(ref _workerAdmissionPaused, paused ? 1 : 0);
-
-    internal void SetInFlightExecutions(int count) => Volatile.Write(ref _inFlightExecutions, count);
+    internal bool SetWorker(bool ready, string message) => SetState(ref _workerReady, ref _workerMessage, ready, message);
+    internal void ChangeBlocked(int delta) => Interlocked.Add(ref _blockedSlots, delta);
+    internal void ChangeInFlight(int delta) => Interlocked.Add(ref _inFlightExecutions, delta);
 
     internal void RecordOwnerSchedulingWork(DateTimeOffset completedAtUtc) =>
         Interlocked.Exchange(ref _lastOwnerSchedulingWorkUtcTicks, completedAtUtc.UtcTicks);

@@ -87,14 +87,16 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
             return DomainServiceBuildingBlock.Create(shape, catalog);
         }
 
-        if (shape.IsSubclassOf(typeof(RecurringJob)))
+        if (shape.IsAssignableTo(typeof(IJob)))
         {
-            return RecurringJobBuildingBlock.Create(shape, catalog);
+            return shape.GetAttribute<Monica.JobScheduler.Annotations.JobConfigAttribute>()?.CronSchedule is null
+                ? TriggeredJobBuildingBlock.Create(shape, catalog, null)
+                : RecurringJobBuildingBlock.Create(shape, catalog);
         }
 
-        if (FindGenericBase(shape, typeof(TriggeredJob<>)) is { } triggeredJob)
+        if (FindInterface(shape, typeof(IJob<>)) is { } triggeredJob)
         {
-            return TriggeredJobBuildingBlock.Create(shape, catalog, triggeredJob.GetGenericArguments()[0]);
+            return TriggeredJobBuildingBlock.Create(shape, catalog, triggeredJob.GenericArguments[0]);
         }
 
         if (shape.IsAssignableTo(typeof(ISeeder)))

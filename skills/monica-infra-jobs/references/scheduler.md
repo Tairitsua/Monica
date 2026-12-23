@@ -1,6 +1,6 @@
 # JobScheduler
 
-Register `AddJobScheduler()`, select a store, and provide a scope key inside `builder.AddMonica(...)`. The module automatically registers its HostedService and HealthCheck dependencies and discovers concrete `RecurringJob` and `TriggeredJob<TArgs>` types in the host's type-discovery scope.
+Register `AddJobScheduler()`, select a store, and provide a scope key inside `builder.AddMonica(...)`. The module automatically registers its HostedService and HealthCheck dependencies and discovers concrete `IJob` and `IJob<TArgs>` types in the host's type-discovery scope.
 
 For a worker without HTTP, use a [Generic Host](../../monica-infra-hosting/references/host-composition.md#start-with-the-host-boundary). Start with `Host.CreateApplicationBuilder(args)`, register the scheduler and the job's dependencies, then call `await builder.Build().RunAsync()`. A job with an explicit write context needs no web server or application model.
 
@@ -31,9 +31,9 @@ Place this job in the executable. Entry assembly discovery and `[JobConfig]` suf
 
 ```csharp
 [JobConfig(JobName = "Heartbeat", CronSchedule = "*/30 * * * * *")]
-public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : RecurringJob
+public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : IJob
 {
-    public override Task ExecuteAsync(CancellationToken cancellationToken)
+    public Task ExecuteAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("Heartbeat at {UtcTime:O}", DateTimeOffset.UtcNow);
         return Task.CompletedTask;
@@ -57,7 +57,9 @@ For relational schema placement, `JobSchedulerDbContext` maps all scheduler tabl
 
 ## Declare recurring and triggered jobs
 
-`RecurringJob` and `TriggeredJob<TArgs>` have parameterless base constructors. Inject `ILogger<TConcreteJob>` only for application logs. During a scheduler attempt, `RecordExecutionLogAsync` appends selected milestones to that execution's stored history even when the job has no logger.
+Implement exactly one of `IJob` and `IJob<TArgs>`. A parameterless job with `JobConfig.CronSchedule` is recurring. Omit the schedule to enqueue it on demand. Only triggered jobs accept arguments. The job key defaults to the full CLR type name. Set `JobConfig.JobKey` to keep a durable identity across renames.
+
+Inject `IJobExecutionContext` in the attempt scope for the durable instance ID and fenced history writes. Finish cleanup before returning and do not retain the context beyond the attempt.
 
 Use a six-field cron expression with seconds. The scheduler interprets it in `ModuleJobSchedulerOption.CronTimeZone` (local time by default) and persists occurrences in UTC.
 
@@ -66,14 +68,14 @@ using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Annotations;
 
 [JobConfig(CronSchedule = "0 */5 * * * *", MaxConcurrency = 1)]
-public sealed class WorkerRefreshOrders : RecurringJob
+public sealed class WorkerRefreshOrders(IJobExecutionContext attempt) : IJob
 {
-    public override Task ExecuteAsync(CancellationToken cancellationToken)
-        => RecordExecutionLogAsync("Order refresh started", cancellationToken: cancellationToken);
+    public Task ExecuteAsync(CancellationToken cancellationToken)
+        => attempt.RecordExecutionLogAsync("Order refresh started", cancellationToken: cancellationToken);
 }
 ```
 
-Use JSON-serializable reference-type arguments for on-demand jobs. Enqueue them through `ITriggeredJobManager`.
+Use JSON-serializable reference types for arguments. Several jobs can share an argument type because the caller selects the job explicitly.
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -85,9 +87,9 @@ public sealed class RefreshOrderArgs
 }
 
 public sealed class JobRefreshOrder(ILogger<JobRefreshOrder> logger)
-    : TriggeredJob<RefreshOrderArgs>
+    : IJob<RefreshOrderArgs>
 {
-    public override Task ExecuteAsync(RefreshOrderArgs args, CancellationToken cancellationToken)
+    public Task ExecuteAsync(RefreshOrderArgs args, CancellationToken cancellationToken)
     {
         logger.LogInformation("Refreshing order {OrderId}", args.OrderId);
         return Task.CompletedTask;
@@ -95,11 +97,11 @@ public sealed class JobRefreshOrder(ILogger<JobRefreshOrder> logger)
 }
 ```
 
-Inject `ITriggeredJobManager` and call `EnqueueAsync(new RefreshOrderArgs { OrderId = 42 }, cancellationToken: cancellationToken)`. The returned instance ID confirms admission only; inspect completion through [scheduler operations](scheduler-operations.md).
+Inject `IJobManager` and call `EnqueueAsync<JobRefreshOrder, RefreshOrderArgs>(new RefreshOrderArgs { OrderId = 42 }, cancellationToken: cancellationToken)`. For a parameterless on-demand job, call `EnqueueAsync<TJob>()`. The returned ID confirms admission. Check completion through [scheduler operations](scheduler-operations.md).
 
 Key execution defaults and traps:
 - Job instances are transient in a fresh DI scope per execution. Without `[JobConfig]` overrides, `MaxConcurrency` is `1`, `RetryCount` is `0`, and per-attempt timeout is 1 hour.
-- At capacity, triggered work waits durably, while recurring occurrences record `Skipped` to prevent unbounded backlogs.
+- At capacity, triggered work waits durably. A full recurring job advances its cursor, increments `SkippedCount` and updates `LastSkippedAtUtc` without creating an execution or history entry.
 - Recurring and triggered jobs default to `ExecutionTransactionMode.Inherit`. Without an owner, each Shared local API call runs in a fresh scope. See [Shared and Independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) when an atomic outer boundary is needed.
 - New framework-created instance IDs use UUIDv7 (`D` format); reuse an accepted instance ID on retries rather than generating a new one.
 
@@ -113,10 +115,10 @@ using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Annotations;
 
 [JobConfig(JobName = "Expire order holds", CronSchedule = "0 * * * * *")]
-public sealed class ExpireOrderHolds(OrderHolds holds) : RecurringJob
+public sealed class ExpireOrderHolds(OrderHolds holds) : IJob
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OrdersDbContext)])]
-    public override Task ExecuteAsync(CancellationToken cancellationToken)
+    public Task ExecuteAsync(CancellationToken cancellationToken)
         => holds.ExpireDueAsync(cancellationToken);
 }
 ```
@@ -125,42 +127,43 @@ Normal return commits. An escaping exception rolls back. Keep writes idempotent 
 
 ## Ownership, manifests, and execution modes
 
-Definitions, cursors, and gates are keyed by `(SchedulerScopeKey, OwnerKey, JobKey)`, where `JobKey` is the CLR full name. In a unified application model, `OwnerKey` defaults to the stable role ID unless `ApplicationRole.WorkloadOwner` specifies the scheduler owner; standalone hosts use `ModuleJobSchedulerOption.ProjectName`.
+The four tables are `JobSchedulerOwners` (accepted revision), `JobDefinitions` (policy, capacity, cursor per scope, owner and key), `JobExecutions` (immutable templates) and `JobExecutionHistory` (evidence). `MonicaLeases` is shared infrastructure.
 
-- The coordinator atomically publishes its owner's complete definitions, concurrency limits and cursors. Identical snapshots refresh the heartbeat. Empty snapshots mark all previous definitions absent.
-- Drain incompatible replicas before switching. Old coordinators can republish older declarations. Workers require matching manifest hashes. Change job identity for incompatible arguments.
-- Raising `MaxConcurrency` from 1 to 2 preserves queued templates, overdue occurrences and operator overrides. Changed or resumed schedules start prospectively.
-- **Manual mode (`Application:AutonomousWork = false`):** uses a fresh isolated in-memory store even when a relational store is configured. No automatic recurring scheduling, shared publication, shared claims, lease recovery, or cleanup runs; explicit run-now and triggers execute locally and discard history on restart.
-- **Role faults and quarantine:** a startup fault suspends the affected owner before discovery without publishing an empty snapshot. Runtime quarantine stops new claims and relinquishes the owner's coordinator lease once active work settles, preserving healthy sibling owners and queued durable records.
+- Stop old writers for schema migration. Copy concurrency limits and cursors before dropping their tables. Preserve overrides, executions and history.
+- Each active owner publishes its complete snapshot on startup and retries failures independently. Empty snapshots withdraw all jobs. Publication preserves operator policy and queued templates.
+- For rolling releases, increase `PublicationRevision` on each deployment, including rollback. Older or missing revisions cannot replace a versioned catalog. Reusing a revision requires identical declarations. For unversioned deployments, drain incompatible writers first.
+- Workers match owner, key, kind and argument identity before limiting claims. Typed producers reject changed argument contracts. Drain incompatible payloads before removing handlers.
+- **Manual mode (`Application:AutonomousWork = false`)** runs explicit triggers and run-now requests in a fresh in-memory store. No shared access, automatic scheduling, recovery or cleanup. Restart discards history.
+- **Role faults and quarantine** stop new admissions for that owner and drain its accepted work. Sibling owners stay available.
 
 ## Coordinator leases and worker supervision
 
-Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one maintenance coordinator per scope via the [shared coordinator lease table](../../monica-infra-coordination/references/leases.md) (`MonicaLeases`), independent of ServiceDiscovery leadership. To offload duplicate-tolerant terminal-history pruning to a keyed lease store, set `HistoryCleanupLeaseStore = new LeaseStoreSelection(...)`; all replicas in the scope must switch together.
+One probe checks all local owners. Idle claims back off with jitter from 250 ms to `WorkerPollInterval` (5 s). Local enqueue and completion wake workers. Scheduling wakes at the next occurrence or `SchedulingPollInterval` (5 s), whichever comes first.
 
-| Option | Default | Key constraint |
+Each replica can advance a due cursor. A transaction checks its version and occurrence, checks outstanding work, then advances and either enqueues or counts a capacity skip. Claims lock the job before counting running attempts in a second statement. A locked execution is skipped during a claim. Renewals and outcomes lock only the execution. Scope maintenance uses a shared lease to reduce duplicate recovery scans. `HistoryCleanupLeaseStore` optionally selects another lease store for history scans.
+
+| Option | Default | Meaning |
 | --- | --- | --- |
-| `ExecutionLeaseDuration` | 45 s | Must exceed both `2 × ExecutionLeaseRenewInterval + StoreOperationTimeout + ExecutionCancellationGracePeriod + 2 s` and `WorkerShutdownGracePeriod` |
-| `ExecutionLeaseRenewInterval` | 10 s | Measured between request starts |
-| `ExecutionCancellationGracePeriod` | 15 s | Includes cancellation callbacks, capped by remaining lease time |
-| `ExecutionFinalizationTimeout` | 30 s | Bounds completion/release; does **not** extend an expired execution lease |
-| `ExecutionStoreDrainTimeout` | 30 s | Maximum cancellation-to-exit wait for store I/O before escalating |
-| `ExecutionStoreRecoveryDelay` | 5 s | Backoff after timed-out store calls drain |
-| `MaxConcurrentStoreOperations` | 8 | Per-process relational operation admission cap |
-| `ReservedLeaseStoreOperations` | 2 | Reserved exclusively for renewal and finalization |
-| `StoreOperationTimeout` | 5 s | Must not exceed the renewal interval. Covers admission, reads, transactions and retries, including renewals. A claim timeout returns grants already committed. Caller cancellation propagates. |
-
-The worker counts the store grant from the local monotonic request start. It releases claims that miss or cannot fit the first renewal. With defaults, a claim sent at 0 s and received at 4 s renews at 10 s. After timeout at 15 s, retry at 20 s waits for prior I/O and callbacks to exit. Without confirmation, cancellation starts at 28 s. Late success cannot extend ownership. Confirmed loss stops execution.
+| `WorkerConcurrency` | 4 | Physical attempts per process, including unfinished cleanup |
+| `ExecutionLeaseDuration` | 45 s | Renew every third of the duration. Reserve two seconds for lease safety. |
+| `ExecutionFinalizationTimeout` | 30 s | Deadline for recording an outcome or releasing an attempt |
+| `StoreOperationTimeout` | 5 s | Includes admission and retries. Must fit inside a renewal interval. |
+| `MaxConcurrentStoreOperations` | 8 | Maximum concurrent relational calls per process |
+| `ReservedLeaseStoreOperations` | 2 | Capacity reserved for renewals and settlement |
+| `MaxLeaseLossesBeforeFailure` | 5 | Repeated lost attempts eventually consume the failure budget |
 
 ## Readiness and failure handling
 
-- Scheduling continues across owners. Partial owner failure or history cleanup failure reports `Degraded` and preserves readiness. Failure of all eligible owners or lease recovery reports `Unhealthy`.
-- **Uncooperative job code:** code that ignores cancellation holds its slot, pauses new admission, and triggers `StopApplication`; deployment orchestration must terminate the process.
-- **Transient store timeouts:** pending drains set `LocalPlane.WorkerAdmissionPaused` and report `monica.job-scheduler` health as `Degraded` (HTTP 200) while scheduling stays healthy, then probe recovery automatically. Scheduling failure or exhausted drain budgets remain `Unhealthy`.
-- **Telemetry:** subscribe to meters `Monica.JobScheduler.Worker` and `Monica.JobScheduler.Store` (`JobSchedulerStoreMetricNames`).
+- Operator cancellation, attempt timeout and host stop request cooperative cancellation. A live attempt continues renewing until business code and cancellation callbacks return, ownership expires or the host deadline arrives. Set `HostOptions.ShutdownTimeout` to cover cleanup and settlement within the container grace period.
+- Expired grants are never revived by late responses. A stopped worker releases cooperative cancellation for redelivery. Durable operator cancellation takes precedence. Recovery charges a business timeout only when a worker recorded that timeout. Unobserved downtime counts as lease loss. Use idempotent side effects because a process can die after an external write and before settlement.
+- Check `LocalPlane.BlockedSlots` and `monica.job-scheduler` health. Blocked slots degrade health. If all are blocked the check is unhealthy. Ordinary saturation stays healthy. Workers never terminate the host.
+- Collect `Monica.JobScheduler.Worker` and `Monica.JobScheduler.Store` meters. Track `monica.jobscheduler.occurrences.skipped` for time-window capacity skips. The catalog shows lifetime totals since tracking began.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| Job never appears in catalog | Verify type-discovery scope, role activation (`Disabled` excludes the job), `UseSchedulerScope`, store selection, and the coordinator's latest publication error for that owner. |
-| Queued job stays idle | Check `Application:AutonomousWork`, worker health (`monica.job-scheduler`), `WorkerAdmissionPaused`, owner manifest hash alignment, and coordinator lease state via [scheduler operations](scheduler-operations.md). |
+| Missing job | Check discovery, role activation, scheduler scope and publication revision. |
+| Queue stays idle | Check local handlers, template compatibility, blocked slots and per-job running counts. |
+| Delayed recurring work | Check effective cron, suspension, next occurrence and capacity skips. |
+| Repeated loss | Compare provider latency with renewal deadlines. Check shutdown grace and cancellation cleanup. |

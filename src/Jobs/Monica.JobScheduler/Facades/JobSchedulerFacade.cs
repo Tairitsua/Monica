@@ -42,12 +42,6 @@ public sealed partial class JobSchedulerFacade(
     private const int OVERVIEW_DEFINITION_LIMIT = 500;
     private const int THROUGHPUT_WINDOW_HOURS = 24;
 
-    /// <summary>
-    /// Multiplier applied to <see cref="ModuleJobSchedulerOption.SnapshotSyncInterval"/> to derive the owner
-    /// definition-observation freshness threshold. Stale publication evidence does not prove process failure.
-    /// </summary>
-    private const int OWNER_ONLINE_THRESHOLD_SNAPSHOT_MULTIPLIER = 3;
-
     private readonly string _schedulerScopeKey = options.Value.SchedulerScopeKey;
 
     /// <summary>
@@ -75,18 +69,15 @@ public sealed partial class JobSchedulerFacade(
                     CronTimeZoneId = option.CronTimeZone.Id,
                     SchedulingPollInterval = option.SchedulingPollInterval,
                     WorkerPollInterval = option.WorkerPollInterval,
-                    SnapshotSyncInterval = option.SnapshotSyncInterval,
                     CoordinatorLeaseDuration = option.CoordinatorLeaseDuration,
+                    PublicationRevision = option.PublicationRevision,
                     MaxConcurrentStoreOperations = option.MaxConcurrentStoreOperations,
                     ReservedLeaseStoreOperations = option.ReservedLeaseStoreOperations,
                     StoreOperationTimeout = option.StoreOperationTimeout,
                     ExecutionLeaseDuration = option.ExecutionLeaseDuration,
                     ExecutionLeaseRenewInterval = option.ExecutionLeaseRenewInterval,
                     ExecutionRetryDelay = option.ExecutionRetryDelay,
-                    ExecutionCancellationGracePeriod = option.ExecutionCancellationGracePeriod,
-                    WorkerShutdownGracePeriod = option.WorkerShutdownGracePeriod,
-                    MaxWorkerExecutionThreads = option.MaxWorkerExecutionThreads,
-                    MaxClaimBatchSize = option.MaxClaimBatchSize,
+                    WorkerConcurrency = option.WorkerConcurrency,
                     MaxRecurringMaterializationsPerCycle = option.MaxRecurringMaterializationsPerCycle,
                     MaxExpiredLeaseRecoveriesPerCycle = option.MaxExpiredLeaseRecoveriesPerCycle,
                     EnableHistoryCleanup = option.EnableHistoryCleanup,
@@ -101,7 +92,7 @@ public sealed partial class JobSchedulerFacade(
                 {
                     SchedulingReady = runtimeState.SchedulingReady,
                     WorkerReady = runtimeState.WorkerReady,
-                    WorkerAdmissionPaused = runtimeState.WorkerAdmissionPaused,
+                    BlockedSlots = runtimeState.BlockedSlots,
                     InFlightExecutions = runtimeState.InFlightExecutions,
                     LastOwnerSchedulingWorkAtUtc = runtimeState.LastOwnerSchedulingWorkAtUtc,
                     LastLeaseRecoveryWorkAtUtc = runtimeState.LastLeaseRecoveryWorkAtUtc,
@@ -109,7 +100,6 @@ public sealed partial class JobSchedulerFacade(
                 },
                 Owners = owners,
                 Coordination = coordination,
-                OwnerOnlineThreshold = option.SnapshotSyncInterval * OWNER_ONLINE_THRESHOLD_SNAPSHOT_MULTIPLIER,
                 CapturedAtUtc = timeProvider.GetUtcNow()
             };
         }, "load the scheduler runtime overview", cancellationToken);
@@ -244,7 +234,13 @@ public sealed partial class JobSchedulerFacade(
         JobPolicyChange change,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(
-            () => store.UpdatePolicyAsync(_schedulerScopeKey, ownerKey, jobKey, change, cancellationToken),
+            async () =>
+            {
+                var policy = await store.UpdatePolicyAsync(_schedulerScopeKey, ownerKey, jobKey, change, cancellationToken);
+                runtimeState.WakeScheduler();
+                runtimeState.WakeWorker();
+                return policy;
+            },
             "update job policy", cancellationToken, JobSchedulerPermissions.UpdatePolicy,
             new(_schedulerScopeKey, ownerKey, jobKey));
 
@@ -288,7 +284,12 @@ public sealed partial class JobSchedulerFacade(
             EnqueueReason = "Operator-triggered execution admitted"
         };
         return ExecuteAsync(
-            async () => JobExecutionSummary.From(await store.EnqueueAsync(enqueueRequest, cancellationToken)),
+            async () =>
+            {
+                var execution = await store.EnqueueAsync(enqueueRequest, cancellationToken);
+                runtimeState.WakeWorker();
+                return JobExecutionSummary.From(execution);
+            },
             "trigger a job execution", cancellationToken, JobSchedulerPermissions.Trigger,
             new(_schedulerScopeKey, enqueueRequest.OwnerKey, enqueueRequest.JobKey));
     }
@@ -312,7 +313,12 @@ public sealed partial class JobSchedulerFacade(
                 : request.InstanceId
         };
         return ExecuteAsync(
-            async () => JobExecutionSummary.From(await store.RunRecurringNowAsync(command, cancellationToken)),
+            async () =>
+            {
+                var execution = await store.RunRecurringNowAsync(command, cancellationToken);
+                runtimeState.WakeWorker();
+                return JobExecutionSummary.From(execution);
+            },
             "run a recurring job immediately", cancellationToken, JobSchedulerPermissions.Trigger,
             new(_schedulerScopeKey, command.OwnerKey, command.JobKey));
     }

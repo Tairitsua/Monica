@@ -38,10 +38,10 @@ app.Run();
     JobName = "Minimal heartbeat",
     Description = "Writes a log entry every 30 seconds so the scheduler UI has a recurring job to display.",
     CronSchedule = "*/30 * * * * *")]
-public sealed class MinimalHeartbeatJob(ILogger<MinimalHeartbeatJob> logger) : RecurringJob
+public sealed class MinimalHeartbeatJob(ILogger<MinimalHeartbeatJob> logger) : IJob
 {
     /// <inheritdoc />
-    public override Task ExecuteAsync(CancellationToken cancellationToken)
+    public Task ExecuteAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("Minimal heartbeat job ran at {Time:O}.", DateTimeOffset.Now);
         return Task.CompletedTask;
@@ -58,10 +58,10 @@ public sealed class MinimalHeartbeatJob(ILogger<MinimalHeartbeatJob> logger) : R
     RetryCount = 1,
     MaxExecutionTimeoutSeconds = 120)]
 public sealed class GenerateSampleReportJob(ILogger<GenerateSampleReportJob> logger)
-    : TriggeredJob<GenerateSampleReportArgs>
+    : IJob<GenerateSampleReportArgs>
 {
     /// <inheritdoc />
-    public override Task ExecuteAsync(GenerateSampleReportArgs parameters, CancellationToken cancellationToken)
+    public Task ExecuteAsync(GenerateSampleReportArgs parameters, CancellationToken cancellationToken)
     {
         logger.LogInformation(
             "Generated sample report {ReportName} for {RequestedBy}.",

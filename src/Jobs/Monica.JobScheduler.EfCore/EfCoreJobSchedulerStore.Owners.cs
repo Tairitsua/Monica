@@ -50,6 +50,7 @@ public sealed partial class EfCoreJobSchedulerStore
                     {
                         LastObservedAtUtc = FromTicks(owner.LastObservedAtUtcTicks),
                         ManifestHash = owner.ManifestHash,
+                        PublicationRevision = owner.PublicationRevision,
                         ManifestPublishedAtUtc = FromTicks(owner.ManifestPublishedAtUtcTicks)
                     };
             }

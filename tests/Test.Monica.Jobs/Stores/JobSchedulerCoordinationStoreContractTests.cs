@@ -222,142 +222,30 @@ public sealed class JobSchedulerCoordinationStoreContractTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CoordinatedOwnerMutations_WhenTheGrantExpiresOrIsTakenOver_ShouldRejectStaleSyncAndRecurringWork(bool useEfCore)
+    public async Task PublicationRevision_PreventsLateReplicaOverwriteAndAllowsDeliberateRollback(bool useEfCore)
     {
         var token = TestContext.Current.CancellationToken;
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
-        var grant = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:" + OWNER_COORDINATOR), "worker-a", TimeSpan.FromSeconds(30), token);
-        grant.Should().NotBeNull();
-        var grantKey = JobCoordinatorLeaseAdapter.ToKey(grant!.Identity);
-        var snapshot = Snapshot(StoreFixture.RecurringDeclaration("jobs.alpha")) with { CoordinatorLease = grantKey };
-        var published = await fixture.Store.SyncOwnerSnapshotAsync(snapshot, token);
-        fixture.Time.Advance(TimeSpan.FromSeconds(31));
-        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-
-        Func<Task> expiredSnapshot = () => fixture.Store.SyncOwnerSnapshotAsync(snapshot, token);
-        await expiredSnapshot.Should().ThrowAsync<InvalidOperationException>();
-        var takeover = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:" + OWNER_COORDINATOR), "worker-b", TimeSpan.FromMinutes(1), token);
-        takeover.Should().NotBeNull();
-        var takeoverKey = JobCoordinatorLeaseAdapter.ToKey(takeover!.Identity);
-        Func<Task> staleSnapshot = () => fixture.Store.SyncOwnerSnapshotAsync(
-            Snapshot(StoreFixture.RecurringDeclaration("jobs.alpha", maxConcurrency: 2)) with { CoordinatorLease = grantKey }, token);
-        var materialization = new RecurringOccurrenceMaterialization
+        var first = Snapshot(StoreFixture.TriggeredDeclaration("old")) with { PublicationRevision = 1 };
+        var next = Snapshot(StoreFixture.TriggeredDeclaration("next")) with { PublicationRevision = 2 };
+        await fixture.Store.SyncOwnerSnapshotAsync(first, token);
+        await fixture.Store.SyncOwnerSnapshotAsync(next, token);
+        var identical = await fixture.Store.SyncOwnerSnapshotAsync(next with { PublicationRevision = 3 }, token);
+        Assert.False(identical.ContentChanged);
+        var published = Assert.Single(await fixture.Store.QueryOwnerSummariesAsync(fixture.Scope, token));
+        Assert.Equal(3L, published.PublicationRevision);
+        foreach (var revision in new long?[] { null, 1, 2 })
         {
-            CoordinatorLease = grantKey,
-            CursorKey = cursor.Key,
-            ExpectedVersion = cursor.Version,
-            ExpectedOccurrenceUtc = cursor.NextOccurrenceUtc!.Value,
-            InstanceId = "stale-coordinator-occurrence"
-        };
-        Func<Task> staleMaterialization = () => fixture.Store.TryMaterializeRecurringOccurrenceAsync(materialization, token);
-        await staleSnapshot.Should().ThrowAsync<InvalidOperationException>();
-        await staleMaterialization.Should().ThrowAsync<InvalidOperationException>();
-
-        (await fixture.Store.GetOwnerManifestHashAsync(fixture.Scope, StoreFixture.OWNER_A, token))
-            .Should().Be(published.ManifestHash);
-        (await fixture.Store.GetExecutionAsync(fixture.Scope, materialization.InstanceId, token)).Should().BeNull();
-        var unchanged = (await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, StoreFixture.OWNER_A, 10, token))
-            .Should().ContainSingle().Subject;
-        unchanged.Version.Should().Be(cursor.Version);
-        unchanged.NextOccurrenceUtc.Should().Be(cursor.NextOccurrenceUtc);
-        unchanged.IsSuspended.Should().BeFalse();
-
-        var acceptedSnapshot = await fixture.Store.SyncOwnerSnapshotAsync(snapshot with { CoordinatorLease = takeoverKey }, token);
-        acceptedSnapshot.ContentChanged.Should().BeFalse();
-        var acceptedMaterialization = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(materialization with
-        {
-            CoordinatorLease = takeoverKey,
-            InstanceId = "current-coordinator-occurrence"
-        }, token);
-        acceptedMaterialization.Status.Should().Be(RecurringMaterializationStatus.Materialized);
-        acceptedMaterialization.Execution!.InstanceId.Should().Be("current-coordinator-occurrence");
-        acceptedMaterialization.Cursor!.Version.Should().BeGreaterThan(cursor.Version);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CoordinatedMutations_WhenTheGrantBelongsToAnotherPartition_ShouldRejectBeforeMutatingState(bool useEfCore)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
-        var grant = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:" + OWNER_COORDINATOR), "owner-worker", TimeSpan.FromMinutes(1), token);
-        grant.Should().NotBeNull();
-        var grantKey = JobCoordinatorLeaseAdapter.ToKey(grant!.Identity);
-        var declaration = StoreFixture.RecurringDeclaration("jobs.alpha");
-        Func<Task> otherOwner = () => fixture.Store.SyncOwnerSnapshotAsync(
-            new JobOwnerSnapshot(fixture.Scope, StoreFixture.OWNER_B, [declaration]) { CoordinatorLease = grantKey }, token);
-        Func<Task> otherScope = () => fixture.Store.SyncOwnerSnapshotAsync(
-            new JobOwnerSnapshot("other-scope", StoreFixture.OWNER_A, [declaration]) { CoordinatorLease = grantKey }, token);
-        Func<Task> otherCursor = () => fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
-        {
-            CoordinatorLease = grantKey,
-            InstanceId = "foreign-cursor", ExpectedVersion = 1, ExpectedOccurrenceUtc = NOW,
-            CursorKey = CursorKey("jobs.alpha") with { OwnerKey = StoreFixture.OWNER_B }
-        }, token);
-        Func<Task> maintenance = () => fixture.Store.RecoverExpiredLeasesAsync(new ExpiredLeaseRecoveryRequest
-        {
-            SchedulerScopeKey = fixture.Scope,
-            CoordinatorLease = grantKey
-        }, token);
-
-        await otherOwner.Should().ThrowAsync<InvalidOperationException>();
-        await otherScope.Should().ThrowAsync<InvalidOperationException>();
-        await otherCursor.Should().ThrowAsync<InvalidOperationException>();
-        await maintenance.Should().ThrowAsync<InvalidOperationException>();
-        (await fixture.Store.GetOwnerManifestHashAsync(fixture.Scope, StoreFixture.OWNER_B, token)).Should().BeNull();
-        (await fixture.Store.GetOwnerManifestHashAsync("other-scope", StoreFixture.OWNER_A, token)).Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RecoverExpiredLeasesAsync_WhenTheMaintenanceGrantIsStale_ShouldPreserveOccupancyUntilTheCurrentGrantRecovers(bool useEfCore)
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
-        await fixture.Store.SyncOwnerSnapshotAsync(Snapshot(StoreFixture.TriggeredDeclaration("jobs.alpha")), token);
-        await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.alpha", instanceId: "expired-execution");
-        var executionLease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "execution-worker", ["jobs.alpha"],
-            leaseDuration: TimeSpan.FromSeconds(10))).Should().ContainSingle().Subject;
-        await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.alpha", instanceId: "waiting-execution");
-        var grant = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:" + MAINTENANCE_COORDINATOR), "maintenance-a", TimeSpan.FromSeconds(10), token);
-        grant.Should().NotBeNull();
-        var grantKey = JobCoordinatorLeaseAdapter.ToKey(grant!.Identity);
-        fixture.Time.Advance(TimeSpan.FromSeconds(11));
-        var request = new ExpiredLeaseRecoveryRequest
-        {
-            SchedulerScopeKey = fixture.Scope,
-            CoordinatorLease = grantKey,
-            MaxCount = 1
-        };
-        Func<Task> staleRecovery = () => fixture.Store.RecoverExpiredLeasesAsync(request, token);
-        await staleRecovery.Should().ThrowAsync<InvalidOperationException>();
-        var takeover = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:" + MAINTENANCE_COORDINATOR), "maintenance-b", TimeSpan.FromSeconds(30), token);
-        takeover.Should().NotBeNull();
-        var takeoverKey = JobCoordinatorLeaseAdapter.ToKey(takeover!.Identity);
-        await staleRecovery.Should().ThrowAsync<InvalidOperationException>();
-        var beforeRecovery = await fixture.Store.GetExecutionAsync(fixture.Scope, executionLease.Execution.InstanceId, token);
-        beforeRecovery!.State.Should().Be(JobExecutionState.Running);
-        beforeRecovery.LeaseLossCount.Should().Be(0);
-        (await fixture.ClaimAsync(StoreFixture.OWNER_A, "blocked-worker", ["jobs.alpha"]))
-            .Should().BeEmpty();
-
-        var recovered = await fixture.Store.RecoverExpiredLeasesAsync(request with { CoordinatorLease = takeoverKey }, token);
-        recovered.Should().ContainSingle().Which.State.Should().Be(JobExecutionState.Queued);
-        (await fixture.Store.RequestCancellationAsync(fixture.Scope, "waiting-execution", cancellationToken: token))
-            .Status.Should().Be(JobCancellationStatus.Cancelled);
-        var reclaimed = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "replacement-worker", ["jobs.alpha"]))
-            .Should().ContainSingle().Subject;
-        reclaimed.Execution.InstanceId.Should().Be(executionLease.Execution.InstanceId);
-        reclaimed.LeaseKey.LeaseToken.Should().NotBe(executionLease.LeaseKey.LeaseToken);
-        (await fixture.Store.RenewLeaseAsync(executionLease.LeaseKey, TimeSpan.FromSeconds(30), token))
-            .Status.Should().Be(JobLeaseRenewalStatus.Lost);
+            var rejected = await fixture.Store.SyncOwnerSnapshotAsync(first with { PublicationRevision = revision }, token);
+            Assert.True(rejected.Superseded);
+            Assert.Equal(next.ManifestHash, rejected.ManifestHash);
+        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Store.SyncOwnerSnapshotAsync(first with { PublicationRevision = 3 }, token));
+        Assert.Equal(next.ManifestHash, await fixture.Store.GetOwnerManifestHashAsync(fixture.Scope, StoreFixture.OWNER_A, token));
+        var rollback = await fixture.Store.SyncOwnerSnapshotAsync(first with { PublicationRevision = 4 }, token);
+        Assert.True(rollback.ContentChanged);
+        Assert.Equal(first.ManifestHash, rollback.ManifestHash);
     }
 
     private static JobOwnerSnapshot Snapshot(params JobDeclaration[] declarations) =>

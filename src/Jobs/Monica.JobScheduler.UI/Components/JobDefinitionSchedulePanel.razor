@@ -17,6 +17,11 @@
     @if(Declaration.JobType==JobType.Recurring)
     {
         <dl><div><dt>@L["JobDetail:Schedule:CronExpression"]</dt><dd><code>@Schedule.CronExpression</code><CronDescriptionBadge Expression="@Schedule.CronExpression" ShowExpression="false" ResolveDescription="true" /></dd></div><div><dt>@L["JobDetail:Schedule:TimeZone"]</dt><dd><code>@Schedule.TimeZoneId</code></dd></div><div><dt>@L["Policy:Provenance:Declared"]</dt><dd><code>@Declaration.CronExpression</code></dd></div><div><dt>@L["Policy:Provenance:Override"]</dt><dd><code>@(Summary.Definition.Policy.Overrides.ScheduleOverride?.CronExpression ?? L["Policy:InheritDefault"])</code></dd></div><div><dt>@L["Architecture:StartBound"]</dt><dd>@(Schedule.StartTimeUtc is {} start ? TimePresentation.FormatScheduleTimestamp(start) : L["Architecture:Unbounded"])</dd></div><div><dt>@L["Architecture:EndBound"]</dt><dd>@(Schedule.EndTimeUtc is {} end ? TimePresentation.FormatScheduleTimestamp(end) : L["Architecture:Unbounded"])</dd></div></dl>
+        <dl>
+            <div><dt>@L["Architecture:CapacitySkips"]</dt><dd>@Summary.Definition.SkippedCount</dd></div>
+            <div><dt>@L["Architecture:LastCapacitySkip"]</dt>
+                <dd>@(Summary.Definition.LastSkippedAtUtc is { } last ? TimePresentation.FormatTimestamp(last) : "—")</dd></div>
+        </dl>
         @if(IsManualSuppressed || IsOperatorPaused || !Summary.Definition.IsPresent) { <p class="job-schedule-panel__notice">@ScheduleStatusDescription</p> }
     }
     else { <dl><div><dt>@L["JobDetail:Contract:ArgumentsKey"]</dt><dd><code>@Declaration.JobArgsKey</code></dd></div></dl> }

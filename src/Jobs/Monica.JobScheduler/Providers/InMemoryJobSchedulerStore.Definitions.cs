@@ -18,20 +18,23 @@ public sealed partial class InMemoryJobSchedulerStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        snapshot.CoordinatorLease?.ValidatePartition(snapshot.SchedulerScopeKey, "owner:" + snapshot.OwnerKey);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            ValidateCoordinatorLeaseUnsafe(snapshot.CoordinatorLease);
             var now = UtcNow;
             var identity = (snapshot.SchedulerScopeKey, snapshot.OwnerKey);
             if (_retiredOwners.ContainsKey(identity))
                 throw new InvalidOperationException($"Owner '{snapshot.OwnerKey}' is retired and cannot publish definitions.");
             var manifestHash = snapshot.ManifestHash;
-            if (_owners.TryGetValue(identity, out var owner) && owner.Hash == manifestHash)
+            if (_owners.TryGetValue(identity, out var owner) && !snapshot.CanPublish(owner.Revision, owner.Hash))
+                return Task.FromResult(new JobDefinitionSyncResult
+                {
+                    Superseded = true, ManifestHash = owner.Hash, ObservedAtUtc = owner.Observed
+                });
+            if (owner.Hash == manifestHash)
             {
-                _owners[identity] = (manifestHash, now, owner.Published);
+                _owners[identity] = (manifestHash, now, owner.Published, snapshot.PublicationRevision);
                 return Task.FromResult(new JobDefinitionSyncResult
                 {
                     ManifestHash = manifestHash, ContentChanged = false,
@@ -39,14 +42,16 @@ public sealed partial class InMemoryJobSchedulerStore
                 });
             }
             // Compute every prospective cursor before changing any state. A failed schedule leaves the
-            // previous owner, gates and definitions intact just like a rolled-back relational publication.
+            // previous owner and definitions intact just like a rolled-back relational publication.
             var updates = snapshot.Declarations.ToDictionary(job => job.JobKey, job =>
             {
                 var key = new DefinitionKey(snapshot.SchedulerScopeKey, snapshot.OwnerKey, job.JobKey);
+                var previous = _definitions.GetValueOrDefault(key);
                 var definition = new JobDefinition
                 {
                     SchedulerScopeKey = snapshot.SchedulerScopeKey, OwnerKey = snapshot.OwnerKey, Declaration = job,
-                    Policy = _definitions.GetValueOrDefault(key)?.Policy ?? CreateDefaultPolicy(now),
+                    SkippedCount = previous?.SkippedCount ?? 0, LastSkippedAtUtc = previous?.LastSkippedAtUtc,
+                    Policy = previous?.Policy ?? CreateDefaultPolicy(now),
                     IsPresent = true, LastObservedAtUtc = now
                 };
                 return (Definition: definition, Cursor: ProjectCursor(definition, now));
@@ -55,7 +60,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 && definition.SchedulerScopeKey == snapshot.SchedulerScopeKey && definition.OwnerKey == snapshot.OwnerKey
                 && !updates.ContainsKey(definition.Declaration.JobKey)).ToArray();
 
-            _owners[identity] = (manifestHash, now, now);
+            _owners[identity] = (manifestHash, now, now, snapshot.PublicationRevision);
             foreach (var existing in absent)
             {
                 var key = DefinitionKeyOf(existing);
@@ -171,7 +176,6 @@ public sealed partial class InMemoryJobSchedulerStore
     {
         var key = DefinitionKeyOf(definition);
         _definitions[key] = definition;
-        ApplyEffectiveConcurrencyUnsafe(definition);
         if (cursor is null) _recurringCursors.Remove(key);
         else _recurringCursors[key] = cursor;
     }

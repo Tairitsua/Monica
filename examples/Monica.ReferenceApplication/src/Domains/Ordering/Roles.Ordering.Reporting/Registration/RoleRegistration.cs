@@ -9,7 +9,7 @@ public sealed class RoleRegistration : ApplicationRegistration
     /// <inheritdoc />
     public override void ConfigureActive(ApplicationRegistrationContext context)
     {
-        context.Monica.AddJobScheduler(options => options.MaxWorkerExecutionThreads = 1)
+        context.Monica.AddJobScheduler(options => options.WorkerConcurrency = 1)
             .UseInMemoryStore();
     }
 }

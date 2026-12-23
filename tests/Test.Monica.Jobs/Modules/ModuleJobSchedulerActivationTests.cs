@@ -53,10 +53,10 @@ public sealed class ModuleJobSchedulerActivationTests
         application.Services.GetRequiredService<JobRegistry>().GetJobClrType(typeof(InactiveRoleJob).FullName!)
             .Should().BeNull();
 
-        var manager = application.Services.GetRequiredService<ITriggeredJobManager>();
-        var first = await manager.EnqueueAsync(new FirstArguments(1), cancellationToken: TestContext.Current.CancellationToken);
-        var second = await manager.EnqueueAsync(new SecondArguments(2), cancellationToken: TestContext.Current.CancellationToken);
-        var standalone = await manager.EnqueueAsync(new StandaloneArguments(3), cancellationToken: TestContext.Current.CancellationToken);
+        var manager = application.Services.GetRequiredService<IJobManager>();
+        var first = await manager.EnqueueAsync<FirstRoleJob, FirstArguments>(new FirstArguments(1), cancellationToken: TestContext.Current.CancellationToken);
+        var second = await manager.EnqueueAsync<SecondRoleJob, SecondArguments>(new SecondArguments(2), cancellationToken: TestContext.Current.CancellationToken);
+        var standalone = await manager.EnqueueAsync<StandaloneJob, StandaloneArguments>(new StandaloneArguments(3), cancellationToken: TestContext.Current.CancellationToken);
         (await store.GetExecutionAsync(StoreFixture.SCOPE, first, TestContext.Current.CancellationToken))!
             .Template.OwnerKey.Should().Be(StoreFixture.OWNER_A);
         (await store.GetExecutionAsync(StoreFixture.SCOPE, second, TestContext.Current.CancellationToken))!
@@ -64,7 +64,7 @@ public sealed class ModuleJobSchedulerActivationTests
         (await store.GetExecutionAsync(StoreFixture.SCOPE, standalone, TestContext.Current.CancellationToken))!
             .Template.OwnerKey.Should().Be(FALLBACK_OWNER);
 
-        var enqueueInactive = () => manager.EnqueueAsync(new InactiveArguments(4),
+        var enqueueInactive = () => manager.EnqueueAsync<InactiveRoleJob, InactiveArguments>(new InactiveArguments(4),
             cancellationToken: TestContext.Current.CancellationToken);
         await enqueueInactive.Should().ThrowAsync<InvalidOperationException>().WithMessage("No local triggered job*");
     }
@@ -96,9 +96,9 @@ public sealed class ModuleJobSchedulerActivationTests
             InstanceId = "inactive-execution",
             JobArgs = "{\"Value\":4}"
         }, TestContext.Current.CancellationToken);
-        var manager = firstHost.Services.GetRequiredService<ITriggeredJobManager>();
-        await manager.EnqueueAsync(new FirstArguments(1), cancellationToken: TestContext.Current.CancellationToken);
-        await manager.EnqueueAsync(new SecondArguments(2), cancellationToken: TestContext.Current.CancellationToken);
+        var manager = firstHost.Services.GetRequiredService<IJobManager>();
+        await manager.EnqueueAsync<FirstRoleJob, FirstArguments>(new FirstArguments(1), cancellationToken: TestContext.Current.CancellationToken);
+        await manager.EnqueueAsync<SecondRoleJob, SecondArguments>(new SecondArguments(2), cancellationToken: TestContext.Current.CancellationToken);
 
         await probe.WaitForAsync(typeof(FirstRoleJob), TestContext.Current.CancellationToken);
         await probe.WaitForAsync(typeof(SecondRoleJob), TestContext.Current.CancellationToken);
@@ -196,7 +196,7 @@ public sealed class ModuleJobSchedulerActivationTests
     private sealed record StandaloneArguments(int Value);
     private sealed record InactiveArguments(int Value);
 
-    private sealed class FirstRoleJob(ExecutionProbe probe) : ITriggeredJob<FirstArguments>
+    private sealed class FirstRoleJob(ExecutionProbe probe) : IJob<FirstArguments>
     {
         public Task ExecuteAsync(FirstArguments args, CancellationToken cancellationToken)
         {
@@ -205,7 +205,7 @@ public sealed class ModuleJobSchedulerActivationTests
         }
     }
 
-    private sealed class SecondRoleJob(ExecutionProbe probe) : ITriggeredJob<SecondArguments>
+    private sealed class SecondRoleJob(ExecutionProbe probe) : IJob<SecondArguments>
     {
         public Task ExecuteAsync(SecondArguments args, CancellationToken cancellationToken)
         {
@@ -214,12 +214,12 @@ public sealed class ModuleJobSchedulerActivationTests
         }
     }
 
-    private sealed class StandaloneJob : ITriggeredJob<StandaloneArguments>
+    private sealed class StandaloneJob : IJob<StandaloneArguments>
     {
         public Task ExecuteAsync(StandaloneArguments args, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class InactiveRoleJob : ITriggeredJob<InactiveArguments>
+    private sealed class InactiveRoleJob : IJob<InactiveArguments>
     {
         public Task ExecuteAsync(InactiveArguments args, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Inactive job executed.");

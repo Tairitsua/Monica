@@ -105,8 +105,7 @@ public sealed record JobDeclaration
 
         if (JobType == JobType.Triggered)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(JobArgsKey);
-            JobSchedulerIdentity.ValidateStandard(JobArgsKey, nameof(JobArgsKey));
+            if (JobArgsKey is not null) JobSchedulerIdentity.ValidateStandard(JobArgsKey, nameof(JobArgsKey));
             return;
         }
 

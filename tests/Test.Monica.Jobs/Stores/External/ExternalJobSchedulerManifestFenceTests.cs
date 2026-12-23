@@ -9,7 +9,7 @@ using Xunit;
 namespace Test.Monica.JobScheduler.Stores.External;
 
 /// <summary>
-/// Verifies that manifest replacement and claiming linearize at the same native job Gate.
+/// Verifies that manifest replacement and claiming linearize at the same job definition row.
 /// </summary>
 [Trait("Category", "ExternalDatabase")]
 [Collection(ExternalSchedulerDatabaseCollection.NAME)]
@@ -23,10 +23,10 @@ public sealed class ExternalJobSchedulerManifestFenceTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task ClaimAsync_WhenManifestChangesBeforeGateAcquisition_ShouldRejectTheStaleClaimWithoutMutatingTheQueue(string provider)
+    public async Task ClaimAsync_WhenManifestChangesBeforeJobLockAcquisition_ShouldAllowCompatibleClaims(string provider)
     {
         var token = TestContext.Current.CancellationToken;
-        var pause = new ClaimGatePause();
+        var pause = new ClaimJobLockPause();
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token, pause);
         await ExternalSchedulerScenario.RunAsync(fixture, async () =>
         {
@@ -47,38 +47,38 @@ public sealed class ExternalJobSchedulerManifestFenceTests
             var pendingClaim = claimant.ClaimAsync(new JobClaimRequest
             {
                 SchedulerScopeKey = SCOPE, OwnerKey = OWNER, JobKeys = [JOB], WorkerInstanceId = "stale-manifest-worker",
-                OwnerManifestHash = first.ManifestHash, MaxCount = 1, LeaseDuration = TimeSpan.FromMinutes(2)
+                LocalJobs = new Dictionary<string, JobDeclaration> { [JOB] = declaration }, MaxCount = 1, LeaseDuration = TimeSpan.FromMinutes(2)
             }, token);
             Exception? operationError = null;
             try
             {
                 await pause.Reached.WaitAsync(TimeSpan.FromSeconds(4), token);
-                // The Claim has not sent its Gate statement. This independently committed publication must be
-                // visible when Claim obtains the Gate, even if Claim read H1 before it reached this barrier.
+                // The Claim has not sent its job lock statement. This independently committed publication must be
+                // visible when Claim locks the definition, even if Claim read H1 before it reached this barrier.
                 var replacement = await publisher.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SCOPE, OWNER,
                     [declaration with { JobName = "replacement declaration" }]), token);
                 replacement.ContentChanged.Should().BeTrue();
                 replacement.ManifestHash.Should().NotBe(first.ManifestHash);
 
                 pause.Resume();
-                (await pendingClaim).Should().BeEmpty();
+                (await pendingClaim).Should().ContainSingle();
                 var execution = await publisher.GetExecutionAsync(SCOPE, INSTANCE, token);
                 execution.Should().NotBeNull();
-                execution!.State.Should().Be(JobExecutionState.Queued);
-                execution.ExecutionAttempt.Should().Be(0);
+                execution!.State.Should().Be(JobExecutionState.Running);
+                execution.ExecutionAttempt.Should().Be(1);
                 (await publisher.GetOwnerManifestHashAsync(SCOPE, OWNER, token)).Should().Be(replacement.ManifestHash);
 
                 await using var connection = await fixture.Database.OpenConnectionAsync(token);
                 await using var gate = connection.CreateCommand();
                 gate.CommandTimeout = 5;
                 gate.CommandText = """
-                    SELECT "ActiveCount" FROM "JobExecutionGates"
-                    WHERE "SchedulerScopeKey"=@scope AND "OwnerKey"=@owner AND "JobKey"=@job
+                    SELECT COUNT(*) FROM "JobExecutions"
+                    WHERE "SchedulerScopeKey"=@scope AND "OwnerKey"=@owner AND "JobKey"=@job AND "State"='Running'
                     """;
                 Add(gate, "scope", SCOPE);
                 Add(gate, "owner", OWNER);
                 Add(gate, "job", JOB);
-                Convert.ToInt32(await gate.ExecuteScalarAsync(token)).Should().Be(0);
+                Convert.ToInt32(await gate.ExecuteScalarAsync(token)).Should().Be(1);
             }
             catch (Exception error)
             {
@@ -98,10 +98,10 @@ public sealed class ExternalJobSchedulerManifestFenceTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task RetireOwner_WhenAClaimIsWaitingForItsGate_ShouldFenceTheClaimAndPermitReviewedCleanup(string provider)
+    public async Task RetireOwner_WhenAClaimIsWaitingForItsJobLock_ShouldFenceTheClaimAndPermitReviewedCleanup(string provider)
     {
         var token = TestContext.Current.CancellationToken;
-        var pause = new ClaimGatePause();
+        var pause = new ClaimJobLockPause();
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token, pause);
         await ExternalSchedulerScenario.RunAsync(fixture, async () =>
         {
@@ -123,7 +123,7 @@ public sealed class ExternalJobSchedulerManifestFenceTests
                 (await maintainer.RetireOwnerAsync(SCOPE, OWNER, preview.Stamp, token)).Status.Should().Be(JobDefinitionMaintenanceStatus.Applied);
                 pause.Resume();
                 (await claim).Should().BeEmpty();
-                var inventory = await maintainer.QueryDefinitionCleanupAsync(SCOPE, new(), TimeSpan.FromMinutes(1), token);
+                var inventory = await maintainer.QueryDefinitionCleanupAsync(SCOPE, new(), token);
                 inventory.Counts[JobDefinitionCleanupState.Queued].Should().Be(1);
                 var cleanup = await maintainer.PreviewDefinitionCleanupAsync(SCOPE, [new(OWNER, JOB)], true, token);
                 (await maintainer.RemoveDefinitionsAsync(SCOPE, cleanup.ToRequest(), token)).Status.Should().Be(JobDefinitionMaintenanceStatus.Applied);
@@ -151,7 +151,7 @@ public sealed class ExternalJobSchedulerManifestFenceTests
         command.Parameters.Add(parameter);
     }
 
-    private sealed class ClaimGatePause : DbCommandInterceptor
+    private sealed class ClaimJobLockPause : DbCommandInterceptor
     {
         private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -165,7 +165,7 @@ public sealed class ExternalJobSchedulerManifestFenceTests
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("JobExecutionGates", StringComparison.Ordinal)
+            if (command.CommandText.Contains("JobDefinitions", StringComparison.Ordinal)
                 && command.CommandText.Contains("FOR UPDATE SKIP LOCKED", StringComparison.OrdinalIgnoreCase)
                 && Interlocked.CompareExchange(ref _armed, 0, 1) == 1)
             {

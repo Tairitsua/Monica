@@ -17,7 +17,7 @@
             <dl>
                 <div><dt>@L["Runtime:Config:SchedulingPollInterval"]</dt><dd>@Interval(c.SchedulingPollInterval)</dd></div>
                 <div><dt>@L["Runtime:Config:WorkerPollInterval"]</dt><dd>@Interval(c.WorkerPollInterval)</dd></div>
-                <div><dt>@L["Runtime:Config:SnapshotSyncInterval"]</dt><dd>@Interval(c.SnapshotSyncInterval)</dd></div>
+                <div><dt>@L["Runtime:Config:PublicationRevision"]</dt><dd>@(c.PublicationRevision?.ToString() ?? L["Runtime:Coordination:Unversioned"].Value)</dd></div>
                 <div><dt>@L["Runtime:Config:CoordinatorLeaseDuration"]</dt><dd>@Interval(c.CoordinatorLeaseDuration)</dd></div>
             </dl>
         </section>
@@ -27,15 +27,12 @@
                 <div><dt>@L["Runtime:Config:ExecutionLeaseDuration"]</dt><dd>@Interval(c.ExecutionLeaseDuration)</dd></div>
                 <div><dt>@L["Runtime:Config:ExecutionLeaseRenewInterval"]</dt><dd>@Interval(c.ExecutionLeaseRenewInterval)</dd></div>
                 <div><dt>@L["Runtime:Config:ExecutionRetryDelay"]</dt><dd>@Interval(c.ExecutionRetryDelay)</dd></div>
-                <div><dt>@L["Runtime:Config:ExecutionCancellationGracePeriod"]</dt><dd>@Interval(c.ExecutionCancellationGracePeriod)</dd></div>
-                <div><dt>@L["Runtime:Config:WorkerShutdownGracePeriod"]</dt><dd>@Interval(c.WorkerShutdownGracePeriod)</dd></div>
             </dl>
         </section>
         <section class="runtime-config__group" aria-labelledby="runtime-config-capacity-heading">
             <h3 id="runtime-config-capacity-heading"><span class="runtime-config__tile" data-role="info"><MoIcon Icon="@MoIcons.Cpu" Size="14px" /></span>@L["Runtime:Config:Group:Capacity"]</h3>
             <dl>
-                <div><dt>@L["Runtime:Config:MaxWorkerExecutionThreads"]</dt><dd>@c.MaxWorkerExecutionThreads</dd></div>
-                <div><dt>@L["Runtime:Config:MaxClaimBatchSize"]</dt><dd>@c.MaxClaimBatchSize</dd></div>
+                <div><dt>@L["Runtime:Config:WorkerConcurrency"]</dt><dd>@c.WorkerConcurrency</dd></div>
                 <div><dt>@L["Runtime:Config:MaxRecurringMaterializationsPerCycle"]</dt><dd>@c.MaxRecurringMaterializationsPerCycle</dd></div>
                 <div><dt>@L["Runtime:Config:MaxExpiredLeaseRecoveriesPerCycle"]</dt><dd>@c.MaxExpiredLeaseRecoveriesPerCycle</dd></div>
             </dl>

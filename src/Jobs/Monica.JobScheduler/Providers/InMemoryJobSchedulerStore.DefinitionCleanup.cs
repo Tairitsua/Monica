@@ -1,7 +1,6 @@
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
-using Monica.Locker.Leases;
 
 namespace Monica.JobScheduler.Providers;
 
@@ -11,17 +10,16 @@ public sealed partial class InMemoryJobSchedulerStore
 
     /// <inheritdoc />
     public Task<JobDefinitionCleanupSnapshot> QueryDefinitionCleanupAsync(string schedulerScopeKey,
-        JobDefinitionCleanupQuery query, TimeSpan ownerStaleAfter, CancellationToken cancellationToken = default)
+        JobDefinitionCleanupQuery query, CancellationToken cancellationToken = default)
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
         query.Validate();
-        if (ownerStaleAfter <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ownerStaleAfter));
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
             var now = UtcNow;
             var definitions = _definitions.Values.Where(row => row.SchedulerScopeKey == schedulerScopeKey).ToArray();
-            var candidates = definitions.Select(row => AssessCleanupUnsafe(schedulerScopeKey, row.Id, now - ownerStaleAfter))
+            var candidates = definitions.Select(row => AssessCleanupUnsafe(schedulerScopeKey, row.Id))
                 .Where(row => row.State != JobDefinitionCleanupState.Published).ToArray();
             var filtered = candidates.Where(row => (query.OwnerKey is null || row.Id.OwnerKey == query.OwnerKey)
                 && (string.IsNullOrWhiteSpace(query.SearchText)
@@ -52,27 +50,25 @@ public sealed partial class InMemoryJobSchedulerStore
         lock (_gate)
             return Task.FromResult(new JobDefinitionCleanupPlan
             {
-                Items = ids.Select(id => AssessCleanupUnsafe(schedulerScopeKey, id, UtcNow - OwnerStaleAfter)).ToArray(),
+                Items = ids.Select(id => AssessCleanupUnsafe(schedulerScopeKey, id)).ToArray(),
                 CancelQueued = cancelQueued
             });
     }
 
-    private TimeSpan OwnerStaleAfter => (options?.Value.SnapshotSyncInterval ?? TimeSpan.FromSeconds(30)) * 3;
 
-    private JobDefinitionCleanupItem AssessCleanupUnsafe(string scope, JobId id, DateTimeOffset staleBefore)
+    private JobDefinitionCleanupItem AssessCleanupUnsafe(string scope, JobId id)
     {
         var key = new DefinitionKey(scope, id.OwnerKey, id.JobKey);
         if (!_definitions.TryGetValue(key, out var definition))
             return new JobDefinitionCleanupItem { Id = id, State = JobDefinitionCleanupState.Missing };
         definition = WithOwnerObservationUnsafe(definition);
         _owners.TryGetValue((scope, id.OwnerKey), out var owner);
-        var executions = _executionInstances.Values.Where(row => GetExecutionGateKey(row.Template) == key).ToArray();
+        var executions = _executionInstances.Values.Where(row => DefinitionKeyOf(row.Template) == key).ToArray();
         var queued = executions.Where(row => row.State == JobExecutionState.Queued).ToArray();
         var running = executions.Count(row => row.State == JobExecutionState.Running);
-        var leased = Math.Max(_executionGates.GetValueOrDefault(key)?.ActiveCount ?? 0,
-            executions.Count(row => row.ExecutionLeaseToken is not null));
+        var leased = executions.Count(row => row.ExecutionLeaseToken is not null);
         var state = owner.Hash is null ? JobDefinitionCleanupState.OwnerUnconfirmed : definition.IsPresent
-            ? definition.LastObservedAtUtc < staleBefore ? JobDefinitionCleanupState.OwnerUnconfirmed : JobDefinitionCleanupState.Published
+            ? JobDefinitionCleanupState.Published
             : running > 0 || leased > 0 ? JobDefinitionCleanupState.Running
             : queued.Length > 0 ? JobDefinitionCleanupState.Queued : JobDefinitionCleanupState.Ready;
         return new JobDefinitionCleanupItem
@@ -97,7 +93,7 @@ public sealed partial class InMemoryJobSchedulerStore
         lock (_gate)
         {
             var now = UtcNow;
-            var current = request.Targets.Select(target => AssessCleanupUnsafe(schedulerScopeKey, target.Id, now - OwnerStaleAfter)).ToArray();
+            var current = request.Targets.Select(target => AssessCleanupUnsafe(schedulerScopeKey, target.Id)).ToArray();
             if (current.Where((item, index) => item.Stamp != request.Targets[index].ExpectedStamp).Any())
                 return Task.FromResult(new JobDefinitionMaintenanceResult { Status = JobDefinitionMaintenanceStatus.Changed, AtUtc = now });
             if (current.Any(item => !item.CanRemove(request.CancelQueued))
@@ -106,7 +102,7 @@ public sealed partial class InMemoryJobSchedulerStore
             foreach (var item in current)
             {
                 var key = new DefinitionKey(schedulerScopeKey, item.Id.OwnerKey, item.Id.JobKey);
-                foreach (var execution in _executionInstances.Values.Where(row => GetExecutionGateKey(row.Template) == key
+                foreach (var execution in _executionInstances.Values.Where(row => DefinitionKeyOf(row.Template) == key
                              && row.State == JobExecutionState.Queued))
                 {
                     execution.State = JobExecutionState.Cancelled;
@@ -116,7 +112,6 @@ public sealed partial class InMemoryJobSchedulerStore
                         "Queued execution cancelled by definition cleanup", null));
                 }
                 _recurringCursors.Remove(key);
-                _executionGates.Remove(key);
                 _definitions.Remove(key);
             }
             return Task.FromResult(new JobDefinitionMaintenanceResult
@@ -143,7 +138,6 @@ public sealed partial class InMemoryJobSchedulerStore
     {
         _owners.TryGetValue((scope, ownerKey), out var owner);
         // This concrete store completes snapshot reads synchronously under the same shared monitor.
-        var lease = MemoryLeases.GetSnapshotAsync(new LeaseResource(scope, "jobscheduler:owner:" + ownerKey), token).GetAwaiter().GetResult();
         var executions = _executionInstances.Values.Where(row => row.Template.SchedulerScopeKey == scope
             && row.Template.OwnerKey == ownerKey).ToArray();
         return new JobOwnerRetirementPreview
@@ -154,9 +148,7 @@ public sealed partial class InMemoryJobSchedulerStore
             DefinitionCount = _definitions.Keys.Count(key => key.SchedulerScopeKey == scope && key.OwnerKey == ownerKey),
             QueuedCount = executions.Count(row => row.State == JobExecutionState.Queued),
             RunningCount = executions.Count(row => row.State == JobExecutionState.Running),
-            ActiveLeaseCount = Math.Max(_executionGates.Where(pair => pair.Key.SchedulerScopeKey == scope && pair.Key.OwnerKey == ownerKey)
-                .Sum(pair => pair.Value.ActiveCount), executions.Count(row => row.ExecutionLeaseToken is not null)),
-            HasActivePublisher = lease.Leases.Any(row => row.ExpiresAtUtc > lease.ObservedAtUtc)
+            ActiveLeaseCount = executions.Count(row => row.ExecutionLeaseToken is not null),
         };
     }
 

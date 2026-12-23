@@ -145,27 +145,16 @@ public sealed class JobSchedulerStoreCleanupTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CleanupHistoryAsync_WhenMaintenanceGrantIsReplaced_ShouldFenceTheOldCoordinator(bool useEfCore)
+    public async Task CleanupHistoryAsync_WhenReplayed_ShouldNotDeleteRetainedHistory(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, _now);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("jobs.fenced"));
         await CompleteExecutionsAsync(fixture, StoreFixture.OWNER_A, "jobs.fenced", 3);
         await SetRetentionAsync(fixture, StoreFixture.OWNER_A, "jobs.fenced", 1);
-        var original = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:maintenance"), "original-maintainer", TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)
-            ?? throw new InvalidOperationException("The original maintenance grant was not acquired.");
-        fixture.Time.Advance(TimeSpan.FromSeconds(31));
-        var replacement = await fixture.Store.CoordinatorLeases.TryAcquireAsync(
-            new LeaseResource(fixture.Scope, "jobscheduler:maintenance"), "replacement-maintainer", TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)
-            ?? throw new InvalidOperationException("The replacement maintenance grant was not acquired.");
-
-        Func<Task> staleCleanup = () => fixture.Store.CleanupHistoryAsync(
-            CleanupRequest(fixture) with { CoordinatorLease = JobCoordinatorLeaseAdapter.ToKey(original.Identity) }, TestContext.Current.CancellationToken);
-        await staleCleanup.Should().ThrowAsync<InvalidOperationException>();
-        (await QueryJobAsync(fixture, StoreFixture.OWNER_A, "jobs.fenced")).Should().HaveCount(3);
-
-        var result = await fixture.Store.CleanupHistoryAsync(
-            CleanupRequest(fixture) with { CoordinatorLease = JobCoordinatorLeaseAdapter.ToKey(replacement.Identity) }, TestContext.Current.CancellationToken);
+        var result = await fixture.Store.CleanupHistoryAsync(CleanupRequest(fixture), TestContext.Current.CancellationToken);
+        var replay = await fixture.Store.CleanupHistoryAsync(CleanupRequest(fixture), TestContext.Current.CancellationToken);
+        replay.DeletedCount.Should().Be(0);
+        (await QueryJobAsync(fixture, StoreFixture.OWNER_A, "jobs.fenced")).Should().HaveCount(1);
         result.DeletedCount.Should().Be(2);
         result.CompletedScan.Should().BeTrue();
     }

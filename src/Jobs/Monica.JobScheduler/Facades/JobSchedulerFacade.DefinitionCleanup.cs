@@ -14,8 +14,7 @@ public sealed partial class JobSchedulerFacade
         CancellationToken cancellationToken = default) => ExecuteAsync(() =>
         {
             EnsureDefinitionMaintenanceEnabled();
-            return store.QueryDefinitionCleanupAsync(_schedulerScopeKey, query,
-                options.Value.SnapshotSyncInterval * OWNER_ONLINE_THRESHOLD_SNAPSHOT_MULTIPLIER, cancellationToken);
+            return store.QueryDefinitionCleanupAsync(_schedulerScopeKey, query, cancellationToken);
         }, "assess definition cleanup", cancellationToken);
 
     /// <summary>Freezes the exact removal selection and explicit queue-cancellation choice for review.</summary>

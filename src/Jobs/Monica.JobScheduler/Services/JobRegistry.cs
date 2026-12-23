@@ -83,10 +83,7 @@ public class JobRegistry(
                     continue;
                 }
 
-                var argumentsType = definition.JobArgsClrType
-                    ?? throw new JobRegistrationException(
-                        $"Triggered job '{declaration.JobKey}' does not declare an argument CLR type.",
-                        declaration.JobKey);
+                if (definition.JobArgsClrType is not { } argumentsType) continue;
                 var argumentsKey = argumentsType.FullName
                     ?? throw new JobRegistrationException(
                         $"Argument CLR type '{argumentsType.Name}' for job '{declaration.JobKey}' has no full name.",

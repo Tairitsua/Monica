@@ -13,7 +13,7 @@ public static class JobFixtureExtensions
     public static Task ExecuteAsync<TJob>(
         this BuildingBlockFixture<TJob> fixture,
         CancellationToken cancellationToken = default)
-        where TJob : RecurringJob
+        where TJob : class, IJob
     {
         ArgumentNullException.ThrowIfNull(fixture);
         return fixture.BuildingBlock.ExecuteAsync(cancellationToken);
@@ -26,7 +26,7 @@ public static class JobFixtureExtensions
         this BuildingBlockFixture<TJob> fixture,
         TArgs parameters,
         CancellationToken cancellationToken = default)
-        where TJob : TriggeredJob<TArgs>
+        where TJob : class, IJob<TArgs>
         where TArgs : class
     {
         ArgumentNullException.ThrowIfNull(fixture);

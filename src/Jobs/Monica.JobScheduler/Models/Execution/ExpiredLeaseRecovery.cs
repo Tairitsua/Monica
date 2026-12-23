@@ -6,8 +6,6 @@ namespace Monica.JobScheduler.Models.Execution;
 /// </summary>
 public sealed record ExpiredLeaseRecoveryRequest
 {
-    /// <summary>Gets the automatic scope maintenance grant, when invoked by a hosted coordinator.</summary>
-    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
 
     /// <summary>
     /// Gets the scheduler scope to repair.
@@ -57,7 +55,7 @@ public sealed record ExpiredLeaseRecoveryRequest
 
     internal JobExecutionTransition ResolveOutcome(
         DateTimeOffset now,
-        DateTimeOffset? attemptStartedAtUtc,
+        bool timeoutObserved,
         JobExecutionTemplate template,
         int leaseLossCount,
         int retryAttempt,
@@ -69,14 +67,14 @@ public sealed record ExpiredLeaseRecoveryRequest
         }
 
         var losses = leaseLossCount + 1;
-        var exceededTimeout = attemptStartedAtUtc is { } startedAt && now - startedAt > template.MaxExecutionTimeout;
-        if (!exceededTimeout && losses < MaxLeaseLossesBeforeFailure)
+        // Elapsed wall time includes downtime. Only a worker can attest that this attempt timed out.
+        if (!timeoutObserved && losses < MaxLeaseLossesBeforeFailure)
         {
             return new(JobExecutionState.Queued, "Expired execution lease recovered", AvailableAtUtc: now,
                 CountsLeaseLoss: true);
         }
 
-        var reason = exceededTimeout
+        var reason = timeoutObserved
             ? "Expired lease recovered after the attempt exceeded MaxExecutionTimeout"
             : $"Expired lease recovered after {losses} lost leases";
         return JobExecutionTransition.Failure(now, RetryDelay, retryAttempt, template.RetryCount, recoveryReason: reason)

@@ -114,11 +114,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 static row => (new JobId(row.OwnerKey, row.JobKey), row.State),
                 static row => row.Count);
 
-            var cursorEntities = await dbContext.RecurringCursors.AsNoTracking()
-                .Where(cursor => cursor.SchedulerScopeKey == schedulerScopeKey)
-                .Where(CreateIdentityPredicate<JobRecurringCursorEntity>(identities))
-                .ToArrayAsync(token);
-            var cursors = cursorEntities.ToDictionary(
+            var cursors = entities.Where(row => row.ScheduleJson.Length != 0).ToDictionary(
                 static cursor => new JobId(cursor.OwnerKey, cursor.JobKey),
                 ToCursor);
 

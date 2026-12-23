@@ -22,7 +22,7 @@ For a new feature, start with the object that can reject an invalid change. For 
 | Load a tracked aggregate or project a read | `Repository` | [Repository and context](references/templates/repository.md) |
 | Describe a fact for EventBus consumers | `DomainEvent` | [Event contract](references/templates/domain-event.md) |
 | React to local, distributed or batched deliveries | `LocalEventHandler` or `DistributedEventHandler` | [Event handler](references/templates/event-handler.md) |
-| Schedule recurring work or trigger a separate run | `RecurringJob` or `TriggeredJob` | [Job](references/templates/job.md) |
+| Schedule recurring work or trigger a separate run | `IJob` or `IJob<TArgs>` | [Job](references/templates/job.md) |
 | Define a Startup or Managed setting | `Configuration` | [Options](references/templates/configuration.md) |
 | Own a connection or continuous consumer | `HostedService` | [Hosted service](references/templates/hosted-service.md) |
 

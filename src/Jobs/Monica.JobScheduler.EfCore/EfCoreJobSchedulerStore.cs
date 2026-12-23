@@ -22,9 +22,9 @@ namespace Monica.JobScheduler.EfCore;
 /// Persists the immutable job catalog and durable execution queue in one relational database.
 /// </summary>
 /// <remarks>
-/// PostgreSQL and Vastbase mutations use short read-committed transactions and explicit Gate-before-Execution row
+/// PostgreSQL and Vastbase mutations use short read-committed transactions and explicit Job-before-Execution row
 /// locks. SQLite retains a serializable fixture boundary. Every operation owns its context; no connection survives
-/// into user job code. Renewal locks only its execution and never acquires a Gate.
+/// into user job code. Renewal locks only its execution and never locks a job.
 /// </remarks>
 public sealed partial class EfCoreJobSchedulerStore(
     IDbContextFactory<JobSchedulerDbContext> dbContextFactory,
@@ -114,11 +114,11 @@ public sealed partial class EfCoreJobSchedulerStore(
 
     private Task<TResult> WriteAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
-        CancellationToken cancellationToken, JobCoordinatorLeaseKey? coordinatorLease = null,
+        CancellationToken cancellationToken,
         [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default) =>
         RunStoreOperationAsync(operationName, operationName is nameof(RenewLeaseAsync) or nameof(CompleteAttemptAsync)
             or nameof(ReleaseLeaseAsync), (trace, token) => WriteCoreAsync(operation, token,
-                GetOperationTimeout(operationName), trace, coordinatorLease), cancellationToken, requestDeadline);
+                GetOperationTimeout(operationName), trace), cancellationToken, requestDeadline);
 
     private TimeSpan GetOperationTimeout(string operationName) =>
         operationName is nameof(CompleteAttemptAsync) or nameof(ReleaseLeaseAsync)
@@ -186,8 +186,7 @@ public sealed partial class EfCoreJobSchedulerStore(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
         TimeSpan operationTimeout,
-        JobSchedulerStoreOperationTrace trace,
-        JobCoordinatorLeaseKey? coordinatorLease = null)
+        JobSchedulerStoreOperationTrace trace)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -205,7 +204,6 @@ public sealed partial class EfCoreJobSchedulerStore(
                 try
                 {
                     trace.Enter("query");
-                    await ValidateCoordinatorLeaseAsync(dbContext, coordinatorLease, cancellationToken);
                     var result = await operation(dbContext, cancellationToken);
                     await TrimExecutionHistoryAsync(dbContext, cancellationToken);
                     SetMutationVersions(dbContext);
@@ -264,7 +262,7 @@ public sealed partial class EfCoreJobSchedulerStore(
                     constraint = GetVastbaseIdentityConstraint(current, updateException);
                 }
 
-                if (constraint is "PK_JobExecutions" or "PK_JobExecutionGates" or "PK_JobSchedulerOwners")
+                if (constraint is "PK_JobExecutions" or "PK_JobDefinitions" or "PK_JobSchedulerOwners")
                 {
                     return true;
                 }
@@ -290,7 +288,7 @@ public sealed partial class EfCoreJobSchedulerStore(
             var constraint = entry.Entity switch
             {
                 JobExecutionEntity => "PK_JobExecutions",
-                JobExecutionGateEntity => "PK_JobExecutionGates",
+                JobDefinitionEntity => "PK_JobDefinitions",
                 JobSchedulerOwnerEntity => "PK_JobSchedulerOwners",
                 _ => null
             };

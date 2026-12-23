@@ -111,7 +111,7 @@ public sealed class JobDefinitionCleanupPageStateTests
         await using var state = harness.State;
         await state.RefreshAsync(new());
         state.SelectReadyPage();
-        harness.Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+        harness.Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<JobDefinitionCleanupSnapshot>(new IOException("Store unavailable")));
         await state.RefreshAsync(new());
         Assert.NotNull(state.Snapshot);
@@ -127,11 +127,11 @@ public sealed class JobDefinitionCleanupPageStateTests
     {
         var harness = await Harness.CreateAsync();
         var completion = new TaskCompletionSource<JobDefinitionCleanupSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        harness.Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(completion.Task);
+        harness.Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<CancellationToken>()).Returns(completion.Task);
         var pending = harness.State.RefreshAsync(new());
         var retirement = harness.State.DisposeAsync().AsTask();
         Assert.False(retirement.IsCompleted);
-        completion.SetResult(await harness.Store.QueryDefinitionCleanupAsync(SCOPE, new(), TimeSpan.FromMinutes(1), Token));
+        completion.SetResult(await harness.Store.QueryDefinitionCleanupAsync(SCOPE, new(), Token));
         await Task.WhenAll(pending, retirement).WaitAsync(TimeSpan.FromSeconds(10), Token);
         Assert.Null(harness.State.Snapshot);
         await harness.State.DisposeAsync();
@@ -197,8 +197,8 @@ public sealed class JobDefinitionCleanupPageStateTests
 
         private Harness(bool autonomous)
         {
-            Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
-                .Returns(call => Store.QueryDefinitionCleanupAsync(call.ArgAt<string>(0), call.ArgAt<JobDefinitionCleanupQuery>(1), call.ArgAt<TimeSpan>(2), call.ArgAt<CancellationToken>(3)));
+            Boundary.QueryDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupQuery>(), Arg.Any<CancellationToken>())
+                .Returns(call => Store.QueryDefinitionCleanupAsync(call.ArgAt<string>(0), call.ArgAt<JobDefinitionCleanupQuery>(1), call.ArgAt<CancellationToken>(2)));
             Boundary.PreviewDefinitionCleanupAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<JobId>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call => Store.PreviewDefinitionCleanupAsync(call.ArgAt<string>(0), call.ArgAt<IReadOnlyList<JobId>>(1), call.ArgAt<bool>(2), call.ArgAt<CancellationToken>(3)));
             Boundary.RemoveDefinitionsAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupRequest>(), Arg.Any<CancellationToken>())

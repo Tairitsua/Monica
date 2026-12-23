@@ -20,11 +20,7 @@ using Monica.Locker.Leases;
 
 namespace Monica.JobScheduler.Services.Support;
 
-/// <summary>
-/// Runs owner scheduling and independent scope recovery/history loops. Durable coordinator leases suppress replica
-/// duplication; each coordinated mutation validates its grant before locking job state. Maintenance includes owners
-/// no longer present on any running host. Manual hosts retain their isolated catalog without background loops.
-/// </summary>
+/// <summary>Publishes each local owner at startup, advances due cursors and coordinates scope maintenance.</summary>
 internal sealed class JobSchedulingHostedService(
     IJobSchedulerStore store,
     IReadOnlyList<JobOwnerSnapshot> snapshots,
@@ -42,11 +38,13 @@ internal sealed class JobSchedulingHostedService(
     : MoBackgroundService(observableRegistry, hostedServiceOptions, serviceScopeFactory, logger), IRoleLifecycleParticipant
 {
     private readonly ModuleJobSchedulerOption _options = schedulerOptions.Value;
-    private readonly ConcurrentDictionary<string, LeaseCoordinator> _ownerCoordinators = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, RoleWorkAdmission> _ownerAdmissions = new(StringComparer.Ordinal);
     private readonly LeaseCoordinator _coordinators = new(store.CoordinatorLeases,
         schedulerOptions.Value.WorkerInstanceId, timeProvider, logger, CoordinatorOptions(schedulerOptions.Value), meterFactory);
-    private readonly Dictionary<string, (string Grant, DateTimeOffset NextSync)> _publications = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _published = new(StringComparer.Ordinal);
+    private readonly Counter<long>? _skipped = meterFactory?.Create(Metrics.JobExecutionWorkerMetricNames.MeterName)
+        .CreateCounter<long>("monica.jobscheduler.occurrences.skipped", "occurrences");
+    private TimeSpan _nextDelay;
     private readonly LeaseCoordinator? _historyCoordinator = historyCleanupLeases is null ? null : new(
         historyCleanupLeases.Store, schedulerOptions.Value.WorkerInstanceId, timeProvider, logger,
         CoordinatorOptions(schedulerOptions.Value), meterFactory);
@@ -56,8 +54,6 @@ internal sealed class JobSchedulingHostedService(
     private bool _recoveryReady;
     private JobId? _cleanupAfterJob;
     private DateTimeOffset _nextCleanupUtc;
-    private int _nextMaterializationOwnerIndex;
-    private bool _manualCatalogInitialized;
 
     private static LeaseCoordinatorOptions CoordinatorOptions(ModuleJobSchedulerOption options) => new()
     {
@@ -86,15 +82,13 @@ internal sealed class JobSchedulingHostedService(
             // the scheduler's database roles alive after its protected work has drained.
             _coordinators.Dispose();
             _historyCoordinator?.Dispose();
-            await Task.WhenAll(_ownerCoordinators.Values.Select(owner => owner.DisposeAsync().AsTask())
-                .Append(_coordinators.DisposeAsync().AsTask())
-                .Append(_historyCoordinator?.DisposeAsync().AsTask() ?? Task.CompletedTask));
+            await Task.WhenAll(_coordinators.DisposeAsync().AsTask(),
+                _historyCoordinator?.DisposeAsync().AsTask() ?? Task.CompletedTask);
         }
     }
 
     public override void Dispose()
     {
-        foreach (var owner in _ownerCoordinators.Values) owner.Dispose();
         _coordinators.Dispose();
         _historyCoordinator?.Dispose();
         base.Dispose();
@@ -106,6 +100,7 @@ internal sealed class JobSchedulingHostedService(
         {
             try
             {
+                if (plane == Plane.Scheduling) _nextDelay = _options.SchedulingPollInterval;
                 await cycle(stoppingToken);
                 ReportCycle(plane, null);
             }
@@ -118,7 +113,10 @@ internal sealed class JobSchedulingHostedService(
                 ReportCycle(plane, exception);
             }
             var delay = _options.SchedulingPollInterval * (0.9 + Random.Shared.NextDouble() * 0.1);
-            await Task.Delay(delay, timeProvider, stoppingToken);
+            if (plane == Plane.Scheduling)
+                await runtimeState.WaitForScheduleAsync(_nextDelay, timeProvider, stoppingToken);
+            else
+                await Task.Delay(delay, timeProvider, stoppingToken);
         }
     }
 
@@ -143,90 +141,93 @@ internal sealed class JobSchedulingHostedService(
             if (!_schedulingReady || !_recoveryReady) return;
 
             if (!runtimeState.SchedulingReady)
-                runtimeState.SetScheduling(true, $"Owner scheduling is active or standing by for {snapshots.Count} logical owner(s).");
+                runtimeState.SetScheduling(true, $"Scheduling is active for {snapshots.Count} logical owner(s).");
             var warning = runtimeState.OwnerWarning ?? runtimeState.CleanupWarning;
             var state = warning is null ? HostedServiceState.Running : HostedServiceState.Degraded;
             if (RuntimeInfo.CurrentState != state)
-                RecordState(warning ?? "Owner scheduling is active or standing by", state);
+                RecordState(warning ?? "Scheduling is active", state);
         }
     }
 
     internal async Task ScheduleAsync(CancellationToken cancellationToken)
     {
-        var scopeKey = _options.SchedulerScopeKey;
+        List<string>? failures = null;
+        var owners = new List<string>();
+        foreach (var snapshot in snapshots)
+        {
+            var owner = snapshot.OwnerKey;
+            if (IsSuspended(owner)) continue;
+            if (!_published.Contains(owner))
+            {
+                using var admission = AdmitOwner(owner);
+                if (admission is null) continue;
+                try
+                {
+                    var result = await store.SyncOwnerSnapshotAsync(snapshot, cancellationToken);
+                    _published.Add(owner);
+                    if (result.Superseded)
+                        Logger.LogInformation("Retaining the newer publication for owner {OwnerKey}", owner);
+                }
+                catch (Exception error) when (_options.AutonomousWork && !cancellationToken.IsCancellationRequested)
+                {
+                    (failures ??= []).Add($"{owner}: {error.Message}");
+                    Logger.LogError(error, "Could not publish owner {OwnerKey}", owner);
+                    continue;
+                }
+            }
+            if (snapshot.HasRecurringJobs && !IsSuspended(owner)) owners.Add(owner);
+        }
+
         if (!_options.AutonomousWork)
         {
-            if (_manualCatalogInitialized) return;
-            foreach (var snapshot in snapshots)
-            {
-                using var admission = AdmitOwner(snapshot.OwnerKey);
-                if (admission is not null) await store.SyncOwnerSnapshotAsync(snapshot, cancellationToken);
-            }
-            _manualCatalogInitialized = true;
-            runtimeState.SetScheduling(true, "The isolated local catalog is ready; automatic scheduling and maintenance are held.");
+            runtimeState.SetScheduling(true, "The isolated local catalog is ready. Automatic scheduling is disabled.");
             return;
         }
-        // Custom activation policies can expose suspension without an application-model lifecycle publisher.
-        if (roleHealth is null)
-            foreach (var suspended in activation?.SuspendedWorkloadOwners ?? [])
-                await RetireOwnerAsync(suspended, cancellationToken).ConfigureAwait(false);
-        var budget = _options.MaxRecurringMaterializationsPerCycle;
-        var available = false;
-        List<string>? failures = null;
-        for (var visited = 0; visited < snapshots.Count; visited++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var snapshot = snapshots[(_nextMaterializationOwnerIndex + visited) % snapshots.Count];
-            var ownerKey = snapshot.OwnerKey;
-            using var admission = AdmitOwner(ownerKey);
-            if (admission is null) continue;
-            try
-            {
-                var coordinator = _ownerCoordinators.GetOrAdd(ownerKey, _ => new LeaseCoordinator(
-                    store.CoordinatorLeases, _options.WorkerInstanceId, timeProvider, Logger, CoordinatorOptions(_options), meterFactory));
-                var context = await coordinator.GetAsync(new LeaseResource(scopeKey,
-                    JobCoordinatorLeaseAdapter.PREFIX + "owner:" + ownerKey), cancellationToken);
-                if (IsSuspended(ownerKey)) continue;
-                if (context is not null)
-                {
-                    using var term = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.StoppingToken);
-                    var lease = JobCoordinatorLeaseAdapter.ToKey(context.Identity);
-                    await SyncOwnerStateAsync(snapshot, lease, term.Token);
-                    if (snapshot.HasRecurringJobs && budget > 0)
-                        await MaterializeAsync(ownerKey, lease, term.Token);
-                    runtimeState.RecordOwnerSchedulingWork(timeProvider.GetUtcNow());
-                }
-                available = true;
-            }
-            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-            {
-                (failures ??= []).Add($"{ownerKey}: {error.Message}");
-                Logger.LogError(error, "Scheduling failed for owner {OwnerKey}", ownerKey);
-            }
-        }
-        if (snapshots.Count > 0)
-            _nextMaterializationOwnerIndex = (_nextMaterializationOwnerIndex + 1) % snapshots.Count;
-        runtimeState.OwnerWarning = failures is null ? null : string.Join(" | ", failures);
-        if (!available && failures is not null)
-            throw new InvalidOperationException($"All eligible scheduler owners failed. {runtimeState.OwnerWarning}");
 
-        async Task MaterializeAsync(string ownerKey, JobCoordinatorLeaseKey lease, CancellationToken token)
+        if (owners.Count > 0)
         {
-            // The budget is shared even if this owner fails after committing some occurrences.
-            var due = await store.GetDueRecurringSchedulesAsync(scopeKey, ownerKey, budget, token);
-            foreach (var cursor in due)
+            var window = await store.GetScheduleWindowAsync(_options.SchedulerScopeKey, owners,
+                _options.MaxRecurringMaterializationsPerCycle, cancellationToken);
+            if (window.NextDelay is { } delay) WakeAfter(delay);
+            foreach (var cursor in window.Due)
             {
-                if (IsSuspended(ownerKey)) return;
-                token.ThrowIfCancellationRequested();
-                var occurrence = cursor.NextOccurrenceUtc!.Value;
-                var result = await store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
+                var owner = cursor.Key.OwnerKey;
+                using var admission = AdmitOwner(owner);
+                if (admission is null) continue;
+                try
                 {
-                    CoordinatorLease = lease, CursorKey = cursor.Key, ExpectedVersion = cursor.Version,
-                    ExpectedOccurrenceUtc = occurrence, InstanceId = CreateRecurringInstanceId(cursor.Key, occurrence)
-                }, token);
-                if (result.Status == RecurringMaterializationStatus.Materialized) budget--;
+                    var occurrence = cursor.NextOccurrenceUtc!.Value;
+                    var result = await store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
+                    {
+                        CursorKey = cursor.Key, ExpectedVersion = cursor.Version, ExpectedOccurrenceUtc = occurrence,
+                        InstanceId = CreateRecurringInstanceId(cursor.Key, occurrence)
+                    }, cancellationToken);
+                    if (result.Status == RecurringMaterializationStatus.Materialized) runtimeState.WakeWorker();
+                    if (result.Status == RecurringMaterializationStatus.Skipped)
+                        _skipped?.Add(1, new KeyValuePair<string, object?>("owner", owner),
+                            new KeyValuePair<string, object?>("job", cursor.Key.JobKey));
+                    if (result.Cursor is { NextOccurrenceUtc: { } next } updated)
+                        WakeAfter(next - updated.UpdatedAtUtc);
+                }
+                catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+                {
+                    (failures ??= []).Add($"{owner}: {error.Message}");
+                    Logger.LogError(error, "Could not advance {OwnerKey}/{JobKey}", owner, cursor.Key.JobKey);
+                }
             }
         }
+        runtimeState.OwnerWarning = failures is null ? null : string.Join(" | ", failures);
+        if (_published.Count == 0 && failures is not null)
+            throw new InvalidOperationException($"All eligible scheduler owners failed. {runtimeState.OwnerWarning}");
+        runtimeState.RecordOwnerSchedulingWork(timeProvider.GetUtcNow());
+    }
+
+    private void WakeAfter(TimeSpan delay)
+    {
+        if (delay >= _nextDelay) return;
+        var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(10, 101));
+        var target = (delay > TimeSpan.Zero ? delay : TimeSpan.Zero) + jitter;
+        if (target < _nextDelay) _nextDelay = target;
     }
 
     internal async Task RecoverAsync(CancellationToken cancellationToken)
@@ -236,15 +237,14 @@ internal sealed class JobSchedulingHostedService(
         if (context is null) return;
         using var term = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.StoppingToken);
         cancellationToken = term.Token;
-        var lease = JobCoordinatorLeaseAdapter.ToKey(context.Identity);
-        await store.RecoverExpiredLeasesAsync(new ExpiredLeaseRecoveryRequest
+        var recovered = await store.RecoverExpiredLeasesAsync(new ExpiredLeaseRecoveryRequest
         {
             SchedulerScopeKey = _options.SchedulerScopeKey,
-            CoordinatorLease = lease,
             MaxCount = _options.MaxExpiredLeaseRecoveriesPerCycle,
             RetryDelay = _options.ExecutionRetryDelay,
             MaxLeaseLossesBeforeFailure = _options.MaxLeaseLossesBeforeFailure
         }, cancellationToken);
+        if (recovered.Count > 0) runtimeState.WakeWorker();
         runtimeState.RecordLeaseRecoveryWork(timeProvider.GetUtcNow());
     }
 
@@ -267,18 +267,6 @@ internal sealed class JobSchedulingHostedService(
     private async Task RetireOwnerAsync(string owner, CancellationToken cancellationToken)
     {
         await _ownerAdmissions.GetOrAdd(owner, static _ => new()).CloseAndDrainAsync().WaitAsync(cancellationToken);
-        if (_ownerCoordinators.TryGetValue(owner, out var coordinator))
-            await coordinator.DisposeAsync();
-    }
-
-    private async Task SyncOwnerStateAsync(JobOwnerSnapshot snapshot, JobCoordinatorLeaseKey lease,
-        CancellationToken cancellationToken)
-    {
-        if (_publications.TryGetValue(snapshot.OwnerKey, out var last)
-            && last.Grant == lease.LeaseToken && timeProvider.GetUtcNow() < last.NextSync) return;
-
-        await store.SyncOwnerSnapshotAsync(snapshot with { CoordinatorLease = lease }, cancellationToken);
-        _publications[snapshot.OwnerKey] = (lease.LeaseToken, timeProvider.GetUtcNow().Add(_options.SnapshotSyncInterval));
     }
 
     private Task<LeaseContext?> GetCoordinatorAsync(string partition, CancellationToken cancellationToken) =>
@@ -296,10 +284,9 @@ internal sealed class JobSchedulingHostedService(
         if (context is null) return;
         using var term = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.StoppingToken);
         cancellationToken = term.Token;
-        var lease = _historyCoordinator is null ? JobCoordinatorLeaseAdapter.ToKey(context.Identity) : null;
         var result = await store.CleanupHistoryAsync(new JobHistoryCleanupRequest
         {
-            SchedulerScopeKey = _options.SchedulerScopeKey, CoordinatorLease = lease,
+            SchedulerScopeKey = _options.SchedulerScopeKey,
             AfterJob = _cleanupAfterJob, MaxDeletions = _options.MaxHistoryDeletionsPerCycle,
             MaxRetainedOrphanedExecutions = _options.MaxRetainedOrphanedExecutions
         }, cancellationToken);

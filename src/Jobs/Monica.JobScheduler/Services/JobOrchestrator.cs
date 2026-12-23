@@ -87,8 +87,7 @@ public sealed class JobOrchestrator(
             return null;
         }
 
-        var argumentsKey = execution.Template.JobArgsKey
-                           ?? throw new InvalidOperationException("Triggered execution has no argument identity.");
+        if (execution.Template.JobArgsKey is not { } argumentsKey) return null;
         var argumentsType = jobRegistry.GetJobArgsClrType(argumentsKey)
                             ?? throw new InvalidOperationException(
                                 $"Local worker does not contain argument type '{argumentsKey}'.");

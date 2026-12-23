@@ -67,7 +67,6 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
     {
         ValidatePositive(options.SchedulingPollInterval, nameof(options.SchedulingPollInterval));
         ValidatePositive(options.WorkerPollInterval, nameof(options.WorkerPollInterval));
-        ValidatePositive(options.SnapshotSyncInterval, nameof(options.SnapshotSyncInterval));
         ValidatePositive(options.CoordinatorLeaseDuration, nameof(options.CoordinatorLeaseDuration));
         ValidatePositive(options.StoreOperationTimeout, nameof(options.StoreOperationTimeout));
         if (options.MaxConcurrentStoreOperations < 2 || options.ReservedLeaseStoreOperations < 1
@@ -76,11 +75,7 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         ValidatePositive(options.ExecutionLeaseDuration, nameof(options.ExecutionLeaseDuration));
         ValidatePositive(options.ExecutionLeaseRenewInterval, nameof(options.ExecutionLeaseRenewInterval));
         ValidatePositive(options.ExecutionFinalizationTimeout, nameof(options.ExecutionFinalizationTimeout));
-        ValidatePositive(options.ExecutionStoreDrainTimeout, nameof(options.ExecutionStoreDrainTimeout));
-        ValidatePositive(options.ExecutionStoreRecoveryDelay, nameof(options.ExecutionStoreRecoveryDelay));
         ValidatePositive(options.ExecutionRetryDelay, nameof(options.ExecutionRetryDelay));
-        ValidatePositive(options.ExecutionCancellationGracePeriod, nameof(options.ExecutionCancellationGracePeriod));
-        ValidatePositive(options.WorkerShutdownGracePeriod, nameof(options.WorkerShutdownGracePeriod));
         ValidatePositive(options.HistoryCleanupInterval, nameof(options.HistoryCleanupInterval));
 
         if (options.StoreOperationTimeout > options.ExecutionLeaseRenewInterval)
@@ -89,34 +84,13 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
                 $"{nameof(options.StoreOperationTimeout)} must not exceed {nameof(options.ExecutionLeaseRenewInterval)}.");
         }
 
-        // Leave room for a complete retry after the first renewal times out.
-        var minimumLease = options.ExecutionLeaseRenewInterval + options.ExecutionLeaseRenewInterval
-                           + options.StoreOperationTimeout + options.ExecutionStopReserve;
-        if (options.ExecutionLeaseDuration <= minimumLease)
-        {
-            throw new InvalidOperationException(
-                $"{nameof(options.ExecutionLeaseDuration)} must exceed {minimumLease} " +
-                $"(2 × {nameof(options.ExecutionLeaseRenewInterval)} + {nameof(options.StoreOperationTimeout)} + " +
-                $"{nameof(options.ExecutionCancellationGracePeriod)} + the two-second safety margin).");
-        }
+        if (options.ExecutionLeaseDuration <= options.ExecutionLeaseRenewInterval + options.StoreOperationTimeout + TimeSpan.FromSeconds(2))
+            throw new InvalidOperationException("Execution lease must cover renewal, I/O timeout and a two-second safety margin.");
 
-        if (options.WorkerShutdownGracePeriod >= options.ExecutionLeaseDuration)
+        if (options.WorkerConcurrency < 1)
         {
             throw new InvalidOperationException(
-                $"{nameof(options.WorkerShutdownGracePeriod)} must be shorter than " +
-                $"{nameof(options.ExecutionLeaseDuration)}.");
-        }
-
-        if (options.MaxWorkerExecutionThreads < 1)
-        {
-            throw new InvalidOperationException(
-                $"{nameof(options.MaxWorkerExecutionThreads)} must be greater than zero.");
-        }
-
-        if (options.MaxClaimBatchSize is < 1 or > JobClaimRequest.MAX_COUNT)
-        {
-            throw new InvalidOperationException(
-                $"{nameof(options.MaxClaimBatchSize)} must be between 1 and {JobClaimRequest.MAX_COUNT}.");
+                $"{nameof(options.WorkerConcurrency)} must be greater than zero.");
         }
 
         if (options.MaxRecurringMaterializationsPerCycle < 1)
@@ -181,8 +155,8 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
     /// </summary>
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleJobSchedulerOption> discovery)
     {
-        var recurringJobs = TypeQuery.ConcreteClass.AssignableTo<IRecurringJob>();
-        var triggeredJobs = TypeQuery.ConcreteClass.ImplementsOpenGeneric(typeof(ITriggeredJob<>));
+        var recurringJobs = TypeQuery.ConcreteClass.AssignableTo<IJob>();
+        var triggeredJobs = TypeQuery.ConcreteClass.ImplementsOpenGeneric(typeof(IJob<>));
 
         discovery.Match(
             TypeQuery.AnyOf(recurringJobs, triggeredJobs),
@@ -213,14 +187,12 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
                         continue;
                     }
 
-                    var isRecurring = match.Shape.IsAssignableTo(typeof(IRecurringJob));
-                    var argumentsType = isRecurring
-                        ? null
-                        : match.OpenGenericInterfaces.Single().GenericArguments[0];
-                    var localDefinition = CreateLocalDefinition(
-                        match,
-                        isRecurring ? JobType.Recurring : JobType.Triggered,
-                        argumentsType);
+                    var parameterless = match.Shape.IsAssignableTo(typeof(IJob));
+                    var typed = match.Shape.GetOpenGenericInterfaceMatches(typeof(IJob<>)).ToArray();
+                    if ((parameterless ? 1 : 0) + typed.Length != 1)
+                        throw new JobRegistrationException("Implement exactly one job interface.", match.Type.FullName!);
+                    var argumentsType = parameterless ? null : typed[0].GenericArguments[0];
+                    var localDefinition = CreateLocalDefinition(match, argumentsType);
 
                     _localJobDefinitions.Add(localDefinition);
                     context.Registrations.Add(ServiceDescriptor.Transient(
@@ -250,7 +222,9 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         services.AddSingleton<JobRegistry>();
         services.AddSingleton<JobExecutor>();
         services.AddSingleton<JobOrchestrator>();
-        services.AddSingleton<ITriggeredJobManager, TriggeredJobManager>();
+        services.AddScoped<JobExecutionScope>();
+        services.AddScoped<IJobExecutionContext>(provider => provider.GetRequiredService<JobExecutionScope>());
+        services.AddSingleton<IJobManager, JobManager>();
         services.AddScoped<JobSchedulerFacade>();
         if (Option.AutonomousWork && Option.HistoryCleanupLeaseStore is { } cleanupSelection)
             services.AddSingleton(provider => new HistoryCleanupLeaseStore(
@@ -317,12 +291,14 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
 
     private LocalJobDefinition CreateLocalDefinition(
         BusinessTypeMatch match,
-        JobType jobType,
         Type? argumentsType)
     {
         var jobClrType = match.Type;
         var attribute = match.Shape.GetAttribute<JobConfigAttribute>() ?? new JobConfigAttribute();
-        var jobKey = jobClrType.FullName
+        var jobType = attribute.CronSchedule is null ? JobType.Triggered : JobType.Recurring;
+        if (argumentsType is not null && jobType == JobType.Recurring)
+            throw new JobRegistrationException("A scheduled job cannot require an enqueue payload.", jobClrType.FullName!);
+        var jobKey = attribute.JobKey ?? jobClrType.FullName
                      ?? throw new JobRegistrationException(
                          $"Job type '{jobClrType.Name}' must have a full name.",
                          jobClrType.Name);
@@ -456,6 +432,9 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     /// </summary>
     public TimeZoneInfo CronTimeZone { get; set; } = TimeZoneInfo.Local;
 
+    /// <summary>Deployment-issued revision, increasing on every rollout including rollback. Without it, drain incompatible replicas before deploying.</summary>
+    public long? PublicationRevision { get; set; }
+
     /// <summary>
     /// Gets the stable scheduler namespace configured through <see cref="ModuleJobSchedulerRegistrationExtensions.UseSchedulerScope"/>.
     /// </summary>
@@ -483,34 +462,21 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     /// <summary>
     /// Gets or sets the maximum number of attempts this process executes concurrently. The default is 4.
     /// </summary>
-    public int MaxWorkerExecutionThreads { get; set; } = 4;
+    public int WorkerConcurrency { get; set; } = 4;
 
     /// <summary>
-    /// Gets or sets the maximum durable rows claimed in one worker poll. The effective value never exceeds the
-    /// currently available worker slots and must be between 1 and 256. The default is 16.
+    /// Gets or sets the maximum recurring probe and maintenance interval. Defaults to five seconds.
+    /// The next local occurrence can wake the scheduler earlier.
     /// </summary>
-    public int MaxClaimBatchSize { get; set; } = 16;
+    public TimeSpan SchedulingPollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets how often each host checks due recurring cursors, expired leases, and history cleanup. Store-level
-    /// compare-and-swap operations coordinate replicas. The default is one second.
+    /// Gets or sets the idle queue polling ceiling. Backoff starts at 250 ms and defaults to a five-second ceiling.
     /// </summary>
-    public TimeSpan SchedulingPollInterval { get; set; } = TimeSpan.FromSeconds(1);
+    public TimeSpan WorkerPollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets how often a host polls the durable queue when it has execution capacity. The default is 250 ms.
-    /// </summary>
-    public TimeSpan WorkerPollInterval { get; set; } = TimeSpan.FromMilliseconds(250);
-
-    /// <summary>
-    /// Gets or sets how often a host republishes its complete local definition snapshot after startup. The default is
-    /// 30 seconds.
-    /// </summary>
-    public TimeSpan SnapshotSyncInterval { get; set; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// Gets or sets the grant duration for owner scheduling and scope maintenance coordinators. The default is
-    /// 30 seconds. Coordinated mutations recheck the grant under its row lock before touching job state.
+    /// Scope maintenance lease duration. Defaults to 30 seconds and only reduces duplicate scans.
     /// </summary>
     public TimeSpan CoordinatorLeaseDuration { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -536,53 +502,25 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     public TimeSpan StoreOperationTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the duration of each fenced execution lease. The default is 45 seconds. It must exceed
-    /// two renewal intervals plus <see cref="StoreOperationTimeout"/>, <see cref="ExecutionCancellationGracePeriod"/>
-    /// and a fixed two-second safety margin. It must also exceed <see cref="WorkerShutdownGracePeriod"/>.
+    /// Gets or sets the duration of each fenced execution lease. The default is 45 seconds.
     /// </summary>
     public TimeSpan ExecutionLeaseDuration { get; set; } = TimeSpan.FromSeconds(45);
 
-    /// <summary>
-    /// Gets or sets the interval between the starts of consecutive claim and renewal requests for a running
-    /// attempt. Renewals observe durable cancellation and never overlap. The default is 10 seconds.
-    /// </summary>
-    public TimeSpan ExecutionLeaseRenewInterval { get; set; } = TimeSpan.FromSeconds(10);
-
-    internal TimeSpan ExecutionStopReserve => ExecutionCancellationGracePeriod + TimeSpan.FromSeconds(2);
+    /// <summary>Time between renewals, derived from the lease duration.</summary>
+    public TimeSpan ExecutionLeaseRenewInterval => ExecutionLeaseDuration / 3;
 
     /// <summary>
     /// Gets or sets the maximum wait for recording completion or releasing a stopped attempt, including relational
     /// store admission, commands and retries. This budget does not extend the execution lease. Expired finalization
-    /// enters a bounded cancellation drain and durable recovery remains authoritative. The default is 30 seconds.
+    /// leaves recovery to the durable store. The default is 30 seconds.
     /// </summary>
     public TimeSpan ExecutionFinalizationTimeout { get; set; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// Gets or sets the maximum time from the first cancellation of a store call until both I/O and cancellation
-    /// callbacks exit. New claims pause during cleanup; exceeding this budget requests host termination. This
-    /// budget never extends the execution lease or the host shutdown deadline. The default is 30 seconds.
-    /// </summary>
-    public TimeSpan ExecutionStoreDrainTimeout { get; set; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// Gets or sets the backoff after timed-out store calls exit. Ordinary cancellation during job completion
-    /// does not add this delay. Recovery probes with at most one claim before normal batches. The default is five seconds.
-    /// </summary>
-    public TimeSpan ExecutionStoreRecoveryDelay { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Gets or sets the delay applied by the durable store before a failed attempt becomes retryable. The default is
     /// five seconds.
     /// </summary>
     public TimeSpan ExecutionRetryDelay { get; set; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Gets or sets how long a worker keeps its lease while waiting for job code to observe a timeout, durable
-    /// cancellation, lease loss, or execution-loop failure. If the job still has not exited, the worker requests host
-    /// shutdown so an external supervisor can terminate the unsafe process before the lease is recovered elsewhere.
-    /// This time is reserved within <see cref="ExecutionLeaseDuration"/>. The default is 15 seconds.
-    /// </summary>
-    public TimeSpan ExecutionCancellationGracePeriod { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Gets or sets the maximum total history entries retained for one execution, including state transitions,
@@ -599,14 +537,6 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     /// </summary>
     public int MaxExecutionHistoryMessageLength { get; set; } =
         JobExecutionHistoryLimits.DEFAULT_MAX_MESSAGE_LENGTH;
-
-    /// <summary>
-    /// Gets or sets how long the worker waits for cooperative job cancellation during graceful shutdown. The worker
-    /// stops renewing execution leases when shutdown begins; attempts that do not exit before this boundary remain
-    /// fenced until their lease expires and are then recovered by a host in the scope. Must be shorter than
-    /// <see cref="ExecutionLeaseDuration"/>. The default is 15 seconds.
-    /// </summary>
-    public TimeSpan WorkerShutdownGracePeriod { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Gets or sets the global occurrence budget shared by this owner's recurring cursors in one scheduling cycle.

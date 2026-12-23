@@ -15,39 +15,44 @@ public sealed partial class EfCoreJobSchedulerStore
     private const string DATABASE_STATEMENT_TICKS_SQL =
         "(CAST(EXTRACT(EPOCH FROM statement_timestamp()) * 10000000 AS bigint) + 621355968000000000)";
 
-    private async Task<bool> HasDueClaimCapacityAsync(
-        JobSchedulerDbContext context, JobClaimRequest request, CancellationToken token)
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey,
+        IReadOnlyCollection<string> ownerKeys, CancellationToken cancellationToken = default)
     {
-        var keys = request.JobKeys.ToArray();
-        if (!UsesNativeRowLocks(context))
+        if (ownerKeys.Count == 0) return Task.FromResult<IReadOnlyList<string>>([]);
+        var owners = ownerKeys.ToArray();
+        return ReadAsync<IReadOnlyList<string>>(async (db, token) =>
         {
-            var ticks = ToTicks(await GetUtcNowAsync(context, token));
-            return await context.ExecutionGates.AsNoTracking().AnyAsync(gate =>
-                gate.SchedulerScopeKey == request.SchedulerScopeKey && gate.OwnerKey == request.OwnerKey
-                && keys.Contains(gate.JobKey) && gate.ActiveCount < gate.MaxConcurrency
-                && context.Executions.Any(row => row.SchedulerScopeKey == gate.SchedulerScopeKey
-                    && row.OwnerKey == gate.OwnerKey && row.JobKey == gate.JobKey
-                    && row.State == JobExecutionState.Queued && row.AvailableAtUtcTicks <= ticks), token);
-        }
+            if (!UsesNativeRowLocks(db))
+            {
+                var ticks = ToTicks(await GetUtcNowAsync(db, token));
+                return await db.Definitions.Where(job => job.SchedulerScopeKey == schedulerScopeKey
+                    && owners.Contains(job.OwnerKey) && job.IsPresent
+                    && db.Executions.Any(e => e.SchedulerScopeKey == job.SchedulerScopeKey && e.OwnerKey == job.OwnerKey
+                        && e.JobKey == job.JobKey && e.State == JobExecutionState.Queued && e.AvailableAtUtcTicks <= ticks)
+                    && db.Executions.Count(e => e.SchedulerScopeKey == job.SchedulerScopeKey && e.OwnerKey == job.OwnerKey
+                        && e.JobKey == job.JobKey && e.State == JobExecutionState.Running) < job.MaxConcurrency)
+                    .Select(job => job.OwnerKey).Distinct().ToListAsync(token);
+            }
 
-        var parameters = new List<object> { request.SchedulerScopeKey, request.OwnerKey };
-        var placeholders = new List<string>();
-        foreach (var key in keys)
-        {
-            placeholders.Add("{" + parameters.Count + "}");
-            parameters.Add(key);
-        }
-        var sql = "SELECT EXISTS (SELECT 1 FROM " + TableSql<JobExecutionGateEntity>(context) + " g "
-                  + "WHERE g.\"SchedulerScopeKey\" = {0} AND g.\"OwnerKey\" = {1} "
-                  + "AND g.\"ActiveCount\" < g.\"MaxConcurrency\" AND g.\"JobKey\" IN (" + string.Join(",", placeholders) + ") "
-                  + "AND EXISTS (SELECT 1 FROM " + TableSql<JobExecutionEntity>(context) + " e WHERE e.\"SchedulerScopeKey\" = g.\"SchedulerScopeKey\" "
-                  + "AND e.\"OwnerKey\" = g.\"OwnerKey\" AND e.\"JobKey\" = g.\"JobKey\" "
-                  + "AND e.\"State\" = 'Queued' AND e.\"AvailableAtUtcTicks\" <= "
-                  + DATABASE_STATEMENT_TICKS_SQL + ")) AS \"Value\"";
-        return await context.Database.SqlQueryRaw<bool>(sql, parameters.ToArray()).SingleAsync(token);
+            var args = new List<object> { schedulerScopeKey };
+            args.AddRange(owners);
+            var list = string.Join(",", Enumerable.Range(1, owners.Length).Select(Placeholder));
+            var sql = "SELECT DISTINCT g.\"OwnerKey\" AS \"Value\" FROM " + TableSql<JobDefinitionEntity>(db)
+                + " g WHERE g.\"SchedulerScopeKey\" = {0} AND g.\"OwnerKey\" IN (" + list + ") AND " + HasCapacitySql(db);
+            return await db.Database.SqlQueryRaw<string>(sql, args.ToArray()).ToListAsync(token);
+        }, cancellationToken);
     }
 
-    private async Task<JobExecutionGateEntity?> LockClaimGateAsync(
+    private static string HasCapacitySql(JobSchedulerDbContext db) =>
+        "g.\"IsPresent\" AND EXISTS (SELECT 1 FROM " + TableSql<JobExecutionEntity>(db)
+        + " e WHERE e.\"SchedulerScopeKey\" = g.\"SchedulerScopeKey\" AND e.\"OwnerKey\" = g.\"OwnerKey\""
+        + " AND e.\"JobKey\" = g.\"JobKey\" AND e.\"State\" = 'Queued' AND e.\"AvailableAtUtcTicks\" <= "
+        + DATABASE_STATEMENT_TICKS_SQL + ") AND (SELECT COUNT(*) FROM " + TableSql<JobExecutionEntity>(db)
+        + " r WHERE r.\"SchedulerScopeKey\" = g.\"SchedulerScopeKey\" AND r.\"OwnerKey\" = g.\"OwnerKey\""
+        + " AND r.\"JobKey\" = g.\"JobKey\" AND r.\"State\" = 'Running') < g.\"MaxConcurrency\"";
+
+    private async Task<JobDefinitionEntity?> LockClaimJobAsync(
         JobSchedulerDbContext context, JobClaimRequest request, string afterJob, IReadOnlySet<string> visited,
         CancellationToken token)
     {
@@ -59,13 +64,15 @@ public sealed partial class EfCoreJobSchedulerStore
         if (!UsesNativeRowLocks(context))
         {
             var ticks = ToTicks(await GetUtcNowAsync(context, token));
-            return await context.ExecutionGates
-                .Where(gate => gate.SchedulerScopeKey == request.SchedulerScopeKey && gate.OwnerKey == request.OwnerKey
-                               && keys.Contains(gate.JobKey) && gate.ActiveCount < gate.MaxConcurrency
-                               && context.Executions.Any(row => row.SchedulerScopeKey == gate.SchedulerScopeKey
-                                   && row.OwnerKey == gate.OwnerKey && row.JobKey == gate.JobKey
+            return await context.Definitions
+                .Where(job => job.SchedulerScopeKey == request.SchedulerScopeKey && job.OwnerKey == request.OwnerKey
+                               && keys.Contains(job.JobKey) && job.IsPresent && context.Executions.Count(r =>
+                    r.SchedulerScopeKey == job.SchedulerScopeKey && r.OwnerKey == job.OwnerKey &&
+                    r.JobKey == job.JobKey && r.State == JobExecutionState.Running) < job.MaxConcurrency
+                               && context.Executions.Any(row => row.SchedulerScopeKey == job.SchedulerScopeKey
+                                   && row.OwnerKey == job.OwnerKey && row.JobKey == job.JobKey
                                    && row.State == JobExecutionState.Queued && row.AvailableAtUtcTicks <= ticks))
-                .OrderBy(gate => string.Compare(gate.JobKey, afterJob) > 0 ? 0 : 1).ThenBy(gate => gate.JobKey)
+                .OrderBy(job => string.Compare(job.JobKey, afterJob) > 0 ? 0 : 1).ThenBy(job => job.JobKey)
                 .FirstOrDefaultAsync(token);
         }
 
@@ -78,15 +85,47 @@ public sealed partial class EfCoreJobSchedulerStore
             placeholders.Add("{" + parameters.Count + "}");
             parameters.Add(key);
         }
-        var sql = "SELECT g.* FROM " + TableSql<JobExecutionGateEntity>(context) + " g "
+        var sql = "SELECT g.* FROM " + TableSql<JobDefinitionEntity>(context) + " g "
                   + "WHERE g.\"SchedulerScopeKey\" = {0} AND g.\"OwnerKey\" = {1} "
-                  + "AND g.\"ActiveCount\" < g.\"MaxConcurrency\" AND g.\"JobKey\" IN (" + string.Join(",", placeholders) + ") "
-                  + "AND EXISTS (SELECT 1 FROM " + TableSql<JobExecutionEntity>(context) + " e WHERE e.\"SchedulerScopeKey\" = g.\"SchedulerScopeKey\" "
-                  + "AND e.\"OwnerKey\" = g.\"OwnerKey\" AND e.\"JobKey\" = g.\"JobKey\" "
-                  + "AND e.\"State\" = 'Queued' AND e.\"AvailableAtUtcTicks\" <= "
-                  + DATABASE_STATEMENT_TICKS_SQL + ") "
+                  + "AND g.\"JobKey\" IN (" + string.Join(",", placeholders) + ") AND " + HasCapacitySql(context) + " "
                   + "ORDER BY CASE WHEN g.\"JobKey\" > {2} THEN 0 ELSE 1 END, g.\"JobKey\" LIMIT 1 FOR UPDATE SKIP LOCKED";
-        return (await context.ExecutionGates.FromSqlRaw(sql, parameters.ToArray()).ToListAsync(token)).SingleOrDefault();
+        return (await context.Definitions.FromSqlRaw(sql, parameters.ToArray()).ToListAsync(token)).SingleOrDefault();
+    }
+
+    private static async Task<List<JobExecutionEntity>> LockQueuedAsync(JobSchedulerDbContext context,
+        JobDefinitionEntity job, JobClaimRequest request, long now, int limit, CancellationToken token)
+    {
+        // Filter immutable contracts before LIMIT. Old work must remain claimable by compatible replicas
+        // without hiding newer compatible work behind a queue head from a different deployment.
+        if (!UsesNativeRowLocks(context))
+            return await context.Executions.Where(row => row.SchedulerScopeKey == job.SchedulerScopeKey
+                    && row.OwnerKey == job.OwnerKey && row.JobKey == job.JobKey
+                    && row.State == JobExecutionState.Queued && row.AvailableAtUtcTicks <= now)
+                .OrderBy(row => row.AvailableAtUtcTicks).ThenBy(row => row.CreatedAtUtcTicks).ThenBy(row => row.InstanceId)
+                .AsAsyncEnumerable()
+                .Where(row => request.Accepts(Deserialize<JobExecutionTemplate>(row.TemplateJson)))
+                .Take(limit).ToListAsync(token);
+
+        var parameters = new List<object> { job.SchedulerScopeKey, job.OwnerKey, job.JobKey, now, limit };
+        var filter = "";
+        if (request.LocalJobs is { } local)
+        {
+            if (!local.TryGetValue(job.JobKey, out var declaration)) return [];
+            if (declaration.JobType == JobType.Recurring)
+                filter = " AND \"Origin\" <> 'Triggered'";
+            else if (declaration.JobArgsKey is null)
+                filter = " AND \"Origin\" = 'Triggered' AND \"JobArgs\" IS NULL";
+            else
+            {
+                filter = " AND \"Origin\" = 'Triggered' AND (CAST(\"TemplateJson\" AS json) ->> 'jobArgsKey') = {5}";
+                parameters.Add(declaration.JobArgsKey);
+            }
+        }
+        var sql = "SELECT * FROM " + TableSql<JobExecutionEntity>(context)
+            + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} AND \"JobKey\" = {2}"
+            + " AND \"State\" = 'Queued' AND \"AvailableAtUtcTicks\" <= {3}" + filter
+            + " ORDER BY \"AvailableAtUtcTicks\", \"CreatedAtUtcTicks\", \"InstanceId\" LIMIT {4} FOR UPDATE SKIP LOCKED";
+        return await context.Executions.FromSqlRaw(sql, parameters.ToArray()).ToListAsync(token);
     }
 
     private static bool UsesNativeRowLocks(JobSchedulerDbContext context) =>
@@ -102,26 +141,26 @@ public sealed partial class EfCoreJobSchedulerStore
         return context.GetService<ISqlGenerationHelper>().DelimitIdentifier(entity.GetTableName()!, entity.GetSchema());
     }
 
-    private static async Task<JobExecutionGateEntity?> LockGateAsync(
+    private static async Task<JobDefinitionEntity?> LockJobAsync(
         JobSchedulerDbContext context, string scope, string owner, string job,
-        CancellationToken token)
+        CancellationToken token, bool skipLocked)
     {
         if (!UsesNativeRowLocks(context))
         {
-            return await context.ExecutionGates.SingleOrDefaultAsync(
+            return await context.Definitions.SingleOrDefaultAsync(
                 row => row.SchedulerScopeKey == scope && row.OwnerKey == owner && row.JobKey == job, token);
         }
 
         // Raw row locking is deliberately confined to PostgreSQL and the verified Vastbase/Gauss provider.
-        // SQLite retains its serializable fixture boundary; capacity reads must never use SKIP LOCKED.
-        var sql = "SELECT * FROM " + TableSql<JobExecutionGateEntity>(context)
-                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} AND \"JobKey\" = {2} FOR UPDATE";
-        var query = context.ExecutionGates.FromSqlRaw(sql, scope, owner, job);
+        // Capacity counts always include locked running rows. Contended background work may retry on the next scan.
+        var sql = "SELECT * FROM " + TableSql<JobDefinitionEntity>(context)
+                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} AND \"JobKey\" = {2} FOR UPDATE" + (skipLocked ? " SKIP LOCKED" : "");
+        var query = context.Definitions.FromSqlRaw(sql, scope, owner, job);
         return (await query.ToListAsync(token)).SingleOrDefault();
     }
 
     private static async Task<JobExecutionEntity?> LockExecutionAsync(
-        JobSchedulerDbContext context, string scope, string instance, CancellationToken token)
+        JobSchedulerDbContext context, string scope, string instance, CancellationToken token, bool skipLocked = false)
     {
         if (!UsesNativeRowLocks(context))
         {
@@ -130,47 +169,28 @@ public sealed partial class EfCoreJobSchedulerStore
         }
 
         var sql = "SELECT * FROM " + TableSql<JobExecutionEntity>(context)
-                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"InstanceId\" = {1} FOR UPDATE";
+                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"InstanceId\" = {1} FOR UPDATE" + (skipLocked ? " SKIP LOCKED" : "");
         return (await context.Executions.FromSqlRaw(sql, scope, instance)
             .ToListAsync(token)).SingleOrDefault();
     }
 
     private Task<TResult> WriteJobAsync<TResult>(string scope, string owner, string job,
-        Func<JobSchedulerDbContext, JobExecutionGateEntity?, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken,
-        JobCoordinatorLeaseKey? coordinatorLease = null, [CallerMemberName] string operationName = "") =>
+        Func<JobSchedulerDbContext, JobDefinitionEntity?, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken,
+        bool skipLocked = false, [CallerMemberName] string operationName = "") =>
         WriteAsync(async (context, token) =>
         {
-            var gate = await LockGateAsync(context, scope, owner, job, token);
-            return await operation(context, gate, token);
-        }, cancellationToken, coordinatorLease, operationName);
+            var definition = await LockJobAsync(context, scope, owner, job, token, skipLocked);
+            return await operation(context, definition, token);
+        }, cancellationToken, operationName);
 
     private Task<TResult> WriteExecutionAsync<TResult>(string scope, string instance,
-        Func<JobSchedulerDbContext, JobExecutionEntity?, JobExecutionGateEntity?, CancellationToken, Task<TResult>> operation,
+        Func<JobSchedulerDbContext, JobExecutionEntity?, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
-        JobCoordinatorLeaseKey? coordinatorLease = null, [CallerMemberName] string operationName = "",
-        CancellationToken requestDeadline = default) =>
+        [CallerMemberName] string operationName = "",
+        CancellationToken requestDeadline = default, bool skipLocked = false) =>
         WriteAsync(async (context, token) =>
         {
-            // Immutable identity lookup takes no row lock. The authoritative state is reloaded only after Gate.
-            var identity = await context.Executions.AsNoTracking()
-                .Where(row => row.SchedulerScopeKey == scope && row.InstanceId == instance)
-                .Select(row => new { row.OwnerKey, row.JobKey }).SingleOrDefaultAsync(token);
-            JobExecutionGateEntity? gate = null;
-            JobExecutionEntity? execution = null;
-            if (identity is not null)
-            {
-                gate = await LockGateAsync(context, scope, identity.OwnerKey, identity.JobKey, token);
-                execution = await LockExecutionAsync(context, scope, instance, token);
-                if (execution is not null
-                    && (execution.OwnerKey != identity.OwnerKey || execution.JobKey != identity.JobKey))
-                {
-                    // Cleanup and a later enqueue may reuse an instance ID. Never mutate its replacement while
-                    // holding the former job's Gate; the caller must observe the changed identity explicitly.
-                    throw new InvalidOperationException("Execution identity changed while acquiring its gate and execution locks.");
-                }
-            }
-            // The returned rows remain locked and tracked until this transaction ends. Pass them explicitly so
-            // mutations do not issue another SELECT or accidentally use a row read before its lock was acquired.
-            return await operation(context, execution, gate, token);
-        }, cancellationToken, coordinatorLease, operationName, requestDeadline);
+            var execution = await LockExecutionAsync(context, scope, instance, token, skipLocked);
+            return await operation(context, execution, token);
+        }, cancellationToken, operationName, requestDeadline);
 }

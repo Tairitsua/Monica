@@ -1,8 +1,8 @@
+using Monica.Locker.Leases;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.Models.Execution;
-using Monica.Locker.Leases;
 
 namespace Monica.JobScheduler.Abstractions;
 
@@ -13,7 +13,7 @@ public interface IJobSchedulerStore : IJobDefinitionStore, IJobExecutionStore, I
 {
     /// <summary>Queries bounded cleanup candidates with complete counts. Stale observations only identify owners requiring confirmation.</summary>
     Task<JobDefinitionCleanupSnapshot> QueryDefinitionCleanupAsync(string schedulerScopeKey,
-        JobDefinitionCleanupQuery query, TimeSpan ownerStaleAfter, CancellationToken cancellationToken = default);
+        JobDefinitionCleanupQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>Reviews at most 100 exact definitions, including protected and missing targets. Counts are authoritative, not sampled.</summary>
     Task<JobDefinitionCleanupPlan> PreviewDefinitionCleanupAsync(string schedulerScopeKey,

@@ -59,7 +59,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 .Select(DefinitionKeyOf)
                 .ToHashSet();
             var executions = _executionInstances.Values
-                .Where(execution => definitionKeys.Contains(GetExecutionGateKey(execution.Template)))
+                .Where(execution => definitionKeys.Contains(DefinitionKeyOf(execution.Template)))
                 .ToArray();
             var latestExecutions = executions
                 .GroupBy(static execution => new JobId(execution.Template.OwnerKey, execution.Template.JobKey))

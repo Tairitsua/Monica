@@ -12,6 +12,12 @@ namespace Monica.JobScheduler.Models.Definitions;
 /// </summary>
 public sealed record JobDefinition
 {
+    /// <summary>Occurrences skipped at capacity since this definition was created. No execution is enqueued.</summary>
+    public long SkippedCount { get; init; }
+
+    /// <summary>Store time when capacity last prevented admission.</summary>
+    public DateTimeOffset? LastSkippedAtUtc { get; init; }
+
     public required string SchedulerScopeKey { get; init; }
 
     /// <summary>
@@ -32,8 +38,7 @@ public sealed record JobDefinition
     public DateTimeOffset? AbsentSinceUtc { get; init; }
 
     /// <summary>
-    /// Gets when the owner's coordinator last confirmed its manifest in UTC. Stale observation indicates missing
-    /// publication evidence, not proven process failure, and never blocks lease recovery by itself.
+    /// Gets the latest accepted startup publication check in UTC. It provides no worker liveness guarantee.
     /// </summary>
     public DateTimeOffset LastObservedAtUtc { get; init; }
 
@@ -79,7 +84,7 @@ public sealed record JobDefinition
 /// Publishes the complete declaration set discovered by one owner host.
 /// </summary>
 /// <remarks>
-/// Snapshot synchronization is idempotent: repeating an identical snapshot refreshes observation timestamps only.
+/// An identical publication refreshes its observation time and may advance its deployment revision.
 /// Declarations missing from the latest snapshot mark their persisted definitions absent without deleting operator
 /// policy, so a job that returns later resumes with its sticky overrides intact.
 /// </remarks>
@@ -116,13 +121,23 @@ public sealed record JobOwnerSnapshot
     /// <summary>Gets the normalized declarations in ordinal job-key order.</summary>
     public IReadOnlyList<JobDeclaration> Declarations { get; }
 
-    /// <summary>Gets the content identity shared by publication and worker claims.</summary>
+    /// <summary>Gets the content identity of this publication.</summary>
     public string ManifestHash { get; }
 
     internal bool HasRecurringJobs { get; }
 
-    /// <summary>Gets the automatic owner's current grant. Attaching a grant reuses the frozen manifest.</summary>
-    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
+    /// <summary>Monotonic deployment revision for this owner. Omit only when incompatible writers are drained.</summary>
+    public long? PublicationRevision { get; init; }
+
+    /// <summary>Checks publication order while holding the durable owner lock.</summary>
+    public bool CanPublish(long? acceptedRevision, string acceptedHash)
+    {
+        if (acceptedRevision is null) return true;
+        if (PublicationRevision is null || PublicationRevision < acceptedRevision) return false;
+        if (PublicationRevision == acceptedRevision && ManifestHash != acceptedHash)
+            throw new InvalidOperationException($"Owner '{OwnerKey}' has conflicting declarations at revision {acceptedRevision}.");
+        return true;
+    }
 
     internal static JobOwnerSnapshot[] CreateLocal(ModuleJobSchedulerOption options,
         IReadOnlyList<LocalJobDefinition> definitions, ITypeActivationPolicy? activation)
@@ -134,7 +149,7 @@ public sealed record JobOwnerSnapshot
         return groups.Select(static group => group.Key).Union(selected, StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .Select(owner => new JobOwnerSnapshot(options.SchedulerScopeKey, owner,
-                groups[owner].Select(static job => job.Declaration).ToArray()))
+                groups[owner].Select(static job => job.Declaration).ToArray()) { PublicationRevision = options.PublicationRevision })
             .ToArray();
     }
 }
@@ -144,6 +159,9 @@ public sealed record JobOwnerSnapshot
 /// </summary>
 public sealed record JobDefinitionSyncResult
 {
+    /// <summary>A newer publication already owns this catalog. Its compatible jobs can still run locally.</summary>
+    public bool Superseded { get; init; }
+
     /// <summary>Gets the accepted declaration manifest hash.</summary>
     public string ManifestHash { get; init; } = string.Empty;
     /// <summary>Gets whether declaration or presence content changed, independently of owner liveness.</summary>

@@ -21,11 +21,12 @@ namespace Roles.Ordering.Reporting.Jobs;
 public sealed class WorkerOrderBacklogReport(
     IRepositoryOrder repository,
     IOptions<OptionsOrdering> options,
+    IJobExecutionContext attempt,
     ILogger<WorkerOrderBacklogReport> logger)
-    : RecurringJob
+    : IJob
 {
     /// <inheritdoc />
-    public override async Task ExecuteAsync(CancellationToken cancellationToken)
+    public async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         var orders = await repository.ListAsync(cancellationToken);
         var draftOrderCount = orders.Count(static order =>
@@ -45,7 +46,7 @@ public sealed class WorkerOrderBacklogReport(
             orders.Count,
             warningThreshold);
 
-        await RecordExecutionLogAsync(
+        await attempt.RecordExecutionLogAsync(
             summary,
             logLevel,
             cancellationToken: cancellationToken);

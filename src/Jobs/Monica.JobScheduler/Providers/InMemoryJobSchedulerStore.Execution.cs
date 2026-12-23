@@ -11,7 +11,6 @@ namespace Monica.JobScheduler.Providers;
 public sealed partial class InMemoryJobSchedulerStore
 {
     private readonly Dictionary<ExecutionKey, StoredExecution> _executionInstances = [];
-    private readonly Dictionary<DefinitionKey, StoredExecutionGate> _executionGates = [];
 
     /// <inheritdoc />
     public Task<JobExecutionInstance> EnqueueAsync(
@@ -345,10 +344,6 @@ public sealed partial class InMemoryJobSchedulerStore
         {
             if (_retiredOwners.ContainsKey((request.SchedulerScopeKey, request.OwnerKey)))
                 return Task.FromResult<IReadOnlyList<JobExecutionLease>>([]);
-            if (request.OwnerManifestHash is { } expectedManifest
-                && (!_owners.TryGetValue((request.SchedulerScopeKey, request.OwnerKey), out var owner)
-                    || owner.Hash != expectedManifest))
-                return Task.FromResult<IReadOnlyList<JobExecutionLease>>([]);
             var now = UtcNow;
             var executableKeys = request.JobKeys.ToHashSet(StringComparer.Ordinal);
             var eligibleExecutions = _executionInstances.Values
@@ -358,8 +353,7 @@ public sealed partial class InMemoryJobSchedulerStore
                     && string.Equals(execution.Template.SchedulerScopeKey, request.SchedulerScopeKey, StringComparison.Ordinal)
                     && string.Equals(execution.Template.OwnerKey, request.OwnerKey, StringComparison.Ordinal)
                     && executableKeys.Contains(execution.Template.JobKey)
-                    && _executionGates.TryGetValue(GetExecutionGateKey(execution.Template), out var eligibleGate)
-                    && eligibleGate.ActiveCount < eligibleGate.MaxConcurrency)
+                    && request.Accepts(execution.Template) && HasCapacity(execution.Template))
                 .OrderBy(execution => execution.AvailableAtUtc)
                 .ThenBy(execution => execution.CreatedAtUtc)
                 .ThenBy(execution => execution.InstanceId, StringComparer.Ordinal);
@@ -385,19 +379,7 @@ public sealed partial class InMemoryJobSchedulerStore
                     break;
                 }
 
-                var gateKey = GetExecutionGateKey(execution.Template);
-                if (!_executionGates.TryGetValue(gateKey, out var gate))
-                {
-                    throw new InvalidOperationException(
-                        $"Job '{execution.Template.OwnerKey}/{execution.Template.JobKey}' has no concurrency-gate projection.");
-                }
-
-                if (gate.ActiveCount >= gate.MaxConcurrency)
-                {
-                    continue;
-                }
-
-                gate.ActiveCount++;
+                if (!HasCapacity(execution.Template)) continue;
                 execution.State = JobExecutionState.Running;
                 execution.StartedAtUtc = now;
                 execution.CompletedAtUtc = null;
@@ -405,6 +387,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 execution.RunningWorkerInstanceId = request.WorkerInstanceId;
                 var executionLeaseToken = NewToken();
                 execution.ExecutionLeaseToken = executionLeaseToken;
+                execution.TimeoutObserved = false;
                 execution.LeaseExpiresAtUtc = now.Add(request.LeaseDuration);
                 execution.CancellationRequestedAtUtc = null;
                 AddHistory(execution, Transition(
@@ -436,7 +419,8 @@ public sealed partial class InMemoryJobSchedulerStore
     public Task<JobLeaseRenewalResult> RenewLeaseAsync(
         JobLeaseKey leaseKey,
         TimeSpan leaseDuration,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool timeoutObserved = false)
     {
         ArgumentNullException.ThrowIfNull(leaseKey);
         leaseKey.Validate();
@@ -451,6 +435,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 return Task.FromResult(new JobLeaseRenewalResult { Status = JobLeaseRenewalStatus.Lost });
             }
 
+            execution.TimeoutObserved |= timeoutObserved;
             execution.LeaseExpiresAtUtc = now.Add(leaseDuration);
             return Task.FromResult(new JobLeaseRenewalResult
             {
@@ -580,12 +565,10 @@ public sealed partial class InMemoryJobSchedulerStore
     {
         ArgumentNullException.ThrowIfNull(request);
         request.Validate();
-        request.CoordinatorLease?.ValidatePartition(request.SchedulerScopeKey, "maintenance");
 
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            ValidateCoordinatorLeaseUnsafe(request.CoordinatorLease);
             var now = UtcNow;
             var expired = _executionInstances.Values
                 .Where(execution =>
@@ -604,7 +587,7 @@ public sealed partial class InMemoryJobSchedulerStore
             foreach (var execution in expired)
             {
                 var transition = request.ResolveOutcome(
-                    now, execution.StartedAtUtc, execution.Template, execution.LeaseLossCount,
+                    now, execution.TimeoutObserved, execution.Template, execution.LeaseLossCount,
                     execution.RetryAttempt, execution.CancellationRequestedAtUtc.HasValue);
                 ApplyTransitionUnsafe(execution, transition, now);
                 recovered.Add(ToSummary(execution));
@@ -636,19 +619,17 @@ public sealed partial class InMemoryJobSchedulerStore
             JobArgs = request.JobArgs,
             Origin = admission.Origin,
             RecurringOccurrenceUtc = admission.RecurringOccurrenceUtc,
-            SkipReason = admission.SkipReason,
             InitialAvailableAtUtc = availableAtUtc,
             AvailableAtUtc = availableAtUtc,
-            State = admission.InitialState,
+            State = JobExecutionState.Queued,
             CreatedAtUtc = now,
-            CompletedAtUtc = admission.SkipReason is null ? null : now
         };
         AddHistory(execution, new JobExecutionHistoryEntry
         {
             TimestampUtc = now,
             Kind = JobExecutionHistoryKind.StateTransition,
             NewState = execution.State,
-            LogLevel = admission.SkipReason is null ? LogLevel.Information : LogLevel.Warning,
+            LogLevel = LogLevel.Information,
             Message = request.EnqueueReason
         });
         _executionInstances.Add(key, execution);
@@ -685,11 +666,6 @@ public sealed partial class InMemoryJobSchedulerStore
     private void ApplyTransitionUnsafe(StoredExecution execution, JobExecutionTransition transition, DateTimeOffset now)
     {
         var previous = execution.State;
-        if (previous == JobExecutionState.Running)
-        {
-            ReleaseExecutionGateUnsafe(execution);
-        }
-
         execution.State = transition.NewState;
         if (transition.CountsLeaseLoss) execution.LeaseLossCount++;
         if (transition.ConsumesRetryAttempt) execution.RetryAttempt++;
@@ -720,18 +696,6 @@ public sealed partial class InMemoryJobSchedulerStore
                && string.Equals(execution.ExecutionLeaseToken, leaseKey.LeaseToken, StringComparison.Ordinal);
     }
 
-    private void ReleaseExecutionGateUnsafe(StoredExecution execution)
-    {
-        var gateKey = GetExecutionGateKey(execution.Template);
-        if (!_executionGates.TryGetValue(gateKey, out var gate) || gate.ActiveCount < 1)
-        {
-            throw new InvalidOperationException(
-                $"Execution gate '{execution.Template.OwnerKey}/{execution.Template.JobKey}' has no active lease to release.");
-        }
-
-        gate.ActiveCount--;
-    }
-
     private static void ClearExecutionLeaseUnsafe(StoredExecution execution)
     {
         execution.RunningWorkerInstanceId = null;
@@ -743,27 +707,12 @@ public sealed partial class InMemoryJobSchedulerStore
         }
     }
 
-    private int ResolveCurrentMaxConcurrencyUnsafe(JobExecutionTemplate template)
+    private bool HasCapacity(JobExecutionTemplate template)
     {
-        return _executionGates.TryGetValue(GetExecutionGateKey(template), out var gate)
-            ? gate.MaxConcurrency
-            : throw new InvalidOperationException(
-                $"Job '{template.OwnerKey}/{template.JobKey}' has no concurrency-gate projection.");
-    }
-
-    internal void ApplyEffectiveConcurrencyUnsafe(JobDefinition definition)
-    {
-        var key = new DefinitionKey(
-            definition.SchedulerScopeKey,
-            definition.OwnerKey,
-            definition.Declaration.JobKey);
-        if (!_executionGates.TryGetValue(key, out var gate))
-        {
-            gate = new StoredExecutionGate();
-            _executionGates.Add(key, gate);
-        }
-
-        gate.MaxConcurrency = definition.EffectiveConfiguration.MaxConcurrency;
+        var key = DefinitionKeyOf(template);
+        return _definitions.TryGetValue(key, out var job) && job.IsPresent
+            && _executionInstances.Values.Count(row => row.State == JobExecutionState.Running
+                && DefinitionKeyOf(row.Template) == key) < job.EffectiveConfiguration.MaxConcurrency;
     }
 
     private void AddHistory(StoredExecution execution, JobExecutionHistoryEntry entry)
@@ -829,7 +778,6 @@ public sealed partial class InMemoryJobSchedulerStore
             JobArgs = execution.JobArgs,
             Origin = execution.Origin,
             RecurringOccurrenceUtc = execution.RecurringOccurrenceUtc,
-            SkipReason = execution.SkipReason,
             AvailableAtUtc = execution.AvailableAtUtc,
             State = execution.State,
             CreatedAtUtc = execution.CreatedAtUtc,
@@ -865,7 +813,7 @@ public sealed partial class InMemoryJobSchedulerStore
         }
     }
 
-    private static DefinitionKey GetExecutionGateKey(JobExecutionTemplate template)
+    private static DefinitionKey DefinitionKeyOf(JobExecutionTemplate template)
     {
         return new DefinitionKey(template.SchedulerScopeKey, template.OwnerKey, template.JobKey);
     }
@@ -905,7 +853,6 @@ public sealed partial class InMemoryJobSchedulerStore
         public string? JobArgs { get; init; }
         public JobExecutionOrigin Origin { get; init; }
         public DateTimeOffset? RecurringOccurrenceUtc { get; init; }
-        public JobExecutionSkipReason? SkipReason { get; init; }
         public required DateTimeOffset InitialAvailableAtUtc { get; init; }
         public DateTimeOffset AvailableAtUtc { get; set; }
         public JobExecutionState State { get; set; }
@@ -917,14 +864,9 @@ public sealed partial class InMemoryJobSchedulerStore
         public int LeaseLossCount { get; set; }
         public string? RunningWorkerInstanceId { get; set; }
         public string? ExecutionLeaseToken { get; set; }
+        public bool TimeoutObserved { get; set; }
         public DateTimeOffset? LeaseExpiresAtUtc { get; set; }
         public DateTimeOffset? CancellationRequestedAtUtc { get; set; }
         public List<JobExecutionHistoryEntry> History { get; } = [];
-    }
-
-    private sealed class StoredExecutionGate
-    {
-        public int ActiveCount { get; set; }
-        public int MaxConcurrency { get; set; }
     }
 }

@@ -17,19 +17,42 @@ public sealed class JobExecutor
     private static readonly ConcurrentDictionary<Type, Func<JobExecutor, object, JobExecutionContext, Task>>
         TRIGGERED_EXECUTORS = new();
 
-    public async Task ExecuteRecurringJobAsync(JobExecutionContext context)
+    /// <summary>Runs a recurring job in the caller's dedicated attempt scope.</summary>
+    public Task ExecuteRecurringJobAsync(JobExecutionContext context) => ExecuteAsync(context, JobType.Recurring);
+
+    /// <summary>Runs a typed or parameterless trigger in the caller's dedicated attempt scope.</summary>
+    public Task ExecuteTriggeredJobAsync(JobExecutionContext context) => ExecuteAsync(context, JobType.Triggered);
+
+    private async Task ExecuteAsync(JobExecutionContext context, JobType type)
     {
-        var job = ResolveJob(context);
-        if (job is not IRecurringJob recurringJob)
+        var scope = context.ServiceProvider.GetService<JobExecutionScope>();
+        if (scope is not null) scope.Current = context;
+        try
+        {
+            var job = ResolveJob(context);
+            if (context.JobArgs is null)
+                await ExecuteParameterlessAsync(job, context, type);
+            else
+                await TRIGGERED_EXECUTORS.GetOrAdd(context.JobType, CreateTriggeredExecutor)(this, job, context);
+        }
+        finally
+        {
+            if (scope is not null) scope.Current = null;
+        }
+    }
+
+    private async Task ExecuteParameterlessAsync(object job, JobExecutionContext context, JobType type)
+    {
+        if (job is not IJob recurringJob)
         {
             throw new InvalidOperationException(
-                $"Job type does not implement {nameof(IRecurringJob)}: {context.JobType.FullName}");
+                $"Job type does not implement {nameof(IJob)}: {context.JobType.FullName}");
         }
 
         var descriptor = ExecutionDescriptor.ForInterface<ExecutionUnit, ExecutionUnit>(
-            JobSchedulerExecutionPoints.RecurringAttempt,
+            type == JobType.Recurring ? JobSchedulerExecutionPoints.RecurringAttempt : JobSchedulerExecutionPoints.TriggeredAttempt,
             context.JobType,
-            typeof(IRecurringJob),
+            typeof(IJob),
             isBusinessOperation: true,
             transactionMode: ExecutionTransactionMode.Inherit);
         await ExecuteAttemptAsync(
@@ -37,15 +60,8 @@ public sealed class JobExecutor
             context,
             descriptor,
             ExecutionUnit.Value,
-            JobType.Recurring,
+            type,
             () => recurringJob.ExecuteAsync(context.CancellationToken)).ConfigureAwait(false);
-    }
-
-    public Task ExecuteTriggeredJobAsync(JobExecutionContext context)
-    {
-        var job = ResolveJob(context);
-        var executor = TRIGGERED_EXECUTORS.GetOrAdd(context.JobType, CreateTriggeredExecutor);
-        return executor(this, job, context);
     }
 
     private async Task ExecuteTriggeredJobAsync<TArgs>(
@@ -53,10 +69,10 @@ public sealed class JobExecutor
         JobExecutionContext context)
         where TArgs : class
     {
-        if (job is not ITriggeredJob<TArgs> triggeredJob)
+        if (job is not IJob<TArgs> triggeredJob)
         {
             throw new InvalidOperationException(
-                $"Job type does not implement ITriggeredJob<{typeof(TArgs).FullName}>: {context.JobType.FullName}");
+                $"Job type does not implement IJob<{typeof(TArgs).FullName}>: {context.JobType.FullName}");
         }
 
         if (context.JobArgs is not TArgs arguments)
@@ -68,7 +84,7 @@ public sealed class JobExecutor
         var descriptor = ExecutionDescriptor.ForInterface<TArgs, ExecutionUnit>(
             JobSchedulerExecutionPoints.TriggeredAttempt,
             context.JobType,
-            typeof(ITriggeredJob<TArgs>),
+            typeof(IJob<TArgs>),
             isBusinessOperation: true,
             transactionMode: ExecutionTransactionMode.Inherit);
         await ExecuteAttemptAsync(
@@ -91,9 +107,9 @@ public sealed class JobExecutor
     {
         var contract = jobType.GetInterfaces().SingleOrDefault(
             static candidate => candidate.IsGenericType
-                                && candidate.GetGenericTypeDefinition() == typeof(ITriggeredJob<>))
+                                && candidate.GetGenericTypeDefinition() == typeof(IJob<>))
             ?? throw new InvalidOperationException(
-                $"Job type does not implement {typeof(ITriggeredJob<>).Name}: {jobType.FullName}");
+                $"Job type does not implement {typeof(IJob<>).Name}: {jobType.FullName}");
         var argumentsType = contract.GetGenericArguments()[0];
 
         var executorParameter = Expression.Parameter(typeof(JobExecutor), "executor");
@@ -124,42 +140,8 @@ public sealed class JobExecutor
     {
         var features = new ExecutionFeatureCollection();
         features.Set(new JobExecutionFeature(jobContext.InstanceId, jobType));
-        BindExecutionLogWriter(job, jobContext);
-        try
-        {
-            await jobContext.ServiceProvider.GetRequiredService<IExecutionPipeline>()
-                .ExecuteAsync(
-                    descriptor,
-                    input,
-                    job,
-                    executeJob,
-                    jobContext.CancellationToken,
-                    features)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            ClearExecutionLogWriter(job);
-        }
-    }
-
-    private static void BindExecutionLogWriter(object job, JobExecutionContext context)
-    {
-        if (job is not IJobExecutionLogBindingTarget target)
-        {
-            return;
-        }
-
-        target.BindExecutionLogWriter(new JobExecutionLogWriter(
-            context.InstanceId,
-            context.WriteExecutionLogAsync));
-    }
-
-    private static void ClearExecutionLogWriter(object job)
-    {
-        if (job is IJobExecutionLogBindingTarget target)
-        {
-            target.ClearExecutionLogWriter();
-        }
+        await jobContext.ServiceProvider.GetRequiredService<IExecutionPipeline>()
+            .ExecuteAsync(descriptor, input, job, executeJob, jobContext.CancellationToken, features)
+            .ConfigureAwait(false);
     }
 }

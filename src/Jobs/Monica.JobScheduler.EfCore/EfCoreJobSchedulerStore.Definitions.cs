@@ -18,16 +18,21 @@ public sealed partial class EfCoreJobSchedulerStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        snapshot.CoordinatorLease?.ValidatePartition(snapshot.SchedulerScopeKey, "owner:" + snapshot.OwnerKey);
         return WriteAsync(async (dbContext, token) =>
         {
             var owner = await LockOwnerAsync(dbContext, snapshot.SchedulerScopeKey, snapshot.OwnerKey, token);
             if (owner?.RetiredAtUtcTicks is not null)
                 throw new InvalidOperationException($"Owner '{snapshot.OwnerKey}' is retired and cannot publish definitions.");
             var manifestHash = snapshot.ManifestHash;
+            if (owner is not null && !snapshot.CanPublish(owner.PublicationRevision, owner.ManifestHash))
+                return new JobDefinitionSyncResult
+                {
+                    Superseded = true, ManifestHash = owner.ManifestHash, ObservedAtUtc = FromTicks(owner.LastObservedAtUtcTicks)
+                };
             if (owner is not null && owner.ManifestHash == manifestHash)
             {
                 var observedAt = await GetUtcNowAsync(dbContext, token);
+                owner.PublicationRevision = snapshot.PublicationRevision;
                 owner.LastObservedAtUtcTicks = ToTicks(observedAt);
                 return new JobDefinitionSyncResult
                 {
@@ -46,36 +51,26 @@ public sealed partial class EfCoreJobSchedulerStore
                 // Establish the owner mutex before touching definitions, including concurrent first publication.
                 await dbContext.SaveChangesAsync(token);
             }
-            // Publication is rare and owner-scoped. Lock existing gates in one sorted statement, avoiding one
-            // round trip per declaration. New gates are protected by the already established owner mutex.
-            List<JobExecutionGateEntity> gates;
+            // Publication is rare and owner-scoped. Lock existing existingEntities in one sorted statement, avoiding one
+            // round trip per declaration. New existingEntities are protected by the already established owner mutex.
+            List<JobDefinitionEntity> existingEntities;
             if (UsesNativeRowLocks(dbContext))
             {
-                var sql = "SELECT * FROM " + TableSql<JobExecutionGateEntity>(dbContext)
+                var sql = "SELECT * FROM " + TableSql<JobDefinitionEntity>(dbContext)
                           + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} ORDER BY \"JobKey\" FOR UPDATE";
-                gates = await dbContext.ExecutionGates.FromSqlRaw(sql, snapshot.SchedulerScopeKey, snapshot.OwnerKey)
+                existingEntities = await dbContext.Definitions.FromSqlRaw(sql, snapshot.SchedulerScopeKey, snapshot.OwnerKey)
                     .ToListAsync(token);
             }
             else
-                gates = await dbContext.ExecutionGates.Where(row => row.SchedulerScopeKey == snapshot.SchedulerScopeKey
+                existingEntities = await dbContext.Definitions.Where(row => row.SchedulerScopeKey == snapshot.SchedulerScopeKey
                     && row.OwnerKey == snapshot.OwnerKey).OrderBy(row => row.JobKey).ToListAsync(token);
-            var gatesByKey = gates.ToDictionary(static gate => gate.JobKey, StringComparer.Ordinal);
+            owner.PublicationRevision = snapshot.PublicationRevision;
             var now = await GetUtcNowAsync(dbContext, token);
             owner.ManifestHash = manifestHash;
             owner.ManifestPublishedAtUtcTicks = owner.LastObservedAtUtcTicks = ToTicks(now);
-            var existingEntities = await dbContext.Definitions
-                .Where(item => item.SchedulerScopeKey == snapshot.SchedulerScopeKey
-                               && item.OwnerKey == snapshot.OwnerKey)
-                .ToListAsync(token);
             var existingByJobKey = existingEntities.ToDictionary(
                 static item => item.JobKey,
                 StringComparer.Ordinal);
-            var existingCursors = (await dbContext.RecurringCursors
-                .Where(item => item.SchedulerScopeKey == snapshot.SchedulerScopeKey
-                               && item.OwnerKey == snapshot.OwnerKey)
-                .ToListAsync(token))
-                .ToDictionary(static item => item.JobKey, StringComparer.Ordinal);
-
             var markedAbsent = 0;
             var presentKeys = snapshot.Declarations
                 .Select(static declaration => declaration.JobKey)
@@ -89,10 +84,7 @@ public sealed partial class EfCoreJobSchedulerStore
                     entity.AbsentSinceUtcTicks = ToTicks(now);
                     entity.LastObservedAtUtcTicks = ToTicks(now);
                 }
-                if (existingCursors.Remove(entity.JobKey, out var cursor))
-                {
-                    dbContext.RecurringCursors.Remove(cursor);
-                }
+                ClearCursor(entity);
             }
 
             foreach (var declaration in snapshot.Declarations)
@@ -129,8 +121,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 entity.LastObservedAtUtcTicks = ToTicks(now);
                 var definition = ToDefinition(entity, declaration);
                 ApplyProjection(entity, definition);
-                ApplyEffectiveConcurrency(dbContext, definition, gatesByKey.GetValueOrDefault(declaration.JobKey));
-                ApplyCursor(dbContext, definition, existingCursors.GetValueOrDefault(declaration.JobKey), now);
+                ApplyCursor(definition, entity, now);
             }
 
             return new JobDefinitionSyncResult
@@ -141,7 +132,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 MarkedAbsentCount = markedAbsent,
                 ObservedAtUtc = now
             };
-        }, cancellationToken, snapshot.CoordinatorLease);
+        }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -217,11 +208,7 @@ public sealed partial class EfCoreJobSchedulerStore
         return WriteJobAsync(schedulerScopeKey, ownerKey, jobKey, async (dbContext, gate, token) =>
         {
             var now = await GetUtcNowAsync(dbContext, token);
-            var entity = await dbContext.Definitions.SingleOrDefaultAsync(
-                item => item.SchedulerScopeKey == schedulerScopeKey
-                        && item.OwnerKey == ownerKey
-                        && item.JobKey == jobKey,
-                token)
+            var entity = gate
                 ?? throw new JobDefinitionNotFoundException(
                     $"Job '{ownerKey}/{jobKey}' was not found in scope '{schedulerScopeKey}'.");
             var current = ToPolicy(entity);
@@ -245,15 +232,8 @@ public sealed partial class EfCoreJobSchedulerStore
             entity.PolicyUpdatedAtUtcTicks = ToTicks(now);
             var definition = ToDefinition(entity, declaration) with { Policy = replacement };
             ApplyProjection(entity, definition);
-            ApplyEffectiveConcurrency(dbContext, definition, gate);
-            if (definition.IsPresent && declaration.JobType == JobType.Recurring)
-            {
-                var cursor = await LoadCursorAsync(dbContext, new RecurringScheduleCursorKey
-                {
-                    SchedulerScopeKey = schedulerScopeKey, OwnerKey = ownerKey, JobKey = jobKey
-                }, token);
-                ApplyCursor(dbContext, definition, cursor, now);
-            }
+            if (definition.IsPresent) ApplyCursor(definition, entity, now);
+
             return replacement;
         }, cancellationToken);
     }
@@ -323,24 +303,6 @@ public sealed partial class EfCoreJobSchedulerStore
             ? filtered.OrderByDescending(selector)
             : filtered.OrderBy(selector);
 
-    private static void ApplyEffectiveConcurrency(JobSchedulerDbContext dbContext,
-        JobDefinition definition, JobExecutionGateEntity? gate)
-    {
-        if (gate is null)
-        {
-            gate = new JobExecutionGateEntity
-            {
-                SchedulerScopeKey = definition.SchedulerScopeKey,
-                OwnerKey = definition.OwnerKey,
-                JobKey = definition.Declaration.JobKey,
-                ConcurrencyToken = NewVersion()
-            };
-            dbContext.ExecutionGates.Add(gate);
-        }
-
-        gate.MaxConcurrency = definition.EffectiveConfiguration.MaxConcurrency;
-    }
-
     private static JobDefinition ToDefinition(JobDefinitionEntity entity)
     {
         return ToDefinition(entity, Deserialize<JobDeclaration>(entity.DeclarationJson));
@@ -354,6 +316,8 @@ public sealed partial class EfCoreJobSchedulerStore
         Policy = ToPolicy(entity),
         IsPresent = entity.IsPresent,
         AbsentSinceUtc = FromTicks(entity.AbsentSinceUtcTicks),
+        SkippedCount = entity.SkippedCount,
+        LastSkippedAtUtc = FromTicks(entity.LastSkippedAtUtcTicks),
         LastObservedAtUtc = FromTicks(entity.LastObservedAtUtcTicks)
     };
 
@@ -367,6 +331,7 @@ public sealed partial class EfCoreJobSchedulerStore
     private static void ApplyProjection(JobDefinitionEntity entity, JobDefinition definition)
     {
         var effective = definition.EffectiveConfiguration;
+        entity.MaxConcurrency = effective.MaxConcurrency;
         entity.JobName = effective.JobName;
         entity.Description = effective.Description;
         entity.JobType = definition.Declaration.JobType;

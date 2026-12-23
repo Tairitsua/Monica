@@ -78,6 +78,6 @@ Overview loads up to 500 definitions and 12 recent executions. `JobSchedulerOver
 
 Catalog filters and totals cover at most 2,000 definitions. Ledger pages hold at most 200 rows.
 
-- Readiness reflects local cycles. Running counts include remote owners. `OwnerOnlineThreshold` measures manifest freshness at three publication intervals.
+- Readiness reflects local cycles. Check the blocked slot count when a worker degrades. Compare the local publication revision with the accepted revision in each owner’s publication details when troubleshooting a rollout. Running counts include remote owners. Publication timestamps show when startup declarations were checked. Use service discovery to assess replica health. The schedule panel shows cumulative capacity skips separately from historical execution outcomes.
 - For registry heartbeats, reference `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage, call `AddJobSchedulerServiceDiscoveryInsight()` and grant `ServiceDiscovery.View`. Heartbeats cannot confirm scheduler membership or capacity.
 - Manual mode uses local memory and disables cleanup mutations. Cleanup receipts last for the visit. Check structured facade logs and the execution ledger for durable outcomes.

@@ -22,8 +22,6 @@ public sealed class JobSchedulerDbContext(
     internal DbSet<JobDefinitionEntity> Definitions => Set<JobDefinitionEntity>();
     internal DbSet<JobExecutionEntity> Executions => Set<JobExecutionEntity>();
     internal DbSet<JobExecutionHistoryEntity> ExecutionHistory => Set<JobExecutionHistoryEntity>();
-    internal DbSet<JobExecutionGateEntity> ExecutionGates => Set<JobExecutionGateEntity>();
-    internal DbSet<JobRecurringCursorEntity> RecurringCursors => Set<JobRecurringCursorEntity>();
     internal DbSet<JobSchedulerOwnerEntity> SchedulerOwners => Set<JobSchedulerOwnerEntity>();
 
     /// <inheritdoc />
@@ -55,6 +53,8 @@ public sealed class JobSchedulerDbContext(
             entity.Property(item => item.SchedulerScopeKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
             entity.Property(item => item.OwnerKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
             entity.Property(item => item.JobKey).HasMaxLength(JobSchedulerIdentity.JOB_KEY_MAX_LENGTH);
+            entity.Property(item => item.TemplateJson).HasColumnType("text");
+            entity.Property(item => item.ScheduleJson).HasColumnType("text");
             entity.Property(item => item.DeclarationJson).HasColumnType("text");
             entity.Property(item => item.PolicyOverridesJson).HasColumnType("text");
             entity.Property(item => item.PolicyConcurrencyStamp).HasMaxLength(32);
@@ -65,29 +65,6 @@ public sealed class JobSchedulerDbContext(
             entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey });
         });
 
-        modelBuilder.Entity<JobRecurringCursorEntity>(entity =>
-        {
-            entity.ToMonicaInfrastructureTable("JobRecurringCursors");
-            entity.HasKey(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey });
-            entity.Property(item => item.SchedulerScopeKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
-            entity.Property(item => item.OwnerKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
-            entity.Property(item => item.JobKey).HasMaxLength(JobSchedulerIdentity.JOB_KEY_MAX_LENGTH);
-            entity.Property(item => item.TemplateJson).HasColumnType("text");
-            entity.Property(item => item.ScheduleJson).HasColumnType("text");
-            entity.Property(item => item.SuspensionReasons).HasConversion<int>();
-            entity.Property(item => item.ConcurrencyToken).IsConcurrencyToken();
-            entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.NextOccurrenceUtcTicks });
-        });
-
-        modelBuilder.Entity<JobExecutionGateEntity>(entity =>
-        {
-            entity.ToMonicaInfrastructureTable("JobExecutionGates");
-            entity.HasKey(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey });
-            entity.Property(item => item.SchedulerScopeKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
-            entity.Property(item => item.OwnerKey).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
-            entity.Property(item => item.JobKey).HasMaxLength(JobSchedulerIdentity.JOB_KEY_MAX_LENGTH);
-            entity.Property(item => item.ConcurrencyToken).IsConcurrencyToken();
-        });
     }
 
     private static void ConfigureExecution(ModelBuilder modelBuilder)
@@ -108,17 +85,11 @@ public sealed class JobSchedulerDbContext(
             entity.Property(item => item.RunningWorkerInstanceId).HasMaxLength(JobSchedulerIdentity.STANDARD_MAX_LENGTH);
             entity.Property(item => item.ExecutionLeaseToken).HasMaxLength(32);
             entity.Property(item => item.ConcurrencyToken).IsConcurrencyToken();
-            entity.HasIndex(item => new
-            {
-                item.SchedulerScopeKey,
-                item.State,
-                item.AvailableAtUtcTicks,
-                item.OwnerKey
-            });
-            entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey, item.State });
-            entity.HasIndex(item => new { item.SchedulerScopeKey, item.State, item.LeaseExpiresAtUtcTicks, item.InstanceId });
-            entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey, item.State,
-                item.AvailableAtUtcTicks, item.CreatedAtUtcTicks, item.InstanceId });
+            entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey })
+                .HasDatabaseName("IX_JobExecutions_Running").HasFilter("\"State\" = 'Running'");
+            entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey,
+                item.AvailableAtUtcTicks, item.CreatedAtUtcTicks, item.InstanceId })
+                .HasDatabaseName("IX_JobExecutions_Queued").HasFilter("\"State\" = 'Queued'");
             entity.HasIndex(item => new { item.SchedulerScopeKey, item.OwnerKey, item.JobKey, item.CreatedAtUtcTicks });
             entity.HasIndex(item => new { item.SchedulerScopeKey, item.CreatedAtUtcTicks, item.InstanceId });
             entity.HasIndex(item => new { item.SchedulerScopeKey, item.CompletedAtUtcTicks, item.InstanceId })

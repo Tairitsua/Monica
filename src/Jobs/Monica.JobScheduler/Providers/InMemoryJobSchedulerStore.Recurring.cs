@@ -12,33 +12,43 @@ public sealed partial class InMemoryJobSchedulerStore
     private readonly Dictionary<DefinitionKey, RecurringScheduleCursor> _recurringCursors = [];
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
-        string schedulerScopeKey,
-        string ownerKey,
-        int maxCount,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
+        string schedulerScopeKey, string ownerKey, int maxCount, CancellationToken cancellationToken = default) =>
+        (await GetScheduleWindowAsync(schedulerScopeKey, [ownerKey], maxCount, cancellationToken)).Due;
+
+    /// <inheritdoc />
+    public Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey,
+        IReadOnlyCollection<string> ownerKeys, int maxCount, CancellationToken cancellationToken = default)
     {
         JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
-        JobSchedulerIdentity.ValidateStandard(ownerKey, nameof(ownerKey));
-        if (maxCount < 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxCount), maxCount, "Result count must be greater than zero.");
-        }
-
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxCount, 1);
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
             var now = UtcNow;
-            IReadOnlyList<RecurringScheduleCursor> result = _recurringCursors
-                .Where(pair => string.Equals(pair.Key.SchedulerScopeKey, schedulerScopeKey, StringComparison.Ordinal)
-                               && string.Equals(pair.Key.OwnerKey, ownerKey, StringComparison.Ordinal))
-                .Where(pair => !pair.Value.IsSuspended && pair.Value.NextOccurrenceUtc <= now)
-                .OrderBy(pair => pair.Value.NextOccurrenceUtc)
-                .ThenBy(pair => pair.Key.JobKey, StringComparer.Ordinal)
-                .Take(maxCount)
-                .Select(static pair => pair.Value)
-                .ToArray();
-            return Task.FromResult(result);
+            var rows = _recurringCursors.Values.Where(cursor => cursor.Key.SchedulerScopeKey == schedulerScopeKey
+                    && ownerKeys.Contains(cursor.Key.OwnerKey) && !cursor.IsSuspended && cursor.NextOccurrenceUtc.HasValue)
+                .OrderBy(cursor => cursor.NextOccurrenceUtc).ThenBy(cursor => cursor.Key.OwnerKey, StringComparer.Ordinal)
+                .ThenBy(cursor => cursor.Key.JobKey, StringComparer.Ordinal).Take(maxCount).ToArray();
+            var due = rows.TakeWhile(cursor => cursor.NextOccurrenceUtc <= now).ToArray();
+            var delay = rows.Length == due.Length ? (rows.Length == maxCount ? TimeSpan.Zero : (TimeSpan?)null)
+                : rows[due.Length].NextOccurrenceUtc - now;
+            return Task.FromResult(new JobScheduleWindow(due, delay));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey,
+        IReadOnlyCollection<string> ownerKeys, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var now = UtcNow;
+            return Task.FromResult<IReadOnlyList<string>>(_executionInstances.Values
+                .Where(row => row.Template.SchedulerScopeKey == schedulerScopeKey && ownerKeys.Contains(row.Template.OwnerKey)
+                    && row.State == JobExecutionState.Queued && row.AvailableAtUtc <= now && HasCapacity(row.Template))
+                .Select(row => row.Template.OwnerKey).Distinct().ToArray());
         }
     }
 
@@ -49,12 +59,10 @@ public sealed partial class InMemoryJobSchedulerStore
     {
         ArgumentNullException.ThrowIfNull(materialization);
         materialization.Validate();
-        materialization.CoordinatorLease?.ValidatePartition(materialization.CursorKey.SchedulerScopeKey, "owner:" + materialization.CursorKey.OwnerKey);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            ValidateCoordinatorLeaseUnsafe(materialization.CoordinatorLease);
             var expectedOccurrence = NormalizeUtc(materialization.ExpectedOccurrenceUtc);
             var key = new DefinitionKey(
                 materialization.CursorKey.SchedulerScopeKey,
@@ -100,10 +108,13 @@ public sealed partial class InMemoryJobSchedulerStore
 
             // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
             var nextOccurrence = cursor.Schedule.GetNextOccurrence(now);
-            var capacity = ResolveCurrentMaxConcurrencyUnsafe(template);
-            var admission = JobExecutionAdmission.Scheduled(
-                materialization, template, CountOutstandingExecutionsUnsafe(template, capacity), capacity);
-            var execution = EnqueueUnsafe(admission, now);
+            var definition = _definitions[key];
+            var capacity = definition.EffectiveConfiguration.MaxConcurrency;
+            var execution = CountOutstandingExecutionsUnsafe(template, capacity) < capacity
+                ? EnqueueUnsafe(JobExecutionAdmission.Scheduled(materialization, template), now)
+                : null;
+            if (execution is null)
+                _definitions[key] = definition with { SkippedCount = definition.SkippedCount + 1, LastSkippedAtUtc = now };
             _recurringCursors[key] = cursor = cursor with
             {
                 NextOccurrenceUtc = nextOccurrence, Version = cursor.Version + 1, UpdatedAtUtc = now
@@ -111,7 +122,7 @@ public sealed partial class InMemoryJobSchedulerStore
 
             return Task.FromResult(new RecurringMaterializationResult
             {
-                Status = RecurringMaterializationStatus.Materialized,
+                Status = execution is null ? RecurringMaterializationStatus.Skipped : RecurringMaterializationStatus.Materialized,
                 Execution = execution,
                 Cursor = cursor
             });

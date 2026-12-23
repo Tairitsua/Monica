@@ -46,7 +46,7 @@ public static class BuildingBlockFixtures
     /// </summary>
     /// <typeparam name="TJob">The recurring job under test.</typeparam>
     public static BuildingBlockFixtureBuilder<TJob> RecurringJob<TJob>()
-        where TJob : RecurringJob
+        where TJob : class, IJob
     {
         return BuildingBlockFixture<TJob>.Builder();
     }
@@ -57,7 +57,7 @@ public static class BuildingBlockFixtures
     /// <typeparam name="TJob">The triggered job under test.</typeparam>
     /// <typeparam name="TArgs">The trigger argument type.</typeparam>
     public static BuildingBlockFixtureBuilder<TJob> TriggeredJob<TJob, TArgs>()
-        where TJob : TriggeredJob<TArgs>
+        where TJob : class, IJob<TArgs>
         where TArgs : class
     {
         return BuildingBlockFixture<TJob>.Builder();

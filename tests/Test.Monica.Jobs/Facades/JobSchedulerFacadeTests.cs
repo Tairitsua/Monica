@@ -203,7 +203,7 @@ public sealed class JobSchedulerFacadeTests
         enqueued.State.Should().Be(JobExecutionState.Queued);
         harness.RuntimeState.SetScheduling(true, "Scheduling is active.");
         harness.RuntimeState.SetWorker(true, "Worker is active.");
-        harness.RuntimeState.SetInFlightExecutions(2);
+        harness.RuntimeState.ChangeInFlight(2);
         harness.RuntimeState.RecordOwnerSchedulingWork(NOW);
         harness.RuntimeState.RecordLeaseRecoveryWork(NOW.AddSeconds(-1));
         await harness.Store.CoordinatorLeases.TryAcquireAsync(
@@ -218,10 +218,7 @@ public sealed class JobSchedulerFacadeTests
         overview.Configuration.SchedulerScopeKey.Should().Be(StoreFixture.SCOPE);
         overview.Configuration.OwnerKey.Should().Be(StoreFixture.OWNER_A);
         overview.Configuration.OwnerKeys.Should().Equal(StoreFixture.OWNER_A);
-        overview.Configuration.SnapshotSyncInterval.Should().Be(new ModuleJobSchedulerOption().SnapshotSyncInterval);
-        overview.OwnerOnlineThreshold.Should().Be(
-            new ModuleJobSchedulerOption().SnapshotSyncInterval * 3,
-            "the owner liveness contract must travel with the snapshot");
+        overview.Configuration.WorkerConcurrency.Should().Be(4);
         overview.LocalPlane.SchedulingReady.Should().BeTrue();
         overview.LocalPlane.WorkerReady.Should().BeTrue();
         overview.LocalPlane.WorkerReady.Should().BeTrue();

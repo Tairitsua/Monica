@@ -31,9 +31,9 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string SEEDER_RUN_EXECUTION_POINT = "seeder.run";
     private const string LOCAL_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.ILocalEventHandler`1";
     private const string METADATA_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockMetadataAttribute";
-    private const string RECURRING_JOB = "Monica.JobScheduler.Abstractions.RecurringJob";
+    private const string PARAMETERLESS_JOB = "Monica.JobScheduler.Abstractions.IJob";
     private const string REPOSITORY = "Monica.Repository.Persistence.Abstractions.IRepository`1";
-    private const string TRIGGERED_JOB = "Monica.JobScheduler.Abstractions.TriggeredJob`1";
+    private const string TRIGGERED_JOB = "Monica.JobScheduler.Abstractions.IJob`1";
     private const string TRIGGERED_JOB_EXECUTION_POINT = "jobs.triggered-attempt";
     private const string OPTIONS = "Microsoft.Extensions.Options.IOptions`1";
     private const string OPTIONS_MONITOR = "Microsoft.Extensions.Options.IOptionsMonitor`1";
@@ -205,7 +205,10 @@ internal sealed class BuildingBlockSymbolClassifier
             return new(SourceBuildingBlockKind.DomainService, [], AnalyzeConstructorDependencies: true);
         }
 
-        if (symbol.DerivesFrom(RECURRING_JOB))
+        var parameterless = symbol.FindInterface(PARAMETERLESS_JOB) is not null;
+        if (parameterless && symbol.GetAttributes().Any(attribute =>
+                attribute.AttributeClass?.ToDisplayString() == "Monica.JobScheduler.Annotations.JobConfigAttribute"
+                && attribute.NamedArguments.Any(value => value.Key == "CronSchedule" && value.Value.Value is string)))
         {
             return new(
                 SourceBuildingBlockKind.RecurringJob,
@@ -213,7 +216,7 @@ internal sealed class BuildingBlockSymbolClassifier
                 AnalyzeConstructorDependencies: true);
         }
 
-        if (symbol.FindBaseType(TRIGGERED_JOB) is not null)
+        if (parameterless || symbol.FindInterface(TRIGGERED_JOB) is not null)
         {
             return new(
                 SourceBuildingBlockKind.TriggeredJob,

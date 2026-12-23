@@ -233,9 +233,6 @@ public sealed record RecurringScheduleCursor
 /// </summary>
 public sealed record RecurringOccurrenceMaterialization
 {
-    /// <summary>Gets the automatic owner coordinator grant, when invoked by a hosted coordinator.</summary>
-    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
-
     /// <summary>
     /// Gets the cursor being advanced.
     /// </summary>
@@ -287,6 +284,9 @@ public enum RecurringMaterializationStatus
     /// The occurrence was inserted and the cursor advanced atomically.
     /// </summary>
     Materialized,
+
+    /// <summary>At capacity. The cursor advanced and the job's skip counter increased without creating an execution.</summary>
+    Skipped,
 
     /// <summary>
     /// The cursor version or expected occurrence no longer matched.

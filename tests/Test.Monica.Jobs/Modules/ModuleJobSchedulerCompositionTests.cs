@@ -100,75 +100,16 @@ public sealed class ModuleJobSchedulerCompositionTests
         act.Should().NotThrow();
     }
 
-    [Theory]
-    [InlineData(30)]
-    [InlineData(42)]
-    public void ValidateOptions_WhenLeaseCannotFitAFullRenewalRetry_ShouldFail(int seconds)
-    {
-        var options = CreateValidOptions();
-        options.ExecutionLeaseDuration = TimeSpan.FromSeconds(seconds);
-
-        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
-
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should()
-            .Contain(nameof(options.ExecutionLeaseDuration)).And.Contain(nameof(options.StoreOperationTimeout));
-    }
-
     [Fact]
-    public void ValidateOptions_WhenLeaseExceedsTheRetryBudgetByOneTick_ShouldSucceed()
+    public void ValidateOptions_ShouldReserveRoomForRenewalAndRejectOvercommit()
     {
         var options = CreateValidOptions();
+        options.ExecutionLeaseDuration = TimeSpan.FromSeconds(24);
+        options.ExecutionLeaseRenewInterval.Should().Be(TimeSpan.FromSeconds(8));
         options.StoreOperationTimeout = options.ExecutionLeaseRenewInterval;
-        options.ExecutionLeaseDuration = TimeSpan.FromSeconds(47) + TimeSpan.FromTicks(1);
-
-        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void ValidateOptions_WhenRequestTimeoutExceedsRenewalInterval_ShouldFailEvenWithALongLease()
-    {
-        var options = CreateValidOptions();
-        options.StoreOperationTimeout = options.ExecutionLeaseRenewInterval + TimeSpan.FromTicks(1);
-        options.ExecutionLeaseDuration = TimeSpan.FromMinutes(2);
-
-        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
-
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should()
-            .Contain(nameof(options.StoreOperationTimeout)).And.Contain(nameof(options.ExecutionLeaseRenewInterval));
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void ValidateOptions_WhenGracePeriodReachesOrExceedsLeaseDuration_ShouldFail(
-        bool shutdownGrace,
-        bool exceedsLease)
-    {
-        var options = CreateValidOptions();
-        var grace = exceedsLease
-            ? options.ExecutionLeaseDuration.Add(TimeSpan.FromSeconds(1))
-            : options.ExecutionLeaseDuration;
-        if (shutdownGrace)
-        {
-            options.WorkerShutdownGracePeriod = grace;
-        }
-        else
-        {
-            options.ExecutionCancellationGracePeriod = grace;
-        }
-
-        var expectedPropertyName = shutdownGrace
-            ? nameof(ModuleJobSchedulerOption.WorkerShutdownGracePeriod)
-            : nameof(ModuleJobSchedulerOption.ExecutionCancellationGracePeriod);
-        var act = () => ModuleJobScheduler.ValidateRuntimeOptions(options);
-
-        act.Should().Throw<InvalidOperationException>()
-            .Which.Message.Should().Contain(expectedPropertyName)
-            .And.Contain(nameof(ModuleJobSchedulerOption.ExecutionLeaseDuration));
+        ModuleJobScheduler.ValidateRuntimeOptions(options);
+        options.StoreOperationTimeout += TimeSpan.FromTicks(1);
+        Assert.Throws<InvalidOperationException>(() => ModuleJobScheduler.ValidateRuntimeOptions(options));
     }
 
     private static ModuleJobSchedulerOption CreateValidOptions() => new()

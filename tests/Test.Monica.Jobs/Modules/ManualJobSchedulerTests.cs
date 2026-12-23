@@ -70,7 +70,7 @@ public sealed class ManualJobSchedulerTests
             OwnerKey = OWNER, JobKey = typeof(Retrying).FullName!, JobArgs = "{}"
         }, TestContext.Current.CancellationToken);
         Assert.Equal(ResultStatus.Forbidden, denied.Status);
-        var instance = await host.Services.GetRequiredService<ITriggeredJobManager>().EnqueueAsync(new Arguments(7),
+        var instance = await host.Services.GetRequiredService<IJobManager>().EnqueueAsync<Retrying, Arguments>(new Arguments(7),
             delay: TimeSpan.FromHours(1), cancellationToken: TestContext.Current.CancellationToken);
         async Task<IReadOnlyList<JobExecutionLease>> Claim() => await store.ClaimAsync(new JobClaimRequest
         {
@@ -89,6 +89,29 @@ public sealed class ManualJobSchedulerTests
         Assert.Equal(2, probe.TriggeredRuns);
         Assert.Equal(JobExecutionState.Succeeded, (await store.GetExecutionAsync(SCOPE, instance, TestContext.Current.CancellationToken))!.State);
         Assert.Equal(0, probe.SharedOpens);
+    }
+
+    [Fact]
+    public async Task Enqueue_UsesExplicitJobTypesAndStableKeysAndBindsTheAttemptContext()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var probe = new Probe();
+        var time = new StoreFixture.ManualTimeProvider(new DateTimeOffset(2026, 10, 24, 0, 0, 0, TimeSpan.Zero));
+        await using var host = await new ManualFactory(probe, time, polling: true).CreateAsync(cancellationToken: token);
+        var manager = host.Services.GetRequiredService<IJobManager>();
+        var store = host.Services.GetRequiredService<IJobSchedulerStore>();
+        const string instance = "manual-signal";
+        Assert.Equal(instance, await manager.EnqueueAsync<Signal>(instanceId: instance, cancellationToken: token));
+        Assert.Equal(instance, await probe.SignalReceived.Task.WaitAsync(TimeSpan.FromSeconds(10), token));
+        Assert.Equal(instance, await manager.EnqueueAsync<Signal>(instanceId: instance, cancellationToken: token));
+        var saved = await store.GetExecutionAsync(SCOPE, instance, token);
+        Assert.Equal("signal", saved!.Template.JobKey);
+        Assert.Null(saved.JobArgs);
+
+        await manager.EnqueueAsync<Other, Arguments>(new Arguments(37), cancellationToken: token);
+        Assert.Equal(37, await probe.Received.Task.WaitAsync(TimeSpan.FromSeconds(10), token));
+        Assert.Equal(0, probe.TriggeredRuns);
+        Assert.Equal(1, probe.Signals);
     }
 
     private sealed class ManualFactory(Probe probe, TimeProvider time, bool polling, bool grantTrigger = false) : MonicaTestApplicationFactory<ManualJobSchedulerTests>
@@ -132,6 +155,7 @@ public sealed class ManualJobSchedulerTests
     {
         public ActivationMode GetActivation(Type implementationType, TypeActivationKind kind, Type? registrationOwner = null) =>
             kind == TypeActivationKind.Job && implementationType != typeof(Recurring) && implementationType != typeof(Retrying)
+                && implementationType != typeof(Signal) && implementationType != typeof(Other)
                 ? ActivationMode.Disabled : kind is TypeActivationKind.Service or TypeActivationKind.Endpoint
                     ? ActivationMode.Automatic : ActivationMode.Manual;
         public string? GetWorkloadOwner(Type implementationType, Type? registrationOwner = null) => null;
@@ -141,11 +165,14 @@ public sealed class ManualJobSchedulerTests
         internal int SharedOpens;
         internal int RecurringRuns;
         internal int TriggeredRuns;
+        internal int Signals;
+        internal TaskCompletionSource<string> SignalReceived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<int> Received { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource RecurringCompleted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
     private sealed record Arguments(int Value);
     [JobConfig(CronSchedule = "* * * * * *")]
-    private sealed class Recurring(Probe probe) : IRecurringJob
+    private sealed class Recurring(Probe probe) : IJob
     {
         public Task ExecuteAsync(CancellationToken cancellationToken)
         {
@@ -154,8 +181,28 @@ public sealed class ManualJobSchedulerTests
             return Task.CompletedTask;
         }
     }
+    [JobConfig(JobKey = "signal")]
+    private sealed class Signal(Probe probe, IJobExecutionContext context) : IJob
+    {
+        public async Task ExecuteAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref probe.Signals);
+            await context.RecordExecutionLogAsync("Signal received", cancellationToken: cancellationToken);
+            probe.SignalReceived.TrySetResult(context.InstanceId);
+        }
+    }
+
+    private sealed class Other(Probe probe) : IJob<Arguments>
+    {
+        public Task ExecuteAsync(Arguments args, CancellationToken cancellationToken)
+        {
+            probe.Received.TrySetResult(args.Value);
+            return Task.CompletedTask;
+        }
+    }
+
     [JobConfig(RetryCount = 1)]
-    private sealed class Retrying(Probe probe) : ITriggeredJob<Arguments>
+    private sealed class Retrying(Probe probe) : IJob<Arguments>
     {
         public Task ExecuteAsync(Arguments args, CancellationToken cancellationToken)
         {

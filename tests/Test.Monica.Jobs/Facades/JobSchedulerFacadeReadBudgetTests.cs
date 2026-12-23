@@ -83,7 +83,7 @@ public sealed class JobSchedulerFacadeReadBudgetTests
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Equal(1 / 24d, result.Data!.ExecutionsPerHourLast24h);
         Assert.Equal(2, result.Data.ExecutionStateCounts[JobExecutionState.Queued]);
-        Assert.Single(counter.Commands, sql => sql.Contains("TemplateJson", StringComparison.Ordinal));
+        Assert.Single(counter.Commands, sql => sql.Contains("TemplateJson", StringComparison.Ordinal) && sql.Contains("JobExecutions", StringComparison.Ordinal));
     }
 
     private static JobSchedulerFacade CreateFacade(StoreFixture fixture) => new(

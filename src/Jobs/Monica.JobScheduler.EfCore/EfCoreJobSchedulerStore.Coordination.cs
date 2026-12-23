@@ -42,10 +42,6 @@ public sealed partial class EfCoreJobSchedulerStore
         CancellationToken cancellationToken = default) =>
         JobCoordinatorLeaseAdapter.SnapshotAsync(CoordinatorLeases, schedulerScopeKey, cancellationToken);
 
-    private Task ValidateCoordinatorLeaseAsync(JobSchedulerDbContext context, JobCoordinatorLeaseKey? key,
-        CancellationToken cancellationToken) => key is null ? Task.CompletedTask
-        : RelationalLeases.EnsureHeldAsync(context, key.ToIdentity(), cancellationToken);
-
     private static async Task<JobSchedulerOwnerEntity?> LockOwnerAsync(
         JobSchedulerDbContext context, string scope, string owner, CancellationToken token)
     {

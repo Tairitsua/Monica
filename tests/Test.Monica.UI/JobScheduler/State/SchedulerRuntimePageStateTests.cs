@@ -594,12 +594,12 @@ public sealed class SchedulerRuntimePageStateTests
         {
             SchedulerScopeKey = " runtime/上海?scope=one ", OwnerKey = "owner", WorkerInstanceId = "worker",
             AutonomousWork = true, CronTimeZoneId = "UTC", SchedulingPollInterval = TimeSpan.FromSeconds(1),
-            WorkerPollInterval = TimeSpan.FromSeconds(1), SnapshotSyncInterval = TimeSpan.FromSeconds(5),
+            WorkerPollInterval = TimeSpan.FromSeconds(1),
             CoordinatorLeaseDuration = TimeSpan.FromSeconds(30), MaxConcurrentStoreOperations = 8,
             ReservedLeaseStoreOperations = 2, StoreOperationTimeout = TimeSpan.FromSeconds(5),
             ExecutionLeaseDuration = TimeSpan.FromSeconds(30), ExecutionLeaseRenewInterval = TimeSpan.FromSeconds(5),
-            ExecutionRetryDelay = TimeSpan.FromSeconds(1), ExecutionCancellationGracePeriod = TimeSpan.FromSeconds(2),
-            WorkerShutdownGracePeriod = TimeSpan.FromSeconds(3), MaxWorkerExecutionThreads = 4, MaxClaimBatchSize = 4,
+            ExecutionRetryDelay = TimeSpan.FromSeconds(1),
+            WorkerConcurrency = 4,
             MaxRecurringMaterializationsPerCycle = 8, MaxExpiredLeaseRecoveriesPerCycle = 8, EnableHistoryCleanup = true,
             HistoryCleanupInterval = TimeSpan.FromMinutes(1), MaxHistoryDeletionsPerCycle = 8,
             MaxExecutionHistoryEntriesPerExecution = 32, MaxExecutionHistoryMessageLength = 1024,
@@ -611,7 +611,7 @@ public sealed class SchedulerRuntimePageStateTests
             SchedulingReady = true, WorkerReady = true,
             InFlightExecutions = 0
         },
-        Owners = [], OwnerOnlineThreshold = TimeSpan.FromSeconds(15), CapturedAtUtc = capturedAt ?? InitialTime
+        Owners = [], CapturedAtUtc = capturedAt ?? InitialTime
     };
 
     private sealed class RuntimeBoundary

@@ -6,6 +6,9 @@ namespace Monica.JobScheduler.Models.Operations;
 /// </summary>
 public sealed record JobOwnerSummary
 {
+    /// <summary>Latest accepted deployment revision for this owner, or null for an unversioned publication.</summary>
+    public long? PublicationRevision { get; init; }
+
     /// <summary>Gets the accepted declaration manifest hash, or null before owner metadata is published.</summary>
     public string? ManifestHash { get; init; }
 

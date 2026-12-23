@@ -58,7 +58,12 @@ public sealed class JobExecutorExecutionPipelineTests
     [Fact]
     public async Task ExecuteTriggeredJobAsync_WhenJobHasNoLogger_ShouldBindHistoryOnlyForTheAttempt()
     {
-        await using var provider = CreateProvider(new RecordingPipeline(), services => services.AddScoped<HistoryJob>());
+        await using var provider = CreateProvider(new RecordingPipeline(), services =>
+        {
+            services.AddScoped<JobExecutionScope>();
+            services.AddScoped<IJobExecutionContext>(provider => provider.GetRequiredService<JobExecutionScope>());
+            services.AddScoped<HistoryJob>();
+        });
         await using var scope = provider.CreateAsyncScope();
         var token = TestContext.Current.CancellationToken;
         var entries = new List<string>();
@@ -80,6 +85,7 @@ public sealed class JobExecutorExecutionPipelineTests
 
         entries.Should().Equal(args.Value);
         var job = scope.ServiceProvider.GetRequiredService<HistoryJob>();
+        Assert.Equal("triggered-history", job.ObservedInstanceId);
         await Assert.ThrowsAsync<InvalidOperationException>(() => job.ExecuteAsync(args, token));
     }
 
@@ -161,7 +167,7 @@ public sealed class JobExecutorExecutionPipelineTests
         }
     }
 
-    private sealed class RecordingRecurringJob : IRecurringJob
+    private sealed class RecordingRecurringJob : IJob
     {
         public int Invocations { get; private set; }
 
@@ -174,21 +180,25 @@ public sealed class JobExecutorExecutionPipelineTests
 
     private sealed class OrdersDbContext : DbContext;
 
-    private sealed class ExpiringOrdersJob : RecurringJob
+    private sealed class ExpiringOrdersJob : IJob
     {
         [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OrdersDbContext)])]
-        public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed record TestArguments(string Value);
 
-    private sealed class HistoryJob : TriggeredJob<TestArguments>
+    private sealed class HistoryJob(IJobExecutionContext context) : IJob<TestArguments>
     {
-        public override Task ExecuteAsync(TestArguments parameters, CancellationToken cancellationToken)
-            => RecordExecutionLogAsync(parameters.Value, cancellationToken: cancellationToken);
+        public string? ObservedInstanceId { get; private set; }
+        public Task ExecuteAsync(TestArguments parameters, CancellationToken cancellationToken)
+        {
+            ObservedInstanceId = context.InstanceId;
+            return context.RecordExecutionLogAsync(parameters.Value, cancellationToken: cancellationToken);
+        }
     }
 
-    private sealed class FailingTriggeredJob(Exception exception) : ITriggeredJob<TestArguments>
+    private sealed class FailingTriggeredJob(Exception exception) : IJob<TestArguments>
     {
         public Task ExecuteAsync(TestArguments parameters, CancellationToken cancellationToken)
         {

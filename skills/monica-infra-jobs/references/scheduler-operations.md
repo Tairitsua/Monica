@@ -31,16 +31,16 @@ Cancellation and sensitive reads resolve identity from the stored instance. When
 
 ## Enqueue, trigger, and cancel
 
-In application code, enqueue local typed triggered jobs through `ITriggeredJobManager`:
+In application code, enqueue local typed triggered jobs through `IJobManager`:
 
 ```csharp
-var instanceId = await triggeredJobs.EnqueueAsync(
+var instanceId = await triggeredJobs.EnqueueAsync<JobRefreshOrder, RefreshOrderArgs>(
     new RefreshOrderArgs { OrderId = 42 },
     delay: TimeSpan.FromMinutes(5),
     cancellationToken: cancellationToken);
 ```
 
-The delay sets the earliest eligible time. Omitting it makes the execution eligible immediately. The enqueue token controls admission. To cancel after admission, pass the returned ID to `await triggeredJobs.CancelExecutionAsync(instanceId, cancellationToken)`. A running attempt must cooperate with cancellation.
+For immediate idempotent submission supply `instanceId` and omit `delay`. Use the same job and payload on replay. Delayed idempotent submissions require an absolute `AvailableAtUtc` on the store. The delay sets the earliest eligible time. Omitting it makes the execution eligible immediately. The enqueue token controls admission. To cancel after admission, pass the returned ID to `await triggeredJobs.CancelExecutionAsync(instanceId, cancellationToken)`. A running attempt must cooperate with cancellation.
 
 For operator commands through `JobSchedulerFacade`:
 - `TriggerAsync(new JobTriggerRequest { OwnerKey, JobKey, JobArgs })` queues a present, enabled triggered definition; `JobArgs` JSON must match its declared argument contract.
@@ -63,6 +63,8 @@ Key diagnostic distinctions:
 - **Attempts vs retries:** `ExecutionAttempt` counts worker claims, while `RetryAttempt` counts failures that consumed retries; they are not a progress ratio.
 - **Presence vs health:** `Running` is a persisted lease state across the scope, not proof of local worker readiness; definition presence does not imply worker health. Absent definitions remain inspectable and policy-editable, but cannot be triggered or run.
 - **Duration semantics:** only an uncompleted `Running` record measures elapsed duration to observation time; queued retries do not count waiting time as active duration.
+
+Capacity skips increment `JobDefinition.SkippedCount` and update `LastSkippedAtUtc`. The execution ledger and time-window analytics include historical skipped records only. Use the skip counter meter for new windowed totals.
 
 ## Policy overrides and definition maintenance
 
@@ -89,7 +91,7 @@ if (preview.IsSuccess() && preview.Data is { } plan && plan.Eligible.Count > 0)
 
 - `PreviewDefinitionCleanupAsync` accepts up to 100 exact `JobId` pairs; `RemoveDefinitionsAsync` binds publication, policy, and queued-identity fingerprints atomically and rejects the entire request with `Changed` or `Blocked` if prerequisites drift (no partial removal).
 - With `CancelQueued = true`, every target must also pass `Cancel` before any removal. Explicit cancellation is capped at 1,000 items. Running records and unreleased leases block removal even after lease expiry.
-- Successful removal deletes the definition, policy, cursor, and idle gate while keeping self-contained execution history queryable in the ledger.
+- Successful removal deletes the job row including policy and cursor while keeping self-contained execution history queryable in the ledger.
 - `PreviewOwnerRetirementAsync` / `RetireOwnerAsync` permanently fences a stopped owner against future publication and claims; never use retirement for a temporary deployment outage.
 
 ## Troubleshooting

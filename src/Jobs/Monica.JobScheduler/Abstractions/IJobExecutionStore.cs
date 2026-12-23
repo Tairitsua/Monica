@@ -8,9 +8,9 @@ namespace Monica.JobScheduler.Abstractions;
 /// Defines the atomic persistence boundary for durable job execution.
 /// </summary>
 /// <remarks>
-/// Implementations own queue availability, distributed concurrency gates, execution leases, fencing, retries,
+/// Implementations own queue availability, distributed concurrency, execution leases, fencing, retries,
 /// cancellation, recurring cursor materialization, and history. Callers must not emulate these operations with
-/// read-modify-write sequences. A concurrency gate is identified by scheduler scope, owner, and job key, so it fences
+/// read-modify-write sequences. Capacity is shared by scheduler scope, owner, and job key, so it fences
 /// overlapping work for one owner-scoped definition.
 /// </remarks>
 public interface IJobExecutionStore
@@ -104,12 +104,11 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Atomically claims due work owned by the requesting host's owner while enforcing the distributed concurrency
-    /// gate for each <c>(SchedulerScopeKey, OwnerKey, JobKey)</c> definition identity.
+    /// Atomically claims due work owned by the requesting host's owner while enforcing distributed concurrency for each <c>(SchedulerScopeKey, OwnerKey, JobKey)</c> definition identity.
     /// </summary>
     /// <remarks>
     /// Only queued executions whose owner matches the request and whose job key is locally executable are claimable.
-    /// A durably retired owner cannot claim queued work, including requests without a manifest hash.
+    /// A missing or durably retired owner cannot claim queued work. Match the captured job kind and argument key.
     /// </remarks>
     Task<IReadOnlyList<JobExecutionLease>> ClaimAsync(
         JobClaimRequest request,
@@ -119,15 +118,16 @@ public interface IJobExecutionStore
     /// Renews a current execution lease and reports persisted cancellation requests. Each grant must include
     /// the store's grant and expiry times. Report a lost lease when the key no longer owns an unexpired attempt.
     /// Honor cancellation promptly. The worker waits for this operation and its cancellation callbacks to exit
-    /// before sending another renewal for the same attempt.
+    /// before sending another renewal for the same attempt. Persist timeoutObserved for the current attempt until re-claim.
     /// </summary>
     Task<JobLeaseRenewalResult> RenewLeaseAsync(
         JobLeaseKey leaseKey,
         TimeSpan leaseDuration,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool timeoutObserved = false);
 
     /// <summary>
-    /// Atomically completes a fenced attempt and releases its distributed concurrency gate. A persisted cancellation
+    /// Atomically completes a fenced attempt and frees capacity. A persisted cancellation
     /// request wins over the worker outcome. Otherwise a failure consumes one attempt against the captured retry
     /// policy, including the final failure that exhausts retries.
     /// </summary>
@@ -169,6 +169,14 @@ public interface IJobExecutionStore
     /// </summary>
     Task<IReadOnlyList<JobExecutionInstance>> RecoverExpiredLeasesAsync(
         ExpiredLeaseRecoveryRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads one bounded window across local owners. Every materialization rechecks the cursor under lock.</summary>
+    Task<JobScheduleWindow> GetScheduleWindowAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
+        int maxCount, CancellationToken cancellationToken = default);
+
+    /// <summary>Finds local owners with a due queue and free capacity. Results are advisory only.</summary>
+    Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey, IReadOnlyCollection<string> ownerKeys,
         CancellationToken cancellationToken = default);
 
     /// <summary>

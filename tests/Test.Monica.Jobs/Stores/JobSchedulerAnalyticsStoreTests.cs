@@ -111,13 +111,14 @@ public sealed class JobSchedulerAnalyticsStoreTests
         fixture.Time.Advance(TimeSpan.FromHours(1));
         var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.recurring");
         var first = await MaterializeAsync(fixture, cursor.Key, "scheduled-failed");
-        first.State.Should().Be(JobExecutionState.Queued);
+        first.Execution!.State.Should().Be(JobExecutionState.Queued);
         fixture.Time.Advance(TimeSpan.FromHours(1));
         var skipped = await MaterializeAsync(fixture, cursor.Key, "scheduled-skipped");
-        skipped.State.Should().Be(JobExecutionState.Skipped);
+        skipped.Status.Should().Be(RecurringMaterializationStatus.Skipped);
+        skipped.Execution.Should().BeNull();
 
         var onlySkipped = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
-        onlySkipped.RecurringScheduleDispositionCount.Should().Be(1);
+        onlySkipped.RecurringScheduleDispositionCount.Should().Be(0);
         onlySkipped.RecurringScheduleFulfillment.Should().Be(0);
         onlySkipped.Reliability.Should().Be(0);
         onlySkipped.Duration.Count.Should().Be(0);
@@ -138,9 +139,9 @@ public sealed class JobSchedulerAnalyticsStoreTests
         }, TestContext.Current.CancellationToken);
 
         var snapshot = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, query, TestContext.Current.CancellationToken);
-        snapshot.CompletedTerminalCount.Should().Be(5);
-        snapshot.RecurringScheduleDispositionCount.Should().Be(2);
-        snapshot.RecurringScheduleFulfillment.Should().Be(0.5);
+        snapshot.CompletedTerminalCount.Should().Be(4);
+        snapshot.RecurringScheduleDispositionCount.Should().Be(1);
+        snapshot.RecurringScheduleFulfillment.Should().Be(1);
         snapshot.Reliability.Should().BeApproximately(2.0 / 3, 0.0001);
         snapshot.ExecutedTerminalCount.Should().Be(3);
         snapshot.Duration.Count.Should().Be(3);
@@ -355,7 +356,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
         await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
     }
 
-    private static async Task<JobExecutionInstance> MaterializeAsync(
+    private static async Task<RecurringMaterializationResult> MaterializeAsync(
         StoreFixture fixture, RecurringScheduleCursorKey key, string instanceId)
     {
         var due = (await fixture.Store.GetDueRecurringSchedulesAsync(
@@ -365,8 +366,7 @@ public sealed class JobSchedulerAnalyticsStoreTests
             CursorKey = due.Key, ExpectedVersion = due.Version,
             ExpectedOccurrenceUtc = due.NextOccurrenceUtc!.Value, InstanceId = instanceId
         }, TestContext.Current.CancellationToken);
-        Assert.NotNull(result.Execution);
-        return result.Execution;
+        return result;
     }
 
     private static async Task RunAndCompleteAsync(

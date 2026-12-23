@@ -21,7 +21,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         var admission = JobExecutionAdmission.Triggered(request);
         return WriteJobAsync(request.SchedulerScopeKey, request.OwnerKey, request.JobKey,
-            (context, _, token) => EnqueueAsync(context, admission, token), cancellationToken);
+            (context, definition, token) => EnqueueAsync(context, admission, definition, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -31,7 +31,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         var admission = JobExecutionAdmission.RunNow(command);
         return WriteJobAsync(command.SchedulerScopeKey, command.OwnerKey, command.JobKey,
-            (context, _, token) => EnqueueAsync(context, admission, token), cancellationToken);
+            (context, definition, token) => EnqueueAsync(context, admission, definition, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -334,11 +334,8 @@ public sealed partial class EfCoreJobSchedulerStore
         CancellationToken cancellationToken)
     {
         using var deadline = StartDeadline(cancellationToken, _operationTimeout);
-        // A read-only eligibility hint keeps empty, future-only and fully saturated queues out of write
-        // transactions. The claim transaction still rechecks eligibility and its manifest under the Gate protocol.
-        var hasDueCapacity = await ReadAsync((context, token) => HasDueClaimCapacityAsync(context, request, token),
-            cancellationToken, nameof(ClaimAsync), deadline.Token);
-        if (!hasDueCapacity) return [];
+        if (!request.HasCapacityHint && !(await GetClaimableOwnersAsync(request.SchedulerScopeKey,
+                [request.OwnerKey], deadline.Token)).Contains(request.OwnerKey)) return [];
 
         var leases = new List<JobExecutionLease>(request.MaxCount);
         var positionKey = (request.SchedulerScopeKey, request.OwnerKey);
@@ -348,37 +345,32 @@ public sealed partial class EfCoreJobSchedulerStore
         {
             while (leases.Count < request.MaxCount && visited.Count < request.GetCandidateBudget())
             {
+                var checkedJobs = visited.Count;
                 var batch = await WriteAsync(async (context, token) =>
                 {
-                    var gate = await LockClaimGateAsync(context, request, afterJob ?? string.Empty, visited, token);
-                    if (gate is null)
+                    var job = await LockClaimJobAsync(context, request, afterJob ?? string.Empty, visited, token);
+                    if (job is null)
                     {
                         return Array.Empty<JobExecutionLease>();
                     }
-                    // Publication locks every existing Gate before replacing the manifest. Reading it after this
-                    // lock prevents a claim that observed an old manifest from granting work after replacement.
-                    // This is an MVCC read, not an Owner lock, so publication's Owner-to-Gate order cannot invert.
-                    var accepted = await context.SchedulerOwners.AsNoTracking()
-                        .Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey && row.OwnerKey == request.OwnerKey)
-                        .Select(row => new { row.ManifestHash, row.RetiredAtUtcTicks }).SingleOrDefaultAsync(token);
-                    if (accepted?.RetiredAtUtcTicks is not null
-                        || (request.OwnerManifestHash is { } expectedManifest && accepted?.ManifestHash != expectedManifest))
-                        return Array.Empty<JobExecutionLease>();
-                    afterJob = gate.JobKey;
-                    visited.Add(gate.JobKey);
+                    afterJob = job.JobKey;
+                    visited.Add(job.JobKey);
                     var now = await GetUtcNowAsync(context, token);
                     var nowTicks = ToTicks(now);
-                    var available = Math.Min(request.MaxCount - leases.Count, gate.MaxConcurrency - gate.ActiveCount);
-                    var candidates = await context.Executions
-                        .Where(row => row.SchedulerScopeKey == request.SchedulerScopeKey && row.OwnerKey == request.OwnerKey
-                                      && row.JobKey == gate.JobKey && row.State == JobExecutionState.Queued
-                                      && row.AvailableAtUtcTicks <= nowTicks)
-                        .OrderBy(row => row.AvailableAtUtcTicks).ThenBy(row => row.CreatedAtUtcTicks).ThenBy(row => row.InstanceId)
-                        .Take(available).ToListAsync(token);
+                    // READ COMMITTED takes a fresh snapshot in this second statement. A concurrent claim
+                    // may have committed between the initial candidate scan and acquisition of the job lock.
+                    var running = await context.Executions.AsNoTracking().Where(row =>
+                            row.SchedulerScopeKey == request.SchedulerScopeKey && row.OwnerKey == request.OwnerKey
+                            && row.JobKey == job.JobKey && row.State == JobExecutionState.Running)
+                        .Take(job.MaxConcurrency).CountAsync(token);
+                    var available = Math.Min(request.MaxCount - leases.Count, job.MaxConcurrency - running);
+                    if (available <= 0) return Array.Empty<JobExecutionLease>();
+                    var candidates = await LockQueuedAsync(context, job, request, nowTicks, available, token);
                     var claimed = new List<JobExecutionLease>(candidates.Count);
                     foreach (var execution in candidates)
                     {
-                        gate.ActiveCount++;
+                        if (!request.Accepts(Deserialize<JobExecutionTemplate>(execution.TemplateJson))) continue;
+                        execution.TimeoutObservedAtUtcTicks = null;
                         execution.State = JobExecutionState.Running;
                         execution.StartedAtUtcTicks = nowTicks;
                         execution.CompletedAtUtcTicks = null;
@@ -409,10 +401,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 {
                     _claimPositions[positionKey] = afterJob;
                 }
-                if (batch.Length == 0)
-                {
-                    break;
-                }
+                if (batch.Length == 0 && visited.Count == checkedJobs) break;
                 leases.AddRange(batch);
             }
         }
@@ -429,7 +418,8 @@ public sealed partial class EfCoreJobSchedulerStore
     public Task<JobLeaseRenewalResult> RenewLeaseAsync(
         JobLeaseKey leaseKey,
         TimeSpan leaseDuration,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool timeoutObserved = false)
     {
         ArgumentNullException.ThrowIfNull(leaseKey);
         leaseKey.Validate();
@@ -445,19 +435,15 @@ public sealed partial class EfCoreJobSchedulerStore
             }
 
             var expiryTicks = ToTicks(now.Add(leaseDuration));
-            var changed = await dbContext.Executions
-                .Where(row => row.SchedulerScopeKey == leaseKey.SchedulerScopeKey && row.InstanceId == leaseKey.InstanceId
-                              && row.State == JobExecutionState.Running && row.RunningWorkerInstanceId == leaseKey.WorkerInstanceId
-                              && row.ExecutionLeaseToken == leaseKey.LeaseToken && row.LeaseExpiresAtUtcTicks > ToTicks(now))
-                .ExecuteUpdateAsync(update => update.SetProperty(row => row.LeaseExpiresAtUtcTicks, expiryTicks), token);
-            return changed == 0 ? new JobLeaseRenewalResult { Status = JobLeaseRenewalStatus.Lost }
-                : new JobLeaseRenewalResult
-                {
-                    Status = execution.CancellationRequestedAtUtcTicks.HasValue
-                        ? JobLeaseRenewalStatus.CancellationRequested : JobLeaseRenewalStatus.Active,
-                    GrantedAtUtc = now,
-                    LeaseExpiresAtUtc = FromTicks(expiryTicks)
-                };
+            execution.LeaseExpiresAtUtcTicks = expiryTicks;
+            if (timeoutObserved) execution.TimeoutObservedAtUtcTicks ??= ToTicks(now);
+            return new JobLeaseRenewalResult
+            {
+                Status = execution.CancellationRequestedAtUtcTicks.HasValue
+                    ? JobLeaseRenewalStatus.CancellationRequested : JobLeaseRenewalStatus.Active,
+                GrantedAtUtc = now,
+                LeaseExpiresAtUtc = FromTicks(expiryTicks)
+            };
         }, cancellationToken);
     }
 
@@ -469,8 +455,8 @@ public sealed partial class EfCoreJobSchedulerStore
         ArgumentNullException.ThrowIfNull(completion);
         completion.Validate();
         return WriteExecutionAsync(completion.LeaseKey.SchedulerScopeKey, completion.LeaseKey.InstanceId,
-            async (dbContext, execution, gate, token) =>
-                CompleteAttempt(execution, gate, completion, await GetUtcNowAsync(dbContext, token)),
+            async (dbContext, execution, token) =>
+                CompleteAttempt(execution, completion, await GetUtcNowAsync(dbContext, token)),
             cancellationToken);
     }
 
@@ -489,7 +475,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
         ValidateIdentity(instanceId, nameof(instanceId));
-        return WriteExecutionAsync(schedulerScopeKey, instanceId, async (dbContext, execution, gate, token) =>
+        return WriteExecutionAsync(schedulerScopeKey, instanceId, async (dbContext, execution, token) =>
         {
             if (execution is null)
             {
@@ -513,7 +499,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 execution.CancellationRequestedAtUtcTicks = ToTicks(now);
                 if (decision.Status == JobCancellationStatus.Cancelled)
                 {
-                    ApplyTransition(execution, gate, new(JobExecutionState.Cancelled, message), now);
+                    ApplyTransition(execution, new(JobExecutionState.Cancelled, message), now);
                 }
                 else
                 {
@@ -564,7 +550,6 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         ArgumentNullException.ThrowIfNull(request);
         request.Validate();
-        request.CoordinatorLease?.ValidatePartition(request.SchedulerScopeKey, "maintenance");
         return RecoverExpiredLeasesCoreAsync(request, cancellationToken);
     }
 
@@ -585,7 +570,7 @@ public sealed partial class EfCoreJobSchedulerStore
         var recovered = new List<JobExecutionInstance>();
         foreach (var instance in candidates)
         {
-            var result = await WriteExecutionAsync(request.SchedulerScopeKey, instance, async (dbContext, execution, gate, token) =>
+            var result = await WriteExecutionAsync(request.SchedulerScopeKey, instance, async (dbContext, execution, token) =>
             {
                 var now = await GetUtcNowAsync(dbContext, token);
                 var nowTicks = ToTicks(now);
@@ -596,11 +581,11 @@ public sealed partial class EfCoreJobSchedulerStore
                 }
                 var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
                 var transition = request.ResolveOutcome(
-                    now, FromTicks(execution.StartedAtUtcTicks), template, execution.LeaseLossCount,
+                    now, execution.TimeoutObservedAtUtcTicks.HasValue, template, execution.LeaseLossCount,
                     execution.RetryAttempt, execution.CancellationRequestedAtUtcTicks.HasValue);
-                ApplyTransition(execution, gate, transition, now);
+                ApplyTransition(execution, transition, now);
                 return ToExecution(execution, template);
-            }, cancellationToken, request.CoordinatorLease, requestDeadline: deadline.Token);
+            }, cancellationToken, operationName: nameof(RecoverExpiredLeasesAsync), requestDeadline: deadline.Token, skipLocked: true);
             if (result is not null)
             {
                 recovered.Add(result);
@@ -609,32 +594,10 @@ public sealed partial class EfCoreJobSchedulerStore
         return recovered;
     }
 
-    private static async Task<JobDefinition> ResolvePresentDefinitionAsync(
-        JobSchedulerDbContext dbContext,
-        string schedulerScopeKey,
-        string ownerKey,
-        string jobKey,
-        CancellationToken cancellationToken)
-    {
-        var entity = await dbContext.Definitions.SingleOrDefaultAsync(
-            item => item.SchedulerScopeKey == schedulerScopeKey
-                    && item.OwnerKey == ownerKey
-                    && item.JobKey == jobKey,
-            cancellationToken)
-            ?? throw new JobDefinitionNotFoundException(
-                $"Job '{ownerKey}/{jobKey}' was not found in scope '{schedulerScopeKey}'.");
-        if (!entity.IsPresent)
-        {
-            throw new JobDefinitionNotFoundException(
-                $"Job '{ownerKey}/{jobKey}' is absent from the latest owner snapshot in scope '{schedulerScopeKey}'.");
-        }
-
-        return ToDefinition(entity);
-    }
-
     private async Task<JobExecutionInstance> EnqueueAsync(
         JobSchedulerDbContext dbContext,
         JobExecutionAdmission admission,
+        JobDefinitionEntity? definition,
         CancellationToken cancellationToken,
         DateTimeOffset? materializedAtUtc = null)
     {
@@ -649,8 +612,11 @@ public sealed partial class EfCoreJobSchedulerStore
             return admission.ResolveReplay(ToExecution(existing), initialAvailability);
         }
 
-        var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(await ResolvePresentDefinitionAsync(
-            dbContext, request.SchedulerScopeKey, request.OwnerKey, request.JobKey, cancellationToken));
+        if (definition is not { IsPresent: true })
+            throw new JobDefinitionNotFoundException(
+                $"Job '{request.OwnerKey}/{request.JobKey}' is absent from the latest owner snapshot in scope '{request.SchedulerScopeKey}'.");
+
+        var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(ToDefinition(definition));
         var now = materializedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
         var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var entity = new JobExecutionEntity
@@ -665,15 +631,13 @@ public sealed partial class EfCoreJobSchedulerStore
             JobArgs = request.JobArgs,
             Origin = admission.Origin,
             RecurringOccurrenceUtcTicks = ToTicks(admission.RecurringOccurrenceUtc),
-            SkipReason = admission.SkipReason,
             AvailableAtUtcTicks = ToTicks(availableAtUtc),
-            State = admission.InitialState,
+            State = JobExecutionState.Queued,
             CreatedAtUtcTicks = ToTicks(now),
-            CompletedAtUtcTicks = admission.SkipReason is null ? null : ToTicks(now),
             ConcurrencyToken = NewVersion()
         };
         AddHistory(entity, now, JobExecutionHistoryKind.StateTransition, request.EnqueueReason,
-            newState: entity.State, logLevel: admission.SkipReason is null ? LogLevel.Information : LogLevel.Warning);
+            newState: entity.State, logLevel: LogLevel.Information);
         dbContext.Executions.Add(entity);
         return ToExecution(entity, template);
     }
@@ -710,7 +674,6 @@ public sealed partial class EfCoreJobSchedulerStore
 
     private JobAttemptCompletionResult CompleteAttempt(
         JobExecutionEntity? lockedExecution,
-        JobExecutionGateEntity? gate,
         JobAttemptCompletion completion,
         DateTimeOffset now)
     {
@@ -723,7 +686,7 @@ public sealed partial class EfCoreJobSchedulerStore
         var template = Deserialize<JobExecutionTemplate>(execution.TemplateJson);
         var transition = completion.ResolveOutcome(
             now, execution.RetryAttempt, template.RetryCount, execution.CancellationRequestedAtUtcTicks.HasValue);
-        ApplyTransition(execution, gate, transition, now);
+        ApplyTransition(execution, transition, now);
         return new JobAttemptCompletionResult
         {
             Status = JobAttemptCompletionStatus.Applied,
@@ -733,16 +696,10 @@ public sealed partial class EfCoreJobSchedulerStore
 
     private void ApplyTransition(
         JobExecutionEntity execution,
-        JobExecutionGateEntity? gate,
         JobExecutionTransition transition,
         DateTimeOffset now)
     {
         var previous = execution.State;
-        if (previous == JobExecutionState.Running)
-        {
-            ReleaseExecutionGate(gate, execution);
-        }
-
         execution.State = transition.NewState;
         if (transition.CountsLeaseLoss) execution.LeaseLossCount++;
         if (transition.ConsumesRetryAttempt) execution.RetryAttempt++;
@@ -787,22 +744,6 @@ public sealed partial class EfCoreJobSchedulerStore
         }
         return query.SingleOrDefaultAsync(item =>
             item.SchedulerScopeKey == schedulerScopeKey && item.InstanceId == instanceId, cancellationToken);
-    }
-
-    private static void ReleaseExecutionGate(JobExecutionGateEntity? gate, JobExecutionEntity execution)
-    {
-        if (gate is null)
-        {
-            throw new InvalidOperationException(
-                $"Execution gate '{execution.OwnerKey}/{execution.JobKey}' does not exist.");
-        }
-        if (gate.ActiveCount < 1)
-        {
-            throw new InvalidOperationException(
-                $"Execution gate '{execution.OwnerKey}/{execution.JobKey}' has no active lease to release.");
-        }
-        gate.ActiveCount--;
-        gate.ConcurrencyToken = NewVersion();
     }
 
     private static void ClearExecutionLease(JobExecutionEntity entity)

@@ -25,6 +25,15 @@ internal sealed class JobDefinitionEntity
     public bool IsPresent { get; set; }
     public long? AbsentSinceUtcTicks { get; set; }
     public long LastObservedAtUtcTicks { get; set; }
+    public int MaxConcurrency { get; set; }
+    public long SkippedCount { get; set; }
+    public long? LastSkippedAtUtcTicks { get; set; }
+    public string TemplateJson { get; set; } = string.Empty;
+    public string ScheduleJson { get; set; } = string.Empty;
+    public long? NextOccurrenceUtcTicks { get; set; }
+    public long CursorVersion { get; set; }
+    public long UpdatedAtUtcTicks { get; set; }
+    public JobRecurringScheduleSuspensionReason SuspensionReasons { get; set; }
     public Guid ConcurrencyToken { get; set; }
 }
 
@@ -49,6 +58,7 @@ internal sealed class JobExecutionEntity
     public int LeaseLossCount { get; set; }
     public string? RunningWorkerInstanceId { get; set; }
     public string? ExecutionLeaseToken { get; set; }
+    public long? TimeoutObservedAtUtcTicks { get; set; }
     public long? LeaseExpiresAtUtcTicks { get; set; }
     public long? CancellationRequestedAtUtcTicks { get; set; }
     public int NextHistorySequence { get; set; } = 1;
@@ -69,31 +79,4 @@ internal sealed class JobExecutionHistoryEntity
     public string Message { get; set; } = string.Empty;
     public string? WorkerInstanceId { get; set; }
     public JobExecutionEntity Execution { get; set; } = null!;
-}
-
-/// <summary>
-/// A gate belongs to one owner-scoped definition and owns both its live lease count and current admission capacity.
-/// </summary>
-internal sealed class JobExecutionGateEntity
-{
-    public string SchedulerScopeKey { get; set; } = string.Empty;
-    public string OwnerKey { get; set; } = string.Empty;
-    public string JobKey { get; set; } = string.Empty;
-    public int ActiveCount { get; set; }
-    public int MaxConcurrency { get; set; }
-    public Guid ConcurrencyToken { get; set; }
-}
-
-internal sealed class JobRecurringCursorEntity
-{
-    public string SchedulerScopeKey { get; set; } = string.Empty;
-    public string OwnerKey { get; set; } = string.Empty;
-    public string JobKey { get; set; } = string.Empty;
-    public string TemplateJson { get; set; } = string.Empty;
-    public string ScheduleJson { get; set; } = string.Empty;
-    public long? NextOccurrenceUtcTicks { get; set; }
-    public long CursorVersion { get; set; }
-    public long UpdatedAtUtcTicks { get; set; }
-    public JobRecurringScheduleSuspensionReason SuspensionReasons { get; set; }
-    public Guid ConcurrencyToken { get; set; }
 }

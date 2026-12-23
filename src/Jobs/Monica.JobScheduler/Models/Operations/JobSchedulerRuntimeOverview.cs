@@ -36,14 +36,6 @@ public sealed record JobSchedulerRuntimeOverview
     public JobCoordinatorSnapshot? Coordination { get; init; }
 
     /// <summary>
-    /// Gets the definition-observation freshness threshold, derived as three times <c>SnapshotSyncInterval</c>.
-    /// Compare each owner's <c>LastObservedAtUtc</c> with <see cref="CapturedAtUtc"/>. An age equal to the
-    /// threshold is recent; an older observation is stale. The legacy property name does not imply heartbeat
-    /// evidence or verified process liveness. An observation after capture indicates a clock-order discrepancy.
-    /// </summary>
-    public required TimeSpan OwnerOnlineThreshold { get; init; }
-
-    /// <summary>
     /// Gets when the runtime snapshot was captured.
     /// </summary>
     public required DateTimeOffset CapturedAtUtc { get; init; }
@@ -74,16 +66,16 @@ public sealed record JobSchedulerRuntimeConfiguration
     /// <summary>Gets the identifier of the time zone cron schedules resolve in.</summary>
     public required string CronTimeZoneId { get; init; }
 
-    /// <summary>Gets the scheduling plane's poll cadence.</summary>
+    /// <summary>Deployment revision supplied by this host, or null if no version was supplied.</summary>
+    public long? PublicationRevision { get; init; }
+
+    /// <summary>Gets the upper bound on the scheduling plane's poll interval.</summary>
     public required TimeSpan SchedulingPollInterval { get; init; }
 
-    /// <summary>Gets the worker plane's claim poll cadence.</summary>
+    /// <summary>Gets the maximum idle interval between claim probes.</summary>
     public required TimeSpan WorkerPollInterval { get; init; }
 
-    /// <summary>Gets how often the owner coordinator confirms its declaration manifest.</summary>
-    public required TimeSpan SnapshotSyncInterval { get; init; }
-
-    /// <summary>Gets the owner and maintenance coordinator lease duration.</summary>
+    /// <summary>Gets the scope maintenance coordinator lease duration.</summary>
     public required TimeSpan CoordinatorLeaseDuration { get; init; }
 
     /// <summary>Gets the EF store's process-local limit for all concurrent operations.</summary>
@@ -104,17 +96,8 @@ public sealed record JobSchedulerRuntimeConfiguration
     /// <summary>Gets the delay applied before a failed attempt becomes retryable.</summary>
     public required TimeSpan ExecutionRetryDelay { get; init; }
 
-    /// <summary>Gets the cooperative-exit budget after timeout, durable cancellation, or lease loss.</summary>
-    public required TimeSpan ExecutionCancellationGracePeriod { get; init; }
-
-    /// <summary>Gets the total drain budget for graceful worker shutdown.</summary>
-    public required TimeSpan WorkerShutdownGracePeriod { get; init; }
-
     /// <summary>Gets the worker's maximum concurrent execution count.</summary>
-    public required int MaxWorkerExecutionThreads { get; init; }
-
-    /// <summary>Gets the maximum execution count claimed in one store batch.</summary>
-    public required int MaxClaimBatchSize { get; init; }
+    public required int WorkerConcurrency { get; init; }
 
     /// <summary>Gets the recurring occurrence budget shared per scheduling cycle.</summary>
     public required int MaxRecurringMaterializationsPerCycle { get; init; }
@@ -176,9 +159,9 @@ public sealed record JobSchedulerLocalPlaneSnapshot
     /// <summary>Gets whether the worker plane's last cycle succeeded.</summary>
     public required bool WorkerReady { get; init; }
 
-    /// <summary>Gets whether the worker is recovering store I/O without terminating the host.</summary>
-    public bool WorkerAdmissionPaused { get; init; }
-
     /// <summary>Gets the local worker's current in-flight execution count.</summary>
     public required int InFlightExecutions { get; init; }
+
+    /// <summary>Number of physically occupied slots waiting for overdue cleanup.</summary>
+    public int BlockedSlots { get; init; }
 }

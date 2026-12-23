@@ -4,27 +4,23 @@ using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
-using Monica.Locker.Leases;
 
 namespace Monica.JobScheduler.EfCore;
 
 public sealed partial class EfCoreJobSchedulerStore
 {
-    private readonly TimeSpan _ownerStaleAfter = (options?.Value.SnapshotSyncInterval ?? TimeSpan.FromSeconds(30)) * 3;
 
     /// <inheritdoc />
     public Task<JobDefinitionCleanupSnapshot> QueryDefinitionCleanupAsync(string schedulerScopeKey,
-        JobDefinitionCleanupQuery query, TimeSpan ownerStaleAfter, CancellationToken cancellationToken = default)
+        JobDefinitionCleanupQuery query, CancellationToken cancellationToken = default)
     {
         ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
         query.Validate();
-        if (ownerStaleAfter <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ownerStaleAfter));
         return ReadAsync(async (db, token) =>
         {
             var now = await GetUtcNowAsync(db, token);
-            var cutoff = ToTicks(now - ownerStaleAfter);
             var definitions = db.Definitions.AsNoTracking().Where(row => row.SchedulerScopeKey == schedulerScopeKey);
-            var candidates = CleanupRows(db, definitions).Where(row => row.ManifestHash == null || !row.Definition.IsPresent || row.ObservedTicks < cutoff);
+            var candidates = CleanupRows(db, definitions).Where(row => row.ManifestHash == null || !row.Definition.IsPresent);
             var owners = await candidates.Select(row => row.Definition.OwnerKey).Distinct().OrderBy(key => key).ToArrayAsync(token);
             var filtered = candidates;
             if (query.OwnerKey is not null) filtered = filtered.Where(row => row.Definition.OwnerKey == query.OwnerKey);
@@ -37,26 +33,26 @@ public sealed partial class EfCoreJobSchedulerStore
             var counts = new Dictionary<JobDefinitionCleanupState, int>();
             foreach (var state in new[] { JobDefinitionCleanupState.Ready, JobDefinitionCleanupState.Queued,
                          JobDefinitionCleanupState.Running, JobDefinitionCleanupState.OwnerUnconfirmed })
-                counts[state] = await FilterCleanupState(filtered, state, cutoff).CountAsync(token);
-            var selected = query.State is { } selection ? FilterCleanupState(filtered, selection, cutoff) : filtered;
+                counts[state] = await FilterCleanupState(filtered, state).CountAsync(token);
+            var selected = query.State is { } selection ? FilterCleanupState(filtered, selection) : filtered;
             var total = await selected.CountAsync(token);
             var rows = await selected.OrderBy(row => row.Definition.OwnerKey).ThenBy(row => row.Definition.JobKey)
                 .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToListAsync(token);
             return new JobDefinitionCleanupSnapshot
             {
-                Items = rows.Select(row => row.ToItem(cutoff)).ToArray(), Counts = counts, Owners = owners,
+                Items = rows.Select(row => row.ToItem()).ToArray(), Counts = counts, Owners = owners,
                 TotalCount = total, ScopeDefinitionCount = await definitions.CountAsync(token), ObservedAtUtc = now
             };
         }, cancellationToken);
     }
 
-    private static IQueryable<CleanupRow> FilterCleanupState(IQueryable<CleanupRow> query, JobDefinitionCleanupState state, long cutoff) => state switch
+    private static IQueryable<CleanupRow> FilterCleanupState(IQueryable<CleanupRow> query, JobDefinitionCleanupState state) => state switch
     {
-        JobDefinitionCleanupState.Ready => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && row.Running == 0 && row.Leased == 0 && row.Slots == 0 && row.Queued == 0),
-        JobDefinitionCleanupState.Queued => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && row.Running == 0 && row.Leased == 0 && row.Slots == 0 && row.Queued > 0),
-        JobDefinitionCleanupState.Running => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && (row.Running > 0 || row.Leased > 0 || row.Slots > 0)),
-        JobDefinitionCleanupState.OwnerUnconfirmed => query.Where(row => row.ManifestHash == null || (row.Definition.IsPresent && row.ObservedTicks < cutoff)),
-        JobDefinitionCleanupState.Published => query.Where(row => row.ManifestHash != null && row.Definition.IsPresent && row.ObservedTicks >= cutoff),
+        JobDefinitionCleanupState.Ready => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && row.Running == 0 && row.Leased == 0 && row.Queued == 0),
+        JobDefinitionCleanupState.Queued => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && row.Running == 0 && row.Leased == 0 && row.Queued > 0),
+        JobDefinitionCleanupState.Running => query.Where(row => row.ManifestHash != null && !row.Definition.IsPresent && (row.Running > 0 || row.Leased > 0)),
+        JobDefinitionCleanupState.OwnerUnconfirmed => query.Where(row => row.ManifestHash == null),
+        JobDefinitionCleanupState.Published => query.Where(row => row.ManifestHash != null && row.Definition.IsPresent),
         _ => query.Where(row => false)
     };
 
@@ -78,8 +74,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 && row.OwnerKey == definition.OwnerKey && row.JobKey == definition.JobKey && row.State == JobExecutionState.Running),
             Leased = db.Executions.Count(row => row.SchedulerScopeKey == definition.SchedulerScopeKey
                 && row.OwnerKey == definition.OwnerKey && row.JobKey == definition.JobKey && row.ExecutionLeaseToken != null),
-            Slots = db.ExecutionGates.Where(row => row.SchedulerScopeKey == definition.SchedulerScopeKey
-                && row.OwnerKey == definition.OwnerKey && row.JobKey == definition.JobKey).Select(row => (int?)row.ActiveCount).SingleOrDefault() ?? 0,
             History = db.Executions.LongCount(row => row.SchedulerScopeKey == definition.SchedulerScopeKey
                 && row.OwnerKey == definition.OwnerKey && row.JobKey == definition.JobKey
                 && row.State != JobExecutionState.Queued && row.State != JobExecutionState.Running)
@@ -95,17 +89,16 @@ public sealed partial class EfCoreJobSchedulerStore
         public int Queued { get; init; }
         public int Running { get; init; }
         public int Leased { get; init; }
-        public int Slots { get; init; }
         public long History { get; init; }
-        public JobDefinitionCleanupItem ToItem(long cutoff) => new()
+        public JobDefinitionCleanupItem ToItem() => new()
         {
             Id = new JobId(Definition.OwnerKey, Definition.JobKey),
             Definition = ToDefinition(Definition) with { LastObservedAtUtc = FromTicks(ObservedTicks) },
             ManifestHash = ManifestHash, ManifestPublishedAtUtc = FromTicks(PublishedTicks), OwnerRetiredAtUtc = FromTicks(RetiredTicks),
-            QueuedCount = Queued, RunningCount = Running, ActiveLeaseCount = Math.Max(Leased, Slots), HistoryCount = History,
+            QueuedCount = Queued, RunningCount = Running, ActiveLeaseCount = Leased, HistoryCount = History,
             State = ManifestHash == null ? JobDefinitionCleanupState.OwnerUnconfirmed
-                : Definition.IsPresent ? ObservedTicks < cutoff ? JobDefinitionCleanupState.OwnerUnconfirmed : JobDefinitionCleanupState.Published
-                : Running > 0 || Leased > 0 || Slots > 0 ? JobDefinitionCleanupState.Running
+                : Definition.IsPresent ? JobDefinitionCleanupState.Published
+                : Running > 0 || Leased > 0 ? JobDefinitionCleanupState.Running
                 : Queued > 0 ? JobDefinitionCleanupState.Queued : JobDefinitionCleanupState.Ready
         };
     }
@@ -126,7 +119,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         var definitions = WhereCleanupIds(db.Definitions.Where(row => row.SchedulerScopeKey == scope), ids);
         var rows = await CleanupRows(db, definitions).ToListAsync(token);
-        var items = rows.Select(row => row.ToItem(ToTicks(now - _ownerStaleAfter))).ToDictionary(item => item.Id);
+        var items = rows.Select(row => row.ToItem()).ToDictionary(item => item.Id);
         var queueIds = items.Values.Where(item => item.CanRemove(true)
                 && item.QueuedCount <= JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS).Select(item => item.Id).ToArray();
         var queued = await WhereCleanupIds(db.Executions.AsNoTracking().Where(row => row.SchedulerScopeKey == scope
@@ -159,12 +152,12 @@ public sealed partial class EfCoreJobSchedulerStore
         }, cancellationToken);
     }
 
-    private static async Task LockCleanupGatesAsync(JobSchedulerDbContext db, string scope,
+    private static async Task LockCleanupJobsAsync(JobSchedulerDbContext db, string scope,
         IReadOnlyList<JobId>? ids, string? owner, CancellationToken token)
     {
         if (!UsesNativeRowLocks(db))
         {
-            var query = db.ExecutionGates.Where(row => row.SchedulerScopeKey == scope);
+            var query = db.Definitions.Where(row => row.SchedulerScopeKey == scope);
             if (owner is not null) query = query.Where(row => row.OwnerKey == owner);
             if (ids is not null) query = WhereCleanupIds(query, ids);
             await query.OrderBy(row => row.OwnerKey).ThenBy(row => row.JobKey).ToListAsync(token);
@@ -183,9 +176,9 @@ public sealed partial class EfCoreJobSchedulerStore
             }
             predicate = " AND (" + string.Join(" OR ", clauses) + ")";
         }
-        var sql = "SELECT * FROM " + TableSql<JobExecutionGateEntity>(db) + " WHERE \"SchedulerScopeKey\" = {0}"
+        var sql = "SELECT * FROM " + TableSql<JobDefinitionEntity>(db) + " WHERE \"SchedulerScopeKey\" = {0}"
                   + predicate + " ORDER BY \"OwnerKey\", \"JobKey\" FOR UPDATE";
-        await db.ExecutionGates.FromSqlRaw(sql, parameters.ToArray()).ToListAsync(token);
+        await db.Definitions.FromSqlRaw(sql, parameters.ToArray()).ToListAsync(token);
     }
 
     /// <inheritdoc />
@@ -199,11 +192,11 @@ public sealed partial class EfCoreJobSchedulerStore
         var ids = targets.Select(target => target.Id).ToArray();
         return WriteAsync(async (db, token) =>
         {
-            // Publication owns Owner -> Gate; every admission/claim owns Gate. Lock all prerequisites before
+            // Publication owns Owner -> Job; every admission/claim owns Job. Lock all prerequisites before
             // validating any target, then mutate only after the entire submitted set has passed.
             foreach (var owner in ids.Select(id => id.OwnerKey).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
                 await LockOwnerAsync(db, schedulerScopeKey, owner, token);
-            await LockCleanupGatesAsync(db, schedulerScopeKey, ids, null, token);
+            await LockCleanupJobsAsync(db, schedulerScopeKey, ids, null, token);
             var now = await GetUtcNowAsync(db, token);
             var current = await ReadCleanupItemsAsync(db, schedulerScopeKey, ids, now, token);
             if (current.Where((item, index) => item.Stamp != targets[index].ExpectedStamp).Any())
@@ -221,9 +214,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 AddHistory(execution, now, JobExecutionHistoryKind.StateTransition,
                     "Queued execution cancelled by definition cleanup", null, JobExecutionState.Queued, JobExecutionState.Cancelled);
             }
-            db.RecurringCursors.RemoveRange(await WhereCleanupIds(db.RecurringCursors.Where(row => row.SchedulerScopeKey == schedulerScopeKey), ids).ToListAsync(token));
-            db.ExecutionGates.RemoveRange(db.ExecutionGates.Local.Where(row => row.SchedulerScopeKey == schedulerScopeKey
-                && ids.Contains(new JobId(row.OwnerKey, row.JobKey))).ToArray());
             db.Definitions.RemoveRange(await WhereCleanupIds(db.Definitions.Where(row => row.SchedulerScopeKey == schedulerScopeKey), ids).ToListAsync(token));
             return new JobDefinitionMaintenanceResult
             {
@@ -248,7 +238,6 @@ public sealed partial class EfCoreJobSchedulerStore
         var executions = db.Executions.Where(row => row.SchedulerScopeKey == scope && row.OwnerKey == ownerKey);
         // This observation is deliberately non-locking: an already accepted publication is serialized by Owner;
         // a coordinator acquired concurrently can no longer publish after the durable retirement fence commits.
-        var publisher = await RelationalLeases.GetSnapshotAsync(new LeaseResource(scope, "jobscheduler:owner:" + ownerKey), token);
         return new JobOwnerRetirementPreview
         {
             SchedulerScopeKey = scope, OwnerKey = ownerKey, ManifestHash = owner?.ManifestHash,
@@ -256,9 +245,7 @@ public sealed partial class EfCoreJobSchedulerStore
             DefinitionCount = await db.Definitions.CountAsync(row => row.SchedulerScopeKey == scope && row.OwnerKey == ownerKey, token),
             QueuedCount = await executions.CountAsync(row => row.State == JobExecutionState.Queued, token),
             RunningCount = await executions.CountAsync(row => row.State == JobExecutionState.Running, token),
-            ActiveLeaseCount = Math.Max(await executions.CountAsync(row => row.ExecutionLeaseToken != null, token),
-                await db.ExecutionGates.Where(row => row.SchedulerScopeKey == scope && row.OwnerKey == ownerKey).SumAsync(row => row.ActiveCount, token)),
-            HasActivePublisher = publisher.Leases.Any(row => row.ExpiresAtUtc > publisher.ObservedAtUtc)
+            ActiveLeaseCount = await executions.CountAsync(row => row.ExecutionLeaseToken != null, token),
         };
     }
 
@@ -272,7 +259,7 @@ public sealed partial class EfCoreJobSchedulerStore
         return WriteAsync(async (db, token) =>
         {
             var owner = await LockOwnerAsync(db, schedulerScopeKey, ownerKey, token);
-            await LockCleanupGatesAsync(db, schedulerScopeKey, null, ownerKey, token);
+            await LockCleanupJobsAsync(db, schedulerScopeKey, null, ownerKey, token);
             var preview = await ReadOwnerRetirementAsync(db, schedulerScopeKey, ownerKey, token);
             var now = await GetUtcNowAsync(db, token);
             if (preview.Stamp != expectedStamp)
@@ -285,8 +272,8 @@ public sealed partial class EfCoreJobSchedulerStore
             {
                 if (definition.IsPresent) definition.AbsentSinceUtcTicks = ToTicks(now);
                 definition.IsPresent = false;
+                ClearCursor(definition);
             }
-            db.RecurringCursors.RemoveRange(await db.RecurringCursors.Where(row => row.SchedulerScopeKey == schedulerScopeKey && row.OwnerKey == ownerKey).ToListAsync(token));
             return new JobDefinitionMaintenanceResult
             {
                 Status = JobDefinitionMaintenanceStatus.Applied, AtUtc = now,

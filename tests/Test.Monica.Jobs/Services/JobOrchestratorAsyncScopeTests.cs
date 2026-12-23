@@ -135,14 +135,14 @@ public sealed class JobOrchestratorAsyncScopeTests
         };
     }
 
-    private sealed class FailingRecurringJob : IRecurringJob
+    private sealed class FailingRecurringJob : IJob
     {
         public Task ExecuteAsync(CancellationToken cancellationToken) =>
             Task.FromException(new InvalidOperationException("job failed"));
     }
 
     private sealed class AsyncOnlyDisposableRecurringJob(List<string> trace) :
-        IRecurringJob,
+        IJob,
         IAsyncDisposable
     {
         public Task ExecuteAsync(CancellationToken cancellationToken)

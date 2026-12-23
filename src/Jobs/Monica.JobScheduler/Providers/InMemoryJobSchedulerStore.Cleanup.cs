@@ -43,7 +43,6 @@ public sealed partial class InMemoryJobSchedulerStore
 
             lock (_gate)
             {
-                ValidateCoordinatorLeaseUnsafe(request.CoordinatorLease);
                 var effective = _definitions.TryGetValue(
                     new DefinitionKey(request.SchedulerScopeKey, job.OwnerKey, job.JobKey), out var definition)
                     ? definition.EffectiveConfiguration
@@ -120,6 +119,5 @@ public sealed partial class InMemoryJobSchedulerStore
             throw new ArgumentOutOfRangeException(nameof(request), "The cleanup time budget must be positive.");
         }
 
-        request.CoordinatorLease?.ValidatePartition(request.SchedulerScopeKey, "maintenance");
     }
 }

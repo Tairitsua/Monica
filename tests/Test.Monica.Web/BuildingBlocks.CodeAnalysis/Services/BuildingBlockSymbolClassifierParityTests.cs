@@ -198,7 +198,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             typeof(IObservableInstanceRegistry).Assembly.Location,
             typeof(IDomainEvent).Assembly.Location,
             typeof(ISeeder).Assembly.Location,
-            typeof(RecurringJob).Assembly.Location,
+            typeof(IJob).Assembly.Location,
             typeof(IEntity).Assembly.Location,
             typeof(IRepository<>).Assembly.Location,
             typeof(IDistributedEventHandler<>).Assembly.Location
@@ -402,13 +402,14 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         public sealed class SampleIncludedDerivedDomainService : SampleExcludedDomainServiceBase { }
         public abstract class AbstractDomainService : DomainService { }
         public sealed class GenericDomainService<T> : DomainService { }
-        public sealed class SampleRecurringJob : RecurringJob
+        [Monica.JobScheduler.Annotations.JobConfig(CronSchedule = "* * * * * *")]
+        public sealed class SampleRecurringJob : IJob
         {
-            public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+            public Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
-        public sealed class SampleTriggeredJob : TriggeredJob<SampleRequest>
+        public sealed class SampleTriggeredJob : IJob<SampleRequest>
         {
-            public override Task ExecuteAsync(SampleRequest parameters, CancellationToken cancellationToken)
+            public Task ExecuteAsync(SampleRequest parameters, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }
         public sealed class SampleSeeder : ISeeder

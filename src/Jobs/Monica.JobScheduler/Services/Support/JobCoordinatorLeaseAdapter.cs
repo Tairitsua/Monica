@@ -8,12 +8,6 @@ internal static class JobCoordinatorLeaseAdapter
 {
     internal const string PREFIX = "jobscheduler:";
 
-    internal static JobCoordinatorLeaseKey ToKey(LeaseIdentity identity) => new()
-    {
-        SchedulerScopeKey = identity.Resource.Scope, CoordinatorKey = identity.Resource.Name[PREFIX.Length..],
-        WorkerInstanceId = identity.HolderId, LeaseToken = identity.TermId
-    };
-
     internal static async Task<JobCoordinatorSnapshot> SnapshotAsync(IExclusiveLeaseStore store, string scope, CancellationToken token)
     {
         JobSchedulerIdentity.ValidateStandard(scope, nameof(scope));

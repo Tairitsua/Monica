@@ -23,7 +23,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task ClaimAsync_WhenIndependentStoresRace_ShouldRespectCapacityAndCommitGateWithRunningRows(string provider)
+    public async Task ClaimAsync_WhenIndependentStoresRace_ShouldRespectCapacityAcrossRunningRows(string provider)
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
@@ -40,7 +40,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             var leases = results.SelectMany(result => result).ToArray();
             leases.Should().HaveCount(2);
             leases.Select(lease => lease.Execution.InstanceId).Should().OnlyHaveUniqueItems();
-            await AssertGateMatchesRunningAsync(fixture.Database, 2, token);
+            await AssertRunningCountAsync(fixture.Database, 2, token);
 
             foreach (var lease in leases)
             {
@@ -60,7 +60,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task CompleteAttemptAsync_WhenIndependentStoresRaceForSameLease_ShouldReleaseOneGateSlot(string provider)
+    public async Task CompleteAttemptAsync_WhenIndependentStoresRaceForSameLease_ShouldReleaseOneSlot(string provider)
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
@@ -83,11 +83,11 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             var results = await Task.WhenAll(firstCompletion, secondCompletion);
             Assert.Single(results, result => result.Status == JobAttemptCompletionStatus.Applied);
             Assert.Single(results, result => result.Status == JobAttemptCompletionStatus.Lost);
-            await AssertGateMatchesRunningAsync(fixture.Database, 1, token);
+            await AssertRunningCountAsync(fixture.Database, 1, token);
 
             var replacement = await second.ClaimAsync(ClaimRequest("replacement-worker"), token);
             Assert.Single(replacement);
-            await AssertGateMatchesRunningAsync(fixture.Database, 2, token);
+            await AssertRunningCountAsync(fixture.Database, 2, token);
             var completed = await second.GetExecutionAsync(SCOPE, initial[0].Execution.InstanceId, token);
             Assert.NotNull(completed);
             Assert.Equal(JobExecutionState.Succeeded, completed.State);
@@ -103,7 +103,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
-    public async Task ClaimAsync_WhenFirst64JobGatesAreSaturated_ShouldFindThe65thFreeJob(string provider)
+    public async Task ClaimAsync_WhenFirst64JobsAreSaturated_ShouldFindThe65thFreeJob(string provider)
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
@@ -120,7 +120,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             }
 
             var occupied = new List<JobExecutionLease>();
-            // Arrange every occupied Gate with a bounded request. MaxCount is an upper bound, and a multi-job
+            // Arrange each saturated job with a bounded request. MaxCount is an upper bound, and a multi-job
             // request may return earlier committed grants when its overall operation deadline is exhausted.
             for (var index = 0; index < 64; index++)
             {
@@ -186,7 +186,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             Assert.Null(committed.LeaseExpiresAtUtc);
             Assert.Equal(JobLeaseRenewalStatus.Lost,
                 (await second.RenewLeaseAsync(lease.LeaseKey, TimeSpan.FromMinutes(3), token)).Status);
-            await AssertGateMatchesRunningAsync(fixture.Database, 0, token);
+            await AssertRunningCountAsync(fixture.Database, 0, token);
         });
     }
 
@@ -224,34 +224,25 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
                 budget.CancelAfter(TimeSpan.FromSeconds(10));
                 var renewing = first.RenewLeaseAsync(lease.LeaseKey, TimeSpan.FromMinutes(3), budget.Token);
-                Task<IReadOnlyList<JobExecutionInstance>>? recovering = null;
                 try
                 {
                     await WaitForStoreLockWaitAsync(blocker, transaction, blockerSession, 1, [renewing], token);
-                    // Observe the actual grant expiring on the database clock while renewal is blocked. An UPDATE
-                    // must not resurrect it using a WHERE predicate or time sampled before the lock wait.
                     await WaitForDatabaseDeadlineAsync(blocker, transaction, expiry, token);
+                    var request = new ExpiredLeaseRecoveryRequest { SchedulerScopeKey = SCOPE, MaxCount = 1 };
+                    // Recovery skips the locked row. Renewal must then recheck expiry after acquiring the lock.
+                    Assert.Empty(await second.RecoverExpiredLeasesAsync(request, budget.Token));
                     await transaction.RollbackAsync(token);
-                    recovering = second.RecoverExpiredLeasesAsync(new ExpiredLeaseRecoveryRequest
-                    {
-                        SchedulerScopeKey = SCOPE,
-                        MaxCount = 1
-                    }, budget.Token);
                     Assert.Equal(JobLeaseRenewalStatus.Lost, (await renewing).Status);
-                    Assert.Single(await recovering);
+                    Assert.Single(await second.RecoverExpiredLeasesAsync(request, budget.Token));
                 }
                 finally
                 {
                     budget.Cancel();
                     await ObserveAsync(renewing);
-                    if (recovering is not null)
-                    {
-                        await ObserveAsync(recovering);
-                    }
                 }
             }
 
-            await AssertGateMatchesRunningAsync(fixture.Database, 0, token);
+            await AssertRunningCountAsync(fixture.Database, 0, token);
             var replacement = Assert.Single(await second.ClaimAsync(ClaimRequest("replacement-worker"), token));
             Assert.NotEqual(lease.LeaseKey.LeaseToken, replacement.LeaseKey.LeaseToken);
             Assert.Equal(JobAttemptCompletionStatus.Lost, (await first.CompleteAttemptAsync(new JobAttemptCompletion
@@ -266,7 +257,7 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             }, token));
             Assert.Equal(JobLeaseRenewalStatus.Active,
                 (await second.RenewLeaseAsync(replacement.LeaseKey, TimeSpan.FromMinutes(3), token)).Status);
-            await AssertGateMatchesRunningAsync(fixture.Database, 1, token);
+            await AssertRunningCountAsync(fixture.Database, 1, token);
         });
     }
 
@@ -301,7 +292,38 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
             Assert.Equal(renewal.LeaseExpiresAtUtc, committed.LeaseExpiresAtUtc);
             Assert.Single(committed.History,
                 entry => entry.Kind == JobExecutionHistoryKind.ExecutionLog && entry.Message == message);
-            await AssertGateMatchesRunningAsync(fixture.Database, 1, token);
+            await AssertRunningCountAsync(fixture.Database, 1, token);
+        });
+    }
+
+    [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task Claim_WhenAnOldContractHeadsTheQueue_ShouldFindCompatibleWorkBeforeApplyingLimit(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            var store = fixture.CreateStore();
+            var old = Declaration(JOB, 2);
+            var current = old with { JobArgsKey = "current-args" };
+            await ArrangeQueuedWorkAsync(store, 1, token);
+            await store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SCOPE, OWNER, [current]), token);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.EnqueueAsync(new JobEnqueueRequest
+            {
+                SchedulerScopeKey = SCOPE, OwnerKey = OWNER, JobKey = JOB,
+                InstanceId = "stale-producer", ExpectedJobArgsKey = old.JobArgsKey, JobArgs = "{}"
+            }, token));
+            await EnqueueAsync(store, JOB, "new", token);
+            Task<IReadOnlyList<JobExecutionLease>> Claim(JobDeclaration job) =>
+                store.ClaimAsync(ClaimRequest("worker") with
+                {
+                    MaxCount = 1, LocalJobs = new Dictionary<string, JobDeclaration> { [JOB] = job }
+                }, token);
+
+            Assert.Equal("new", Assert.Single(await Claim(current)).Execution.InstanceId);
+            Assert.Equal("execution-0", Assert.Single(await Claim(old)).Execution.InstanceId);
         });
     }
 
@@ -493,20 +515,12 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
         LeaseDuration = TimeSpan.FromMinutes(2)
     };
 
-    private static async Task AssertGateMatchesRunningAsync(
+    private static async Task AssertRunningCountAsync(
         ExternalSchedulerDatabase database,
         int expected,
         CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
-        await using var gate = connection.CreateCommand();
-        gate.CommandTimeout = 5;
-        gate.CommandText = """
-            SELECT "ActiveCount" FROM "JobExecutionGates"
-            WHERE "SchedulerScopeKey" = 'external-scope'
-              AND "OwnerKey" = 'external-owner' AND "JobKey" = 'external-job'
-            """;
-        Assert.Equal(expected, Convert.ToInt32(await gate.ExecuteScalarAsync(cancellationToken)));
         await using var running = connection.CreateCommand();
         running.CommandTimeout = 5;
         running.CommandText = """

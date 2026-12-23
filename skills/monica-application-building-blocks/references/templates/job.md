@@ -2,7 +2,7 @@
 
 ## When to use
 
-Give work a job when it needs its own scheduled or triggered execution, history or operator control. Choose `RecurringJob` for a schedule or `TriggeredJob<TArgs>` for a separate run with typed arguments. A retry requirement alone does not imply a job; first identify [who owns execution](../scenarios/composition-by-semantics.md#who-owns-execution).
+Give work a job when it needs its own scheduled or triggered execution, history or operator control. Use `IJob` with a cron expression for periodic work. Use `IJob` without a schedule for a parameterless trigger, or `IJob<TArgs>` for a typed trigger. A retry requirement alone does not imply a job; first identify [who owns execution](../scenarios/composition-by-semantics.md#who-owns-execution).
 
 For one job in an existing ASP.NET Core executable, use `$monica-infra-jobs` → `references/scheduler.md#add-one-job-to-an-existing-web-host`. The role and metadata conventions below apply to application building blocks.
 
@@ -12,9 +12,7 @@ Put `Worker{Purpose}` or `Job{Purpose}` in the owning role's `Jobs/` folder. `$A
 
 ## Minimal implementation
 
-Both job bases have parameterless constructors. The examples inject only the [domain service](domain-service.md) that performs the work. Add `ILogger<TConcreteJob>` when the job writes application logs. Use `RecordExecutionLogAsync` during a scheduled attempt for milestones that belong in execution history. Apply `[JobConfig]` only for required overrides.
-
-### Recurring job
+Register the scheduler once in the host. Job discovery supplies a fresh scope per attempt. Inject `IJobExecutionContext` for the durable instance ID and `RecordExecutionLogAsync`. Use `ILogger<TJob>` for application logs. Enqueue through `IJobManager.EnqueueAsync<TJob>()` or `EnqueueAsync<TJob, TArgs>(args)`. A stable instance ID deduplicates immediate submissions while the execution is retained.
 
 ```csharp
 using Monica.JobScheduler.Abstractions;
@@ -30,9 +28,9 @@ namespace $ApplicationNamespace$.Jobs;
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
 public sealed class WorkerRefreshOrderSnapshot(DomainServiceRefreshOrderSnapshot domainService)
-    : RecurringJob
+    : IJob
 {
-    public override async Task ExecuteAsync(CancellationToken cancellationToken)
+    public async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         await domainService.ExecuteAsync(cancellationToken);
     }
@@ -58,9 +56,9 @@ public sealed class RefreshOrderSnapshotArgs
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
 public sealed class JobRefreshOrderSnapshot(DomainServiceRefreshOrderSnapshot domainService)
-    : TriggeredJob<RefreshOrderSnapshotArgs>
+    : IJob<RefreshOrderSnapshotArgs>
 {
-    public override async Task ExecuteAsync(
+    public async Task ExecuteAsync(
         RefreshOrderSnapshotArgs parameters,
         CancellationToken cancellationToken)
     {

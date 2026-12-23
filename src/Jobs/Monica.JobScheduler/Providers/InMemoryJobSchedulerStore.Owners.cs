@@ -34,6 +34,7 @@ public sealed partial class InMemoryJobSchedulerStore
                     LastObservedAtUtc = _owners.TryGetValue((schedulerScopeKey, group.Key), out var observation)
                         ? observation.Observed : group.Max(definition => definition.LastObservedAtUtc),
                     ManifestHash = observation.Hash,
+                    PublicationRevision = observation.Revision,
                     ManifestPublishedAtUtc = observation.Published == default ? null : observation.Published
                 })
                 .ToDictionary(static summary => summary.OwnerKey, StringComparer.Ordinal);

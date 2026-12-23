@@ -12,11 +12,13 @@ internal sealed class JobSchedulerHealthCheck(JobSchedulerRuntimeState runtimeSt
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (runtimeState.SchedulingReady && (runtimeState.WorkerReady || runtimeState.WorkerAdmissionPaused))
+        if (runtimeState.WorkerCapacity > 0 && runtimeState.BlockedSlots >= runtimeState.WorkerCapacity)
+            return Task.FromResult(HealthCheckResult.Unhealthy("All worker slots are waiting for overdue cleanup."));
+        if (runtimeState.SchedulingReady && runtimeState.WorkerReady)
         {
             var warning = runtimeState.OwnerWarning ?? runtimeState.CleanupWarning;
-            if (runtimeState.WorkerAdmissionPaused)
-                warning = runtimeState.WorkerMessage ?? "Worker admission paused.";
+            if (runtimeState.BlockedSlots > 0)
+                warning = $"{runtimeState.BlockedSlots} worker slot(s) are waiting for overdue cleanup.";
             return Task.FromResult(warning is null
                 ? HealthCheckResult.Healthy("JobScheduler scheduling and execution responsibilities are ready.")
                 : HealthCheckResult.Degraded(warning));

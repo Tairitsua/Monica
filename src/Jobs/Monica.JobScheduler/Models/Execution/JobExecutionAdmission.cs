@@ -11,21 +11,17 @@ internal readonly record struct JobExecutionAdmission
     private JobExecutionAdmission(
         JobEnqueueRequest request,
         JobExecutionOrigin origin,
-        JobExecutionTemplate? scheduledTemplate = null,
-        JobExecutionSkipReason? skipReason = null)
+        JobExecutionTemplate? scheduledTemplate = null)
     {
         Request = request;
         Origin = origin;
         ScheduledTemplate = scheduledTemplate;
-        SkipReason = skipReason;
     }
 
     internal JobEnqueueRequest Request { get; }
     internal JobExecutionOrigin Origin { get; }
     internal JobExecutionTemplate? ScheduledTemplate { get; }
-    internal JobExecutionSkipReason? SkipReason { get; }
     internal DateTimeOffset? RecurringOccurrenceUtc => ScheduledTemplate is null ? null : Request.AvailableAtUtc;
-    internal JobExecutionState InitialState => SkipReason is null ? JobExecutionState.Queued : JobExecutionState.Skipped;
 
     internal static JobExecutionAdmission Triggered(JobEnqueueRequest request)
     {
@@ -50,12 +46,9 @@ internal readonly record struct JobExecutionAdmission
 
     internal static JobExecutionAdmission Scheduled(
         RecurringOccurrenceMaterialization materialization,
-        JobExecutionTemplate template,
-        int outstandingCount,
-        int capacity)
+        JobExecutionTemplate template)
     {
         var occurrence = materialization.ExpectedOccurrenceUtc.ToUniversalTime();
-        var skipped = outstandingCount >= capacity;
         return new(new JobEnqueueRequest
         {
             InstanceId = materialization.InstanceId,
@@ -63,11 +56,8 @@ internal readonly record struct JobExecutionAdmission
             OwnerKey = template.OwnerKey,
             JobKey = template.JobKey,
             AvailableAtUtc = occurrence,
-            EnqueueReason = skipped
-                ? $"Recurring occurrence {occurrence:O} skipped because the outstanding execution limit of {capacity} was reached"
-                : $"Recurring occurrence {occurrence:O} materialized"
-        }, JobExecutionOrigin.RecurringSchedule, template,
-            skipped ? JobExecutionSkipReason.RecurringCapacityUnavailable : null);
+            EnqueueReason = $"Recurring occurrence {occurrence:O} materialized"
+        }, JobExecutionOrigin.RecurringSchedule, template);
     }
 
     internal JobExecutionTemplate CaptureTemplate(JobDefinition definition)
@@ -87,9 +77,12 @@ internal readonly record struct JobExecutionAdmission
                     $"Job '{request.OwnerKey}/{request.JobKey}' is recurring and cannot be admitted through the triggered queue API.");
             }
 
-            if (string.IsNullOrWhiteSpace(request.JobArgs))
+            if (request.ExpectedJobArgsKey is { } expected && expected != template.JobArgsKey)
+                throw new InvalidOperationException($"Job '{request.OwnerKey}/{request.JobKey}' has a different published argument contract.");
+
+            if (template.JobArgsKey is null ? request.JobArgs is not null : string.IsNullOrWhiteSpace(request.JobArgs))
             {
-                throw new ArgumentException("Triggered job arguments cannot be empty.", nameof(request));
+                throw new ArgumentException("Payload does not match the triggered job contract.", nameof(request));
             }
         }
         else if (template.JobType != JobType.Recurring)
@@ -108,7 +101,6 @@ internal readonly record struct JobExecutionAdmission
             || existing.Template.JobKey != Request.JobKey
             || existing.JobArgs != Request.JobArgs
             || existing.RecurringOccurrenceUtc != RecurringOccurrenceUtc
-            || existing.SkipReason != SkipReason
             || (ScheduledTemplate is not null && existing.Template != ScheduledTemplate)
             || (Origin == JobExecutionOrigin.Triggered && Request.AvailableAtUtc is { } requested
                 && requested != initialAvailableAtUtc))

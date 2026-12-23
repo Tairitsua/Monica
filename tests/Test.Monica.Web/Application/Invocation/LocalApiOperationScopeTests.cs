@@ -280,7 +280,7 @@ public sealed class LocalApiOperationScopeTests
         }
     }
 
-    private sealed class ScriptedRecurringJob : IRecurringJob
+    private sealed class ScriptedRecurringJob : IJob
     {
         public required Func<CancellationToken, Task> Work { private get; set; }
         public Task ExecuteAsync(CancellationToken cancellationToken) => Work(cancellationToken);

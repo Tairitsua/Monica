@@ -19,8 +19,8 @@ Distinguish a missing catalog entry from a naming diagnostic. Discovery checks t
 | `LocalEventHandler` | `LocalEventHandler{Purpose}` | The prefix describes local consumption. |
 | `DistributedEventHandler` | `DistributedEventHandler{Purpose}` | Use the same prefix for a batch consumer. |
 | `Configuration` | `Options{Purpose}` | Both application Startup and Managed definitions use this prefix. |
-| `RecurringJob` | `Worker{Purpose}` | Reserve `Worker` for scheduled execution. |
-| `TriggeredJob` | `Job{Purpose}` | Describe the independent run, not its trigger. |
+| `IJob` with `CronSchedule` | `Worker{Purpose}` | Reserve `Worker` for scheduled execution. |
+| `IJob` or `IJob<TArgs>` without a schedule | `Job{Purpose}` | Describe the independent run, not its trigger. |
 | `Seeder` | `Seeder{Purpose}` | Name the preparation it finishes. |
 | `HostedService` | `BackgroundService{Purpose}` or `HostedService{Purpose}` | The former applies to `BackgroundService` subclasses including `MoBackgroundService`; the latter to other `IHostedService` implementations. |
 

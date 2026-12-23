@@ -41,7 +41,7 @@ public sealed class EfCoreJobSchedulerStoreIdentityConflictTests
 
     [Theory]
     [InlineData("duplicate key value violates unique constraint \"UX_CustomCoordinatorRule\"")]
-    [InlineData("duplicate key value violates unique constraint \"PK_JobExecutionGates\"")]
+    [InlineData("duplicate key value violates unique constraint \"PK_JobDefinitions\"")]
     [InlineData(IDENTITY_MESSAGE + " with additional context")]
     public async Task TryAcquireAsync_WhenVastbaseConflictDoesNotIdentifyThisInsertion_ShouldFailWithoutReplay(string message)
     {

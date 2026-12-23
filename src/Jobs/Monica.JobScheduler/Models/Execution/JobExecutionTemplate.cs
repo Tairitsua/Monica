@@ -68,7 +68,7 @@ public sealed record JobExecutionTemplate
             throw new ArgumentOutOfRangeException(nameof(JobType), JobType, "The job type is not supported.");
         }
 
-        if (JobType == JobType.Triggered)
+        if (JobArgsKey is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(JobArgsKey);
         }

@@ -48,7 +48,7 @@
                     {
                         <SchedulerRuntimeLocalPlaneCard Overview="@overview" />
                         <SchedulerCoordinationPanel Overview="@overview" />
-                        <SchedulerOwnerInsightTable Overview="@overview" Search="@Search" Filter="@Freshness" />
+                        <SchedulerOwnerInsightTable Overview="@overview" Search="@Search" />
                         <SchedulerRuntimeConfigurationPanel Overview="@overview" />
                     }
                     else if (state.IsQueryFailed && !state.IsLoading)
@@ -78,8 +78,6 @@
 @code {
     /// <summary>Gets the owner search preserved in the runtime route.</summary>
     [SupplyParameterFromQuery(Name="q")] public string? Search { get; set; }
-    /// <summary>Gets the publication-freshness filter preserved in the runtime route.</summary>
-    [SupplyParameterFromQuery(Name="freshness")] public string? Freshness { get; set; }
     /// <summary>Gets the logical owner used to focus the coordination evidence table.</summary>
     [SupplyParameterFromQuery(Name="coordinator")] public string? Coordinator { get; set; }
     /// <summary>Gets the coordination relation filter, evaluated at the accepted store observation.</summary>

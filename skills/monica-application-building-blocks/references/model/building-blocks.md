@@ -19,8 +19,8 @@ Runtime and source catalogs assign one primary kind to each eligible type. These
 | `LocalEventHandler` | `ILocalEventHandler<TEvent>` | React in process |
 | `DistributedEventHandler` | `IDistributedEventHandler<TEvent>` or `IDistributedBatchEventHandler<TEvent>` | Process distributed deliveries individually or in groups |
 | `Configuration` | Direct `[Configuration]` declaration | Describe Startup or Managed settings |
-| `RecurringJob` | `RecurringJob` | Run on a schedule |
-| `TriggeredJob` | `TriggeredJob<TArgs>` | Run independently with typed arguments |
+| `RecurringJob` | `IJob` with `CronSchedule` | Run on a schedule |
+| `TriggeredJob` | `IJob` or `IJob<TArgs>` | Enqueue an independent run |
 | `Seeder` | `ISeeder` | Complete finite startup preparation |
 | `HostedService` | `IHostedService`, including `MoHostedService` and `MoBackgroundService` | Own resource lifetime or a continuous loop |
 

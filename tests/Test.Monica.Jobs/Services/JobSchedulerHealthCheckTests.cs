@@ -8,12 +8,13 @@ namespace Test.Monica.JobScheduler.Services;
 public sealed class JobSchedulerHealthCheckTests
 {
     [Fact]
-    public async Task CheckHealthAsync_WhenWorkerTemporarilyPauses_ShouldDegradeUntilRecoveryWithoutMaskingPermanentFailures()
+    public async Task CheckHealthAsync_WhenSlotsAreBlocked_ShouldDegradeUntilRecoveryWithoutMaskingPermanentFailures()
     {
         var state = new JobSchedulerRuntimeState();
         state.SetScheduling(true, "ready");
-        state.SetWorker(false, "store cleanup");
-        state.SetWorkerAdmissionPaused(true);
+        state.WorkerCapacity = 2;
+        state.SetWorker(true, "running");
+        state.ChangeBlocked(1);
         var check = new JobSchedulerHealthCheck(state);
         var token = TestContext.Current.CancellationToken;
 
@@ -21,11 +22,11 @@ public sealed class JobSchedulerHealthCheckTests
         state.SetScheduling(false, "coordinator failure");
         (await check.CheckHealthAsync(new HealthCheckContext(), token)).Status.Should().Be(HealthStatus.Unhealthy);
         state.SetScheduling(true, "ready");
-        state.SetWorkerAdmissionPaused(false);
+        state.ChangeBlocked(1);
         (await check.CheckHealthAsync(new HealthCheckContext(), token)).Status.Should().Be(HealthStatus.Unhealthy);
-        state.SetWorkerAdmissionPaused(true);
+        state.ChangeBlocked(-2);
         state.SetWorker(true, "recovered");
-        state.WorkerAdmissionPaused.Should().BeFalse();
+        state.BlockedSlots.Should().Be(0);
         (await check.CheckHealthAsync(new HealthCheckContext(), token)).Status.Should().Be(HealthStatus.Healthy);
     }
 
