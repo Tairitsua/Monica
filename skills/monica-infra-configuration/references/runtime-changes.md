@@ -118,6 +118,8 @@ The EventBus reload signal handler uses `ExecutionTransactionMode.Inherit`. Rece
 
 After durable persistence the coordinator attempts local reload and notification. Use `GetRuntimeReloadStatusAsync()` for Store projection diagnostics and `ReloadRuntimeConfigurationAsync()` to refresh this host. `BroadcastReloadAllAsync()` requests best-effort refresh on other instances.
 
-Call `.UseEventBus()` on `AddConfiguration(plan)` with a distributed provider supporting per-instance subscriptions, such as native Kafka. For a keyed provider, use `.UseEventBus(key, bridge => bridge.TopicName = topic)`. Both forms return the Configuration registration. Each Automatic instance receives invalidation metadata on `monica.configuration.reload` by default and reads values from its configured target. Use a stable logical-service `PublisherKey` shared across that service's instances. It defaults to application name. Manual hosts refresh on demand.
+Call `.UseEventBus()` on `AddConfiguration(plan)` with a distributed provider supporting per-instance subscriptions, such as native Kafka. For a keyed provider, use `.UseEventBus(key, bridge => bridge.TopicName = topic)`. Both forms return the Configuration registration. Each online Automatic instance subscribes independently to invalidation metadata on `monica.configuration.reload` by default and reads values from its configured target. Use a stable logical-service `PublisherKey` shared across that service's instances. It defaults to application name. Manual hosts refresh on demand.
+
+These notifications are best effort. A change during startup, disconnection or an outage can be missed. Refresh from the configured target to reconcile a stale instance. There is no periodic catch-up.
 
 See [configuration workbench](configuration-workbench.md) for operator tools.
