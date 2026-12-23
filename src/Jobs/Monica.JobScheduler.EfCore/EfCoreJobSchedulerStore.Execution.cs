@@ -44,8 +44,8 @@ public sealed partial class EfCoreJobSchedulerStore
         ValidateIdentity(instanceId, nameof(instanceId));
         return ReadAsync(async (dbContext, token) =>
         {
-            var entity = await LoadExecutionAsync(
-                dbContext, schedulerScopeKey, instanceId, includeHistory: true, token);
+            var entity = await dbContext.Executions.AsNoTracking().Include(item => item.History)
+                .SingleOrDefaultAsync(item => item.SchedulerScopeKey == schedulerScopeKey && item.InstanceId == instanceId, token);
             return entity is null ? null : ToExecutionDetail(entity);
         }, cancellationToken);
     }
@@ -252,7 +252,7 @@ public sealed partial class EfCoreJobSchedulerStore
                     AND "ExecutionLeaseToken" = {3} FOR UPDATE
             ), grant_time AS (
                 SELECT "InstanceId", "LeaseExpiresAtUtcTicks",
-                    (CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 10000000 AS bigint) + 621355968000000000) AS "Observed"
+                    {{DATABASE_CLOCK_TICKS_SQL}} AS "Observed"
                 FROM held
             )
             UPDATE {{table}} AS e SET
@@ -419,11 +419,26 @@ public sealed partial class EfCoreJobSchedulerStore
         JobExecutionAdmission admission,
         JobDefinitionEntity? definition,
         CancellationToken cancellationToken,
-        DateTimeOffset? materializedAtUtc = null)
+        DateTimeOffset? observedAtUtc = null)
     {
         var request = admission.Request;
-        var existing = await LoadExecutionAsync(
-            dbContext, request.SchedulerScopeKey, request.InstanceId, includeHistory: false, cancellationToken);
+        var executions = dbContext.Executions.AsNoTracking().Where(item =>
+            item.SchedulerScopeKey == request.SchedulerScopeKey);
+        JobExecutionEntity? existing;
+        if (observedAtUtc is null && UsesNativeRowLocks(dbContext))
+        {
+            // The job lock is already held. Return the admission clock even when this ID is new.
+            var observation = await DatabaseClockTicks(dbContext)
+                .LeftJoin(executions, _ => request.InstanceId, item => item.InstanceId,
+                    (ticks, item) => new { Ticks = ticks, Execution = item }).SingleAsync(cancellationToken);
+            existing = observation.Execution;
+            observedAtUtc = FromTicks(observation.Ticks);
+        }
+        else
+        {
+            existing = await executions.SingleOrDefaultAsync(item => item.InstanceId == request.InstanceId, cancellationToken);
+        }
+
         if (existing is not null)
         {
             var initialAvailability = admission.Origin == JobExecutionOrigin.Triggered && request.AvailableAtUtc.HasValue
@@ -437,7 +452,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 $"Job '{request.OwnerKey}/{request.JobKey}' is absent from the latest owner snapshot in scope '{request.SchedulerScopeKey}'.");
 
         var template = admission.ScheduledTemplate ?? admission.CaptureTemplate(ToDefinition(definition));
-        var now = materializedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
+        var now = observedAtUtc ?? await GetUtcNowAsync(dbContext, cancellationToken);
         var availableAtUtc = request.AvailableAtUtc?.ToUniversalTime() ?? now;
         var entity = new JobExecutionEntity
         {
@@ -549,22 +564,6 @@ public sealed partial class EfCoreJobSchedulerStore
         && execution.ExecutionLeaseToken == key.LeaseToken
         && expiresAt > ToTicks(now)
             ? execution : null;
-
-    private static Task<JobExecutionEntity?> LoadExecutionAsync(
-        JobSchedulerDbContext dbContext,
-        string schedulerScopeKey,
-        string instanceId,
-        bool includeHistory,
-        CancellationToken cancellationToken)
-    {
-        var query = dbContext.Executions.AsNoTracking();
-        if (includeHistory)
-        {
-            query = query.Include(item => item.History);
-        }
-        return query.SingleOrDefaultAsync(item =>
-            item.SchedulerScopeKey == schedulerScopeKey && item.InstanceId == instanceId, cancellationToken);
-    }
 
     private static void ClearExecutionLease(JobExecutionEntity entity)
     {

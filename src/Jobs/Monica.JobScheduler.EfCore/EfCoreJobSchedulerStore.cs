@@ -82,17 +82,15 @@ public sealed partial class EfCoreJobSchedulerStore(
                 || providerName.Contains("Postgre", StringComparison.OrdinalIgnoreCase)
                 || providerName.Contains("Gauss", StringComparison.OrdinalIgnoreCase)))
         {
-            var databaseTime = await dbContext.Database
-                // CURRENT_TIMESTAMP is fixed at transaction start on PostgreSQL-family providers. Policy schedule
-                // replacement needs wall-clock database time after any lock wait so its prospective cursor cannot
-                // admit an occurrence that became historical while the transaction was waiting.
-                .SqlQuery<DateTime>($"SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS \"Value\"")
-                .SingleAsync(cancellationToken);
-            return new DateTimeOffset(DateTime.SpecifyKind(databaseTime, DateTimeKind.Utc));
+            return FromTicks(await DatabaseClockTicks(dbContext).SingleAsync(cancellationToken));
         }
 
         return UtcNow;
     }
+
+    // A numeric projection avoids a session time zone cast when EF composes the clock with another query.
+    private static IQueryable<long> DatabaseClockTicks(JobSchedulerDbContext context) =>
+        context.Database.SqlQueryRaw<long>($"SELECT {DATABASE_CLOCK_TICKS_SQL} AS \"Value\"");
 
     private Task<TResult> ReadAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,

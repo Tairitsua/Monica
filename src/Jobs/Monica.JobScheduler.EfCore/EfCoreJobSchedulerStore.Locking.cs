@@ -15,6 +15,9 @@ public sealed partial class EfCoreJobSchedulerStore
     private const string DATABASE_STATEMENT_TICKS_SQL =
         "(CAST(EXTRACT(EPOCH FROM statement_timestamp()) * 10000000 AS bigint) + 621355968000000000)";
 
+    private const string DATABASE_CLOCK_TICKS_SQL =
+        "(CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 10000000 AS bigint) + 621355968000000000)";
+
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> GetClaimableOwnersAsync(string schedulerScopeKey,
         IReadOnlyCollection<string> ownerKeys, CancellationToken cancellationToken = default)

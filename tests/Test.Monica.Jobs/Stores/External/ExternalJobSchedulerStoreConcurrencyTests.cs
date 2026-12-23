@@ -23,6 +23,73 @@ public sealed class ExternalJobSchedulerStoreConcurrencyTests
     [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task EnqueueAsync_WhenBlockedOnTheJob_ShouldReadTimeWithTheReplayCheckAfterTheLock(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var counter = new ExternalStoreCommandCounter();
+        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token, counter.Interceptors);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            var store = fixture.CreateStore();
+            await ArrangeQueuedWorkAsync(store, 0, token);
+            // A different scope may already own the same ID.
+            const string otherScope = "other-scope";
+            await store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(otherScope, OWNER, [Declaration(JOB, 2)]), token);
+            await store.EnqueueAsync(new JobEnqueueRequest
+            {
+                SchedulerScopeKey = otherScope, OwnerKey = OWNER, JobKey = JOB, InstanceId = "after-lock", JobArgs = "{}"
+            }, token);
+
+            await using var blocker = await fixture.Database.OpenConnectionAsync(token);
+            var session = await ExternalSchedulerSession.ReadIdAsync(blocker, token);
+            await using var transaction = await blocker.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            await using var command = blocker.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                SELECT "JobKey" FROM "JobDefinitions" WHERE "SchedulerScopeKey" = 'external-scope'
+                    AND "OwnerKey" = 'external-owner' AND "JobKey" = 'external-job' FOR UPDATE
+                """;
+            Assert.Equal(JOB, await command.ExecuteScalarAsync(token));
+
+            counter.Reset();
+            var pending = EnqueueAsync(store, JOB, "after-lock", token);
+            DateTime beforeRelease;
+            try
+            {
+                await WaitForStoreLockWaitAsync(blocker, transaction, session, 1, [pending], token);
+                command.CommandText = "SELECT clock_timestamp() AT TIME ZONE 'UTC'";
+                beforeRelease = Assert.IsType<DateTime>(await command.ExecuteScalarAsync(token));
+            }
+            finally
+            {
+                await transaction.RollbackAsync(token);
+                await ObserveAsync(pending);
+            }
+
+            var created = await pending;
+            await using var clock = blocker.CreateCommand();
+            clock.CommandText = "SELECT clock_timestamp() AT TIME ZONE 'UTC'";
+            var afterCreation = Assert.IsType<DateTime>(await clock.ExecuteScalarAsync(token));
+            Assert.InRange(created.CreatedAtUtc.UtcTicks, beforeRelease.Ticks, afterCreation.Ticks);
+            Assert.Equal(created.CreatedAtUtc, created.AvailableAtUtc);
+            Assert.Equal(3, counter.CommandsExecuted.Count);
+            counter.Reset();
+            var replay = await EnqueueAsync(fixture.CreateStore(), JOB, "after-lock", token);
+            Assert.Equal(created.CreatedAtUtc, replay.CreatedAtUtc);
+            Assert.Equal(created.Template, replay.Template);
+            Assert.Equal(2, counter.CommandsExecuted.Count);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.EnqueueAsync(new JobEnqueueRequest
+            {
+                SchedulerScopeKey = SCOPE, OwnerKey = OWNER, JobKey = JOB, InstanceId = created.InstanceId,
+                JobArgs = """{"different":true}"""
+            }, token));
+        });
+    }
+
+    [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
     public async Task ClaimAsync_WhenIndependentStoresRace_ShouldRespectCapacityAcrossRunningRows(string provider)
     {
         var token = TestContext.Current.CancellationToken;
