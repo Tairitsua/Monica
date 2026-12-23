@@ -71,7 +71,7 @@ internal sealed class JobAttemptRunner(
                     {
                         timedOut = true;
                         CancelBusiness();
-                        if (renewal is null) renewAt = Task.CompletedTask;
+                        renewAt = Task.CompletedTask;
                     }
                 }
                 if (cleanupWarning.IsCompleted)
@@ -102,7 +102,9 @@ internal sealed class JobAttemptRunner(
 
                     grant = new Grant(requested, result.GrantedAtUtc!.Value, result.LeaseExpiresAtUtc);
                     watchdog = Delay(grant.Remaining(clock));
-                    renewAt = Delay(options.ExecutionLeaseRenewInterval - clock.GetElapsedTime(requested));
+                    // A timeout observed while this renewal was in flight needs an immediate follow-up grant.
+                    if (!renewAt.IsCompleted)
+                        renewAt = Delay(options.ExecutionLeaseRenewInterval - clock.GetElapsedTime(requested));
                     if (result.Status == JobLeaseRenewalStatus.CancellationRequested)
                     {
                         cancelled = true;
@@ -125,7 +127,7 @@ internal sealed class JobAttemptRunner(
 
                 await Task.WhenAny(execution.IsCompleted ? callbacks : execution,
                     business.IsCancellationRequested ? Never : timeoutSignal, business.IsCancellationRequested ? Never : stopSignal,
-                    hostDeadline, cleanupWarning, watchdog, renewAt, renewal ?? Never);
+                    hostDeadline, cleanupWarning, watchdog, renewal ?? renewAt);
             }
 
             var resultTask = await execution;
