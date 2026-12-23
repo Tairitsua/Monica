@@ -1,2 +1,0 @@
-.policy-provenance-header { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); font-size: .77rem; font-weight: 500; line-height: 1.45; }
-@container policy-section (max-width: 760px) { .policy-provenance-header { display: none; } }

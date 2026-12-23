@@ -425,40 +425,10 @@
   },
   "Overview": {
     "PageTitle": "Job Scheduler · Overview",
-    "Workload": {
-      "AriaLabel": "Scheduler workload summary",
-      "TotalJobs": "Present definitions",
-      "TypeBreakdown": "{0} recurring / {1} triggered",
-      "RunningJobs": "Running executions",
-      "DisabledCount": "{0} disabled",
-      "SuccessRate": "Success share",
-      "CompletedSample": "Among {0} succeeded or failed records",
-      "Throughput": "Ledger records per hour",
-      "ThroughputDescription": "Average over the last 24 hours, including skipped occurrences",
-      "Title": "Durable workload",
-      "LedgerScope": "Current durable ledger states",
-      "DefinitionScope": "In the loaded definition snapshot"
-    },
     "Queue": {
-      "Title": "Execution state",
-      "Description": "Recorded executions by current state",
       "Total": "Ledger records",
       "AriaLabel": "Durable execution state counts",
-      "SegmentTooltip": "{0}: {1} execution(s), {2} of total",
       "HoverHint": "Hover or focus a segment or state link to inspect its share"
-    },
-    "Attention": {
-      "Title": "Review signals",
-      "Description": "Recorded executions and loaded definitions to review.",
-      "ClearTitle": "No listed signals",
-      "ClearDescription": "No failed or skipped ledger records, and no absent definitions in the loaded snapshot.",
-      "Failed": "Failed executions",
-      "FailedDescription": "Inspect errors and retry evidence.",
-      "Skipped": "Skipped occurrences",
-      "SkippedDescription": "Review overlap and schedule capacity.",
-      "Absent": "Absent definitions",
-      "AbsentDescription": "Jobs missing from their owner's latest snapshot",
-      "CategoryCount": "{0} signal categories"
     },
     "Analytics": {},
     "Recent": {
@@ -769,17 +739,7 @@
       "OwnerAbsent": "Absent"
     },
     "Activity": {
-      "Eyebrow": "LIVE EXECUTION EVIDENCE",
-      "Title": "Execution activity",
-      "Description": "Newest running work and recent failures for this logical job.",
-      "Bounded": "Newest {0} shown per stream",
-      "RunningTitle": "Running now",
-      "RunningDescription": "Bounded active worker leases.",
-      "RunningLoadFailed": "Running executions could not be refreshed: {0}",
-      "RunningEmpty": "No execution is currently running.",
       "FailuresTitle": "Recent failures",
-      "FailuresDescription": "Newest failed executions created during the 30-day health window.",
-      "FailuresLoadFailed": "Recent failures could not be refreshed: {0}",
       "FailuresEmpty": "No recent failed execution was found.",
       "OpenDetails": "Open execution details for {0}"
     },
@@ -823,26 +783,7 @@
       "DefinitionObserved": "Definition record confirmed"
     },
     "LatestExecution": {
-      "Title": "Latest execution",
-      "Description": "Newest durable record for this owner and job, including skipped occurrences.",
-      "Empty": "This job has not produced any durable execution yet."
-    },
-    "Health": {
-      "Eyebrow": "30-DAY EXECUTION EVIDENCE",
-      "Title": "Job health",
-      "Description": "Reliability, schedule delivery, terminal outcomes, and attempt duration are measured independently.",
-      "Window": "Last 30 days",
-      "ReliabilityHelp": "{0} successful or failed run(s)",
-      "ReliabilityFormulaHelp": "Successful completions divided by successful plus failed completions; skipped and cancelled executions are excluded.",
-      "FulfillmentHelp": "{0} completed schedule disposition(s)",
-      "FulfillmentFormulaHelp": "Based on recorded scheduled executions, including historical skips. New capacity skips appear in the job schedule totals and are excluded from this time window.",
-      "TriggeredFulfillmentNotApplicable": "Triggered jobs have no automatic schedule to fulfill.",
-      "OutcomeAriaLabel": "Job execution outcomes created in the selected window",
-      "CohortTotal": "Created cohort",
-      "TerminalDispositions": "Terminal dispositions",
-      "ExecutedCompletions": "Executed completions",
-      "DurationSamples": "Duration samples",
-      "CohortNote": "Outcome tiles describe executions created in the window; reliability and duration use executions completed in the window."
+      "Title": "Latest execution"
     }
   },
   "RecurringScheduleStatuses": {
@@ -891,7 +832,6 @@
       "Throughput": "Executed completions per hour",
       "ScheduleFulfillment": "Recurring dispatch fulfillment",
       "DecidedRuns": "Of {0} successful or failed completions",
-      "PerHour": "Completions retaining a start / exact window hours",
       "ScheduledDispositions": "Of {0} completed recurring dispositions; skipped occurrences were not dispatched",
       "ExecutionSample": "{0} executed completions across {1} hours"
     },
@@ -907,7 +847,6 @@
       "Title": "Recorded elapsed duration",
       "PercentilesAriaLabel": "Execution duration percentiles",
       "Minimum": "Minimum",
-      "Average": "Average",
       "P50": "P50",
       "P50Description": "50% of measured completions at or below",
       "P90": "P90",
@@ -960,18 +899,11 @@
     "TimeRanges": {},
     "Columns": {
       "Definition": "Definition",
-      "Instance": "Instance",
-      "Created": "Recorded time",
-      "Started": "Started",
-      "Completed": "Completed",
       "Duration": "Duration",
-      "Attempts": "Attempts / retries",
-      "Worker": "Lease owner",
       "State": "State",
       "PlannedOrRecorded": "Planned / recorded"
     },
     "Actions": {
-      "Details": "Inspect execution",
       "OpenDetailsFor": "Inspect {0} · {1}",
       "Cancel": "Request cancellation",
       "Apply": "Apply filters",
@@ -1079,10 +1011,8 @@
     },
     "Identity": {
       "Title": "Host identity & storage",
-      "Description": "Exact identities and storage reported by the host that captured this runtime snapshot.",
       "ManualMode": "Local manual mode",
       "Scope": "Scheduler scope",
-      "Owner": "Active workload owners",
       "WorkerInstanceId": "Worker instance",
       "CronTimeZone": "Cron timezone",
       "ManualModeHelp": "Only explicitly requested work runs here. Definitions, execution history and retries use an isolated local memory store."
@@ -1178,17 +1108,12 @@
       "NoDiagnostic": "No diagnostic message was supplied."
     },
     "Coordinators": {
-      "Title": "Durable coordinator grants",
-      "Description": "The maintenance lease reduces duplicate recovery and cleanup scans. Expiry uses the store clock.",
       "Observed": "Store observation time",
-      "Unavailable": "Coordinator ownership has not been observed.",
       "Empty": "No coordinator grant is recorded in this scope.",
       "Partition": "Coordination partition",
       "Holder": "Recorded holder",
       "Expiry": "Lease expiry",
-      "State": "State at observation",
-      "Active": "Active grant",
-      "Expired": "Expired grant"
+      "State": "State at observation"
     },
     "Coordination": {
       "Title": "Who advances this scope",

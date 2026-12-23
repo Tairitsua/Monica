@@ -425,40 +425,10 @@
   },
   "Overview": {
     "PageTitle": "任务调度 · 总览",
-    "Workload": {
-      "AriaLabel": "调度工作负载摘要",
-      "TotalJobs": "当前在册定义",
-      "TypeBreakdown": "{0} 周期 / {1} 触发",
-      "RunningJobs": "运行中的执行记录",
-      "DisabledCount": "{0} 个已禁用",
-      "SuccessRate": "成功占比",
-      "CompletedSample": "基于 {0} 条成功或失败记录",
-      "Throughput": "每小时账本记录数",
-      "ThroughputDescription": "最近 24 小时的平均值，包含跳过的计划记录",
-      "Title": "持久化工作负载",
-      "LedgerScope": "当前持久化账本状态",
-      "DefinitionScope": "基于已加载的定义快照"
-    },
     "Queue": {
-      "Title": "执行状态",
-      "Description": "按当前状态汇总的执行记录",
       "Total": "账本记录",
       "AriaLabel": "持久化执行状态统计",
-      "SegmentTooltip": "{0}：{1} 次执行，占比 {2}",
       "HoverHint": "将指针移入或聚焦环形分段、状态链接以查看占比"
-    },
-    "Attention": {
-      "Title": "待核查信号",
-      "Description": "需要核查的执行记录与已加载定义。",
-      "ClearTitle": "未发现所列信号",
-      "ClearDescription": "账本中没有失败或跳过记录，已加载的定义快照中没有缺失定义。",
-      "Failed": "失败执行",
-      "FailedDescription": "检查错误与重试证据。",
-      "Skipped": "跳过的执行时点",
-      "SkippedDescription": "检查重叠执行与调度容量。",
-      "Absent": "缺席定义",
-      "AbsentDescription": "未出现在所有者最新快照中的作业",
-      "CategoryCount": "{0} 类信号"
     },
     "Analytics": {},
     "Recent": {
@@ -769,17 +739,7 @@
       "OwnerAbsent": "缺失"
     },
     "Activity": {
-      "Eyebrow": "实时执行证据",
-      "Title": "执行活动",
-      "Description": "当前逻辑作业的最新运行实例与最近失败证据。",
-      "Bounded": "每组显示最新 {0} 条",
-      "RunningTitle": "正在运行",
-      "RunningDescription": "当前有界的活动工作节点租约。",
-      "RunningLoadFailed": "正在运行的实例刷新失败：{0}",
-      "RunningEmpty": "当前没有正在运行的实例。",
       "FailuresTitle": "最近失败",
-      "FailuresDescription": "在 30 天健康窗口内创建的最新失败执行。",
-      "FailuresLoadFailed": "最近失败实例刷新失败：{0}",
       "FailuresEmpty": "未发现最近失败的实例。",
       "OpenDetails": "打开执行 {0} 的详情"
     },
@@ -823,26 +783,7 @@
       "DefinitionObserved": "定义记录确认时间"
     },
     "LatestExecution": {
-      "Title": "最近执行",
-      "Description": "此所有者与作业最新的持久化记录，包含跳过的计划触发。",
-      "Empty": "该作业尚未生成持久化执行。"
-    },
-    "Health": {
-      "Eyebrow": "最近 30 天执行证据",
-      "Title": "作业健康指标",
-      "Description": "分别度量执行可靠率、调度达成率、终态分布与执行耗时。",
-      "Window": "最近 30 天",
-      "ReliabilityHelp": "基于 {0} 次成功或失败执行",
-      "ReliabilityFormulaHelp": "成功完成数除以成功与失败完成数之和；跳过和取消的执行不计入该指标。",
-      "FulfillmentHelp": "基于 {0} 个已完成调度结果",
-      "FulfillmentFormulaHelp": "按已记录的定时执行计算，包含旧版跳过记录。新版满载跳过仅在作业计划中累计，不计入此时间窗口。",
-      "TriggeredFulfillmentNotApplicable": "触发作业没有需要达成的自动调度。",
-      "OutcomeAriaLabel": "所选时间范围内创建的作业执行结果",
-      "CohortTotal": "入组执行",
-      "TerminalDispositions": "终态处置",
-      "ExecutedCompletions": "已执行完成",
-      "DurationSamples": "耗时样本",
-      "CohortNote": "结果卡片统计时间窗内创建的执行；可靠率与耗时统计时间窗内完成的执行。"
+      "Title": "最近执行"
     }
   },
   "RecurringScheduleStatuses": {
@@ -891,7 +832,6 @@
       "Throughput": "每小时已执行完成数",
       "ScheduleFulfillment": "周期调度派发达成率",
       "DecidedRuns": "基于 {0} 次成功或失败完成",
-      "PerHour": "保留开始时间的完成数 / 精确时间范围小时数",
       "ScheduledDispositions": "基于 {0} 个已完成周期调度结果；跳过的计划未派发",
       "ExecutionSample": "{1} 小时内有 {0} 次已执行完成"
     },
@@ -907,7 +847,6 @@
       "Title": "记录耗时",
       "PercentilesAriaLabel": "执行耗时分位数",
       "Minimum": "最短",
-      "Average": "平均",
       "P50": "P50",
       "P50Description": "50% 的可度量完成不超过此耗时",
       "P90": "P90",
@@ -960,18 +899,11 @@
     "TimeRanges": {},
     "Columns": {
       "Definition": "定义",
-      "Instance": "实例",
-      "Created": "记录时间",
-      "Started": "开始时间",
-      "Completed": "完成时间",
       "Duration": "耗时",
-      "Attempts": "执行 / 重试次数",
-      "Worker": "租约所有者",
       "State": "状态",
       "PlannedOrRecorded": "计划 / 记录时间"
     },
     "Actions": {
-      "Details": "检查执行",
       "OpenDetailsFor": "检查 {0} · {1}",
       "Cancel": "请求取消",
       "Apply": "应用筛选",
@@ -1079,10 +1011,8 @@
     },
     "Identity": {
       "Title": "宿主身份与存储",
-      "Description": "采集此运行时快照的宿主所报告的确切身份与存储。",
       "ManualMode": "本地手动模式",
       "Scope": "调度范围",
-      "Owner": "当前作业归属",
       "WorkerInstanceId": "Worker 实例",
       "CronTimeZone": "Cron 时区",
       "ManualModeHelp": "此宿主仅执行显式请求的任务，定义、执行记录和重试均使用独立的本地内存存储。"
@@ -1178,17 +1108,12 @@
       "NoDiagnostic": "未提供诊断消息。"
     },
     "Coordinators": {
-      "Title": "持久化协调租约",
-      "Description": "维护租约用于减少重复恢复和清理扫描。过期时间以存储时钟为准。",
       "Observed": "存储观察时间",
-      "Unavailable": "尚未观察协调租约归属。",
       "Empty": "当前范围尚无协调租约记录。",
       "Partition": "协调分区",
       "Holder": "记录的持有者",
       "Expiry": "租约到期",
-      "State": "采集时状态",
-      "Active": "租约有效",
-      "Expired": "租约已过期"
+      "State": "采集时状态"
     },
     "Coordination": {
       "Title": "谁在推进此作用域",
