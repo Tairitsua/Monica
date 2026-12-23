@@ -258,6 +258,17 @@ public sealed class TerminalSessionServiceTests
     }
 
     [Fact]
+    public async Task ExecuteCommandAsync_WhenRetentionIsDisabled_ShouldNotRetainBuiltInOutput()
+    {
+        await using var fixture = new TerminalRuntimeFixture(new ModuleTerminalOption { MaxOutputLines = 0 });
+        var session = fixture.CreateSession();
+        var result = await fixture.SessionService.ExecuteCommandAsync("owner", session.Id, new() { Command = "cd ." },
+            ct: TestContext.Current.CancellationToken);
+        Assert.Empty(result.Output);
+        Assert.Empty(fixture.SessionService.GetSession("owner", session.Id).Output);
+    }
+
+    [Fact]
     public async Task ClearOutput_WhenCdAndHistoryRetained_ShouldClearOnlyTranscriptResultAndFailure()
     {
         await using var fixture = new TerminalRuntimeFixture(new ModuleTerminalOption { MaxHistoryEntries = 2, MaxOutputLines = 2 });

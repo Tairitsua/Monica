@@ -79,7 +79,8 @@ public sealed class ModuleTerminalOption : ModuleOptions<ModuleTerminal>
 
     /// <summary>
     /// Gets or sets the maximum number of lines retained in each command result and session transcript.
-    /// Defaults to 2,000; zero retains no lines. This does not bound line length, bytes, or transient capture/observer memory.
+    /// Defaults to 2,000 including a truncation notice. Zero retains no lines. Each tail also holds at most
+    /// 4 MiB of UTF-16 payload, excluding the notice. This does not limit delivery to live observers.
     /// </summary>
     public int MaxOutputLines { get; set; } = 2_000;
 

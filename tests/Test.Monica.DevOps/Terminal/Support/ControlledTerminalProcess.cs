@@ -47,7 +47,7 @@ internal sealed class ControlledTerminalProcess : ITerminalProcess
         _started.TrySetResult();
         return true;
     }
-    public void BeginOutputRead()
+    public void BeginOutputRead(Action<Exception> failed)
     {
         if (ReadFailure is not null) throw ReadFailure;
     }
