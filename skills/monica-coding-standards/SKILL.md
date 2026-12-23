@@ -9,12 +9,12 @@ Give each operation one owner and keep the common path efficient. Use [C# contra
 
 ## Design for AI agents
 
-Use the **95/5 principle** as a rule of thumb.
+Use the **95/5 principle** as a rule of thumb for what belongs in the framework.
 
 - **Common tasks (95%).** Make one safe default obvious through names, types and a working example. Justify each extra decision the simplest call requires.
-- **Specialized tasks (5%).** Compose existing APIs first. If that falls short, expose the smallest stable extension point. Show its use and limits by example in the owning skill.
+- **Specialized tasks (5%).** Show how to compose existing APIs in the owning skill. Leave business decisions to the application. If a specific edit can expose a limitation, tell the agent when to warn the developer and what to check.
 
-For major API changes, could a fresh agent discover the default and follow the skill to solve a specialized task without modifying Monica?
+**What would break without this option, fallback or runtime check?** Leave it out if a fresh agent can follow the skill to solve the task and Monica still [honors its guarantees](#protect-contracts-at-their-boundary). If existing APIs cannot meet a demonstrated need shared by applications, expose the smallest stable extension point and show its limits by example.
 
 ## Solve a demonstrated problem
 

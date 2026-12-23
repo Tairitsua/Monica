@@ -66,6 +66,8 @@ public sealed class DistributedEventHandlerRecordNotices(IRepositoryNotice repos
 
 ## Local Handler Example
 
+For local events sent through a shared Outbox, check [pending deliveries](../../../monica-infra-persistence/references/transactional-events.md#changing-local-handlers) when adding, removing or renaming a handler or moving it across assemblies.
+
 ```csharp
 using Monica.ApplicationModel.Annotations;
 using Monica.EventBus.Abstractions.Handlers;

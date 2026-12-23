@@ -59,8 +59,14 @@ monica.AddHostedService(options => options.FailFastOnStartupError = true);
 - Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. When a role is quarantined, its in-flight deliveries drain before another eligible role takes over.
 - Automatic startup resolves the physical store once for all its declared writers. The first transaction that stages a message compares the writer's actual connection and mapped table against the declared store before committing. The comparison uses local metadata. PostgreSQL and GaussDB require an explicitly mapped Outbox schema for this registration. SQLite supports persistent databases and named shared memory databases.
 - Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup when `FailFastOnStartupError` is enabled.
-- Shared publication records `DeliveryTarget` with the payload (for local targets, the complete registered typed handler set; delegates are rejected). Shared workers claim only targets available locally; drain or reconcile pending local rows before changing the intended local handler set.
+- Shared workers claim only rows whose stored `DeliveryTarget` they can serve. Local delivery requires an exact match with the full set of typed handlers registered at publication. All must be active. Delegate subscriptions are rejected.
 - **Ordered streams:** implement `IOrderedOutboxEvent.GetOutboxOrder()` (stream UUID + positive position) to claim only the first undelivered position per stream key across replicas while other streams progress concurrently (at-least-once delivery still applies; consumers retain deduplication).
+
+### Changing local handlers
+
+Adding or removing a local handler changes the shared Outbox destination. So does changing the full type name or assembly name of the event or a handler. An assembly version change alone leaves the destination intact.
+
+Flag affected events before deployment. The new version cannot claim rows for the old destination. If those deliveries still matter, let the old version drain them before retiring it or plan how the application will reconcile them.
 
 ## Outbox delivery and maintenance
 
