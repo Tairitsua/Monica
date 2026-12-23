@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Options;
 using Monica.Core.ExceptionHandling.Exceptions;
-using Monica.EventBus.Services.Support;
+using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.EventBus.Services;
+namespace Test.Monica.EventBus.Kafka.Providers.ConfluentKafka;
 
-public sealed class EventMessageRetryPolicyTests
+public sealed class KafkaMessageRetryPolicyTests
 {
     public static TheoryData<Exception> Failures => new()
     {
@@ -20,7 +20,7 @@ public sealed class EventMessageRetryPolicyTests
     [MemberData(nameof(Failures))]
     public async Task ExecuteAsync_WhenProcessingFails_ShouldRetryOnceByDefaultAndPreserveFinalFailure(Exception failure)
     {
-        var policy = new EventMessageRetryPolicy(Options.Create(new ModuleEventBusOption()));
+        var policy = new KafkaMessageRetryPolicy(Options.Create(new ModuleEventBusKafkaOption()));
         var attempts = 0;
         var thrown = await Assert.ThrowsAnyAsync<Exception>(() => policy.ExecuteAsync(() =>
         {
@@ -38,7 +38,7 @@ public sealed class EventMessageRetryPolicyTests
     [InlineData(3, 4)]
     public async Task ExecuteAsync_WhenBudgetIsConfigured_ShouldStopAtTheExactAttemptCount(int retries, int expectedAttempts)
     {
-        var policy = new EventMessageRetryPolicy(Options.Create(new ModuleEventBusOption { MessageRetryCount = retries }));
+        var policy = new KafkaMessageRetryPolicy(Options.Create(new ModuleEventBusKafkaOption { MessageRetryCount = retries }));
         var attempts = 0;
         await Assert.ThrowsAsync<InvalidOperationException>(() => policy.ExecuteAsync(() =>
         {
@@ -52,7 +52,7 @@ public sealed class EventMessageRetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_WhenRetrySucceeds_ShouldStopAndGiveTheNextDeliveryItsOwnBudget()
     {
-        var policy = new EventMessageRetryPolicy(Options.Create(new ModuleEventBusOption { MessageRetryCount = 3 }));
+        var policy = new KafkaMessageRetryPolicy(Options.Create(new ModuleEventBusKafkaOption { MessageRetryCount = 3 }));
         for (var delivery = 0; delivery < 2; delivery++)
         {
             var attempts = 0;
@@ -67,7 +67,7 @@ public sealed class EventMessageRetryPolicyTests
     public async Task ExecuteAsync_WhenTransportStops_ShouldNotStartAnotherAttempt()
     {
         using var stopping = new CancellationTokenSource();
-        var policy = new EventMessageRetryPolicy(Options.Create(new ModuleEventBusOption()));
+        var policy = new KafkaMessageRetryPolicy(Options.Create(new ModuleEventBusKafkaOption()));
         var attempts = 0;
         await Assert.ThrowsAsync<InvalidOperationException>(() => policy.ExecuteAsync(() =>
         {
@@ -82,9 +82,9 @@ public sealed class EventMessageRetryPolicyTests
     }
 
     [Fact]
-    public void Constructor_WhenRetryCountIsNegative_ShouldRejectConfiguration()
+    public void ValidateConsumerSettings_WhenRetryCountIsNegative_ShouldRejectConfiguration()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new EventMessageRetryPolicy(
-            Options.Create(new ModuleEventBusOption { MessageRetryCount = -1 })));
+        var options = new ModuleEventBusKafkaOption { MessageRetryCount = -1 };
+        Assert.Throws<ArgumentOutOfRangeException>(options.ValidateConsumerSettings);
     }
 }

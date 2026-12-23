@@ -16,12 +16,12 @@ public sealed class RepositoryOutboxOptions
 
     /// <summary>
     /// Stable identity of a shared physical Outbox, or null for a context-owned store (the default).
-    /// Automatic contributions with the same key share one delivery/maintenance loop per host after validating
-    /// their physical target and operational settings. This does not enable a held context's worker.
+    /// Set by AddSharedOutboxStore and inherited by its writers. Automatic writers share
+    /// one dispatcher per physical store. A held writer does not start a worker.
     /// All writers and replicas of that table must use the same key, schema, delivery and maintenance policy.
     /// Shared delivery claims only destinations supported by this host; migrate or drain older unqualified rows first.
     /// </summary>
-    public string? SharedStoreKey { get; set; }
+    public string? SharedStoreKey { get; internal set; }
 
     /// <summary>Shared coordinator table mapping. Select one migration owner when Outbox and JobScheduler share a database.</summary>
     public LeaseTableOptions LeaseTable { get; private set; } = new();
@@ -44,18 +44,20 @@ public sealed class RepositoryOutboxOptions
     public int BatchSize { get; set; } = 100;
 
     /// <summary>
-    /// Maximum simultaneous deliveries per dispatcher across all drain invocations; defaults to one. Timed-out
-    /// sends retain capacity until they finish. Claims only free slots. Compatible distributed messages use their
+    /// Maximum simultaneous deliveries per physical store across all drain invocations. Defaults to one.
+    /// From two slots, local and distributed workers each leave one slot for the other.
+    /// Timed-out sends retain capacity until they finish. Compatible distributed messages use their
     /// transport's batch capability within this message budget; each batch also obeys that transport's count/byte limits.
     /// Local and non-batch deliveries keep independent scopes. Only ordered outbox contracts serialize delivery
     /// by stream. A native batch retains all its slots until it finishes.
     /// </summary>
     public int DeliveryConcurrency { get; set; } = 1;
 
-    /// <summary>Delay after an incomplete delivery batch or a failed scan; defaults to five seconds. Full successful batches continue immediately.</summary>
+    /// <summary>Fallback poll interval, five seconds by default. A local commit can wake an idle worker.
+    /// Full passes with progress continue immediately. A failed scan or a pass where all claims failed waits the full interval.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Maximum acknowledged rows deleted by one cleanup statement; defaults to 1,000.</summary>
+    /// <summary>Maximum expired rows deleted per cleanup statement. Defaults to 1,000.</summary>
     public int CleanupBatchSize { get; set; } = 1000;
 
     /// <summary>Delay before the first cleanup and between cleanup passes; defaults to one minute, independently of delivery.</summary>
@@ -82,6 +84,14 @@ public sealed class RepositoryOutboxOptions
 
     /// <summary>Delivered rows older than this are pruned; defaults to seven days. Pending rows are retained.</summary>
     public TimeSpan DeliveredRetention { get; set; } = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Optional retention for Inbox receipts in this physical store, measured from ReceivedAtUtc.
+    /// Null keeps receipts indefinitely. A positive window requires AddInbox on the store context
+    /// and a migration for the receipt time index. Older deliveries can execute again after cleanup.
+    /// Cover every producer retry and broker replay window, or leave this unset.
+    /// </summary>
+    public TimeSpan? InboxRetention { get; set; }
 
     /// <summary>
     /// Maps the Outbox table for runtime use without owning it in migrations. Set this on contexts that share

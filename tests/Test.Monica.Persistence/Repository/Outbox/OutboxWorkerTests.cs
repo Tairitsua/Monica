@@ -2,8 +2,12 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monica.Core.Execution;
 using Monica.EventBus.Abstractions;
+using Monica.EventBus.Models;
 using Monica.Repository.Outbox.Models;
+using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Testing.Hosting;
 using Test.Monica.Repository.Hosting;
 using Test.Monica.Repository.Persistence;
@@ -105,9 +109,81 @@ public sealed class OutboxWorkerTests
         Assert.Equal(0, commands.StatusCount);
     }
 
-    private static Task<MonicaTestApplication> CreateAsync(OutboxTestTimeProvider time, WorkerCommands commands)
+    [Fact]
+    public async Task Worker_WhenProjectionCommits_ShouldWakeBeforeApplicationCallbacksWithoutChangingTheirCount()
+    {
+        var time = new OutboxTestTimeProvider();
+        await using var app = await CreateAsync(time, new WorkerCommands());
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        var failure = await Assert.ThrowsAsync<TransactionPostCommitException>(() => app.ExecuteAsync(scope =>
+        {
+            scope.Resolve<TestRepositoryDbContext>().Add(new GeneratedKeyRow { Title = "generated" });
+            scope.Resolve<IUnitOfWorkManager>().Current!.OnCommitted(async () =>
+            {
+                await time.TakeDelayAsync(PollInterval, Token);
+                throw new InvalidOperationException("callback failed after delivery");
+            });
+            return Task.CompletedTask;
+        }, cancellationToken: Token));
+        Assert.Equal(1, failure.CallbackNumber);
+        Assert.Equal(1, failure.CallbackCount);
+        Assert.Equal("callback failed after delivery", failure.InnerException!.Message);
+        await AssertDeliveredAsync(app, 1);
+    }
+
+    [Fact]
+    public async Task Worker_WhenFullBatchPartlyFails_ShouldContinueWithoutWaitingForPoll()
+    {
+        var time = new OutboxTestTimeProvider();
+        var transport = new FailingTransport(failures: 1);
+        await using var app = await CreateAsync(time, new WorkerCommands(), transport);
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        await PublishAsync(app, 3);
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(3, transport.Attempts);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+        {
+            var rows = await db.Set<OutboxMessage>().OrderBy(row => row.Sequence).ToArrayAsync(ct);
+            Assert.NotNull(rows[0].NextAttemptAtUtc);
+            Assert.All(rows.Skip(1), row => Assert.NotNull(row.DeliveredAtUtc));
+        }, Token);
+    }
+
+    [Fact]
+    public async Task Worker_WhenFullBatchFails_ShouldObserveCooldownEvenAfterAnotherCommit()
+    {
+        var time = new OutboxTestTimeProvider();
+        var transport = new FailingTransport(failures: 2);
+        await using var app = await CreateAsync(time, new WorkerCommands(), transport);
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        await PublishAsync(app, 3);
+        var cooldown = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(2, transport.Attempts);
+        await PublishAsync(app, 1);
+        Assert.Equal(2, transport.Attempts);
+        cooldown.Fire();
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(4, transport.Attempts);
+    }
+
+    private sealed class FailingTransport(int failures) : IEventTransport
+    {
+        public int Attempts { get; private set; }
+
+        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+            => ++Attempts <= failures ? Task.FromException(new IOException("Transport unavailable")) : Task.CompletedTask;
+    }
+
+    private static Task<MonicaTestApplication> CreateAsync(OutboxTestTimeProvider time, WorkerCommands commands,
+        IEventTransport? transport = null)
         => new RepositoryScenarioFactory(interceptor: commands,
-            configure: services => services.AddSingleton<TimeProvider>(time),
+            configure: services =>
+            {
+                services.AddSingleton<TimeProvider>(time);
+                if (transport is null) return;
+                services.RemoveAll<IEventTransport>();
+                services.AddSingleton(transport);
+            },
             configureOutbox: options =>
             {
                 options.EnableWorker = true;

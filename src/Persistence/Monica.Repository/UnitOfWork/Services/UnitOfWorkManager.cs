@@ -78,6 +78,8 @@ public sealed class UnitOfWorkManager(
         }
 
         var result = await ExecuteRootAsync(work, options ?? new(), cancellationToken);
+        // The physical commit has succeeded. Never mix worker hints into application callback ordering.
+        if (_contexts.Count > 0 && _contexts[0] is IOutboxStoreContext owner) owner.NotifyCommitted();
         if (_afterCommit is { } actions)
         {
             _afterCommit = null;

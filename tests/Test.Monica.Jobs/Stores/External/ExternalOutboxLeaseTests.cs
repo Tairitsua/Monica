@@ -14,6 +14,7 @@ using Monica.Modules;
 using Monica.Locker.Leases;
 using Monica.Locker.Redis;
 using StackExchange.Redis;
+using Monica.Repository.Inbox.Models;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Outbox.Services;
 using Monica.Repository.Persistence.Services;
@@ -27,6 +28,40 @@ namespace Test.Monica.JobScheduler.Stores.External;
 [Collection(ExternalSchedulerDatabaseCollection.NAME)]
 public sealed partial class ExternalOutboxLeaseTests
 {
+    [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task Cleanup_WithInboxRetention_ShouldDeleteOnlyExpiredCompositeKeys(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), worker: false,
+                inbox: true, configureOutbox: options =>
+                {
+                    options.InboxRetention = TimeSpan.FromDays(30);
+                    options.CleanupBatchSize = 2;
+                });
+            await CreateOutboxSchemaAsync(host, token);
+            await using (var db = await Factory(host).CreateDbContextAsync(token))
+            {
+                var now = DateTime.UtcNow;
+                for (var i = 0; i < 5; i++)
+                    db.Add(new InboxReceipt
+                    {
+                        Consumer = $"reader-{i}", Source = "native", MessageId = "same-id",
+                        ReceivedAtUtc = i == 0 ? now : now.AddDays(-40)
+                    });
+                await db.SaveChangesAsync(token);
+            }
+
+            Assert.Equal(4, await Dispatcher(host).CleanupAsync(token));
+            await using var verification = await Factory(host).CreateDbContextAsync(token);
+            Assert.Equal("reader-0", (await verification.Set<InboxReceipt>().SingleAsync(token)).Consumer);
+        });
+    }
+
     [Fact]
     public async Task Cleanup_WhenItsTransactionIsBlocked_ShouldAllowDeliveryOnAnotherNativeConnection()
     {
@@ -280,7 +315,8 @@ public sealed partial class ExternalOutboxLeaseTests
     private static IHost CreateHost(ExternalSchedulerDatabase database, TimeProvider time, OutboxCommands commands, bool worker,
         IConnectionMultiplexer? redis = null, ExternalStoreCommandCounter? allCommands = null,
         IEventTransport? transport = null, Action<RepositoryOutboxOptions>? configureOutbox = null,
-        Action<DbContextOptionsBuilder>? configureDbContext = null, IExclusiveLeaseStore? maintenanceStore = null)
+        Action<DbContextOptionsBuilder>? configureDbContext = null, IExclusiveLeaseStore? maintenanceStore = null,
+        bool shared = false, bool inbox = false)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -294,31 +330,35 @@ public sealed partial class ExternalOutboxLeaseTests
         builder.AddMonica(monica =>
         {
             monica.AddEventBus().UseNoOpDistributedEventBus();
-            monica.AddRepository().AddRepositoryDbContext<ExternalOutboxContext>(
+            var repository = monica.AddRepository().AddRepositoryDbContext<ExternalOutboxContext>(
                 (_, options) =>
                 {
                     database.ConfigureDbContext(options);
                     configureDbContext?.Invoke(options);
                     options.AddInterceptors(commands);
                     if (allCommands is not null) options.AddInterceptors(allCommands.Interceptors);
-                }, DbContextProviderType.Default)
-                .AddOutbox<ExternalOutboxContext>(options =>
+                }, DbContextProviderType.Default);
+            if (inbox) repository.AddInbox<ExternalOutboxContext>();
+            if (shared) repository.AddSharedOutboxStore<ExternalOutboxContext>("shared-messages", Configure);
+            else repository.AddOutbox<ExternalOutboxContext>(Configure);
+
+            void Configure(RepositoryOutboxOptions options)
+            {
+                options.EnableWorker = worker;
+                options.LeaseTable.ExcludeFromMigrations = true; // The scheduler context owns the shared table.
+                options.CleanupInterval = TimeSpan.FromSeconds(60);
+                options.StatusInterval = TimeSpan.FromSeconds(61);
+                if (redis is not null) options.MaintenanceLeaseStore = new LeaseStoreSelection("maintenance", database.DatabaseName);
+                if (maintenanceStore is not null)
+                    options.MaintenanceLeaseStore = new LeaseStoreSelection("test-maintenance", database.DatabaseName);
+                if (time is MaintenanceCadenceTimeProvider)
                 {
-                    options.EnableWorker = worker;
-                    options.LeaseTable.ExcludeFromMigrations = true; // The scheduler context owns the shared table.
-                    options.CleanupInterval = TimeSpan.FromSeconds(60);
-                    options.StatusInterval = TimeSpan.FromSeconds(61);
-                    if (redis is not null) options.MaintenanceLeaseStore = new LeaseStoreSelection("maintenance", database.DatabaseName);
-                    if (maintenanceStore is not null)
-                        options.MaintenanceLeaseStore = new LeaseStoreSelection("test-maintenance", database.DatabaseName);
-                    if (time is MaintenanceCadenceTimeProvider)
-                    {
-                        options.PollInterval = TimeSpan.FromSeconds(7);
-                        options.MaintenanceLease = new LeaseCoordinatorOptions
-                            { StandbyInterval = TimeSpan.FromSeconds(3) };
-                    }
-                    configureOutbox?.Invoke(options);
-                });
+                    options.PollInterval = TimeSpan.FromSeconds(7);
+                    options.MaintenanceLease = new LeaseCoordinatorOptions
+                        { StandbyInterval = TimeSpan.FromSeconds(3) };
+                }
+                configureOutbox?.Invoke(options);
+            }
         });
         builder.Services.AddMonicaTestSeams();
         if (transport is not null)

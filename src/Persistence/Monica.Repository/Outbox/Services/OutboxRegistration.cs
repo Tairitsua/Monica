@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.Core.ApplicationRoles;
+using Monica.EventBus.Models;
 using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
@@ -8,7 +9,9 @@ namespace Monica.Repository.Outbox.Services;
 public sealed record OutboxRegistration<TDbContext>(RepositoryOutboxOptions Options)
 {
     internal Action<DbContext>? ValidateWriter { get; init; }
-    internal OutboxRoleAdmission<TDbContext>? RoleAdmission { get; init; }
+    internal OutboxDeliverySignal[] Signals { get; init; } = Options.DeliveryConcurrency == 1
+        ? [new(null)]
+        : [new(EventSubscriptionScope.Local), new(EventSubscriptionScope.Distributed)];
 }
 
 // A passive or remote context can be registered without a usable local DbContext factory.

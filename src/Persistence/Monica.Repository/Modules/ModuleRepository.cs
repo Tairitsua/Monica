@@ -208,10 +208,12 @@ public static class ModuleRepositoryRegistrationExtensions
         where TStoreContext : RepositoryDbContext<TStoreContext>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storeKey);
+        if (storeKey.Length > 200)
+            throw new ArgumentOutOfRangeException(nameof(storeKey), "Shared store keys must be at most 200 characters.");
         var options = new RepositoryOutboxOptions { SharedStoreKey = storeKey, EnableWorker = false };
         configure?.Invoke(options);
-        if (options.SharedStoreKey != storeKey || options.EnableWorker)
-            throw new ArgumentException("A declared Outbox takes its key from the declaration and its worker admission from its writers.", nameof(configure));
+        if (options.EnableWorker)
+            throw new ArgumentException("A declared Outbox takes its worker admission from its writers.", nameof(configure));
         module.ConfigureServices(context =>
         {
             if (context.Services.Any(d => d.ServiceType == typeof(DeclaredOutboxStore)
@@ -243,11 +245,14 @@ public static class ModuleRepositoryRegistrationExtensions
                 throw new InvalidOperationException($"Outbox writer '{typeof(TDbContext)}' requires a declared shared store '{typeof(TStoreContext)}'.");
         }));
         return RegisterOutboxContext<TDbContext>(module, enableWorker,
-            sp => new OutboxRegistration<TDbContext>(sp.GetRequiredService<OutboxRegistration<TStoreContext>>()
-                .Options.ForWriter(useBulkInsert, enableWorker))
+            sp =>
             {
-                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter,
-                RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()
+                var store = sp.GetRequiredService<OutboxRegistration<TStoreContext>>();
+                return new OutboxRegistration<TDbContext>(store.Options.ForWriter(useBulkInsert, enableWorker))
+                {
+                    ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter,
+                    Signals = store.Signals
+                };
             }, sp => sp.GetRequiredService<OutboxStorage<TStoreContext>>());
     }
 
@@ -255,12 +260,6 @@ public static class ModuleRepositoryRegistrationExtensions
         ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, RepositoryOutboxOptions options)
         where TDbContext : RepositoryDbContext<TDbContext>
     {
-        if (options.SharedStoreKey is not null)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(options.SharedStoreKey);
-            if (options.SharedStoreKey.Length > 200)
-                throw new ArgumentOutOfRangeException(nameof(options), "Shared store keys must be at most 200 characters.");
-        }
         ArgumentNullException.ThrowIfNull(options.MaintenanceLease);
         options.MaintenanceLease.Validate();
         if (options.DeliveryLease <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Delivery lease must be positive.");
@@ -275,14 +274,25 @@ public static class ModuleRepositoryRegistrationExtensions
             throw new ArgumentOutOfRangeException(nameof(options), "Retry delays must be positive and ordered.");
         if (options.DeliveredRetention <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(options), "Delivered retention must be positive.");
+        if (options.InboxRetention is { } retention)
+        {
+            if (retention <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(options), "Inbox retention must be positive.");
+            module.ConfigureServices(context => context.Composition.OnServicesFinalized(services =>
+            {
+                if (!services.Any(descriptor => descriptor.ServiceType == typeof(InboxRegistration<TDbContext>)))
+                    throw new InvalidOperationException($"InboxRetention requires AddInbox on the Outbox store '{typeof(TDbContext).Name}'.");
+            }));
+        }
         module.ConfigureServices(context => context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
             sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
+            sp.GetRequiredService<OutboxRegistration<TDbContext>>().Signals,
             sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
             options.MaintenanceLeaseStore is { } selection ? sp.GetRequiredKeyedService<IExclusiveLeaseStore>(selection.ServiceKey) : null,
             sp.GetService<IMeterFactory>(), sp.GetService<SharedOutboxBinding<TDbContext>>())));
 
         return RegisterOutboxContext<TDbContext>(module, options.EnableWorker,
-            sp => new OutboxRegistration<TDbContext>(options) { RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>() },
+            _ => new OutboxRegistration<TDbContext>(options),
             sp => sp.GetRequiredService<OutboxStorage<TDbContext>>());
     }
 

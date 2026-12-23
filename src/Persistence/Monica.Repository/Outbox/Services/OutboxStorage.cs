@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Monica.Repository.Inbox.Models;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Persistence.Services;
 using Monica.Locker.EfCore;
@@ -15,7 +16,9 @@ internal interface IOutboxStorage
 {
     RepositoryOutboxOptions Options { get; }
     Task<OutboxStoreIdentity> GetIdentityAsync(CancellationToken cancellationToken);
-    Task<int> DrainAsync(OutboxRoleAdmission admission, int maximumMessages, CancellationToken cancellationToken);
+    OutboxDeliverySignal[] Signals { get; }
+    Task<OutboxDrainResult> DrainAsync(OutboxRoleAdmission admission, int maximumMessages, CancellationToken cancellationToken,
+        OutboxDeliverySignal? loop = null);
     LeaseCoordinator CreateMaintenanceCoordinator();
     Task<LeaseResource> GetMaintenanceResourceAsync(CancellationToken cancellationToken);
     Task<int> CleanupAsync(OutboxRoleAdmission admission, CancellationToken cancellationToken);
@@ -23,16 +26,18 @@ internal interface IOutboxStorage
     Task<OutboxStoreStatus> GetStatusAsync(CancellationToken cancellationToken);
 }
 
+internal readonly record struct OutboxDrainResult(int Claimed, int Delivered);
 internal sealed record OutboxStoreStatus(int PendingCount, DateTime? OldestPendingAtUtc, string? LastError);
 
 // One physical store owns claim capacity, table resolution and maintenance. The caller supplies role admission.
 internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory scopes, TimeProvider time,
-    RepositoryOutboxOptions options, ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
+    RepositoryOutboxOptions options, OutboxDeliverySignal[] signals, ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
     IExclusiveLeaseStore? maintenanceLeaseStore, IMeterFactory? meterFactory,
     SharedOutboxBinding<TDbContext>? declaredStore = null) : IOutboxStorage
     where TDbContext : RepositoryDbContext<TDbContext>
 {
     public RepositoryOutboxOptions Options { get; } = options;
+    public OutboxDeliverySignal[] Signals { get; } = signals;
     private readonly RelationalLeaseStore<TDbContext> _leases = new(contextFactory, time,
         options.MaintenanceLease.OperationTimeout);
     private readonly IExclusiveLeaseStore? _maintenanceLeases = (options.MaintenanceLeaseStore, maintenanceLeaseStore) switch
@@ -43,6 +48,7 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
     };
     private readonly string _holder = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
     private LeaseResource? _maintenanceResource;
+    private bool _cleanInboxNext;
     private (string Schema, string Table)? _tableLocation;
     public LeaseCoordinator CreateMaintenanceCoordinator() => new(_maintenanceLeases ?? _leases, _holder, time, logger,
         Options.MaintenanceLease, meterFactory);
@@ -136,7 +142,8 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
         db.Database.SetCommandTimeout(Options.MaintenanceLease.OperationTimeout);
-        var cutoff = time.GetUtcNow().UtcDateTime - Options.DeliveredRetention;
+        var now = time.GetUtcNow().UtcDateTime;
+        var cutoff = now - Options.DeliveredRetention;
         var rows = db.Set<OutboxMessage>();
         // The existing delivery index starts with DeliveredAtUtc. Ordering by Sequence instead
         // can force primary-key scans through retained rows or an extra sort of expired rows.
@@ -144,9 +151,39 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
             .Where(x => x.DeliveredAtUtc != null && x.DeliveredAtUtc < cutoff)
             .OrderBy(x => x.DeliveredAtUtc).Select(x => x.Sequence)
             .Take(Options.CleanupBatchSize);
+        var outbox = rows.Where(x => keys.Contains(x.Sequence));
+        IQueryable<InboxReceipt>? inbox = null;
+        if (Options.InboxRetention is { } retention)
+        {
+            var receivedBefore = now - retention;
+            inbox = db.Set<InboxReceipt>().Where(x => x.ReceivedAtUtc < receivedBefore)
+                .OrderBy(x => x.ReceivedAtUtc).Take(Options.CleanupBatchSize);
+        }
+
         var started = time.GetTimestamp();
         var deleted = 0;
+        var moreOutbox = true;
+        // Alternate tables across passes too, even when one batch consumes the entire budget.
         do
+        {
+            if (inbox is not null && (_cleanInboxNext || !moreOutbox))
+            {
+                var count = await DeleteBatchAsync(inbox);
+                deleted += count;
+                if (count < Options.CleanupBatchSize) inbox = null;
+                _cleanInboxNext = false;
+            }
+            else
+            {
+                var count = await DeleteBatchAsync(outbox);
+                deleted += count;
+                moreOutbox = count == Options.CleanupBatchSize;
+                _cleanInboxNext = inbox is not null;
+            }
+        } while ((moreOutbox || inbox is not null) && time.GetElapsedTime(started) < Options.CleanupTimeBudget);
+        return deleted;
+
+        async Task<int> DeleteBatchAsync<TEntity>(IQueryable<TEntity> batch) where TEntity : class
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -156,12 +193,10 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
             await using var transaction = _maintenanceLeases is null
                 ? await db.Database.BeginTransactionAsync(deadline.Token) : null;
             if (transaction is not null) await _leases.EnsureHeldAsync(db, identity, deadline.Token);
-            var count = await rows.Where(x => keys.Contains(x.Sequence)).ExecuteDeleteAsync(deadline.Token);
+            var count = await batch.ExecuteDeleteAsync(deadline.Token);
             if (transaction is not null) await transaction.CommitAsync(deadline.Token);
-            deleted += count;
-            if (count < Options.CleanupBatchSize) break;
-        } while (time.GetElapsedTime(started) < Options.CleanupTimeBudget);
-        return deleted;
+            return count;
+        }
     }
 
     public async Task<OutboxStoreStatus> GetStatusAsync(CancellationToken cancellationToken)

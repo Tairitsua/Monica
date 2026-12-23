@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
@@ -94,17 +95,13 @@ public sealed class SharedOutboxTests
         await AssertPendingWithoutClaimAsync(app);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SharedWorker_WhenStoreOrPolicyDiffers_ShouldRejectStartup(bool differentDatabase)
+    [Fact]
+    public async Task SharedStore_WhenDeclaredTwice_ShouldRejectTheDuplicateKey()
     {
         await using var database = await OpenDatabaseAsync();
-        await using var other = await OpenDatabaseAsync();
-        var factory = new SharedFactory(database.ConnectionString, worker: true,
-            secondConnection: differentDatabase ? other.ConnectionString : null, differentPolicy: !differentDatabase);
+        var factory = new SharedFactory(database.ConnectionString, duplicateKey: true);
         var error = await Assert.ThrowsAnyAsync<Exception>(() => factory.CreateAsync(cancellationToken: Token));
-        Assert.Contains(differentDatabase ? "different physical stores" : "conflicting delivery or maintenance", error.ToString());
+        Assert.Contains("has already been declared", error.ToString());
     }
 
     [Fact]
@@ -122,6 +119,64 @@ public sealed class SharedOutboxTests
         poll.Fire();
         _ = await clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
         Assert.Equal(2, commands.Scans);
+    }
+
+    [Fact]
+    public async Task SharedWorker_WhenTransportBlocks_ShouldKeepOneSlotForLocalDelivery()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var clock = new OutboxTestTimeProvider();
+        var transport = new BlockedTransport();
+        await using var app = await new SharedFactory(database.ConnectionString, worker: true, clock: clock,
+            transport: transport).CreateAsync(cancellationToken: Token);
+        await SubscribeAsync<FirstHandler>(app);
+        var poll = TimeSpan.FromSeconds(5);
+        _ = await clock.TakeDelayAsync(poll, Token);
+        _ = await clock.TakeDelayAsync(poll, Token);
+        try
+        {
+            await app.ExecuteAsync(async scope =>
+            {
+                var bus = scope.Resolve<IDistributedEventBus>();
+                for (var i = 0; i < 3; i++)
+                    await bus.PublishAsync(new SharedNotice($"distributed-{i}"), cancellationToken: Token);
+            }, cancellationToken: Token);
+            await transport.TwoStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), Token);
+
+            await PublishLocalAsync(app);
+            _ = await clock.TakeDelayAsync(poll, Token);
+            Assert.Equal(1, app.Services.GetRequiredService<Calls>().First);
+            Assert.Equal(2, transport.Started);
+            await app.VerifyAsync<Store>(async (db, ct) =>
+            {
+                var rows = await db.Set<OutboxMessage>().ToArrayAsync(ct);
+                Assert.NotNull(Assert.Single(rows, x => x.Scope == EventSubscriptionScope.Local).DeliveredAtUtc);
+                Assert.Equal(2, rows.Count(x => x.LeaseId != null));
+                Assert.Single(rows, x => x.Attempts == 0);
+            }, Token);
+        }
+        finally
+        {
+            transport.Release.TrySetResult();
+        }
+        _ = await clock.TakeDelayAsync(poll, Token);
+        Assert.Equal(3, transport.Started);
+        await app.VerifyAsync<Store>(async (db, ct) =>
+            Assert.Equal(4, await db.Set<OutboxMessage>().CountAsync(x => x.DeliveredAtUtc != null, ct)), Token);
+    }
+
+    private sealed class BlockedTransport : IEventTransport
+    {
+        private int _started;
+        public int Started => Volatile.Read(ref _started);
+        public TaskCompletionSource TwoStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _started) == 2) TwoStarted.TrySetResult();
+            return Release.Task.WaitAsync(cancellationToken);
+        }
     }
 
     private static Task PublishLocalAsync(MonicaTestApplication app) => app.ExecuteAsync(async scope =>
@@ -150,8 +205,8 @@ public sealed class SharedOutboxTests
     }
 
     private sealed class SharedFactory(string connection, bool worker = false, bool keyedTransport = false,
-        string? secondConnection = null, bool differentPolicy = false, OutboxTestTimeProvider? clock = null,
-        ScanCommands? commands = null) : MonicaTestApplicationFactory<FirstContext>
+        bool duplicateKey = false, OutboxTestTimeProvider? clock = null,
+        ScanCommands? commands = null, IEventTransport? transport = null) : MonicaTestApplicationFactory<FirstContext>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.Repository");
@@ -162,37 +217,31 @@ public sealed class SharedOutboxTests
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             var repository = builder.AddRepository()
                 .AddRepositoryDbContext<FirstContext>((_, db) => db.UseSqlite(connection))
-                .AddRepositoryDbContext<SecondContext>((_, db) => db.UseSqlite(secondConnection ?? connection), DbContextProviderType.Default);
-            repository.AddOutbox<FirstContext>(ConfigureOutbox);
-            repository.AddOutbox<SecondContext>(options =>
-            {
-                ConfigureOutbox(options);
-                options.ExcludeFromMigrations = true;
-                options.LeaseTable.ExcludeFromMigrations = true;
-                if (differentPolicy) options.DeliveredRetention = TimeSpan.FromDays(2);
-            });
-        }
-
-        private void ConfigureOutbox(RepositoryOutboxOptions options)
-        {
-            options.SharedStoreKey = "test-shared-store";
-            options.EnableWorker = worker;
-            options.StatusInterval = TimeSpan.FromMinutes(2);
+                .AddRepositoryDbContext<SecondContext>((_, db) => db.UseSqlite(connection), DbContextProviderType.Default)
+                .AddRepositoryDbContext<Store>((_, db) => db.UseSqlite(connection), DbContextProviderType.Default)
+                .AddSharedOutboxStore<Store>("test-shared-store", options =>
+                {
+                    options.StatusInterval = TimeSpan.FromMinutes(2);
+                    if (transport is not null) options.DeliveryConcurrency = 3;
+                })
+                .AddOutboxWriter<FirstContext, Store>(enableWorker: worker);
+            if (duplicateKey) repository.AddSharedOutboxStore<SecondContext>("test-shared-store");
+            else repository.AddOutboxWriter<SecondContext, Store>(enableWorker: worker);
         }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.UseTestDatabase<FirstContext>((_, options) =>
+            services.UseTestDatabase<Store>((_, options) =>
             {
                 options.UseSqlite(connection);
                 if (commands is not null) options.AddInterceptors(commands);
             });
-            services.UseTestDatabase<SecondContext>((_, options) =>
+            if (transport is not null)
             {
-                options.UseSqlite(secondConnection ?? connection);
-                if (commands is not null) options.AddInterceptors(commands);
-            });
+                services.RemoveAll<IEventTransport>();
+                services.AddSingleton(transport);
+            }
             services.AddSingleton<Calls>();
             services.AddScoped<FirstHandler>();
             services.AddScoped<SecondHandler>();
@@ -202,6 +251,8 @@ public sealed class SharedOutboxTests
         }
     }
 
+    public sealed class Store(DbContextOptions<Store> options, IServiceProvider services)
+        : RepositoryDbContext<Store>(options, services);
     public sealed class FirstContext(DbContextOptions<FirstContext> options, IServiceProvider services)
         : RepositoryDbContext<FirstContext>(options, services);
     public sealed class SecondContext(DbContextOptions<SecondContext> options, IServiceProvider services)

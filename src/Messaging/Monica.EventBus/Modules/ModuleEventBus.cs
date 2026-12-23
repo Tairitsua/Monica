@@ -59,7 +59,6 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
         services.AddScoped<IEventBatchDeliveryContext>(sp => sp.GetRequiredService<EventBatchDeliveryContext>());
         services.AddSingleton<IEventMessageFactory, EventMessageFactory>();
         services.AddSingleton<IEventReceiveDispatcher, EventReceiveDispatcher>();
-        services.AddSingleton<EventMessageRetryPolicy>();
         services.AddSingleton(_autoDiscovery);
         services.AddHostedService<EventBusAutoDiscoveryLifecycle>();
         context.Composition.AdmitHostedLifecycle(
@@ -155,42 +154,6 @@ public static class ModuleEventBusRegistrationExtensions
     }
 
     /// <summary>
-    /// Registers a keyed <see cref="IEventBus"/> and maps it to either the local or distributed
-    /// implementation based on <paramref name="useDistributed"/>.
-    /// </summary>
-    /// <param name="module">The EventBus module registration.</param>
-    /// <param name="key">Service key.</param>
-    /// <param name="useDistributed">
-    /// <see langword="true"/> to use the distributed event bus; otherwise, the local event bus.
-    /// </param>
-    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> AddKeyedEventBus(this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module, string key, bool useDistributed = false)
-    {
-        if (useDistributed)
-        {
-            module.RequireFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
-        }
-
-        module.ConfigureServices(context =>
-        {
-            if (useDistributed)
-            {
-                // For distributed, delegate to the registered keyed IDistributedEventBus
-                context.Services.TryAddKeyedScoped<IEventBus>(key, (sp, _) =>
-                    sp.GetRequiredService<IDistributedEventBus>());
-            }
-            else
-            {
-                // For local, delegate to the registered keyed ILocalEventBus
-                context.Services.TryAddKeyedScoped<IEventBus>(key, (sp, _) =>
-                    sp.GetRequiredService<ILocalEventBus>());
-            }
-        });
-
-        module.RecordKeyedServiceKey(key);
-        return module;
-    }
-
-    /// <summary>
     /// Registers a keyed local event bus backed by a <see cref="LocalEventBus"/> instance that
     /// carries the specified service key.
     /// </summary>
@@ -216,17 +179,6 @@ public static class ModuleEventBusRegistrationExtensions
 
 public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
 {
-    /// <summary>
-    /// Gets or sets the number of retries after the first failed distributed receive attempt.
-    /// Defaults to one (two attempts in total); zero disables retries. Must be nonnegative.
-    /// Native Kafka applies this budget to all processing failures, including business exceptions,
-    /// timeouts, deserialization failures and handler cancellation. Transport shutdown stops processing
-    /// without acknowledging the message. On exhaustion the provider applies its configured failure action.
-    /// Local events and Outbox publishing have separate semantics.
-    /// The budget is per transport delivery and resets after broker redelivery or process restart.
-    /// </summary>
-    public int MessageRetryCount { get; set; } = 1;
-
     /// <summary>
     /// Disables automatic subscriptions for local, distributed and batch handlers. Defaults to false.
     /// </summary>

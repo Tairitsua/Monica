@@ -58,7 +58,7 @@ monica.AddHostedService(options => options.FailFastOnStartupError = true);
 
 - Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. When a role is quarantined, its in-flight deliveries drain before another eligible role takes over.
 - Automatic startup resolves the physical store once for all its declared writers. The first transaction that stages a message compares the writer's actual connection and mapped table against the declared store before committing. The comparison uses local metadata. PostgreSQL and GaussDB require an explicitly mapped Outbox schema for this registration. SQLite supports persistent databases and named shared memory databases.
-- Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup when `FailFastOnStartupError` is enabled.
+- Use one store declaration per key and physical table. Writers inherit the store's policy and read-only `SharedStoreKey`. Use `AddOutbox<TContext>` for a context that owns its own table.
 - Shared workers claim only rows whose stored `DeliveryTarget` they can serve. Local delivery requires an exact match with the full set of typed handlers registered at publication. All must be active. Delegate subscriptions are rejected.
 - **Ordered streams:** implement `IOrderedOutboxEvent.GetOutboxOrder()` (stream UUID + positive position) to claim only the first undelivered position per stream key across replicas while other streams progress concurrently (at-least-once delivery still applies; consumers retain deduplication).
 
@@ -72,25 +72,27 @@ Flag affected events before deployment. The new version cannot claim rows for th
 
 Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING` with `FOR UPDATE SKIP LOCKED` on PostgreSQL/GaussDB). Cleanup and backlog sampling elect one maintenance owner per physical table through `MonicaLeases` or an advisory keyed Redis lease selected with `MaintenanceLeaseStore = new LeaseStoreSelection(...)`. For the choice of provider, see `$monica-infra-coordination` → `references/leases.md#provider-selection-and-redis`.
 
-- Manual `DrainAsync` calls must run outside an ambient transaction so claims commit before sending.
+- Commit wakes the affected worker on this host. Other replicas poll. Full passes with progress continue immediately. Scan errors and wholly failed passes wait the full interval.
+- Resolve `OutboxDispatcher<TContext>` from DI. Manual `DrainAsync` runs outside ambient transactions, shares worker capacity and returns the acknowledgment count.
 - When the selected transport implements `IEventBatchTransport`, the dispatcher groups distributed rows by `(serviceKey, topic)` within `DeliveryConcurrency` and provider limits. It acknowledges accepted sequences in chunks of up to 100. Failed or ambiguous batches never fall back to single sends; claims expire for safe replay. See `$monica-infra-messaging` → `references/event-bus.md#bounded-transport-batches`.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `SharedStoreKey` | `null` | Coalesces contributions to one physical store and qualifies destinations |
 | `BatchSize` | `100` | Max messages claimed per delivery pass |
-| `DeliveryConcurrency` | `1` | Max active messages across passes (also caps transport groups) |
+| `DeliveryConcurrency` | `1` | Store-wide limit. From two slots, local and distributed workers each reserve one for the other |
 | `DeliveryLease` | `5 min` | Claim lifetime (includes claim round trip and conservative safety margin) |
-| `PollInterval` | `5 s` | Delay after an incomplete batch or scan error |
-| `CleanupBatchSize` | `1,000` | Max expired acknowledged rows deleted per SQL statement |
+| `PollInterval` | `5 s` | Fallback scan interval and delay after failure |
+| `CleanupBatchSize` | `1,000` | Max expired rows deleted per statement |
 | `CleanupInterval` / `CleanupTimeBudget` | `1 min` / `2 s` | Maintenance interval and per-pass elapsed budget checked between commits |
 | `DeliveredRetention` | `7 days` | Retention window for acknowledged rows (pending rows never expire) |
+| `InboxRetention` | `null` | Keep receipts indefinitely. A positive window enables [receipt cleanup](#inbox-and-timestamp-behavior) |
 | `MaintenanceLease` (`Duration` / `StandbyInterval` / `OperationTimeout`) | `30 s` / `5 s` / `5 s` | Independent lease renewal every 10 s; `OperationTimeout` must stay below `Duration / 3` |
 
 ## Inbox and timestamp behavior
 
 Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handler class or method `[Inbox("stable.consumer.name")]`. Receipts, business writes, and outgoing Outbox rows share the primary context's transaction.
 
+- For automatic cleanup, call `AddInbox<TContext>()` on the physical Outbox store, set `InboxRetention` beyond all retry and replay windows, and migrate the `ReceivedAtUtc` index. Replays after deletion can repeat effects. Manual `CleanupAsync` and the worker each use one budget and count across both tables.
 - Keep consumer names stable across deployments. For `[ReceiveOnEachInstance]`, Inbox appends `.instance.<host-run-guid>` (reserve 42 characters inside the 200-char column).
 - **Batch Inbox:** `[Inbox]` also supports `IDistributedBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in chunks of up to 100 pairs and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
 - **Application-owned retry in a fresh scope:** forward `new EventDeliveryExecutionFeature(originalMetadata)` in `ExecutionFeatureCollection` so Inbox keeps the original `(Source, MessageId)` atomically across a fresh scope after a known rollback (never retry ambiguous commits).

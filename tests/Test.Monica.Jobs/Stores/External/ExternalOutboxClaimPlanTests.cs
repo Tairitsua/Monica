@@ -24,11 +24,8 @@ public sealed partial class ExternalOutboxLeaseTests
         {
             var plan = new ClaimPlan();
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
-                transport: new DeliveryTransport(), configureOutbox: options =>
-                {
-                    options.SharedStoreKey = "shared";
-                    options.DeliveryConcurrency = 32;
-                }, configureDbContext: options => options.AddInterceptors(plan));
+                transport: new DeliveryTransport(), shared: true,
+                configureOutbox: options => options.DeliveryConcurrency = 32, configureDbContext: options => options.AddInterceptors(plan));
             await CreateOutboxSchemaAsync(host, token);
             await using var scope = host.Services.CreateAsyncScope();
             var services = scope.ServiceProvider;

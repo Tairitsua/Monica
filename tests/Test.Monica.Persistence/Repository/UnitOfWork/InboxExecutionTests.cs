@@ -6,7 +6,6 @@ using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
 using Monica.EventBus.Models;
-using Monica.EventBus.Services.Support;
 using Monica.Repository.Inbox.Annotations;
 using Monica.Repository.Inbox.Models;
 using Monica.Repository.Inbox.Services;
@@ -171,7 +170,7 @@ public sealed class InboxExecutionTests
     }
 
     [Fact]
-    public async Task Receive_WhenRetriesExhaustAfterFlush_ShouldRollBackEachAttemptInFreshScope()
+    public async Task Receive_WhenRedeliveredAfterFailedFlush_ShouldRollBackEachAttemptInFreshScope()
     {
         await using var app = await new RepositoryScenarioFactory(
             inbox: true,
@@ -187,11 +186,12 @@ public sealed class InboxExecutionTests
                 typeof(RejectedInboxNotice), new RejectedInboxNotice("rejected"), EventSubscriptionScope.Distributed);
         }
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            app.Services.GetRequiredService<EventMessageRetryPolicy>().ExecuteAsync(
-                () => app.Services.GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(message, Token), Token));
-
-        Assert.Equal("The notice violates a business rule.", exception.Message);
+        var receiver = app.Services.GetRequiredService<IEventReceiveDispatcher>();
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => receiver.DispatchAsync(message, Token));
+            Assert.Equal("The notice violates a business rule.", exception.Message);
+        }
         var contexts = app.Services.GetRequiredService<InboxRetryProbe>().ContextIds;
         Assert.Equal(2, contexts.Count);
         Assert.Equal(2, contexts.Distinct().Count());

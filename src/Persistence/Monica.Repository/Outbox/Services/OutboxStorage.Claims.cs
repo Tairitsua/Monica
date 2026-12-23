@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
+using Monica.EventBus.Models;
 using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
@@ -13,7 +14,7 @@ internal sealed partial class OutboxStorage<TDbContext>
     private static readonly ConditionalWeakTable<IModel, string> SHARED_CLAIM_SQL = new();
 
     private async Task<List<OutboxMessage>> ClaimAsync(TDbContext db, long afterSequence, int count,
-        string[]? eligibleTargets, CancellationToken cancellationToken)
+        string[]? eligibleTargets, EventSubscriptionScope? scope, CancellationToken cancellationToken)
     {
         var rows = db.Set<OutboxMessage>();
         var lease = Guid.NewGuid();
@@ -24,7 +25,7 @@ internal sealed partial class OutboxStorage<TDbContext>
             var sql = eligibleTargets is null ? CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, false))
                 : SHARED_CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, true));
             object[] parameters = eligibleTargets is null
-                ? [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds]
+                ? [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds, scope is null ? -1 : (int)scope]
                 : [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds, eligibleTargets];
             var claimed = await rows.FromSqlRaw(sql, parameters).AsNoTracking().ToListAsync(cancellationToken);
             claimed.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
@@ -35,6 +36,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         var now = time.GetUtcNow().UtcDateTime;
         var eligible = eligibleTargets is null ? rows.Where(x => x.DeliveryTarget == null)
             : rows.Where(x => x.DeliveryTarget != null && eligibleTargets.Contains(x.DeliveryTarget));
+        if (eligibleTargets is null && scope is not null) eligible = eligible.Where(x => x.Scope == scope);
         // A leased or backed-off predecessor still owns the head of its stream.
         var heads = eligible.Where(x => x.OutboxPosition == null || !rows.Any(prior =>
             prior.DeliveredAtUtc == null && prior.TransportKey == x.TransportKey &&
@@ -82,7 +84,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         var token = Column(nameof(OutboxMessage.LeaseId));
         var attempts = Column(nameof(OutboxMessage.Attempts));
         var capability = shared ? $"AND {Column(nameof(OutboxMessage.DeliveryTarget))} = ANY ({{4}})"
-            : $"AND {Column(nameof(OutboxMessage.DeliveryTarget))} IS NULL";
+            : $"AND {Column(nameof(OutboxMessage.DeliveryTarget))} IS NULL AND ({{4}} < 0 OR {Column(nameof(OutboxMessage.Scope))} = {{4}})";
         // Including the constant-null delivery column in the order exposes the full index order to both planners.
         return $$"""
             WITH due AS (

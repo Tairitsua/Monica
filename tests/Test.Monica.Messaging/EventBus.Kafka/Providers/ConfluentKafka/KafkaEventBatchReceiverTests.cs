@@ -2,7 +2,6 @@ using Confluent.Kafka;
 using Microsoft.Extensions.Options;
 using Monica.Core.ApplicationRoles;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
-using Monica.EventBus.Services.Support;
 using Monica.Modules;
 using Xunit;
 
@@ -43,8 +42,8 @@ public sealed class KafkaEventBatchReceiverTests
         Assert.DoesNotContain(attempts, a => a.SequenceEqual([23L]));
     }
 
-    private static EventMessageRetryPolicy Policy(int retries = 1)
-        => new(Options.Create(new ModuleEventBusOption { MessageRetryCount = retries }));
+    private static KafkaMessageRetryPolicy Policy(int retries = 1)
+        => new(Options.Create(new ModuleEventBusKafkaOption { MessageRetryCount = retries }));
 
     private static ConsumeResult<byte[], byte[]> Record(long offset, int partition = 0) => new()
     {

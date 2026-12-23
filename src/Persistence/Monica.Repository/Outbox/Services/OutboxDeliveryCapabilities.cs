@@ -10,13 +10,16 @@ namespace Monica.Repository.Outbox.Services;
 /// <summary>Qualifies shared-store rows without constructing transports or executing handlers.</summary>
 internal sealed class OutboxDeliveryCapabilities(IEventSubscriptionRegistry registry, string?[] transportKeys)
 {
+    private readonly string[] _transportTargets = transportKeys.Select(TransportTarget).ToArray();
+
     internal string Capture(EventMessage message)
     {
         if (message.Scope == EventSubscriptionScope.Distributed)
         {
-            if (!transportKeys.Contains(message.Metadata.ServiceKey, StringComparer.Ordinal))
+            var index = Array.IndexOf(transportKeys, message.Metadata.ServiceKey);
+            if (index < 0)
                 throw new InvalidOperationException("A shared Outbox requires an explicitly registered transport for this service key.");
-            return TransportTarget(message.Metadata.ServiceKey);
+            return _transportTargets[index];
         }
         if (message.Scope != EventSubscriptionScope.Local)
             throw new InvalidOperationException($"Unknown shared Outbox scope '{message.Scope}'.");
@@ -28,13 +31,14 @@ internal sealed class OutboxDeliveryCapabilities(IEventSubscriptionRegistry regi
             "Delegate subscriptions cannot define a stable durable destination.");
     }
 
-    internal string[] GetEligibleTargets()
+    internal string[] GetEligibleTargets(EventSubscriptionScope? scope)
     {
+        if (scope == EventSubscriptionScope.Distributed) return _transportTargets;
         var local = registry.GetAll().Where(subscription => subscription.Scope == EventSubscriptionScope.Local)
             .ToArray().GroupBy(subscription => (subscription.TopicName, subscription.ServiceKey))
             .Where(group => group.All(subscription => subscription.State == EventSubscriptionState.Active))
             .Select(group => LocalTarget(group.ToArray())).OfType<string>();
-        return transportKeys.Select(TransportTarget).Concat(local).Distinct(StringComparer.Ordinal).ToArray();
+        return scope == EventSubscriptionScope.Local ? local.ToArray() : _transportTargets.Concat(local).ToArray();
     }
 
     internal IReadOnlyCollection<EventSubscriptionId> SelectLocal(OutboxMessage row)

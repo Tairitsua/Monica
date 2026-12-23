@@ -86,6 +86,7 @@ public static class ModuleEventBusKafkaRegistrationExtensions
         module.ConfigureServices(context =>
         {
             context.Services.TryAddSingleton<IKafkaClusterConfigProvider, KafkaClusterConfigProvider>();
+            context.Services.AddSingleton<KafkaMessageRetryPolicy>();
             context.Services.AddHostedService<KafkaEventBusSubscriptionHostedService>();
         }, ModuleRegistrationOrder.Late);
 
@@ -152,8 +153,16 @@ public sealed class ModuleEventBusKafkaOption : ModuleOptions<ModuleEventBusKafk
     /// <summary>Overrides by exact topic, service key and workload owner. Single delivery defaults to LogAndSkip and batch delivery to Block.</summary>
     public List<KafkaSubscriptionFailurePolicy> SubscriptionFailurePolicies { get; set; } = [];
 
+    /// <summary>
+    /// Retries after the first failed Kafka receive attempt. Defaults to one. Zero disables retries.
+    /// Processing errors, timeouts and independent handler cancellation share this budget.
+    /// Broker redelivery starts a fresh budget. Shutdown leaves the offset uncommitted.
+    /// </summary>
+    public int MessageRetryCount { get; set; } = 1;
+
     internal void ValidateConsumerSettings()
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(MessageRetryCount);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxConcurrentPartitions, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(CommitBatchSize, 1);
         if (CommitInterval.TotalMilliseconds is < 1 or > int.MaxValue)
@@ -244,7 +253,7 @@ public sealed class ModuleEventBusKafkaOption : ModuleOptions<ModuleEventBusKafk
 
     /// <summary>
     /// Gets or sets the delay between native Kafka transport recovery attempts after an error.
-    /// Processing retries use ModuleEventBusOption.MessageRetryCount and run within the delivery.
+    /// Processing retries use <see cref="ModuleEventBusKafkaOption.MessageRetryCount"/> and run within the delivery.
     /// </summary>
     public TimeSpan ConsumerErrorBackoff { get; set; } = TimeSpan.FromSeconds(5);
 

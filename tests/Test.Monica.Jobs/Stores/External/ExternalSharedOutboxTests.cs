@@ -33,7 +33,7 @@ public sealed partial class ExternalOutboxLeaseTests
             // Sharded application hosts can select an external maintenance authority. The native Outbox itself
             // must resolve its physical table and retry clock without requiring unmapped scalar query roots.
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
-                transport: new FailingDeliveryTransport(), configureOutbox: options => options.SharedStoreKey = "shared-messages",
+                transport: new FailingDeliveryTransport(), shared: true,
                 configureDbContext: options => options.UseMonicaTableLayout(InfrastructureTableLayout.PreferSchema("infra"))
                     .AddInterceptors(_storeScalarQueryGuard), maintenanceStore: new InMemoryLeaseStore(TimeProvider.System));
             await CreateOutboxSchemaAsync(host, token);
@@ -80,7 +80,7 @@ public sealed partial class ExternalOutboxLeaseTests
         {
             var transport = new DeliveryTransport();
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
-                transport: transport, configureOutbox: options => options.SharedStoreKey = "shared-messages",
+                transport: transport, shared: true,
                 configureDbContext: options => options.UseMonicaTableLayout(InfrastructureTableLayout.PreferSchema("infra")));
             await CreateOutboxSchemaAsync(host, token);
             await using (var operation = host.Services.CreateAsyncScope())

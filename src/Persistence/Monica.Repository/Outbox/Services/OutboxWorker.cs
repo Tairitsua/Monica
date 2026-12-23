@@ -26,25 +26,14 @@ internal sealed class OutboxWorker(
     {
         var selected = new List<IOutboxStore[]>();
         var identities = new HashSet<OutboxStoreIdentity>();
-        foreach (var group in _contributions.Where(store => !store.Admission.IsQuarantined && store.Storage.Options.SharedStoreKey is not null)
-                     .GroupBy(store => store.Storage.Options.SharedStoreKey, StringComparer.Ordinal))
+        foreach (var group in _contributions.Where(store => !store.Admission.IsQuarantined)
+                     .GroupBy(store => store.Storage))
         {
-            var stores = group.Select(member => member.Storage).Distinct().ToArray();
-            var owner = stores[0];
-            var identity = await owner.GetIdentityAsync(cancellationToken);
-            foreach (var other in stores.Skip(1))
-            {
-                if (OutboxStorePolicy.From(other.Options) != OutboxStorePolicy.From(owner.Options))
-                    throw new InvalidOperationException($"Shared Outbox '{group.Key}' has conflicting delivery or maintenance policies.");
-                if (await other.GetIdentityAsync(cancellationToken) != identity)
-                    throw new InvalidOperationException($"Shared Outbox '{group.Key}' maps to different physical stores.");
-            }
-            if (!identities.Add(identity))
+            if (group.Key.Options.SharedStoreKey is not null &&
+                !identities.Add(await group.Key.GetIdentityAsync(cancellationToken)))
                 throw new InvalidOperationException("The same physical Outbox is registered under different shared store keys.");
             selected.Add(group.ToArray());
         }
-        selected.AddRange(_contributions.Where(store => store.Storage.Options.SharedStoreKey is null)
-            .Select(store => new[] { store }));
         _storeGroups = selected.ToArray();
     }
 
@@ -68,12 +57,12 @@ internal sealed class OutboxWorker(
         // Each operation owns a fresh scope. Slow maintenance or another context's transport
         // must not hold up delivery. The host awaits all loops during shutdown.
         await Task.WhenAll(
-            DeliverAsync(store, stoppingToken),
+            Task.WhenAll(store.Storage.Signals.Select(signal => DeliverAsync(store, signal, stoppingToken))),
             RunMaintenanceAsync(store, coordinator, store.Storage.Options.CleanupInterval, "cleanup", async (identity, token) =>
             {
                 var cleaned = await store.Storage.CleanupAsync(store.Admission, identity, token);
                 if (cleaned != 0)
-                    RecordState($"{store.StoreName}: pruned {cleaned} acknowledged outbox messages", logLevel: LogLevel.Debug);
+                    RecordState($"{store.StoreName}: pruned {cleaned} expired messaging rows", logLevel: LogLevel.Debug);
             }, stoppingToken),
             RunMaintenanceAsync(store, coordinator, store.Storage.Options.StatusInterval, "status sampling", async (_, token) =>
             {
@@ -83,16 +72,24 @@ internal sealed class OutboxWorker(
             }, stoppingToken));
     }
 
-    private async Task DeliverAsync(IOutboxStore store, CancellationToken stoppingToken)
+    private async Task DeliverAsync(IOutboxStore store, OutboxDeliverySignal signal, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested && !store.Admission.IsQuarantined)
         {
-            var delivered = 0;
+            var wakeup = signal.Arm();
+            var allowWakeup = false;
             try
             {
-                delivered = await store.Storage.DrainAsync(store.Admission, store.Storage.Options.BatchSize, stoppingToken);
-                if (delivered != 0)
-                    RecordState($"{store.StoreName}: delivered {delivered} outbox messages", logLevel: LogLevel.Debug);
+                var limit = store.Storage.Options.BatchSize;
+                var result = await store.Storage.DrainAsync(store.Admission, limit, stoppingToken, signal);
+                if (result.Delivered > 0)
+                    RecordState($"{store.StoreName}: delivered {result.Delivered} outbox messages", logLevel: LogLevel.Debug);
+                if (result.Claimed == limit && result.Delivered > 0)
+                {
+                    await Task.Yield();
+                    continue;
+                }
+                allowWakeup = result.Claimed == 0 || result.Delivered > 0;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -108,10 +105,12 @@ internal sealed class OutboxWorker(
                     exception: exception, logLevel: LogLevel.Error);
             }
 
-            if (delivered < store.Storage.Options.BatchSize)
-                await Task.WhenAny(Task.Delay(store.Storage.Options.PollInterval, time, stoppingToken), store.Admission.QuarantineStarted);
-            else
-                await Task.Yield();
+            // A failed scan or a pass with no successes cools down even under continuous publication.
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            var poll = Task.Delay(store.Storage.Options.PollInterval, time, wait.Token);
+            if (allowWakeup) await Task.WhenAny(poll, store.Admission.QuarantineStarted, wakeup);
+            else await Task.WhenAny(poll, store.Admission.QuarantineStarted);
+            if (!poll.IsCompleted) await wait.CancelAsync();
         }
     }
 

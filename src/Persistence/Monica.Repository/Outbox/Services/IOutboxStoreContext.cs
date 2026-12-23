@@ -8,4 +8,5 @@ internal interface IOutboxStoreContext
     bool HasPendingOutboxMessages { get; }
     bool IsSaving { get; }
     void StagePreparedMessage(EventMessage message);
+    void NotifyCommitted();
 }
