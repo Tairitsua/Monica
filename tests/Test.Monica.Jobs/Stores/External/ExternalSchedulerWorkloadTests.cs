@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Authorization;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models;
+using Monica.JobScheduler.Models.Analytics;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Services.Support;
@@ -159,13 +160,46 @@ public sealed class ExternalSchedulerWorkloadTests
                 Assert.Equal(40, page.Items.Count(row => row.NextOccurrenceUtc.HasValue));
             });
 
+            var completed = delivered.Sum(ids => ids.Count);
+            Assert.Equal(196, completed);
             var ledger = new JobExecutionQuery { SchedulerScopeKey = SCOPE, PageSize = 200 };
-            await Measure("ledger", 1, 24, async (_, _) =>
+            await Measure("ledger", 1, 120, async (_, _) =>
             {
                 var page = (await facade.QueryExecutionsAsync(ledger, token)).Data;
                 Assert.NotNull(page);
-                Assert.Equal(delivered.Sum(ids => ids.Count), page.TotalCount);
+                Assert.Equal(completed, page.TotalCount);
                 Assert.Equal(page.TotalCount, page.Items.Count);
+            });
+
+            var fullPage = ledger with { PageSize = 64 };
+            await Measure("ledger-full", 1, 100, async (_, _) =>
+            {
+                var page = (await facade.QueryExecutionsAsync(fullPage, token)).Data;
+                Assert.NotNull(page);
+                Assert.Equal(completed, page.TotalCount);
+                Assert.Equal(64, page.Items.Count);
+            });
+
+            var now = leases[0].GrantedAtUtc;
+            var range = new JobExecutionAnalyticsQuery { StartTimeUtc = now.AddHours(-1), EndTimeUtc = now.AddHours(1) };
+            await Measure("analytics", 1, 24, async (_, _) =>
+            {
+                var stats = (await facade.GetExecutionAnalyticsAsync(range, token)).Data;
+                Assert.NotNull(stats);
+                Assert.Equal(completed, stats.CompletedTerminalCount);
+                Assert.Equal(4, stats.SlowestExecutions.Count);
+                Assert.Equal(4, stats.TopJobsByVolume.Count);
+                Assert.Empty(stats.TopJobsByFailures);
+            });
+
+            var empty = range with { OwnerKey = owners[^1] };
+            await Measure("analytics-empty", 1, 24, async (_, _) =>
+            {
+                var stats = (await facade.GetExecutionAnalyticsAsync(empty, token)).Data;
+                Assert.NotNull(stats);
+                Assert.Equal(0, stats.CompletedTerminalCount);
+                Assert.Empty(stats.TopJobsByVolume);
+                Assert.Empty(stats.SlowestExecutions);
             });
         });
 

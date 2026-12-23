@@ -57,9 +57,9 @@ public sealed class JobSchedulerFacadeReadBudgetTests
         Assert.All(result.Data.Items, item => Assert.Empty(item.History));
         if (useEfCore)
         {
-            Assert.Equal(2, counter.Commands.Count);
-            Assert.DoesNotContain(counter.Commands, sql => sql.Contains("JobArgs", StringComparison.Ordinal));
-            Assert.Single(counter.Commands, sql => sql.Contains("COUNT(", StringComparison.OrdinalIgnoreCase));
+            var command = Assert.Single(counter.Commands);
+            Assert.DoesNotContain("JobArgs", command);
+            Assert.Contains("COUNT(", command, StringComparison.OrdinalIgnoreCase);
         }
 
         var page = await facade.QueryExecutionsAsync(new JobExecutionQuery

@@ -13,6 +13,43 @@ namespace Test.Monica.JobScheduler.Stores.External;
 public sealed class ExternalJobExecutionDistributionTests
 {
     [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task Analytics_WhenCancelledBeforeClaim_ShouldKeepItsRankWithoutLoadingDurationSamples(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var counter = new ExternalStoreCommandCounter();
+        var fixture = await ExternalSchedulerStoreFixture.CreateWithPoolAsync(provider, token, 3, counter.Interceptors);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            var store = fixture.CreateStore();
+            const string scope = "cancelled-scope";
+            var job = new JobDeclaration { JobKey = "job", JobName = "Dispatch", JobType = JobType.Triggered, JobArgsKey = "args" };
+            await store.SyncOwnerSnapshotAsync(new(scope, "owner", [job]), token);
+            await store.EnqueueAsync(new JobEnqueueRequest
+            {
+                SchedulerScopeKey = scope, OwnerKey = "owner", JobKey = job.JobKey, InstanceId = "work", JobArgs = "{}"
+            }, token);
+            var cancelled = await store.RequestCancellationAsync(scope, "work", cancellationToken: token);
+            var at = cancelled.Execution!.CompletedAtUtc!.Value;
+            var query = new JobExecutionAnalyticsQuery { StartTimeUtc = at, EndTimeUtc = at.AddHours(1) };
+            counter.Reset();
+            var result = await store.GetExecutionAnalyticsAsync(scope, query, token);
+            Assert.Equal(1, Assert.Single(result.TopJobsByVolume).CancelledCount);
+            Assert.Equal(0, result.Duration.Count);
+            Assert.Empty(result.SlowestExecutions);
+            Assert.Single(counter.CommandsExecuted, sql => sql.Contains("TemplateJson", StringComparison.Ordinal));
+            Assert.DoesNotContain(counter.CommandsExecuted, sql => sql.Contains("JobArgs", StringComparison.Ordinal));
+
+            counter.Reset();
+            var empty = await store.GetExecutionAnalyticsAsync(scope, query with { OwnerKey = "other" }, token);
+            Assert.Empty(empty.TopJobsByVolume);
+            Assert.Equal(0, Assert.Single(empty.Trend).CompletedTerminalCount);
+            Assert.Equal(2, counter.CommandsExecuted.Count);
+        });
+    }
+
+    [Theory]
     [InlineData(ExternalSchedulerDatabase.POSTGRES, false)]
     [InlineData(ExternalSchedulerDatabase.POSTGRES, true)]
     [InlineData(ExternalSchedulerDatabase.VASTBASE, false)]

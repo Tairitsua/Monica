@@ -59,6 +59,19 @@ public sealed class ExternalJobSchedulerReadTests
             Assert.Equal(4, ledger.TotalCount);
             Assert.Equal(4, ledger.Items.Count);
             Assert.Equal(3, counter.CommandsExecuted.Count);
+
+            Assert.DoesNotContain(counter.CommandsExecuted, command => command.Contains("JobArgs", StringComparison.Ordinal));
+
+            counter.Reset();
+            var query = new JobExecutionQuery { SchedulerScopeKey = "local", PageNumber = 2, PageSize = 2 };
+            var full = await store.QueryExecutionsAsync(query, token);
+            Assert.Equal(4, full.TotalCount);
+            Assert.Equal(2, full.Items.Count);
+            Assert.Single(counter.CommandsExecuted);
+
+            var beyond = await store.QueryExecutionsAsync(query with { PageNumber = 4 }, token);
+            Assert.Equal(4, beyond.TotalCount);
+            Assert.Empty(beyond.Items);
             Assert.DoesNotContain(counter.CommandsExecuted, command => command.Contains("JobArgs", StringComparison.Ordinal));
         });
     }

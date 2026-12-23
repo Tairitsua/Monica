@@ -72,6 +72,35 @@ public sealed class JobSchedulerAnalyticsStoreTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task GetExecutionAnalyticsAsync_WhenRankingsDiffer_ShouldResolveEachWinnerAndItsCapturedName(bool useEfCore)
+    {
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START);
+        const string owner = StoreFixture.OWNER_A;
+        var volume = StoreFixture.TriggeredDeclaration("jobs.volume") with { JobName = "Earlier name" };
+        var failed = StoreFixture.TriggeredDeclaration("jobs.failed");
+        var slow = StoreFixture.TriggeredDeclaration("jobs.slow");
+        var other = StoreFixture.TriggeredDeclaration("jobs.z");
+        await fixture.SyncAsync(owner, volume, failed, slow, other);
+        await RunAndCompleteAsync(fixture, owner, volume.JobKey, "z-volume", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
+        await fixture.SyncAsync(owner, volume with { JobName = "Selected name" }, failed, slow, other);
+        await RunAndCompleteAsync(fixture, owner, volume.JobKey, "a-volume", JobAttemptOutcome.Succeeded, TimeSpan.Zero);
+        await RunAndCompleteAsync(fixture, owner, failed.JobKey, "failure", JobAttemptOutcome.Failed, TimeSpan.Zero);
+        await RunAndCompleteAsync(fixture, owner, slow.JobKey, "slow", JobAttemptOutcome.Succeeded, TimeSpan.FromMinutes(1));
+        await RunAndCompleteAsync(fixture, owner, other.JobKey, "also-slow", JobAttemptOutcome.Succeeded, TimeSpan.FromMinutes(1));
+
+        var result = await fixture.Store.GetExecutionAnalyticsAsync(fixture.Scope, new JobExecutionAnalyticsQuery
+        {
+            StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(1), TopJobLimit = 1, SlowestExecutionLimit = 1
+        }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Selected name", Assert.Single(result.TopJobsByVolume).JobName);
+        Assert.Equal(failed.JobKey, Assert.Single(result.TopJobsByFailures).JobKey);
+        Assert.Equal("slow", Assert.Single(result.SlowestExecutions).InstanceId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task GetExecutionAnalyticsAsync_WhenCompletionsMeetWindowEdges_ShouldUseHalfOpenBucketsAndKeepEmptyIntervals(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, RANGE_START.AddMinutes(-1));

@@ -2,7 +2,6 @@ using System.Data;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
-using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -384,58 +383,19 @@ public sealed partial class EfCoreJobSchedulerStore(
         CancellationToken token)
     {
         var offset = (pageNumber - 1) * pageSize;
-        var items = await ordered.Skip(offset).Take(pageSize).ToListAsync(token);
+        // A scalar count shares the page snapshot and is independent of each row. An overshot
+        // page has no row to carry it, so only that case requires a second query.
+        var rows = await ordered.Skip(offset).Take(pageSize)
+            .Select(item => new { Item = item, Total = ordered.Count() })
+            .ToListAsync(token);
+        if (rows.Count == 0)
+        {
+            return new QueryResult<T>([], offset == 0 ? 0 : await ordered.CountAsync(token));
+        }
 
-        // A short nonempty page proves the total. An empty page beyond the first can overshoot it.
-        var count = items.Count < pageSize && (offset == 0 || items.Count > 0)
-            ? offset + items.Count
-            : await ordered.CountAsync(token);
-        return new QueryResult<T>(items, count);
+        return new QueryResult<T>(rows.ConvertAll(row => row.Item), rows[0].Total);
     }
 
     private static void ValidateIdentity(string value, string parameterName) =>
         JobSchedulerIdentity.ValidateStandard(value, parameterName);
-
-    /// <summary>
-    /// Builds an exact OR predicate over (OwnerKey, JobKey, boundary) match rows so the second phase of a
-    /// two-phase latest-per-group lookup fetches only the aggregated winners. Correlated "latest per group"
-    /// subqueries are not translated reliably by every EF provider — GaussDB returned ungrouped rows, crashing
-    /// keyed lookups — so winners are first reduced with plain GROUP BY aggregates and then matched by exact
-    /// equality.
-    /// </summary>
-    private static Expression<Func<JobExecutionEntity, bool>> CreateBoundaryPredicate(
-        IEnumerable<(JobId Identity, long Boundary)> boundaries,
-        Expression<Func<JobExecutionEntity, long>> boundarySelector)
-    {
-        var parameter = Expression.Parameter(typeof(JobExecutionEntity), "item");
-        var boundary = new ParameterRebinder(boundarySelector.Parameters[0], parameter)
-            .Visit(boundarySelector.Body)!;
-        Expression? body = null;
-        foreach (var (identity, value) in boundaries)
-        {
-            var ownerMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.OwnerKey)),
-                Expression.Constant(identity.OwnerKey));
-            var jobMatch = Expression.Equal(
-                Expression.Property(parameter, nameof(JobExecutionEntity.JobKey)),
-                Expression.Constant(identity.JobKey));
-            var boundaryMatch = Expression.Equal(boundary, Expression.Constant(value));
-            var match = Expression.AndAlso(Expression.AndAlso(ownerMatch, jobMatch), boundaryMatch);
-            body = body is null ? match : Expression.OrElse(body, match);
-        }
-
-        return Expression.Lambda<Func<JobExecutionEntity, bool>>(
-            body ?? Expression.Constant(false),
-            parameter);
-    }
-
-    /// <summary>
-    /// Rebinds one lambda parameter onto another so a selector body composes into a larger predicate.
-    /// </summary>
-    private sealed class ParameterRebinder(ParameterExpression source, ParameterExpression target)
-        : ExpressionVisitor
-    {
-        protected override Expression VisitParameter(ParameterExpression node) =>
-            node == source ? target : node;
-    }
 }

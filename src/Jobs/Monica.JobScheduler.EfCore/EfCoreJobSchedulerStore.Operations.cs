@@ -31,19 +31,21 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         return ReadAsync(async (db, token) =>
         {
-            // Resolve one scalar identity per job using the creation index. A timestamp alone does not break ties.
-            var rows = OrderedDefinitions(db, schedulerScopeKey, query).Select(row => new
-            {
-                Definition = row,
-                LatestId = db.Executions.Where(e => e.SchedulerScopeKey == row.Job.SchedulerScopeKey
-                        && e.OwnerKey == row.Job.OwnerKey && e.JobKey == row.Job.JobKey)
-                    .OrderByDescending(e => e.CreatedAtUtcTicks).ThenByDescending(e => e.InstanceId)
-                    .Select(e => e.InstanceId).FirstOrDefault(),
-                Queued = db.Executions.Count(e => e.SchedulerScopeKey == row.Job.SchedulerScopeKey
-                    && e.OwnerKey == row.Job.OwnerKey && e.JobKey == row.Job.JobKey && e.State == JobExecutionState.Queued),
-                Running = db.Executions.Count(e => e.SchedulerScopeKey == row.Job.SchedulerScopeKey
-                    && e.OwnerKey == row.Job.OwnerKey && e.JobKey == row.Job.JobKey && e.State == JobExecutionState.Running)
-            });
+            // Seek the newest timestamp by job and break creation ties within that timestamp.
+            var rows =
+                from row in OrderedDefinitions(db, schedulerScopeKey, query)
+                join execution in db.Executions
+                    on new { row.Job.SchedulerScopeKey, row.Job.OwnerKey, row.Job.JobKey }
+                    equals new { execution.SchedulerScopeKey, execution.OwnerKey, execution.JobKey } into executions
+                select new
+                {
+                    Definition = row,
+                    LatestId = executions
+                        .Where(e => e.CreatedAtUtcTicks == executions.Max(t => (long?)t.CreatedAtUtcTicks))
+                        .Max(e => e.InstanceId),
+                    Queued = executions.Count(e => e.State == JobExecutionState.Queued),
+                    Running = executions.Count(e => e.State == JobExecutionState.Running)
+                };
             var page = await ReadPageAsync(rows, query.PageNumber, query.PageSize, token);
             var ids = page.Items.Select(row => row.LatestId).OfType<string>().ToArray();
             var latest = ids.Length == 0 ? [] : await db.Executions.AsNoTracking()

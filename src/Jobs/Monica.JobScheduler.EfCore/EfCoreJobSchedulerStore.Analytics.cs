@@ -77,78 +77,17 @@ public sealed partial class EfCoreJobSchedulerStore
                 || item.State == JobExecutionState.Failed
                 || item.State == JobExecutionState.Cancelled
                 || item.State == JobExecutionState.Skipped));
-        var outcomeRows = await completions
-            .GroupBy(static item => new { item.State, item.Origin })
-            .Select(static group => new AnalyticsOutcomeCount(
-                group.Key.State,
-                group.Key.Origin,
-                group.LongCount(),
-                group.LongCount(item => item.StartedAtUtcTicks != null)))
-            .ToArrayAsync(cancellationToken);
-        var outcomes = outcomeRows
-            .GroupBy(static item => item.State)
-            .ToDictionary(static group => group.Key, static group => group.Sum(static item => item.Count));
-        var succeededCount = outcomes.GetValueOrDefault(JobExecutionState.Succeeded);
-        var failedCount = outcomes.GetValueOrDefault(JobExecutionState.Failed);
-        var completedTerminalCount = outcomeRows.Sum(static item => item.Count);
-        var scheduledExecutionCount = outcomeRows
-            .Where(static item => item.Origin == JobExecutionOrigin.RecurringSchedule)
-            .Sum(static item => item.ExecutedCount);
-        var executedTerminalCount = outcomeRows.Sum(static item => item.ExecutedCount);
-        var duration = await GetDurationStatisticsAsync(dbContext, schedulerScopeKey, query, startTicks, endTicks, cancellationToken);
-        var trend = await GetTrendAsync(
-            completions,
-            range,
-            startTicks,
-            cancellationToken);
-        var (topByVolume, topByFailures) = await GetJobRankingsAsync(completions, query.TopJobLimit, cancellationToken);
-        var measurableCompletions = completions
-            .Where(static execution =>
-                execution.StartedAtUtcTicks != null
-                && execution.CompletedAtUtcTicks >= execution.StartedAtUtcTicks);
-        // Slowest execution per job in two phases: a plain GROUP BY + MAX reduces each job to its peak duration,
-        // then an exact-equality fetch loads all maximum-duration ties. Choose one ordinal instance winner per job
-        // before global ranking and limiting. Correlated argmax subqueries are not translated reliably by every provider.
-        var slowestBoundaries = (await measurableCompletions
-            .GroupBy(static execution => new { execution.OwnerKey, execution.JobKey })
-            .Select(static group => new
-            {
-                group.Key.OwnerKey,
-                group.Key.JobKey,
-                DurationTicks = group.Max(static execution =>
-                    execution.CompletedAtUtcTicks!.Value - execution.StartedAtUtcTicks!.Value)
-            })
-            .ToArrayAsync(cancellationToken))
-            .OrderByDescending(static row => row.DurationTicks)
-            .ThenBy(static row => row.OwnerKey, StringComparer.Ordinal)
-            .ThenBy(static row => row.JobKey, StringComparer.Ordinal)
-            .Take(query.SlowestExecutionLimit)
-            .ToArray();
-        var slowestRows = (await measurableCompletions
-                .Where(CreateBoundaryPredicate(
-                    slowestBoundaries.Select(static row =>
-                        (new JobId(row.OwnerKey, row.JobKey), row.DurationTicks)),
-                    static execution => execution.CompletedAtUtcTicks!.Value - execution.StartedAtUtcTicks!.Value))
-                .Select(static execution => new
-                {
-                    execution.InstanceId,
-                    execution.TemplateJson,
-                    execution.OwnerKey,
-                    execution.JobKey,
-                    execution.State,
-                    StartedAtUtcTicks = execution.StartedAtUtcTicks!.Value,
-                    CompletedAtUtcTicks = execution.CompletedAtUtcTicks!.Value,
-                    DurationTicks = execution.CompletedAtUtcTicks.Value - execution.StartedAtUtcTicks.Value
-                })
-                .ToArrayAsync(cancellationToken))
-            .GroupBy(static execution => new JobId(execution.OwnerKey, execution.JobKey))
-            .Select(static group => group.OrderBy(static execution => execution.InstanceId, StringComparer.Ordinal).First())
-            .OrderByDescending(static execution => execution.DurationTicks)
-            .ThenBy(static execution => execution.OwnerKey, StringComparer.Ordinal)
-            .ThenBy(static execution => execution.JobKey, StringComparer.Ordinal)
-            .ThenBy(static execution => execution.InstanceId, StringComparer.Ordinal)
-            .Take(query.SlowestExecutionLimit)
-            .ToArray();
+        var (trend, scheduledExecutionCount) = await GetTrendAsync(completions, range, startTicks, cancellationToken);
+        var succeededCount = trend.Sum(bucket => bucket.SucceededCount);
+        var failedCount = trend.Sum(bucket => bucket.FailedCount);
+        var completedTerminalCount = trend.Sum(bucket => bucket.CompletedTerminalCount);
+        var executedTerminalCount = trend.Sum(bucket => bucket.ExecutedTerminalCount);
+        var duration = executedTerminalCount == 0
+            ? new JobExecutionDurationStatistics()
+            : await GetDurationStatisticsAsync(dbContext, schedulerScopeKey, query, startTicks, endTicks, cancellationToken);
+        var rankings = completedTerminalCount == 0
+            ? new AnalyticsRankings([], [], [])
+            : await GetJobRankingsAsync(completions, query, cancellationToken);
 
         return new JobExecutionAnalyticsSnapshot
         {
@@ -165,18 +104,9 @@ public sealed partial class EfCoreJobSchedulerStore
             ScheduledExecutionCount = scheduledExecutionCount,
             Duration = duration,
             Trend = trend,
-            TopJobsByVolume = topByVolume,
-            TopJobsByFailures = topByFailures,
-            SlowestExecutions = slowestRows.Select(static item => new JobExecutionAnalyticsSlowExecution
-            {
-                InstanceId = item.InstanceId,
-                JobName = Deserialize<JobExecutionTemplate>(item.TemplateJson).JobName,
-                OwnerKey = item.OwnerKey,
-                JobKey = item.JobKey,
-                State = item.State,
-                StartedAtUtc = FromTicks(item.StartedAtUtcTicks),
-                CompletedAtUtc = FromTicks(item.CompletedAtUtcTicks)
-            }).ToArray()
+            TopJobsByVolume = rankings.Volume,
+            TopJobsByFailures = rankings.Failures,
+            SlowestExecutions = rankings.Slowest
         };
     }
 
@@ -235,7 +165,7 @@ public sealed partial class EfCoreJobSchedulerStore
         };
     }
 
-    private static async Task<IReadOnlyList<JobExecutionAnalyticsBucket>> GetTrendAsync(
+    private static async Task<(JobExecutionAnalyticsBucket[] Buckets, long ScheduledCount)> GetTrendAsync(
         IQueryable<JobExecutionEntity> completions,
         JobExecutionAnalyticsRange range,
         long startTicks,
@@ -247,6 +177,7 @@ public sealed partial class EfCoreJobSchedulerStore
             {
                 Offset = item.CompletedAtUtcTicks!.Value - startTicks,
                 item.State,
+                item.Origin,
                 WasExecuted = item.StartedAtUtcTicks != null
             })
             // Remove the remainder before decimal division so GaussDB returns an exact integer bucket key.
@@ -258,10 +189,11 @@ public sealed partial class EfCoreJobSchedulerStore
                 group.LongCount(item => item.State == JobExecutionState.Failed),
                 group.LongCount(item => item.State == JobExecutionState.Skipped),
                 group.LongCount(item => item.State == JobExecutionState.Cancelled),
-                group.LongCount(item => item.WasExecuted)))
+                group.LongCount(item => item.WasExecuted),
+                group.LongCount(item => item.WasExecuted && item.Origin == JobExecutionOrigin.RecurringSchedule)))
             .ToArrayAsync(cancellationToken);
         var byBucket = rows.ToDictionary(static item => item.BucketIndex);
-        return Enumerable.Range(0, range.BucketCount).Select(index =>
+        var buckets = Enumerable.Range(0, range.BucketCount).Select(index =>
         {
             byBucket.TryGetValue(index, out var row);
             var start = range.StartTimeUtc.AddTicks(range.BucketDuration.Ticks * index);
@@ -276,16 +208,15 @@ public sealed partial class EfCoreJobSchedulerStore
                 ExecutedTerminalCount = row?.ExecutedTerminalCount ?? 0
             };
         }).ToArray();
+        return (buckets, rows.Sum(row => row.ScheduledCount));
     }
 
-    private static async Task<(IReadOnlyList<JobExecutionAnalyticsJobRank> Volume, IReadOnlyList<JobExecutionAnalyticsJobRank> Failures)>
-        GetJobRankingsAsync(IQueryable<JobExecutionEntity> completions, int limit, CancellationToken cancellationToken)
+    private static async Task<AnalyticsRankings> GetJobRankingsAsync(
+        IQueryable<JobExecutionEntity> completions, JobExecutionAnalyticsQuery query, CancellationToken cancellationToken)
     {
-        // Carry counts and the latest-template boundary in the bounded ranking queries; both panels then share
-        // one template fetch instead of rescanning selected jobs for each aggregate independently.
-        var grouped = completions
-            .GroupBy(static item => new { item.OwnerKey, item.JobKey })
-            .Select(static group => new AnalyticsJobRankRow
+        var grouped = await completions
+            .GroupBy(item => new { item.OwnerKey, item.JobKey })
+            .Select(group => new AnalyticsJobRankRow
             {
                 OwnerKey = group.Key.OwnerKey,
                 JobKey = group.Key.JobKey,
@@ -293,50 +224,77 @@ public sealed partial class EfCoreJobSchedulerStore
                 FailedCount = group.LongCount(item => item.State == JobExecutionState.Failed),
                 SkippedCount = group.LongCount(item => item.State == JobExecutionState.Skipped),
                 CancelledCount = group.LongCount(item => item.State == JobExecutionState.Cancelled),
-                CompletedAtUtcTicks = group.Max(item => item.CompletedAtUtcTicks!.Value)
-            });
-        var volume = await grouped
-            .OrderByDescending(item => item.SucceededCount + item.FailedCount + item.SkippedCount + item.CancelledCount)
-            .ThenBy(item => item.OwnerKey).ThenBy(item => item.JobKey)
-            .Take(limit).ToArrayAsync(cancellationToken);
-        var failures = await grouped.Where(item => item.FailedCount > 0)
-            .OrderByDescending(item => item.FailedCount)
-            .ThenBy(item => item.OwnerKey).ThenBy(item => item.JobKey)
-            .Take(limit).ToArrayAsync(cancellationToken);
-        var selected = volume.Concat(failures).DistinctBy(item => new JobId(item.OwnerKey, item.JobKey)).ToArray();
-        if (selected.Length == 0) return ([], []);
+                LatestTicks = group.Max(item => item.CompletedAtUtcTicks!.Value),
+                SlowestTicks = group.Max(item => item.CompletedAtUtcTicks >= item.StartedAtUtcTicks
+                    ? item.CompletedAtUtcTicks - item.StartedAtUtcTicks : null)
+            }).ToListAsync(cancellationToken);
 
-        var latestTemplates = await completions
-            .Where(CreateBoundaryPredicate(selected.Select(item =>
-                    (new JobId(item.OwnerKey, item.JobKey), item.CompletedAtUtcTicks)),
-                static item => item.CompletedAtUtcTicks!.Value))
-            .Select(static item => new { item.OwnerKey, item.JobKey, item.InstanceId, item.TemplateJson })
-            .ToArrayAsync(cancellationToken);
-        var names = latestTemplates.GroupBy(item => new JobId(item.OwnerKey, item.JobKey))
-            .ToDictionary(group => group.Key, group => Deserialize<JobExecutionTemplate>(group
-                .OrderBy(item => item.InstanceId, StringComparer.Ordinal).First().TemplateJson).JobName);
-        JobExecutionAnalyticsJobRank[] Map(IEnumerable<AnalyticsJobRankRow> rows) => rows.Select(row => new JobExecutionAnalyticsJobRank
+        // Rank the compact job aggregates once. Stable sorting keeps the same ordinal tie-breakers for all panels.
+        var ordered = grouped.OrderBy(job => job.OwnerKey, StringComparer.Ordinal)
+            .ThenBy(job => job.JobKey, StringComparer.Ordinal).ToArray();
+        var volume = ordered.OrderByDescending(job => job.SucceededCount + job.FailedCount + job.SkippedCount + job.CancelledCount)
+            .Take(query.TopJobLimit).ToArray();
+        var failures = ordered.Where(job => job.FailedCount > 0).OrderByDescending(job => job.FailedCount)
+            .Take(query.TopJobLimit).ToArray();
+        var slowestJobs = ordered.Where(job => job.SlowestTicks.HasValue).OrderByDescending(job => job.SlowestTicks)
+            .Take(query.SlowestExecutionLimit).ToArray();
+
+        // A timestamp or duration may tie across jobs. Stream only identities and verify each boundary
+        // against its exact owner/job pair before choosing the ordinal-smallest instance.
+        var selected = volume.Concat(failures).Concat(slowestJobs).Distinct()
+            .ToDictionary(job => new JobId(job.OwnerKey, job.JobKey));
+        var latestTicks = volume.Concat(failures).Select(job => job.LatestTicks).Distinct().ToArray();
+        var slowestTicks = slowestJobs.Select(job => job.SlowestTicks!.Value).Distinct().ToArray();
+        var candidates = completions.Where(row => latestTicks.Contains(row.CompletedAtUtcTicks!.Value)
+                || (row.StartedAtUtcTicks != null && slowestTicks.Contains(row.CompletedAtUtcTicks!.Value - row.StartedAtUtcTicks.Value)))
+            .Select(row => new { row.OwnerKey, row.JobKey, row.InstanceId, row.CompletedAtUtcTicks, row.StartedAtUtcTicks });
+        await foreach (var row in candidates.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
-            JobName = names[new JobId(row.OwnerKey, row.JobKey)],
-            OwnerKey = row.OwnerKey,
-            JobKey = row.JobKey,
-            SucceededCount = row.SucceededCount,
-            FailedCount = row.FailedCount,
-            SkippedCount = row.SkippedCount,
-            CancelledCount = row.CancelledCount
-        }).ToArray();
-        return (Map(volume), Map(failures));
+            if (!selected.TryGetValue(new JobId(row.OwnerKey, row.JobKey), out var job)) continue;
+            if (row.CompletedAtUtcTicks == job.LatestTicks &&
+                (job.LatestId is null || string.CompareOrdinal(row.InstanceId, job.LatestId) < 0))
+                job.LatestId = row.InstanceId;
+            if (job.SlowestTicks is not null && row.CompletedAtUtcTicks - row.StartedAtUtcTicks == job.SlowestTicks &&
+                (job.SlowestId is null || string.CompareOrdinal(row.InstanceId, job.SlowestId) < 0))
+                job.SlowestId = row.InstanceId;
+        }
+
+        var ids = volume.Concat(failures).Select(job => job.LatestId!)
+            .Concat(slowestJobs.Select(job => job.SlowestId!)).Distinct(StringComparer.Ordinal).ToArray();
+        var winners = await completions.Where(row => ids.Contains(row.InstanceId)).Select(ExecutionSummary)
+            .ToDictionaryAsync(row => row.InstanceId, cancellationToken);
+
+        JobExecutionAnalyticsJobRank Rank(AnalyticsJobRankRow job) => new()
+        {
+            JobName = winners[job.LatestId!].Template.JobName,
+            OwnerKey = job.OwnerKey,
+            JobKey = job.JobKey,
+            SucceededCount = job.SucceededCount,
+            FailedCount = job.FailedCount,
+            SkippedCount = job.SkippedCount,
+            CancelledCount = job.CancelledCount
+        };
+
+        return new AnalyticsRankings(volume.Select(Rank).ToArray(), failures.Select(Rank).ToArray(),
+            slowestJobs.Select(job => winners[job.SlowestId!]).Select(row => new JobExecutionAnalyticsSlowExecution
+            {
+                InstanceId = row.InstanceId,
+                JobName = row.Template.JobName,
+                OwnerKey = row.Template.OwnerKey,
+                JobKey = row.Template.JobKey,
+                State = row.State,
+                StartedAtUtc = row.StartedAtUtc!.Value,
+                CompletedAtUtc = row.CompletedAtUtc!.Value
+            }).ToArray());
     }
 
     private static DateTimeOffset Min(DateTimeOffset left, DateTimeOffset right) => left <= right ? left : right;
 
     private sealed record AnalyticsStateCount(JobExecutionState State, long Count);
 
-    private sealed record AnalyticsOutcomeCount(
-        JobExecutionState State,
-        JobExecutionOrigin Origin,
-        long Count,
-        long ExecutedCount);
+    private sealed record AnalyticsRankings(
+        JobExecutionAnalyticsJobRank[] Volume, JobExecutionAnalyticsJobRank[] Failures,
+        JobExecutionAnalyticsSlowExecution[] Slowest);
 
     private sealed record AnalyticsTrendRow(
         long BucketIndex,
@@ -344,7 +302,8 @@ public sealed partial class EfCoreJobSchedulerStore
         long FailedCount,
         long SkippedCount,
         long CancelledCount,
-        long ExecutedTerminalCount);
+        long ExecutedTerminalCount,
+        long ScheduledCount);
 
     private sealed class AnalyticsJobRankRow
     {
@@ -354,7 +313,10 @@ public sealed partial class EfCoreJobSchedulerStore
         public long FailedCount { get; init; }
         public long SkippedCount { get; init; }
         public long CancelledCount { get; init; }
-        public long CompletedAtUtcTicks { get; init; }
+        public long LatestTicks { get; init; }
+        public long? SlowestTicks { get; init; }
+        public string? LatestId { get; set; }
+        public string? SlowestId { get; set; }
     }
 
     private sealed record AnalyticsDurationRow(
