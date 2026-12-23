@@ -172,4 +172,33 @@ public sealed class ReadOnlyFileAccessServiceTests
         var exception = await act.Should().ThrowAsync<ArgumentException>();
         exception.Which.ParamName.Should().Be("pattern");
     }
+
+    [Theory]
+    [InlineData("group/ATTACHMENTS")]
+    [InlineData(".obsidian")]
+    [InlineData("group/../.git")]
+    public async Task ExcludedEntries_ShouldBeRejectedBeforeOpeningAFileOrStartingASearch(string path)
+    {
+        var service = new ReadOnlyFileAccessService(
+            new ReadOnlyFileAccessOptions
+            {
+                Roots = [new("docs", AppContext.BaseDirectory, excludedNames: ["attachments", ".obsidian", ".git"])]
+            }, Substitute.For<ITokenCountProvider>(), NullLogger<ReadOnlyFileAccessService>.Instance);
+        var ct = TestContext.Current.CancellationToken;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ReadFileAsync("docs", $"{path}/item.md", 1, 20, null, ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ListFilesAsync("docs", path, "**/*", 0, 50, ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.SearchFilesAsync("docs", "item", path, "*.md", false, 0, 0, 50, ct));
+    }
+
+    [Fact]
+    public void RootFilters_ShouldApplyHostExclusionsAfterModelGlobs()
+    {
+        var search = ReadOnlyFileAccessService.BuildSearchArguments("x", SEARCH_PATH, "**/*.md", false, 0, 100, ["attachments"]);
+        var list = ReadOnlyFileAccessService.BuildListArguments(SEARCH_PATH, "**/*.md", ["attachments"]);
+        foreach (var args in new[] { search, list })
+            args.Should().ContainInOrder("**/*.md", "--iglob", "!**/attachments", "--iglob", "!**/attachments/**", "--");
+
+        Assert.Throws<ArgumentException>(() =>
+            new ReadOnlyFileAccessRootRegistration("docs", ".", excludedNames: ["**/*.txt"]));
+    }
 }

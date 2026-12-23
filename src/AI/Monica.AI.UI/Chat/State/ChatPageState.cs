@@ -6,7 +6,6 @@ using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
 using Monica.AI.Facades;
-using Monica.AI.KnowledgeBase.Facades;
 using Monica.AI.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Chat.Components;
@@ -16,7 +15,6 @@ using Monica.AI.UI.Shared.Support;
 using Microsoft.AspNetCore.Components;
 using Monica.Modules;
 using Monica.Core.Results;
-using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Chat.State;
@@ -34,7 +32,6 @@ public sealed partial class ChatPageState(
     IOptions<ModuleAIOption> aiOptions,
     MoNotifications notices,
     MoDialogs dialogService,
-    KnowledgeBaseFacade knowledgeBaseFacade,
     IStringLocalizer<AIResource> localizer) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
@@ -104,10 +101,6 @@ public sealed partial class ChatPageState(
     public string? ErrorMessage { get; private set; }
     /// <summary>Current attachments that have been persisted but not submitted.</summary>
     public IReadOnlyList<ChatAttachmentReference> Attachments => _attachments;
-    /// <summary>Available knowledge bases for tool context.</summary>
-    public IReadOnlyList<KnowledgeBaseModel> KnowledgeBases { get; private set; } = [];
-    /// <summary>Selected knowledge bases for subsequent requests.</summary>
-    public List<string> SelectedKnowledgeBaseIds { get; private set; } = [];
     /// <summary>Skill and MCP reference completion candidates.</summary>
     public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; private set; } = [];
     internal ChatApprovalRequestEvent? PendingExternalApproval { get; private set; }
@@ -147,10 +140,7 @@ public sealed partial class ChatPageState(
         try
         {
             await RefreshProvidersAsync();
-            SelectedKnowledgeBaseIds = [.. _options.DefaultKnowledgeBaseIds];
             await workspace.InitializeAsync(_lifetime.Token);
-            if (_disposed) return;
-            await LoadKnowledgeBasesAsync();
             if (_disposed) return;
             await LoadCapabilityCandidatesAsync();
             if (_disposed) return;

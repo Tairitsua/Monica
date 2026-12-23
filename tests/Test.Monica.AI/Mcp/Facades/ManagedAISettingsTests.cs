@@ -1,26 +1,18 @@
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.Extensions.Options;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Configuration.Services;
 using Monica.AI.Facades;
-using Monica.AI.KnowledgeBase.Abstractions;
-using Monica.AI.KnowledgeBase.Facades;
-using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.Mcp.Facades;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Mcp.Services;
-using Monica.AI.RAG.Facades;
-using Monica.AI.RAG.Models;
-using Monica.AI.RAG.Services;
 using Monica.Configuration.Abstractions;
 using Monica.Core.Configuration;
 using Monica.Core.Identity;
 using Monica.Core.Results;
-using Monica.Modules;
 using Test.Monica.AI.Chat.Providers;
 
 namespace Test.Monica.AI.Mcp.Facades;
@@ -34,27 +26,20 @@ public sealed class ManagedAISettingsTests
     };
 
     [Fact]
-    public async Task WithoutConfiguration_AllThreeFeaturesRemainReadableAndDisableAdministration()
+    public async Task Management_WhenConfigurationIsMissing_ShouldAllowReadingCapabilitiesAndProfilesButRejectEdits()
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true, managed: false,
-            authorize: auth => auth.For(RAGPermissions.View, RAGPermissions.Manage).AllowAnonymous());
+        var factory = new McpTestApplicationFactory(files, skills: true, managed: false);
         await using var app = await factory.CreateAsync(cancellationToken: ct);
         await using var scope = app.CreateScope(ct);
         var capabilities = scope.Resolve<AgentCapabilityFacade>();
         var mcp = scope.Resolve<McpFacade>();
-        var chunkers = scope.Resolve<ChunkerFacade>();
 
         (await capabilities.GetManagementInfoAsync(ct)).Data!.CapabilityRevision.Should().BeNull();
         (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Skill, false, ct: ct)).Status.Should().Be(ResultStatus.Forbidden);
         (await mcp.GetManagementInfoAsync(ct)).Data!.ProfileRevision.Should().BeNull();
         (await mcp.SaveExternalProfileAsync(Client, ct: ct)).Status.Should().Be(ResultStatus.Forbidden);
-        (await chunkers.GetManagementStateAsync()).Data!.CanEdit.Should().BeFalse();
-        var preview = (await chunkers.PreviewRoutingChangeAsync(".md", "markdown-simple")).Data!;
-        preview.EditRevision.Should().BeNull();
-        (await chunkers.ApplyRoutingChangeAsync(preview, ct)).Status.Should().Be(ResultStatus.Forbidden);
-        (await scope.Resolve<ChunkerRegistry>().ResolveChunkerAsync("first.md", ct)).ChunkerId.Should().Be("markdown-production");
     }
 
     [Fact]
@@ -171,72 +156,6 @@ public sealed class ManagedAISettingsTests
         restored.IsEntryEnabled(AgentCapabilityKind.Skill, "SUMMARY").Should().BeFalse();
         restored.IsEntryEnabled(AgentCapabilityKind.Mcp, "Lookup").Should().BeFalse();
         restored.IsEntryEnabled(AgentCapabilityKind.Skill, "unknown").Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Route_WhenIndexedDocumentsChange_ShouldRequireReviewBeforeMarkingDocumentsPending()
-    {
-        using var files = new FileChatStorageFixture();
-        var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true,
-            authorize: auth =>
-            {
-                auth.ForGroup(KnowledgeBasePermissions.Group).AllowAnonymous();
-                auth.ForGroup(RAGPermissions.Group).AllowAnonymous();
-            });
-        await using var app = await factory.CreateAsync(cancellationToken: ct);
-        await using var scope = app.CreateScope(ct);
-        var chunkers = scope.Resolve<ChunkerFacade>();
-        var states = scope.Resolve<IDocumentIndexStateStore>();
-        (await scope.Resolve<KnowledgeBaseFacade>().CreateAsync("source", "Source")).Status.Should().Be(ResultStatus.Ok);
-        (await scope.Resolve<EmbeddingModelFacade>().SetKnowledgeBaseEmbeddingModelAsync("source", "Fake", "Fake-Embeddings-384d"))
-            .Status.Should().Be(ResultStatus.Ok);
-        var stale = (await chunkers.PreviewRoutingChangeAsync(".md", "markdown-simple")).Data!;
-        await states.UpsertDocumentStateAsync(new DocumentIndexState
-        {
-            KnowledgeBaseId = "source", DocumentName = "doc.md", DocumentPath = "doc.md",
-            SourceKind = KnowledgeDocumentSourceKinds.Uploaded, Status = DocumentStatus.Done, ChunkCount = 1
-        }, ct);
-
-        (await chunkers.ApplyRoutingChangeAsync(stale, ct)).Status.Should().Be(ResultStatus.Conflict);
-        (await states.GetDocumentStateAsync("source", "doc.md", ct))!.Status.Should().Be(DocumentStatus.Done);
-        var refreshed = (await chunkers.PreviewRoutingChangeAsync(".md", "markdown-simple")).Data!;
-        refreshed.AffectedDocumentCount.Should().Be(1);
-        var result = await chunkers.ApplyRoutingChangeAsync(refreshed, ct);
-        result.Data!.MarkedPendingDocumentCount.Should().Be(1);
-        result.Data.RequiresReview.Should().BeFalse();
-        (await states.GetDocumentStateAsync("source", "doc.md", ct))!.Status.Should().Be(DocumentStatus.Pending);
-    }
-
-    [Fact]
-    public async Task Route_WhenAnotherOperatorChangedTheDefault_ShouldRejectTheOriginalPreview()
-    {
-        using var files = new FileChatStorageFixture();
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true,
-            authorize: auth => auth.For(RAGPermissions.View, RAGPermissions.Manage).AllowAnonymous());
-        var ct = TestContext.Current.CancellationToken;
-        await using (var app = await factory.CreateAsync(cancellationToken: ct))
-        {
-            await using var scope = app.CreateScope(ct);
-            var facade = scope.Resolve<ChunkerFacade>();
-            var preview = (await facade.PreviewRoutingChangeAsync(".MD", "markdown-simple")).Data!;
-            preview.EditRevision!.DefinitionKey.Should().Be("Monica.AI.ChunkerRouting");
-            var registry = scope.Resolve<ChunkerRegistry>();
-            (await registry.ResolveChunkerAsync("first.md", ct)).ChunkerId.Should().Be("markdown-production");
-            using var actor = scope.Resolve<CallerPrincipalScope>().Use(Principal("routing-manager"));
-            var saved = await facade.ApplyRoutingChangeAsync(preview, ct);
-            saved.Status.Should().Be(ResultStatus.Ok, "{0}", saved.Message);
-            saved.Data!.RequiresReview.Should().BeFalse();
-            (await registry.ResolveChunkerAsync("second.md", ct)).ChunkerId.Should().Be("markdown-simple");
-            (await registry.ResolveChunkerAsync("third.markdown", ct)).ChunkerId.Should().Be("markdown-production");
-            (await facade.ApplyRoutingChangeAsync(preview, ct)).Status.Should().Be(ResultStatus.Conflict);
-            (await scope.Resolve<IConfigurationStore>().GetAsync(preview.EditRevision.DefinitionKey, ct))!
-                .LastModifierId.Should().Be("routing-manager");
-        }
-        await using var restarted = await factory.CreateAsync(cancellationToken: ct);
-        await using var next = restarted.CreateScope(ct);
-        next.Resolve<IOptionsMonitor<ChunkerRoutingConfiguration>>().CurrentValue.DefaultChunkers[".md"]
-            .Should().Be("markdown-simple");
     }
 
     private static ClaimsPrincipal Principal(string id) =>

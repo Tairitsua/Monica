@@ -1,4 +1,3 @@
-using Monica.Configuration.Bootstrap;
 using System.Reflection;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
@@ -6,13 +5,18 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
+using Monica.AI.Abstractions;
 using Monica.AI.Mcp.Abstractions;
 using Monica.AI.Mcp.Models;
+using Monica.Configuration.Bootstrap;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
+using Monica.Core.Skills;
 using Monica.Core.Skills.Annotations;
+using Monica.Core.Skills.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Test.Monica.AI.Chat.Providers;
@@ -22,8 +26,8 @@ namespace Test.Monica.AI.Mcp;
 internal sealed class McpTestApplicationFactory(
     FileChatStorageFixture files,
     McpServer[]? servers = null,
-    bool knowledgeBase = false,
-    bool rag = false,
+    bool skills = false,
+    bool aiEndpoints = true,
     Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
     Action<WebApplicationBuilder>? configureHost = null,
     Action<IServiceCollection>? configureServices = null,
@@ -32,14 +36,20 @@ internal sealed class McpTestApplicationFactory(
     bool managed = true)
     : MonicaTestApplicationFactory<McpTestApplicationFactory>
 {
-    protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
+    protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => skills
+        ? [typeof(ModuleMcp).Assembly, typeof(ProviderCountSkill).Assembly]
+        : [typeof(ModuleMcp).Assembly];
+
+    protected override Func<Type, bool>? FilterDiscoveredType => skills ? IsTestSkill : null;
+
+    internal static bool IsTestSkill(Type type) => type == typeof(ProviderCountSkill) || type == typeof(EndpointRouteSkill);
 
     protected override void ConfigureHost(WebApplicationBuilder builder) => configureHost?.Invoke(builder);
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp, management, managed);
-        builder.AddAIEndpoints();
+        ConfigureModules(builder, files, servers, skills, configureMcp, management, managed);
+        if (aiEndpoints) builder.AddAIEndpoints();
         if (authorize is not null) builder.AddAuthorization(authorize);
     }
 
@@ -55,8 +65,7 @@ internal sealed class McpTestApplicationFactory(
         IMonicaBuilder builder,
         FileChatStorageFixture files,
         McpServer[]? servers = null,
-        bool knowledgeBase = false,
-        bool rag = false,
+        bool skills = false,
         Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
         Action<ModuleAuthorizationOption>? management = null,
         bool managed = true)
@@ -76,21 +85,7 @@ internal sealed class McpTestApplicationFactory(
             options.EnableCapabilityEditing = managed;
             options.EnableProviderEditing = managed;
         });
-        if (knowledgeBase)
-        {
-            builder.AddKnowledgeBase(options =>
-            {
-                options.DocumentIndexStateStoreFilePath = Path.Combine(root, "knowledge", "state.json");
-                options.UploadedDocumentSourceRootPath = Path.Combine(root, "knowledge", "sources");
-            });
-        }
-
-        if (rag)
-        {
-            builder.AddRAG(options => options.EnableRoutingEditing = managed)
-                .UseVectorStoreInMemoryProvider()
-                .AddFakeEmbeddingsModel();
-        }
+        if (skills) builder.AddAISkillSystem();
 
         var mcp = builder.AddMcp(options => options.EnableProfileEditing = managed);
         if (servers is not null)
@@ -136,6 +131,46 @@ internal sealed class McpTestApplicationFactory(
             Endpoint = new Uri(http.BaseAddress!, $"/mcp/{serverName}"),
             TransportMode = HttpTransportMode.StreamableHttp
         }, http);
+}
+
+internal sealed class ProviderCountSkill : Skill<ProviderCountSkill>
+{
+    internal const string NAME = "test-providers";
+    internal const string TOOL = "count-providers";
+
+    public override SkillDefinition Definition { get; } = new(NAME, "Inspect AI providers.", "Count the configured providers.");
+    public override IReadOnlySet<Type> RequiredModules { get; } = new HashSet<Type> { typeof(ModuleAI) };
+    public override SkillMcpServerDefinition McpServerDefinition { get; } = new(NAME, "Inspect AI providers.")
+    {
+        Instructions = "Count the configured providers."
+    };
+
+    [SkillTool(Name = TOOL, Description = "Return the number of configured providers.")]
+    public int Count(IServiceProvider services, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return services.GetRequiredService<IAIProviderFactory>().GetAllProviderInfos().Count;
+    }
+}
+
+internal sealed class EndpointRouteSkill : Skill<EndpointRouteSkill>
+{
+    internal const string NAME = "test-endpoints";
+    internal const string TOOL = "get-route";
+
+    public override SkillDefinition Definition { get; } = new(NAME, "Inspect AI endpoints.", "Resolve an AI endpoint path.");
+    public override IReadOnlySet<Type> RequiredModules { get; } = new HashSet<Type> { typeof(ModuleAIEndpoints) };
+    public override SkillMcpServerDefinition McpServerDefinition { get; } = new(NAME, "Inspect AI endpoints.")
+    {
+        Instructions = "Resolve an AI endpoint path."
+    };
+
+    [SkillTool(Name = TOOL, Description = "Return an AI endpoint path under the configured prefix.")]
+    public string GetRoute(string path, IServiceProvider services, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return $"{services.GetRequiredService<IOptions<ModuleAIEndpointsOption>>().Value.RoutePrefix}/{path}";
+    }
 }
 
 [ExcludeFromBusinessTypeDiscovery]

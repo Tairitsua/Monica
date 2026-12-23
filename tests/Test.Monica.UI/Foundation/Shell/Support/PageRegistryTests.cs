@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using Monica.AI.UI.Pages;
 using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
@@ -504,7 +503,6 @@ public sealed class PageRegistryTests
         var categories = registry.GetNavigationCategories().ToDictionary(static category => category.Id);
 
         categories[BuiltInNavigationCategoryIds.AI].ParentId.Should().Be(BuiltInNavigationCategoryIds.Intelligence);
-        categories[BuiltInNavigationCategoryIds.KnowledgeRetrieval].ParentId.Should().Be(BuiltInNavigationCategoryIds.Intelligence);
         categories[BuiltInNavigationCategoryIds.Module].ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
         categories[BuiltInNavigationCategoryIds.Configuration].ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
         categories[BuiltInNavigationCategoryIds.TaskScheduling].ParentId.Should().Be(BuiltInNavigationCategoryIds.Monitor);
@@ -702,8 +700,6 @@ public sealed class PageRegistryTests
             monica.AddMarkdownUI();
             monica.AddServiceDiscovery().UseMemoryStorage();
             monica.AddServiceDiscoveryUI();
-            monica.AddRAG().UseVectorStoreInMemoryProvider();
-            monica.AddRAGUI();
         });
 
         await using var app = builder.Build();
@@ -731,11 +727,6 @@ public sealed class PageRegistryTests
         // Companion modules sharing DiscoveryWorkbench -> unified focus scope.
         ScopeOf<ServiceDiscoveryPage>().Should().Be(ScopeOf<ServiceDiscoveryEndpointsPage>());
         ScopeOf<ServiceDiscoveryHostPage>().Should().Be(ScopeOf<ServiceDiscoveryEndpointsPage>());
-
-        // Companion modules sharing KnowledgeRetrievalWorkspace -> unified focus scope.
-        ScopeOf<KnowledgeBaseManagePage>().Should().Be(ScopeOf<RAGManagePage>());
-        ScopeOf<RAGDebugPage>().Should().Be(ScopeOf<KnowledgeBaseManagePage>());
-        ScopeOf<RAGChunkersPage>().Should().Be(ScopeOf<KnowledgeBaseManagePage>());
     }
 
     [Route("/MOD-A/OVERVIEW/")]

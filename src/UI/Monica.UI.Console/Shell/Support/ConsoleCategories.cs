@@ -14,8 +14,6 @@ internal static class ConsoleCategories
             "NavBar:CategoryDescriptions:Platform");
         AddBuiltInCategory(BuiltInNavigationCategoryIds.AI, "NavBar:Categories:AI", 10, MoIcons.Sparkle,
             "NavBar:CategoryDescriptions:AI", BuiltInNavigationCategoryIds.Intelligence);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.KnowledgeRetrieval, "NavBar:Categories:KnowledgeRetrieval", 20, MoIcons.BookSearch,
-            "NavBar:CategoryDescriptions:KnowledgeRetrieval", BuiltInNavigationCategoryIds.Intelligence);
         AddBuiltInCategory(BuiltInNavigationCategoryIds.Documentation, "NavBar:Categories:Documentation", 500, MoIcons.Book,
             "NavBar:CategoryDescriptions:Documentation");
         AddBuiltInCategory(BuiltInNavigationCategoryIds.Configuration, "NavBar:Categories:Configuration", 20, MoIcons.Sliders,

@@ -98,7 +98,7 @@ public sealed partial class ChatPageState
         if (Providers.Count == 0) return null;
         if (discardAttachments && !await DiscardAttachmentsAsync()) return null;
         var result = await chatFacade.CreateSessionAsync(CurrentProviderId, CurrentModelName,
-            systemPrompt: _options.DefaultSystemPrompt, runtimeContext: BuildRuntimeContext(SelectedKnowledgeBaseIds), ct: _lifetime.Token);
+            systemPrompt: _options.DefaultSystemPrompt, ct: _lifetime.Token);
         var error = result.WithoutData();
         var session = result.Data;
         if (result.IsFailure() || session is null) { SetError(error.Message); return null; }

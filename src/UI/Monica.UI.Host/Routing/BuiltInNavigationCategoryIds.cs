@@ -15,10 +15,6 @@ public static class BuiltInNavigationCategoryIds
     /// <summary>Gets the artificial-intelligence capability category under <see cref="Intelligence"/>.</summary>
     public static NavigationCategoryId AI { get; } = NavigationCategoryId.Create("Monica.Navigation.AI");
 
-    /// <summary>Gets the knowledge and retrieval capability category under <see cref="Intelligence"/>.</summary>
-    public static NavigationCategoryId KnowledgeRetrieval { get; } =
-        NavigationCategoryId.Create("Monica.Navigation.KnowledgeRetrieval");
-
     /// <summary>Gets the documentation category identifier.</summary>
     public static NavigationCategoryId Documentation { get; } =
         NavigationCategoryId.Create("Monica.Navigation.Documentation");

@@ -15,11 +15,21 @@ public sealed record ReadOnlyFileAccessRootRegistration
     /// <param name="name">Stable root identifier used by tool calls. Root names are compared case-insensitively.</param>
     /// <param name="path">Absolute path, or path relative to the running application directory, that agents may inspect.</param>
     /// <param name="description">Optional human-readable purpose shown to agents when roots are listed.</param>
-    public ReadOnlyFileAccessRootRegistration(string name, string path, string? description = null)
+    /// <param name="excludedNames">Literal entry names hidden at every depth. Matching ignores case.</param>
+    public ReadOnlyFileAccessRootRegistration(string name, string path, string? description = null,
+        params string[] excludedNames)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
+        foreach (var entry in excludedNames)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(entry, nameof(excludedNames));
+            if (entry is "." or ".." || entry.Any(ch => !char.IsLetterOrDigit(ch) && ch is not ('.' or '-' or '_' or ' ')))
+                throw new ArgumentException("Use literal names with letters, digits, dots, dashes, underscores or spaces.", nameof(excludedNames));
+        }
+
+        ExcludedNames = Array.AsReadOnly(excludedNames.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         Name = NormalizeName(name);
         Path = path.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
@@ -39,6 +49,9 @@ public sealed record ReadOnlyFileAccessRootRegistration
     /// Optional human-readable purpose shown to agents when roots are listed.
     /// </summary>
     public string? Description { get; init; }
+
+    /// <summary>Entry names excluded from direct reads, listings and searches under this root.</summary>
+    public IReadOnlyList<string> ExcludedNames { get; }
 
     private static string NormalizeName(string name)
     {

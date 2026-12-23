@@ -8,7 +8,7 @@
 | Evidence, portable selection, refresh preferences and transitions shared between routes | A scoped state borrowed from the current interactive server circuit. DI disposes it when the scope ends. |
 | A provider scope or DbContext used to read or change data | The backend operation that creates it. Return detached data to the UI. |
 
-For component-owned work use `Monica.UI.Hosting.OperationLifetime` as shown in `$monica-ui-development` → `references/blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime`. The owner cancels pending work and waits for it to finish. For a factory-created visit and a host-owned indexing batch, see `$monica-infra-ai` → `references/knowledge-and-rag.md#page-owned-management-state`.
+For component-owned work use `Monica.UI.Hosting.OperationLifetime` as shown in `$monica-ui-development` → `references/blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime`. The owner cancels pending work and waits for it to finish.
 
 ## Borrow circuit state
 

@@ -26,9 +26,6 @@ namespace Test.Monica.AI.Mcp;
 
 public sealed class McpHostTests
 {
-    private const string LOOKUP = "knowledge-base-lookup";
-    private const string RAG = "rag-knowledge";
-
     [Fact]
     public async Task Composition_WhenClientOnly_ShouldNotRegisterServerInfrastructure()
     {
@@ -164,30 +161,29 @@ public sealed class McpHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HttpSkillExposure_WhenToggled_ShouldChangeOnlyAtNextStart(bool rag)
+    public async Task HttpSkillExposure_WhenToggled_ShouldChangeOnlyAtNextStart(bool aiEndpoints)
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        // The RAG module is required only for the scenario that exercises an available RAG skill.
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: rag,
+        var factory = new McpTestApplicationFactory(files, skills: true, aiEndpoints: aiEndpoints,
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
-        var expectedServers = rag ? new[] { LOOKUP, RAG } : [LOOKUP];
+        string[] expectedServers = aiEndpoints ? [ProviderCountSkill.NAME, EndpointRouteSkill.NAME] : [ProviderCountSkill.NAME];
         await using (var application = await factory.CreateAsync(cancellationToken: ct))
         {
             await using var commandScope = application.CreateScope(ct);
             var capabilityService = commandScope.Resolve<IAgentCapabilityService>();
             var info = await capabilityService.GetManagementInfoAsync(ct);
-            info.Skills.Where(skill => skill.Name == LOOKUP || skill.Name == RAG)
+            info.Skills.Where(skill => skill.Name == ProviderCountSkill.NAME || skill.Name == EndpointRouteSkill.NAME)
                 .Should().HaveCount(2).And.OnlyContain(skill => !skill.IsMcpServerExposureEnabled);
             info.McpEntries.Select(entry => entry.Name).Should().BeEquivalentTo(expectedServers);
             info.McpEntries.Should().OnlyContain(entry => entry.McpHostExposureActive == false);
             using var http = McpTestApplicationFactory.CreateHttpClient(application);
-            await AssertNotExposedAsync(http, LOOKUP, ct);
-            await AssertNotExposedAsync(http, RAG, ct);
+            await AssertNotExposedAsync(http, ProviderCountSkill.NAME, ct);
+            await AssertNotExposedAsync(http, EndpointRouteSkill.NAME, ct);
             await AssertNotExposedAsync(http, "does-not-exist", ct);
 
             await using var scope = application.CreateScope(ct);
-            var connectivity = await scope.Resolve<McpFacade>().TestConnectivityAsync(LOOKUP, ct);
+            var connectivity = await scope.Resolve<McpFacade>().TestConnectivityAsync(ProviderCountSkill.NAME, ct);
             connectivity.Status.Should().Be(ResultStatus.Ok);
             connectivity.Data.Should().NotBeNull();
             connectivity.Data!.Success.Should().BeFalse();
@@ -219,12 +215,12 @@ public sealed class McpHostTests
                 client.ServerInstructions.Should().NotBeNullOrWhiteSpace();
                 var tools = await client.ListToolsAsync(cancellationToken: ct);
                 tools.Should().Contain(tool => tool.Name ==
-                    (name == LOOKUP ? "list-knowledge-bases" : "search-knowledge-base"));
+                    (name == ProviderCountSkill.NAME ? ProviderCountSkill.TOOL : EndpointRouteSkill.TOOL));
             }
 
             await AssertNotExposedAsync(http, "does-not-exist", ct);
-            if (!rag)
-                await AssertNotExposedAsync(http, RAG, ct);
+            if (!aiEndpoints)
+                await AssertNotExposedAsync(http, EndpointRouteSkill.NAME, ct);
         }
     }
 

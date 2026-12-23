@@ -189,9 +189,11 @@ public sealed class ModuleSkillSystemOption : ModuleOptions<ModuleSkillSystem>
     /// <param name="name">Stable root identifier used by skill tools. Root names are compared case-insensitively.</param>
     /// <param name="path">Absolute path, or path relative to the running application directory, that agents may inspect.</param>
     /// <param name="description">Optional human-readable purpose shown to agents when roots are listed.</param>
-    public void AddReadOnlyFileAccessRoot(string name, string path, string? description = null)
+    /// <param name="excludedNames">Literal entry names hidden at every depth. Matching ignores case.</param>
+    public void AddReadOnlyFileAccessRoot(string name, string path, string? description = null,
+        params string[] excludedNames)
     {
-        var registration = new ReadOnlyFileAccessRootRegistration(name, path, description);
+        var registration = new ReadOnlyFileAccessRootRegistration(name, path, description, excludedNames);
         if (ReadOnlyFileAccessRoots.Any(root => string.Equals(root.Name, registration.Name, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException($"Duplicate read-only file access root name '{registration.Name}'.");
@@ -315,17 +317,19 @@ public static class ModuleSkillSystemRegistrationExtensions
     /// <param name="name">Stable root identifier used by skill tools. Root names are compared case-insensitively.</param>
     /// <param name="path">Absolute path, or path relative to the running application directory, that agents may inspect.</param>
     /// <param name="description">Optional human-readable purpose shown to agents when roots are listed.</param>
+    /// <param name="excludedNames">Literal entry names hidden at every depth. Matching ignores case.</param>
     /// <returns>The current module registration.</returns>
     public static ModuleRegistration<ModuleSkillSystem, ModuleSkillSystemOption> AddReadOnlyFileAccessRoot(this ModuleRegistration<ModuleSkillSystem, ModuleSkillSystemOption> module,
         string name,
         string path,
-        string? description = null)
+        string? description = null,
+        params string[] excludedNames)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         module.Configure(
-            option => option.AddReadOnlyFileAccessRoot(name, path, description));
+            option => option.AddReadOnlyFileAccessRoot(name, path, description, excludedNames));
         return module;
     }
 

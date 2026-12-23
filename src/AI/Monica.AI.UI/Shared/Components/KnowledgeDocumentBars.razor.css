@@ -1,6 +1,0 @@
-.kr-page .kr-track {
-    display: flex; align-items: stretch; min-width: 0; width: 100%; height: 9px; overflow: hidden;
-    border-radius: 3px; background: var(--mo-color-surface-muted);
-}
-.kr-page .kr-track-population { display: flex; gap: 2px; min-width: 4px; height: 100%; overflow: hidden; border-radius: 3px; }
-.kr-page .kr-track-population i { min-width: 3px; background: var(--mo-vl-role); }

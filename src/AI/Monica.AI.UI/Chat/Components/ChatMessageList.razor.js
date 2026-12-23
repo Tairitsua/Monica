@@ -58,17 +58,7 @@ export function initAutoScroll(element) {
         }, 16);
     };
 
-    const markCitationLinks = () => {
-        for (const link of element.querySelectorAll('.message-prose a[href]')) {
-            link.toggleAttribute('data-chat-citation', link.textContent.trim().toLowerCase().endsWith('.md'));
-        }
-    };
-
-    markCitationLinks();
-    const observer = new MutationObserver(() => {
-        markCitationLinks();
-        scheduleStickyScroll();
-    });
+    const observer = new MutationObserver(scheduleStickyScroll);
     const resizeObserver = new ResizeObserver(() => {
         if (resizeFrame !== null) {
             cancelAnimationFrame(resizeFrame);

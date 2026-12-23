@@ -1,4 +1,0 @@
-.embedding-model-selector-wrapper { min-width: 0; display: flex; flex-direction: column; gap: 8px; color: var(--mo-color-text); }
-.model-info, .model-empty, .model-unavailable { margin: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; color: var(--mo-color-text); }
-.model-info span { display: block; margin-top: 4px; }
-.model-select { min-width: 0; font-size: 14px; }

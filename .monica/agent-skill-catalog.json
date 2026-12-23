@@ -706,10 +706,6 @@
           "ai",
           "ai-ui",
           "ai-skill-system",
-          "knowledge-base",
-          "knowledge-base-ui",
-          "rag",
-          "rag-ui",
           "mcp"
         ],
         "sourcePaths": [

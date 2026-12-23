@@ -16,7 +16,6 @@
   "Common": {
     "Actions": "Actions",
     "Close": "Close",
-    "Initializing": "Initializing",
     "NotAvailable": "N/A",
     "Null": "null",
     "Unavailable": "Unavailable"
@@ -104,7 +103,6 @@
     "MoreModules": "More destinations",
     "Categories": {
       "AI": "AI workspace",
-      "KnowledgeRetrieval": "Knowledge & Retrieval",
       "Documentation": "Documentation",
       "Configuration": "Configuration",
       "Infrastructure": "Infrastructure",
@@ -118,7 +116,6 @@
     },
     "CategoryDescriptions": {
       "AI": "Converse with models, compare providers, and inspect AI integrations.",
-      "KnowledgeRetrieval": "Organize knowledge bases and trace document retrieval.",
       "Documentation": "Read guides, reference material, and rendered Markdown.",
       "Configuration": "Inspect managed settings and review configuration changes.",
       "Infrastructure": "Inspect host infrastructure, developer tools, and integrations.",
