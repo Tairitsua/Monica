@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
 using Monica.EventBus.Kafka.Models;
+using Monica.EventBus.Kafka.Services.Support;
 using Monica.Kafka;
 
 namespace Monica.EventBus.Kafka.Services;
 
-/// <summary>Holds one process-local sampling baseline per observed cluster. No connection credentials are stored.</summary>
+/// <summary>Retains the latest sample and the last complete rate baseline for each observed cluster. No connection credentials are stored.</summary>
 public sealed class KafkaPerformanceCache
 {
     private readonly ConcurrentDictionary<string, SampleSlot> _slots = new(StringComparer.Ordinal);
@@ -29,19 +30,29 @@ public sealed class KafkaPerformanceCache
     {
         private readonly Lock _lock = new();
         private KafkaPerformanceSnapshot? _latest;
+        private KafkaPerformanceSnapshot? _lastComplete;
         internal SampleTarget Target { get; } = target;
 
         internal KafkaPerformanceSnapshot? Read()
         {
-            lock (_lock) return _latest is null ? null : CloneSnapshot(_latest);
+            KafkaPerformanceSnapshot? latest;
+            lock (_lock) latest = _latest;
+            return latest is null ? null : CloneSnapshot(latest);
         }
 
         internal void Record(KafkaPerformanceSnapshot snapshot)
         {
+            // Published copies never escape the slot. Compare and clone outside the lock.
+            KafkaPerformanceSnapshot? baseline;
+            lock (_lock) baseline = _lastComplete ?? _latest;
+            KafkaPerformanceRateCalculator.ApplyRates(snapshot, baseline);
+            var copy = CloneSnapshot(snapshot);
             lock (_lock)
             {
-                if (_latest is null || snapshot.CapturedAt > _latest.CapturedAt)
-                    _latest = CloneSnapshot(snapshot);
+                if (_latest is not null && copy.CapturedAt <= _latest.CapturedAt) return;
+                _latest = copy;
+                if (copy.TotalLogEndOffset.HasValue && copy.TotalConsumerCommittedOffset.HasValue)
+                    _lastComplete = copy;
             }
         }
     }

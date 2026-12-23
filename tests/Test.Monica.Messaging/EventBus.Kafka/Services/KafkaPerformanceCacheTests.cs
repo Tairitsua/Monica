@@ -26,6 +26,27 @@ public sealed class KafkaPerformanceCacheTests
     }
 
     [Fact]
+    public void Record_WhenOffsetsArePartial_ShouldDisplayGapsAndKeepTheLastCompleteBaseline()
+    {
+        var slot = new KafkaPerformanceCache().For(new KafkaClusterConfig { ClusterId = "primary" });
+        var start = DateTimeOffset.UnixEpoch;
+        slot.Record(new() { CapturedAt = start, TotalLogEndOffset = 100, TotalConsumerCommittedOffset = 50 });
+        slot.Record(new() { CapturedAt = start.AddSeconds(5), TotalLogEndOffset = 120 });
+        var partial = slot.Read()!;
+        Assert.Equal(4d, partial.MessageWriteRatePerSecond);
+        Assert.Null(partial.MessageConsumeRatePerSecond);
+        Assert.Null(partial.TotalConsumerCommittedOffset);
+
+        slot.Record(new() { CapturedAt = start.AddSeconds(1), TotalLogEndOffset = 1000, TotalConsumerCommittedOffset = 1000 });
+        slot.Record(new() { CapturedAt = start.AddSeconds(10), TotalConsumerCommittedOffset = 70 });
+        Assert.Null(slot.Read()!.MessageWriteRatePerSecond);
+        slot.Record(new() { CapturedAt = start.AddSeconds(300), TotalLogEndOffset = 1000, TotalConsumerCommittedOffset = 650 });
+        var recovered = slot.Read()!;
+        Assert.Equal(3d, recovered.MessageWriteRatePerSecond);
+        Assert.Equal(2d, recovered.MessageConsumeRatePerSecond);
+    }
+
+    [Fact]
     public void Record_WhenTargetsChangeOrSamplesFinishLate_ShouldNeverReuseAnOlderBaseline()
     {
         var cache = new KafkaPerformanceCache();

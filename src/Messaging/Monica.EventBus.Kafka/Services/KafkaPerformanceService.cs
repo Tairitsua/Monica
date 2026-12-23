@@ -1,6 +1,5 @@
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.Services.Support;
 
 namespace Monica.EventBus.Kafka.Services;
 
@@ -25,7 +24,6 @@ public sealed class KafkaPerformanceService(
     {
         var cluster = await clusterService.GetRequiredClusterAsync(clusterId, cancellationToken);
         var slot = cache.For(cluster);
-        var previous = slot.Read();
         var snapshot = new KafkaPerformanceSnapshot
         {
             ClusterId = cluster.ClusterId,
@@ -89,7 +87,6 @@ public sealed class KafkaPerformanceService(
                 snapshot.Message = consumerMetrics.Message;
             }
 
-            KafkaPerformanceRateCalculator.ApplyRates(snapshot, previous);
             slot.Record(snapshot);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
