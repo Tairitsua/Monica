@@ -244,6 +244,8 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<JobSchedulerRuntimeState>();
         services.AddSingleton(localDefinitions);
+        services.AddSingleton<IReadOnlyList<JobOwnerSnapshot>>(provider =>
+            JobOwnerSnapshot.CreateLocal(Option, localDefinitions, provider.GetService<ITypeActivationPolicy>()));
 
         services.AddSingleton<JobRegistry>();
         services.AddSingleton<JobExecutor>();
@@ -319,7 +321,7 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         Type? argumentsType)
     {
         var jobClrType = match.Type;
-        var attribute = match.Shape.GetAttribute<JobConfigAttribute>();
+        var attribute = match.Shape.GetAttribute<JobConfigAttribute>() ?? new JobConfigAttribute();
         var jobKey = jobClrType.FullName
                      ?? throw new JobRegistrationException(
                          $"Job type '{jobClrType.Name}' must have a full name.",
@@ -336,17 +338,17 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         {
             JobKey = jobKey,
             JobArgsKey = argumentsKey,
-            JobName = attribute?.JobName ?? jobClrType.Name,
-            Description = attribute?.Description,
+            JobName = attribute.JobName ?? jobClrType.Name,
+            Description = attribute.Description,
             JobType = jobType,
-            MaxConcurrency = attribute?.MaxConcurrencyBridge ?? 1,
-            RetryCount = attribute?.RetryCountBridge ?? 0,
-            MaxExecutionTimeout = attribute?.MaxExecutionTimeout ?? TimeSpan.FromHours(1),
-            IsDisabledByDefault = attribute?.IsDisabledBridge ?? false,
-            CronExpression = jobType == JobType.Recurring ? attribute?.CronSchedule : null,
+            MaxConcurrency = attribute.MaxConcurrency,
+            RetryCount = attribute.RetryCount,
+            MaxExecutionTimeout = TimeSpan.FromSeconds(attribute.MaxExecutionTimeoutSeconds),
+            IsDisabledByDefault = attribute.IsDisabled,
+            CronExpression = jobType == JobType.Recurring ? attribute.CronSchedule : null,
             TimeZoneId = jobType == JobType.Recurring ? Option.CronTimeZone.Id : null,
-            StartTimeUtc = jobType == JobType.Recurring ? NormalizeBoundary(attribute?.StartTimeBridge) : null,
-            EndTimeUtc = jobType == JobType.Recurring ? NormalizeBoundary(attribute?.EndTimeBridge) : null
+            StartTimeUtc = jobType == JobType.Recurring ? NormalizeBoundary(attribute.StartTime) : null,
+            EndTimeUtc = jobType == JobType.Recurring ? NormalizeBoundary(attribute.EndTime) : null
         };
 
         declaration = NormalizeDeclaration(declaration);
@@ -375,13 +377,14 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         }
     }
 
-    private DateTimeOffset? NormalizeBoundary(DateTime? boundary)
+    private DateTimeOffset? NormalizeBoundary(string? boundary)
     {
-        if (boundary is not { } value)
+        if (string.IsNullOrWhiteSpace(boundary))
         {
             return null;
         }
 
+        var value = DateTime.Parse(boundary, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
         return value.Kind switch
         {
             DateTimeKind.Utc => new DateTimeOffset(value),
@@ -518,12 +521,6 @@ public sealed class ModuleJobSchedulerOption : ModuleOptions<ModuleJobScheduler>
     /// All replicas must use the same selection. Ignored when autonomous work is disabled.
     /// </summary>
     public LeaseStoreSelection? HistoryCleanupLeaseStore { get; set; }
-
-    /// <summary>
-    /// Gets explicit previous-manifest hashes authorized for replacement, indexed by logical owner. Configure this
-    /// only during a drained, all-writers-stopped deployment. Empty by default; incompatible manifests fail closed.
-    /// </summary>
-    public Dictionary<string, string> OwnerManifestReplacements { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>Gets or sets the total per-process relational store concurrency limit. The default is eight.</summary>
     public int MaxConcurrentStoreOperations { get; set; } = 8;

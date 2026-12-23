@@ -56,10 +56,7 @@ public sealed class ExternalJobSchedulerManifestFenceTests
                 // The Claim has not sent its Gate statement. This independently committed publication must be
                 // visible when Claim obtains the Gate, even if Claim read H1 before it reached this barrier.
                 var replacement = await publisher.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SCOPE, OWNER,
-                    [declaration with { JobName = "replacement declaration" }])
-                {
-                    ExpectedPreviousManifestHash = first.ManifestHash
-                }, token);
+                    [declaration with { JobName = "replacement declaration" }]), token);
                 replacement.ContentChanged.Should().BeTrue();
                 replacement.ManifestHash.Should().NotBe(first.ManifestHash);
 

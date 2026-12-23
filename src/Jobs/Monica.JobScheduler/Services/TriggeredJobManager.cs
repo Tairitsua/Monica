@@ -45,7 +45,7 @@ internal sealed class TriggeredJobManager(
         {
             InstanceId = instanceId,
             SchedulerScopeKey = schedulerOptions.SchedulerScopeKey,
-            OwnerKey = localDefinition.OwnerKey ?? schedulerOptions.GetProjectName(),
+            OwnerKey = localDefinition.OwnerKey,
             JobKey = localDefinition.Declaration.JobKey,
             JobArgs = JsonSerializer.Serialize(args, schedulerOptions.JobArgsSerializerOptions),
             AvailableAtUtc = timeProvider.GetUtcNow().Add(delay ?? TimeSpan.Zero),

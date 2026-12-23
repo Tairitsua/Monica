@@ -18,100 +18,59 @@ public sealed partial class InMemoryJobSchedulerStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var normalized = snapshot.NormalizeAndValidate();
-        normalized.CoordinatorLease?.ValidatePartition(normalized.SchedulerScopeKey, "owner:" + normalized.OwnerKey);
+        snapshot.CoordinatorLease?.ValidatePartition(snapshot.SchedulerScopeKey, "owner:" + snapshot.OwnerKey);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            ValidateCoordinatorLeaseUnsafe(normalized.CoordinatorLease);
+            ValidateCoordinatorLeaseUnsafe(snapshot.CoordinatorLease);
             var now = UtcNow;
-            var identity = (normalized.SchedulerScopeKey, normalized.OwnerKey);
+            var identity = (snapshot.SchedulerScopeKey, snapshot.OwnerKey);
             if (_retiredOwners.ContainsKey(identity))
-                throw new InvalidOperationException($"Owner '{normalized.OwnerKey}' is retired and cannot publish definitions.");
-            var manifestHash = normalized.ComputeManifestHash();
-            var hasOwner = _owners.TryGetValue(identity, out var owner);
-            if (hasOwner && owner.Hash != manifestHash && owner.Hash != normalized.ExpectedPreviousManifestHash)
-                throw new InvalidOperationException($"Owner '{normalized.OwnerKey}' rejected an incompatible declaration manifest.");
-            _owners[identity] = (manifestHash, now,
-                hasOwner && owner.Hash == manifestHash ? owner.Published : now);
-            if (hasOwner && owner.Hash == manifestHash)
+                throw new InvalidOperationException($"Owner '{snapshot.OwnerKey}' is retired and cannot publish definitions.");
+            var manifestHash = snapshot.ManifestHash;
+            if (_owners.TryGetValue(identity, out var owner) && owner.Hash == manifestHash)
             {
+                _owners[identity] = (manifestHash, now, owner.Published);
                 return Task.FromResult(new JobDefinitionSyncResult
                 {
                     ManifestHash = manifestHash, ContentChanged = false,
-                    PresentCount = normalized.Declarations.Count, ObservedAtUtc = now
+                    PresentCount = snapshot.Declarations.Count, ObservedAtUtc = now
                 });
             }
-            var presentKeys = normalized.Declarations
-                .Select(static declaration => declaration.JobKey)
-                .ToHashSet(StringComparer.Ordinal);
-            var existingDefinitions = _definitions.Values
-                .Where(definition => string.Equals(
-                    definition.SchedulerScopeKey,
-                    normalized.SchedulerScopeKey,
-                    StringComparison.Ordinal)
-                    && string.Equals(definition.OwnerKey, normalized.OwnerKey, StringComparison.Ordinal))
-                .ToArray();
-
-            var markedAbsent = 0;
-            foreach (var existing in existingDefinitions.Where(definition =>
-                         !presentKeys.Contains(definition.Declaration.JobKey)))
+            // Compute every prospective cursor before changing any state. A failed schedule leaves the
+            // previous owner, gates and definitions intact just like a rolled-back relational publication.
+            var updates = snapshot.Declarations.ToDictionary(job => job.JobKey, job =>
             {
-                _definitions[DefinitionKeyOf(existing)] = existing with
+                var key = new DefinitionKey(snapshot.SchedulerScopeKey, snapshot.OwnerKey, job.JobKey);
+                var definition = new JobDefinition
                 {
-                    IsPresent = false, LastObservedAtUtc = now,
-                    AbsentSinceUtc = existing.IsPresent ? now : existing.AbsentSinceUtc
+                    SchedulerScopeKey = snapshot.SchedulerScopeKey, OwnerKey = snapshot.OwnerKey, Declaration = job,
+                    Policy = _definitions.GetValueOrDefault(key)?.Policy ?? CreateDefaultPolicy(now),
+                    IsPresent = true, LastObservedAtUtc = now
                 };
-                _recurringCursors.Remove(DefinitionKeyOf(existing));
-                if (existing.IsPresent)
-                {
-                    markedAbsent++;
-                }
-            }
+                return (Definition: definition, Cursor: ProjectCursor(definition, now));
+            }, StringComparer.Ordinal);
+            var absent = _definitions.Values.Where(definition => definition.IsPresent
+                && definition.SchedulerScopeKey == snapshot.SchedulerScopeKey && definition.OwnerKey == snapshot.OwnerKey
+                && !updates.ContainsKey(definition.Declaration.JobKey)).ToArray();
 
-            foreach (var declaration in normalized.Declarations)
+            _owners[identity] = (manifestHash, now, now);
+            foreach (var existing in absent)
             {
-                var key = new DefinitionKey(normalized.SchedulerScopeKey, normalized.OwnerKey, declaration.JobKey);
-                if (_definitions.TryGetValue(key, out var existing))
-                {
-                    // Declaration fields follow the code; operator policy is sticky and never overwritten by a sync.
-                    var updated = existing with
-                    {
-                        Declaration = declaration,
-                        IsPresent = true,
-                        AbsentSinceUtc = null,
-                        LastObservedAtUtc = now
-                    };
-                    _definitions[key] = updated;
-                    if (declaration.JobType != JobType.Recurring)
-                    {
-                        _recurringCursors.Remove(key);
-                    }
-                    ApplyEffectiveConcurrencyUnsafe(updated);
-                }
-                else
-                {
-                    var created = new JobDefinition
-                    {
-                        SchedulerScopeKey = normalized.SchedulerScopeKey,
-                        OwnerKey = normalized.OwnerKey,
-                        Declaration = declaration,
-                        Policy = CreateDefaultPolicy(now),
-                        IsPresent = true,
-                        LastObservedAtUtc = now
-                    };
-                    _definitions.Add(key, created);
-                    ApplyEffectiveConcurrencyUnsafe(created);
-                }
+                var key = DefinitionKeyOf(existing);
+                _definitions[key] = existing with { IsPresent = false, LastObservedAtUtc = now, AbsentSinceUtc = now };
+                _recurringCursors.Remove(key);
             }
+            foreach (var (definition, cursor) in updates.Values)
+                ApplyDefinition(definition, cursor);
 
             return Task.FromResult(new JobDefinitionSyncResult
             {
                 ManifestHash = manifestHash,
                 ContentChanged = true,
-                PresentCount = normalized.Declarations.Count,
-                MarkedAbsentCount = markedAbsent,
+                PresentCount = snapshot.Declarations.Count,
+                MarkedAbsentCount = absent.Length,
                 ObservedAtUtc = now
             });
         }
@@ -199,11 +158,22 @@ public sealed partial class InMemoryJobSchedulerStore
                 UpdatedAtUtc = updatedAtUtc
             };
             var updated = definition with { Policy = replacement };
-            _definitions[DefinitionKeyOf(definition)] = updated;
-            ApplyEffectiveConcurrencyUnsafe(updated);
-            ApplyPolicyToRecurringCursorUnsafe(updated, updatedAtUtc);
+            ApplyDefinition(updated, ProjectCursor(updated, updatedAtUtc));
             return Task.FromResult(replacement);
         }
+    }
+
+    private RecurringScheduleCursor? ProjectCursor(JobDefinition definition, DateTimeOffset now) =>
+        RecurringScheduleCursor.Reconcile(definition, _recurringCursors.GetValueOrDefault(DefinitionKeyOf(definition)),
+            now, _manual);
+
+    private void ApplyDefinition(JobDefinition definition, RecurringScheduleCursor? cursor)
+    {
+        var key = DefinitionKeyOf(definition);
+        _definitions[key] = definition;
+        ApplyEffectiveConcurrencyUnsafe(definition);
+        if (cursor is null) _recurringCursors.Remove(key);
+        else _recurringCursors[key] = cursor;
     }
 
     internal JobDefinition ResolveDefinitionUnsafe(string schedulerScopeKey, string ownerKey, string jobKey)

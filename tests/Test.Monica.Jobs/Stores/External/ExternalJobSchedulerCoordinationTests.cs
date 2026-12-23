@@ -51,12 +51,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
                 }
             ]) { CoordinatorLease = winnerKey };
             var published = await first.SyncOwnerSnapshotAsync(snapshot, token);
-            var synchronized = await first.SynchronizeRecurringScheduleAsync(new RecurringScheduleSynchronization
-            {
-                CoordinatorLease = winnerKey,
-                CursorKey = new RecurringScheduleCursorKey { SchedulerScopeKey = SCOPE, OwnerKey = OWNER, JobKey = JOB }
-            }, token);
-            var cursor = synchronized.Cursor!;
+            var summary = await first.GetOperationalSummaryAsync(SCOPE, new JobId(OWNER, JOB), token);
 
             await using (var connection = await fixture.Database.OpenConnectionAsync(token))
             {
@@ -76,7 +71,7 @@ public sealed class ExternalJobSchedulerCoordinationTests
                     UPDATE "JobRecurringCursors" SET "NextOccurrenceUtcTicks" = @due
                     WHERE "SchedulerScopeKey" = @scope AND "OwnerKey" = @owner AND "JobKey" = @job
                     """;
-                AddParameter(due, "due", cursor.NextOccurrenceUtc!.Value.AddMinutes(-1).UtcTicks);
+                AddParameter(due, "due", summary!.NextOccurrenceUtc!.Value.AddMinutes(-1).UtcTicks);
                 AddParameter(due, "scope", SCOPE);
                 AddParameter(due, "owner", OWNER);
                 AddParameter(due, "job", JOB);

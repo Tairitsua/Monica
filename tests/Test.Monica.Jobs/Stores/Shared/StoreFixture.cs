@@ -48,20 +48,8 @@ internal abstract class StoreFixture : IAsyncDisposable
         DateTimeOffset now, ModuleJobSchedulerOption options, params IInterceptor[] interceptors) =>
         await EfCoreStoreFixture.CreateAsync(now, interceptors, options);
 
-    /// <summary>
-    /// Publishes one owner snapshot, explicitly authorizing replacement for scenarios that change declarations.
-    /// </summary>
-    internal async Task<JobDefinitionSyncResult> SyncAsync(
-        string ownerKey,
-        params JobDeclaration[] declarations)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var previousHash = await Store.GetOwnerManifestHashAsync(SCOPE, ownerKey, token);
-        return await Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SCOPE, ownerKey, declarations)
-        {
-            ExpectedPreviousManifestHash = previousHash
-        }, token);
-    }
+    internal Task<JobDefinitionSyncResult> SyncAsync(string ownerKey, params JobDeclaration[] declarations) =>
+        Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SCOPE, ownerKey, declarations), TestContext.Current.CancellationToken);
 
     internal static JobDeclaration RecurringDeclaration(
         string jobKey,
@@ -88,29 +76,9 @@ internal abstract class StoreFixture : IAsyncDisposable
         MaxExecutionTimeout = TimeSpan.FromMinutes(5)
     };
 
-    /// <summary>
-    /// Synchronizes a recurring cursor for the definition and returns it.
-    /// </summary>
-    internal async Task<RecurringScheduleCursor> SyncCursorAsync(
-        string ownerKey,
-        string jobKey,
-        bool debugMode = false)
-    {
-        var result = await Store.SynchronizeRecurringScheduleAsync(new RecurringScheduleSynchronization
-        {
-            CursorKey = new RecurringScheduleCursorKey
-            {
-                SchedulerScopeKey = SCOPE,
-                OwnerKey = ownerKey,
-                JobKey = jobKey
-            },
-            HostSuspensionReasons = debugMode
-                ? JobRecurringScheduleSuspensionReason.Manual
-                : JobRecurringScheduleSuspensionReason.None
-        });
-        return result.Cursor
-               ?? throw new InvalidOperationException($"Cursor for '{ownerKey}/{jobKey}' was not created.");
-    }
+    internal async Task<RecurringScheduleCursor> GetDueCursorAsync(string ownerKey, string jobKey) =>
+        (await Store.GetDueRecurringSchedulesAsync(SCOPE, ownerKey, 10, TestContext.Current.CancellationToken))
+            .Single(cursor => cursor.Key.JobKey == jobKey);
 
     internal Task<JobExecutionInstance> EnqueueTriggeredAsync(
         string ownerKey,

@@ -107,9 +107,9 @@ public sealed class JobSchedulerAnalyticsStoreTests
         await fixture.SyncAsync(StoreFixture.OWNER_A,
             StoreFixture.RecurringDeclaration("jobs.recurring", cron: "0 0 * * * *"),
             StoreFixture.TriggeredDeclaration("jobs.triggered"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.recurring");
         var query = new JobExecutionAnalyticsQuery { StartTimeUtc = RANGE_START, EndTimeUtc = RANGE_START.AddHours(4) };
         fixture.Time.Advance(TimeSpan.FromHours(1));
+        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.recurring");
         var first = await MaterializeAsync(fixture, cursor.Key, "scheduled-failed");
         first.State.Should().Be(JobExecutionState.Queued);
         fixture.Time.Advance(TimeSpan.FromHours(1));

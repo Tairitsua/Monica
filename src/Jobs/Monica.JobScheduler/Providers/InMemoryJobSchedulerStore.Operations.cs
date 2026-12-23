@@ -102,7 +102,7 @@ public sealed partial class InMemoryJobSchedulerStore
 
     private static JobRecurringScheduleStatus GetRecurringStatus(
         JobDefinition definition,
-        StoredRecurringCursor? cursor,
+        RecurringScheduleCursor? cursor,
         JobRecurringScheduleSuspensionReason suspensionReasons)
     {
         if (definition.Declaration.JobType != JobType.Recurring)
@@ -125,7 +125,7 @@ public sealed partial class InMemoryJobSchedulerStore
 
     private static JobRecurringScheduleSuspensionReason GetRecurringSuspensionReasons(
         JobDefinition definition,
-        StoredRecurringCursor? cursor)
+        RecurringScheduleCursor? cursor)
     {
         if (definition.Declaration.JobType != JobType.Recurring)
         {

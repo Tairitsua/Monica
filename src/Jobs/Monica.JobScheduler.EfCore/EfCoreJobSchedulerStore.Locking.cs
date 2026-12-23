@@ -104,7 +104,7 @@ public sealed partial class EfCoreJobSchedulerStore
 
     private static async Task<JobExecutionGateEntity?> LockGateAsync(
         JobSchedulerDbContext context, string scope, string owner, string job,
-        CancellationToken token, bool skipLocked = false)
+        CancellationToken token)
     {
         if (!UsesNativeRowLocks(context))
         {
@@ -115,8 +115,7 @@ public sealed partial class EfCoreJobSchedulerStore
         // Raw row locking is deliberately confined to PostgreSQL and the verified Vastbase/Gauss provider.
         // SQLite retains its serializable fixture boundary; capacity reads must never use SKIP LOCKED.
         var sql = "SELECT * FROM " + TableSql<JobExecutionGateEntity>(context)
-                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} AND \"JobKey\" = {2} FOR UPDATE"
-                  + (skipLocked ? " SKIP LOCKED" : string.Empty);
+                  + " WHERE \"SchedulerScopeKey\" = {0} AND \"OwnerKey\" = {1} AND \"JobKey\" = {2} FOR UPDATE";
         var query = context.ExecutionGates.FromSqlRaw(sql, scope, owner, job);
         return (await query.ToListAsync(token)).SingleOrDefault();
     }
@@ -137,12 +136,12 @@ public sealed partial class EfCoreJobSchedulerStore
     }
 
     private Task<TResult> WriteJobAsync<TResult>(string scope, string owner, string job,
-        Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken,
+        Func<JobSchedulerDbContext, JobExecutionGateEntity?, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken,
         JobCoordinatorLeaseKey? coordinatorLease = null, [CallerMemberName] string operationName = "") =>
         WriteAsync(async (context, token) =>
         {
-            await LockGateAsync(context, scope, owner, job, token);
-            return await operation(context, token);
+            var gate = await LockGateAsync(context, scope, owner, job, token);
+            return await operation(context, gate, token);
         }, cancellationToken, coordinatorLease, operationName);
 
     private Task<TResult> WriteExecutionAsync<TResult>(string scope, string instance,

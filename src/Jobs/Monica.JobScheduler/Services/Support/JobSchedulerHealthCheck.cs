@@ -12,15 +12,14 @@ internal sealed class JobSchedulerHealthCheck(JobSchedulerRuntimeState runtimeSt
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (runtimeState.SchedulingReady && runtimeState.WorkerReady)
+        if (runtimeState.SchedulingReady && (runtimeState.WorkerReady || runtimeState.WorkerAdmissionPaused))
         {
-            return Task.FromResult(HealthCheckResult.Healthy(
-                "JobScheduler scheduling and execution responsibilities are ready."));
-        }
-
-        if (runtimeState.SchedulingReady && runtimeState.WorkerAdmissionPaused)
-        {
-            return Task.FromResult(HealthCheckResult.Degraded(runtimeState.WorkerMessage));
+            var warning = runtimeState.OwnerWarning ?? runtimeState.CleanupWarning;
+            if (runtimeState.WorkerAdmissionPaused)
+                warning = runtimeState.WorkerMessage ?? "Worker admission paused.";
+            return Task.FromResult(warning is null
+                ? HealthCheckResult.Healthy("JobScheduler scheduling and execution responsibilities are ready.")
+                : HealthCheckResult.Degraded(warning));
         }
 
         var reasons = new[]

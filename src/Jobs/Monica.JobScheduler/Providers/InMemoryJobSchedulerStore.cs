@@ -17,6 +17,7 @@ public sealed partial class InMemoryJobSchedulerStore(
     TimeProvider timeProvider,
     IOptions<ModuleJobSchedulerOption>? options = null) : IJobSchedulerStore, IJobSchedulerStoreDescriptor
 {
+    private readonly bool _manual = options?.Value.AutonomousWork == false;
     private readonly object _gate = new();
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly JobExecutionHistoryLimits _historyLimits = new(

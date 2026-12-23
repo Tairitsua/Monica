@@ -12,116 +12,6 @@ namespace Monica.JobScheduler.EfCore;
 public sealed partial class EfCoreJobSchedulerStore
 {
     /// <inheritdoc />
-    public Task<RecurringScheduleSynchronizationResult> SynchronizeRecurringScheduleAsync(
-        RecurringScheduleSynchronization synchronization,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(synchronization);
-        synchronization.Validate();
-        synchronization.CoordinatorLease?.ValidatePartition(synchronization.CursorKey.SchedulerScopeKey, "owner:" + synchronization.CursorKey.OwnerKey);
-        return WriteJobAsync(synchronization.CursorKey.SchedulerScopeKey, synchronization.CursorKey.OwnerKey,
-            synchronization.CursorKey.JobKey, async (dbContext, token) =>
-        {
-            var now = await GetUtcNowAsync(dbContext, token);
-            var cursorEntity = await LoadCursorAsync(dbContext, synchronization.CursorKey, true, token);
-            var definition = await dbContext.Definitions.SingleOrDefaultAsync(
-                item => item.SchedulerScopeKey == synchronization.CursorKey.SchedulerScopeKey
-                        && item.OwnerKey == synchronization.CursorKey.OwnerKey
-                        && item.JobKey == synchronization.CursorKey.JobKey,
-                token);
-            if (definition is null
-                || !definition.IsPresent
-                || definition.JobType != JobType.Recurring)
-            {
-                if (cursorEntity is not null)
-                {
-                    dbContext.RecurringCursors.Remove(cursorEntity);
-                }
-
-                return new RecurringScheduleSynchronizationResult
-                {
-                    Status = RecurringScheduleSynchronizationStatus.DefinitionNotRecurring
-                };
-            }
-
-            var jobDefinition = ToDefinition(definition);
-            var template = jobDefinition.CreateExecutionTemplate();
-            var schedule = jobDefinition.EffectiveConfiguration.Schedule
-                           ?? throw new InvalidOperationException(
-                               $"Recurring job '{jobDefinition.OwnerKey}/{jobDefinition.Declaration.JobKey}' has no effective schedule.");
-            var suspensionReasons = synchronization.HostSuspensionReasons
-                                    & ~JobRecurringScheduleSuspensionReason.OperatorPolicy;
-            if (jobDefinition.IsDisabled)
-            {
-                suspensionReasons |= JobRecurringScheduleSuspensionReason.OperatorPolicy;
-            }
-
-            if (cursorEntity is not null)
-            {
-                var currentTemplate = Deserialize<JobExecutionTemplate>(cursorEntity.TemplateJson);
-                var currentSchedule = Deserialize<RecurringScheduleDefinition>(cursorEntity.ScheduleJson);
-                if (currentTemplate == template
-                    && currentSchedule == schedule
-                    && cursorEntity.SuspensionReasons == suspensionReasons)
-                {
-                    return new RecurringScheduleSynchronizationResult
-                    {
-                        Status = RecurringScheduleSynchronizationStatus.Unchanged,
-                        Cursor = ToCursor(cursorEntity, currentTemplate, currentSchedule)
-                    };
-                }
-
-                var scheduleChanged = currentSchedule != schedule;
-                var resumed = cursorEntity.SuspensionReasons != JobRecurringScheduleSuspensionReason.None
-                              && suspensionReasons == JobRecurringScheduleSuspensionReason.None;
-                cursorEntity.TemplateJson = Serialize(template);
-                cursorEntity.ScheduleJson = Serialize(schedule);
-                if (suspensionReasons != JobRecurringScheduleSuspensionReason.None)
-                {
-                    cursorEntity.NextOccurrenceUtcTicks = null;
-                }
-                else if (scheduleChanged || resumed)
-                {
-                    // A schedule replacement and a resume are both prospective: never replay suppressed time.
-                    cursorEntity.NextOccurrenceUtcTicks = ToTicks(schedule.GetNextOccurrence(now));
-                }
-
-                cursorEntity.SuspensionReasons = suspensionReasons;
-                cursorEntity.CursorVersion++;
-                cursorEntity.UpdatedAtUtcTicks = ToTicks(now);
-                cursorEntity.ConcurrencyToken = NewVersion();
-                return new RecurringScheduleSynchronizationResult
-                {
-                    Status = RecurringScheduleSynchronizationStatus.Updated,
-                    Cursor = ToCursor(cursorEntity, template, schedule)
-                };
-            }
-
-            var created = new JobRecurringCursorEntity
-            {
-                SchedulerScopeKey = synchronization.CursorKey.SchedulerScopeKey,
-                OwnerKey = synchronization.CursorKey.OwnerKey,
-                JobKey = synchronization.CursorKey.JobKey,
-                TemplateJson = Serialize(template),
-                ScheduleJson = Serialize(schedule),
-                NextOccurrenceUtcTicks = suspensionReasons != JobRecurringScheduleSuspensionReason.None
-                    ? null
-                    : ToTicks(schedule.GetNextOccurrence(now)),
-                CursorVersion = 1,
-                UpdatedAtUtcTicks = ToTicks(now),
-                SuspensionReasons = suspensionReasons,
-                ConcurrencyToken = NewVersion()
-            };
-            dbContext.RecurringCursors.Add(created);
-            return new RecurringScheduleSynchronizationResult
-            {
-                Status = RecurringScheduleSynchronizationStatus.Created,
-                Cursor = ToCursor(created, template, schedule)
-            };
-        }, cancellationToken, synchronization.CoordinatorLease);
-    }
-
-    /// <inheritdoc />
     public Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
         string schedulerScopeKey,
         string ownerKey,
@@ -160,10 +50,10 @@ public sealed partial class EfCoreJobSchedulerStore
         materialization.Validate();
         materialization.CoordinatorLease?.ValidatePartition(materialization.CursorKey.SchedulerScopeKey, "owner:" + materialization.CursorKey.OwnerKey);
         return WriteJobAsync(materialization.CursorKey.SchedulerScopeKey, materialization.CursorKey.OwnerKey,
-            materialization.CursorKey.JobKey, async (dbContext, token) =>
+            materialization.CursorKey.JobKey, async (dbContext, gate, token) =>
         {
             var now = await GetUtcNowAsync(dbContext, token);
-            var cursor = await LoadCursorAsync(dbContext, materialization.CursorKey, true, token);
+            var cursor = await LoadCursorAsync(dbContext, materialization.CursorKey, token);
             if (cursor is null)
             {
                 return new RecurringMaterializationResult
@@ -174,46 +64,12 @@ public sealed partial class EfCoreJobSchedulerStore
 
             var template = Deserialize<JobExecutionTemplate>(cursor.TemplateJson);
             var cursorSchedule = Deserialize<RecurringScheduleDefinition>(cursor.ScheduleJson);
-            var definitionEntity = await dbContext.Definitions.AsNoTracking().SingleOrDefaultAsync(
-                item => item.SchedulerScopeKey == materialization.CursorKey.SchedulerScopeKey
-                        && item.OwnerKey == materialization.CursorKey.OwnerKey
-                        && item.JobKey == materialization.CursorKey.JobKey,
-                token);
-            if (definitionEntity is null
-                || !definitionEntity.IsPresent
-                || definitionEntity.JobType != JobType.Recurring)
-            {
-                dbContext.RecurringCursors.Remove(cursor);
-                return new RecurringMaterializationResult
-                {
-                    Status = RecurringMaterializationStatus.CursorNotFound
-                };
-            }
-
-            var definition = ToDefinition(definitionEntity);
-            var currentTemplate = definition.CreateExecutionTemplate();
-            var currentSchedule = definition.EffectiveConfiguration.Schedule
-                                  ?? throw new InvalidOperationException(
-                                      $"Recurring job '{definition.OwnerKey}/{definition.Declaration.JobKey}' has no effective schedule.");
-            // Snapshot publication and cursor synchronization are separate transactions. A materializer can therefore
-            // briefly see a new definition beside the previous cursor; reject that mixed snapshot and let the next
-            // scheduling cycle repair the cursor before admission.
-            if (template != currentTemplate || cursorSchedule != currentSchedule)
-            {
-                return new RecurringMaterializationResult
-                {
-                    Status = RecurringMaterializationStatus.StaleCursor,
-                    Cursor = ToCursor(cursor, template, cursorSchedule)
-                };
-            }
-
-            if (cursor.SuspensionReasons != JobRecurringScheduleSuspensionReason.None
-                || definition.IsDisabled)
+            if (cursor.SuspensionReasons != JobRecurringScheduleSuspensionReason.None)
             {
                 return new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.Suspended,
-                    Cursor = ToCursor(cursor, template)
+                    Cursor = ToCursor(cursor, template, cursorSchedule)
                 };
             }
             var expectedOccurrenceTicks = ToTicks(materialization.ExpectedOccurrenceUtc);
@@ -223,7 +79,7 @@ public sealed partial class EfCoreJobSchedulerStore
                 return new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.StaleCursor,
-                    Cursor = ToCursor(cursor, template)
+                    Cursor = ToCursor(cursor, template, cursorSchedule)
                 };
             }
 
@@ -232,13 +88,13 @@ public sealed partial class EfCoreJobSchedulerStore
                 return new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.NotDue,
-                    Cursor = ToCursor(cursor, template)
+                    Cursor = ToCursor(cursor, template, cursorSchedule)
                 };
             }
 
             // Advance from the store clock so a delayed coordinator coalesces missed occurrences.
             var nextOccurrence = cursorSchedule.GetNextOccurrence(now);
-            var capacity = await ResolveCurrentMaxConcurrencyAsync(dbContext, template, token);
+            var capacity = gate!.MaxConcurrency;
             var outstandingCount = await CountOutstandingExecutionsAsync(dbContext, template, capacity, token);
             var admission = JobExecutionAdmission.Scheduled(materialization, template, outstandingCount, capacity);
             var execution = await EnqueueAsync(dbContext, admission, token, now);
@@ -251,7 +107,7 @@ public sealed partial class EfCoreJobSchedulerStore
             {
                 Status = RecurringMaterializationStatus.Materialized,
                 Execution = execution,
-                Cursor = ToCursor(cursor, template)
+                Cursor = ToCursor(cursor, template, cursorSchedule)
             };
         }, cancellationToken, materialization.CoordinatorLease);
     }
@@ -259,73 +115,39 @@ public sealed partial class EfCoreJobSchedulerStore
     private static Task<JobRecurringCursorEntity?> LoadCursorAsync(
         JobSchedulerDbContext dbContext,
         RecurringScheduleCursorKey key,
-        bool tracked,
-        CancellationToken cancellationToken)
-    {
-        IQueryable<JobRecurringCursorEntity> query = dbContext.RecurringCursors;
-        if (!tracked)
-        {
-            query = query.AsNoTracking();
-        }
-        return query.SingleOrDefaultAsync(item =>
+        CancellationToken cancellationToken) =>
+        dbContext.RecurringCursors.SingleOrDefaultAsync(item =>
             item.SchedulerScopeKey == key.SchedulerScopeKey
             && item.OwnerKey == key.OwnerKey
             && item.JobKey == key.JobKey, cancellationToken);
-    }
 
-    private async Task ApplyPolicyToRecurringCursorAsync(
-        JobSchedulerDbContext dbContext,
-        JobDefinition definition,
-        DateTimeOffset updatedAtUtc,
-        CancellationToken cancellationToken)
+    private static void ApplyCursor(JobSchedulerDbContext db, JobDefinition definition,
+        JobRecurringCursorEntity? entity, DateTimeOffset now)
     {
-        if (definition.Declaration.JobType != JobType.Recurring)
+        var current = entity is null ? null : ToCursor(entity);
+        var next = RecurringScheduleCursor.Reconcile(definition, current, now);
+        if (ReferenceEquals(next, current)) return;
+        if (next is null)
         {
+            db.RecurringCursors.Remove(entity!);
             return;
         }
-
-        var key = new RecurringScheduleCursorKey
+        if (entity is null)
         {
-            SchedulerScopeKey = definition.SchedulerScopeKey,
-            OwnerKey = definition.OwnerKey,
-            JobKey = definition.Declaration.JobKey
-        };
-        var cursor = await LoadCursorAsync(dbContext, key, true, cancellationToken);
-        if (cursor is null)
-        {
-            return;
+            entity = new JobRecurringCursorEntity
+            {
+                SchedulerScopeKey = next.Key.SchedulerScopeKey, OwnerKey = next.Key.OwnerKey, JobKey = next.Key.JobKey
+            };
+            db.RecurringCursors.Add(entity);
         }
 
-        var effective = definition.EffectiveConfiguration;
-        var schedule = effective.Schedule
-                       ?? throw new InvalidOperationException(
-                           $"Recurring job '{definition.OwnerKey}/{definition.Declaration.JobKey}' has no effective schedule.");
-        var template = definition.CreateExecutionTemplate();
-        var currentSchedule = Deserialize<RecurringScheduleDefinition>(cursor.ScheduleJson);
-        var scheduleChanged = currentSchedule != schedule;
-        var wasSuspended = cursor.SuspensionReasons != JobRecurringScheduleSuspensionReason.None;
-        var hostSuspensionReasons = cursor.SuspensionReasons
-                                    & ~JobRecurringScheduleSuspensionReason.OperatorPolicy;
-        var suspensionReasons = effective.IsDisabled
-            ? hostSuspensionReasons | JobRecurringScheduleSuspensionReason.OperatorPolicy
-            : hostSuspensionReasons;
-
-        cursor.TemplateJson = Serialize(template);
-        cursor.ScheduleJson = Serialize(schedule);
-        if (suspensionReasons != JobRecurringScheduleSuspensionReason.None)
-        {
-            cursor.NextOccurrenceUtcTicks = null;
-        }
-        else if (scheduleChanged || wasSuspended)
-        {
-            // A policy schedule replacement and a resume are both prospective: never replay suppressed time.
-            cursor.NextOccurrenceUtcTicks = ToTicks(schedule.GetNextOccurrence(updatedAtUtc));
-        }
-
-        cursor.SuspensionReasons = suspensionReasons;
-        cursor.CursorVersion++;
-        cursor.UpdatedAtUtcTicks = ToTicks(updatedAtUtc);
-        cursor.ConcurrencyToken = NewVersion();
+        entity.TemplateJson = Serialize(next.Template);
+        entity.ScheduleJson = Serialize(next.Schedule);
+        entity.NextOccurrenceUtcTicks = ToTicks(next.NextOccurrenceUtc);
+        entity.SuspensionReasons = next.SuspensionReasons;
+        entity.CursorVersion = next.Version;
+        entity.UpdatedAtUtcTicks = ToTicks(now);
+        entity.ConcurrencyToken = NewVersion();
     }
 
     private static RecurringScheduleCursor ToCursor(JobRecurringCursorEntity entity) =>
@@ -337,7 +159,7 @@ public sealed partial class EfCoreJobSchedulerStore
     private static RecurringScheduleCursor ToCursor(
         JobRecurringCursorEntity entity,
         JobExecutionTemplate template,
-        RecurringScheduleDefinition? schedule = null) => new()
+        RecurringScheduleDefinition schedule) => new()
     {
         Key = new RecurringScheduleCursorKey
         {
@@ -346,7 +168,7 @@ public sealed partial class EfCoreJobSchedulerStore
             JobKey = entity.JobKey
         },
         Template = template,
-        Schedule = schedule ?? Deserialize<RecurringScheduleDefinition>(entity.ScheduleJson),
+        Schedule = schedule,
         NextOccurrenceUtc = FromTicks(entity.NextOccurrenceUtcTicks),
         SuspensionReasons = entity.SuspensionReasons,
         Version = entity.CursorVersion,

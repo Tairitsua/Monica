@@ -79,8 +79,7 @@ public sealed class SchedulerOperationalPagesTests
     [Fact]
     public async Task CatalogState_WhenManualModeAloneSuppressesMaterialization_ShouldRejectQuickPauseAndAllowRunNow()
     {
-        await using var context = new JobSchedulerUiTestContext();
-        await SetManualSuppressionAsync(context);
+        await using var context = new JobSchedulerUiTestContext(manual: true);
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
         await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
@@ -107,8 +106,7 @@ public sealed class SchedulerOperationalPagesTests
     [Fact]
     public async Task Catalog_WhenManualModeSuppressesMaterialization_ShouldRejectPauseAndPermitRun()
     {
-        await using var context = new JobSchedulerUiTestContext();
-        await SetManualSuppressionAsync(context);
+        await using var context = new JobSchedulerUiTestContext(manual: true);
 
         var cut = context.Render<JobCatalogPage>();
         cut.WaitForAssertion(() =>
@@ -134,15 +132,18 @@ public sealed class SchedulerOperationalPagesTests
     [Fact]
     public async Task CatalogState_WhenPolicyAndManualBothSuppressMaterialization_ShouldResumeOnlyOperatorPolicy()
     {
-        await using var context = new JobSchedulerUiTestContext();
+        await using var context = new JobSchedulerUiTestContext(manual: true);
+        var definition = context.RecurringDefinition;
+        await context.Store.UpdatePolicyAsync(definition.SchedulerScopeKey, definition.OwnerKey, definition.Declaration.JobKey,
+            new JobPolicyChange
+            {
+                ExpectedConcurrencyStamp = definition.Policy.ConcurrencyStamp,
+                Overrides = new JobPolicyOverrides { DisabledOverride = true }
+            }, Xunit.TestContext.Current.CancellationToken);
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
         await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
-        var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
-        (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
-        await SetManualSuppressionAsync(context);
-        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
-        recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
+        var recurring = state.Summaries.Single(row => row.Definition.Id == definition.Id);
         recurring.SuspensionReasons.Should().Be(
             JobRecurringScheduleSuspensionReason.OperatorPolicy | JobRecurringScheduleSuspensionReason.Manual);
 
@@ -156,8 +157,7 @@ public sealed class SchedulerOperationalPagesTests
     [Fact]
     public async Task JobDetail_WhenManualModeSuppressesMaterialization_ShouldPreservePolicyAndPermitRun()
     {
-        await using var context = new JobSchedulerUiTestContext();
-        await SetManualSuppressionAsync(context);
+        await using var context = new JobSchedulerUiTestContext(manual: true);
 
         var cut = context.Render<JobDefinitionDetailPage>(parameters => parameters
             .Add(page => page.OwnerKey, JobSchedulerUiTestContext.OWNER)
@@ -583,20 +583,4 @@ public sealed class SchedulerOperationalPagesTests
     private static AngleSharp.Dom.IElement FindAction<T>(IRenderedComponent<T> surface, string label)
         where T : IComponent => surface.FindAll("button")
         .Single(button => string.Equals(button.TextContent.Trim(), label, StringComparison.Ordinal));
-
-    private static async Task SetManualSuppressionAsync(JobSchedulerUiTestContext context)
-    {
-        await context.Store.SynchronizeRecurringScheduleAsync(
-            new RecurringScheduleSynchronization
-            {
-                CursorKey = new RecurringScheduleCursorKey
-                {
-                    SchedulerScopeKey = JobSchedulerUiTestContext.SCOPE,
-                    OwnerKey = JobSchedulerUiTestContext.OWNER,
-                    JobKey = context.RecurringDefinition.Declaration.JobKey
-                },
-                HostSuspensionReasons = JobRecurringScheduleSuspensionReason.Manual
-            },
-            Xunit.TestContext.Current.CancellationToken);
-    }
 }

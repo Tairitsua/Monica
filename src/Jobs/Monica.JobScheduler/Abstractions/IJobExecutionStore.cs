@@ -172,19 +172,6 @@ public interface IJobExecutionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Reconciles one recurring cursor with the persisted definition and the host-owned suspension reasons.
-    /// </summary>
-    /// <remarks>
-    /// The store derives the effective execution template and schedule from the definition, so the host reports only
-    /// its own debug-mode state. A created cursor starts from the store's authoritative current time; a schedule
-    /// replacement or resume is prospective and never replays suppressed time. An absent or triggered definition
-    /// removes its stale cursor.
-    /// </remarks>
-    Task<RecurringScheduleSynchronizationResult> SynchronizeRecurringScheduleAsync(
-        RecurringScheduleSynchronization synchronization,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Gets due recurring cursors of one owner in deterministic occurrence-time order. A caller may repeatedly query
     /// after advancing cursors to share a materialization budget fairly across the overdue set.
     /// </summary>

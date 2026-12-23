@@ -37,6 +37,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         var probe = new CancellationProbe();
         var definition = new LocalJobDefinition
         {
+            OwnerKey = OWNER,
             JobClrType = typeof(CancellationObservingRecurringJob),
             Declaration = StoreFixture.RecurringDeclaration(
                 typeof(CancellationObservingRecurringJob).FullName!,
@@ -102,9 +103,9 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             [first, second],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             configure: null);
-        var firstManifest = new JobOwnerSnapshot(StoreFixture.SCOPE, OWNER, [first.Declaration]).ComputeManifestHash();
+        var firstManifest = new JobOwnerSnapshot(StoreFixture.SCOPE, OWNER, [first.Declaration]).ManifestHash;
         var secondManifest = new JobOwnerSnapshot(StoreFixture.SCOPE, StoreFixture.OWNER_B, [second.Declaration])
-            .ComputeManifestHash();
+            .ManifestHash;
 
         await worker.ClaimAvailableWorkAsync(TestContext.Current.CancellationToken);
 
@@ -1173,6 +1174,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
 
     private static LocalJobDefinition CreateDefinition<TJob>() where TJob : IRecurringJob => new()
     {
+        OwnerKey = OWNER,
         JobClrType = typeof(TJob),
         Declaration = StoreFixture.RecurringDeclaration(typeof(TJob).FullName!)
     };
@@ -1205,7 +1207,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             NullLogger<JobOrchestrator>.Instance);
         var worker = new JobExecutionWorkerHostedService(
             store,
-            definitions,
+            JobOwnerSnapshot.CreateLocal(options.Value, definitions, activation),
             orchestrator,
             new JobSchedulerRuntimeState(),
             timeProvider ?? TimeProvider.System,

@@ -21,6 +21,54 @@ public sealed class JobSchedulerStoreContractTests
 {
     private static readonly DateTimeOffset NOW = new(2026, 8, 20, 12, 0, 0, TimeSpan.Zero);
 
+    [Fact]
+    public void OwnerSnapshot_ShouldFreezeDeclarationsAndReuseThemAcrossGrants()
+    {
+        var jobs = new[] { StoreFixture.TriggeredDeclaration("b"), StoreFixture.RecurringDeclaration("a") };
+        var snapshot = new JobOwnerSnapshot(StoreFixture.SCOPE, StoreFixture.OWNER_A, jobs);
+        var ordered = new JobOwnerSnapshot(StoreFixture.SCOPE, StoreFixture.OWNER_A, [jobs[1], jobs[0]]);
+        jobs[0] = jobs[1];
+
+        Assert.Equal(ordered.ManifestHash, snapshot.ManifestHash);
+        Assert.Equal(["a", "b"], snapshot.Declarations.Select(job => job.JobKey));
+        Assert.Same(snapshot.Declarations, (snapshot with { CoordinatorLease = null }).Declarations);
+        Assert.Throws<ArgumentException>(() => new JobOwnerSnapshot(StoreFixture.SCOPE, StoreFixture.OWNER_A, jobs));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncOwnerSnapshot_ConcurrencyChangeShouldKeepDueWorkAndFenceStaleWorkers(bool useEfCore)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
+        var job = StoreFixture.RecurringDeclaration("jobs.dispatch", cron: "* * * * * *");
+        var first = await fixture.SyncAsync(StoreFixture.OWNER_A, job);
+        var queued = await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, job.JobKey);
+        fixture.Time.Advance(TimeSpan.FromSeconds(3));
+        var previous = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey);
+
+        var next = await fixture.SyncAsync(StoreFixture.OWNER_A, job with { MaxConcurrency = 2 });
+        var due = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, job.JobKey);
+        Assert.NotEqual(first.ManifestHash, next.ManifestHash);
+        Assert.True(due.Version > previous.Version);
+        Assert.Equal(previous.NextOccurrenceUtc, due.NextOccurrenceUtc);
+        Assert.Equal(2, due.Template.MaxConcurrency);
+        Assert.Equal(RecurringMaterializationStatus.Materialized, (await MaterializeDueAsync(fixture, due.Key)).Status);
+
+        var claim = new JobClaimRequest
+        {
+            SchedulerScopeKey = fixture.Scope, OwnerKey = StoreFixture.OWNER_A, WorkerInstanceId = "worker",
+            JobKeys = [job.JobKey], MaxCount = 2, LeaseDuration = TimeSpan.FromSeconds(30),
+            OwnerManifestHash = first.ManifestHash
+        };
+        Assert.Empty(await fixture.Store.ClaimAsync(claim, token));
+        var leases = await fixture.Store.ClaimAsync(claim with { OwnerManifestHash = next.ManifestHash }, token);
+        Assert.Equal(2, leases.Count);
+        Assert.Equal(1, leases.Single(x => x.Execution.InstanceId == queued.InstanceId).Execution.Template.MaxConcurrency);
+        Assert.Equal(2, leases.Single(x => x.Execution.InstanceId != queued.InstanceId).Execution.Template.MaxConcurrency);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -305,7 +353,6 @@ public sealed class JobSchedulerStoreContractTests
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         var paused = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", TestContext.Current.CancellationToken);
         await fixture.UpdatePolicyAsync(
@@ -323,11 +370,6 @@ public sealed class JobSchedulerStoreContractTests
         fixture.Time.Advance(TimeSpan.FromSeconds(5));
         var replay = await fixture.RunRecurringNowAsync(StoreFixture.OWNER_A, "jobs.alpha", execution.InstanceId);
         replay.Should().Be(execution);
-        var unchanged = await fixture.Store.SynchronizeRecurringScheduleAsync(
-            new RecurringScheduleSynchronization { CursorKey = cursor.Key }, TestContext.Current.CancellationToken);
-        unchanged.Status.Should().Be(RecurringScheduleSynchronizationStatus.Unchanged);
-        unchanged.Cursor!.Template.Should().Be(execution.Template);
-
         var operational = await fixture.Store.GetOperationalSummaryAsync(
             fixture.Scope,
             new JobId(StoreFixture.OWNER_A, "jobs.alpha"), TestContext.Current.CancellationToken);
@@ -679,32 +721,25 @@ public sealed class JobSchedulerStoreContractTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RecurringSynchronization_ShouldCreateProspectivelyAndRemoveStaleCursors(bool useEfCore)
+    public async Task SyncOwnerSnapshot_ShouldCreateSuspendAndResumeProspectively(bool useEfCore)
     {
+        var token = TestContext.Current.CancellationToken;
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
-        await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-        cursor.Version.Should().Be(1);
-        cursor.NextOccurrenceUtc.Should().Be(NOW.AddHours(1));
-        cursor.IsSuspended.Should().BeFalse();
+        var job = StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *");
+        var id = new JobId(StoreFixture.OWNER_A, job.JobKey);
+        await fixture.SyncAsync(id.OwnerKey, job);
+        (await fixture.Store.GetOperationalSummaryAsync(fixture.Scope, id, token))!.NextOccurrenceUtc.Should().Be(NOW.AddHours(1));
 
-        // Debug mode suspends without losing the schedule.
-        var suspended = await fixture.Store.SynchronizeRecurringScheduleAsync(
-            new RecurringScheduleSynchronization
-            {
-                CursorKey = cursor.Key,
-                HostSuspensionReasons = JobRecurringScheduleSuspensionReason.Manual
-            }, TestContext.Current.CancellationToken);
-        suspended.Status.Should().Be(RecurringScheduleSynchronizationStatus.Updated);
-        suspended.Cursor!.IsSuspended.Should().BeTrue();
-        suspended.Cursor.NextOccurrenceUtc.Should().BeNull();
+        await fixture.SyncAsync(id.OwnerKey, job with { IsDisabledByDefault = true });
+        var paused = await fixture.Store.GetOperationalSummaryAsync(fixture.Scope, id, token);
+        paused!.IsSuspended.Should().BeTrue();
+        paused.NextOccurrenceUtc.Should().BeNull();
 
-        // A resume is prospective: it never replays suppressed time.
         fixture.Time.Advance(TimeSpan.FromHours(2));
-        var resumed = await fixture.Store.SynchronizeRecurringScheduleAsync(
-            new RecurringScheduleSynchronization { CursorKey = cursor.Key }, TestContext.Current.CancellationToken);
-        resumed.Cursor!.IsSuspended.Should().BeFalse();
-        resumed.Cursor.NextOccurrenceUtc.Should().Be(NOW.AddHours(3));
+        await fixture.SyncAsync(id.OwnerKey, job);
+        var resumed = await fixture.Store.GetOperationalSummaryAsync(fixture.Scope, id, token);
+        resumed!.IsSuspended.Should().BeFalse();
+        resumed.NextOccurrenceUtc.Should().Be(NOW.AddHours(3));
 
         // Replacing the recurring declaration with a triggered one removes its cursor during owner snapshot sync.
         fixture.Time.Advance(TimeSpan.FromHours(2));
@@ -713,10 +748,6 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(StoreFixture.OWNER_A, triggered);
         var dueAfterRemoval = await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, StoreFixture.OWNER_A, 10, TestContext.Current.CancellationToken);
         dueAfterRemoval.Should().BeEmpty();
-
-        var removed = await fixture.Store.SynchronizeRecurringScheduleAsync(
-            new RecurringScheduleSynchronization { CursorKey = cursor.Key }, TestContext.Current.CancellationToken);
-        removed.Status.Should().Be(RecurringScheduleSynchronizationStatus.DefinitionNotRecurring);
     }
 
     [Theory]
@@ -726,7 +757,6 @@ public sealed class JobSchedulerStoreContractTests
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha"));
-        await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         await fixture.SyncAsync(StoreFixture.OWNER_A);
         fixture.Time.Advance(TimeSpan.FromHours(1));
@@ -746,12 +776,12 @@ public sealed class JobSchedulerStoreContractTests
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
         var due = await fixture.Store.GetDueRecurringSchedulesAsync(fixture.Scope, StoreFixture.OWNER_A, 10, TestContext.Current.CancellationToken);
         due.Should().ContainSingle().Which.NextOccurrenceUtc.Should().Be(NOW.AddHours(1));
 
+        var cursor = due.Single();
         var occurrence = NOW.AddHours(1);
         var materialization = new RecurringOccurrenceMaterialization
         {
@@ -790,7 +820,7 @@ public sealed class JobSchedulerStoreContractTests
             ExpectedOccurrenceUtc = occurrence.AddHours(1)
         }, TestContext.Current.CancellationToken);
         await otherOccurrence.Should().ThrowAsync<InvalidOperationException>().WithMessage("*different enqueue request*");
-        (await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha")).Should().Be(result.Cursor);
+        (await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha")).Should().Be(result.Cursor);
     }
 
     [Theory]
@@ -802,11 +832,11 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration(
             "jobs.alpha",
             cron: "0 0 * * * *"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         // The first hourly occurrence is overdue, while two later occurrences have already elapsed. The store must
         // coalesce that backlog using its authoritative clock and leave the cursor at the first future occurrence.
         fixture.Time.Advance(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(30)));
+        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
         var result = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
         {
             CursorKey = cursor.Key,
@@ -828,16 +858,15 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration(
             "jobs.alpha",
             cron: "0 0 * * * *"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
+        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration(
             "jobs.alpha",
             cron: "0 30 * * * *",
             retryCount: 3));
 
-        // Definition publication and cursor synchronization are intentionally separate. The old cursor must not admit
-        // an occurrence with the old schedule or execution template during that synchronization window.
+        // Publication already advanced the version. A reader holding the old cursor cannot enqueue.
         var stale = await fixture.Store.TryMaterializeRecurringOccurrenceAsync(new RecurringOccurrenceMaterialization
         {
             CursorKey = cursor.Key,
@@ -848,7 +877,9 @@ public sealed class JobSchedulerStoreContractTests
 
         stale.Status.Should().Be(RecurringMaterializationStatus.StaleCursor);
         stale.Execution.Should().BeNull();
-        stale.Cursor!.Schedule.CronExpression.Should().Be("0 0 * * * *");
+        stale.Cursor!.Schedule.CronExpression.Should().Be("0 30 * * * *");
+        stale.Cursor.Template.RetryCount.Should().Be(3);
+        stale.Cursor.NextOccurrenceUtc.Should().Be(NOW.AddHours(1).AddMinutes(30));
 
         var executions = await fixture.Store.QueryExecutionsAsync(new JobExecutionQuery
         {
@@ -857,11 +888,6 @@ public sealed class JobSchedulerStoreContractTests
             JobKey = "jobs.alpha"
         }, TestContext.Current.CancellationToken);
         executions.TotalCount.Should().Be(0);
-
-        var repaired = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
-        repaired.Template.RetryCount.Should().Be(3);
-        repaired.Schedule.CronExpression.Should().Be("0 30 * * * *");
-        repaired.NextOccurrenceUtc.Should().Be(NOW.AddHours(1).AddMinutes(30));
     }
 
     [Theory]
@@ -873,9 +899,9 @@ public sealed class JobSchedulerStoreContractTests
         await fixture.SyncAsync(
             StoreFixture.OWNER_A,
             StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *", maxConcurrency: 1));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
 
         fixture.Time.Advance(TimeSpan.FromHours(1));
+        var cursor = await fixture.GetDueCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
         var first = await MaterializeDueAsync(fixture, cursor.Key);
         first.Status.Should().Be(RecurringMaterializationStatus.Materialized);
         first.Execution!.State.Should().Be(JobExecutionState.Queued);
@@ -894,7 +920,6 @@ public sealed class JobSchedulerStoreContractTests
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
         await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.RecurringDeclaration("jobs.alpha", cron: "0 0 * * * *"));
-        var cursor = await fixture.SyncCursorAsync(StoreFixture.OWNER_A, "jobs.alpha");
         var definition = await fixture.Store.GetDefinitionAsync(fixture.Scope, StoreFixture.OWNER_A, "jobs.alpha", TestContext.Current.CancellationToken);
 
         // Optimistic concurrency fencing.

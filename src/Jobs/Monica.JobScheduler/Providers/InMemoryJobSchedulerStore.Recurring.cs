@@ -9,111 +9,7 @@ namespace Monica.JobScheduler.Providers;
 /// </summary>
 public sealed partial class InMemoryJobSchedulerStore
 {
-    private readonly Dictionary<DefinitionKey, StoredRecurringCursor> _recurringCursors = [];
-
-    /// <inheritdoc />
-    public Task<RecurringScheduleSynchronizationResult> SynchronizeRecurringScheduleAsync(
-        RecurringScheduleSynchronization synchronization,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(synchronization);
-        synchronization.Validate();
-        synchronization.CoordinatorLease?.ValidatePartition(synchronization.CursorKey.SchedulerScopeKey, "owner:" + synchronization.CursorKey.OwnerKey);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (_gate)
-        {
-            ValidateCoordinatorLeaseUnsafe(synchronization.CoordinatorLease);
-            var key = new DefinitionKey(
-                synchronization.CursorKey.SchedulerScopeKey,
-                synchronization.CursorKey.OwnerKey,
-                synchronization.CursorKey.JobKey);
-            _recurringCursors.TryGetValue(key, out var existing);
-            if (!_definitions.TryGetValue(key, out var definition)
-                || !definition.IsPresent
-                || definition.Declaration.JobType != JobType.Recurring)
-            {
-                if (existing is not null)
-                {
-                    _recurringCursors.Remove(key);
-                }
-
-                return Task.FromResult(new RecurringScheduleSynchronizationResult
-                {
-                    Status = RecurringScheduleSynchronizationStatus.DefinitionNotRecurring
-                });
-            }
-
-            var template = definition.CreateExecutionTemplate();
-            var schedule = definition.EffectiveConfiguration.Schedule
-                           ?? throw new InvalidOperationException(
-                               $"Recurring job '{definition.OwnerKey}/{definition.Declaration.JobKey}' has no effective schedule.");
-            var suspensionReasons = synchronization.HostSuspensionReasons
-                                    & ~JobRecurringScheduleSuspensionReason.OperatorPolicy;
-            if (definition.IsDisabled)
-            {
-                suspensionReasons |= JobRecurringScheduleSuspensionReason.OperatorPolicy;
-            }
-
-            if (existing is not null)
-            {
-                if (existing.Template == template
-                    && existing.Schedule == schedule
-                    && existing.SuspensionReasons == suspensionReasons)
-                {
-                    return Task.FromResult(new RecurringScheduleSynchronizationResult
-                    {
-                        Status = RecurringScheduleSynchronizationStatus.Unchanged,
-                        Cursor = ToSnapshot(key, existing)
-                    });
-                }
-
-                var now = UtcNow;
-                var scheduleChanged = existing.Schedule != schedule;
-                var resumed = existing.IsSuspended
-                              && suspensionReasons == JobRecurringScheduleSuspensionReason.None;
-                existing.Template = template;
-                existing.Schedule = schedule;
-                if (suspensionReasons != JobRecurringScheduleSuspensionReason.None)
-                {
-                    existing.NextOccurrenceUtc = null;
-                }
-                else if (scheduleChanged || resumed)
-                {
-                    // A schedule replacement and a resume are both prospective: never replay suppressed time.
-                    existing.NextOccurrenceUtc = schedule.GetNextOccurrence(now);
-                }
-
-                existing.SuspensionReasons = suspensionReasons;
-                existing.Version++;
-                existing.UpdatedAtUtc = now;
-                return Task.FromResult(new RecurringScheduleSynchronizationResult
-                {
-                    Status = RecurringScheduleSynchronizationStatus.Updated,
-                    Cursor = ToSnapshot(key, existing)
-                });
-            }
-
-            var createdAtUtc = UtcNow;
-            var stored = new StoredRecurringCursor
-            {
-                Template = template,
-                Schedule = schedule,
-                NextOccurrenceUtc = suspensionReasons != JobRecurringScheduleSuspensionReason.None
-                    ? null
-                    : schedule.GetNextOccurrence(createdAtUtc),
-                SuspensionReasons = suspensionReasons,
-                Version = 1,
-                UpdatedAtUtc = createdAtUtc
-            };
-            _recurringCursors.Add(key, stored);
-            return Task.FromResult(new RecurringScheduleSynchronizationResult
-            {
-                Status = RecurringScheduleSynchronizationStatus.Created,
-                Cursor = ToSnapshot(key, stored)
-            });
-        }
-    }
+    private readonly Dictionary<DefinitionKey, RecurringScheduleCursor> _recurringCursors = [];
 
     /// <inheritdoc />
     public Task<IReadOnlyList<RecurringScheduleCursor>> GetDueRecurringSchedulesAsync(
@@ -140,7 +36,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 .OrderBy(pair => pair.Value.NextOccurrenceUtc)
                 .ThenBy(pair => pair.Key.JobKey, StringComparer.Ordinal)
                 .Take(maxCount)
-                .Select(pair => ToSnapshot(pair.Key, pair.Value))
+                .Select(static pair => pair.Value)
                 .ToArray();
             return Task.FromResult(result);
         }
@@ -172,41 +68,13 @@ public sealed partial class InMemoryJobSchedulerStore
                 });
             }
 
-            var definition = _definitions.GetValueOrDefault(key);
-            if (definition is null
-                || !definition.IsPresent
-                || definition.Declaration.JobType != JobType.Recurring)
-            {
-                _recurringCursors.Remove(key);
-                return Task.FromResult(new RecurringMaterializationResult
-                {
-                    Status = RecurringMaterializationStatus.CursorNotFound
-                });
-            }
-
-            var currentTemplate = definition.CreateExecutionTemplate();
-            var currentSchedule = definition.EffectiveConfiguration.Schedule
-                                  ?? throw new InvalidOperationException(
-                                      $"Recurring job '{definition.OwnerKey}/{definition.Declaration.JobKey}' has no effective schedule.");
-            // Snapshot publication and cursor synchronization are separate operations so a replica can briefly observe
-            // a new definition with the previous cursor. Never materialize with that mixed state; the next scheduling
-            // pass will reconcile the cursor before trying again.
-            if (cursor.Template != currentTemplate || cursor.Schedule != currentSchedule)
-            {
-                return Task.FromResult(new RecurringMaterializationResult
-                {
-                    Status = RecurringMaterializationStatus.StaleCursor,
-                    Cursor = ToSnapshot(key, cursor)
-                });
-            }
-
             var template = cursor.Template;
-            if (cursor.IsSuspended || definition.IsDisabled)
+            if (cursor.IsSuspended)
             {
                 return Task.FromResult(new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.Suspended,
-                    Cursor = ToSnapshot(key, cursor)
+                    Cursor = cursor
                 });
             }
 
@@ -216,7 +84,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 return Task.FromResult(new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.StaleCursor,
-                    Cursor = ToSnapshot(key, cursor)
+                    Cursor = cursor
                 });
             }
 
@@ -226,7 +94,7 @@ public sealed partial class InMemoryJobSchedulerStore
                 return Task.FromResult(new RecurringMaterializationResult
                 {
                     Status = RecurringMaterializationStatus.NotDue,
-                    Cursor = ToSnapshot(key, cursor)
+                    Cursor = cursor
                 });
             }
 
@@ -236,90 +104,17 @@ public sealed partial class InMemoryJobSchedulerStore
             var admission = JobExecutionAdmission.Scheduled(
                 materialization, template, CountOutstandingExecutionsUnsafe(template, capacity), capacity);
             var execution = EnqueueUnsafe(admission, now);
-            cursor.NextOccurrenceUtc = nextOccurrence;
-            cursor.Version++;
-            cursor.UpdatedAtUtc = now;
+            _recurringCursors[key] = cursor = cursor with
+            {
+                NextOccurrenceUtc = nextOccurrence, Version = cursor.Version + 1, UpdatedAtUtc = now
+            };
 
             return Task.FromResult(new RecurringMaterializationResult
             {
                 Status = RecurringMaterializationStatus.Materialized,
                 Execution = execution,
-                Cursor = ToSnapshot(key, cursor)
+                Cursor = cursor
             });
         }
-    }
-
-    private void ApplyPolicyToRecurringCursorUnsafe(JobDefinition definition, DateTimeOffset updatedAtUtc)
-    {
-        if (definition.Declaration.JobType != JobType.Recurring)
-        {
-            return;
-        }
-
-        var key = DefinitionKeyOf(definition);
-        if (!_recurringCursors.TryGetValue(key, out var cursor))
-        {
-            return;
-        }
-
-        var effective = definition.EffectiveConfiguration;
-        var schedule = effective.Schedule
-                       ?? throw new InvalidOperationException(
-                           $"Recurring job '{definition.OwnerKey}/{definition.Declaration.JobKey}' has no effective schedule.");
-        var template = definition.CreateExecutionTemplate();
-        var scheduleChanged = cursor.Schedule != schedule;
-        var wasSuspended = cursor.IsSuspended;
-        var hostSuspensionReasons = cursor.SuspensionReasons
-                                    & ~JobRecurringScheduleSuspensionReason.OperatorPolicy;
-        var suspensionReasons = effective.IsDisabled
-            ? hostSuspensionReasons | JobRecurringScheduleSuspensionReason.OperatorPolicy
-            : hostSuspensionReasons;
-
-        cursor.Template = template;
-        cursor.Schedule = schedule;
-        if (suspensionReasons != JobRecurringScheduleSuspensionReason.None)
-        {
-            cursor.NextOccurrenceUtc = null;
-        }
-        else if (scheduleChanged || wasSuspended)
-        {
-            // A policy schedule replacement and a resume are both prospective: never replay suppressed time.
-            cursor.NextOccurrenceUtc = schedule.GetNextOccurrence(updatedAtUtc);
-        }
-
-        cursor.SuspensionReasons = suspensionReasons;
-        cursor.Version++;
-        cursor.UpdatedAtUtc = updatedAtUtc;
-    }
-
-    private static RecurringScheduleCursor ToSnapshot(DefinitionKey key, StoredRecurringCursor cursor)
-    {
-        return new RecurringScheduleCursor
-        {
-            Key = new RecurringScheduleCursorKey
-            {
-                SchedulerScopeKey = key.SchedulerScopeKey,
-                OwnerKey = key.OwnerKey,
-                JobKey = key.JobKey
-            },
-            Template = cursor.Template,
-            Schedule = cursor.Schedule,
-            NextOccurrenceUtc = cursor.NextOccurrenceUtc,
-            SuspensionReasons = cursor.SuspensionReasons,
-            Version = cursor.Version,
-            UpdatedAtUtc = cursor.UpdatedAtUtc
-        };
-    }
-
-    private sealed class StoredRecurringCursor
-    {
-        public required JobExecutionTemplate Template { get; set; }
-        public required RecurringScheduleDefinition Schedule { get; set; }
-        public DateTimeOffset? NextOccurrenceUtc { get; set; }
-        public JobRecurringScheduleSuspensionReason SuspensionReasons { get; set; }
-
-        public bool IsSuspended => SuspensionReasons != JobRecurringScheduleSuspensionReason.None;
-        public long Version { get; set; }
-        public DateTimeOffset UpdatedAtUtc { get; set; }
     }
 }

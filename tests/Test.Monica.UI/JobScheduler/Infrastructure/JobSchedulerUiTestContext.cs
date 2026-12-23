@@ -34,22 +34,24 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         bool isAuthorized = true,
         TimeZoneInfo? schedulerTimeZone = null,
         TimeProvider? timeProvider = null,
-        IJobSchedulerWorkerInsightProvider? workerInsight = null)
+        IJobSchedulerWorkerInsightProvider? workerInsight = null,
+        bool manual = false)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         JSInterop.SetupModule("./_content/Monica.UI.Primitives/popover.js").Mode = JSRuntimeMode.Loose;
         JSInterop.SetupModule("./_content/Monica.JobScheduler.UI/Components/JobPolicyDialog.razor.js").Mode = JSRuntimeMode.Loose;
         var schedulerClock = timeProvider ?? TimeProvider.System;
         var configuredTimeZone = schedulerTimeZone ?? TimeZoneInfo.Utc;
-        Store = new InMemoryJobSchedulerStore(schedulerClock);
-        SeedStore(configuredTimeZone);
 
         var schedulerOptions = new ModuleJobSchedulerOption
         {
             SchedulerScopeKey = SCOPE,
             ProjectName = OWNER,
-            CronTimeZone = configuredTimeZone
+            CronTimeZone = configuredTimeZone,
+            AutonomousWork = !manual
         };
+        Store = new InMemoryJobSchedulerStore(schedulerClock, Options.Create(schedulerOptions));
+        SeedStore(configuredTimeZone);
         Access = new CircuitAccess(isAuthorized);
         Permissions = new SchedulerTestPermissions(Access.IsAuthorizedAsync);
         var facade = new JobSchedulerFacade(
@@ -133,16 +135,6 @@ public sealed class JobSchedulerUiTestContext : BunitContext
             .GetAwaiter().GetResult()!;
         RecurringDefinition = Store.GetDefinitionAsync(SCOPE, OWNER, "Sample.Jobs.RecurringCleanup")
             .GetAwaiter().GetResult()!;
-        Store.SynchronizeRecurringScheduleAsync(new RecurringScheduleSynchronization
-        {
-            CursorKey = new RecurringScheduleCursorKey
-            {
-                SchedulerScopeKey = SCOPE,
-                OwnerKey = OWNER,
-                JobKey = RecurringDefinition.Declaration.JobKey
-            },
-            HostSuspensionReasons = JobRecurringScheduleSuspensionReason.None
-        }).GetAwaiter().GetResult();
     }
 
     internal sealed class CircuitAccess(bool isAuthorized)

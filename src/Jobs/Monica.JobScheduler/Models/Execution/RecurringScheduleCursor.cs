@@ -1,4 +1,4 @@
-using Monica.JobScheduler.Models;
+using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Utils;
 
 namespace Monica.JobScheduler.Models.Execution;
@@ -147,90 +147,6 @@ public sealed record RecurringScheduleCursorKey
 }
 
 /// <summary>
-/// Reconciles the durable cursor of one recurring job with the host-owned suspension reasons.
-/// </summary>
-/// <remarks>
-/// The store derives the effective execution template, schedule, and operator-policy suspension directly from the
-/// persisted definition, so the host only reports its own debug-mode state. Creating a cursor calculates its first
-/// occurrence from the store's authoritative current time. Resuming a suspended cursor, or replacing a schedule,
-/// starts strictly after the store's current time instead of replaying suppressed time. When nothing changed, the
-/// cursor is preserved so unrelated edits cannot skip or duplicate work.
-/// </remarks>
-public sealed record RecurringScheduleSynchronization
-{
-    /// <summary>Gets the automatic owner coordinator grant, when invoked by a hosted coordinator.</summary>
-    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
-
-    /// <summary>
-    /// Gets the recurring job whose cursor is reconciled.
-    /// </summary>
-    public required RecurringScheduleCursorKey CursorKey { get; init; }
-
-    /// <summary>
-    /// Gets the host-owned reasons that prevent automatic materialization. The store always removes any caller-supplied
-    /// <see cref="JobRecurringScheduleSuspensionReason.OperatorPolicy"/> value and derives that reason from the
-    /// persisted definition policy.
-    /// </summary>
-    public JobRecurringScheduleSuspensionReason HostSuspensionReasons { get; init; }
-
-    internal void Validate()
-    {
-        ArgumentNullException.ThrowIfNull(CursorKey);
-        CursorKey.Validate();
-        if ((HostSuspensionReasons
-                & ~(JobRecurringScheduleSuspensionReason.Manual)) != JobRecurringScheduleSuspensionReason.None)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(HostSuspensionReasons),
-                HostSuspensionReasons,
-                "Only Manual is a host-owned suspension reason.");
-        }
-    }
-}
-
-/// <summary>
-/// Describes how a host synchronization affected a recurring cursor.
-/// </summary>
-public enum RecurringScheduleSynchronizationStatus
-{
-    /// <summary>
-    /// A cursor was created for the recurring definition.
-    /// </summary>
-    Created,
-
-    /// <summary>
-    /// The effective template, schedule, or suspension reasons changed and the cursor was updated.
-    /// </summary>
-    Updated,
-
-    /// <summary>
-    /// The cursor already reflected the same effective state.
-    /// </summary>
-    Unchanged,
-
-    /// <summary>
-    /// The addressed definition is absent or no longer recurring; any stale cursor was removed.
-    /// </summary>
-    DefinitionNotRecurring
-}
-
-/// <summary>
-/// Reports the durable result of synchronizing one recurring cursor.
-/// </summary>
-public sealed record RecurringScheduleSynchronizationResult
-{
-    /// <summary>
-    /// Gets the synchronization outcome.
-    /// </summary>
-    public RecurringScheduleSynchronizationStatus Status { get; init; }
-
-    /// <summary>
-    /// Gets the current cursor, or <see langword="null"/> when no cursor exists.
-    /// </summary>
-    public RecurringScheduleCursor? Cursor { get; init; }
-}
-
-/// <summary>
 /// Provides an immutable snapshot of a persistent recurring schedule cursor.
 /// </summary>
 public sealed record RecurringScheduleCursor
@@ -275,6 +191,41 @@ public sealed record RecurringScheduleCursor
     /// Gets when the cursor was last changed in UTC.
     /// </summary>
     public DateTimeOffset UpdatedAtUtc { get; init; }
+
+    // Both declaration publication and operator edits derive the cursor from the same effective policy.
+    internal static RecurringScheduleCursor? Reconcile(JobDefinition definition, RecurringScheduleCursor? current,
+        DateTimeOffset now, bool manual = false)
+    {
+        if (!definition.IsPresent || definition.Declaration.JobType != JobType.Recurring) return null;
+        var effective = definition.EffectiveConfiguration;
+        var template = definition.CreateExecutionTemplate(effective);
+        var schedule = effective.Schedule!;
+        var reasons = manual ? JobRecurringScheduleSuspensionReason.Manual : JobRecurringScheduleSuspensionReason.None;
+        if (effective.IsDisabled) reasons |= JobRecurringScheduleSuspensionReason.OperatorPolicy;
+        if (current is not null && current.Schedule == schedule && current.Template == template
+            && current.SuspensionReasons == reasons) return current;
+
+        // A retained override can conflict with a newly published declaration's other time boundary.
+        if (schedule.EndTimeUtc < schedule.StartTimeUtc)
+            throw new ArgumentException($"The effective schedule for '{template.JobKey}' ends before it starts.");
+
+        return new RecurringScheduleCursor
+        {
+            Key = current?.Key ?? new RecurringScheduleCursorKey
+            {
+                SchedulerScopeKey = definition.SchedulerScopeKey, OwnerKey = definition.OwnerKey, JobKey = template.JobKey
+            },
+            Template = template,
+            Schedule = schedule,
+            SuspensionReasons = reasons,
+            // Preserve overdue work on unrelated edits. Only a new schedule or resume starts prospectively.
+            NextOccurrenceUtc = reasons != JobRecurringScheduleSuspensionReason.None ? null
+                : current is null || current.IsSuspended || current.Schedule != schedule
+                    ? schedule.GetNextOccurrence(now) : current.NextOccurrenceUtc,
+            Version = (current?.Version ?? 0) + 1,
+            UpdatedAtUtc = now
+        };
+    }
 }
 
 /// <summary>

@@ -6,6 +6,8 @@ namespace Monica.JobScheduler.Services.Support;
 /// </summary>
 public sealed class JobSchedulerRuntimeState
 {
+    internal volatile string? OwnerWarning;
+    internal volatile string? CleanupWarning;
     private int _schedulingReady;
     private int _workerReady;
     private int _workerAdmissionPaused;
@@ -26,8 +28,8 @@ public sealed class JobSchedulerRuntimeState
     public DateTimeOffset? LastHistoryCleanupWorkAtUtc => ReadTimestamp(ref _lastHistoryCleanupWorkUtcTicks);
 
     /// <summary>
-    /// Gets whether the local scheduling plane's last cycle succeeded. Stays <see langword="false"/> until the
-    /// first completed cycle.
+    /// Gets whether owner scheduling and lease recovery are operational. Partial owner failures and
+    /// history maintenance warnings degrade health without withdrawing readiness.
     /// </summary>
     public bool SchedulingReady => Volatile.Read(ref _schedulingReady) != 0;
 

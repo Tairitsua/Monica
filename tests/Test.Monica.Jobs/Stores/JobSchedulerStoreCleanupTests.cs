@@ -99,14 +99,11 @@ public sealed class JobSchedulerStoreCleanupTests
     public async Task CleanupHistoryAsync_WhenOwnerIsAbsent_ShouldUseItsPersistedPolicyAndKeepQueuedWork(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, _now);
-        var publication = await fixture.SyncAsync(StoreFixture.OWNER_B, StoreFixture.TriggeredDeclaration("jobs.absent"));
+        await fixture.SyncAsync(StoreFixture.OWNER_B, StoreFixture.TriggeredDeclaration("jobs.absent"));
         await CompleteExecutionsAsync(fixture, StoreFixture.OWNER_B, "jobs.absent", 3);
         await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_B, "jobs.absent", instanceId: "absent-queued");
         await SetRetentionAsync(fixture, StoreFixture.OWNER_B, "jobs.absent", 1);
-        await fixture.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(fixture.Scope, StoreFixture.OWNER_B, [])
-        {
-            ExpectedPreviousManifestHash = publication.ManifestHash
-        }, TestContext.Current.CancellationToken);
+        await fixture.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(fixture.Scope, StoreFixture.OWNER_B, []), TestContext.Current.CancellationToken);
 
         var result = await fixture.Store.CleanupHistoryAsync(
             CleanupRequest(fixture) with { MaxRetainedOrphanedExecutions = 0 }, TestContext.Current.CancellationToken);

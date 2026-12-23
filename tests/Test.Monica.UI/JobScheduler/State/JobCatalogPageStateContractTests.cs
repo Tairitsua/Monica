@@ -321,11 +321,7 @@ public sealed class JobCatalogPageStateContractTests
             Assert.False(retirement.IsCompleted);
 
             await boundary.Store.SyncOwnerSnapshotAsync(
-                new JobOwnerSnapshot(SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, [])
-                {
-                    ExpectedPreviousManifestHash = await boundary.Store.GetOwnerManifestHashAsync(
-                        SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, TestContext.Current.CancellationToken)
-                },
+                new JobOwnerSnapshot(SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, []),
                 TestContext.Current.CancellationToken);
             boundary.LoadCatalog = null;
             replacement.ApplyInitialQuery(false, SchedulerStateTestBoundary.Owner);

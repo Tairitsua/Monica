@@ -127,7 +127,9 @@ Normal return commits. An escaping exception rolls back. Keep writes idempotent 
 
 Definitions, cursors, and gates are keyed by `(SchedulerScopeKey, OwnerKey, JobKey)`, where `JobKey` is the CLR full name. In a unified application model, `OwnerKey` defaults to the stable role ID unless `ApplicationRole.WorkloadOwner` specifies the scheduler owner; standalone hosts use `ModuleJobSchedulerOption.ProjectName`.
 
-- **Manifest replacement fence:** replicas publishing the same owner must contribute the same complete declaration set. Changing an owner's manifest requires supplying its exact prior hash in `ModuleJobSchedulerOption.OwnerManifestReplacements[ownerKey]`; otherwise publication fails closed and workers with a mismatched hash receive no claims. Stop incompatible writers before authorizing replacement.
+- The coordinator atomically publishes its owner's complete definitions, concurrency limits and cursors. Identical snapshots refresh the heartbeat. Empty snapshots mark all previous definitions absent.
+- Drain incompatible replicas before switching. Old coordinators can republish older declarations. Workers require matching manifest hashes. Change job identity for incompatible arguments.
+- Raising `MaxConcurrency` from 1 to 2 preserves queued templates, overdue occurrences and operator overrides. Changed or resumed schedules start prospectively.
 - **Manual mode (`Application:AutonomousWork = false`):** uses a fresh isolated in-memory store even when a relational store is configured. No automatic recurring scheduling, shared publication, shared claims, lease recovery, or cleanup runs; explicit run-now and triggers execute locally and discard history on restart.
 - **Role faults and quarantine:** a startup fault suspends the affected owner before discovery without publishing an empty snapshot. Runtime quarantine stops new claims and relinquishes the owner's coordinator lease once active work settles, preserving healthy sibling owners and queued durable records.
 
@@ -149,7 +151,9 @@ Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one
 
 The worker counts the store grant from the local monotonic request start. It releases claims that miss or cannot fit the first renewal. With defaults, a claim sent at 0 s and received at 4 s renews at 10 s. After timeout at 15 s, retry at 20 s waits for prior I/O and callbacks to exit. Without confirmation, cancellation starts at 28 s. Late success cannot extend ownership. Confirmed loss stops execution.
 
-Critical failure semantics:
+## Readiness and failure handling
+
+- Scheduling continues across owners. Partial owner failure or history cleanup failure reports `Degraded` and preserves readiness. Failure of all eligible owners or lease recovery reports `Unhealthy`.
 - **Uncooperative job code:** code that ignores cancellation holds its slot, pauses new admission, and triggers `StopApplication`; deployment orchestration must terminate the process.
 - **Transient store timeouts:** pending drains set `LocalPlane.WorkerAdmissionPaused` and report `monica.job-scheduler` health as `Degraded` (HTTP 200) while scheduling stays healthy, then probe recovery automatically. Scheduling failure or exhausted drain budgets remain `Unhealthy`.
 - **Telemetry:** subscribe to meters `Monica.JobScheduler.Worker` and `Monica.JobScheduler.Store` (`JobSchedulerStoreMetricNames`).
@@ -158,5 +162,5 @@ Critical failure semantics:
 
 | Symptom | What to check |
 | --- | --- |
-| Job never appears in catalog | Verify type-discovery scope, role activation (`Disabled` excludes the job), `UseSchedulerScope`, store selection, and whether a manifest hash mismatch blocked publication. |
+| Job never appears in catalog | Verify type-discovery scope, role activation (`Disabled` excludes the job), `UseSchedulerScope`, store selection, and the coordinator's latest publication error for that owner. |
 | Queued job stays idle | Check `Application:AutonomousWork`, worker health (`monica.job-scheduler`), `WorkerAdmissionPaused`, owner manifest hash alignment, and coordinator lease state via [scheduler operations](scheduler-operations.md). |

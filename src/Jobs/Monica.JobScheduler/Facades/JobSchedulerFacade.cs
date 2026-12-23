@@ -117,7 +117,7 @@ public sealed partial class JobSchedulerFacade(
     private IReadOnlyList<string> GetLocalOwnerKeys()
     {
         var owners = (localDefinitions ?? [])
-            .Select(definition => definition.OwnerKey ?? options.Value.GetProjectName())
+            .Select(definition => definition.OwnerKey)
             .Concat(activation?.ActiveWorkloadOwners ?? [])
             .Except(activation?.SuspendedWorkloadOwners ?? [], StringComparer.Ordinal)
             .ToHashSet(StringComparer.Ordinal);

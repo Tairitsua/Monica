@@ -89,6 +89,7 @@ public sealed class JobOrchestratorAsyncScopeTests
     {
         return new LocalJobDefinition
         {
+            OwnerKey = "owner-a",
             JobClrType = jobType,
             Declaration = new JobDeclaration
             {

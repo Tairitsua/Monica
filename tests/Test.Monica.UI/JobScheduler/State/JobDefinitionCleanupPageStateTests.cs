@@ -219,8 +219,7 @@ public sealed class JobDefinitionCleanupPageStateTests
             var harness = new Harness(autonomous);
             await harness.Store.SyncOwnerSnapshotAsync(new(SCOPE, OWNER,
                 [new() { JobKey = "first", JobName = "First", JobType = JobType.Triggered, JobArgsKey = "Args" }, new() { JobKey = "second", JobName = "Second", JobType = JobType.Triggered, JobArgsKey = "Args" }]), Token);
-            await harness.Store.SyncOwnerSnapshotAsync(new(SCOPE, OWNER, [])
-                { ExpectedPreviousManifestHash = await harness.Store.GetOwnerManifestHashAsync(SCOPE, OWNER, Token) }, Token);
+            await harness.Store.SyncOwnerSnapshotAsync(new(SCOPE, OWNER, []), Token);
             return harness;
         }
     }

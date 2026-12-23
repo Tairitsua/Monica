@@ -21,7 +21,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         var admission = JobExecutionAdmission.Triggered(request);
         return WriteJobAsync(request.SchedulerScopeKey, request.OwnerKey, request.JobKey,
-            (context, token) => EnqueueAsync(context, admission, token), cancellationToken);
+            (context, _, token) => EnqueueAsync(context, admission, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -31,7 +31,7 @@ public sealed partial class EfCoreJobSchedulerStore
     {
         var admission = JobExecutionAdmission.RunNow(command);
         return WriteJobAsync(command.SchedulerScopeKey, command.OwnerKey, command.JobKey,
-            (context, token) => EnqueueAsync(context, admission, token), cancellationToken);
+            (context, _, token) => EnqueueAsync(context, admission, token), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -706,21 +706,6 @@ public sealed partial class EfCoreJobSchedulerStore
                            && item.JobKey == template.JobKey
                            && (item.State == JobExecutionState.Queued || item.State == JobExecutionState.Running))
             .Select(item => item.InstanceId).Take(capacity).CountAsync(cancellationToken);
-    }
-
-    private static async Task<int> ResolveCurrentMaxConcurrencyAsync(
-        JobSchedulerDbContext dbContext,
-        JobExecutionTemplate template,
-        CancellationToken cancellationToken)
-    {
-        return await dbContext.ExecutionGates.AsNoTracking()
-            .Where(item => item.SchedulerScopeKey == template.SchedulerScopeKey
-                           && item.OwnerKey == template.OwnerKey
-                           && item.JobKey == template.JobKey)
-            .Select(item => (int?)item.MaxConcurrency)
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException(
-                $"Job '{template.OwnerKey}/{template.JobKey}' has no concurrency-gate projection.");
     }
 
     private JobAttemptCompletionResult CompleteAttempt(

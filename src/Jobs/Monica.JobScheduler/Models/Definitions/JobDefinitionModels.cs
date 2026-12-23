@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Monica.Core.TypeDiscovery.Abstractions;
+using Monica.Modules;
 using Monica.JobScheduler.Models.Execution;
 
 namespace Monica.JobScheduler.Models.Definitions;
@@ -52,9 +56,10 @@ public sealed record JobDefinition
     /// Captures the exact effective configuration as a durable execution template. Later declaration, policy, or
     /// schedule edits do not change work that has already entered the queue.
     /// </summary>
-    public JobExecutionTemplate CreateExecutionTemplate()
+    public JobExecutionTemplate CreateExecutionTemplate() => CreateExecutionTemplate(EffectiveConfiguration);
+
+    internal JobExecutionTemplate CreateExecutionTemplate(EffectiveJobConfiguration effective)
     {
-        var effective = EffectiveConfiguration;
         return new JobExecutionTemplate
         {
             SchedulerScopeKey = SchedulerScopeKey,
@@ -78,49 +83,59 @@ public sealed record JobDefinition
 /// Declarations missing from the latest snapshot mark their persisted definitions absent without deleting operator
 /// policy, so a job that returns later resumes with its sticky overrides intact.
 /// </remarks>
-public sealed record JobOwnerSnapshot(
-    string SchedulerScopeKey,
-    string OwnerKey,
-    IReadOnlyList<JobDeclaration> Declarations)
+public sealed record JobOwnerSnapshot
 {
-    /// <summary>
-    /// Gets the persisted manifest hash explicitly authorized for replacement. Changed declarations are rejected
-    /// unless this matches the current hash. Identical publication and first publication need no replacement hash.
-    /// Set this only after incompatible writers have been drained and stopped.
-    /// </summary>
-    public string? ExpectedPreviousManifestHash { get; init; }
-
-    /// <summary>Gets the automatic owner's coordinator grant, when published by the scheduling host.</summary>
-    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
-
-    /// <summary>Computes a stable hash over the normalized, job-key-ordered complete declaration manifest.</summary>
-    public string ComputeManifestHash()
+    /// <summary>Freezes and validates the full owner declaration set, including an intentionally empty set.</summary>
+    public JobOwnerSnapshot(string schedulerScopeKey, string ownerKey, IReadOnlyList<JobDeclaration> declarations)
+        : this(schedulerScopeKey, ownerKey, declarations.Select(static job => job.NormalizeAndValidate()).ToArray())
     {
-        var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
-            NormalizeAndValidate().Declarations, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-        return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
     }
 
-    internal JobOwnerSnapshot NormalizeAndValidate()
+    private JobOwnerSnapshot(string schedulerScopeKey, string ownerKey, JobDeclaration[] jobs)
     {
-        JobSchedulerIdentity.ValidateStandard(SchedulerScopeKey, nameof(SchedulerScopeKey));
-        JobSchedulerIdentity.ValidateStandard(OwnerKey, nameof(OwnerKey));
-        ArgumentNullException.ThrowIfNull(Declarations);
-        var normalized = Declarations
-            .Select(static declaration => declaration.NormalizeAndValidate())
-            .OrderBy(static declaration => declaration.JobKey, StringComparer.Ordinal)
-            .ToArray();
-        var duplicate = normalized
-            .GroupBy(static declaration => declaration.JobKey, StringComparer.Ordinal)
-            .FirstOrDefault(static group => group.Count() > 1);
-        if (duplicate is not null)
-        {
-            throw new ArgumentException(
-                $"Job '{duplicate.Key}' appears more than once in the owner snapshot.",
-                nameof(Declarations));
-        }
+        JobSchedulerIdentity.ValidateStandard(schedulerScopeKey, nameof(schedulerScopeKey));
+        JobSchedulerIdentity.ValidateStandard(ownerKey, nameof(ownerKey));
+        SchedulerScopeKey = schedulerScopeKey;
+        OwnerKey = ownerKey;
+        Array.Sort(jobs, static (a, b) => string.CompareOrdinal(a.JobKey, b.JobKey));
+        for (var i = 1; i < jobs.Length; i++)
+            if (jobs[i - 1].JobKey == jobs[i].JobKey)
+                throw new ArgumentException($"Duplicate job '{jobs[i].JobKey}' in owner '{ownerKey}'.", nameof(jobs));
 
-        return this with { Declarations = normalized };
+        Declarations = Array.AsReadOnly(jobs);
+        HasRecurringJobs = jobs.Any(static job => job.JobType == JobType.Recurring);
+        ManifestHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(jobs, JsonSerializerOptions.Web)));
+    }
+
+    /// <summary>Gets the shared scheduler scope.</summary>
+    public string SchedulerScopeKey { get; }
+
+    /// <summary>Gets the logical owner publishing these declarations.</summary>
+    public string OwnerKey { get; }
+
+    /// <summary>Gets the normalized declarations in ordinal job-key order.</summary>
+    public IReadOnlyList<JobDeclaration> Declarations { get; }
+
+    /// <summary>Gets the content identity shared by publication and worker claims.</summary>
+    public string ManifestHash { get; }
+
+    internal bool HasRecurringJobs { get; }
+
+    /// <summary>Gets the automatic owner's current grant. Attaching a grant reuses the frozen manifest.</summary>
+    public JobCoordinatorLeaseKey? CoordinatorLease { get; init; }
+
+    internal static JobOwnerSnapshot[] CreateLocal(ModuleJobSchedulerOption options,
+        IReadOnlyList<LocalJobDefinition> definitions, ITypeActivationPolicy? activation)
+    {
+        // Discovery has already normalized the declarations. Publish an empty set when the last job is removed.
+        var groups = definitions.ToLookup(static job => job.OwnerKey, StringComparer.Ordinal);
+        var selected = activation?.ActiveWorkloadOwners
+            ?? (groups.Count == 0 ? new[] { options.GetProjectName() } : []);
+        return groups.Select(static group => group.Key).Union(selected, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .Select(owner => new JobOwnerSnapshot(options.SchedulerScopeKey, owner,
+                groups[owner].Select(static job => job.Declaration).ToArray()))
+            .ToArray();
     }
 }
 

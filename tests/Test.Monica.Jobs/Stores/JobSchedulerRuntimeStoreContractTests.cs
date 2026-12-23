@@ -53,11 +53,7 @@ public sealed class JobSchedulerRuntimeStoreContractTests
         observed.ManifestHash.Should().Be(original.ManifestHash);
 
         fixture.Time.Advance(TimeSpan.FromSeconds(10));
-        await fixture.Store.SyncOwnerSnapshotAsync(snapshot with
-        {
-            Declarations = [snapshot.Declarations[0] with { RetryCount = 3 }],
-            ExpectedPreviousManifestHash = original.ManifestHash
-        }, token);
+        await fixture.SyncAsync(snapshot.OwnerKey, snapshot.Declarations[0] with { RetryCount = 3 });
         var changed = (await fixture.Store.QueryOwnerSummariesAsync(fixture.Scope, token)).Single();
         changed.ManifestPublishedAtUtc.Should().Be(NOW.AddSeconds(20));
         changed.ManifestHash.Should().NotBe(original.ManifestHash);

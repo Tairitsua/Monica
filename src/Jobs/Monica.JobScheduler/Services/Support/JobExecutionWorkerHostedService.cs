@@ -26,7 +26,7 @@ namespace Monica.JobScheduler.Services.Support;
 /// </summary>
 internal sealed class JobExecutionWorkerHostedService(
     IJobSchedulerStore store,
-    IReadOnlyList<LocalJobDefinition> localDefinitions,
+    IReadOnlyList<JobOwnerSnapshot> snapshots,
     JobOrchestrator orchestrator,
     JobSchedulerRuntimeState runtimeState,
     TimeProvider timeProvider,
@@ -50,16 +50,10 @@ internal sealed class JobExecutionWorkerHostedService(
     });
     private readonly ModuleJobSchedulerOption _options = schedulerOptions.Value;
     private readonly JobExecutionWorkerMetrics? _metrics = meterFactory is null ? null : new(meterFactory);
-    private readonly LocalOwner[] _localOwners = localDefinitions
-        .GroupBy(definition => definition.OwnerKey ?? schedulerOptions.Value.GetProjectName(), StringComparer.Ordinal)
-        .OrderBy(static owner => owner.Key, StringComparer.Ordinal)
-        .Select(owner => new LocalOwner(
-            owner.Key,
-            owner.Select(static definition => definition.Declaration.JobKey).ToArray(),
-            new JobOwnerSnapshot(
-                schedulerOptions.Value.SchedulerScopeKey,
-                owner.Key,
-                owner.Select(static definition => definition.Declaration).ToArray()).ComputeManifestHash()))
+    private readonly LocalOwner[] _localOwners = snapshots
+        .Where(static owner => owner.Declarations.Count > 0)
+        .Select(static owner => new LocalOwner(owner.OwnerKey,
+            owner.Declarations.Select(static job => job.JobKey).ToArray(), owner.ManifestHash))
         .ToArray();
     private readonly CancellationTokenSource _workerStop = new();
     private readonly object _workerStateGate = new();
@@ -101,7 +95,7 @@ internal sealed class JobExecutionWorkerHostedService(
 
                     if (CanAdmitWork() && _storeRecoveryStarted is null && runtimeState.SetWorker(
                             true,
-                            $"Worker is active for {_localOwners.Length} logical owner(s) with {localDefinitions.Count} local job(s)."))
+                            $"Worker is active for {_localOwners.Length} logical owner(s)."))
                     {
                         RecordState(
                             $"Worker active with {_executions.Count} in-flight execution(s)",
@@ -241,7 +235,7 @@ internal sealed class JobExecutionWorkerHostedService(
     internal async Task ClaimAvailableWorkAsync(CancellationToken workerToken)
     {
         var availableSlots = _options.MaxWorkerExecutionThreads - _executions.Count;
-        if (availableSlots <= 0 || localDefinitions.Count == 0
+        if (availableSlots <= 0 || _localOwners.Length == 0
             || !CanAdmitWork() || workerToken.IsCancellationRequested)
         {
             return;

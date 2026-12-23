@@ -156,7 +156,7 @@ public sealed class JobSchedulerNativeTableStateTests
             JobKey = "Sample.Jobs.SurvivingCleanup",
             JobName = "Surviving cleanup"
         };
-        var published = await context.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(
+        await context.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(
             JobSchedulerUiTestContext.SCOPE,
             "worker-b",
             [retiredDeclaration, survivingDeclaration]), Xunit.TestContext.Current.CancellationToken);
@@ -164,8 +164,7 @@ public sealed class JobSchedulerNativeTableStateTests
         await context.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(
             JobSchedulerUiTestContext.SCOPE,
             "worker-b",
-            [survivingDeclaration])
-            { ExpectedPreviousManifestHash = published.ManifestHash }, Xunit.TestContext.Current.CancellationToken);
+            [survivingDeclaration]), Xunit.TestContext.Current.CancellationToken);
 
         await using var state = context.Services
             .GetRequiredService<JobCatalogPageStateFactory>()
@@ -244,11 +243,7 @@ public sealed class JobSchedulerNativeTableStateTests
         await context.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(
             JobSchedulerUiTestContext.SCOPE,
             JobSchedulerUiTestContext.OWNER,
-            declarations)
-            {
-                ExpectedPreviousManifestHash = await context.Store.GetOwnerManifestHashAsync(
-                    JobSchedulerUiTestContext.SCOPE, JobSchedulerUiTestContext.OWNER, Xunit.TestContext.Current.CancellationToken)
-            }, Xunit.TestContext.Current.CancellationToken);
+            declarations), Xunit.TestContext.Current.CancellationToken);
 
         await using var state = context.Services
             .GetRequiredService<JobCatalogPageStateFactory>()
