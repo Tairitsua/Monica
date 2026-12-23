@@ -135,7 +135,7 @@ public sealed partial class JobSchedulerFacade(
     /// Captures persisted definitions, queue state, and recent execution activity for the configured scope.
     /// </summary>
     /// <param name="cancellationToken">Cancels snapshot loading.</param>
-    /// <returns>A result containing one bounded operational snapshot.</returns>
+    /// <returns>A snapshot with up to 500 definitions, their full retained count, and scope-wide queue counts.</returns>
     public Task<Result<JobSchedulerOverview>> GetOverviewAsync(CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
         {
@@ -167,9 +167,11 @@ public sealed partial class JobSchedulerFacade(
                 cancellationToken: cancellationToken);
 
             await Task.WhenAll(definitionsTask, statisticsTask, recentTask, throughputTask);
+            var definitions = await definitionsTask;
             return new JobSchedulerOverview
             {
-                Definitions = (await definitionsTask).Items,
+                Definitions = definitions.Items,
+                TotalDefinitionCount = definitions.TotalCount,
                 ExecutionStateCounts = await statisticsTask,
                 RecentExecutions = (await recentTask).Items.ConvertAll(item => JobExecutionSummary.From(item)),
                 ExecutionsPerHourLast24h = (await throughputTask).Values.Sum(count => (long)count) / (double)THROUGHPUT_WINDOW_HOURS,

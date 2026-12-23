@@ -209,9 +209,15 @@ public sealed record JobPolicyBatchUpdateResult
 public sealed record JobSchedulerOverview
 {
     /// <summary>
-    /// Gets the definitions currently persisted in the scope, including absent-but-retained definitions.
+    /// Gets the first 500 retained definitions at most, including definitions no longer published.
     /// </summary>
     public required IReadOnlyList<JobDefinition> Definitions { get; init; }
+
+    /// <summary>
+    /// Gets the number of retained definitions reported by the same query before paging.
+    /// When this exceeds <see cref="Definitions"/>.Count, the sample covers only part of the scope.
+    /// </summary>
+    public required int TotalDefinitionCount { get; init; }
 
     /// <summary>
     /// Gets queue counts grouped by durable execution state.

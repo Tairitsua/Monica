@@ -70,11 +70,13 @@ Save policy and schedule changes separately. Both require `JobSchedulerPermissio
 
 - Blank numeric overrides inherit defaults. Zero is valid for retries and retained records. Zero retained records disables count-based cleanup. Concurrency and retention days must be positive.
 - Timeouts use decimal minutes. Validate five- or six-field schedules against the occurrence preview in the scheduler timezone. The display timezone can differ.
-- Failed saves preserve drafts. Compare the latest values after a conflict.
+- Failed saves preserve editor drafts. A pause or resume conflict in the catalog reloads the current page without retrying the action. Review the latest policy before trying again.
 
 ## Reading workbench evidence accurately
 
-Overview loads up to 500 definitions and 12 recent executions. Catalog filters and totals cover at most 2,000 definitions. The pulse samples up to 2,000 executions. Ledger pages hold at most 200 rows. Use scope-wide counts for totals.
+Overview loads up to 500 definitions and 12 recent executions. `JobSchedulerOverview.TotalDefinitionCount` counts all retained definitions, including unpublished ones. When the sample is partial, the pulse shows its coverage beside the attention count. It samples up to 2,000 executions and hides the navigation badge if either sample is truncated. Queue counts still cover the scope.
+
+Catalog filters and totals cover at most 2,000 definitions. Ledger pages hold at most 200 rows.
 
 - Readiness reflects local cycles. Running counts include remote owners. `OwnerOnlineThreshold` measures manifest freshness at three publication intervals.
 - For registry heartbeats, reference `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage, call `AddJobSchedulerServiceDiscoveryInsight()` and grant `ServiceDiscovery.View`. Heartbeats cannot confirm scheduler membership or capacity.

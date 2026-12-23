@@ -141,10 +141,25 @@ public sealed class JobSchedulerFacadeTests
         var overview = await harness.Facade.GetOverviewAsync(TestContext.Current.CancellationToken);
         overview.Status.Should().Be(ResultStatus.Ok);
         overview.Data!.Definitions.Should().HaveCount(2);
+        overview.Data.TotalDefinitionCount.Should().Be(2);
         overview.Data.ExecutionStateCounts[JobExecutionState.Queued].Should().Be(1);
         overview.Data.RecentExecutions.Should().ContainSingle();
         // One execution admitted inside the trailing 24h window averages 1/24 executions per hour.
         overview.Data.ExecutionsPerHourLast24h.Should().BeApproximately(1 / 24d, 0.0001);
+    }
+
+    [Fact]
+    public async Task GetOverviewAsync_WhenDefinitionsExceedTheSample_ShouldReportTheFullRetainedCount()
+    {
+        var harness = await FacadeHarness.CreateAsync();
+        await harness.SyncDefinitions(Enumerable.Range(1, 501)
+            .Select(index => StoreFixture.TriggeredDeclaration($"jobs.{index:D3}")).ToArray());
+
+        var result = await harness.Facade.GetOverviewAsync(TestContext.Current.CancellationToken);
+
+        result.Status.Should().Be(ResultStatus.Ok);
+        result.Data!.Definitions.Should().HaveCount(500);
+        result.Data.TotalDefinitionCount.Should().Be(501);
     }
 
     [Fact]

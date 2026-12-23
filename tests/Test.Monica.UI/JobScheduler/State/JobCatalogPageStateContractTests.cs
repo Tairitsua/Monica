@@ -271,6 +271,36 @@ public sealed class JobCatalogPageStateContractTests
     }
 
     [Fact]
+    public async Task SetDisabledAsync_WhenAnotherOperatorChangedThePolicy_ShouldRejectTheStaleEditAndReadTheNewRevision()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var boundary = new SchedulerStateTestBoundary();
+        await boundary.SeedAsync(token);
+        await using var state = boundary.CreateCatalog();
+        var page = new SchedulerPage(2, 1);
+        var stale = Assert.Single((await state.LoadTableAsync(page, token)).Items);
+        var definition = stale.Definition;
+        var latest = await boundary.Store.UpdatePolicyAsync(SchedulerStateTestBoundary.Scope,
+            definition.OwnerKey, definition.Declaration.JobKey, new JobPolicyChange
+            {
+                Overrides = definition.Policy.Overrides with { MaxRetainedHistoryRecords = 0 },
+                ExpectedConcurrencyStamp = definition.Policy.ConcurrencyStamp
+            }, token);
+
+        var result = await state.SetDisabledAsync(stale, true);
+
+        Assert.Equal(ResultStatus.Conflict, result.Status);
+        Assert.Null(result.Data);
+        var refreshed = Assert.Single((await state.LoadTableAsync(page, token)).Items).Definition;
+        Assert.Equal(definition.Id, refreshed.Id);
+        Assert.Equal(latest.ConcurrencyStamp, refreshed.Policy.ConcurrencyStamp);
+        Assert.Equal(0, refreshed.Policy.Overrides.MaxRetainedHistoryRecords);
+        Assert.False(refreshed.IsDisabled);
+        await boundary.Boundary.Received(1).UpdatePolicyAsync(Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<JobPolicyChange>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SetDisabledAsync_WhenAuthorizationIsRevoked_ShouldClearEvidenceAndLeavePolicyUnchanged()
     {
         var boundary = new SchedulerStateTestBoundary();

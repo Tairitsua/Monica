@@ -288,10 +288,15 @@
                 return;
             }
 
-            var error = result;
+            if (result.Status == ResultStatus.Conflict)
+            {
+                Notifications.Publish(L["Catalog:Messages:PolicyConflict", summary.Definition.EffectiveConfiguration.JobName], MoNoticeKind.Warning);
+                await ReloadTableAsync();
+                return;
+            }
             if (result.IsFailure())
             {
-                Notifications.Publish(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], MoNoticeKind.Error);
+                Notifications.Publish(result.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], MoNoticeKind.Error);
                 return;
             }
 

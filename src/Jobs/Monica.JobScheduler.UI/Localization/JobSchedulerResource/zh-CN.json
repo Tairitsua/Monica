@@ -155,6 +155,7 @@
     "Standing": "状况",
     "LatestFailed": "最近执行失败",
     "AttentionJobs": "需关注的作业",
+    "DefinitionSample": "基于已加载的 {0:N0} 个定义，共保留 {1:N0} 个",
     "FailureSignal": "失败信号",
     "OverrunSignal": "超出样本基线",
     "SkipSignal": "频繁跳过",
@@ -564,6 +565,7 @@
       "PauseUnavailableManual": "手动模式已抑制自动物化；仍可立即执行作业。",
       "ResumedManualRemains": "运维暂停已解除；手动模式仍在抑制自动物化，立即执行仍然可用。",
       "UpdateFailed": "策略更新失败。",
+      "PolicyConflict": "作业“{0}”的策略已变更，本次操作未生效。请核对最新设置后再试。",
       "RunFailed": "作业无法入队。",
       "Queued": "执行 {0} 已入队。"
     },
