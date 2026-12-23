@@ -8,7 +8,7 @@ namespace Monica.DevOps.UI.FileOps.State;
 public enum FileOpsOperationDisposition { Completed, Cancelled, Rejected, Retired }
 
 /// <summary>Identifies real evidence reads and commands for localized presentation.</summary>
-public enum FileOpsOperationKind { LoadPolicy, Browse, ReadText, SaveText, CreateDirectory, DeleteEntry, DeleteSelection, Upload, Download, DownloadSelection, SavePolicy }
+public enum FileOpsOperationKind { LoadPolicy, Browse, ReadText, SaveText, CreateDirectory, DeleteEntry, DeleteSelection, Upload, Download, SavePolicy }
 
 /// <summary>Available local sort keys; directories remain first in either direction.</summary>
 public enum FileOpsSortField { Name, Type, Size, Modified }

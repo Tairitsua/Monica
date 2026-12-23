@@ -36,13 +36,14 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
 
     public override async Task InitAsync(CancellationToken cancellationToken = default)
     {
+        Metadata.EnrichOrValidate();
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
             await CloseAsync();
             var factory = new NMSConnectionFactory(Metadata.BrokerUri);
             _connection = await factory.CreateConnectionAsync(Metadata.AccessKey, Metadata.SecretKey);
-            _connection.ClientId = Metadata.ClientId;
+            if (!string.IsNullOrWhiteSpace(Metadata.ClientId)) _connection.ClientId = Metadata.ClientId;
             if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
             {
                 var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
@@ -81,7 +82,6 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
             }
             if (Metadata.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput)
             {
-                if (string.IsNullOrEmpty(Metadata.QueueName)) throw new ArgumentException("ActiveMQ output requires a queue name.");
                 // NMS dispatches listeners on the input session while callers can send independently.
                 var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
                 var queue = await session.GetQueueAsync(Metadata.QueueName);

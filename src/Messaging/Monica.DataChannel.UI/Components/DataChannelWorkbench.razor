@@ -80,9 +80,7 @@
         }
         else
         {
-            <ChannelDirectory View="view" Query="Query" OnQuery="ChangeFilter" OnReinitialize="ReinitializeAsync" OnClear="ClearHistoryAsync"
-                              OnStart="StartSetupAsync" OnStop="StopSetupAsync" OnRestart="RestartSetupAsync"
-                              IsBusy="IsChannelBusy" SetupBusy="SetupBusy" />
+            <ChannelDirectory View="view" Query="Query" OnQuery="ChangeFilter" OnClear="ClearHistoryAsync" IsBusy="IsChannelBusy" />
         }
         <p class="dc-scope-note"><MoIcon Icon="@MoIcons.Info" Size="16px" />
             <span>@L[Exceptions ? "Design:ExScopeNote" : "Design:ScopeNote"]</span>
@@ -94,7 +92,7 @@
 {
     <DataChannelEvidenceSheet @key="Query.Inspect" Query="Query" Channel="sheetChannel" ExceptionsRoute="Exceptions"
                               IsLoading="loading" IsBusy="@(sheetChannel is not null && IsChannelBusy(sheetChannel.Id))"
-                              OnQuery="ChangeFilter" OnClose="CloseSheet" OnReinitialize="ReinitializeAsync" OnClear="ClearHistoryAsync" />
+                              OnQuery="ChangeFilter" OnClose="CloseSheet" OnClear="ClearHistoryAsync" />
 }
 
 @code {

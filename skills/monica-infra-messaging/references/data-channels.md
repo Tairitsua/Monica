@@ -2,7 +2,7 @@
 
 Use DataChannel (Labs) for a named bidirectional pipeline whose endpoints and middleware are owned by one running .NET host.
 
-A Generic Host declares and starts automatic channels through hosted services. In a web host, call `app.UseMonica()` and `app.MapMonica()` for HTTP components and management endpoints. `Monica.DataChannel` includes built-in UDP and TCP support; install `Monica.DataChannel.Serial` for serial ports, `Monica.DataChannel.ActiveMQ` for OpenWire, or `Monica.DataChannel.Kafka` for Kafka. TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host-owned connection registry. Duplex OpenWire uses separate receiving and sending sessions on one connection. Install `Monica.DataChannel.UI` for the operator workbench.
+A Generic Host declares and starts automatic channels through hosted services. In a web host, call `app.UseMonica()` and `app.MapMonica()` for HTTP components and management endpoints. `Monica.DataChannel` includes built-in UDP and TCP support; install `Monica.DataChannel.Serial` for serial ports, `Monica.DataChannel.ActiveMQ` for OpenWire, or `Monica.DataChannel.Kafka` for Kafka. TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host-owned connection registry. Install `Monica.DataChannel.UI` for the operator workbench.
 
 ## Register setups and send messages
 
@@ -36,7 +36,7 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 - Typed Kafka input is `KafkaInboundMessage`; a null value represents a tombstone and an empty value represents a zero-length record. `KafkaOutboundMessage` carries the raw value, optional key and ordered headers. Typed UDP input is a `UdpDatagram` with its sender, TCP emits `TcpChunk` and accepts `TcpWrite`, serial uses `ReadOnlyMemory<byte>`, and OpenWire text channels use `string`. TCP and serial framing factories create a decoder per socket epoch or port opening. UDP frames each datagram independently unless consecutive datagrams from the same sender are explicitly enabled.
 - On shutdown a typed channel closes admission in both directions, keeps targets available for admitted sends and permits source acknowledgement. `DrainTimeout` defaults to 30 seconds and requests cooperative cancellation when it expires. A target can have accepted a send whose source offset later replays.
 - Existing builder setups still use `SetOuterEndpoint`, `SetInnerEndpoint`, `ChannelDataContext` and the same registered transforms in both directions. Existing byte/string and metadata conventions below apply to that API.
-- **Lifecycle & Manual mode:** with `Application:AutonomousWork = false`, setups stay `Held` until explicitly started via `IDataChannelLifecycle` or `/datachannel-manage`. Components requiring startup-time HTTP middleware/routes cannot materialize manually and require Automatic startup (TCP, UDP, serial, and Kafka support manual start).
+- With `Application:AutonomousWork = false`, setups stay `Held` until explicitly started in the host. Use `IDataChannelLifecycle.StartSetupAsync(setupId, stoppingToken)` with an ID from `GetSetups()`. Components that map HTTP middleware or routes during startup require Automatic startup. TCP, UDP, serial and Kafka support manual start.
 - **Role fault & quarantine:** startup faults isolate all channels owned by the failed role; runtime quarantine stops both directions, drains admitted work, and disposes endpoints. Report critical hook faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault`.
 
 ## Recover outbound writes
@@ -44,6 +44,12 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 Use `WriteAsync` for ordinary sends. It propagates failures and cancellation. TCP client and server `WriteTimeout` defaults to 30 seconds per target, including the lock wait. A shorter caller deadline wins. Cancellation before I/O leaves the connection alone. Interrupted writes retire that socket to protect the next frame, which also interrupts reads on a duplex connection. Reconnecting never replays a message.
 
 For persistent queues, uncertain writes or a custom writer, see [recover outbound writes](data-channel-recovery.md).
+
+## ActiveMQ OpenWire
+
+Queue input and output use `QueueName` and can omit `ClientId`. Duplex channels use separate sessions on one connection.
+
+Input with `TopicName` creates a durable subscription. Supply a stable `ClientId` per replica and a nonblank `SubscriptionName` (default `ActiveMqOptions`). Missing identity fails before connection. Reuse both across restarts. Closing the connection preserves the subscription and its offline messages. Changing either value creates a separate subscription.
 
 ## Native Kafka delivery
 
@@ -71,8 +77,8 @@ For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<by
 
 | Options | Key configuration and behavior |
 | --- | --- |
-| `TcpClientOptions` | `IsClient = true`, unique `ClientAddress.Key`, `ConnectedExtend.Address` (`host:port`), `IsMainConnected` for primary input; reconnects every 2 s. Check `ConnectionEpoch` metadata to reset partial stream frames on reconnect. |
-| `TcpServerOptions` | Set `IsServer = true` with a unique `ServerAddress`. Bind failures fail initialization. A socket error while accepting a connection logs a warning and retries on the same listener after 2 s. Stopping cancels the wait. Optional `ConnectionName` metadata targets one accepted connection. |
+| `TcpClientOptions` | `IsClient = true`, unique `ClientAddress.Key`, `ConnectedExtend.Address` (`host:port`), and `IsMainConnected = true` to receive input on this outbound connection. Reconnects every 2 s. Check `ConnectionEpoch` metadata to reset partial stream frames on reconnect. |
+| `TcpServerOptions` | Set `IsServer = true` with a unique `ServerAddress.Key`. Every accepted peer delivers input independently, even on the same subnet. Each connection has its own decoder. For redundant feeds, use application message identities to deduplicate. Bind failures fail initialization. A socket error while accepting a connection logs a warning and retries on the same listener after 2 s. Stopping cancels the wait. Optional `ConnectionName` metadata targets one accepted connection. |
 | `UdpOptions` | Local bind `Address` and `Port`; output also requires `RemoteAddress` and `RemotePort`. |
 | `SerialPortOptions` | Requires `PortName`. Defaults to 9600-8-N-1, no handshake, DTR/RTS off. A read failure or EOF stops reception and marks the channel unavailable. Reinitialize after restoring the port. |
 
@@ -88,7 +94,7 @@ When an endpoint starts a finite configuration adjustment, capture the host's `D
 
 For external monitoring, select `monica.AddDataChannel().UseManagementApi()`. Grant `DataChannel.View` for `GET /channel-setups`, `GET /channels`, `GET /channels/exceptions/summary` and `GET /channel/{id}/exceptions?count=10`. Encode the channel ID as one path segment. Setup commands, reinitialization and clearing history stay in process. The registration is independent of HTTP endpoints contributed by channel setups.
 
-Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions` on the Console surface. Shared Shell navigation is optional. The directory and exception ledger use `q` for search. Inside an exception inspector, `recordQ` searches the retained records independently.
+Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions` on the Console surface. The workbench shows setup and channel status and supports authorized history clearing and debugging. Run setup commands and `ReInitializeChannelAsync` through `DataChannelFacade` in host code. Use a host-owned lifetime for commands that should continue after the operator leaves. Shared Shell navigation is optional. The directory and exception ledger use `q` for search. Inside an exception inspector, `recordQ` searches the retained records independently.
 
 For untyped capture, pause the listener to edit the keyword and queue depth (1 to 1000). Invalid edits survive polling and block restart. Typed capture keeps its configured capacity. To inspect channels from code, inject `DataChannelFacade`.
 - `GetManagementSnapshotAsync()` returns consistent per-channel status and exception summaries; `ModuleDataChannelOption.RecentExceptionToKeep` (default 10) bounds each channel's shared observable history pool (lifetime counts survive trimming and `ClearChannelExceptionsAsync(id)`).

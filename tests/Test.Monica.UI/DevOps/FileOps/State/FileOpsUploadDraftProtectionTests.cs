@@ -13,7 +13,7 @@ public sealed class FileOpsUploadDraftProtectionTests
     [Fact]
     public async Task UploadAsync_WhenWhitespaceAliasDiscardIsCanceled_ShouldPreserveDiskAndDraftWithoutOpeningInput()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "notes.txt");
         byte[] original = Encoding.UTF8.GetBytes("Original disk text.");
         await File.WriteAllBytesAsync(target, original, TestContext.Current.CancellationToken);
@@ -54,7 +54,7 @@ public sealed class FileOpsUploadDraftProtectionTests
     [Fact]
     public async Task UploadAsync_WhenWhitespaceAliasDiscardIsAffirmed_ShouldConfirmAndOverwriteTheExactNormalizedTarget()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "notes.txt");
         await File.WriteAllTextAsync(target, "Original disk text.", TestContext.Current.CancellationToken);
         await using var state = new FileOpsWorkspaceController(fixture.Facade);
@@ -101,7 +101,7 @@ public sealed class FileOpsUploadDraftProtectionTests
     [InlineData(true)]
     public async Task UploadAsync_WhenDraftChangesDuringInputOpening_ShouldRejectStaleApprovalAndReleaseInputOnce(bool returnsToApprovedText)
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "notes.txt");
         byte[] original = Encoding.UTF8.GetBytes("Original disk text.");
         await File.WriteAllBytesAsync(target, original, TestContext.Current.CancellationToken);

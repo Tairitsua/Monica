@@ -41,13 +41,16 @@ public sealed class TerminalCommandRunner
     /// <summary>Executes one command, preserving plaintext output and observing every callback.</summary>
     /// <remarks>Cancellation or timeout requests process-tree termination. A separate 30-second deadline bounds
     /// the wait for process exit and both output streams to end. Descendants may survive termination.
-    /// The runner still awaits all captured output callbacks, so a stalled callback can prevent completion.</remarks>
+    /// Output lines over 262144 UTF-16 characters or an observer backlog over 4096 queued frames or 4 MiB
+    /// of outstanding UTF-16 payload fail the command and request termination. All accepted callbacks are joined,
+    /// so a stalled callback can still prevent completion.</remarks>
     /// <param name="command">Command text.</param>
     /// <param name="workingDirectory">Process starting directory.</param>
     /// <param name="timeoutSeconds">Optional timeout clamped to the configured range.</param>
     /// <param name="outputCallback">Optional serial async observer, invoked outside capture locks.</param>
     /// <param name="ct">Explicit execution cancellation, not a UI visit lifetime.</param>
     /// <returns>The drained result with exit code -1 for cancellation or command timeout.</returns>
+    /// <exception cref="InvalidDataException">A line or observer backlog exceeded its limit.</exception>
     /// <exception cref="TimeoutException">The cleanup deadline elapsed before exit and stream completion were confirmed.</exception>
     /// <exception cref="AggregateException">Multiple execution, cleanup or callback failures occurred.</exception>
     public async Task<TerminalCommandResult> ExecuteAsync(string command, string workingDirectory,
@@ -68,12 +71,15 @@ public sealed class TerminalCommandRunner
         var result = new TerminalCommandResult { Command = command, WorkingDirectory = workingDirectory };
         var startedAt = Stopwatch.GetTimestamp();
         var captureLock = new object();
-        var queue = Channel.CreateUnbounded<TerminalOutputLine>(new UnboundedChannelOptions
-            { SingleReader = true, AllowSynchronousContinuations = false });
+        var tail = new TerminalOutputBuffer(_options.MaxOutputLines);
+        var queue = outputCallback is null ? null : Channel.CreateBounded<TerminalOutputLine>(
+            new BoundedChannelOptions(4096) { SingleReader = true, SingleWriter = true });
+        var pendingCharacters = 0;
+        Exception? captureFailure = null;
         var accepting = true;
         var failures = new List<Exception>();
         using var process = _processFactory.Create(CreateStartInfo(_environmentDetector.Detect(), command, workingDirectory));
-        var consumer = ConsumeAsync();
+        var consumer = queue is null ? null : ConsumeAsync(queue.Reader, outputCallback!);
         process.OutputReceived += Capture;
         var started = false;
         var drained = false;
@@ -82,7 +88,7 @@ public sealed class TerminalCommandRunner
             _logger.LogInformation("Executing terminal command in {WorkingDirectory}: {Command}", workingDirectory, command);
             started = process.Start();
             if (!started) throw new InvalidOperationException("Failed to start the terminal command process.");
-            process.BeginOutputRead();
+            process.BeginOutputRead(FailCapture);
             await process.WaitForExitAsync(executionCts.Token).ConfigureAwait(false);
             drained = true;
             result.ExitCode = process.ExitCode;
@@ -124,13 +130,14 @@ public sealed class TerminalCommandRunner
             lock (captureLock)
             {
                 accepting = false;
-                queue.Writer.TryComplete();
+                queue?.Writer.TryComplete();
+                if (captureFailure is not null) failures.Add(captureFailure);
             }
             process.OutputReceived -= Capture;
-            var observerFailure = await consumer.ConfigureAwait(false);
+            var observerFailure = consumer is null ? null : await consumer.ConfigureAwait(false);
             if (observerFailure is not null) failures.Add(observerFailure);
             result.Duration = Stopwatch.GetElapsedTime(startedAt);
-            TrimOutput(result.Output);
+            result.Output.AddRange(tail.Snapshot(TerminalOutputNoticeKind.ResultTruncated));
         }
         if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();
         if (failures.Count > 1) throw new AggregateException("Terminal execution or drainage failed.", failures);
@@ -141,26 +148,47 @@ public sealed class TerminalCommandRunner
             if (text is not null) CaptureLine(stream, text);
         }
 
+        void FailCapture(Exception error)
+        {
+            lock (captureLock)
+            {
+                if (!accepting) return;
+                accepting = false;
+                captureFailure = error;
+                executionCts.Cancel();
+            }
+        }
+
         void CaptureLine(string stream, string text, TerminalOutputNotice? notice = null)
         {
             lock (captureLock)
             {
                 if (!accepting) return;
                 var line = new TerminalOutputLine { Stream = stream, Text = text, Notice = notice };
-                result.Output.Add(line);
-                queue.Writer.TryWrite(line);
+                if (queue is not null)
+                {
+                    if (pendingCharacters + text.Length > TerminalOutputBuffer.MAX_TEXT_CHARS ||
+                        !queue.Writer.TryWrite(line))
+                    {
+                        FailCapture(new InvalidDataException("Terminal output exceeded the pending observer budget."));
+                        return;
+                    }
+                    pendingCharacters += text.Length;
+                }
+                tail.Add(line);
             }
         }
 
-        async Task<Exception?> ConsumeAsync()
+        async Task<Exception?> ConsumeAsync(ChannelReader<TerminalOutputLine> reader,
+            Func<TerminalOutputLine, CancellationToken, ValueTask> observe)
         {
             Exception? failure = null;
-            await foreach (var line in queue.Reader.ReadAllAsync().ConfigureAwait(false))
+            await foreach (var line in reader.ReadAllAsync().ConfigureAwait(false))
             {
-                if (outputCallback is null) continue;
-                try { await outputCallback(line, ct).ConfigureAwait(false); }
+                try { await observe(line, ct).ConfigureAwait(false); }
                 catch (OperationCanceledException exception) when (ct.IsCancellationRequested && exception.CancellationToken == ct) { }
                 catch (Exception exception) { failure ??= exception; }
+                finally { lock (captureLock) pendingCharacters -= line.Text.Length; }
             }
             return failure;
         }
@@ -173,19 +201,5 @@ public sealed class TerminalCommandRunner
         foreach (var argument in environment.ShellArguments) info.ArgumentList.Add(argument);
         info.ArgumentList.Add(command);
         return info;
-    }
-
-    private void TrimOutput(List<TerminalOutputLine> output)
-    {
-        var maximum = Math.Max(0, _options.MaxOutputLines);
-        if (maximum == 0) { output.Clear(); return; }
-        if (output.Count <= maximum) return;
-        var removed = output.Count - maximum + 1;
-        output.RemoveRange(0, removed);
-        output.Insert(0, new TerminalOutputLine
-        {
-            Text = $"Output truncated. Removed {removed} earlier line(s).",
-            Notice = new(TerminalOutputNoticeKind.ResultTruncated, Count: removed)
-        });
     }
 }

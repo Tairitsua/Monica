@@ -15,7 +15,7 @@ internal sealed class FileOpsFilesystemFixture : IDisposable
 {
     private readonly string _parent = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Test.Monica.DevOps", "file-ops-services"));
 
-    public FileOpsFilesystemFixture()
+    public FileOpsFilesystemFixture(bool enableWrites = false)
     {
         Root = Path.GetFullPath(Path.Combine(_parent, Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(Root);
@@ -23,6 +23,7 @@ internal sealed class FileOpsFilesystemFixture : IDisposable
         {
             RuntimeConfig = new FileOpsRuntimeConfig { AllowedRoots = [Root], StartupPath = Root }
         }));
+        if (enableWrites) Configure(config => config.AllowWriteOperations = true);
         var policy = new FileOpsPathPolicy();
         Workspace = new FileOpsWorkspaceService(Store, policy, new FileOpsTextInspector(),
             NullLogger<FileOpsWorkspaceService>.Instance);

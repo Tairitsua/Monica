@@ -25,8 +25,9 @@ public interface IFileOpsWorkspaceService
     /// <summary>Reads bounded decoded text with current metadata and policy capabilities.</summary>
     Task<FileOpsFileTextContent> ReadTextFileAsync(string path, CancellationToken cancellationToken = default);
 
-    /// <summary>Replaces the target text using the requested encoding and current write policy.</summary>
-    /// <remarks>No expected-version check, atomic replacement, backup, or rollback is provided.</remarks>
+    /// <summary>Overwrites the target in place using the requested encoding when writes are enabled.</summary>
+    /// <remarks>There is no version check, atomic replacement, backup or rollback. Concurrent edits may be lost.
+    /// A failure or cancellation after opening the file may leave it empty or partially written.</remarks>
     Task SaveTextFileAsync(FileOpsTextUpdateRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Creates one named child under the captured writable parent and returns its full path.</summary>

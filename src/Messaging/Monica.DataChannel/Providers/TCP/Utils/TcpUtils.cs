@@ -78,7 +78,7 @@ public sealed class ConnectedExtend
     public Tuple<string, int>? Address { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the connection starts as the primary connection.
+    /// Enables input delivery on an outbound TCP client. Listeners receive input from every accepted peer.
     /// </summary>
     public bool IsMainConnected { get; set; }
 }

@@ -155,6 +155,7 @@
     "Standing": "Standing",
     "LatestFailed": "Latest execution failed",
     "AttentionJobs": "Jobs needing attention",
+    "DefinitionSample": "Based on {0:N0} of {1:N0} retained definitions",
     "FailureSignal": "Failure signals",
     "OverrunSignal": "Above sampled baseline",
     "SkipSignal": "Frequent skips",
@@ -564,6 +565,7 @@
       "PauseUnavailableManual": "Automatic materialization is already suppressed by Manual mode. Run job now remains available.",
       "ResumedManualRemains": "Operator pause was cleared. Manual mode still keeps automatic materialization suppressed; Run job now remains available.",
       "UpdateFailed": "The policy update failed.",
+      "PolicyConflict": "The policy for {0} changed. Your action was not applied. Review the latest settings before trying again.",
       "RunFailed": "The job could not be queued.",
       "Queued": "Execution {0} was queued."
     },

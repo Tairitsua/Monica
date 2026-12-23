@@ -144,13 +144,6 @@ public class FileOpsBatchDeleteRequest
     public bool Recursive { get; set; } = true;
 }
 
-public class FileOpsArchiveDownloadRequest
-{
-    public List<string> Paths { get; set; } = [];
-
-    public string ArchiveName { get; set; } = string.Empty;
-}
-
 public sealed record FileOpsUploadPayload(string FileName, long Length, Stream Content);
 
 public class FileOpsUploadResult

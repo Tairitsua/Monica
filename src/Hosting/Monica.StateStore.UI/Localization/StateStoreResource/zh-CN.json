@@ -365,7 +365,7 @@
     "ReadOnlyTitle": "仅有查看权限",
     "Ready": "可以开始浏览",
     "ReadyExact": "输入完整 Key 名称以读取此提供者中的载荷。",
-    "ReadyScan": "输入通配模式以扫描 Key 窗口，或切换到精确查找。",
+    "ReadyScan": "扫描会统计所有匹配的 Key，即使页面只展示其中一部分。已知完整 Key 时可用精确查找。",
     "Redis": "Redis",
     "RedisLegend": "Redis 分布式",
     "RedisTarget": "Redis {0} · DB {1}",

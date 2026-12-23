@@ -1,6 +1,6 @@
-using System.IO.Compression;
 using System.Text;
 using Monica.Core.Results;
+using Monica.DevOps.FileOps.Exceptions;
 using Monica.DevOps.FileOps.Models;
 using Test.Monica.DevOps.FileOps.Support;
 using Xunit;
@@ -41,46 +41,30 @@ public sealed class FileOpsResourceOwnershipTests
     }
 
     [Fact]
-    public async Task OpenArchiveDownloadAsync_WhenCallerDisposesOwnedStream_ShouldDeleteItsTemporaryZipAndRetainRecursiveVisibleContent()
+    public async Task OpenDownloadAsync_WhenDirectoryIsRequested_ShouldRejectItWithoutReturningAStream()
     {
         using var fixture = new FileOpsFilesystemFixture();
-        var source = Path.Combine(fixture.Root, "payload");
-        Directory.CreateDirectory(Path.Combine(source, "empty"));
-        Directory.CreateDirectory(Path.Combine(source, "nested"));
-        await File.WriteAllTextAsync(Path.Combine(source, "root.txt"), "Root harmless content", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(source, "nested", "child.txt"), "Nested harmless content", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(source, ".hidden.txt"), "Hidden harmless content", TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(fixture.Root, "child.txt"), "child", token);
 
-        var result = await fixture.Facade.OpenArchiveDownloadAsync(new FileOpsArchiveDownloadRequest
-        {
-            Paths = [source], ArchiveName = "harmless-bundle"
-        }, TestContext.Current.CancellationToken);
+        var result = await fixture.Facade.OpenDownloadAsync(fixture.Root, token);
 
-        Assert.Equal(ResultStatus.Ok, result.Status);
-        Assert.Null(result.Message);
-        var descriptor = Assert.IsType<FileOpsDownloadDescriptor>(result.Data);
-        var ownedArchivePath = descriptor.FullPath;
-        try
-        {
-            Assert.Equal("harmless-bundle.zip", descriptor.FileName);
-            Assert.Equal("application/zip", descriptor.ContentType);
-            Assert.Equal(descriptor.ContentStream.Length, descriptor.SizeBytes);
-            using var archive = new ZipArchive(descriptor.ContentStream, ZipArchiveMode.Read, leaveOpen: true);
-            Assert.Equal(new[] { "payload/", "payload/empty/", "payload/nested/", "payload/nested/child.txt", "payload/root.txt" },
-                archive.Entries.Select(entry => entry.FullName).OrderBy(name => name, StringComparer.Ordinal));
-            using var childReader = new StreamReader(archive.GetEntry("payload/nested/child.txt")!.Open(), Encoding.UTF8);
-            Assert.Equal("Nested harmless content", await childReader.ReadToEndAsync(TestContext.Current.CancellationToken));
-            Assert.Equal(0, archive.GetEntry("payload/empty/")!.Length);
-        }
-        finally
-        {
-            // The descriptor owns this exact temporary path through DeleteOnClose; no global temp sweep is needed.
-            await descriptor.ContentStream.DisposeAsync();
-        }
+        Assert.Equal(ResultStatus.BadRequest, result.Status);
+        Assert.Null(result.Data);
+        Assert.Contains("GeneratedMessages:FileExpected", result.Message);
+    }
 
-        Assert.False(descriptor.ContentStream.CanRead);
-        Assert.False(File.Exists(ownedArchivePath));
-        Assert.True(File.Exists(Path.Combine(source, "nested", "child.txt")));
-        Assert.True(File.Exists(Path.Combine(source, ".hidden.txt")));
+    [Fact]
+    public async Task OpenDownloadAsync_WhenFileExceedsHostLimit_ShouldRejectIt()
+    {
+        using var fixture = new FileOpsFilesystemFixture();
+        var token = TestContext.Current.CancellationToken;
+        fixture.Configure(config => config.MaxUploadFileSizeBytes = config.MaxDownloadFileSizeBytes = 64 * 1024);
+        var path = Path.Combine(fixture.Root, "large.bin");
+        await File.WriteAllBytesAsync(path, new byte[64 * 1024 + 1], token);
+
+        var error = await Assert.ThrowsAsync<FileOpsOperationException>(() => fixture.Transfer.OpenDownloadAsync(path, token));
+
+        Assert.Equal(FileOpsMessageCode.DownloadTooLarge, error.MessageCode);
     }
 }

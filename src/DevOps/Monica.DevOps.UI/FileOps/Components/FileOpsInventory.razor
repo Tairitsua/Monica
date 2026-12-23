@@ -53,10 +53,9 @@
         </div>
     }
 
-    @if (_checked.Length > 0)
+    @if (_showSelection && _checked.Length > 0)
     {
         var selection = _checked;
-        var canZip = selection.All(e => e.IsDirectory || e.CanDownload);
         var canDelete = selection.All(e => e.CanDelete);
         var label = L[Browse?.IsTruncated == true ? "Design:BatchSelectedShown" : "Design:BatchSelected", selection.Length];
         <div class="fo-batch" role="region" aria-label="@label">
@@ -65,20 +64,15 @@
                 <div class="fo-batch-actions">
                     <button type="button" class="fo-ghost" disabled="@Controller.IsBusy"
                             @onclick="() => ClearSelection(selection)">@L["Design:BatchClear"]</button>
-                    <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
-                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DownloadSelection)">
-                            <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
-                        </button>
-                    </MoAuthorize>
                     <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
                         <button type="button" class="mo-vl-soft-action mo-vl-role--error"
-                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DeleteSelection)">
+                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="() => DeleteSelectionAsync(selection)">
                             <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
                         </button>
                     </MoAuthorize>
                 </div>
             </div>
-            <p class="fo-batch-note">@L["Design:BatchZipRule"] @if (!canZip || !canDelete) { @L["Design:BatchIneligible"] }</p>
+            @if (!canDelete) { <p class="fo-batch-note">@L["Design:BatchIneligible"]</p> }
         </div>
     }
 
@@ -122,13 +116,16 @@
             <table class="fo-table">
                 <thead>
                     <tr>
-                        <th class="fo-col-check" scope="col">
-                            <input type="checkbox" class="fo-check" disabled="@Controller.IsBusy" @ref="_selectAll"
-                                   aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
-                                   aria-label="@L["Design:ColSelectAll"]" @bind:get="AllChecked"
-                                   @bind:set="value => SetVisibleSelection(visible, value)" />
-                            <span class="fo-select-caption">@L["Design:ColSelectAll"]</span>
-                        </th>
+                        @if (_showSelection)
+                        {
+                            <th class="fo-col-check" scope="col">
+                                <input type="checkbox" class="fo-check" disabled="@Controller.IsBusy" @ref="_selectAll"
+                                       aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
+                                       aria-label="@L["Design:ColSelectAll"]" @bind:get="AllChecked"
+                                       @bind:set="value => SetVisibleSelection(visible, value)" />
+                                <span class="fo-select-caption">@L["Design:ColSelectAll"]</span>
+                            </th>
+                        }
                         @foreach (var field in Enum.GetValues<FileOpsSortField>())
                         {
                             <th class="@ColumnClass(field)" scope="col" aria-sort="@(Query.Sort == field ? Query.Descending ? "descending" : "ascending" : null)">
@@ -147,13 +144,16 @@
                     {
                         var cap = FileOpsInventoryView.Classify(entry);
                         var inspected = IsInspected(entry);
-                        var selected = Controller.IsSelected(entry);
+                        var selected = _showSelection && Controller.IsSelected(entry);
                         <tr @key="entry.FullPath" class="fo-row @(inspected ? "is-inspected" : null) @(selected ? "is-checked" : null)">
-                            <td class="fo-col-check">
-                                <input type="checkbox" class="fo-check" @bind:get="selected" @bind:set="value => ToggleEntry(entry, value)"
-                                       aria-label="@L["Design:ActCheck", entry.Name]"
-                                       disabled="@Controller.IsBusy" />
-                            </td>
+                            @if (_showSelection)
+                            {
+                                <td class="fo-col-check">
+                                    <input type="checkbox" class="fo-check" @bind:get="selected" @bind:set="value => ToggleEntry(entry, value)"
+                                           aria-label="@L["Design:ActCheck", entry.Name]"
+                                           disabled="@Controller.IsBusy" />
+                                </td>
+                            }
                             <td class="fo-col-name" data-label="@L["Design:ColName"]">
                                 <div class="fo-entry">
                                     <span class="fo-entry-ico @FileOpsInventoryView.Role(cap).ToCssClass()">
@@ -220,7 +220,6 @@
     [Parameter] public EventCallback<FileOpsEntrySummary> Open { get; set; }
     [Parameter] public EventCallback<string> Download { get; set; }
     [Parameter] public EventCallback<FileOpsEntrySummary> Delete { get; set; }
-    [Parameter] public EventCallback DownloadSelection { get; set; }
     [Parameter] public EventCallback DeleteSelection { get; set; }
     [Parameter] public EventCallback Refresh { get; set; }
     [Parameter] public EventCallback Create { get; set; }
@@ -235,14 +234,18 @@
     private bool Mixed => !AllChecked && CheckedVisible != 0;
     private string SortIcon => Query.Descending ? MoIcons.ArrowDown : MoIcons.ArrowUp;
 
-    private bool _canWrite;
+    private bool _canWrite, _canDelete, _showSelection;
 
-    protected override async Task OnInitializedAsync() =>
+    protected override async Task OnInitializedAsync()
+    {
         _canWrite = (await Permissions.EvaluateAsync(FileOpsPermissions.Write)).IsAllowed;
+        _canDelete = (await Permissions.EvaluateAsync(FileOpsPermissions.Delete)).IsAllowed;
+    }
 
     protected override void OnParametersSet()
     {
         _rows = View.Filtered;
+        _showSelection = _canDelete && Browse?.Entries.Any(static entry => entry.CanDelete) == true;
         UpdateSelection();
     }
 
@@ -251,17 +254,17 @@
         if (_retired) return;
         try
         {
-            if (_rows.Count > 0)
+            if (_showSelection && _rows.Count > 0)
             {
                 _import ??= JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver,
                     $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}").AsTask();
                 var module = await _import;
-                if (!_retired && _rows.Count > 0)
+                if (!_retired && _showSelection && _rows.Count > 0)
                     await module.InvokeVoidAsync("setIndeterminate", _selectAll, Mixed);
             }
             if (_retired || !_restoreFocus) return;
             _restoreFocus = false;
-            await (_rows.Count > 0 ? _selectAll : _search).FocusAsync(preventScroll: true);
+            await (_showSelection && _rows.Count > 0 ? _selectAll : _search).FocusAsync(preventScroll: true);
         }
         catch (JSDisconnectedException) { }
         catch (OperationCanceledException) when (_retired) { }
@@ -296,8 +299,8 @@
         UpdateSelection();
     }
 
-    private Task InvokeSelectionAsync(FileOpsEntrySummary[] selection, EventCallback command) =>
-        Controller.MatchesSelection(selection) ? command.InvokeAsync() : Task.CompletedTask;
+    private Task DeleteSelectionAsync(FileOpsEntrySummary[] selection) =>
+        Controller.MatchesSelection(selection) ? DeleteSelection.InvokeAsync() : Task.CompletedTask;
 
     private void ClearSelection(FileOpsEntrySummary[] selection)
     {

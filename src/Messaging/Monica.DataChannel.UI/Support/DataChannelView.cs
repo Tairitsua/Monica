@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
-using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Models;
 using Monica.UI.Icons;
@@ -196,8 +195,6 @@ public sealed class ChannelEvidence
     public int Trimmed => Math.Max(0, Lifetime - Retained);
     public bool HistoricalOnly => Retained == 0 && Lifetime > 0;
     public bool NeedsAttention => Initialization == "Unavailable" || Blocked.Count > 0 || HasCommitRetry || Retained > 0 || HasBackpressure;
-    public bool CanReinitialize => !Status.IsInitializing && (Setup is null ||
-        Setup is { Mode: not ActivationMode.Disabled, State: DataChannelSetupState.Running or DataChannelSetupState.Failed });
     public int Rank => Initialization == "Unavailable" ? 0 : Blocked.Count > 0 ? 1 : HasCommitRetry ? 2 : Retained > 0 ? 3 :
         HasBackpressure ? 4 : Initialization == "Initializing" ? 5 : HistoricalOnly ? 6 : Initialization == "NotInitialized" ? 7 : 8;
     public bool IsRunningClean => Rank == 8;

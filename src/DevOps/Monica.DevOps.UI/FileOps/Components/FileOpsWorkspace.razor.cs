@@ -277,7 +277,6 @@ public partial class FileOpsWorkspace
         if (!_retired) await _controller.ReloadAsync(ConfirmDiscardAsync);
     });
     private Task DownloadAsync(string path) => CommandAsync(() => _controller.DownloadAsync(path, TransferAsync), path);
-    private Task DownloadSelectionAsync() => CommandAsync(() => _controller.DownloadSelectedAsync("files.zip", TransferAsync), null);
     private Task DeleteAsync(FileOpsEntrySummary entry) => CommandAsync(() => _controller.DeleteEntryAsync(entry, ConfirmDeleteAsync), entry.FullPath);
     private Task DeleteSelectionAsync() => CommandAsync(() => _controller.DeleteSelectedAsync(ConfirmDeleteAsync), null);
 

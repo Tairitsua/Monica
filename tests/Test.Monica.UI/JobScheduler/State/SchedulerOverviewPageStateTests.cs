@@ -408,6 +408,7 @@ public sealed class SchedulerOverviewPageStateTests
     private static JobSchedulerOverview Snapshot(DateTimeOffset? capturedAt = null) => new()
     {
         Definitions = [],
+        TotalDefinitionCount = 0,
         ExecutionStateCounts = new Dictionary<global::Monica.JobScheduler.Models.Execution.JobExecutionState, int>(),
         RecentExecutions = [],
         CapturedAtUtc = capturedAt ?? InitialTime

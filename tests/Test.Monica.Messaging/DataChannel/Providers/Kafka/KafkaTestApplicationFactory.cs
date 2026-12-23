@@ -242,6 +242,12 @@ internal sealed class ScriptedKafkaConsumer
         Client = KafkaNativeClientProxy.Create<IConsumer<byte[], byte[]>>(Invoke);
     }
 
+    internal void ReportTransportError()
+    {
+        _ownership.Enqueue(callbacks => callbacks.Error!.Invoke(new Error(ErrorCode.Local_Transport)));
+        _wake.Set();
+    }
+
     internal void Assign(params int[] partitions) => Ownership(partitions, (callbacks, values) => callbacks.Assigned(values), true);
     internal void Revoke(params int[] partitions) => Ownership(partitions, (callbacks, values) => callbacks.Revoked(values), false);
     internal void Lose(params int[] partitions) => Ownership(partitions, (callbacks, values) => callbacks.Lost(values), false);

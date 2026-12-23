@@ -15,7 +15,7 @@ internal sealed class ControlledFileOpsServices : IFileOpsWorkspaceService, IFil
     public static string Root { get; } = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "controlled-file-ops"));
 
     public Func<CancellationToken, Task<FileOpsRuntimeConfig>> ReadConfig { get; set; } =
-        _ => Task.FromResult(new FileOpsRuntimeConfig { AllowedRoots = [Root], StartupPath = Root });
+        _ => Task.FromResult(new FileOpsRuntimeConfig { AllowedRoots = [Root], StartupPath = Root, AllowWriteOperations = true });
     public Func<string?, CancellationToken, Task<FileOpsBrowseResult>> Browse { get; set; } =
         (path, _) => Task.FromResult(DirectorySnapshot(path ?? Root));
     public Func<string, CancellationToken, Task<FileOpsFileTextContent>> ReadText { get; set; } =
@@ -33,8 +33,6 @@ internal sealed class ControlledFileOpsServices : IFileOpsWorkspaceService, IFil
     public Func<FileOpsRuntimeConfig, CancellationToken, Task> SaveConfig { get; set; } = (_, _) => Task.CompletedTask;
     public Func<string, CancellationToken, Task<FileOpsDownloadDescriptor>> OpenDownload { get; set; } =
         (path, _) => Task.FromResult(Descriptor(path));
-    public Func<FileOpsArchiveDownloadRequest, CancellationToken, Task<FileOpsDownloadDescriptor>> OpenArchive { get; set; } =
-        (request, _) => Task.FromResult(Descriptor(Path.Combine(Root, request.ArchiveName)));
     public Func<string, string, long, Stream, bool, CancellationToken, Task<FileOpsEntrySummary>> Upload { get; set; } =
         (parent, name, length, _, _, _) => Task.FromResult(Entry(Path.Combine(parent, name), size: length));
 
@@ -47,7 +45,6 @@ internal sealed class ControlledFileOpsServices : IFileOpsWorkspaceService, IFil
     public List<(FileOpsBatchDeleteRequest Request, CancellationToken Token)> BatchDeletes { get; } = [];
     public List<(FileOpsRuntimeConfig Config, CancellationToken Token)> ConfigSaves { get; } = [];
     public List<(string Path, CancellationToken Token)> Downloads { get; } = [];
-    public List<(FileOpsArchiveDownloadRequest Request, CancellationToken Token)> Archives { get; } = [];
     public List<(string Parent, string Name, bool Overwrite, CancellationToken Token)> Uploads { get; } = [];
 
     public FileOpsFacade CreateFacade()
@@ -119,13 +116,6 @@ internal sealed class ControlledFileOpsServices : IFileOpsWorkspaceService, IFil
     {
         Downloads.Add((path, cancellationToken));
         return OpenDownload(path, cancellationToken);
-    }
-
-    public Task<FileOpsDownloadDescriptor> OpenArchiveDownloadAsync(FileOpsArchiveDownloadRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        Archives.Add((request, cancellationToken));
-        return OpenArchive(request, cancellationToken);
     }
 
     public static FileOpsBrowseResult DirectorySnapshot(string path, params FileOpsEntrySummary[] entries) => new()

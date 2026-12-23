@@ -1,3 +1,5 @@
+using Monica.DevOps.Terminal.Services.Support;
+using Monica.Modules;
 using Monica.DevOps.Terminal.Models;
 using Monica.Testing.Time;
 using Test.Monica.DevOps.Terminal.Support;
@@ -239,5 +241,81 @@ public sealed class TerminalCommandRunnerTests
         Assert.True(info.RedirectStandardError);
         Assert.False(info.RedirectStandardInput);
         Assert.True(info.CreateNoWindow);
+    }
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task ExecuteAsync_WhenOutputExceedsLimit_ShouldRetainExactTail(int limit)
+    {
+        await using var fixture = new TerminalRuntimeFixture(new ModuleTerminalOption { MaxOutputLines = limit });
+        var process = fixture.Factory.NextProcess;
+        var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, null, ct: TestContext.Current.CancellationToken);
+        for (var i = 0; i < 10000; i++) process.Emit(i.ToString(), i % 2 == 0 ? "stdout" : "stderr");
+        process.Complete();
+        var output = (await execution).Output;
+        Assert.Equal(limit, output.Count);
+        if (limit == 0) return;
+        Assert.Equal(10001L - limit, output[0].GetNotice()!.Count);
+        if (limit == 3)
+        {
+            Assert.Equal(("stdout", "9998"), (output[1].Stream, output[1].Text));
+            Assert.Equal(("stderr", "9999"), (output[2].Stream, output[2].Text));
+        }
+    }
+
+    [Fact]
+    public void Add_WhenTextBudgetIsFull_ShouldEvictBeforeTakingASnapshot()
+    {
+        var buffer = new TerminalOutputBuffer(2000);
+        var line = new TerminalOutputLine { Text = new string('x', 256 * 1024) };
+        for (var i = 0; i < 12; i++) buffer.Add(line);
+        Assert.Equal(4, buffer.RemovedLines);
+        Assert.Equal(9, buffer.Snapshot(TerminalOutputNoticeKind.ResultTruncated).Count());
+    }
+
+    [Fact]
+    public async Task ReadLinesAsync_WhenLineCrossesBuffers_ShouldPreserveBoundariesAndRejectOversizeInput()
+    {
+        var text = new string('a', 4095);
+        List<string> lines = [];
+        await SystemTerminalProcess.ReadLinesAsync(new StringReader(text + "\r\n\rB\n\nlast"), lines.Add);
+        Assert.Equal(new[] { text, "", "B", "", "last" }, lines);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SystemTerminalProcess.ReadLinesAsync(new StringReader(new string('x', 256 * 1024 + 1)), lines.Add));
+        Assert.Equal(5, lines.Count);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenObserverFallsBehind_ShouldFailAndDrainOnlyAcceptedOutput()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new TerminalRuntimeFixture();
+        var process = fixture.Factory.NextProcess;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var received = new List<char>();
+        var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, null, async (line, _) =>
+        {
+            received.Add(line.Text[0]);
+            entered.TrySetResult();
+            await release.Task;
+        }, ct);
+        try
+        {
+            process.Emit(new string('a', 256 * 1024));
+            await entered.Task.WaitAsync(ct);
+            for (var i = 1; i < 10; i++) process.Emit(new string((char)('a' + i), 256 * 1024));
+            await process.KillRequested.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            process.Complete();
+            Assert.False(execution.IsCompleted);
+        }
+        finally
+        {
+            release.TrySetResult();
+            process.Complete();
+        }
+        await Assert.ThrowsAsync<InvalidDataException>(() => execution);
+        Assert.Equal("abcdefgh", new string([.. received]));
     }
 }

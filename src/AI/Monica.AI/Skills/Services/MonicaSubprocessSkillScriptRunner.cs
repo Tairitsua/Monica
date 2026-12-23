@@ -10,7 +10,7 @@ namespace Monica.AI.Skills.Services;
 /// <remarks>
 /// This runner is intentionally small and mirrors Agent Framework's sample runner behavior. It maps common
 /// script extensions to local interpreters, passes the Agent Framework string-array arguments unchanged, captures
-/// standard output and standard error, and kills the process tree when the invocation is cancelled.
+/// up to 4 MiB of UTF-16 text per stream, and requests tree termination on overflow or cancellation.
 /// Hosts that need sandboxing, allow-lists, secrets isolation, or remote execution should provide their own
 /// <see cref="AgentFileSkillScriptRunner"/> instead.
 /// </remarks>
@@ -53,28 +53,10 @@ internal static class MonicaSubprocessSkillScriptRunner
         var startInfo = CreateStartInfo(script);
         AddArguments(startInfo, arguments);
 
-        Process? process = null;
         try
         {
-            process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return $"Error: Failed to start process for script '{script.Name}'.";
-            }
-
-            var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-
-            var output = await outputTask.ConfigureAwait(false);
-            var error = await errorTask.ConfigureAwait(false);
-            return FormatResult(output, error, process.ExitCode);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            process?.Kill(entireProcessTree: true);
-            throw;
+            var (output, error, exitCode) = await SkillProcessOutput.RunAsync(startInfo, cancellationToken).ConfigureAwait(false);
+            return FormatResult(output, error, exitCode);
         }
         catch (OperationCanceledException)
         {
@@ -83,10 +65,6 @@ internal static class MonicaSubprocessSkillScriptRunner
         catch (Exception ex)
         {
             return $"Error: Failed to execute script '{script.Name}': {ex.Message}";
-        }
-        finally
-        {
-            process?.Dispose();
         }
     }
 

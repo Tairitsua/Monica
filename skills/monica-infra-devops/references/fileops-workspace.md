@@ -1,6 +1,6 @@
 # FileOps workspace and host policy
 
-Reference `Monica.DevOps` for host filesystem access and `Monica.DevOps.UI` for the Console workbench. Create the allowed directories before registration. Supply `dataRoot` and `readOnlyDirectory` as explicit host paths.
+Reference `Monica.DevOps` for host filesystem access and `Monica.DevOps.UI` for the Console workbench. Create the allowed directories before registration. Supply `dataRoot` as an explicit host path.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -8,10 +8,7 @@ builder.AddMonica(monica =>
     monica.AddFileOps(options => options.RuntimeConfig = new()
     {
         AllowedRoots = [dataRoot],
-        StartupPath = dataRoot,
-        ReadOnlyPaths = [readOnlyDirectory],
-        AllowWriteOperations = true,
-        AllowDeleteOperations = false
+        StartupPath = dataRoot
     });
     monica.AddFileOpsUI();
 });
@@ -23,7 +20,7 @@ Call `app.UseMonica()` and `app.MapMonica()` in the web host. `AddUIShell()` is 
 | --- | --- |
 | `FileOps.View` | `/ui/file-ops`, directory listings, file inspection and runtime policy reads |
 | `FileOps.ManagePolicy` | `/ui/file-ops/policy` and policy writes. Editors also need View to load the policy. |
-| `FileOps.Download` | File and ZIP transfers |
+| `FileOps.Download` | Single-file downloads |
 | `FileOps.Write` | Text saves, directory creation and uploads |
 | `FileOps.Delete` | File and directory removals |
 
@@ -35,7 +32,7 @@ Preview normalized values before applying a policy. Applying replaces the policy
 
 | Setting | Default | Constraint |
 | --- | --- | --- |
-| Writes and deletes | Writes enabled, deletes disabled | Independent switches |
+| Writes and deletes | Both disabled | Independent switches |
 | Hidden entries | Hidden | Includes dot-prefixed names and hidden attributes |
 | Text size | 512 KiB | Minimum 4 KiB |
 | Upload size | 20 MiB | Minimum 64 KiB |
@@ -46,10 +43,12 @@ Preview normalized values before applying a policy. Applying replaces the policy
 
 - File and policy pages share drafts within a circuit. Applying a policy that invalidates an unsaved file requires confirmation for that file and draft revision. Absolute `path` and `file` query values can appear in browser history and request logs. The inspector rechecks policy on open.
 - `BrowseAsync` returns a bounded list with `EntryLimit` and `IsTruncated`. There is no total count or paging. Search, counts and select-all use displayed rows. Changing filters can leave checked rows hidden. Review exact targets before a batch action.
-- Preview uses bounded text detection. Saving also requires a writable target and an allowed extension. Send an empty string to clear text. Missing or null content fails. Saving replaces the full text using the supplied encoding without a version check, atomic replacement, backup or rollback. A failed reread can follow a successful write.
+- To create directories, upload files or save text, set `AllowWriteOperations = true` in `RuntimeConfig` and grant `FileOps.Write`. Use `ReadOnlyPaths` to exclude protected locations within the allowed roots. Deletion requires its own policy and permission.
+- Preview uses bounded text detection. Saving requires a writable target and an allowed extension. Send an empty string to clear text. Missing or null content fails.
+- Saving overwrites the file in place using the supplied encoding. Concurrent edits can be lost and an interrupted write can leave an empty or incomplete file. There is no version check, atomic replacement, backup or rollback. A failed reread can follow a successful write.
 
 ## Transfers and destructive results
 
 - Uploading a same-name file replaces it. A copy failure or cancellation can leave partial content.
-- Callers own download streams. ZIP downloads include visible descendants, preserve empty directories and distinguish duplicate archive names. Closing the stream removes the temporary archive. Browser confirmation indicates transfer initiation only.
+- Use `OpenDownloadAsync(path)` for one visible file within the download limit. Dispose the returned content stream after transfer. The Console buffers the file in the browser and confirms only that the download started. Checked rows are for batch deletion.
 - Allowed roots cannot be deleted. Recursive deletion includes directory contents. `DeleteEntriesAsync` checks one policy snapshot, deduplicates targets in original order and stops on the first failure. Earlier deletions remain applied. Refresh the directory before retrying because failures omit a partial-success list.

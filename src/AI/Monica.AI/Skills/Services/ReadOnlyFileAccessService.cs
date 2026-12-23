@@ -141,7 +141,7 @@ internal sealed class ReadOnlyFileAccessService(
     /// </summary>
     /// <remarks>
     /// The <c>--no-config</c> option ignores the host's <c>RIPGREP_CONFIG_PATH</c> configuration file;
-    /// repository ignore files still apply. The <c>--</c> marker ends option parsing before the pattern and search path.
+    /// each process stream must fit within 4 MiB of UTF-16 text before paging. Repository ignore files still apply. The <c>--</c> marker ends option parsing before the pattern and search path.
     /// </remarks>
     /// <exception cref="ArgumentException">The pattern is null or whitespace, or a ripgrep argument contains a NUL character.</exception>
     public async Task<ReadOnlyFileSearchResult> SearchFilesAsync(
@@ -195,7 +195,7 @@ internal sealed class ReadOnlyFileAccessService(
     /// </summary>
     /// <remarks>
     /// The <c>--no-config</c> option ignores the host's <c>RIPGREP_CONFIG_PATH</c> configuration file;
-    /// repository ignore files still apply. The <c>--</c> marker ends option parsing before the list path.
+    /// each process stream must fit within 4 MiB of UTF-16 text before paging. Repository ignore files still apply. The <c>--</c> marker ends option parsing before the list path.
     /// </remarks>
     /// <exception cref="ArgumentException">A ripgrep argument contains a NUL character.</exception>
     public async Task<ReadOnlyFileListResult> ListFilesAsync(
@@ -383,34 +383,16 @@ internal sealed class ReadOnlyFileAccessService(
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
 
         var startInfo = BuildProcessStartInfo(options.RipgrepExecutablePath, arguments);
-        using var process = new Process { StartInfo = startInfo };
         try
         {
-            if (!process.Start())
-            {
-                throw new InvalidOperationException("Failed to start ripgrep.");
-            }
-
-            var outputTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-            var errorTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
-
-            await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-            var output = await outputTask.ConfigureAwait(false);
-            var error = await errorTask.ConfigureAwait(false);
-
-            if (process.ExitCode == 0 || treatExitCodeOneAsSuccess && process.ExitCode == 1)
-            {
-                return output;
-            }
-
-            throw new InvalidOperationException(
-                string.IsNullOrWhiteSpace(error)
-                    ? $"Ripgrep exited with code {process.ExitCode}."
-                    : $"Ripgrep exited with code {process.ExitCode}: {error.Trim()}");
+            var (output, error, code) = await SkillProcessOutput.RunAsync(startInfo, timeoutCts.Token).ConfigureAwait(false);
+            if (code == 0 || treatExitCodeOneAsSuccess && code == 1) return output;
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? $"Ripgrep exited with code {code}."
+                : $"Ripgrep exited with code {code}: {error.Trim()}");
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeoutCts.IsCancellationRequested)
         {
-            TryKillProcess(process);
             throw new TimeoutException($"Ripgrep exceeded the configured timeout of {timeoutSeconds} seconds.");
         }
         catch (System.ComponentModel.Win32Exception ex)
@@ -419,40 +401,6 @@ internal sealed class ReadOnlyFileAccessService(
             throw new InvalidOperationException(
                 $"Ripgrep executable '{startInfo.FileName}' was not found or could not be started. Configure RipgrepExecutablePath or install rg.",
                 ex);
-        }
-        finally
-        {
-            if (process.StartInfo.FileName is not null && !HasProcessExited(process))
-            {
-                TryKillProcess(process);
-            }
-        }
-    }
-
-    private static void TryKillProcess(Process process)
-    {
-        try
-        {
-            if (!HasProcessExited(process))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-        catch
-        {
-            // Best effort cleanup only. The original tool error is more useful to the agent.
-        }
-    }
-
-    private static bool HasProcessExited(Process process)
-    {
-        try
-        {
-            return process.HasExited;
-        }
-        catch (InvalidOperationException)
-        {
-            return true;
         }
     }
 

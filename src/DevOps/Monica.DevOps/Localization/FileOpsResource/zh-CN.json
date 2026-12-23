@@ -23,7 +23,6 @@
     "BatchDeleteFailed": "删除选中条目失败：{0}",
     "UploadFailed": "向“{0}”上传文件失败：{1}",
     "DownloadFailed": "下载文件“{0}”失败：{1}",
-    "ArchiveDownloadFailed": "下载选中条目失败：{0}",
     "ObserveFileFailed": "无法读取文件“{0}”的状态：{1}"
   },
   "GeneratedMessages": {

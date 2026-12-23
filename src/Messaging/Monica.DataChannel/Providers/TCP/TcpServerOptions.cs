@@ -6,6 +6,8 @@ namespace Monica.DataChannel.Providers.TCP
     /// <summary>
     /// Configures a TCP listener endpoint for a data-channel pipeline.
     /// </summary>
+    /// <remarks>Each accepted peer delivers input independently and owns a separate decoder.
+    /// The application decides how to handle duplicate feeds.</remarks>
     public class TcpServerOptions : FramedTransportOptions<TcpServerEndpoint, TcpChunk, TcpWrite>
     {
         /// <summary>

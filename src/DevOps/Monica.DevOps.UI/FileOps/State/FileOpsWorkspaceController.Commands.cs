@@ -1,5 +1,4 @@
 using System.Runtime.ExceptionServices;
-using Monica.Core.Results;
 using Monica.DevOps.FileOps.Models;
 
 namespace Monica.DevOps.UI.FileOps.State;
@@ -129,41 +128,25 @@ public sealed partial class FileOpsWorkspaceController
         };
     });
 
-    /// <summary>Opens one real owned descriptor and lends it to a drained browser transfer callback.</summary>
-    public Task<FileOpsOperationDisposition> DownloadAsync(string path, FileOpsDownloadCallback transfer) => Admit(() =>
-    {
-        var target = path;
-        return () => TransferAsync(() => _facade.OpenDownloadAsync(target, _token), FileOpsOperationKind.Download, transfer);
-    });
+    /// <summary>Lends one file to the browser callback and closes the stream after the callback finishes.</summary>
+    public Task<FileOpsOperationDisposition> DownloadAsync(string path, FileOpsDownloadCallback transfer) =>
+        Admit(() => () => TransferAsync(path, transfer));
 
-    /// <summary>Archives the frozen checked directories/downloadable files and drains browser initiation.</summary>
-    /// <remarks>Archive recursion is governed by the actual service, not the displayed directory cap.
-    /// This operation supplies no total archive-size limit or completed-browser-persistence acknowledgment.</remarks>
-    public Task<FileOpsOperationDisposition> DownloadSelectedAsync(string archiveName, FileOpsDownloadCallback transfer) => Admit(() =>
-    {
-        var paths = _browse?.Entries.Where(entry => _selected.Contains(entry.FullPath) && (entry.IsDirectory || entry.CanDownload))
-            .Select(entry => entry.FullPath).ToList() ?? [];
-        var request = new FileOpsArchiveDownloadRequest { Paths = paths, ArchiveName = archiveName };
-        return () => paths.Count == 0 ? Task.FromResult(FileOpsOperationDisposition.Rejected)
-            : TransferAsync(() => _facade.OpenArchiveDownloadAsync(request, _token), FileOpsOperationKind.DownloadSelection, transfer);
-    });
-
-    private async Task<FileOpsOperationDisposition> TransferAsync(
-        Func<Task<Result<FileOpsDownloadDescriptor>>> open, FileOpsOperationKind kind, FileOpsDownloadCallback transfer)
+    private async Task<FileOpsOperationDisposition> TransferAsync(string path, FileOpsDownloadCallback transfer)
     {
         if (IsRetired) return FileOpsOperationDisposition.Retired;
-        var result = await open();
+        var result = await _facade.OpenDownloadAsync(path, _token);
         // Disposal owns even a descriptor produced by a cancellation-ignoring service after retirement.
         var descriptor = result.Data;
         if (descriptor is null)
         {
-            if (!IsRetired) LastCommand = FileOpsOutcome.From(kind, result, hasData: false);
+            if (!IsRetired) LastCommand = FileOpsOutcome.From(FileOpsOperationKind.Download, result, hasData: false);
             return Disposition;
         }
         return await UseStreamAsync(descriptor.ContentStream, async () =>
         {
             if (IsRetired) return FileOpsOperationDisposition.Retired;
-            var outcome = FileOpsOutcome.From(kind, result);
+            var outcome = FileOpsOutcome.From(FileOpsOperationKind.Download, result);
             if (!outcome.Succeeded) { LastCommand = outcome; return Disposition; }
             LastCommand = null;
             var initiated = await transfer(descriptor, _token);

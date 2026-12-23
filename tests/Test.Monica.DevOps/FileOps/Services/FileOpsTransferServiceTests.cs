@@ -14,7 +14,7 @@ public sealed class FileOpsTransferServiceTests
     [InlineData(false)]
     public async Task UploadAsync_WhenTargetIsConfiguredReadOnly_ShouldRejectBeforeChangingExistingOrCreatingMissingFile(bool exists)
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "protected.txt");
         byte[] original = Encoding.UTF8.GetBytes("Original harmless content.");
         if (exists)
@@ -48,7 +48,7 @@ public sealed class FileOpsTransferServiceTests
     public async Task UploadAsync_WhenSmallWritablePayloadCompletes_ShouldReturnMetadataOfClosedCreatedOrReplacedFile(
         bool exists, bool overwrite)
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "writable.txt");
         if (exists)
         {
@@ -114,7 +114,7 @@ public sealed class FileOpsTransferServiceTests
     [Fact]
     public async Task SaveUploadAsync_WhenWritableTargetExistsAndOverwriteIsFalse_ShouldPreserveOriginalBytes()
     {
-        using var fixture = new FileOpsFilesystemFixture();
+        using var fixture = new FileOpsFilesystemFixture(enableWrites: true);
         var target = Path.Combine(fixture.Root, "existing.txt");
         byte[] original = Encoding.UTF8.GetBytes("Existing harmless content.");
         await File.WriteAllBytesAsync(target, original, TestContext.Current.CancellationToken);

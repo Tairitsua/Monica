@@ -283,10 +283,10 @@ public sealed class ChannelOutputTests
         using var peer = new TcpClient();
         await peer.ConnectAsync((IPEndPoint)listener.LocalEndpoint, token);
         var runtime = new TcpConnectionRuntime();
-        await using var left = new TcpClientExtends(runtime) { ConnectionName = "fan|a", Connected = true };
-        await using var right = new TcpClientExtends(runtime) { ConnectionName = "fan|b", Connected = true };
-        runtime.RegisterServerClient("fan:g", "fan|a", left);
-        runtime.RegisterServerClient("fan:g", "fan|b", right);
+        await using var left = new TcpClientExtends(runtime) { ServerKey = "fan", ConnectionName = "fan|a", Connected = true };
+        await using var right = new TcpClientExtends(runtime) { ServerKey = "fan", ConnectionName = "fan|b", Connected = true };
+        runtime.SetClient("fan|a", left);
+        runtime.SetClient("fan|b", right);
         var connections = runtime.GetServerClients("fan");
         // The second target loses its socket after selection. Only the first can write.
         connections[0].Client = await listener.AcceptTcpClientAsync(token);
@@ -317,14 +317,14 @@ public sealed class ChannelOutputTests
     {
         var runtime = new TcpConnectionRuntime();
         const string name = "fan|same";
-        await using var old = new TcpClientExtends(runtime) { ConnectionName = name };
-        await using var replacement = new TcpClientExtends(runtime) { ConnectionName = name, Connected = true };
-        runtime.RegisterServerClient("fan:g", name, old);
-        runtime.HandleServerDisconnect(old);
-        runtime.RegisterServerClient("fan:g", name, replacement);
-        runtime.HandleServerDisconnect(old);
+        await using var old = new TcpClientExtends(runtime) { ServerKey = "fan", ConnectionName = name };
+        await using var replacement = new TcpClientExtends(runtime) { ServerKey = "fan", ConnectionName = name, Connected = true };
+        runtime.SetClient(name, old);
+        runtime.UnregisterClient(old);
+        runtime.SetClient(name, replacement);
+        runtime.UnregisterClient(old);
         Assert.Same(replacement, Assert.Single(runtime.GetServerClients("fan")));
-        Assert.True(replacement.IsMainThread);
+        Assert.True(replacement.Connected);
     }
 
     [Fact]

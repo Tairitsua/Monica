@@ -48,7 +48,8 @@
                         </div>
                     }
 
-                    <SchedulerPulse Definitions="@overview.Definitions" CapturedAtUtc="@overview.CapturedAtUtc" StateCounts="@overview.ExecutionStateCounts" RefreshVersion="@_manualRefreshVersion"
+                    <SchedulerPulse Definitions="@overview.Definitions" TotalDefinitionCount="@overview.TotalDefinitionCount"
+                                    CapturedAtUtc="@overview.CapturedAtUtc" StateCounts="@overview.ExecutionStateCounts" RefreshVersion="@_manualRefreshVersion"
                                     WindowMinutes="@WindowMinutes" Search="@Search" />
 
 

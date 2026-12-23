@@ -23,7 +23,7 @@ builder.AddMonica(monica =>
 
 Editing defaults to disabled. The module owns `OptionsKafkaClusters` at `Kafka:Clusters` with definition key `Monica.Kafka.Clusters`. A host can assign an export category with `SetCategory<OptionsKafkaClusters>(...)` in the Configuration module. The list `KafkaClusterConfigs` uses `ClusterId` as its stable key. Grant `Configuration.View` and `Configuration.Edit` alongside Kafka permissions for the default editor. Summaries and drafts omit both SASL credentials. Blank inputs preserve the corresponding stored values. Reopen a form on conflict. After a saved change with a warning, check runtime state before retrying.
 
-Broker probes use private server-side settings. Sampling retains a process-local baseline for the current connection. Changing the broker target or restarting the process requires new samples before rates are available.
+Broker probes use private server-side settings. Sampling keeps the latest observation and the last complete offset baseline for the current connection. Missing totals stay unavailable. After a gap, rates average the full elapsed interval from the last complete baseline. Changing the broker target or restarting the process requires new samples before rates are available.
 
 ## Routes and workbench evidence
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Monica.DataChannel.Providers.TCP.Utils;
 
 /// <summary>
-/// Owns TCP connections, listeners, and listener-local standby selection for one application host.
+/// Owns TCP connections and listeners for one application host.
 /// </summary>
 /// <remarks>
 /// The DataChannel module registers this type as a singleton in the current host. Its state is never
@@ -17,11 +17,8 @@ public sealed class TcpConnectionRuntime
 {
     private static readonly TimeSpan HEARTBEAT_POLL_INTERVAL = TimeSpan.FromSeconds(1);
 
-    private readonly object _serverGroupLock = new();
     private readonly ConcurrentDictionary<string, TcpClientExtends> _clients = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TcpServerExtends> _servers = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<string>> _serverConnectionGroups = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _serverGroupByConnection = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the delay before retrying an outbound TCP connection or a failed listener accept.
@@ -35,7 +32,7 @@ public sealed class TcpConnectionRuntime
 
     internal TcpClientExtends[] GetServerClients(string serverKey)
     {
-        return _clients.Values.Where(client => client.IsServerConnection && client.ConnectionName?.StartsWith(serverKey + "|", StringComparison.Ordinal) == true).ToArray();
+        return _clients.Values.Where(client => client.ServerKey == serverKey).ToArray();
     }
 
     internal void SetClient(string key, TcpClientExtends client)
@@ -53,81 +50,23 @@ public sealed class TcpConnectionRuntime
         _servers[key] = server;
     }
 
-    internal void UnregisterOutboundClient(TcpClientExtends connection)
+    internal void UnregisterClient(TcpClientExtends connection)
     {
-        var connectionName = connection.ConnectionName;
-        if (connectionName is null)
-        {
-            return;
-        }
-
-        if (_clients.TryGetValue(connectionName, out var registeredConnection) &&
-            ReferenceEquals(registeredConnection, connection))
-        {
-            _clients.TryRemove(connectionName, out _);
-        }
+        // Delayed cleanup must not unregister a new socket with the same name.
+        if (connection.ConnectionName is { } name)
+            _clients.TryRemove(new KeyValuePair<string, TcpClientExtends>(name, connection));
     }
 
     internal void UnregisterServer(string serverKey, TcpServerExtends server)
     {
-        if (_servers.TryGetValue(serverKey, out var registeredServer) &&
-            ReferenceEquals(registeredServer, server))
+        if (!_servers.TryRemove(new KeyValuePair<string, TcpServerExtends>(serverKey, server))) return;
+        foreach (var connection in GetServerClients(serverKey))
         {
-            _servers.TryRemove(serverKey, out _);
-        }
-
-        lock (_serverGroupLock)
-        {
-            var groupPrefix = $"{serverKey}:";
-            var groupKeys = _serverConnectionGroups.Keys
-                .Where(key => key.StartsWith(groupPrefix, StringComparison.Ordinal))
-                .ToArray();
-
-            foreach (var groupKey in groupKeys)
-            {
-                var connectionNames = _serverConnectionGroups[groupKey];
-                _serverConnectionGroups.Remove(groupKey);
-
-                foreach (var connectionName in connectionNames)
-                {
-                    _serverGroupByConnection.Remove(connectionName);
-                    if (_clients.TryRemove(connectionName, out var connection))
-                    {
-                        connection.Connected = false;
-                        connection.Client?.Dispose();
-                    }
-                }
-            }
+            UnregisterClient(connection);
+            connection.Connected = false;
+            connection.Client?.Dispose();
         }
     }
-
-    internal void RegisterServerClient(string groupKey, string connectionName, TcpClientExtends connection)
-    {
-        lock (_serverGroupLock)
-        {
-            if (!_serverConnectionGroups.TryGetValue(groupKey, out var connections))
-            {
-                connections = [];
-                _serverConnectionGroups.Add(groupKey, connections);
-            }
-
-            var isPrimary = connections.Count == 0;
-            connections.Add(connectionName);
-            _serverGroupByConnection.Add(connectionName, groupKey);
-            connection.IsServerConnection = true;
-            connection.IsMainThread = isPrimary;
-            _clients[connectionName] = connection;
-        }
-    }
-
-    internal Task ReceiveClientAsync(TcpClientExtends connection, ILogger logger, CancellationToken cancellationToken) =>
-        ReceiveAsync(connection, logger, connection.MsgReceivedEvent, cancellationToken);
-
-    internal Task ReceiveServerAsync(
-        TcpClientExtends connection,
-        ILogger logger,
-        Func<MsgReceivedEventArgs, CancellationToken, Task>? handler,
-        CancellationToken cancellationToken) => ReceiveAsync(connection, logger, handler, cancellationToken);
 
     internal async Task SendServerHeartbeatAsync(
         TcpClientExtends connection,
@@ -161,47 +100,7 @@ public sealed class TcpConnectionRuntime
         }
     }
 
-    internal void HandleServerDisconnect(TcpClientExtends connection)
-    {
-        var connectionName = connection.ConnectionName;
-        if (connectionName is null)
-        {
-            return;
-        }
-
-        lock (_serverGroupLock)
-        {
-            // A delayed receive-loop cleanup must not unregister a new socket with the same name.
-            if (!_clients.TryRemove(new KeyValuePair<string, TcpClientExtends>(connectionName, connection))) return;
-            if (!_serverGroupByConnection.Remove(connectionName, out var groupKey) ||
-                !_serverConnectionGroups.TryGetValue(groupKey, out var connections))
-            {
-                return;
-            }
-
-            connections.Remove(connectionName);
-            if (connections.Count == 0)
-            {
-                _serverConnectionGroups.Remove(groupKey);
-                return;
-            }
-
-            if (!connection.IsMainThread)
-            {
-                return;
-            }
-
-            var nextPrimary = connections
-                .Select(name => _clients.GetValueOrDefault(name))
-                .FirstOrDefault(candidate => candidate?.Connected == true);
-            if (nextPrimary is not null)
-            {
-                nextPrimary.IsMainThread = true;
-            }
-        }
-    }
-
-    private async Task ReceiveAsync(
+    internal async Task ReceiveAsync(
         TcpClientExtends connection,
         ILogger logger,
         Func<MsgReceivedEventArgs, CancellationToken, Task>? handler,
@@ -220,7 +119,7 @@ public sealed class TcpConnectionRuntime
                 {
                     var count = await stream.ReadAsync(buffer, cancellationToken);
                     if (count == 0) break;
-                    if (!connection.IsMainThread || handler is null) continue;
+                    if (handler is null) continue;
                     try
                     {
                         await handler(new MsgReceivedEventArgs
@@ -241,14 +140,12 @@ public sealed class TcpConnectionRuntime
             }
             finally
             {
-                // Retire before closing the socket and releasing the decoder. A replacement accepted
-                // during decoder release must not be assigned standby behind a finished read loop.
-                // Keep both releases within the receive-error handling below.
+                // Retire the socket before releasing its decoder, which can block or fail.
                 await using (reader)
                 using (connection.Client)
                 {
                     connection.Connected = false;
-                    if (connection.IsServerConnection) HandleServerDisconnect(connection);
+                    if (connection.ServerKey is not null) UnregisterClient(connection);
                 }
             }
         }

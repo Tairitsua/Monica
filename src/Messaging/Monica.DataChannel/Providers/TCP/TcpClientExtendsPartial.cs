@@ -34,13 +34,12 @@ internal sealed partial class TcpClientExtends
                 {
                     Client = client;
                     ConnectionEpoch = Guid.NewGuid();
-                    IsMainThread = metadata.ClientAddress.Value.IsMainConnected;
                     Connected = true;
                 }
                 finally { _writeLock.Release(); }
                 _runtime.SetClient(ConnectionName!, this);
                 logger.LogInformation("TCP client {ConnectionName} connected to {Host}:{Port}.", ConnectionName, address.Item1, address.Item2);
-                await _runtime.ReceiveClientAsync(this, logger, cancellationToken);
+                await _runtime.ReceiveAsync(this, logger, metadata.ClientAddress.Value.IsMainConnected ? MsgReceivedEvent : null, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
@@ -74,7 +73,7 @@ internal sealed partial class TcpClientExtends
             source?.Dispose();
             _source = null;
             Client = null;
-            if (!IsServerConnection) _runtime.UnregisterOutboundClient(this);
+            _runtime.UnregisterClient(this);
         }
     }
 }

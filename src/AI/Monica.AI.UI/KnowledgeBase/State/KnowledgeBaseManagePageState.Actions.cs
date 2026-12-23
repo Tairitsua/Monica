@@ -229,7 +229,7 @@ public sealed partial class KnowledgeBaseManagePageState
     }
 
     /// <summary>
-    /// Uploads one file as a pending knowledge-base document.
+    /// Uploads Markdown or plain text up to 10 MiB as pending inventory. Indexing requires a matching chunker.
     /// </summary>
     public Task UploadFileAsync(IBrowserFile file)
         => _session.RunAsync(() => UploadFileAsyncCore(file), selectionBound: true);
@@ -245,17 +245,19 @@ public sealed partial class KnowledgeBaseManagePageState
 
         try
         {
-            const long maxFileSize = 10 * 1024 * 1024;
-            if (file.Size > maxFileSize)
+            if (file.Size > KnowledgeSourceFile.MaxBytes)
             {
                 _notices.Publish(_localizer["RAG:Indexing:FileTooLarge"], MoNoticeKind.Error);
                 return;
             }
 
-            using var stream = file.OpenReadStream(maxFileSize, _session.Token);
-            using var reader = new StreamReader(stream);
-            var content = await reader.ReadToEndAsync(_session.Token);
+            var content = await KnowledgeSourceFile.ReadTextAsync(file, _session.Token);
             _session.CheckCurrent();
+            if (content is null)
+            {
+                _notices.Publish(_localizer["KnowledgeRetrieval:uploadUnsupported"], MoNoticeKind.Error);
+                return;
+            }
 
             var uploadResult = await _knowledgeDocumentFacade.UploadDocumentAsync(
                     originKnowledgeBase.Id,

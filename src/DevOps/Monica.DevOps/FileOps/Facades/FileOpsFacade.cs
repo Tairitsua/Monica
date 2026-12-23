@@ -81,6 +81,8 @@ public class FileOpsFacade(
             $"Failed to read FileOps text file {path}.");
     }
 
+    /// <summary>Overwrites an existing file in place when the caller has write permission and the host enables writes.</summary>
+    /// <remarks>Concurrent changes may be overwritten. An interrupted save can leave partial or empty content.</remarks>
     public async Task<Result> SaveTextFileAsync(FileOpsTextUpdateRequest request, CancellationToken cancellationToken = default)
     {
         var decision = await authorizer.AuthorizeAsync(FileOpsPermissions.Write, ct: cancellationToken);
@@ -123,6 +125,7 @@ public class FileOpsFacade(
             $"Failed to delete FileOps entry {request.Path}.");
     }
 
+    /// <summary>Opens one authorized file within the current download limit. The caller must dispose the returned stream.</summary>
     public async Task<Result<FileOpsDownloadDescriptor>> OpenDownloadAsync(string path, CancellationToken cancellationToken = default)
     {
         var decision = await authorizer.AuthorizeAsync(FileOpsPermissions.Download, ct: cancellationToken);
@@ -132,19 +135,6 @@ public class FileOpsFacade(
             () => transferService.OpenDownloadAsync(path, cancellationToken),
             ex => localizer["ServiceMessages:DownloadFailed", path, messageLocalizer.TranslateExceptionMessage(ex)].Value,
             $"Failed to open FileOps download stream for {path}.");
-    }
-
-    public async Task<Result<FileOpsDownloadDescriptor>> OpenArchiveDownloadAsync(
-        FileOpsArchiveDownloadRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        var decision = await authorizer.AuthorizeAsync(FileOpsPermissions.Download, ct: cancellationToken);
-        if (!decision.IsAllowed) return decision.ToFailure<FileOpsDownloadDescriptor>();
-
-        return await ExecuteAsync(
-            () => transferService.OpenArchiveDownloadAsync(request, cancellationToken),
-            ex => localizer["ServiceMessages:ArchiveDownloadFailed", messageLocalizer.TranslateExceptionMessage(ex)].Value,
-            $"Failed to open FileOps archive download stream for {request.Paths?.Count ?? 0} entries.");
     }
 
     public async Task<Result<FileOpsBatchDeleteResult>> DeleteEntriesAsync(

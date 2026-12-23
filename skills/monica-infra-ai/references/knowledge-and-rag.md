@@ -32,7 +32,9 @@ monica.AddAI().AddOpenAIProvider(options =>
 
 For custom models, register matching `EmbeddingModelInfo` through `AddModel(...)` first. Advertising a model makes it available for selection. Bind it to the base in step 2.
 
-The Console upload dialog reads source text up to 10 MiB. A failed read preserves the draft and blocks submission until the user edits the text or selects a readable file. Filename changes alone cannot confirm the previous content.
+The Console accepts Markdown (`.md`, `.markdown`) and plain text (`.txt`) up to 10 MiB per file. Use Markdown for the built-in indexers. Plain text can be stored and previewed, but indexing it requires a registered `.txt` chunker. Convert PDFs to text before importing. A rejected file or failed read preserves the draft and blocks submission until the user edits the text or selects a readable file. Changing the filename alone cannot confirm the previous content.
+
+`KnowledgeDocumentFacade.UploadDocumentAsync(...)` accepts source text supplied by the host. A custom extension needs a matching chunker for retrieval.
 
 ## Import, index and search
 

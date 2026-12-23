@@ -61,7 +61,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
                 _owners.Add(key, owner);
             }
             var name = string.IsNullOrWhiteSpace(request?.Name) ? $"Terminal {++owner.CreatedCount}" : request.Name.Trim();
-            session = new SessionState(name, directory);
+            session = new SessionState(name, directory, MaxOutput);
             owner.Sessions.TryAdd(session.Id, session);
         }
         return session.Snapshot();
@@ -150,20 +150,21 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         Exception? failure = null;
         try
         {
-            var input = session.RecordInput(run.Command, MaxHistory, MaxOutput);
+            var input = session.RecordInput(run.Command, MaxHistory);
             if (callback is not null)
                 await callback(input, run.Token).ConfigureAwait(false);
             result = ApplyChangeDirectory(session, run);
             if (result is not null)
             {
-                foreach (var line in result.Output) session.AddOutput(line, MaxOutput);
+                if (MaxOutput == 0) result.Output.Clear();
+                foreach (var line in result.Output) session.AddOutput(line);
             }
             else
             {
                 result = await commandRunner.ExecuteWithTimeoutAsync(run.Command, run.Directory, run.TimeoutSeconds,
                     async (line, token) =>
                     {
-                        session.AddOutput(line, MaxOutput);
+                        session.AddOutput(line);
                         if (callback is not null) await callback(line, token).ConfigureAwait(false);
                     }, run.Token).ConfigureAwait(false);
             }
@@ -355,15 +356,14 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         }
     }
 
-    private sealed class SessionState(string name, string directory)
+    private sealed class SessionState(string name, string directory, int maxOutput)
     {
         private readonly object _sync = new();
         private readonly List<string> _history = [];
-        private readonly List<TerminalOutputLine> _output = [];
+        private readonly TerminalOutputBuffer _output = new(maxOutput);
         private string _directory = directory;
         private DateTimeOffset _activity = DateTimeOffset.Now;
         private long _revision;
-        private long _removedOutputLines;
         private RunningCommand? _run;
         private TerminalCommandResultSnapshot? _result;
         private TerminalExecutionFailureSnapshot? _failure;
@@ -380,9 +380,9 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
                         StartedAt = _run.StartedAt,
                         EffectiveTimeoutSeconds = _run.TimeoutSeconds
                     };
-                return new(Id, name, _directory, CreatedAt, _activity, _revision, [.. _history], [.. _output], active, _result, _failure)
+                return new(Id, name, _directory, CreatedAt, _activity, _revision, [.. _history], [.. _output.Snapshot(TerminalOutputNoticeKind.SessionTruncated)], active, _result, _failure)
                 {
-                    RemovedOutputLines = _removedOutputLines
+                    RemovedOutputLines = _output.RemovedLines
                 };
             }
         }
@@ -407,7 +407,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         }
         public void MarkCancellation(RunningCommand run) { lock (_sync) { if (ReferenceEquals(_run, run)) Touch(); } }
         public RunningCommand? Close() { lock (_sync) { _closed = true; return _run; } }
-        public TerminalOutputLine RecordInput(string command, int maxHistory, int maxOutput)
+        public TerminalOutputLine RecordInput(string command, int maxHistory)
         {
             var input = new TerminalOutputLine { Stream = TerminalOutputStreams.Input, Text = command };
             lock (_sync)
@@ -417,27 +417,12 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
                     _history.Add(command);
                     if (_history.Count > maxHistory) _history.RemoveRange(0, _history.Count - maxHistory);
                 }
-                AddOutputCore(input, maxOutput);
+                _output.Add(input);
                 Touch();
                 return input;
             }
         }
-        public void AddOutput(TerminalOutputLine line, int maximum) { lock (_sync) { AddOutputCore(line, maximum); Touch(); } }
-        private void AddOutputCore(TerminalOutputLine line, int maximum)
-        {
-            if (maximum == 0) return;
-            _output.Add(line);
-            if (_output.Count <= maximum) return;
-
-            var removed = _output.Count - maximum + 1;
-            _removedOutputLines += removed - (_removedOutputLines == 0 ? 0 : 1);
-            _output.RemoveRange(0, removed);
-            _output.Insert(0, new TerminalOutputLine
-            {
-                Text = $"Session output truncated. Removed {_removedOutputLines} earlier line(s).",
-                Notice = new(TerminalOutputNoticeKind.SessionTruncated, Count: _removedOutputLines)
-            });
-        }
+        public void AddOutput(TerminalOutputLine line) { lock (_sync) { _output.Add(line); Touch(); } }
         public void SetDirectory(string directory) { lock (_sync) { _directory = directory; Touch(); } }
         public void Clear()
         {
@@ -445,7 +430,6 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
             {
                 if (_run is not null) throw new InvalidOperationException("The terminal transcript cannot be cleared while a command is running.");
                 _output.Clear();
-                _removedOutputLines = 0;
                 _result = null;
                 _failure = null;
                 Touch();

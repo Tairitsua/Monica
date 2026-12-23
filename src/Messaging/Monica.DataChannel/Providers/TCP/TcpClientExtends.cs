@@ -18,8 +18,7 @@ internal sealed partial class TcpClientExtends : IAsyncDisposable
     internal DateTime? LastSendMsgTime { get; set; }
     internal TcpClient? Client { get; set; }
     internal Func<MsgReceivedEventArgs, CancellationToken, Task>? MsgReceivedEvent { get; set; }
-    internal bool IsMainThread { get; set; }
-    internal bool IsServerConnection { get; set; }
+    internal string? ServerKey { get; init; }
     internal ChannelFraming? Framing { get; set; }
     internal string? ConnectionName { get; set; }
     internal Guid ConnectionEpoch { get; set; } = Guid.NewGuid();
@@ -60,7 +59,7 @@ internal sealed partial class TcpClientExtends : IAsyncDisposable
                 // write before releasing the caller's buffer or admitting the next frame.
                 Connected = false;
                 client.Dispose();
-                if (IsServerConnection) _runtime.HandleServerDisconnect(this);
+                if (ServerKey is not null) _runtime.UnregisterClient(this);
                 if (pending is not null) await pending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 throw;
             }

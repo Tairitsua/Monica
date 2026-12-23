@@ -14,7 +14,7 @@ public sealed partial class FileOpsWorkspaceControllerTests
         var config = new FileOpsRuntimeConfig
         {
             AllowedRoots = [ControlledFileOpsServices.Root], StartupPath = ControlledFileOpsServices.Root,
-            MaxUploadFileSizeBytes = 64 * 1024
+            AllowWriteOperations = true, MaxUploadFileSizeBytes = 64 * 1024
         };
         var directory = ControlledFileOpsServices.DirectorySnapshot(ControlledFileOpsServices.Root);
         service.ReadConfig = _ => Task.FromResult(config);

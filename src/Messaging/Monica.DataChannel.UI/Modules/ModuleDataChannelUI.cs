@@ -12,8 +12,8 @@ using Monica.UI.Icons;
 namespace Monica.Modules;
 
 /// <summary>
-/// UI module for DataChannel.
-/// Provides the management interface for DataChannel.
+/// Shows setup status and channel diagnostics. Authorized operators can inspect captures and clear history.
+/// Setup lifecycle commands and channel reinitialization stay in host code.
 /// </summary>
 public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIModule
 {
@@ -61,7 +61,7 @@ public static class ModuleDataChannelUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configures the DataChannelUI module.
+        /// Adds the DataChannel workbench for diagnostics, history clearing and message capture.
         /// </summary>
         public ModuleRegistration<ModuleDataChannelUI, ModuleDataChannelUIOption> AddDataChannelUI(
             Action<ModuleDataChannelUIOption>? action = null)

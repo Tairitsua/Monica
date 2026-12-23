@@ -22,7 +22,7 @@
         </div>
         <div class="file-import">
             <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                <KnowledgeFilePicker Label="@L["RAG:Indexing:UploadFile"]" Accept=".txt,.md,.pdf"
+                <KnowledgeFilePicker Label="@L["RAG:Indexing:UploadFile"]" Accept="@KnowledgeSourceFile.Accept"
                                      Disabled="@_uploading" OnChange="UploadAsync" />
             </MoAuthorize>
             <span>@L["KnowledgeWorkbench:UploadHint"]</span>

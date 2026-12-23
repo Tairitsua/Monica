@@ -18,8 +18,20 @@
 <section class="scheduler-pulse" aria-labelledby="scheduler-pulse-title" style="@($"--pl-now:{Position(_acceptedAt)}%")">
     <div class="scheduler-pulse__decision">
         <div>
-            <p>@L["Workspace:AttentionJobs"]</p>
-            <div class="scheduler-pulse__value">@(AttentionCount?.ToString("N0") ?? "—")<small>/ @Definitions.Count(job => job.IsPresent) @L["Workspace:PresentUnit"]</small></div>
+            <p>
+                @L["Workspace:AttentionJobs"]
+                @if (DefinitionsTruncated)
+                {
+                    <span> · @L["Workspace:DefinitionSample", _jobs.Count, _acceptedDefinitionTotal]</span>
+                }
+            </p>
+            <div class="scheduler-pulse__value">
+                @(AttentionCount?.ToString("N0") ?? "—")
+                @if (_sample is not null)
+                {
+                    <small>/ @_jobs.Count(job => job.Definition.IsPresent) @L["Workspace:PresentUnit"]</small>
+                }
+            </div>
             <div class="scheduler-pulse__reasons">
                 @foreach (var signal in Signals)
                 {
@@ -235,6 +247,8 @@
 @code {
     /// <summary>Gets the caller's accepted definition sample. Definition publication is not a worker heartbeat.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<JobDefinition> Definitions { get; set; } = [];
+    /// <summary>Gets the full retained count from the query that supplied <see cref="Definitions"/>.</summary>
+    [Parameter, EditorRequired] public int TotalDefinitionCount { get; set; }
     /// <summary>Gets the parent's accepted observation instant; a failed parent refresh leaves it frozen.</summary>
     [Parameter] public DateTimeOffset CapturedAtUtc { get; set; }
     /// <summary>Gets whole-scope state counts from the same accepted overview, independently of timeline sample bounds.</summary>
@@ -253,6 +267,8 @@
     private ExecutionDialogSession? _inspectors;
     private SchedulerExecutionSample? _sample;
     private IReadOnlyList<SchedulerJobEvidence> _jobs = [];
+    private int _acceptedDefinitionTotal;
+    private bool DefinitionsTruncated => _jobs.Count < _acceptedDefinitionTotal;
     private IReadOnlyDictionary<JobId, JobOperationalSummary> _cursors = new Dictionary<JobId, JobOperationalSummary>();
     private int _minutes = 60, _acceptedMinutes = 60, _version;
     private bool _loading, _byOwner;
@@ -297,6 +313,7 @@
         var at = CapturedAtUtc;
         var minutes = _minutes;
         var definitions = Definitions.ToArray();
+        var definitionTotal = TotalDefinitionCount;
         if (_acceptedMinutes != minutes) ClearSnapshot();
         if (_sample is null) { _acceptedAt = at; _acceptedMinutes = minutes; }
         _loading = true;
@@ -343,7 +360,19 @@
                     var records = sample.Records.Concat(active.Items).DistinctBy(record => record.InstanceId, StringComparer.Ordinal).ToLookup(record => new JobId(record.Template.OwnerKey, record.Template.JobKey));
                     var jobs = definitions.Select(definition => SchedulerJobEvidence.Create(definition, records[definition.Id], at, !sample.IsTruncated))
                         .OrderByDescending(job => job.NeedsAttention).ThenByDescending(job => job.FailureStreak).ThenBy(job => job.Definition.EffectiveConfiguration.JobName, StringComparer.CurrentCulture).ToArray();
-                    _lifetime.TryApply(() => { if (version == _version) { _sample = sample; _analytics = analytics; _jobs = jobs; _cursors = cursors; _hovered = null; _acceptedAt = at; _acceptedMinutes = minutes; _error = null; } });
+                    _lifetime.TryApply(() =>
+                    {
+                        if (version != _version) return;
+                        _sample = sample;
+                        _analytics = analytics;
+                        _jobs = jobs;
+                        _acceptedDefinitionTotal = definitionTotal;
+                        _cursors = cursors;
+                        _hovered = null;
+                        _acceptedAt = at;
+                        _acceptedMinutes = minutes;
+                        _error = null;
+                    });
                 }
                 finally { _loadGate.Release(); }
             });
@@ -355,7 +384,7 @@
             if (ReferenceEquals(_loadCancellation, cancellation)) _loadCancellation = null;
             _lifetime.TryApply(() => { if (version == _version) _loading = false; });
             if (!_lifetime.IsRetired && version == _version && Workspace is { } workspace)
-                await workspace.ReportNavBadgeAsync(AttentionCount);
+                await workspace.ReportNavBadgeAsync(DefinitionsTruncated || _sample?.IsTruncated == true ? null : AttentionCount);
         }
 
         bool RejectRead(IResultEnvelope response)
@@ -375,6 +404,7 @@
         _sample = null;
         _analytics = null;
         _jobs = [];
+        _acceptedDefinitionTotal = 0;
         _cursors = new Dictionary<JobId, JobOperationalSummary>();
         _hovered = null;
     }

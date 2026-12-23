@@ -89,7 +89,7 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
 public class ModuleStateStoreUIOption : ModuleOptions<ModuleStateStoreUI>
 {
     /// <summary>
-    /// Default glob submitted when the Data browser opens a scan-capable provider. Defaults to <c>*</c>.
+    /// Initial pattern offered by the data browser. Defaults to <c>*</c>, which matches every key.
     /// </summary>
     public string DefaultScanPattern { get; set; } = "*";
 
@@ -99,8 +99,8 @@ public class ModuleStateStoreUIOption : ModuleOptions<ModuleStateStoreUI>
     public int MaxKeysPerPage { get; set; } = 50;
 
     /// <summary>
-    /// Runs the initial scan when opening a scan-capable provider without a committed URL query. Defaults to true.
-    /// Turn it off when operators should explicitly submit a pattern before the provider enumerates keys.
+    /// Runs <see cref="DefaultScanPattern"/> when opening a scan-capable provider without a submitted query.
+    /// Defaults to false. Enable only when counting every match on open is acceptable.
     /// </summary>
-    public bool AutoScanOnOpen { get; set; } = true;
+    public bool AutoScanOnOpen { get; set; }
 }
