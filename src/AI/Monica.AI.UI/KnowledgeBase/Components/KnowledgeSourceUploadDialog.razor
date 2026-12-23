@@ -17,7 +17,7 @@
                 <input class="mo-input" type="text" disabled="@_reading" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
             </label>
             <div class="kr-upload-picker">
-                <KnowledgeFilePicker Label="@K("chooseFile")" Accept=".md,.markdown,.txt,.pdf"
+                <KnowledgeFilePicker Label="@K("chooseFile")" Accept="@KnowledgeSourceFile.Accept"
                                      Size="small" Disabled="@_reading" OnChange="ReadFileAsync" />
                 <small>@K("uploadLimitHint")</small>
             </div>
@@ -51,7 +51,6 @@
 
 @code {
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
-    private const int MAX_BYTES = 10 * 1024 * 1024;
     private readonly OperationLifetime _lifetime = new();
     protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask());
 
@@ -60,9 +59,9 @@
     private string _fileName = "", _content = "";
     private string? _error;
     private string Extension => Path.GetExtension(_fileName.Trim()).ToLowerInvariant();
-    private bool HasSupportedName => Extension is ".md" or ".markdown" or ".txt" or ".pdf";
+    private bool HasSupportedName => KnowledgeSourceFile.SupportsName(_fileName);
     private bool CanSubmit => !_reading && _error is null && HasSupportedName && !string.IsNullOrWhiteSpace(_content)
-        && System.Text.Encoding.UTF8.GetByteCount(_content) <= MAX_BYTES;
+        && System.Text.Encoding.UTF8.GetByteCount(_content) <= KnowledgeSourceFile.MaxBytes;
     private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
 
     private async Task ReadFileAsync(InputFileChangeEventArgs args)
@@ -77,18 +76,21 @@
         {
             await _lifetime.RunAsync(async token =>
             {
-                using var input = file.OpenReadStream(MAX_BYTES, token);
-                using var reader = new StreamReader(input);
-                var content = await reader.ReadToEndAsync(token);
-                if (version == _readVersion)
-                    _lifetime.TryApply(() => { _fileName = file.Name; _content = content; });
+                var content = await KnowledgeSourceFile.ReadTextAsync(file, token);
+                if (version != _readVersion) return;
+                _lifetime.TryApply(() =>
+                {
+                    if (content is null) { _error = K("uploadUnsupported"); return; }
+                    _fileName = file.Name;
+                    _content = content;
+                });
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
         catch (Exception ex) when (ex is IOException or JSException)
         {
             if (version == _readVersion && !_lifetime.IsRetired)
-                _error = K(file.Size > MAX_BYTES ? "uploadTooLarge" : "uploadReadFailed");
+                _error = K(file.Size > KnowledgeSourceFile.MaxBytes ? "uploadTooLarge" : "uploadReadFailed");
         }
         finally
         {
