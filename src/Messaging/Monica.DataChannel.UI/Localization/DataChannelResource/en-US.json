@@ -27,12 +27,6 @@
     "RetryRisk": "The target may have accepted some or all of the data. Check the receiving records before replaying."
   },
   "Setup": {
-    "Start": "Start",
-    "Stop": "Stop",
-    "Restart": "Restart",
-    "Started": "Channel setup started.",
-    "Stopped": "Channel setup stopped.",
-    "Restarted": "Channel setup restarted.",
     "States": {
       "Held": "Held",
       "Disabled": "Disabled",
@@ -74,7 +68,6 @@
     "LoadingDescription": "Reading registered channels, component metadata, and retained observable history.",
     "Ungrouped": "Ungrouped",
     "OperationFailed": "The operation failed.",
-    "ReinitializeSucceeded": "Channel {0} completed initialization.",
     "HistoryCleared": "Retained observable history for channel {0} was cleared. Lifetime counters remain.",
     "DebuggerDialogTitle": "Message debugger",
     "ClearHistoryTitle": "Clear retained history?"
@@ -87,8 +80,7 @@
       "NotInitialized": "Not initialized"
     },
     "Actions": {
-      "Inspect": "Inspect",
-      "Reinitialize": "Reinitialize"
+      "Inspect": "Inspect"
     }
   },
   "PipelineInspector": {
@@ -305,7 +297,7 @@
     "BlueprintDebugLive": "Capturing",
     "BlueprintDisabledOwner": "Owner role is not eligible in this host.",
     "BlueprintNoChannels": "No declared channels.",
-    "BlueprintUndeclared": "Channel identities become available after the first explicit start (manual held).",
+    "BlueprintUndeclared": "Channel IDs appear after the host starts this setup for the first time.",
     "CfgBadge": "{0} cfg",
     "ClearHistoryBtn": "Clear history",
     "ClearSearch": "Clear search",
@@ -330,7 +322,7 @@
     "DebuggerUnavailable": "The selected message debugger is unavailable.",
     "DefaultEndpointShort": "Default",
     "DirShown": "In scope {0} / {1} registered",
-    "DirUnifiedDesc": "Manage setups, inspect each direction between local and peer, and review retained exceptions.",
+    "DirUnifiedDesc": "Inspect setup status, message flow in each direction and retained exceptions.",
     "DirUnifiedTitle": "Channel setups & registered pipelines",
     "DirectBridge": "Direct dispatch (0 transforms)",
     "DirectShort": "Direct",
@@ -440,7 +432,7 @@
       "FrozenNote": "Captured {0} · shows the detached evidence from when it opened",
       "InnerLabel": "Inner endpoint",
       "KafkaBlockedAlert": "Blocked partition {0} · Offset {1}",
-      "KafkaBlockedHelp": "Partition consumption halted after exhausting retries so failed records are not silently skipped. Fix the underlying cause, then reinitialize to resume from committed offsets.",
+      "KafkaBlockedHelp": "Partition consumption paused after retries were exhausted. Fix the cause, then reinitialize the channel in the host to resume from the committed offsets.",
       "InputTitle": "{0} input failure policy & consumer counts",
       "MetadataTitle": "Captured metadata",
       "MwEmpty": "No middleware is registered for this channel.",

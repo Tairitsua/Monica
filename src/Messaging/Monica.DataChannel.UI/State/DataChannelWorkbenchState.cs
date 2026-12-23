@@ -7,7 +7,7 @@ using Monica.DataChannel.Models;
 
 namespace Monica.DataChannel.UI.State;
 
-/// <summary>Retains detached DataChannel evidence and serializes circuit-local reads and commands.</summary>
+/// <summary>Retains detached DataChannel evidence and serializes circuit-local reads and history clearing.</summary>
 /// <remarks>
 /// Register as scoped. Routed components borrow this state and own their cancellation, dialogs and pending tasks.
 /// This state owns no timer, host pipeline, debugger, component callback or disposable page lifetime.
@@ -71,40 +71,18 @@ public sealed class DataChannelWorkbenchState(DataChannelFacade facade,
         }
     }
 
-    /// <summary>Serializes one actual initialization attempt for the frozen exact channel identity.</summary>
-    /// <param name="channelId">The exact registered channel identifier.</param>
-    /// <param name="cancellationToken">Cancels admission or the actual endpoint initialization attempt.</param>
-    /// <returns>The initialization outcome, independently of a later evidence refresh.</returns>
-    public Task<Result> ReinitializeAsync(string channelId, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => facade.ReInitializeChannelAsync(channelId, cancellationToken), cancellationToken);
-
-    /// <summary>Starts a selected setup through its host-owned lifecycle.</summary>
-    public Task<Result> StartSetupAsync(string setupId, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => facade.StartSetupAsync(setupId, cancellationToken), cancellationToken);
-
-    /// <summary>Stops a selected setup and drains endpoint cleanup.</summary>
-    public Task<Result> StopSetupAsync(string setupId, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => facade.StopSetupAsync(setupId, cancellationToken), cancellationToken);
-
-    /// <summary>Restarts a selected setup without changing global autonomous participation.</summary>
-    public Task<Result> RestartSetupAsync(string setupId, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => facade.RestartSetupAsync(setupId, cancellationToken), cancellationToken);
-
     /// <summary>Clears all retained observable history for one channel while preserving lifetime counters.</summary>
     /// <param name="channelId">The exact identifier frozen before confirmation.</param>
     /// <param name="cancellationToken">Cancels admission and suppresses adoption after retirement.</param>
     /// <returns>The actual clear outcome; clearing does not recover a pipeline or acknowledge a fault.</returns>
     /// <remarks>The underlying synchronous tracker clear cannot be interrupted once admitted.</remarks>
-    public Task<Result> ClearHistoryAsync(string channelId, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => facade.ClearChannelExceptionsAsync(channelId), cancellationToken);
-
-    private async Task<Result> ExecuteAsync(Func<Task<Result>> command, CancellationToken cancellationToken)
+    public async Task<Result> ClearHistoryAsync(string channelId, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await command();
+            var result = await facade.ClearChannelExceptionsAsync(channelId);
             cancellationToken.ThrowIfCancellationRequested();
             return result;
         }

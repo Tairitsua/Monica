@@ -64,7 +64,6 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     }
 
     private bool IsChannelBusy(string channelId) => State.IsRefreshing || _pendingChannels.Contains(channelId);
-    private bool SetupBusy => State.IsRefreshing || _pendingChannels.Count > 0;
     private string ScopeUrl(bool exceptions) => new DataChannelQuery { Channel = Query.Channel }.Url(exceptions);
 
     private Task RefreshAsync() => RunOwned(State.RefreshAsync);
@@ -141,60 +140,30 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         if (Query.Debugger) Navigate(Query with { DebuggerKey = key, Component = key }, replace: true);
     }
 
-    private Task StartSetupAsync(string setupId) => ExecuteSetupAsync(setupId, State.StartSetupAsync, "Setup:Started");
-    private Task StopSetupAsync(string setupId) => ExecuteSetupAsync(setupId, State.StopSetupAsync, "Setup:Stopped");
-    private Task RestartSetupAsync(string setupId) => ExecuteSetupAsync(setupId, State.RestartSetupAsync, "Setup:Restarted");
-
-    private Task ExecuteSetupAsync(string setupId, Func<string, CancellationToken, Task<Result>> command, string successKey) =>
-        ExecuteChannelAsync("setup:" + setupId, async token =>
+    private Task ClearHistoryAsync(string channelId) => RunOwned(async token =>
+    {
+        lock (_ownershipGate)
         {
-            var outcome = await command(setupId, token);
-            Report(outcome, successKey, setupId, token);
+            if (!_pendingChannels.Add(channelId)) return;
+        }
+        try
+        {
+            var confirmation = await ShowOwnedAsync<ClearChannelHistoryDialog>(L["Workbench:ClearHistoryTitle"].Value,
+                new Dictionary<string, object?> { [nameof(ClearChannelHistoryDialog.ChannelId)] = channelId }, token);
+            token.ThrowIfCancellationRequested();
+            if (confirmation is not { Accepted: true, Value: true }) return;
+            var result = await State.ClearHistoryAsync(channelId, token);
+            token.ThrowIfCancellationRequested();
+            if (result.IsFailure()) Notifications.Publish(result.Message ?? L["Workbench:OperationFailed"].Value, MoNoticeKind.Error);
+            else Notifications.Publish(L["Workbench:HistoryCleared", channelId].Value, MoNoticeKind.Success);
             await State.RefreshAsync(token);
-        });
-
-    private Task ReinitializeAsync(string channelId) => ExecuteChannelAsync(channelId, async token =>
-    {
-        var outcome = await State.ReinitializeAsync(channelId, token);
-        Report(outcome, "Workbench:ReinitializeSucceeded", channelId, token);
-        await State.RefreshAsync(token);
-    });
-
-    private Task ClearHistoryAsync(string channelId) => ExecuteChannelAsync(channelId, async token =>
-    {
-        var exactId = channelId;
-        var confirmation = await ShowOwnedAsync<ClearChannelHistoryDialog>(L["Workbench:ClearHistoryTitle"].Value,
-            new Dictionary<string, object?> { [nameof(ClearChannelHistoryDialog.ChannelId)] = exactId }, token);
-        token.ThrowIfCancellationRequested();
-        if (confirmation is not { Accepted: true, Value: true }) return;
-        var outcome = await State.ClearHistoryAsync(exactId, token);
-        Report(outcome, "Workbench:HistoryCleared", exactId, token);
-        await State.RefreshAsync(token);
-    });
-
-    private Task ExecuteChannelAsync(string channelId, Func<CancellationToken, Task> action)
-    {
-        return RunOwned(async token =>
+        }
+        finally
         {
-            lock (_ownershipGate)
-            {
-                if (!_pendingChannels.Add(channelId)) return;
-            }
-            try { await action(token); }
-            finally
-            {
-                lock (_ownershipGate) { _pendingChannels.Remove(channelId); }
-                if (!_retired) await InvokeAsync(StateHasChanged);
-            }
-        });
-    }
-
-    private void Report(Result result, string successKey, string channelId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (result.IsFailure()) Notifications.Publish(result.Message ?? L["Workbench:OperationFailed"].Value, MoNoticeKind.Error);
-        else Notifications.Publish(L[successKey, channelId].Value, MoNoticeKind.Success);
-    }
+            lock (_ownershipGate) { _pendingChannels.Remove(channelId); }
+            if (!_retired) await InvokeAsync(StateHasChanged);
+        }
+    });
 
     private async Task<MoDialogOutcome> ShowOwnedAsync<T>(string title, Dictionary<string, object?> parameters,
         CancellationToken cancellationToken, bool closeOnNavigation = true) where T : IComponent

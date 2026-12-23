@@ -240,7 +240,6 @@
     max-width: 100%;
     overflow-wrap: anywhere;
 }
-.dc-page ::deep .dc-setup-actions .btn-sm .mo-icon { width: 12px; height: 12px; }
 
 .dc-page ::deep .dc-table tbody tr.dc-setup-slot-row, .dc-page ::deep .dc-table tbody tr.dc-setup-slot-row:hover {
     background: var(--mo-color-surface);

@@ -42,12 +42,6 @@
             <div class="dc-sheet-tools">
                 <p class="dc-sheet-frozen">@L["Design:Sheet:FrozenNote", UiTime.FormatTime(channel.Status.CapturedAt)]</p>
                 <div class="dc-sheet-actions">
-                    <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
-                        <button type="button" class="btn btn-outline btn-sm" disabled="@(!channel.CanReinitialize || IsBusy)"
-                                @onclick="() => OnReinitialize.InvokeAsync(channel.Id)">
-                            <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Channel:Actions:Reinitialize"]
-                        </button>
-                    </MoAuthorize>
                     <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
                         <button type="button" class="btn btn-outline btn-sm" disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(channel.Id)">
                             <MoIcon Icon="@MoIcons.ClearList" Size="14px" />@L["Design:ClearHistoryBtn"]
@@ -92,8 +86,6 @@
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
     /// <summary>Dismisses the sheet and removes its selection from the URL.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
-    /// <summary>Reinitializes a channel through the workbench.</summary>
-    [Parameter] public EventCallback<string> OnReinitialize { get; set; }
     /// <summary>Requests confirmation to clear the channel's shared history.</summary>
     [Parameter] public EventCallback<string> OnClear { get; set; }
 

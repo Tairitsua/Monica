@@ -246,7 +246,7 @@ public sealed class TypedChannelTests
     }
 
     [Fact]
-    public async Task TcpFraming_PreservesPartialFramesOnlyWithinOneSocketAndReportsActiveReader()
+    public async Task TcpFraming_WhenPeersShareAnAddress_ShouldKeepIndependentReadersAcrossDisconnects()
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
@@ -274,6 +274,7 @@ public sealed class TypedChannelTests
         await host.StartAsync(ct);
         var pipe = host.Services.GetRequiredService<IDataChannelManager>().Fetch("framed")!.Pipe;
         var address = Assert.IsType<TcpServerEndpoint>(pipe.OuterEndpoint).LocalEndpoint!;
+        using var other = new TcpClient();
         using (var peer = new TcpClient())
         {
             await peer.ConnectAsync(address, ct);
@@ -281,14 +282,24 @@ public sealed class TypedChannelTests
             await peer.GetStream().WriteAsync(new byte[] { 2, 3, 4, 5 }, ct);
             Assert.Equal(0x0102, await frames.Reader.ReadAsync(ct));
             Assert.Equal(0x0304, await frames.Reader.ReadAsync(ct));
+
+            // One socket holds a partial frame while the other delivers a complete frame and a prefix.
+            await other.ConnectAsync(address, ct);
+            await other.GetStream().WriteAsync(new byte[] { 6, 7, 8 }, ct);
+            Assert.Equal(0x0607, await frames.Reader.ReadAsync(ct));
+            await peer.GetStream().WriteAsync(new byte[] { 9, 10 }, ct);
+            Assert.Equal(0x0509, await frames.Reader.ReadAsync(ct));
+
             await using var facadeScope = host.Services.CreateAsyncScope();
             var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
             var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(ct)));
             Assert.Equal("Connection", status.PeerContract?.FramingLifetime);
-            Assert.Equal(1, status.PeerContract?.ActiveReaders);
+            Assert.Equal(2, status.PeerContract?.ActiveReaders);
             Assert.EndsWith(nameof(PairFramer), status.PeerContract?.FramerType);
         }
         await closed.Task.WaitAsync(ct);
+        await other.GetStream().WriteAsync(new byte[] { 11 }, ct);
+        Assert.Equal(0x080b, await frames.Reader.ReadAsync(ct));
         using var next = new TcpClient();
         await next.ConnectAsync(address, ct);
         await next.GetStream().WriteAsync(new byte[] { 7, 8 }, ct);
@@ -382,10 +393,10 @@ public sealed class TypedChannelTests
                 Assert.Equal(0x0102, await frames.Reader.ReadAsync(ct));
             }
             await releasing.Task.WaitAsync(ct);
+            Assert.Empty(host.Services.GetRequiredService<TcpConnectionRuntime>().GetServerClients("framed"));
             using var replacement = new TcpClient();
             await replacement.ConnectAsync(address, ct);
             await replacement.GetStream().WriteAsync(new byte[] { 3, 4 }, ct);
-            // Standby input is discarded. Frames lost before a promotion would never arrive.
             Assert.Equal(0x0304, await frames.Reader.ReadAsync(ct));
 
             resume.TrySetResult();

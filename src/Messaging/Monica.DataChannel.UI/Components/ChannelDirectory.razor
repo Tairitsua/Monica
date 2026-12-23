@@ -1,5 +1,3 @@
-@using Monica.Modules
-@using Monica.UI.Authorization
 @using Monica.Core.TypeDiscovery.Abstractions
 @using Monica.DataChannel.Models
 @inject IStringLocalizer<DataChannelResource> L
@@ -140,45 +138,17 @@
                     {
                         @foreach (var setup in setups)
                         {
-                            var unavailable = SetupBusy || View.Setups.Any(item => item.State is DataChannelSetupState.Starting or DataChannelSetupState.Stopping);
                             <tr class="dc-setup-band @(setup.State == DataChannelSetupState.Failed ? "is-failed" : null)" data-setup="@setup.Id" @key="setup.Id">
                                 <td colspan="6">
-                                    <div class="dc-setup-band-inner">
-                                        <div class="dc-setup-band-id">
-                                            <strong class="dc-setup-owner">@(setup.Owner is { } name ? DataChannelVisual.ShortOwner(name) : L["Design:HostInfra"].Value)</strong>
-                                            <code class="dc-setup-cls mono" title="@setup.ImplementationType">@DataChannelVisual.BuilderName(setup.ImplementationType)</code>
-                                            <span class="dc-state is-compact @DataChannelVisual.SetupRole(setup.State).ToCssClass()">
-                                                <span class="status-dot" aria-hidden="true"></span>@L[$"Setup:States:{setup.State}"]
-                                            </span>
-                                            <span class="dc-setup-mode">@L[$"Setup:Modes:{setup.Mode}"]</span>
-                                            <span class="dot-sep" aria-hidden="true"></span>
-                                            <span class="dc-setup-count">@L["Design:SetupChannelCount", setup.ChannelIds.Count]</span>
-                                        </div>
-                                        <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
-                                            <div class="dc-setup-actions">
-                                                @if (setup.Mode != ActivationMode.Disabled)
-                                                {
-                                                    @if (setup.State != DataChannelSetupState.Running)
-                                                    {
-                                                        <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" disabled="@unavailable" @onclick="() => OnStart.InvokeAsync(setup.Id)">
-                                                            <MoIcon Icon="@MoIcons.Play" Size="14px" />@L["Setup:Start"]
-                                                        </button>
-                                                    }
-                                                    @if (setup.State is not (DataChannelSetupState.Held or DataChannelSetupState.Stopped))
-                                                    {
-                                                        <button type="button" class="btn btn-outline btn-sm" disabled="@unavailable" @onclick="() => OnStop.InvokeAsync(setup.Id)">
-                                                            <MoIcon Icon="@MoIcons.Stop" Size="14px" />@L["Setup:Stop"]
-                                                        </button>
-                                                    }
-                                                    @if (setup.State != DataChannelSetupState.Held)
-                                                    {
-                                                        <button type="button" class="btn btn-ghost btn-sm" disabled="@unavailable" @onclick="() => OnRestart.InvokeAsync(setup.Id)">
-                                                            <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Setup:Restart"]
-                                                        </button>
-                                                    }
-                                                }
-                                            </div>
-                                        </MoAuthorize>
+                                    <div class="dc-setup-band-id">
+                                        <strong class="dc-setup-owner">@(setup.Owner is { } name ? DataChannelVisual.ShortOwner(name) : L["Design:HostInfra"].Value)</strong>
+                                        <code class="dc-setup-cls mono" title="@setup.ImplementationType">@DataChannelVisual.BuilderName(setup.ImplementationType)</code>
+                                        <span class="dc-state is-compact @DataChannelVisual.SetupRole(setup.State).ToCssClass()">
+                                            <span class="status-dot" aria-hidden="true"></span>@L[$"Setup:States:{setup.State}"]
+                                        </span>
+                                        <span class="dc-setup-mode">@L[$"Setup:Modes:{setup.Mode}"]</span>
+                                        <span class="dot-sep" aria-hidden="true"></span>
+                                        <span class="dc-setup-count">@L["Design:SetupChannelCount", setup.ChannelIds.Count]</span>
                                     </div>
                                     @if (setup.Error is { Length: > 0 } failure)
                                     {
@@ -236,23 +206,13 @@
     [Parameter, EditorRequired] public DataChannelQuery Query { get; set; } = new();
     /// <summary>Receives changes to directory filtering and view mode.</summary>
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
-    /// <summary>Starts the specified host setup.</summary>
-    [Parameter] public EventCallback<string> OnStart { get; set; }
-    /// <summary>Stops the specified host setup.</summary>
-    [Parameter] public EventCallback<string> OnStop { get; set; }
-    /// <summary>Restarts the specified host setup.</summary>
-    [Parameter] public EventCallback<string> OnRestart { get; set; }
-    /// <summary>Reinitializes the selected channel.</summary>
-    [Parameter] public EventCallback<string> OnReinitialize { get; set; }
     /// <summary>Requests confirmation to clear the selected channel's history.</summary>
     [Parameter] public EventCallback<string> OnClear { get; set; }
-    /// <summary>Reports whether channel commands are busy.</summary>
+    /// <summary>Reports whether history clearing is unavailable for the channel.</summary>
     [Parameter, EditorRequired] public Func<string, bool> IsBusy { get; set; } = null!;
-    /// <summary>Disables setup commands while work is admitted.</summary>
-    [Parameter] public bool SetupBusy { get; set; }
 
     private static string Pressed(bool value) => value ? "true" : "false";
 
     private RenderFragment Row(ChannelEvidence channel) => @<DataChannelDirectoryRow @key="channel.Id" Channel="channel" Query="Query"
-        IsBusy="@IsBusy(channel.Id)" OnReinitialize="OnReinitialize" OnClear="OnClear" />;
+        IsBusy="@IsBusy(channel.Id)" OnClear="OnClear" />;
 }

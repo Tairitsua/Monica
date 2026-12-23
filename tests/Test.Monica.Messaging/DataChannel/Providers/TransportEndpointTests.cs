@@ -4,13 +4,16 @@ using System.IO.Ports;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
+using ChannelOptions = Monica.DataChannel.ChannelOptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.Modularity.Abstractions;
+using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Pipeline;
+using Monica.DataChannel.Providers.ActiveMQ;
 using Monica.DataChannel.Providers.Default;
 using Monica.DataChannel.Providers.Serial;
 using Monica.DataChannel.Providers.TCP;
@@ -24,6 +27,48 @@ namespace Test.Monica.DataChannel.Providers;
 
 public sealed class TransportEndpointTests
 {
+    [Theory]
+    [InlineData(ChannelFlow.PeerToLocal)]
+    [InlineData(ChannelFlow.Duplex)]
+    public void Validate_WhenActiveMqTopicReceives_ShouldRequireStableSubscriptionIdentity(ChannelFlow flow)
+    {
+        var topic = new ActiveMqOptions { BrokerUri = "unused", TopicName = "orders", QueueName = "replies" };
+        var channel = new ChannelOptions
+        {
+            Id = "orders", Flow = flow, Peer = topic,
+            Local = new ActiveMqOptions { BrokerUri = "unused", QueueName = "local" }
+        };
+
+        var missingClient = Assert.Single(DataChannelRegistrationValidator.Validate([channel]));
+        Assert.Contains(nameof(ActiveMqOptions.ClientId), missingClient.Reason);
+        topic.ClientId = "orders-worker";
+        Assert.Empty(DataChannelRegistrationValidator.Validate([channel]));
+
+        topic.SubscriptionName = " ";
+        var missingSubscription = Assert.Single(DataChannelRegistrationValidator.Validate([channel]));
+        Assert.Contains(nameof(ActiveMqOptions.SubscriptionName), missingSubscription.Reason);
+    }
+
+    [Fact]
+    public async Task InitAsync_WhenActiveMqClientIdIsBlank_ShouldRejectBeforeOpeningTheBroker()
+    {
+        var topic = new ActiveMqOptions { BrokerUri = "unused", TopicName = "orders", ClientId = " " };
+        var endpoint = new ActiveMqEndpoint(topic, NullLogger<ActiveMqEndpoint>.Instance);
+        await Assert.ThrowsAsync<ArgumentException>(nameof(ActiveMqOptions.ClientId),
+            () => endpoint.InitAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Validate_WhenActiveMqUsesQueuesOrOutputOnly_ShouldAllowOmittedIdentity()
+    {
+        var queue = new ActiveMqOptions { BrokerUri = "unused", QueueName = "orders" };
+        Assert.Empty(queue.ClientId);
+        queue.EnrichOrValidate();
+        queue.Direction = ConnectionDirection.Output;
+        queue.TopicName = "unused";
+        queue.EnrichOrValidate();
+    }
+
     [Fact]
     public async Task Udp_WhenHostedWithoutWeb_ShouldReceiveAndReleaseItsSocket()
     {

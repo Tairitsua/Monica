@@ -115,12 +115,6 @@
             <a href="@pipeline" class="btn btn-soft btn-sm mo-vl-role--primary">@L["Channel:Actions:Inspect"]</a>
             <a class="icon-btn" href="@(new DataChannelQuery { Channel = id }.Url(true))" title="@L["Design:OpenExceptionsRoute"]"
                aria-label="@L["Design:OpenExceptionsRoute"]"><MoIcon Icon="@MoIcons.Warning" Size="15px" /></a>
-            <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
-                <button type="button" class="icon-btn" title="@L["Channel:Actions:Reinitialize"]" aria-label="@L["Channel:Actions:Reinitialize"]"
-                        disabled="@(!Channel.CanReinitialize || IsBusy)" @onclick="() => OnReinitialize.InvokeAsync(id)">
-                    <MoIcon Icon="@MoIcons.Refresh" Size="15px" />
-                </button>
-            </MoAuthorize>
             <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
                 <button type="button" class="icon-btn" title="@L["Design:ClearHistoryBtn"]" aria-label="@L["Design:ClearHistoryBtn"]"
                         disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
@@ -136,8 +130,6 @@
     [Parameter, EditorRequired] public DataChannelQuery Query { get; set; } = new();
     /// <summary>Disables channel commands while the owner is busy.</summary>
     [Parameter] public bool IsBusy { get; set; }
-    /// <summary>Requests a channel reinitialization.</summary>
-    [Parameter] public EventCallback<string> OnReinitialize { get; set; }
     /// <summary>Requests confirmation to clear the channel's history.</summary>
     [Parameter] public EventCallback<string> OnClear { get; set; }
 

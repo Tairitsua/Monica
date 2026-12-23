@@ -41,13 +41,6 @@
 .dc-page .dc-view-seg button { display: inline-flex; align-items: center; gap: 5px; }
 .dc-page .dc-view-seg ::deep .mo-icon { width: 13px; height: 13px; }
 .dc-page .dc-table tbody tr.dc-setup-band:first-child td { border-top: 0; }
-.dc-page .dc-setup-band-inner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 14px;
-}
 .dc-page .dc-setup-band-id {
     display: flex;
     flex-wrap: wrap;
@@ -65,14 +58,6 @@
     color: var(--mo-color-text-muted);
     white-space: nowrap;
 }
-.dc-page .dc-setup-actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    flex: none;
-}
-.dc-page .dc-setup-actions .btn-sm { height: 26px; padding: 0 9px; font-size: 12px; gap: 4px; }
 .dc-page .dc-table tbody tr.dc-setup-slot-row td {
     padding: 10px 18px 12px;
 }
