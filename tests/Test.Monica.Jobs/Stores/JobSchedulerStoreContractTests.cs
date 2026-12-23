@@ -1099,45 +1099,6 @@ public sealed class JobSchedulerStoreContractTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HistoryCleanup_ShouldApplyRetentionPoliciesAndBoundedDeletion(bool useEfCore)
-    {
-        await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);
-        await fixture.SyncAsync(StoreFixture.OWNER_A, StoreFixture.TriggeredDeclaration("jobs.beta"));
-        for (var i = 0; i < 5; i++)
-        {
-            await fixture.EnqueueTriggeredAsync(StoreFixture.OWNER_A, "jobs.beta", instanceId: $"done-{i}");
-            var lease = (await fixture.ClaimAsync(StoreFixture.OWNER_A, "worker-a", ["jobs.beta"])).Single();
-            await fixture.Store.CompleteAttemptAsync(new JobAttemptCompletion
-            {
-                LeaseKey = lease.LeaseKey,
-                Outcome = JobAttemptOutcome.Succeeded
-            }, TestContext.Current.CancellationToken);
-            fixture.Time.Advance(TimeSpan.FromMinutes(1));
-        }
-
-        var candidates = await fixture.Store.GetExecutionCleanupCandidatesAsync(
-            fixture.Scope,
-            new Dictionary<JobId, JobHistoryRetentionPolicy>
-            {
-                [new JobId(StoreFixture.OWNER_A, "jobs.beta")] = new() { MaxRecords = 2 }
-            },
-            maxRetainedOrphanedExecutions: 0,
-            maxDeletions: 10, TestContext.Current.CancellationToken);
-        candidates.Should().HaveCount(3);
-        var deleted = await fixture.Store.DeleteExecutionsAsync(fixture.Scope, candidates, TestContext.Current.CancellationToken);
-        deleted.Should().Be(3);
-
-        var remaining = await fixture.Store.QueryExecutionsAsync(new JobExecutionQuery
-        {
-            SchedulerScopeKey = fixture.Scope,
-            States = [JobExecutionState.Succeeded]
-        }, TestContext.Current.CancellationToken);
-        remaining.TotalCount.Should().Be(2);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public async Task QueryOwnerSummaries_ShouldAggregatePresenceQueueDepthAndFreshness(bool useEfCore)
     {
         await using var fixture = await StoreFixture.CreateAsync(useEfCore, NOW);

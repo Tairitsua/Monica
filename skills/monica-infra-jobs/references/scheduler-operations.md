@@ -76,6 +76,8 @@ Override rules to preserve:
 - `MaxRetainedHistoryRecords = 0` **disables** count-based retention rather than inheriting the default or deleting history.
 - Schedule overrides cannot change the host's configured cron time zone.
 
+History maintenance uses `IJobSchedulerStore.CleanupHistoryAsync`. Each bounded pass removes terminal records exceeding either stored limit, counting overlaps once. Continue from `LastScannedJob` until `CompletedScan`. Missing definitions use `MaxRetainedOrphanedExecutions`.
+
 To remove obsolete definitions or retire a discontinued owner (rejected on Manual hosts):
 
 ```csharp

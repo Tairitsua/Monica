@@ -12,7 +12,6 @@ namespace Monica.JobScheduler.EfCore;
 
 public sealed partial class EfCoreJobSchedulerStore
 {
-    private const int CLEANUP_DEFINITION_PAGE_SIZE = 256;
     private const string INITIAL_AVAILABILITY_PROPERTY = "initialAvailableAtUtc";
 
     /// <inheritdoc />
@@ -116,166 +115,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 .ToDictionaryAsync(row => row.State, row => row.Count, token);
             return new JobQueueCounts(counts.GetValueOrDefault(JobExecutionState.Queued),
                 counts.GetValueOrDefault(JobExecutionState.Running));
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<string>> GetExecutionCleanupCandidatesAsync(
-        string schedulerScopeKey,
-        IReadOnlyDictionary<JobId, JobHistoryRetentionPolicy> retentionPolicies,
-        int maxRetainedOrphanedExecutions,
-        int maxDeletions,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(retentionPolicies);
-        if (maxRetainedOrphanedExecutions < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxRetainedOrphanedExecutions),
-                maxRetainedOrphanedExecutions,
-                "Orphan retention cannot be negative.");
-        }
-        if (maxDeletions < 1)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxDeletions),
-                maxDeletions,
-                "The cleanup result bound must be greater than zero.");
-        }
-
-        return ReadAsync(async (dbContext, token) =>
-        {
-            var now = await GetUtcNowAsync(dbContext, token);
-            var candidates = new Dictionary<string, long>(StringComparer.Ordinal);
-            var definitionOffset = 0;
-            while (true)
-            {
-                // Definitions are paged independently from execution rows. Each per-definition query below is also
-                // capped by the global result bound, so no cleanup pass materializes an unbounded terminal history.
-                var definitions = await TerminalExecutions(dbContext, schedulerScopeKey)
-                    .Select(item => new { item.OwnerKey, item.JobKey })
-                    .Distinct()
-                    .OrderBy(item => item.OwnerKey)
-                    .ThenBy(item => item.JobKey)
-                    .Skip(definitionOffset)
-                    .Take(CLEANUP_DEFINITION_PAGE_SIZE)
-                    .ToArrayAsync(token);
-                foreach (var definition in definitions)
-                {
-                    var terminal = TerminalExecutions(dbContext, schedulerScopeKey)
-                        .Where(item => item.OwnerKey == definition.OwnerKey && item.JobKey == definition.JobKey);
-                    var jobId = new JobId(definition.OwnerKey, definition.JobKey);
-                    var hasPolicy = retentionPolicies.TryGetValue(jobId, out var policy);
-                    var maxRecords = hasPolicy ? policy!.MaxRecords : maxRetainedOrphanedExecutions;
-                    if (maxRecords > 0)
-                    {
-                        var terminalCount = await terminal.CountAsync(token);
-                        var countCandidateCount = Math.Min(maxDeletions, terminalCount - maxRecords);
-                        if (countCandidateCount > 0)
-                        {
-                            var countCandidates = await OldestCleanupCandidates(terminal)
-                                .Take(countCandidateCount)
-                                .ToArrayAsync(token);
-                            MergeCleanupCandidates(candidates, countCandidates, maxDeletions);
-                        }
-                    }
-
-                    if (hasPolicy && policy!.MaxDays is > 0)
-                    {
-                        var cutoffTicks = ToTicks(now.AddDays(-policy.MaxDays.Value));
-                        var ageCandidates = await OldestCleanupCandidates(terminal.Where(item =>
-                                (item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks) < cutoffTicks))
-                            .Take(maxDeletions)
-                            .ToArrayAsync(token);
-                        MergeCleanupCandidates(candidates, ageCandidates, maxDeletions);
-                    }
-                }
-
-                if (definitions.Length < CLEANUP_DEFINITION_PAGE_SIZE)
-                {
-                    break;
-                }
-
-                definitionOffset += definitions.Length;
-            }
-
-            return (IReadOnlyList<string>)candidates
-                .OrderBy(static pair => pair.Value)
-                .ThenBy(static pair => pair.Key, StringComparer.Ordinal)
-                .Select(static pair => pair.Key)
-                .ToArray();
-        }, cancellationToken);
-    }
-
-    private static IQueryable<JobExecutionEntity> TerminalExecutions(
-        JobSchedulerDbContext dbContext,
-        string schedulerScopeKey) =>
-        dbContext.Executions.AsNoTracking()
-            .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                           && (item.State == JobExecutionState.Succeeded
-                               || item.State == JobExecutionState.Failed
-                               || item.State == JobExecutionState.Cancelled
-                               || item.State == JobExecutionState.Skipped));
-
-    private static IQueryable<ExecutionCleanupCandidate> OldestCleanupCandidates(
-        IQueryable<JobExecutionEntity> terminal) =>
-        terminal
-            .OrderBy(item => item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks)
-            .ThenBy(item => item.InstanceId)
-            .Select(item => new ExecutionCleanupCandidate
-            {
-                InstanceId = item.InstanceId,
-                SortTicks = item.CompletedAtUtcTicks ?? item.CreatedAtUtcTicks
-            });
-
-    private static void MergeCleanupCandidates(
-        Dictionary<string, long> selected,
-        IEnumerable<ExecutionCleanupCandidate> additions,
-        int maxDeletions)
-    {
-        foreach (var addition in additions)
-        {
-            selected[addition.InstanceId] = addition.SortTicks;
-        }
-        if (selected.Count <= maxDeletions)
-        {
-            return;
-        }
-
-        var retained = selected
-            .OrderBy(static pair => pair.Value)
-            .ThenBy(static pair => pair.Key, StringComparer.Ordinal)
-            .Take(maxDeletions)
-            .ToArray();
-        selected.Clear();
-        foreach (var pair in retained)
-        {
-            selected.Add(pair.Key, pair.Value);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<int> DeleteExecutionsAsync(
-        string schedulerScopeKey,
-        IEnumerable<string> instanceIds,
-        CancellationToken cancellationToken = default)
-    {
-        ValidateIdentity(schedulerScopeKey, nameof(schedulerScopeKey));
-        ArgumentNullException.ThrowIfNull(instanceIds);
-        var ids = instanceIds.Distinct(StringComparer.Ordinal).ToArray();
-        return WriteAsync(async (dbContext, token) =>
-        {
-            var executions = await dbContext.Executions
-                .Where(item => item.SchedulerScopeKey == schedulerScopeKey
-                               && ids.Contains(item.InstanceId)
-                               && (item.State == JobExecutionState.Succeeded
-                                   || item.State == JobExecutionState.Failed
-                                   || item.State == JobExecutionState.Cancelled
-                                   || item.State == JobExecutionState.Skipped))
-                .ToListAsync(token);
-            dbContext.Executions.RemoveRange(executions);
-            return executions.Count;
         }, cancellationToken);
     }
 
@@ -801,12 +640,6 @@ public sealed partial class EfCoreJobSchedulerStore
                 WorkerInstanceId = item.WorkerInstanceId
             }).ToArray()
         };
-
-    private sealed class ExecutionCleanupCandidate
-    {
-        public required string InstanceId { get; init; }
-        public long SortTicks { get; init; }
-    }
 
     private static bool IsTerminal(JobExecutionState state) =>
         state is JobExecutionState.Succeeded

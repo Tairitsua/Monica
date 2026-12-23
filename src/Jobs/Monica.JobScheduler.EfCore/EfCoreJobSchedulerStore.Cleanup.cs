@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 
@@ -12,7 +13,8 @@ public sealed partial class EfCoreJobSchedulerStore
         JobHistoryCleanupRequest request,
         CancellationToken cancellationToken = default)
     {
-        ValidateCleanupRequest(request);
+        ArgumentNullException.ThrowIfNull(request);
+        request.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         var elapsed = Stopwatch.StartNew();
         var jobs = await ReadAsync(async (context, token) =>
@@ -108,20 +110,15 @@ public sealed partial class EfCoreJobSchedulerStore
         };
     }
 
-    private static void ValidateCleanupRequest(JobHistoryCleanupRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ValidateIdentity(request.SchedulerScopeKey, nameof(request.SchedulerScopeKey));
-        request.AfterJob?.Validate();
-        ArgumentOutOfRangeException.ThrowIfLessThan(request.MaxJobs, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(request.MaxDeletions, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxRetainedOrphanedExecutions);
-        if (request.TimeBudget <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "The cleanup time budget must be positive.");
-        }
-
-    }
+    private static IQueryable<JobExecutionEntity> TerminalExecutions(
+        JobSchedulerDbContext dbContext,
+        string schedulerScopeKey) =>
+        dbContext.Executions.AsNoTracking()
+            .Where(item => item.SchedulerScopeKey == schedulerScopeKey
+                           && (item.State == JobExecutionState.Succeeded
+                               || item.State == JobExecutionState.Failed
+                               || item.State == JobExecutionState.Cancelled
+                               || item.State == JobExecutionState.Skipped));
 
     private readonly record struct HistoryCleanupBatch(int DeletedCount, bool HasMoreCandidates);
 }

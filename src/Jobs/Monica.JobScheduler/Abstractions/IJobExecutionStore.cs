@@ -67,29 +67,6 @@ public interface IJobExecutionStore
     Task<JobQueueCounts> GetQueueCountsAsync(string schedulerScopeKey, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Selects the globally oldest terminal executions eligible under per-job count and age retention.
-    /// </summary>
-    /// <remarks>
-    /// The returned collection never exceeds <paramref name="maxDeletions"/>. A positive bound is required so durable
-    /// providers can evaluate arbitrarily large histories without materializing the entire terminal set. Definitions
-    /// without a supplied retention policy fall back to the orphan-retention bound.
-    /// </remarks>
-    Task<IReadOnlyList<string>> GetExecutionCleanupCandidatesAsync(
-        string schedulerScopeKey,
-        IReadOnlyDictionary<JobId, JobHistoryRetentionPolicy> retentionPolicies,
-        int maxRetainedOrphanedExecutions,
-        int maxDeletions,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Deletes terminal executions. Running or queued work is never deleted.
-    /// </summary>
-    Task<int> DeleteExecutionsAsync(
-        string schedulerScopeKey,
-        IEnumerable<string> instanceIds,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Atomically claims due work owned by the requesting host's owner while enforcing distributed concurrency for each <c>(SchedulerScopeKey, OwnerKey, JobKey)</c> definition identity.
     /// </summary>
     /// <remarks>

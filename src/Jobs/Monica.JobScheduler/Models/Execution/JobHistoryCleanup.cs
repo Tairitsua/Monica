@@ -15,6 +15,16 @@ public sealed record JobHistoryCleanupRequest
     public TimeSpan TimeBudget { get; init; } = TimeSpan.FromSeconds(2);
     /// <summary>Gets retained terminal executions for jobs without a definition; zero disables count retention.</summary>
     public int MaxRetainedOrphanedExecutions { get; init; } = 10;
+
+    internal void Validate()
+    {
+        JobSchedulerIdentity.ValidateStandard(SchedulerScopeKey, nameof(SchedulerScopeKey));
+        AfterJob?.Validate();
+        ArgumentOutOfRangeException.ThrowIfLessThan(MaxJobs, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(MaxDeletions, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(MaxRetainedOrphanedExecutions);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(TimeBudget, TimeSpan.Zero);
+    }
 }
 
 /// <summary>Reports a bounded maintenance pass and its stable keyset continuation.</summary>

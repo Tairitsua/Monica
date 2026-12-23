@@ -121,19 +121,3 @@ public sealed record JobExecutionQuery
         }
     }
 }
-
-/// <summary>
-/// Defines history retention for one logical job.
-/// </summary>
-public sealed record JobHistoryRetentionPolicy
-{
-    /// <summary>
-    /// Gets the maximum number of newest terminal executions retained. Non-positive values disable the count limit.
-    /// </summary>
-    public int MaxRecords { get; init; }
-
-    /// <summary>
-    /// Gets the maximum age in days. <see langword="null"/> disables the age limit.
-    /// </summary>
-    public int? MaxDays { get; init; }
-}
