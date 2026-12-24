@@ -306,7 +306,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         if (_disposed || state is null || _commandAdmission is not null || state.IsLoading || state.IsMutating) return;
         var admission = new object();
         _commandAdmission = admission;
-        try { await _lifetime.RunAsync(_ => command(state)); }
+        try { await command(state); }
         catch (OperationCanceledException) when (_disposed || !ReferenceEquals(PageState, state)) { }
         finally { if (ReferenceEquals(_commandAdmission, admission)) _commandAdmission = null; }
     }

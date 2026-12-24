@@ -181,9 +181,9 @@ else if (_state is { } state)
         }
     </div>;
 
-    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
-    private TaskCompletionSource? _retirement;
+    private volatile TaskCompletionSource? _retirement;
+    private bool IsRetired => _retirement is not null;
     private JobExecutionsPageState? _state;
     private ExecutionOperationalTable? _table;
     private ExecutionDialogSession? _inspectors;
@@ -203,7 +203,7 @@ else if (_state is { } state)
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_state is not { } state || _lifetime.IsRetired) return;
+        if (_state is not { } state || IsRetired) return;
         var route = Navigation.Uri;
         if (_route == route) return;
         _route = route;
@@ -248,23 +248,23 @@ else if (_state is { } state)
         _request = new(page, size, sort, Direction != "asc");
         try
         {
-            await _lifetime.RunAsync(_ => _table is null || !state.IsAuthorized
-                ? state.InitializeAsync() : _table.ReloadAsync(_request));
+            if (_table is null || !state.IsAuthorized) await state.InitializeAsync();
+            else await _table.ReloadAsync(_request);
         }
-        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        catch (OperationCanceledException) when (IsRetired) { }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_initialInspectorOpened || _lifetime.IsRetired || _state is not { AccessChecked: true, IsAuthorized: true, IsLoading: false }
+        if (_initialInspectorOpened || IsRetired || _state is not { AccessChecked: true, IsAuthorized: true, IsLoading: false }
             || string.IsNullOrWhiteSpace(InitialInstanceId)) return;
         _initialInspectorOpened = true;
         await InspectIdAsync(InitialInstanceId);
     }
 
-    private Task OnStateChangedAsync() => _lifetime.IsRetired ? Task.CompletedTask : InvokeAsync(() =>
+    private Task OnStateChangedAsync() => IsRetired ? Task.CompletedTask : InvokeAsync(() =>
     {
-        if (!_lifetime.IsRetired) StateHasChanged();
+        if (!IsRetired) StateHasChanged();
     });
 
     private static bool TryParseBound(string? value, out DateTimeOffset? bound)
@@ -361,23 +361,23 @@ else if (_state is { } state)
             ["instanceId"] = null
         }));
 
-    private Task RefreshAsync() => _table is null || _lifetime.IsRetired ? Task.CompletedTask : _table.ReloadAsync();
+    private Task RefreshAsync() => _table is null || IsRetired ? Task.CompletedTask : _table.ReloadAsync();
     private Task InspectAsync(JobExecutionSummary execution) => InspectIdAsync(execution.InstanceId);
 
     private async Task InspectIdAsync(string exactId)
     {
-        if (_inspectors is null || _lifetime.IsRetired || _inspectedInstanceId is not null) return;
+        if (_inspectors is null || IsRetired || _inspectedInstanceId is not null) return;
         _inspectedInstanceId = exactId;
         try
         {
             await InvokeAsync(StateHasChanged);
             await _inspectors.OpenAsync(exactId);
         }
-        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        catch (OperationCanceledException) when (IsRetired) { }
         finally
         {
             _inspectedInstanceId = null;
-            if (!_lifetime.IsRetired) await InvokeAsync(StateHasChanged);
+            if (!IsRetired) await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -386,13 +386,13 @@ else if (_state is { } state)
         var state = _state;
         // Freeze the clicked identity before authorization or native confirmation can yield.
         var exactId = execution.InstanceId;
-        if (state is null || _confirmations is null || _lifetime.IsRetired) return;
+        if (state is null || _confirmations is null || IsRetired) return;
         try
         {
-            if (!await state.ReauthorizeAsync() || _lifetime.IsRetired || _state != state) return;
+            if (!await state.ReauthorizeAsync() || IsRetired || _state != state) return;
             await _confirmations.OpenAsync(new(state, exactId));
         }
-        catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
+        catch (OperationCanceledException) when (IsRetired || state.IsDisposed) { }
     }
 
     private MoDialogSession OpenConfirmation(CancellationRequest request) =>
@@ -401,16 +401,16 @@ else if (_state is { } state)
 
     private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {
-        if (_lifetime.IsRetired || _state != request.State || !confirmation.Accepted) return;
+        if (IsRetired || _state != request.State || !confirmation.Accepted) return;
         try
         {
             var result = await request.State.RequestCancellationAsync(request.InstanceId);
-            if (_lifetime.IsRetired || _state != request.State) return;
+            if (IsRetired || _state != request.State) return;
             var feedback = ExecutionUiPresentation.GetCancellationFeedback(result, L);
             Notifications.Publish(feedback.Message, feedback.Kind);
             await RefreshAsync();
         }
-        catch (OperationCanceledException) when (_lifetime.IsRetired || request.State.IsDisposed) { }
+        catch (OperationCanceledException) when (IsRetired || request.State.IsDisposed) { }
     }
 
     /// <inheritdoc />
@@ -426,11 +426,10 @@ else if (_state is { } state)
         var state = _state;
         if (state is not null) state.StateChanged -= OnStateChangedAsync;
         // Start every owner before joining to avoid a dialog callback waiting on an uncanceled state read.
-        var operations = _lifetime.RetireAsync(() => ValueTask.CompletedTask);
         var inspectors = _inspectors?.DisposeAsync() ?? ValueTask.CompletedTask;
         var confirmations = _confirmations?.DisposeAsync() ?? ValueTask.CompletedTask;
         var stateRetirement = state?.DisposeAsync() ?? ValueTask.CompletedTask;
-        _ = CompleteRetirementAsync([operations, inspectors, confirmations, stateRetirement], completion);
+        _ = CompleteRetirementAsync([inspectors, confirmations, stateRetirement], completion);
         return new(completion.Task);
     }
 

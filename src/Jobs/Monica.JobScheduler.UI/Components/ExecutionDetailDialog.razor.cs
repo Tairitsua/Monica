@@ -59,7 +59,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         _state = state;
         state.StateChanged += OnStateChangedAsync;
         Authentication.AuthenticationStateChanged += IdentityChanged;
-        try { await _lifetime.RunAsync(_ => state.InitializeAsync()); }
+        try { await state.InitializeAsync(); }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
         if (!_lifetime.IsRetired && state.Execution is { IsTerminal: false } && Options.Value.AutoRefreshInterval > TimeSpan.Zero)
             _activeRefresh = ObserveActiveExecutionAsync(state);
@@ -103,7 +103,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     private async Task RefreshAsync()
     {
         if (_state is not { } state || state.IsLoading || _lifetime.IsRetired) return;
-        try { await _lifetime.RunAsync(_ => state.RefreshAsync()); }
+        try { await state.RefreshAsync(); }
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
     }
 
@@ -113,9 +113,9 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         var snapshot = ExecutionUiPresentation.ExportDiagnostics(execution, observedAtUtc);
         try
         {
+            if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
             await _lifetime.RunAsync(async cancellationToken =>
             {
-                if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
                 bool copied;
                 try { copied = await JsRuntime.InvokeAsync<bool>("MoClipboard.copyText", cancellationToken, snapshot); }
                 catch (JSException) { copied = false; }
@@ -192,9 +192,9 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         var exactId = InstanceId;
         try
         {
+            if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
             await _lifetime.RunAsync(async token =>
             {
-                if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
                 var copied = await JsRuntime.InvokeAsync<bool>("MoClipboard.copyText", token, exactId);
                 if (!_lifetime.IsRetired)
                     Notifications.Publish(L[copied ? "Workspace:IdCopied" : "Workspace:IdCopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Warning);

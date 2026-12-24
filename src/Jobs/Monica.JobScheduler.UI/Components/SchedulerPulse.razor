@@ -375,10 +375,8 @@
         var authorized = false;
         try
         {
-            await _lifetime.RunAsync(async lifetimeToken =>
+            await _lifetime.RunAsync(async token =>
             {
-                using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, cancellation.Token);
-                var token = linked.Token;
                 if (previous is not null) await previous.CancelAsync();
                 await _loadGate.WaitAsync(token);
                 try
@@ -433,7 +431,7 @@
                     });
                 }
                 finally { _loadGate.Release(); }
-            });
+            }, cancellation.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || cancellation.IsCancellationRequested) { }
         catch (Exception exception) { _lifetime.TryApply(() => { if (version == _version) { if (!authorized) ClearSnapshot(); _error = exception.Message; } }); }

@@ -104,9 +104,9 @@
     /// <summary>Gets the route for cross-job scheduler analytics.</summary>
     public const string PAGE_URL = "/job-scheduler/statistics";
 
-    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
-    private TaskCompletionSource? _retirement;
+    private volatile TaskCompletionSource? _retirement;
+    private bool IsRetired => _retirement is not null;
     private SchedulerStatisticsPageState? _state;
     private ExecutionDialogSession? _inspectors;
     private (string? Owner, string? Job, SchedulerAnalyticsTimeRange Range) _routeQuery;
@@ -135,27 +135,26 @@
         var state = PageStateFactory.Create(Owner, Job, RouteRange);
         _state = state;
         state.Changed += OnStateChangedAsync;
-        try { await _lifetime.RunAsync(_ => state.InitializeAsync()); }
-        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        await RunStateAsync(static current => current.InitializeAsync());
     }
 
     protected override async Task OnParametersSetAsync()
     {
         var query = (Owner, Job, RouteRange);
-        if (_state is not { } state || query == _routeQuery || _lifetime.IsRetired) return;
+        if (_state is null || query == _routeQuery || IsRetired) return;
         _routeQuery = query;
         var version = ++_queryVersion;
         var previous = _inspectors;
         _inspectors = null;
         if (previous is not null) await previous.DisposeAsync();
-        if (version != _queryVersion || _lifetime.IsRetired) return;
+        if (version != _queryVersion || IsRetired) return;
         _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), RefreshAsync);
         await RunStateAsync(current => current.SetQueryAsync(query.Owner, query.Job, query.RouteRange));
     }
 
-    private Task OnStateChangedAsync() => _lifetime.IsRetired ? Task.CompletedTask : InvokeAsync(() =>
+    private Task OnStateChangedAsync() => IsRetired ? Task.CompletedTask : InvokeAsync(() =>
     {
-        if (!_lifetime.IsRetired) StateHasChanged();
+        if (!IsRetired) StateHasChanged();
     });
 
     private void SelectRangeAsync(SchedulerAnalyticsTimeRange range) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("range",
@@ -170,25 +169,22 @@
 
     private async Task RunStateAsync(Func<SchedulerStatisticsPageState, Task> operation)
     {
-        if (_state is not { } state || _lifetime.IsRetired) return;
-        try { await _lifetime.RunAsync(_ => operation(state)); }
-        catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
+        if (_state is not { } state || IsRetired) return;
+        try { await operation(state); }
+        catch (OperationCanceledException) when (state.IsDisposed) { }
     }
 
     private async Task InspectAsync(JobExecutionAnalyticsSlowExecution execution)
     {
         // The displayed immutable record supplies the exact identity before authorization can yield.
         var exactId = execution.InstanceId;
-        if (_state is not { } state || _inspectors is not { } inspectors || _lifetime.IsRetired) return;
+        if (_state is not { } state || _inspectors is not { } inspectors || IsRetired) return;
         try
         {
-            await _lifetime.RunAsync(async _ =>
-            {
-                if (!await state.ReauthorizeAsync() || _lifetime.IsRetired || _state != state) return;
-                await inspectors.OpenAsync(exactId);
-            });
+            if (!await state.ReauthorizeAsync() || IsRetired || _inspectors != inspectors) return;
+            await inspectors.OpenAsync(exactId);
         }
-        catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
+        catch (OperationCanceledException) when (IsRetired || state.IsDisposed) { }
     }
 
     /// <inheritdoc />
@@ -204,10 +200,9 @@
         var state = _state;
         if (state is not null) state.Changed -= OnStateChangedAsync;
         // Retire every owner before joining so an outstanding native callback can finish against canceled reads.
-        var operations = _lifetime.RetireAsync(() => ValueTask.CompletedTask);
         var inspectors = _inspectors?.DisposeAsync() ?? ValueTask.CompletedTask;
         var stateRetirement = state?.DisposeAsync() ?? ValueTask.CompletedTask;
-        _ = CompleteRetirementAsync([operations, inspectors, stateRetirement], completion);
+        _ = CompleteRetirementAsync([inspectors, stateRetirement], completion);
         return new(completion.Task);
     }
 

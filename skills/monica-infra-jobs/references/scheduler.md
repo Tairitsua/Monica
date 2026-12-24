@@ -154,6 +154,7 @@ Each replica can advance a due cursor. One transaction validates version, occurr
 
 ## Readiness and failure handling
 
+- Pass the caller's token to EF Core store operations. When the caller cancels and the provider reports the linked deadline token, the store restores the caller's token on `OperationCanceledException`. A store deadline can also expire independently. Check both the caller's cancellation status and the exception token before treating cancellation as normal shutdown.
 - Operator cancellation, attempt timeout and host stop request cooperative cancellation. When an in-flight renewal succeeds after a timeout, the worker immediately reports the timeout. A live attempt continues renewing until business code and cancellation callbacks return, ownership expires or the host deadline arrives. Set `HostOptions.ShutdownTimeout` to cover cleanup and settlement within the container grace period.
 - Expired grants are never revived by late responses. A stopped worker releases cooperative cancellation for redelivery. Durable operator cancellation takes precedence. Recovery charges a business timeout only when a worker recorded that timeout. Unobserved downtime counts as lease loss. Use idempotent side effects because a process can die after an external write and before settlement.
 - Check `LocalPlane.BlockedSlots` and `monica.job-scheduler` health. Blocked slots degrade health. If all are blocked the check is unhealthy. Ordinary saturation stays healthy. Workers never terminate the host.

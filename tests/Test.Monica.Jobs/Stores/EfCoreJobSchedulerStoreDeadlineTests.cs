@@ -17,6 +17,28 @@ public sealed class EfCoreJobSchedulerStoreDeadlineTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task ReadAsync_WhenCallerCancels_ShouldTranslateOnlyTheStoreDeadlineToken(bool foreignCancellation)
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var interceptor = new CancelRead();
+        await using var fixture = await StoreFixture.CreateAsync(true, DateTimeOffset.UnixEpoch, interceptor);
+        var foreign = new CancellationToken(canceled: true);
+        interceptor.OnRead = token =>
+        {
+            caller.Cancel();
+            token.IsCancellationRequested.Should().BeTrue();
+            throw new OperationCanceledException(foreignCancellation ? foreign : token);
+        };
+
+        var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            fixture.Store.GetExecutionAsync(StoreFixture.SCOPE, "execution", caller.Token));
+
+        failure.CancellationToken.Should().Be(foreignCancellation ? foreign : caller.Token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Finalization_WhenOrdinaryStoreBudgetExpires_ShouldStillComplete(bool release)
     {
         var blocked = new BlockedTransactions();
@@ -133,6 +155,19 @@ public sealed class EfCoreJobSchedulerStoreDeadlineTests
             .Status.Should().Be(JobLeaseRenewalStatus.Active);
         (await fixture.ClaimAsync(StoreFixture.OWNER_A, "next-worker", ["second-job"], maxCount: 1))
             .Should().ContainSingle().Which.Execution.InstanceId.Should().Be("second-execution");
+    }
+
+    private sealed class CancelRead : DbCommandInterceptor
+    {
+        internal Action<CancellationToken>? OnRead { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            OnRead?.Invoke(cancellationToken);
+            return ValueTask.FromResult(result);
+        }
     }
 
     private sealed class BlockedTransactions : DbTransactionInterceptor

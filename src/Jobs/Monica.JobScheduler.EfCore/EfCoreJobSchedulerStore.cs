@@ -158,9 +158,12 @@ public sealed partial class EfCoreJobSchedulerStore(
             outcome = "succeeded";
             return result;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
             outcome = cancellationToken.IsCancellationRequested ? "cancelled" : "deadline";
+            // A caller must be able to recognize its own cancellation across the store's private deadline.
+            if (cancellationToken.IsCancellationRequested && exception.CancellationToken == token)
+                throw new OperationCanceledException(exception.Message, exception, cancellationToken);
             throw;
         }
         finally

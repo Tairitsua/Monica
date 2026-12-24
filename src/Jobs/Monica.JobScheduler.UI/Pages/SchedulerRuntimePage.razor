@@ -108,9 +108,6 @@
     /// <summary>Gets the route for serving-host runtime and separately sourced registry observations.</summary>
     public const string PAGE_URL = "/job-scheduler/runtime";
 
-    private readonly OperationLifetime _lifetime = new();
-    private readonly object _retirementGate = new();
-    private TaskCompletionSource? _retirement;
     private SchedulerRuntimePageState? _state;
     private SchedulerWorkspace? _workspace;
 
@@ -156,52 +153,31 @@
         var state = PageStateFactory.Create(TimeSpan.Zero);
         _state = state;
         state.Changed += OnStateChangedAsync;
-        try { await _lifetime.RunAsync(_ => state.InitializeAsync()); }
-        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        try { await state.InitializeAsync(); }
+        catch (OperationCanceledException) when (state.IsDisposed) { }
     }
 
-    private Task OnStateChangedAsync() => _lifetime.IsRetired ? Task.CompletedTask : InvokeAsync(async () =>
+    private Task OnStateChangedAsync() => InvokeAsync(async () =>
     {
+        if (_state is not { IsDisposed: false } state) return;
         // Authorization faults use the retry panel instead of the access boundary.
-        if (_state is { AccessChecked: false, IsQueryFailed: true } && _workspace is not null)
+        if (state is { AccessChecked: false, IsQueryFailed: true } && _workspace is not null)
             await _workspace.ClearAccessEvidenceAsync();
-        if (!_lifetime.IsRetired) StateHasChanged();
+        if (!state.IsDisposed) StateHasChanged();
     });
 
     private async Task RefreshAsync()
     {
-        if (_state is not { } state || _lifetime.IsRetired) return;
-        try { await _lifetime.RunAsync(_ => state.RefreshAsync()); }
-        catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
+        if (_state is not { IsDisposed: false } state) return;
+        try { await state.RefreshAsync(); }
+        catch (OperationCanceledException) when (state.IsDisposed) { }
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        TaskCompletionSource completion;
-        lock (_retirementGate)
-        {
-            if (_retirement is not null) return new(_retirement.Task);
-            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _retirement = completion;
-        }
-        var state = _state;
-        if (state is not null) state.Changed -= OnStateChangedAsync;
-        // Start both retirements before joining a renderer callback that may still be completing a read.
-        var operations = _lifetime.RetireAsync(() => ValueTask.CompletedTask);
-        var stateRetirement = state?.DisposeAsync() ?? ValueTask.CompletedTask;
-        _ = CompleteRetirementAsync([operations, stateRetirement], completion);
-        return new(completion.Task);
-    }
-
-    private static async Task CompleteRetirementAsync(ValueTask[] owners, TaskCompletionSource completion)
-    {
-        var failures = new List<Exception>();
-        foreach (var owner in owners)
-        {
-            try { await owner; } catch (Exception exception) { failures.Add(exception); }
-        }
-        if (failures.Count == 0) completion.TrySetResult();
-        else completion.TrySetException(new AggregateException("Scheduler runtime retirement failed.", failures));
+        if (_state is not { } state) return ValueTask.CompletedTask;
+        state.Changed -= OnStateChangedAsync;
+        return state.DisposeAsync();
     }
 }

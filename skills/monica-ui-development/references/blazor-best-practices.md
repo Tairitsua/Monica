@@ -19,7 +19,7 @@ An `ElementReference` passed to a child is a value copy. If the parent's `@ref` 
 
 ### 2.2 Bound Async Work to the Component Lifetime
 
-For a Monica component or session that owns asynchronous work, use `Monica.UI.Hosting.OperationLifetime`. Pass the producer to `RunAsync` so the lifetime tracks the actual work before it starts. Include any asynchronous publication that uses the owner's resources. This example borrows the scoped state registered by `AddRepositoryUI()`. The state serializes its own transitions.
+Give each operation one owner. Pass the producer to `OperationLifetime.RunAsync` to track it before it starts, including asynchronous publication. Here the visit owns the read and borrows the scoped state registered by `AddRepositoryUI()`. The state serializes its own transitions.
 
 ```razor
 @using Monica.UI.Hosting
@@ -37,11 +37,18 @@ For a Monica component or session that owns asynchronous work, use `Monica.UI.Ho
 }
 ```
 
-- **Re-entry.** An incomplete await allows another request or disposal. Track the target and request version separately from lifetime. Check both before applying data, errors, busy state or focus. Use `TryApply` for a short synchronous local update that must exclude retirement. Keep callbacks and asynchronous work outside it. Serialize operations separately when order matters.
-- **Retirement.** Unsubscribe and cancel pending dialogs before awaiting work that needs their decisions. `RetireAsync(cleanup)` closes admission, signals cancellation, waits for all admitted operations and runs the first caller's cleanup once. `DisposeAsync()` retires without extra cleanup. Never await retirement from an operation on the same lifetime. Use `TryRunAsync` to skip late callbacks and observe the returned task when admitted.
-- **Ownership.** Providers may ignore cancellation. Wait for the real task, including dispatch, focus and clipboard work, before releasing resources. Observe unexpected faults even if another task fails. Leave injected circuit services with DI. See `$monica-architecture` → `references/page-state-pattern.md`.
+- **Re-entry.** After an incomplete await, recheck lifetime, target and request version before applying data, errors, busy state or focus. Use `TryApply` for short synchronous local updates that must exclude retirement. Keep callbacks and asynchronous work outside it. Serialize separately when order matters.
+- **Retirement.** Unsubscribe and cancel dialogs before awaiting dependent work. `RetireAsync(cleanup)` closes admission, cancels, drains admitted operations and runs the first caller's cleanup once. Use `DisposeAsync()` when no additional cleanup is needed. Never await retirement from work on that lifetime. Use `TryRunAsync` for late callbacks and observe admitted tasks.
+- **Ownership.** When a component creates a session that drains its own reads, await `session.RefreshAsync()` directly and dispose the session on navigation. Leave injected services with DI. See `$monica-architecture` → `references/page-state-pattern.md`.
+- **Cancellation.** For replaceable reads, `_visit.RunAsync(LoadAsync, request.Token)` supplies an already linked token. Forward it. Drain dispatch, focus and clipboard work even when providers ignore cancellation. Observe each failure independently.
 
 Capture a command's target before opening a dialog. Recheck identity and authorization before applying a decision. [Registered editor cleanup](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) must finish independently of renderer disposal and its own waiters.
+
+#### Diagnose a disconnect during navigation
+
+For `Operation lifetime retirement failed`, inspect the departing page's innermost exception. A second `RunAsync(_ => session.RefreshAsync())` treats session cancellation as foreign even if the caller catches it. Trace private deadlines too. Restore the caller's token only when the caller canceled and the exception carries the linked token. Preserve independent timeouts and unrelated cancellations.
+
+Navigate away during initial load, during refresh and after completion. Verify the destination responds on the same circuit and ignores late results.
 
 ### 2.3 Choose a JS module owner
 

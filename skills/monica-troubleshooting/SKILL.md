@@ -27,6 +27,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Execution behavior did not run or plan is missing | `$monica-infra-execution` → `references/execution-pipeline.md#diagnose-a-missing-behavior` |
 | HTTP request returns 401/403 or CORS fails | `$monica-infra-web` → `references/access-control.md` |
 | Blazor script 404, empty CSS, or visible but inactive controls | `$monica-infra-ui` → `references/troubleshooting/static-assets.md` |
+| Blazor disconnects during navigation with `Operation lifetime retirement failed` | `$monica-ui-development` → `references/blazor-best-practices.md#diagnose-a-disconnect-during-navigation` |
 | A Console page or alias denies entry, or a visible action is forbidden | `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries` |
 | UI navigation works, but direct access or refresh returns 404 | `$monica-infra-ui` → `references/troubleshooting/routing-and-refresh.md` |
 | Markdown local images, Mermaid diagrams, or shared UI widgets misbehave | `$monica-ui-components` reference for that component |
