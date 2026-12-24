@@ -72,8 +72,6 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.AfterIfPresent<ModuleCors>();
-        module.BeforeIfPresent<ModuleAuthorization>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static localization => localization.AddResource<AuthorityResource>());
     }
@@ -176,13 +174,12 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         });
     }
 
-    // Must be registered after the CORS middleware; otherwise CORS stops working
     public override void ConfigureApplicationBuilder(WebModuleContext<ModuleAuthenticationOption> context)
     {
         context.ApplicationBuilder.UseAuthentication();
     }
 
-    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterRouting;
+    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.Authentication;
 }
 
 /// <summary>

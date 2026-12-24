@@ -61,6 +61,16 @@ public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
     }
 
     /// <summary>
+    /// Configures middleware and endpoints after test initializers complete and before host startup.
+    /// Override to reuse the production pipeline, including exactly one UseMonica and MapMonica call.
+    /// </summary>
+    protected virtual void ConfigureApplication(WebApplication app)
+    {
+        app.UseMonica();
+        app.MapMonica();
+    }
+
+    /// <summary>
     /// Creates and starts one complete Monica application for a test scenario.
     /// </summary>
     /// <param name="configureScenario">
@@ -110,8 +120,7 @@ public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
                 foreach (var initializer in setupScope.ServiceProvider.GetServices<ITestApplicationInitializer>())
                     await initializer.InitializeAsync(cancellationToken);
             }
-            application.UseMonica();
-            application.MapMonica();
+            ConfigureApplication(application);
             await application.StartAsync(cancellationToken);
             return new MonicaTestApplication(application);
         }

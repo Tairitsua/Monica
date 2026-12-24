@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
+using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Services;
 
@@ -14,25 +15,39 @@ public static class MonicaApplicationBuilderExtensions
     /// Call this after <c>builder.Build()</c> and before <see cref="MapMonica(IApplicationBuilder)"/>.
     /// </summary>
     /// <param name="app">The application builder.</param>
+    /// <param name="configure">Optional synchronous middleware registrations for this host.</param>
     /// <returns>The same application builder instance.</returns>
-    public static IApplicationBuilder UseMonica(this IApplicationBuilder app)
+    public static IApplicationBuilder UseMonica(
+        this IApplicationBuilder app, Action<MonicaWebPipeline>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(app);
 
         var application = app.ApplicationServices.GetRequiredService<MonicaApplication>();
         application.Modules.BeginApplicationPipeline(app);
+        MonicaWebPipeline? pipeline = null;
+        if (configure is not null)
+        {
+            pipeline = new MonicaWebPipeline();
+            configure(pipeline);
+        }
+
         ConfigureMonicaHttpListener(app, application.ModuleSystem);
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.BeforeRouting);
+        pipeline?.BeforeRoutingActions?.Invoke(app);
         app.UseRouting();
         app.UseMonicaEndpointPortGuard(application.ModuleSystem);
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterRoutingAdmission);
+        pipeline?.AfterRoutingActions?.Invoke(app);
+        application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.Authentication);
+        pipeline?.BeforeAuthorizationActions?.Invoke(app);
+        application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.Authorization);
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterRouting);
         application.Modules.CompleteApplicationPipeline();
         return app;
     }
 
     /// <summary>
-    /// Configures Monica module endpoint mappings. Call this after <see cref="UseMonica(IApplicationBuilder)"/>.
+    /// Configures Monica module endpoint mappings. Call this after <see cref="UseMonica"/>.
     /// </summary>
     /// <param name="app">The application builder.</param>
     /// <returns>The same application builder instance.</returns>

@@ -13,6 +13,7 @@ Use `MonicaTestApplicationFactory<TDiscoveryAnchor>` for real composition. Reuse
 - Configure host inputs in `ConfigureHost` and modules in `ConfigureMonica`. Override `TypeDiscoveryAssemblies` when the anchor assembly is insufficient.
 - Put stable replacements in `ConfigureServices`, calling the base implementation to keep default seams. Pass scenario-specific replacements to `CreateAsync`. Both apply before the host is built.
 - After build, `ITestApplicationInitializer` instances run in order in one scope disposed before middleware, mapping and startup. `CreateScope` borrows the fixed graph. Never copy it into a second root provider.
+- Override `ConfigureApplication(WebApplication app)` when a scenario needs host middleware or routes. The default composes `UseMonica` and `MapMonica` once after initialization. A replacement must preserve that sequence.
 - Exercise typed operations through scoped domain APIs and HTTP bindings through the test server. The generated binding activates the implementation privately.
 
 ## Persistence scenarios

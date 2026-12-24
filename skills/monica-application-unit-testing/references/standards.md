@@ -10,6 +10,7 @@ Reuse a repository factory or derive from `MonicaTestApplicationFactory<TDiscove
 2. Reuse production composition in `ConfigureMonica`, including placement and providers appropriate to the scenario. Keep discovery in the factory.
 3. Override `ConfigureServices` for stable replacements. Call the base method to retain the default seams. Supply per-test changes through `CreateAsync(seams => ...)` before build.
 4. Create one application per scenario. `ITestApplicationInitializer` instances run in registration order in a shared scope disposed before middleware, endpoint mapping and startup. Failed initialization fails creation.
+5. The default `ConfigureApplication(WebApplication app)` calls `UseMonica` and `MapMonica`. Override it to share the production [middleware and endpoint composition](../../monica-infra-hosting/references/host-composition.md#place-native-middleware). Call each exactly once across the override and any base call.
 
 ## Scenario rules
 

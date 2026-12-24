@@ -22,6 +22,7 @@ using Monica.Core.ApplicationRoles;
 using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -497,6 +498,21 @@ public sealed class ApplicationEndpointsTests
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
             [typeof(ApplicationEndpointsTests).Assembly, typeof(DomainDeclaration).Assembly, typeof(EndpointProbeState).Assembly];
 
+        protected override void ConfigureApplication(WebApplication app)
+        {
+            app.UseMonica(pipeline =>
+            {
+                if (observeForm) pipeline.AfterRouting(ObserveFormRead);
+            });
+            app.MapMonica();
+        }
+
+        private static void ObserveFormRead(IApplicationBuilder app) => app.Use((http, next) =>
+        {
+            http.RequestServices.GetRequiredService<EndpointProbeState>().RecordMiddlewareRead();
+            return next(http);
+        });
+
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureApplication(options => options.AppId = peer is null ? "local" : "remote");
@@ -516,12 +532,7 @@ public sealed class ApplicationEndpointsTests
                 clients.ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() => receiver.CreateHandler()));
             builder.AddApplicationEndpoints().ConfigureApplicationBuilder(context =>
             {
-                if (!observeForm) return;
-                context.ApplicationBuilder.Use((http, next) =>
-                {
-                    http.RequestServices.GetRequiredService<EndpointProbeState>().RecordMiddlewareRead();
-                    return next(http);
-                });
+                if (observeForm) ObserveFormRead(context.ApplicationBuilder);
             }, ModuleWebStage.AfterRouting);
             builder.AddSwagger(options =>
             {

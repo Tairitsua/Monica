@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -265,6 +266,36 @@ public sealed class ModuleCompositionLifecycleTests
     }
 
     [Fact]
+    public async Task UseMonica_WithoutAuthenticationModules_ShouldExposeEndpointOnlyAfterRouting()
+    {
+        var builder = CreateWebBuilder();
+        builder.AddMonica(monica => monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault()));
+        await using var app = builder.Build();
+        var observations = new List<(string Stage, bool Matched)>();
+
+        Action<IApplicationBuilder> Observe(string stage) => http => http.Use((context, next) =>
+        {
+            observations.Add((stage, context.GetEndpoint() is not null));
+            return next(context);
+        });
+
+        app.UseMonica(pipeline =>
+        {
+            pipeline.BeforeRouting(Observe("before"));
+            pipeline.AfterRouting(Observe("after"));
+            pipeline.BeforeAuthorization(Observe("identity"));
+        });
+        app.MapMonica();
+        app.MapGet("/route-probe", () => "matched").AllowAnonymous();
+        var token = TestContext.Current.CancellationToken;
+        await app.StartAsync(token);
+
+        using var client = app.GetTestClient();
+        (await client.GetStringAsync("/route-probe", token)).Should().Be("matched");
+        observations.Should().Equal(("before", false), ("after", true), ("identity", true));
+    }
+
+    [Fact]
     public async Task UseMonica_WhenWebContributionsAreDeclaredOutOfStageOrder_ShouldHonorNamedRoutingStages()
     {
         var stages = new List<string>();
@@ -283,10 +314,17 @@ public sealed class ModuleCompositionLifecycleTests
         });
         await using var app = builder.Build();
 
-        app.UseMonica();
+        app.UseMonica(pipeline =>
+        {
+            pipeline.BeforeAuthorization(_ => stages.Add("host-before-authorization"));
+            pipeline.AfterRouting(_ => stages.Add("first"));
+            pipeline.BeforeRouting(_ => stages.Add("host-before-routing"));
+            pipeline.AfterRouting(_ => stages.Add("second"));
+        });
         app.MapMonica();
 
-        stages.Should().Equal("module-before-routing", "before-routing", "after-routing");
+        stages.Should().Equal("module-before-routing", "before-routing", "host-before-routing",
+            "first", "second", "host-before-authorization", "after-routing");
     }
 
     [Fact]

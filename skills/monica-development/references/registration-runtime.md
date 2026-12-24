@@ -13,7 +13,7 @@ Follow the [package layout](../../monica-architecture/references/module-layout.m
 | In `Describe(ModuleDescriptor)` | Effect |
 | --- | --- |
 | `Require<TModule>()` | Include a dependency. `Require<TModule, TOptions>(configure)` also supplies option defaults. |
-| `AfterIfPresent<TModule>()`, `BeforeIfPresent<TModule>()` | Order against an active target. A downstream package can place middleware before a Core module without a reverse reference. |
+| `AfterIfPresent<TModule>()`, `BeforeIfPresent<TModule>()` | Order against an active target. Module ordering applies within each middleware stage. |
 | `RequireFeature(...)` | Require a selection on this module. For a declared hard dependency use `RequireDependencyFeature<TModule>(...)`. |
 
 On a fluent registration, `Require<TModule, TOptions>(dependency => dependency.Configure(configure))` takes a synchronous **registration** callback. `Include<TModule, TOptions>(provider => provider.Configure(configure))` selects a companion without a graph edge. Both return the original registration. The provider can require its parent in `Describe`.
@@ -21,6 +21,8 @@ On a fluent registration, `Require<TModule, TOptions>(dependency => dependency.C
 Options finalize dependency-first before service callbacks. Dependency defaults precede host contributions in declaration order. Named profiles keep declaration order across both groups. Read `Option` locally, `GetOptions<TModule, TOptions>()` for direct dependencies and `TryGetOptions<TModule, TOptions>()` for direct optional ordering.
 
 Keep constructors and `Describe` independent of `Option`, `Application`, `Logger`, `ModuleKey` and host-backed helpers (`MO2001`). The analyzer skips nested functions and does not follow calls. Read state after binding. Lifecycle overrides, application composition and startup work must be synchronous (`MO2002`).
+
+Hosts place native middleware through `app.UseMonica(pipeline => ...)`. Modules choose a `ModuleWebStage`. `BeforeRouting` precedes the host's pre-routing callbacks. `AfterRoutingAdmission` handles early application admission. `Authentication` and `Authorization` surround host identity enrichment. The regular `AfterRouting` stage follows authorization. Choose the stage for the module's responsibility before declaring any within-stage ordering.
 
 ## Compose application registrations
 

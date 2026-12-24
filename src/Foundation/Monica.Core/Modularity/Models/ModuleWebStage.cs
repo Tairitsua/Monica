@@ -11,12 +11,18 @@ public enum ModuleWebStage
     BeforeRouting,
 
     /// <summary>
-    /// Runs after Monica calls <c>UseRouting()</c>.
+    /// Runs after the host pipeline callbacks and Monica authorization.
     /// </summary>
     AfterRouting,
 
     /// <summary>
     /// Runs immediately after routing, before regular post-routing middleware can read the request body.
     /// </summary>
-    AfterRoutingAdmission
+    AfterRoutingAdmission,
+
+    /// <summary>Authenticates admitted requests after host post-routing middleware.</summary>
+    Authentication,
+
+    /// <summary>Applies authorization after the host has finished preparing the caller identity.</summary>
+    Authorization
 }

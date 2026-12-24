@@ -76,10 +76,26 @@ Monica validates operational endpoint contracts at startup. Routes contributed w
 
 ## Configure JWT and CORS independently
 
-Reference `Monica.Authority` explicitly when a host uses Monica JWT authentication, CORS, or permission-bit handlers; `Monica.Application` and `Monica.WebApi` do not pull it transitively. Call `monica.AddAuthentication(...)` for JWT bearer validation. Set `Issuer`, `Audience` and a stable, host-owned `Secret`. Use non-blank ASCII without trailing NUL characters and at least 128 bits of entropy for HMAC signing. Only Development permits the placeholder. Query-string tokens require explicit `AllowQueryStringAccessTokens(pathPrefixes)` for narrow transport paths such as a WebSocket hub.
+Reference `Monica.Authority` explicitly when a host uses Monica JWT authentication or permission-bit handlers; `Monica.Application` and `Monica.WebApi` do not pull it transitively. Call `monica.AddAuthentication(...)` for JWT bearer validation. Set `Issuer`, `Audience` and a stable, host-owned `Secret`. Use non-blank ASCII without trailing NUL characters and at least 128 bits of entropy for HMAC signing. Only Development permits the placeholder. Query-string tokens require explicit `AllowQueryStringAccessTokens(pathPrefixes)` for narrow transport paths such as a WebSocket hub.
 
 Use `IAccessTokenIssuer` for access alone or `IJwtAuthManager.GenerateTokens` for a pair. Expiry is UTC. Refresh sessions belong to one running host. Pair issuance removes expired sessions once per active minute. `ISystemUserManager` reuses each configured account's token for half its lifetime. Select a host-owned system account catalog with `AddAuthentication(...).ConfigSystemUser(MyAccounts.Worker)`. The default account is registered only when the host supplies no catalog. Keep account definitions fixed while the host runs.
 
 With no default challenge or forbid scheme, the middleware returns 401 or 403 directly. Monica envelope endpoints receive a safe result. Configured schemes keep their challenge headers, redirects and responses. A nonexistent explicit scheme is a configuration error.
 
-`AddCors().ConfigureDefaultPolicy(...)` or `.AllowAll()` runs before authentication and authorization. Restrict allowed origins to the required browser clients. For endpoint visibility, see [API documentation and visibility](api-documentation-and-visibility.md).
+Configure CORS through ASP.NET Core. It requires no Monica authentication package. Choose trusted browser origins explicitly. Register the policy before building the app and place `UseCors` at the [host middleware boundary](../../monica-infra-hosting/references/host-composition.md#place-native-middleware).
+
+```csharp
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins("https://frontend.example")
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
+builder.AddMonica(monica => monica.AddApplicationEndpoints());
+var app = builder.Build();
+app.UseMonica(pipeline => pipeline.AfterRouting(http => http.UseCors()));
+app.MapMonica();
+```
+
+Port and application admission can terminate a request before CORS runs. A cross-origin client may therefore see a CORS error instead of a rejection such as a quarantined role's 503. If the host owns authentication, explicitly call `http.UseAuthentication()` inside `BeforeAuthorization` after CORS and before identity enrichment. Omit that call when using `monica.AddAuthentication(...)`.
+
+For endpoint visibility, see [API documentation and visibility](api-documentation-and-visibility.md).
