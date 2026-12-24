@@ -94,12 +94,12 @@ public bool EnableEfCoreConnectionMetrics { get; set; }
 
 - Use `Counter<T>` for monotonic totals such as requests, failures, lifecycle events, bytes sent, or jobs completed.
 - Use `Histogram<T>` for distributions such as duration, payload size, queue latency, or retry delay.
-- Use `ObservableGauge<T>` for current values read from app-owned state, such as active jobs, pending sends, or open connections.
-- Use app-owned state only when Monica needs a current snapshot, UI data, or observable gauge values. Do not mirror counters just to read metric values later.
+- Use `ObservableGauge<T>` for current values read from owner state, such as active jobs, pending sends, or open connections.
+- Measure **progress and liveness** (completions, latency, backlog, or last-success timestamps in snapshots), not just error counts — a stalled or unstarted worker emits zero errors.
 
 ## Tags
 
-Keep tags low-cardinality and stable.
+Keep tags low-cardinality and stable, and use them as the **correlating bridge** to richer signals rather than cramming detail into metrics.
 
 Good tags:
 
@@ -120,30 +120,18 @@ trace.id
 connection.id
 exception.message
 raw path/query strings
+per-handler / per-dynamic-instance IDs on unbounded sets
 ```
+
+Keep dynamic instance IDs, `trace.id`, payloads, and exception details in `ILogger`, `Activity`, and on-demand module snapshots; keep metrics focused on bounded dimensions (module, kind, role, bounded operation/channel sets, outcome). Do not exceed bounded in-process collector tag budgets by emitting per-building-block tags for hundreds of transient handlers.
 
 Use private constants for tag names and stable tag values. Private constants use upper snake case in Monica.
 
 ## App-Owned Diagnostics vs Telemetry
 
-Telemetry instruments are write/observe APIs, not the source of truth for app logic.
+Telemetry instruments are write/observe APIs, not the source of truth for app logic. Keep owner state only when runtime behavior, an `ObservableGauge`, or an on-demand snapshot reads it — never mirror `Counter<T>` into local fields just to read totals back, and never introduce a parallel central state collector when the owner already holds the fact.
 
-Use this split:
-
-```text
-Metric owner state
-  -> only when observable gauges or Monica snapshots need current values
-
-Metric instruments
-  -> emit Counter/Histogram/Gauge measurements
-
-Snapshot models
-  -> public Models/ types returned by Facades/UI
-```
-
-For UI diagnostics like SignalR pending sends, keep the state owner cohesive and expose snapshots through a Facade. Emit OpenTelemetry-compatible metrics from the same owner only when useful.
-
-Keep app-owned fields only when an `ObservableGauge`, snapshot model, or Monica runtime behavior reads them. Do not duplicate `Counter<T>` values into local `Interlocked` fields just because the event also increments.
+Keep snapshot models in `Models/` and expose them through thin read-only Facades shared by UI and diagnostic tools.
 
 ## Performance Rules
 
@@ -155,4 +143,4 @@ Keep app-owned fields only when an `ObservableGauge`, snapshot model, or Monica 
 
 ## Host Configuration Boundary
 
-Monica modules document their meter names and emit metrics. The host selects exporters, supplies any additional packages and secures scrape endpoints. For a Prometheus example using the existing meter provider, see `$monica-infra-observability` → `references/opentelemetry-metrics.md`.
+Monica modules document their meter names and emit metrics. The host selects exporters, supplies any additional packages and secures scrape endpoints. Treat Monica's in-process metrics collector as a **bounded single-instance window** for local or lightweight inspection; multi-replica or long-horizon diagnostics (for both operators and AI agents) rely on host-configured external OTLP/Prometheus backends. See `$monica-infra-observability` → `references/opentelemetry-metrics.md`.

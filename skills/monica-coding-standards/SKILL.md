@@ -9,19 +9,24 @@ Give each operation one owner and keep the common path efficient. Use [C# contra
 
 ## Design for AI agents
 
+Invest framework complexity in **explicit structure, runtime invariants, and correlatable evidence** — not boilerplate reduction. Agents write explicit application code cheaply, but cannot reconstruct lost runtime evidence or guess implicit topology.
+
 Use the **95/5 principle** as a rule of thumb.
 
 - **Common tasks (95%).** Make one safe default obvious through names, types and a working example. Justify each extra decision the simplest call requires.
 - **Specialized tasks (5%).** Compose existing APIs first. If that falls short, expose the smallest stable extension point. Show its use and limits by example in the owning skill.
 
-For major API changes, could a fresh agent discover the default and follow the skill to solve a specialized task without modifying Monica?
+Before adding a framework abstraction, ask two questions:
+
+1. Could a fresh agent replace it with ~20 lines of explicit application code? If yes, omit it from the core framework.
+2. For the APIs that remain, could a fresh agent discover the default and follow the skill to solve a specialized task without modifying Monica?
 
 ## Solve a demonstrated problem
 
-- Identify the caller, required behavior and owner. Monica provides shared mechanisms. Applications own sequencing, preparation and business recovery. An application can prepare data from pending writes for a calculation.
-- A framed TCP sender must prevent partial writes from corrupting subsequent frames. The application decides whether replay is safe.
+- Identify the caller, required behavior and owner. Monica provides shared mechanisms and enforces transport or protocol invariants; applications own sequencing, preparation, replay and business recovery.
 - Remove duplicate state, obsolete paths, aliases and forwarding wrappers first. Prefer [built-in operations](references/csharp-contracts.md#prefer-built-in-operations). Introduce abstractions to express real operations, protect invariants or reduce coupling.
-- Resolve ambiguous rules before adding checks. Reserve analyzers for consequential mistakes with reliable static evidence. Base diagnostics on actual failures and reuse existing execution data.
+- Resolve ambiguous rules before adding checks. Reserve analyzers for consequential mistakes with reliable static evidence.
+- **Drive diagnostics from observed gaps.** Add a diagnostic field, metric dimension or query surface only when a real failure or agent investigation could not reach a verdict without it. Correlate existing standard signals (`ILogger`, `IMeterFactory`, `Activity`, module-owned snapshots) by shared identity instead of inventing a central collector.
 - Keep changes breaking by default. Document the impact. Add compatibility, migration, switches or alternate providers only for explicit requirements.
 
 ## Protect contracts at their boundary
@@ -41,8 +46,9 @@ Validate external input, required configuration and lifecycle prerequisites wher
 Before blocking work, identify the guarantee at risk, the smallest affected scope and what proves recovery.
 
 - Accept compatible code, configuration and topology changes without additional runtime approval. Check only the contract each operation needs.
-- Keep independent work running. Keep optional diagnostics, management metadata and maintenance independent of business startup and execution. Isolate a role or stop a host only when narrower measures cannot protect the guarantee.
-- Base readiness on current ability to serve. Report failed refreshes and optional maintenance separately while required capabilities remain available.
+- Keep independent work running. Isolate a role or stop a host only when narrower measures cannot protect the guarantee.
+- **Apply the delete-observability test.** Ask whether startup, execution, recovery or health evaluation would still need a field or dependency if all UI, logging, metrics and diagnostic tools were removed. Keep required runtime facts minimal on their owner — never store control-plane state in clearable diagnostic history or infer lifecycle/health from log levels. Leave pure diagnostic history and telemetry to optional observers through standard signals or on-demand snapshots so business code stays decoupled.
+- Base readiness on current ability to serve — including freshness or forward progress, not merely zero exceptions. Report failed refreshes and optional maintenance separately while required capabilities remain available.
 - Make blocked or stranded work observable. Distinguish automatic recovery from failures that require intervention.
 - Recover automatically on reliable evidence, even when idle. Leave unsafe replay decisions to the application.
 - Keep inspection non-destructive. Require explicit intent to rebuild or delete data.
