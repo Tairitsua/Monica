@@ -22,45 +22,6 @@ namespace Test.Monica.Configuration.Modules;
 public sealed class ModuleConfigurationCompositionWorkTests
 {
     [Fact]
-    public void Composition_WhenInputPlanIsApplied_ShouldPlaceManagedJsonSourcesAfterEffectiveValuesInDeclarationOrder()
-    {
-        var firstPath = $"global-{Guid.NewGuid():N}.json";
-        var secondPath = $"app-{Guid.NewGuid():N}.json";
-        var inputPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
-            .UseFileConfigurationStore(options =>
-                options.RootDirectory = Path.Combine(Path.GetTempPath(), $"monica-input-plan-{Guid.NewGuid():N}"))
-            .AddManagedJsonFile(firstPath, optional: true, reloadOnChange: true)
-            .AddManagedJsonFile(secondPath, optional: true, reloadOnChange: true));
-        var builder = Host.CreateApplicationBuilder();
-
-        builder.AddMonica(monica =>
-        {
-            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddConfiguration(inputPlan);
-        });
-        using var host = builder.Build();
-
-        var providers = ((IConfigurationRoot)builder.Configuration).Providers.ToList();
-        var effectiveValueProviderIndex = providers.FindIndex(static provider =>
-            provider.GetType().Name == "MonicaConfigurationProvider");
-        var firstManagedJsonProviderIndex = providers.FindIndex(provider =>
-            provider is JsonConfigurationProvider jsonProvider
-            && string.Equals(jsonProvider.Source.Path, firstPath, StringComparison.Ordinal));
-        var secondManagedJsonProviderIndex = providers.FindIndex(provider =>
-            provider is JsonConfigurationProvider jsonProvider
-            && string.Equals(jsonProvider.Source.Path, secondPath, StringComparison.Ordinal));
-        var managedSources = ManagedJsonConfigurationSourceRegistry.Get(builder.Configuration);
-
-        effectiveValueProviderIndex.Should().BeGreaterThanOrEqualTo(0);
-        firstManagedJsonProviderIndex.Should().BeGreaterThan(effectiveValueProviderIndex);
-        secondManagedJsonProviderIndex.Should().BeGreaterThan(firstManagedJsonProviderIndex);
-        managedSources.Select(static source => source.Path).Should().Equal(firstPath, secondPath);
-        providers.OfType<JsonConfigurationProvider>()
-            .Where(provider => provider.Source.Path == firstPath || provider.Source.Path == secondPath)
-            .Should().AllSatisfy(static provider => provider.Source.ReloadOnChange.Should().BeTrue());
-    }
-
-    [Fact]
     public void Composition_WhenModuleOptionsOverrideInputPlanConvention_ShouldRejectConflict()
     {
         var inputPlan = MonicaConfigurationInputPlan.Create(inputs => inputs

@@ -1,4 +1,4 @@
-@inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
@@ -72,7 +72,7 @@
         {
             await _operations.RunAsync(async _ =>
             {
-                var result = await Facade.GetSourceChainAsync(Definition.DefinitionKey, LogicalPath ?? Node.RelativePath);
+                var result = await Diagnostics.GetSourceChainAsync(Definition.DefinitionKey, LogicalPath ?? Node.RelativePath);
                 if (_operations.IsRetired) return;
                 _chain = result.Data;
                 _error = result.IsFailure() ? result.Message ?? L["Common:Errors:LoadFailed"] : null;

@@ -125,11 +125,8 @@ public sealed class ConfigurationStateStore
 
     private static PendingChange KeepTargetVersion(PendingChange change, IEnumerable<PendingChange> pending)
     {
-        var existing = pending.FirstOrDefault(item => item.TargetKind == change.TargetKind
-            && (change.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore
-                ? ConfigurationNodes.SameDefinition(item.DefinitionKey, change.DefinitionKey)
-                : ConfigurationNodes.SameDefinition(item.TargetSourceKey, change.TargetSourceKey)));
-        return existing is null || existing.ExpectedVersion == change.ExpectedVersion && existing.ExpectedRevision == change.ExpectedRevision
-            ? change : change with { ExpectedVersion = existing.ExpectedVersion, ExpectedRevision = existing.ExpectedRevision };
+        var existing = pending.FirstOrDefault(item => ConfigurationNodes.SameDefinition(item.DefinitionKey, change.DefinitionKey));
+        return existing is null || existing.ExpectedVersion == change.ExpectedVersion
+            ? change : change with { ExpectedVersion = existing.ExpectedVersion };
     }
 }

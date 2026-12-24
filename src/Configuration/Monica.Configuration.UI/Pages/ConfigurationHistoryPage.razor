@@ -1,6 +1,7 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject ConfigurationHistoryFacade HistoryApi
 @inject Microsoft.Extensions.Options.IOptions<Monica.Modules.ModuleConfigurationOption> ModuleOptions
 @inject NavigationManager NavigationManager
 @inject MoDialogs Dialogs
@@ -26,10 +27,6 @@
     {
     @if (_historyObservedAt is { } accepted && (_historyLoadError is not null && _hasLoadedHistory || _groupLoadError is not null && _hasLoadedGroups))
     { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(accepted)]</div></div> }
-    @if (_metadataStoreDiagnostic is not null)
-    {
-        <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="@_metadataStoreDiagnostic" />
-    }
     <ConfigurationSignature Label="@L["Console:History:ScopeLabel"]" Value="@(_hasLoadedHistory ? _history.Count.ToString() : "—")" Unit="@L["Console:History:PostureUnit"]">
         <Finding>@if (_hasLoadedHistory)
         {
@@ -40,34 +37,12 @@
                 var mutations = ConfigurationSignature.Mark(L["Console:History:FindingMutations", _history.Count], MoVisualRole.Neutral);
                 var grouped = ConfigurationSignature.Mark(L["Console:History:FindingGroups", groups], MoVisualRole.Neutral);
                 var topDefinition = ConfigurationSignature.Mark(DefinitionDisplay(top.Key), MoVisualRole.Primary, url);
-                var external = _history.Count - MonicaRows;
-                @if (external > 0)
-                {
-                    @MoRichFinding.Compose(L["Console:History:Finding"], mutations, grouped,
-                        ConfigurationSignature.Mark(L["Console:History:FindingMonica", MonicaRows], MoVisualRole.Info),
-                        ConfigurationSignature.Mark(L["Console:History:FindingExternal", external], MoVisualRole.Warning), topDefinition)
-                }
-                else
-                {
                     @MoRichFinding.Compose(L["Console:History:FindingMonicaOnly"], mutations, grouped,
                         ConfigurationSignature.Mark(L["History:Filters:TargetMonica"], MoVisualRole.Info), topDefinition)
-                }
             }
             else { @L["Console:History:EmptyFinding"] }
             @if (_historyHasMore || _groupsHaveMore) { <p>@L["Console:History:More"]</p> }
         }</Finding>
-        <ChildContent>
-            <div class="cfg-history-meter">
-                <MoTwoRoleMeter Class="cfg-target-meter" PrimaryValue="@MonicaRows" SecondaryValue="@(_history.Count-MonicaRows)"
-                                ScaleMaximum="@_history.Count" PrimaryRole="MoVisualRole.Info" SecondaryRole="MoVisualRole.Warning"
-                                AccessibleDescription="@L["Console:History:MeterSummary", MonicaRows, _history.Count-MonicaRows, _history.Count]" />
-                <footer class="cfg-meter-legend">
-                    <span><i class="cfg-target-monica" aria-hidden="true"></i>@L["History:Filters:TargetMonica"] (@MonicaRows)</span>
-                    <span><i class="cfg-target-external" aria-hidden="true"></i>@L["History:Filters:TargetExternal"] (@(_history.Count - MonicaRows))</span>
-                    <small>@L["Console:History:PostureNote"]</small>
-                </footer>
-            </div>
-        </ChildContent>
     </ConfigurationSignature>
     <section class="configuration-history-workspace" aria-label="@L["History:Workbench:Records"]">
         <div class="configuration-history-filters" role="search" aria-label="@L["History:Workbench:Filters"]">
@@ -77,11 +52,6 @@
             { <button type="button" aria-pressed="@((ActivePreset == preset.Days) ? "true" : "false")" @onclick="() => SetDatePresetAsync(preset.Days)">@L[preset.Key]</button> }</div>
                 @if (_selectedTab == 0)
                 {
-                <div class="configuration-history-target-filters" role="group" aria-label="@L["History:Filters:Target"]">
-                    <button type="button" class="mo-button @TargetButtonClass(TARGET_FILTER_ALL)" data-variant="text" disabled="@_loading" @onclick="() => SelectTarget(TARGET_FILTER_ALL)" aria-pressed="@(_targetFilter == TARGET_FILTER_ALL ? "true" : "false")">@L["History:Filters:TargetAll"]</button>
-                    <button type="button" class="mo-button @TargetButtonClass(TARGET_FILTER_MONICA)" data-variant="text" disabled="@_loading" @onclick="() => SelectTarget(TARGET_FILTER_MONICA)" aria-pressed="@(_targetFilter == TARGET_FILTER_MONICA ? "true" : "false")">@L["History:Filters:TargetMonica"]</button>
-                    <button type="button" class="mo-button @TargetButtonClass(TARGET_FILTER_EXTERNAL)" data-variant="text" disabled="@_loading" @onclick="() => SelectTarget(TARGET_FILTER_EXTERNAL)" aria-pressed="@(_targetFilter == TARGET_FILTER_EXTERNAL ? "true" : "false")">@L["History:Filters:TargetExternal"]</button>
-                </div>
                 }
             </div>
             <div class="configuration-history-filter-grid">
@@ -92,7 +62,7 @@
                         <option value="">@L["Console:History:AllDefinitions"]</option>
                         @foreach (var definition in _definitions)
                         {
-                            <option value="@definition.DefinitionKey" disabled="@(!definition.CanManage)">@DefinitionFilterLabel(definition)</option>
+                            <option value="@definition.DefinitionKey">@definition.DisplayName</option>
                         }
                     </select>
                 </div>
@@ -154,7 +124,6 @@
                                             <th scope="col">@L["History:Columns:Time"]</th>
                                             <th scope="col">@L["History:Workbench:Configuration"]</th>
                                             <th scope="col">@L["History:Columns:Kind"]</th>
-                                            <th scope="col">@L["History:Columns:Target"]</th>
                                             <th scope="col">@L["Console:History:RevisionAudit"]</th>
                                             <th scope="col">@L["History:Workbench:Actions"]</th>
                                         </tr>
@@ -181,17 +150,10 @@
                                                     </div>
                                                 </td>
                                                 <td data-label="@L["History:Columns:Kind"]"><ConfigurationBadge Role="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{context.Representative.MutationKind}"]</ConfigurationBadge></td>
-                                                <td data-label="@L["History:Columns:Target"]">
-                                                    <div class="configuration-history-source">
-                                                        <span title="@HistoryTargetTooltip(context.Rows)" class="@HistoryTargetClass(context.Rows)"><MoIcon Icon="@HistoryTargetIcon(context.Rows)" Size="1.25rem" />@HistoryTargetLabel(context.Rows)</span>
-                                                        <code>@context.Representative.TargetSourceKey</code>
-                                                    </div>
-                                                </td>
                                                 <td data-label="@L["Console:History:RevisionAudit"]">
                                                     <div class="configuration-history-audit">
                                                         <div class="cfg-audit-revision">
-                                                            @if (context.Representative.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore)
-                                                            { <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span> }
+                                    <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span>
                                                             <span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span>
                                                         </div>
                                                         @if (!string.IsNullOrWhiteSpace(context.Representative.MutationGroupId)) { <strong>@GroupLabel(context.Representative.MutationGroupId)</strong> }
@@ -242,7 +204,7 @@
                                             <th scope="col">@L["History:Columns:Time"]</th>
                                             <th scope="col">@L["Group:Label"]</th>
                                             <th scope="col">@L["Group:Definitions"]</th>
-                                            <th scope="col">@L["Group:Status"]</th>
+                            <th scope="col">@L["Group:MutationCount"]</th>
                                             <th scope="col">@L["History:Workbench:Actions"]</th>
                                         </tr>
                                     </thead>
@@ -253,7 +215,13 @@
                                                 <td data-label="@L["History:Columns:Time"]"><time class="cfg-audit-time" datetime="@context.CreatedTime.ToString("O")">@TimeDisplay.Format(context.CreatedTime)</time></td>
                                                 <td data-label="@L["Group:Label"]"><div class="configuration-history-audit"><strong>@context.Label</strong><ConfigurationAuditIdentity Label="@L["History:Dialog:MutationGroup"]" Value="@context.GroupId" />@if (!string.IsNullOrWhiteSpace(context.Reason)) { <p>@context.Reason</p> }<span>@AuditOperator(context.ModifierName, context.ModifierId)</span></div></td>
                                                 <td data-label="@L["Group:Definitions"]"><ConfigurationDefinitionScope @key="context.GroupId" DefinitionKeys="context.DefinitionKeys" DisplayName="DefinitionDisplay" OnDefinitionSelected="NavigateToGroupDefinition" /></td>
-                                                <td data-label="@L["Group:Status"]"><div class="configuration-history-source"><span class="@GroupStatusClass(context.Status)"><span class="configuration-history-status-dot"></span>@StatusText(context.Status)</span><span aria-label="@L["Group:MutationCount"]">@L["History:Workbench:MutationCount", context.MutationCount]</span>@if (context.RolledBackTime is not null) { <time datetime="@context.RolledBackTime.Value.ToString("O")">@TimeDisplay.Format(context.RolledBackTime.Value)</time> }</div></td>
+                                <td data-label="@L["Group:MutationCount"]">
+                                    @context.MutationCount
+                                    @if (context.RevertsGroupId is { } original)
+                                    {
+                                        <div>@L["Group:Reverts", GroupLabel(original)]</div>
+                                    }
+                                </td>
                                                 <td data-label="@L["History:Workbench:Actions"]">
                                                     <div class="configuration-history-row-actions">
                                                         <button title="@L["Group:ViewHistory"]" type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowGroupHistoryAsync(context)">@L["Group:ViewHistory"]</button>

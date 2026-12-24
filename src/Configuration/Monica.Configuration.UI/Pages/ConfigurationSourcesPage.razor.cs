@@ -27,7 +27,7 @@ public partial class ConfigurationSourcesPage
 
     protected override async Task OnInitializedAsync()
     {
-        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+        _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
         await LoadAsync();
     }
 

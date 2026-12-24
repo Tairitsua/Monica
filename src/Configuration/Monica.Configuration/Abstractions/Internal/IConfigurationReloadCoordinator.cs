@@ -5,19 +5,8 @@ namespace Monica.Configuration.Abstractions.Internal;
 /// </summary>
 internal interface IConfigurationReloadCoordinator
 {
-    /// <summary>
-    /// Reloads only Monica's effective-value projection provider.
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task ReloadMonicaProjectionAsync(CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Reloads one definition in Monica's effective-value projection provider.
-    /// </summary>
-    /// <param name="definitionKey">Definition key.</param>
-    /// <param name="minimumVersion">Optional minimum version already observed by a reload signal.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task ReloadMonicaProjectionAsync(string definitionKey, long? minimumVersion, CancellationToken cancellationToken);
+    /// <summary>Reloads the latest committed documents in one batch and publishes one consistent projection.</summary>
+    Task ReloadDefinitionsAsync(IReadOnlyCollection<string> definitionKeys, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets the loaded Monica projection version for one definition.

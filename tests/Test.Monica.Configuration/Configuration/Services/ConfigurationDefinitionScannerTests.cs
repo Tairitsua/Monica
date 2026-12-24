@@ -263,7 +263,7 @@ public class ConfigurationDefinitionScannerTests
 
     private static ConfigurationDefinitionScanner CreateScanner()
     {
-        return new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher());
+        return new ConfigurationDefinitionScanner();
     }
 
     private static Type CreateDepthOptionsType(int deepestLogicalDepth)

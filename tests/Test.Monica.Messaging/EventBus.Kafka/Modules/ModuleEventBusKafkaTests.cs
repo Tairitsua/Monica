@@ -188,7 +188,7 @@ public sealed class ModuleEventBusKafkaTests
         {
             KafkaClusterConfigs = [new() { ClusterId = "custom", BootstrapServers = "localhost:1" }]
         };
-        var revision = new OptionsRevision("custom", "external", 12, null);
+        var revision = new OptionsRevision("custom", 12);
         editor.ReadAsync(token).Returns(new OptionsDocument<OptionsKafkaClusters>(source, revision, false));
         editor.UpdateAsync(revision, Arg.Any<Action<IOptionsEdit<OptionsKafkaClusters>>>(), Arg.Any<string>(), token)
             .Returns(new OptionsWriteResult(OptionsWriteStatus.Applied));

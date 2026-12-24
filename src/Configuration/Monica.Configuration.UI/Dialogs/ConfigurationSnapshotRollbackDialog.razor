@@ -80,7 +80,7 @@
         {
             await _operations.RunAsync(async _ =>
             {
-                var result = await Snapshots.RestoreAsync(new() { SnapshotId = SnapshotId, Reason = _reason });
+                var result = await Snapshots.RestoreAsync(new() { SnapshotId = SnapshotId, ExpectedVersions = _preview!.ExpectedVersions, Reason = _reason });
                 if (_operations.IsRetired) return;
                 if (result.IsSuccess() && result.Data is { } rollback) Dialog.Accept(rollback);
                 else

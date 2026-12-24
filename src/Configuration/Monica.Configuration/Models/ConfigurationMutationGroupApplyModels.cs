@@ -1,6 +1,6 @@
 namespace Monica.Configuration.Models;
 
-/// <summary>Requests a group of mutations against definitions' configured write targets.</summary>
+/// <summary>Requests one atomic store commit for a group of configuration edits.</summary>
 public sealed record ConfigurationMutationGroupApplyRequest
 {
     public required string Label { get; init; }
@@ -17,10 +17,8 @@ public sealed record ConfigurationMutationCommand
     public required LogicalPath LogicalPath { get; init; }
     public ConfigurationMutationKind MutationKind { get; init; }
     public ConfigurationStoredValue Value { get; init; } = ConfigurationStoredValue.Null;
-    /// <summary>For Monica store documents, zero requires absence; positive values require an exact match; null disables the check.</summary>
+    /// <summary>Zero requires absence. A positive version must match the stored document. Null uses the version read during preparation.</summary>
     public long? ExpectedVersion { get; init; }
-    /// <summary>For managed JSON files, the expected SHA-256 file revision; null disables the check.</summary>
-    public string? ExpectedRevision { get; init; }
 }
 
 public sealed record ConfigurationMutationOutcome
@@ -31,17 +29,7 @@ public sealed record ConfigurationMutationOutcome
     public string? ErrorMessage { get; init; }
 }
 
-/// <summary>Reports the physical commit boundary shared by one or more commands.</summary>
-public sealed record ConfigurationMutationTargetOutcome
-{
-    public required string TargetSourceKey { get; init; }
-    public required IReadOnlyList<string> RequestIds { get; init; }
-    public ConfigurationMutationOutcomeStatus Status { get; init; }
-    public string? ErrorMessage { get; init; }
-    public bool IsConflict { get; init; }
-}
-
-/// <summary>Reports each physical target outcome and any failures after durable persistence.</summary>
+/// <summary>Reports one atomic outcome, per-command details and any failures after durable persistence.</summary>
 public sealed record ConfigurationMutationGroupApplyResult
 {
     public ConfigurationMutationGroupApplyStatus Status { get; init; }
@@ -49,7 +37,6 @@ public sealed record ConfigurationMutationGroupApplyResult
     /// <summary>Structured findings from the single candidate-validation pass; present on validation rejection.</summary>
     public IReadOnlyList<ConfigurationValidationIssue> Issues { get; init; } = [];
     public IReadOnlyList<ConfigurationMutationOutcome> Outcomes { get; init; } = [];
-    public IReadOnlyList<ConfigurationMutationTargetOutcome> TargetOutcomes { get; init; } = [];
     /// <summary>Durable changes may already be Applied when these side effects fail.</summary>
     public IReadOnlyList<ConfigurationPostCommitIssue> PostCommitIssues { get; init; } = [];
     public string? Message { get; init; }

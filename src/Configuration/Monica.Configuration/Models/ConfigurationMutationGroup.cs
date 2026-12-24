@@ -45,18 +45,6 @@ public sealed record ConfigurationMutationGroup
     /// </summary>
     public string? ModifierName { get; init; }
 
-    /// <summary>
-    /// Gets when a later rollback was applied to this group.
-    /// </summary>
-    public DateTimeOffset? RolledBackTime { get; init; }
-
-    /// <summary>
-    /// Gets the mutation group that performed rollback for this group.
-    /// </summary>
-    public string? RolledBackGroupId { get; init; }
-
-    /// <summary>
-    /// Gets the persisted group status.
-    /// </summary>
-    public ConfigurationMutationGroupStatus Status { get; init; } = ConfigurationMutationGroupStatus.Applied;
+    /// <summary>Original change group when this entry reverses a complete group.</summary>
+    public string? RevertsGroupId { get; init; }
 }

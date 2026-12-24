@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
 
-public sealed partial class DatabaseConfigurationStorePublishTests
+public sealed partial class DatabaseConfigurationStoreTests
 {
     [Fact]
     public async Task CommitAsync_WhenTwoCommandsShareDefinition_ShouldPersistOneVersionAndOrderedStageHistories()
@@ -53,7 +53,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var secondDefinition = CreateDefinition("Test.Batch.Atomic.Second");
         var first = await values.EnsureCreatedAsync(firstDefinition, "{\"Enabled\":false}", TestContext.Current.CancellationToken);
         var second = await values.EnsureCreatedAsync(secondDefinition, "{\"Enabled\":false}", TestContext.Current.CancellationToken);
-        await values.SaveAsync(new ConfigurationEffectiveValueSaveRequest
+        await values.CommitValueAsync(new ConfigurationEffectiveValueSaveRequest
         {
             Definition = secondDefinition, Json = "{\"Enabled\":true}", ExpectedVersion = second.Version
         }, TestContext.Current.CancellationToken);
@@ -109,7 +109,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             [
                 new ConfigurationMutationBatchCommitItem
                 {
-                    RequestIds = ["enable", "disable"],
                     SaveRequest = new ConfigurationEffectiveValueSaveRequest
                     {
                         Definition = definition, Json = "{\"Enabled\":false}", ExpectedVersion = version,
@@ -122,7 +121,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
                             LogicalPath = LogicalPath.FromProperties("Enabled"),
                             OldValue = ConfigurationStoredValue.FromJson(stage.Old),
                             NewValue = ConfigurationStoredValue.FromJson(stage.New), Version = version + 1,
-                            TargetSourceKey = "monica:effective",
                             MutationGroupId = groupId, ModifiedTime = timestamp.AddTicks(index)
                         }).ToArray()
                 }

@@ -18,7 +18,7 @@
                     <div>
                         <strong>@change.NodeDisplayName</strong>
                         <code>@change.LogicalPath.ToCanonicalString()</code>
-                        <ConfigurationPendingChangeTargetChip Change="change" />
+                    <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(change.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(change.ReloadBehavior, L)</ConfigurationBadge>
                         <ConfigurationPendingChangeValue Change="change" />
                     </div>
                     <div>

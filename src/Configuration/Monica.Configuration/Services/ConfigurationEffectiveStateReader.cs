@@ -49,7 +49,6 @@ internal sealed class ConfigurationEffectiveStateReader(
         return new()
         {
             Definition = definition, IsUnpersisted = target.RawJson is null, EffectiveValueVersion = target.Version,
-            WriteTargetKind = target.Kind, TargetSourceKey = target.SourceKey, TargetRevision = target.Revision,
             TargetJson = targetJson,
             EffectiveValues = nodes.Select(node => Value(target,
                 ConfigurationEffectiveValueDocumentEditor.ReadNode(definition, root, node.RelativePath),
@@ -58,7 +57,7 @@ internal sealed class ConfigurationEffectiveStateReader(
     }
 
     private string? LocalJson(ConfigurationDefinition definition) =>
-        definition.Origin == ConfigurationDefinitionOrigin.LocalScan ? seedFactory.CreateEffectiveJson(definition) : null;
+        seedFactory.CreateEffectiveJson(definition);
 
     private static string? ProjectTarget(ConfigurationTargetDocument target) =>
         target.RawJson is null ? null : ConfigurationObjectMaterializer.ProjectJson(target.Definition, target.RawJson);

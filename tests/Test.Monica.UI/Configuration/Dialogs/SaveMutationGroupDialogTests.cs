@@ -34,12 +34,11 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
-        await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
+        var state = (await facade.GetDefinitionStateAsync(KEY, Token)).Data!;
+        await using var context = new ConfigurationUiTestContext(facade);
         var dialog = await OpenAsync(context, Change(state, "\"new\""));
         var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
-        Assert.Empty(surface.FindComponents<ConfigurationAffectedServiceConfirmationDialog>());
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Save").ClickAsync());
         var result = Assert.IsType<SaveMutationGroupDialogResult>((await dialog.Completion.WaitAsync(RenderTimeout, Token)).Value);
         Assert.Equal(ConfigurationMutationGroupApplyStatus.Applied, result.ApplyResult!.Status);
@@ -47,19 +46,17 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     }
 
     [Fact]
-    public async Task Save_WhenImpactSummaryIsEnabled_ShouldShowItInTheSameReviewAndCancelWithoutWriting()
+    public async Task Save_WhenCancelledAfterPreview_ShouldLeaveStoredVersionUnchanged()
     {
         await using var app = await CreateApplicationAsync();
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
+        var state = (await facade.GetDefinitionStateAsync(KEY, Token)).Data!;
         await using var context = new ConfigurationUiTestContext(facade);
         var dialog = await OpenAsync(context, Change(state, "\"new\""));
         var surface = context.DialogOutlet;
-        await surface.WaitForAssertionAsync(() =>
-            Assert.NotNull(surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.Impact),
-            RenderTimeout);
+        await WaitForSaveAsync(surface);
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").ClickAsync());
         Assert.False((await dialog.Completion.WaitAsync(RenderTimeout, Token)).Accepted);
         Assert.Equal(state.EffectiveValueVersion, (await store.GetAsync(KEY, Token))!.Version);
@@ -71,8 +68,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         await using var app = await CreateApplicationAsync();
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
-        await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
+        var state = (await facade.GetDefinitionStateAsync(KEY, Token)).Data!;
+        await using var context = new ConfigurationUiTestContext(facade);
         _ = await OpenAsync(context, Change(state, "\"\""));
         var surface = context.DialogOutlet;
         await surface.WaitForAssertionAsync(() =>
@@ -91,8 +88,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
-        await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
+        var state = (await facade.GetDefinitionStateAsync(KEY, Token)).Data!;
+        await using var context = new ConfigurationUiTestContext(facade);
         var dialog = await OpenAsync(context, Change(state, "\"new\"") with { ExpectedVersion = state.EffectiveValueVersion + 1 });
         var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
@@ -110,15 +107,27 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
-        await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
+        var state = (await facade.GetDefinitionStateAsync(KEY, Token)).Data!;
+        await using var context = new ConfigurationUiTestContext(facade);
         _ = await OpenAsync(context, Change(state, "\"new\""));
         var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
-        await store.SaveAsync(new()
+        await store.CommitAsync(new()
         {
-            Definition = state.Definition, ExpectedVersion = state.EffectiveValueVersion,
-            Json = """{"Name":"old","Other":"new"}"""
+            MutationGroup = new()
+            {
+                GroupId = Guid.NewGuid().ToString("D"), Label = "Fixture setup", DefinitionKeys = [KEY],
+                MutationCount = 1, CreatedTime = DateTimeOffset.UtcNow
+            },
+            Items = [new()
+            {
+                SaveRequest = new()
+                {
+                    Definition = state.Definition, ExpectedVersion = state.EffectiveValueVersion ?? 0,
+                    Json = """{"Name":"old","Other":"new"}"""
+                },
+                Histories = []
+            }]
         }, Token);
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Save").ClickAsync());
         await surface.WaitForAssertionAsync(() =>
@@ -141,8 +150,7 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         DefinitionKey = state.Definition.DefinitionKey, DefinitionDisplayName = state.Definition.DisplayName,
         LogicalPath = LogicalPath.FromProperties("Name"), NodeDisplayName = "Name",
         MutationKind = ConfigurationMutationKind.Set, Value = ConfigurationStoredValue.FromJson(json),
-        OriginalValue = ConfigurationStoredValue.FromJson("\"old\""), ExpectedVersion = state.EffectiveValueVersion,
-        TargetKind = ConfigurationMutationTargetKind.MonicaEffectiveStore, TargetSourceKey = state.TargetSourceKey,
+        OriginalValue = ConfigurationStoredValue.FromJson("\"old\""), ExpectedVersion = state.EffectiveValueVersion ?? 0,
         NodeKind = ConfigurationNodeKind.Scalar, ValueKind = ConfigurationValueKind.String
     };
 

@@ -58,7 +58,7 @@ public interface IOptionsEdit<T>
 /// Identifies the exact write target. Store versions use zero for absence. Files use an opaque revision.
 /// Pass the returned revision unchanged when submitting a reviewed edit.
 /// </summary>
-public sealed record OptionsRevision(string DefinitionKey, string SourceKey, long? Version, string? FileRevision);
+public sealed record OptionsRevision(string DefinitionKey, long Version);
 
 /// <summary>
 /// A candidate bound against the observed target, including inherited settings. This may differ from the

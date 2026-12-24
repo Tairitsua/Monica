@@ -26,7 +26,6 @@ public sealed class ConfigurationStatePageNavigationTests
     private const string INITIAL_KEY = "catalog.initial";
     private const string FIRST_KEY = "catalog.first";
     private const string SECOND_KEY = "catalog.second";
-    private const string FAULT_KEY = "catalog.fault";
     private const string ROUTE = "/configuration/state?review=docked&definitionKey=";
 
     [Fact]
@@ -35,7 +34,7 @@ public sealed class ConfigurationStatePageNavigationTests
         var fixture = new ReadFixture();
         await using var app = await fixture.CreateApplicationAsync();
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>());
+        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>(), scope.Resolve<ConfigurationDiagnosticsFacade>(), scope.Resolve<ConfigurationHistoryFacade>());
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(ROUTE + INITIAL_KEY);
         var cut = context.Render<ConfigurationStatePage>();
@@ -48,7 +47,6 @@ public sealed class ConfigurationStatePageNavigationTests
         cut.WaitForAssertion(() => AssertLoaded(cut, SECOND_KEY));
         Assert.Same(catalog, cut.FindComponent<ConfigurationDefinitionList>().Instance);
         Assert.Same(dock, cut.FindComponent<ConfigurationDockedReview>().Instance);
-        await fixture.Store.DidNotReceive().ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>());
         await fixture.Store.Received().GetManyAsync(Arg.Is<IReadOnlyList<string>>(keys => keys.Count == 1 && keys[0] == SECOND_KEY), Arg.Any<CancellationToken>());
         await fixture.Store.DidNotReceive().GetManyAsync(Arg.Is<IReadOnlyList<string>>(keys => keys.Contains(INITIAL_KEY)), Arg.Any<CancellationToken>());
 
@@ -64,13 +62,6 @@ public sealed class ConfigurationStatePageNavigationTests
         Assert.Same(dock, cut.FindComponent<ConfigurationDockedReview>().Instance);
         Assert.Empty(fixture.Store.ReceivedCalls().Select(call => call.GetMethodInfo().Name));
 
-        await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + FAULT_KEY));
-        cut.WaitForAssertion(() =>
-        {
-            Assert.Equal(FAULT_KEY, catalog.SelectedDefinition?.DefinitionKey);
-            Assert.False(catalog.SelectedDefinition!.CanManage);
-            Assert.Empty(cut.FindComponents<ConfigurationValueRow>());
-        });
         await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + "missing"));
         cut.WaitForAssertion(() => Assert.Null(catalog.SelectedDefinition));
         Assert.Same(catalog, cut.FindComponent<ConfigurationDefinitionList>().Instance);
@@ -84,7 +75,7 @@ public sealed class ConfigurationStatePageNavigationTests
         var fixture = new ReadFixture();
         await using var app = await fixture.CreateApplicationAsync();
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>());
+        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>(), scope.Resolve<ConfigurationDiagnosticsFacade>(), scope.Resolve<ConfigurationHistoryFacade>());
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(ROUTE + INITIAL_KEY);
         var cut = context.Render<ConfigurationStatePage>();
@@ -137,15 +128,17 @@ public sealed class ConfigurationStatePageNavigationTests
         Assert.All(cut.FindComponents<ConfigurationValueRow>(), row =>
         {
             Assert.Equal(key, row.Instance.Definition.DefinitionKey);
-            Assert.Equal(ConfigurationMutationTargetKind.MonicaEffectiveStore, row.Instance.DefinitionState.WriteTargetKind);
+            Assert.Equal(ConfigurationKind.Managed, row.Instance.Definition.Kind);
         });
         Assert.False(cut.FindComponent<ConfigurationPageHeader>().Instance.Refreshing);
     }
 
-    private static ConfigurationUiTestContext CreateContext(ConfigurationFacade facade)
+    private static ConfigurationUiTestContext CreateContext(ConfigurationFacade facade, ConfigurationDiagnosticsFacade diagnostics, ConfigurationHistoryFacade history)
     {
         var context = new ConfigurationUiTestContext(facade, configureServices: services =>
         {
+            services.AddSingleton(diagnostics);
+            services.AddSingleton(history);
             services.AddSingleton<ConfigurationStateStore>();
             services.AddSingleton<ConfigurationJsonDraftService>();
             services.AddSingleton<ConfigurationParameterPackageService>();
@@ -162,8 +155,6 @@ public sealed class ConfigurationStatePageNavigationTests
         internal async Task<MonicaTestApplication> CreateApplicationAsync()
         {
             Store.Descriptor.Returns(new ConfigurationStoreDescriptor { StoreKey = "catalog-test", DisplayName = "Catalog test store" });
-            Store.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>())
-                .Returns([Published(INITIAL_KEY), Published(FIRST_KEY), Published(SECOND_KEY), Published(FAULT_KEY, fault: true)]);
             Store.GetManyAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
                 .Returns(call => (IReadOnlyList<ConfigurationEffectiveValueDocument?>)call.Arg<IReadOnlyList<string>>().Select(Document).ToArray());
             var application = await new ScenarioFactory().CreateAsync(seams => seams.With<IConfigurationStore>(Store),
@@ -176,57 +167,31 @@ public sealed class ConfigurationStatePageNavigationTests
 
         internal static ConfigurationEffectiveValueDocument Document(string key) => new()
         {
-            DefinitionKey = key, SchemaVersion = 1, Version = 1, Json = "{\"Nested\":{\"Label\":\"current\"}}"
+            DefinitionKey = key, Version = 1, Json = "{\"Nested\":{\"Label\":\"current\"}}"
         };
 
-        private static ConfigurationPublishedDefinitionEntry Published(string key, bool fault = false)
-        {
-            var definition = new ConfigurationDefinition
-            {
-                DefinitionKey = key, DisplayName = key, SectionPath = key, FromProject = "Test.Catalog",
-                ClrTypeName = "Test.Catalog.Options", SchemaHash = "", ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable,
-                Root = new()
-                {
-                    Name = "Root", NodeKey = "", RelativePath = LogicalPath.Root, ClrTypeName = "Test.Catalog.Options",
-                    NodeKind = ConfigurationNodeKind.Object,
-                    Children = [new ConfigurationNodeDefinition
-                    {
-                        Name = "Nested", NodeKey = "Nested", RelativePath = LogicalPath.FromProperties("Nested"),
-                        ClrTypeName = "Test.Catalog.Nested", NodeKind = ConfigurationNodeKind.Object,
-                        Children = [new ConfigurationNodeDefinition
-                        {
-                            Name = "Label", NodeKey = "Nested.Label", RelativePath = LogicalPath.FromProperties("Nested", "Label"),
-                            ClrTypeName = "System.String", NodeKind = ConfigurationNodeKind.Scalar, ValueKind = ConfigurationValueKind.String
-                        }]
-                    }]
-                }
-            };
-            definition = definition with
-            {
-                SchemaHash = ConfigurationDefinitionSchemaCodec.ComputeSchemaHash(definition.DefinitionKey, definition.SectionPath, definition.Root)
-            };
-            var entry = ConfigurationPublishedDefinitionEntry.Materialize(new()
-            {
-                StoreKey = "catalog-test", DefinitionKey = key, SectionPath = key, DisplayName = key,
-                FromProject = definition.FromProject, ClrTypeName = definition.ClrTypeName,
-                SchemaHash = definition.SchemaHash, SchemaVersion = 1, DefinitionRevision = 1,
-                ReloadBehavior = fault ? "invalid" : definition.ReloadBehavior.ToString(),
-                SchemaJson = ConfigurationDefinitionSchemaCodec.SerializeSchema(definition)
-            });
-            Assert.Equal(!fault, entry.IsAvailable);
-            return entry;
-        }
     }
 
     private sealed class ScenarioFactory : MonicaTestApplicationFactory<ConfigurationStatePageNavigationTests>
     {
-        protected override Func<Type, bool>? FilterDiscoveredType => type => type == typeof(StartupFixture);
+        protected override Func<Type, bool>? FilterDiscoveredType => type => type == typeof(StartupFixture) ||
+            type == typeof(Initial) || type == typeof(First) || type == typeof(Second);
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
             builder.AddConfiguration();
         }
     }
+
+    public sealed class NestedValue { public string Label { get; set; } = "initial"; }
+    public abstract class FixtureOptions { public NestedValue Nested { get; set; } = new(); }
+    [Configuration("Initial", DefinitionKey = INITIAL_KEY)]
+    public sealed class Initial : FixtureOptions;
+    [Configuration("First", DefinitionKey = FIRST_KEY)]
+    public sealed class First : FixtureOptions;
+    [Configuration("Second", DefinitionKey = SECOND_KEY)]
+    public sealed class Second : FixtureOptions;
+
 
     [Configuration("CatalogStartupFixture", DefinitionKey = STARTUP_KEY, Kind = ConfigurationKind.Startup)]
     public sealed class StartupFixture

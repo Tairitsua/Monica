@@ -5,13 +5,15 @@ public sealed record ConfigurationMutationBatchCommitRequest
 {
     public required ConfigurationMutationGroup MutationGroup { get; init; }
     public IReadOnlyList<ConfigurationMutationBatchCommitItem> Items { get; init; } = [];
-    /// <summary>Audit rows for independently committed JSON targets sharing this mutation group.</summary>
-    public IReadOnlyList<ConfigurationValueHistory> Histories { get; init; } = [];
+    /// <summary>Also checks unchanged documents observed during review. Zero requires an absent row.</summary>
+    public IReadOnlyDictionary<string, long> ExpectedVersions { get; init; } = new Dictionary<string, long>();
+
+    /// <summary>When provided, capture every selected document in this transaction.</summary>
+    public ConfigurationSnapshotWrite? Snapshot { get; init; }
 }
 
 public sealed record ConfigurationMutationBatchCommitItem
 {
-    public required IReadOnlyList<string> RequestIds { get; init; }
     public required ConfigurationEffectiveValueSaveRequest SaveRequest { get; init; }
     public required IReadOnlyList<ConfigurationValueHistory> Histories { get; init; }
 }

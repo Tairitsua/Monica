@@ -19,10 +19,12 @@ public partial class ConfigurationStoragePage
     private ConfigurationStoragePageState? _state;
     private ConfigurationStorageOverview? _overview => _state?.Overview.Value ?? _state?.Overview.StaleValue;
     private IReadOnlyList<ConfigurationStoreState> _states => _state?.StoreStates.Value ?? _state?.StoreStates.StaleValue ?? [];
-    private bool _loading => _loadingValidation || Facade.HasManagedStore && (_state?.Loading ?? true);
+    private bool _loading => _loadingValidation || Diagnostics.HasManagedStore && (_state?.Loading ?? true);
     private bool _loadingValidation;
     private ConfigurationValidationReport? _validationReport;
     private string? _validationError;
+    private IReadOnlyDictionary<string, long>? _unregistered;
+    private string? _unregisteredError;
     private bool _hasLoadedOverview => _state?.Overview.HasLoaded == true || _state?.Overview.StaleValue is not null;
     private string? _overviewLoadError => _state?.Overview.Error;
     private string? _storeStateLoadError => _state?.StoreStates.Error;
@@ -36,7 +38,7 @@ public partial class ConfigurationStoragePage
 
     protected override async Task OnInitializedAsync()
     {
-        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+        _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
         await LoadAsync();
     }
 
@@ -48,8 +50,15 @@ public partial class ConfigurationStoragePage
         {
             await _operations.RunAsync(async token =>
             {
-                if (Facade.HasManagedStore) await _state.LoadAsync();
-                var report = await Facade.GetRuntimeValidationReportAsync(token);
+                if (Diagnostics.HasManagedStore)
+                {
+                    await _state.LoadAsync();
+                    var documents = await Diagnostics.GetUnregisteredDocumentsAsync(token);
+                    if (_operations.IsRetired) return;
+                    _unregistered = documents.Data;
+                    _unregisteredError = documents.IsFailure() ? documents.Message ?? L["Common:Errors:LoadFailed"] : null;
+                }
+                var report = await Diagnostics.GetRuntimeValidationReportAsync(token);
                 if (_operations.IsRetired) return;
                 _validationReport = report.Data;
                 _validationError = report.IsFailure() ? report.Message ?? L["Common:Errors:LoadFailed"] : null;

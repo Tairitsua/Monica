@@ -69,14 +69,14 @@ Each issue exposes `Code` (`ConfigurationValidationIssueCode`), `LogicalPath` an
 
 - Startup validation (the validate-on-start behavior) runs before Managed projection activation. Host-wide Startup definitions always validate eagerly.
 - Validation on reload follows Microsoft Options instance recreation. In FailFast, a newly created default-name instance, including one recreated by `IOptionsMonitor<T>` or a new snapshot scope, must pass the instance validator. A host using additional Microsoft options validations can use the standard `OptionsBuilder<T>.ValidateOnStart()` registration. Monica selects its start/reload behavior with `RuntimeValidationBehavior`; no separate `ValidateOnReload` registration is needed.
-- In DiagnosticOnly, ordinary findings on existing Managed values are reported without rewriting the source. Explicit provisioning seeds and Manual temporary values must validate before use. `GetRuntimeValidationReportAsync()` binds the current effective configuration and returns a report; use the instance validator to check values changed by `Configure` or `PostConfigure`.
+- In DiagnosticOnly, ordinary findings on existing Managed values are reported without rewriting the source. Explicit provisioning seeds and Manual temporary values must validate before use. `ConfigurationDiagnosticsFacade.GetRuntimeValidationReportAsync()` binds the current effective configuration and returns a report; use the instance validator to check values changed by `Configure` or `PostConfigure`.
 - Choose `RequiresRestart` or `StaticAfterStartup` for cached consumers. `OnlineReloadable` requires consumers that react to refreshed options.
 
 ## Validation during edits
 
 The target document and effective aggregate have distinct roles. Edit raw target paths and let the binder combine the candidate target with other host providers. `MonicaConfigurationBinder` preserves explicit null and empty arrays, allowing those shapes to clear lower-priority values. Omitted properties can inherit provider values or CLR defaults.
 
-A preview or apply checks the submitted fragment for invalid paths, types, and unknown or duplicate properties, then validates the bound candidate once per affected local definition. Untouched unknown members already present in the raw document are tolerated. Public reads project to the current schema, and raw patches preserve fields outside the submitted scope. Remote published definitions use portable JSON Schema rules when there is no local CLR descriptor. See [runtime changes](runtime-changes.md) for result and concurrency semantics.
+A preview or apply checks the submitted fragment for invalid paths, types, and unknown or duplicate properties, then validates the bound candidate once per affected local definition. Untouched unknown members already present in the raw document are tolerated. Public reads project to the current schema, and raw patches preserve fields outside the submitted scope. See [runtime changes](runtime-changes.md) for result and concurrency semantics.
 
 ## Role-scoped Startup configuration
 

@@ -40,112 +40,106 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
     /// Reloads effective value documents and emits a new flat configuration projection.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
-    public async Task ReloadAsync(CancellationToken cancellationToken)
+    public Task ReloadAsync(CancellationToken cancellationToken) =>
+        UpdateAsync(null, null, cancellationToken);
+
+    internal Task ReloadDefinitionsAsync(IReadOnlyCollection<string> keys, CancellationToken ct) =>
+        UpdateAsync(keys, null, ct);
+
+    internal Task InitializeAsync(IReadOnlyDictionary<string, ConfigurationTargetDocument> documents, CancellationToken ct) =>
+        UpdateAsync(null, documents, ct);
+
+    private readonly HashSet<string> _removed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ConfigurationReloadToken> _tokens = new(StringComparer.OrdinalIgnoreCase);
+
+    internal Microsoft.Extensions.Primitives.IChangeToken Watch(string definitionKey)
     {
-        if (accessor.ServiceProvider is null)
+        lock (_projectionLock)
         {
-            Data = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            return;
+            if (!_tokens.TryGetValue(definitionKey, out var token)) _tokens[definitionKey] = token = new();
+            return token;
         }
+    }
 
+    private async Task UpdateAsync(IReadOnlyCollection<string>? keys,
+        IReadOnlyDictionary<string, ConfigurationTargetDocument>? initial, CancellationToken ct)
+    {
+        if (accessor.ServiceProvider is not { } services) return;
         var started = TimeProvider.System.GetTimestamp();
-        var definitionRegistry = accessor.ServiceProvider.GetRequiredService<IConfigurationDefinitionRegistry>();
-        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationStore>();
-        var metricsRecorder = accessor.ServiceProvider.GetRequiredService<ConfigurationMetricsRecorder>();
-        var stateTracker = accessor.ServiceProvider.GetRequiredService<IConfigurationStoreStateTracker>();
-
+        var registry = services.GetRequiredService<IConfigurationDefinitionRegistry>();
+        var store = services.GetRequiredService<IConfigurationStore>();
+        var tracker = services.GetRequiredService<IConfigurationStoreStateTracker>();
+        var metrics = services.GetRequiredService<ConfigurationMetricsRecorder>();
         try
         {
-            var projected = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            var shapes = new Dictionary<string, ConfigurationValueShape>(StringComparer.OrdinalIgnoreCase);
-            var runtime = accessor.ServiceProvider.GetRequiredService<ConfigurationRuntimeContext>();
-            var definitions = definitionRegistry.GetAll().Where(definition => definition.Kind == ConfigurationKind.Managed
-                && ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, definition) is null).ToArray();
-            var documents = await ReadProjectionValuesAsync(definitions, effectiveValueStore, cancellationToken);
-
-            var loadedVersions = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (definition, document) in definitions.Zip(documents))
-            {
-                var projection = ConfigurationTargetReader.ProjectTarget(definition, document.Json, store: true);
-                foreach (var (key, value) in projection.Values) projected.Add(key, value);
-                foreach (var (key, shape) in projection.Shapes) shapes.Add(key, shape);
-                loadedVersions.Add(definition.DefinitionKey, document.Version);
-            }
-
+            var definitions = keys is null
+                ? registry.GetAll().Where(d => d.Kind == ConfigurationKind.Managed).ToArray()
+                : keys.Distinct(StringComparer.OrdinalIgnoreCase).Select(registry.GetRequired)
+                    .Where(d => d.Kind == ConfigurationKind.Managed).ToArray();
+            var documents = initial ?? await services.GetRequiredService<ConfigurationTargetReader>().ReadAsync(definitions, ct);
+            var updates = definitions.Select(d => documents[d.DefinitionKey])
+                .Select(doc => (Document: doc, Projection: ConfigurationTargetReader.ProjectTarget(doc.Definition, doc.RawJson)))
+                .ToArray();
+            List<ConfigurationReloadToken> changed = [];
             lock (_projectionLock)
             {
-                Data = projected;
+                var values = keys is null ? new(StringComparer.OrdinalIgnoreCase) :
+                    new Dictionary<string, string?>(Data, StringComparer.OrdinalIgnoreCase);
+                var shapes = keys is null ? new(StringComparer.OrdinalIgnoreCase) :
+                    new Dictionary<string, ConfigurationValueShape>(_shapes, StringComparer.OrdinalIgnoreCase);
+                if (keys is null)
+                {
+                    _loadedVersionsByDefinitionKey.Clear();
+                    _removed.Clear();
+                }
+                foreach (var (doc, projection) in updates)
+                {
+                    var key = doc.Definition.DefinitionKey;
+                    if (keys is not null)
+                    {
+                        if (_loadedVersionsByDefinitionKey.GetValueOrDefault(key) is { } loaded &&
+                            (doc.Version ?? 0) < loaded) continue;
+                        RemoveSection(values, doc.Definition.SectionPath);
+                        RemoveSection(shapes, doc.Definition.SectionPath);
+                    }
+                    foreach (var entry in projection.Values) values[entry.Key] = entry.Value;
+                    foreach (var entry in projection.Shapes) shapes[entry.Key] = entry.Value;
+                    _loadedVersionsByDefinitionKey[key] = doc.Version;
+                    if (doc.RawJson is null) _removed.Add(key);
+                    else _removed.Remove(key);
+                    if (_tokens.Remove(key, out var token)) changed.Add(token);
+                }
+                Data = values;
                 _shapes = shapes;
-                _loadedVersionsByDefinitionKey = loadedVersions;
             }
 
-            stateTracker.RecordSuccess(effectiveValueStore.Descriptor.StoreKey);
+            tracker.RecordSuccess(store.Descriptor.StoreKey);
             var elapsed = TimeProvider.System.GetElapsedTime(started);
             RecordReloadSuccess(elapsed);
-            metricsRecorder.RecordReloadLatency(elapsed);
+            metrics.RecordReloadLatency(elapsed);
+            List<Exception>? failures = null;
+            foreach (var token in changed)
+            {
+                try { token.OnReload(); }
+                catch (Exception ex) { (failures ??= []).Add(ex); }
+            }
             OnReload();
+            if (failures is not null) throw new AggregateException(failures);
         }
         catch (Exception ex)
         {
             RecordReloadFailure(ex);
-            stateTracker.RecordFailure(effectiveValueStore.Descriptor.StoreKey, ex);
+            tracker.RecordFailure(store.Descriptor.StoreKey, ex);
             throw;
         }
     }
 
-    /// <summary>
-    /// Reloads one effective-value definition into the flat configuration projection.
-    /// </summary>
-    /// <param name="definitionKey">The definition key to reload.</param>
-    /// <param name="minimumVersion">Optional minimum version already observed in a reload signal.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    public async Task ReloadDefinitionAsync(string definitionKey, long? minimumVersion, CancellationToken cancellationToken)
+    private static void RemoveSection<T>(Dictionary<string, T> data, string section)
     {
-        if (accessor.ServiceProvider is null)
-        {
-            return;
-        }
-
-        var started = TimeProvider.System.GetTimestamp();
-        var definitionRegistry = accessor.ServiceProvider.GetRequiredService<IConfigurationDefinitionRegistry>();
-        if (!definitionRegistry.TryGet(definitionKey, out var definition))
-        {
-            return;
-        }
-        if (definition!.Kind == ConfigurationKind.Startup)
-            throw new InvalidOperationException("Startup configuration is frozen and cannot be reloaded from the managed store.");
-
-        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationStore>();
-        var metricsRecorder = accessor.ServiceProvider.GetRequiredService<ConfigurationMetricsRecorder>();
-        var stateTracker = accessor.ServiceProvider.GetRequiredService<IConfigurationStoreStateTracker>();
-
-        try
-        {
-            var resolvedDefinition = definition!;
-            var runtime = accessor.ServiceProvider.GetRequiredService<ConfigurationRuntimeContext>();
-            if (ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, resolvedDefinition) is not null) return;
-            var document = (await ReadProjectionValuesAsync([resolvedDefinition], effectiveValueStore, cancellationToken))[0];
-            var projected = ConfigurationTargetReader.ProjectTarget(resolvedDefinition, document.Json, store: true);
-            lock (_projectionLock)
-            {
-                var section = resolvedDefinition.SectionPath;
-                Data = ReplaceSection(Data, section, projected.Values);
-                _shapes = ReplaceSection(_shapes, section, projected.Shapes);
-                _loadedVersionsByDefinitionKey[resolvedDefinition.DefinitionKey] = document.Version;
-            }
-
-            stateTracker.RecordSuccess(effectiveValueStore.Descriptor.StoreKey);
-            var elapsed = TimeProvider.System.GetElapsedTime(started);
-            RecordReloadSuccess(elapsed);
-            metricsRecorder.RecordReloadLatency(elapsed);
-            OnReload();
-        }
-        catch (Exception ex)
-        {
-            RecordReloadFailure(ex);
-            stateTracker.RecordFailure(effectiveValueStore.Descriptor.StoreKey, ex);
-            throw;
-        }
+        var prefix = section + ":";
+        data.Remove(section);
+        foreach (var key in data.Keys)
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) data.Remove(key);
     }
 
     /// <inheritdoc />
@@ -170,35 +164,10 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
         }
     }
 
-    // The declared section owns even values introduced by Set after an empty or missing document.
-    private static Dictionary<string, T> ReplaceSection<T>(
-        IEnumerable<KeyValuePair<string, T>> current, string section, IReadOnlyDictionary<string, T> replacement)
-    {
-        current.TryGetNonEnumeratedCount(out var count);
-        var next = new Dictionary<string, T>(count, StringComparer.OrdinalIgnoreCase);
-        var prefix = section + ":";
-        foreach (var (key, value) in current)
-        {
-            if (!key.Equals(section, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                next.Add(key, value);
-        }
-        foreach (var (key, value) in replacement) next.Add(key, value);
-        return next;
-    }
-
-    private static async Task<IReadOnlyList<ProjectionValue>> ReadProjectionValuesAsync(
-        IReadOnlyList<ConfigurationDefinition> definitions, IConfigurationStore store, CancellationToken cancellationToken)
-    {
-        var documents = await store.GetManyAsync(definitions.Select(definition => definition.DefinitionKey).ToArray(), cancellationToken);
-        return documents.Select(document => new ProjectionValue(document?.Json, document?.Version)).ToArray();
-    }
-
-    private sealed record ProjectionValue(string? Json, long? Version);
-
     internal bool IsUnpersisted(string definitionKey)
     {
         lock (_projectionLock)
-            return _loadedVersionsByDefinitionKey.TryGetValue(definitionKey, out var version) && version is null;
+            return _removed.Contains(definitionKey);
     }
 
     /// <summary>

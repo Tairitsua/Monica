@@ -8,22 +8,17 @@ namespace Test.Monica.Configuration.UI.Support;
 
 public sealed class ConfigurationHistoryPageQueryTests
 {
-    [Theory]
-    [InlineData("all", null)]
-    [InlineData("monica", ConfigurationMutationTargetKind.MonicaEffectiveStore)]
-    [InlineData("external", ConfigurationMutationTargetKind.ManagedJsonFile)]
-    public void CreateRequests_WhenFiltersAreAdmitted_ShouldPreserveExactIdentityAndScopeTargetsToHistory(
-        string target, ConfigurationMutationTargetKind? expectedTarget)
+    [Fact]
+    public void CreateRequests_WhenFiltersAreAdmitted_ShouldPreserveExactIdentity()
     {
         const string definitionKey = " owner:上海/config?revision=1#opaque%25 ";
         var path = LogicalPath.FromProperties("flight.上海", "revision[2]?x=%#");
 
-        var requests = ConfigurationHistoryPage.CreateRequests(definitionKey, path.ToCanonicalString(), target, null, null, TimeZoneInfo.Utc);
+        var requests = ConfigurationHistoryPage.CreateRequests(definitionKey, path.ToCanonicalString(), null, null, TimeZoneInfo.Utc);
 
         Assert.Equal(definitionKey, requests.History.DefinitionKey);
         Assert.Equal(definitionKey, requests.Groups.DefinitionKey);
         Assert.Equal(path, requests.History.LogicalPath);
-        Assert.Equal(expectedTarget, requests.History.TargetKind);
         Assert.Equal(50, requests.History.PageSize);
         Assert.Equal(50, requests.Groups.PageSize);
         Assert.Null(requests.History.Cursor);
@@ -38,7 +33,7 @@ public sealed class ConfigurationHistoryPageQueryTests
         var from = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 10, 11, 0, 0, 0, DateTimeKind.Utc);
 
-        var requests = ConfigurationHistoryPage.CreateRequests("definition", "", "all", from, to, TimeZoneInfo.Utc);
+        var requests = ConfigurationHistoryPage.CreateRequests("definition", "", from, to, TimeZoneInfo.Utc);
 
         Assert.Equal(new DateTimeOffset(from), requests.History.From);
         Assert.Equal(new DateTimeOffset(to.AddDays(1).AddTicks(-1)), requests.History.To);
@@ -51,11 +46,10 @@ public sealed class ConfigurationHistoryPageQueryTests
     [Fact]
     public void CreateRequests_WhenFiltersAreEmpty_ShouldRequestUnfilteredFirstPages()
     {
-        var requests = ConfigurationHistoryPage.CreateRequests(null, "  ", "all", null, null, TimeZoneInfo.Utc);
+        var requests = ConfigurationHistoryPage.CreateRequests(null, "  ", null, null, TimeZoneInfo.Utc);
 
         Assert.Null(requests.History.DefinitionKey);
         Assert.Null(requests.History.LogicalPath);
-        Assert.Null(requests.History.TargetKind);
         Assert.Null(requests.History.From);
         Assert.Null(requests.History.To);
         Assert.Null(requests.Groups.DefinitionKey);
@@ -69,7 +63,7 @@ public sealed class ConfigurationHistoryPageQueryTests
     public void CreateRequests_WhenLogicalPathIsInvalid_ShouldRejectInsteadOfBroadeningTheQuery(string path)
     {
         Assert.Throws<ConfigurationPathFormatException>(() =>
-            ConfigurationHistoryPage.CreateRequests("definition", path, "all", null, null, TimeZoneInfo.Utc));
+            ConfigurationHistoryPage.CreateRequests("definition", path, null, null, TimeZoneInfo.Utc));
     }
 
     [Theory]
@@ -82,7 +76,7 @@ public sealed class ConfigurationHistoryPageQueryTests
         var from = new DateTime(2026, 10, 10, 15, 30, 0, kind);
         var to = new DateTime(2026, 10, 11, 9, 0, 0, kind);
 
-        var requests = ConfigurationHistoryPage.CreateRequests("definition", "", "all", from, to, zone);
+        var requests = ConfigurationHistoryPage.CreateRequests("definition", "", from, to, zone);
 
         Assert.Equal(new DateTimeOffset(2026, 10, 9, 18, 15, 0, TimeSpan.Zero), requests.History.From);
         Assert.Equal(new DateTimeOffset(2026, 10, 11, 18, 15, 0, TimeSpan.Zero).AddTicks(-1), requests.History.To);
@@ -99,7 +93,7 @@ public sealed class ConfigurationHistoryPageQueryTests
         var zone = DaylightZone(startHour: 2, endHour: 2);
         var date = new DateTime(2026, 3, 10);
 
-        var requests = ConfigurationHistoryPage.CreateRequests(null, "", "all", date, date, zone);
+        var requests = ConfigurationHistoryPage.CreateRequests(null, "", date, date, zone);
         var start = requests.History.From!.Value;
         var end = requests.History.To!.Value;
 
@@ -118,7 +112,7 @@ public sealed class ConfigurationHistoryPageQueryTests
         var date = new DateTime(2026, month, day);
 
         var exception = Assert.Throws<ConfigurationCalendarRangeException>(() =>
-            ConfigurationHistoryPage.CreateRequests(null, "", "all", date, null, zone));
+            ConfigurationHistoryPage.CreateRequests(null, "", date, null, zone));
 
         Assert.Equal(error, exception.Error.ToString());
     }
@@ -127,7 +121,7 @@ public sealed class ConfigurationHistoryPageQueryTests
     public void CreateRequests_WhenCalendarRangeIsReversed_ShouldRejectBeforeReadingHistory()
     {
         var exception = Assert.Throws<ConfigurationCalendarRangeException>(() =>
-            ConfigurationHistoryPage.CreateRequests(null, "", "all", new DateTime(2026, 10, 11), new DateTime(2026, 10, 10), TimeZoneInfo.Utc));
+            ConfigurationHistoryPage.CreateRequests(null, "", new DateTime(2026, 10, 11), new DateTime(2026, 10, 10), TimeZoneInfo.Utc));
 
         Assert.Equal(ConfigurationCalendarRangeError.Reversed, exception.Error);
     }

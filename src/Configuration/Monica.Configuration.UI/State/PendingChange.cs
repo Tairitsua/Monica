@@ -14,9 +14,6 @@ public sealed record PendingChange
     public required ConfigurationStoredValue Value { get; init; }
     public ConfigurationStoredValue? OriginalValue { get; init; }
     public long? ExpectedVersion { get; init; }
-    public string? ExpectedRevision { get; init; }
-    public ConfigurationMutationTargetKind TargetKind { get; init; }
-    public string? TargetSourceKey { get; init; }
     public bool IsSensitive { get; init; }
     public ConfigurationNodeKind NodeKind { get; init; }
     public ConfigurationValueKind? ValueKind { get; init; }
@@ -25,6 +22,6 @@ public sealed record PendingChange
     internal ConfigurationMutationCommand ToCommand() => new()
     {
         RequestId = RequestId, DefinitionKey = DefinitionKey, LogicalPath = LogicalPath,
-        MutationKind = MutationKind, Value = Value, ExpectedVersion = ExpectedVersion, ExpectedRevision = ExpectedRevision
+        MutationKind = MutationKind, Value = Value, ExpectedVersion = ExpectedVersion
     };
 }

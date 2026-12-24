@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
 
-public sealed partial class DatabaseConfigurationStorePublishTests
+public sealed partial class DatabaseConfigurationStoreTests
 {
     [Fact]
     public async Task InputPlan_WhenStartupOptionsAreRead_ShouldKeepManagedStoreUnwrittenUntilRuntimeActivation()
@@ -58,7 +58,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             "test.configuration.startup-input-plan",
             TestContext.Current.CancellationToken);
         runtimeDocument.Should().NotBeNull();
-        var runtimeJson = JsonNode.Parse(runtimeDocument!.Json)!.AsObject();
+        var runtimeJson = JsonNode.Parse(runtimeDocument!.Json!)!.AsObject();
         runtimeJson.Should().BeEmpty();
         runtimeHost.Services.GetRequiredService<IOptions<StartupInputPlanOptions>>().Value.Enabled.Should().BeTrue();
         (await runtimeStore.GetAsync("test.configuration.deployment-input-plan",

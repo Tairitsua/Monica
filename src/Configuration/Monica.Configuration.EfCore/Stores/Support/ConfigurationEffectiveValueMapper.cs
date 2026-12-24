@@ -12,7 +12,6 @@ internal static class ConfigurationEffectiveValueMapper
             DefinitionKey = entity.DefinitionKey,
             Json = entity.Json,
             Version = entity.Version,
-            SchemaVersion = entity.SchemaVersion,
             LastModifiedTime = ConfigurationPersistenceValueConverter.ToUtcOffset(entity.LastModifiedTime),
             LastModifierId = entity.LastModifierId,
             LastModifierName = entity.LastModifierName

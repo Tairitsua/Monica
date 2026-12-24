@@ -106,19 +106,3 @@ public enum ConfigurationSourceKind
     /// </summary>
     Unsupported
 }
-
-/// <summary>
-/// Describes the target storage that a configuration mutation writes.
-/// </summary>
-public enum ConfigurationMutationTargetKind
-{
-    /// <summary>
-    /// The mutation writes Monica's active effective-value store.
-    /// </summary>
-    MonicaEffectiveStore,
-
-    /// <summary>
-    /// The mutation writes one external Microsoft configuration source.
-    /// </summary>
-    ManagedJsonFile
-}

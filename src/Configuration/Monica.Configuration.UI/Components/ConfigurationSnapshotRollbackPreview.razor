@@ -18,7 +18,7 @@
             Definitions.GetValueOrDefault(target.DefinitionKey)?.Root, L, reveal);
         <div class="mo-card" @key="target.DefinitionKey">
             <div class="mo-vl-actions">
-                <strong>@target.DisplayName</strong><code>@target.TargetSourceKey</code>
+                <strong>@target.DisplayName</strong><code>@target.DefinitionKey</code>
                 @if (pair.HasSensitiveFields)
                 {
                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">

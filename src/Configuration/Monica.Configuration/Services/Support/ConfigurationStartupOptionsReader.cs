@@ -16,8 +16,7 @@ namespace Monica.Configuration.Services.Support;
 internal sealed class ConfigurationStartupOptionsReader
 {
     private readonly MonicaCompositionState _composition;
-    private readonly ConfigurationLocalDefinitionRegistry _localRegistry = new();
-    private readonly ConfigurationDefinitionScanner _scanner = new(new ConfigurationSchemaHasher());
+    private readonly ConfigurationDefinitionScanner _scanner = new();
     private readonly ConfigurationObjectMaterializer _materializer;
     private readonly ConfigurationValidator _validator = new();
     private readonly Dictionary<Type, ConfigurationStartupEntry> _entries = [];
@@ -28,8 +27,8 @@ internal sealed class ConfigurationStartupOptionsReader
     private ConfigurationStartupOptionsReader(MonicaCompositionState composition)
     {
         _composition = composition;
-        _materializer = new ConfigurationObjectMaterializer(_localRegistry);
-        composition.OnServicesFinalized(FinalizeServices, ValidateFinalServices);
+        _materializer = new ConfigurationObjectMaterializer();
+        composition.OnServicesFinalized(FinalizeServices, static _ => { });
     }
 
     internal static ConfigurationStartupOptionsReader For(MonicaCompositionState composition)
@@ -79,7 +78,7 @@ internal sealed class ConfigurationStartupOptionsReader
             }, startup: true);
     }
 
-    private ConfigurationStartupEntry Get(Type optionsType, IReadOnlyList<string>? assigned = null)
+    internal ConfigurationStartupEntry Get(Type optionsType, IReadOnlyList<string>? assigned = null)
     {
         lock (_gate)
         {
@@ -95,7 +94,6 @@ internal sealed class ConfigurationStartupOptionsReader
             if (_entries.Values.Any(entry => string.Equals(entry.Definition.DefinitionKey, definition.DefinitionKey,
                     StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"Startup configuration key '{definition.DefinitionKey}' has more than one CLR owner.");
-            _localRegistry.RegisterRange([new ConfigurationDefinitionRegistration(optionsType, definition)]);
             var entry = assigned is { Count: 0 }
                 ? new ConfigurationStartupEntry(optionsType, definition, null, null, new ConfigurationValidationReport(), ConfigurationStartupStatus.NotRequiredOnHost)
                 : BindStartup(optionsType, definition);
@@ -132,7 +130,6 @@ internal sealed class ConfigurationStartupOptionsReader
                 if (entry.Status == ConfigurationStartupStatus.Faulted && registration.OptionsType
                     .GetCustomAttribute<ConfigurationAttribute>(inherit: false)!.RequiredByRoles is null)
                     throw new ConfigurationRuntimeValidationException(entry.ValidationReport, startup: true);
-                EnsureSameDefinition(entry.Definition, registration.Definition);
             }
         }
     }
@@ -144,7 +141,6 @@ internal sealed class ConfigurationStartupOptionsReader
             var entry = _entries.Values.FirstOrDefault(candidate => string.Equals(
                 candidate.Definition.DefinitionKey, definition.DefinitionKey, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException($"Startup definition '{definition.DefinitionKey}' was not validated during composition.");
-            EnsureSameDefinition(entry.Definition, definition);
             return entry;
         }
     }
@@ -235,57 +231,6 @@ internal sealed class ConfigurationStartupOptionsReader
         }
     }
 
-    private void ValidateFinalServices(IReadOnlyList<ServiceDescriptor> services)
-    {
-        foreach (var entry in _entries.Values) RejectOptionsContributions(services, entry);
-    }
-
-    private static void EnsureSameDefinition(ConfigurationDefinition expected, ConfigurationDefinition discovered)
-    {
-        if (discovered.Kind != ConfigurationKind.Startup
-            || !string.Equals(expected.SectionPath, discovered.SectionPath, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(expected.SchemaHash, discovered.SchemaHash, StringComparison.Ordinal))
-            throw new InvalidOperationException($"Early and discovered startup contracts disagree for '{expected.DefinitionKey}'.");
-    }
-
-    private static void RejectOptionsContributions(IReadOnlyList<ServiceDescriptor> services, ConfigurationStartupEntry entry)
-    {
-        var optionsType = entry.OptionsType;
-        Type[] conflictingTypes = [typeof(IConfigureOptions<>), typeof(IPostConfigureOptions<>), typeof(IValidateOptions<>),
-            typeof(IOptions<>), typeof(IOptionsSnapshot<>), typeof(IOptionsMonitor<>), typeof(IOptionsFactory<>),
-            typeof(IOptionsMonitorCache<>), typeof(IOptionsChangeTokenSource<>)];
-        var identities = conflictingTypes.Select(type => type.MakeGenericType(optionsType)).ToHashSet();
-        if (services.Any(descriptor => identities.Contains(descriptor.ServiceType) && !IsFrozenOptionsService(descriptor, entry)
-            || conflictingTypes.Contains(descriptor.ServiceType) && !IsDefaultOptionsService(descriptor)))
-            throw new InvalidOperationException($"Startup options '{optionsType.FullName}' cannot use named options, Configure/PostConfigure, validators, change tokens, or custom options services. Use deployment inputs and pure configuration validation.");
-        Type[] requiredAdapters = [typeof(IOptions<>), typeof(IOptionsSnapshot<>), typeof(IOptionsMonitor<>), typeof(IOptionsFactory<>)];
-        foreach (var adapter in requiredAdapters)
-        {
-            var identity = adapter.MakeGenericType(optionsType);
-            var descriptors = services.Where(descriptor => descriptor.ServiceType == identity).ToArray();
-            if (descriptors.Length != 1 || !IsFrozenOptionsService(descriptors[0], entry))
-                throw new InvalidOperationException($"Startup options '{optionsType.FullName}' require their frozen {adapter.Name} registration. Do not remove or replace Startup options adapters.");
-        }
-    }
-
-    private static bool IsFrozenOptionsService(ServiceDescriptor descriptor, ConfigurationStartupEntry entry)
-        => !descriptor.IsKeyedService && descriptor.ImplementationInstance is IFrozenStartupOptions frozen
-            && frozen.OptionsType == entry.OptionsType && ReferenceEquals(frozen.Entry, entry);
-
-    private static bool IsDefaultOptionsService(ServiceDescriptor descriptor)
-    {
-        if (descriptor.IsKeyedService) return false;
-        var implementation = descriptor.ImplementationType;
-        if (implementation?.Assembly != typeof(IOptions<>).Assembly) return false;
-        var expectedName = descriptor.ServiceType == typeof(IOptions<>) ? "UnnamedOptionsManager`1"
-            : descriptor.ServiceType == typeof(IOptionsSnapshot<>) ? "OptionsManager`1"
-            : descriptor.ServiceType == typeof(IOptionsMonitor<>) ? "OptionsMonitor`1"
-            : descriptor.ServiceType == typeof(IOptionsFactory<>) ? "OptionsFactory`1"
-            : descriptor.ServiceType == typeof(IOptionsMonitorCache<>) ? "OptionsCache`1" : null;
-        return expectedName is not null
-            && implementation.FullName == $"Microsoft.Extensions.Options.{expectedName}";
-    }
-
     private static void RegisterFrozenOptions<TOptions>(IServiceCollection services, ConfigurationStartupEntry entry) where TOptions : class
     {
         var frozen = new FrozenStartupOptions<TOptions>(entry);
@@ -310,17 +255,9 @@ internal sealed class ConfigurationStartupOptionsReader
     private static bool IsWithin(string path, string root) => string.Equals(path, root, StringComparison.OrdinalIgnoreCase)
         || path.StartsWith(root + ":", StringComparison.OrdinalIgnoreCase);
 
-    private interface IFrozenStartupOptions
-    {
-        Type OptionsType { get; }
-        ConfigurationStartupEntry Entry { get; }
-    }
-
     private sealed class FrozenStartupOptions<TOptions>(ConfigurationStartupEntry entry) : IOptions<TOptions>, IOptionsSnapshot<TOptions>,
-        IOptionsMonitor<TOptions>, IOptionsFactory<TOptions>, IFrozenStartupOptions where TOptions : class
+        IOptionsMonitor<TOptions>, IOptionsFactory<TOptions> where TOptions : class
     {
-        public Type OptionsType => typeof(TOptions);
-        ConfigurationStartupEntry IFrozenStartupOptions.Entry => entry;
         public TOptions Value => entry.Instance is TOptions value ? value
             : throw new StartupConfigurationUnavailableException(entry.Definition.DefinitionKey, entry.Status);
         public TOptions CurrentValue => Value;

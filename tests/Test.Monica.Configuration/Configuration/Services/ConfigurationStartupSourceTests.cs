@@ -45,7 +45,7 @@ public sealed class ConfigurationStartupSourceTests
                 monica.GetStartupOptions<StartupSourceOptions>();
                 reader = ConfigurationStartupOptionsReader.For(monica.Composition);
             });
-            var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(StartupSourceOptions));
+            var definition = new ConfigurationDefinitionScanner().Scan(typeof(StartupSourceOptions));
             var context = new ConfigurationRuntimeContext { StartupOptions = reader };
             context.Capture(configuration);
             var registry = new ConfigurationDefinitionRegistry();

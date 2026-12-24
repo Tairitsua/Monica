@@ -24,15 +24,15 @@ public sealed class ConfigurationCatalogSearchTests
         {
             DefinitionKey = "scheduling.worker", DisplayName = "Worker options", SectionPath = "Scheduler:Worker",
             ClrTypeName = "Acme.Scheduling.WorkerOptions, Acme.Scheduling", FromProject = "Acme.Scheduling",
-            Category = "Runtime", SchemaHash = "abcdef", Description = "Controls background processing"
+            Category = "Runtime", Description = "Controls background processing"
         };
 
         Assert.True(ConfigurationCatalogSearch.MatchesDefinition(summary,
-            ConfigurationCatalogSearch.Tokenize("Acme.Scheduling WorkerOptions background"), Localizer));
+            ConfigurationCatalogSearch.Tokenize("Acme.Scheduling WorkerOptions background")));
         Assert.True(ConfigurationCatalogSearch.MatchesDefinition(summary,
-            ConfigurationCatalogSearch.Tokenize("Scheduler:Worker runtime abcdef"), Localizer));
+            ConfigurationCatalogSearch.Tokenize("Scheduler:Worker runtime background")));
         Assert.False(ConfigurationCatalogSearch.MatchesDefinition(summary,
-            ConfigurationCatalogSearch.Tokenize("Worker nonexistent"), Localizer));
+            ConfigurationCatalogSearch.Tokenize("Worker nonexistent")));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class ConfigurationCatalogSearchTests
     private static ConfigurationDefinition Definition(params ConfigurationNodeDefinition[] children) => new()
     {
         DefinitionKey = "catalog.search", DisplayName = "Catalog Search", SectionPath = "Catalog", ClrTypeName = "CatalogOptions",
-        FromProject = "Test.Catalog", SchemaHash = "hash",
+        FromProject = "Test.Catalog",
         Root = Node("Root", LogicalPath.Root) with { NodeKind = ConfigurationNodeKind.Object, Children = children }
     };
 

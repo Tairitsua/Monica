@@ -13,7 +13,7 @@ internal sealed class ConfigurationDebugPageState : IAsyncDisposable
     private readonly Func<Task<Result<IReadOnlyList<ConfigurationDebugLine>>>> _load;
     private readonly HashSet<int> _revealedLines = [];
 
-    internal ConfigurationDebugPageState(ConfigurationFacade facade, string unavailableText,
+    internal ConfigurationDebugPageState(ConfigurationDiagnosticsFacade facade, string unavailableText,
         OperationLifetime lifetime)
     {
         _lifetime = lifetime;

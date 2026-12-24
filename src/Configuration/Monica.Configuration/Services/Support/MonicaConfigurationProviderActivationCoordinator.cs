@@ -13,19 +13,17 @@ using Monica.Modules;
 
 namespace Monica.Configuration.Services.Support;
 
-/// <summary>Publishes and seeds at most once per host, before loading the runtime projection.</summary>
+/// <summary>Validates and initializes managed documents once, then reuses them for the initial projection.</summary>
 internal sealed class MonicaConfigurationProviderActivationCoordinator(
     IServiceProvider services,
     MonicaConfigurationProviderAccessor accessor,
     IConfigurationDefinitionRegistry registry,
     IConfigurationStore store,
-    ConfigurationPublisherIdentityProvider publisher,
     ConfigurationRuntimeContext runtime,
     ConfigurationEffectiveValueSeedFactory seedFactory,
     ConfigurationTargetReader targets,
     ConfigurationValidator validator,
     ConfigurationObjectMaterializer materializer,
-    IConfigurationReloadCoordinator reload,
     ConfigurationMetricsRecorder metrics,
     IOptions<ModuleConfigurationOption> options,
     ILogger<MonicaConfigurationProviderActivationCoordinator> logger)
@@ -54,7 +52,7 @@ internal sealed class MonicaConfigurationProviderActivationCoordinator(
     {
         var definitions = registry.GetAll();
         var managed = definitions.Where(definition => definition.Kind == ConfigurationKind.Managed).ToArray();
-        var documents = await targets.ReadAsync(managed, ct);
+        var documents = (await targets.ReadAsync(managed, ct)).ToDictionary(StringComparer.OrdinalIgnoreCase);
         var seeds = new List<ConfigurationEffectiveValueSeed>();
         var candidateSnapshot = targets.CaptureRuntime();
         var issues = new List<ConfigurationValidationIssue>();
@@ -66,8 +64,8 @@ internal sealed class MonicaConfigurationProviderActivationCoordinator(
             {
                 var definition = target.Definition;
                 var rawJson = target.RawJson;
-                var missing = rawJson is null;
-                if (missing && runtime.AutonomousWork && target.Source is null)
+                var missing = target.Version is null;
+                if (missing && runtime.AutonomousWork)
                 {
                     rawJson = seedFactory.CreateSeedJson(definition);
                     seeds.Add(new(definition, rawJson));
@@ -78,7 +76,7 @@ internal sealed class MonicaConfigurationProviderActivationCoordinator(
                 var findings = validator.Validate(instance);
                 issues.AddRange(findings);
                 mustStop |= findings.Count > 0 && (failFast
-                    || missing && (!runtime.AutonomousWork || target.Source is null && seedFactory.HasProvisioningSeed(definition)));
+                    || missing && (!runtime.AutonomousWork || seedFactory.HasProvisioningSeed(definition)));
             }
             return true;
         });
@@ -87,13 +85,28 @@ internal sealed class MonicaConfigurationProviderActivationCoordinator(
         if (!report.IsValid)
             logger.LogWarning("{ConfigurationRuntimeValidationDiagnostic}", ConfigurationRuntimeValidationMessageFormatter.FormatDiagnosticReport(report));
 
-        if (runtime.AutonomousWork)
+        if (seeds.Count > 0)
         {
-            await metrics.MeasureStartupStageAsync(ConfigurationStartupStage.MetadataPublication,
-                () => store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher.GetIdentity(), definitions), ct));
-            await store.EnsureCreatedAsync(seeds, ct);
+            var stored = await store.EnsureCreatedAsync(seeds, ct);
+            foreach (var (seed, row) in seeds.Zip(stored))
+            {
+                var key = seed.Definition.DefinitionKey;
+                var actual = new ConfigurationTargetDocument(seed.Definition, row.Json, row.Version);
+                documents[key] = actual;
+                // Another host can win initialization with a different document.
+                if (seed.MaterializeSeedJson() == row.Json) continue;
+                using var candidate = (ConfigurationRoot)ConfigurationTargetReader.CreateCandidate(actual, row.Json, candidateSnapshot);
+                var findings = validator.Validate(materializer.Materialize(seed.Definition, candidate));
+                if (findings.Count > 0 && failFast)
+                    throw new ConfigurationRuntimeValidationException(new ConfigurationValidationReport { Issues = findings });
+                if (findings.Count > 0)
+                    logger.LogWarning("{ConfigurationRuntimeValidationDiagnostic}",
+                        ConfigurationRuntimeValidationMessageFormatter.FormatDiagnosticReport(new() { Issues = findings }));
+            }
         }
+
         accessor.ServiceProvider = services;
-        await metrics.MeasureStartupStageAsync(ConfigurationStartupStage.ProjectionReload, () => reload.ReloadMonicaProjectionAsync(ct));
+        if (accessor.Provider is { } provider)
+            await metrics.MeasureStartupStageAsync(ConfigurationStartupStage.ProjectionReload, () => provider.InitializeAsync(documents, ct));
     }
 }

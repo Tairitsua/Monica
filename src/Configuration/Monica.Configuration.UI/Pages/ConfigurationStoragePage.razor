@@ -1,13 +1,14 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <PageTitle>@L["Pages:ConfigurationStorage:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
     <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_overviewObservedAtUtc" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
     @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
     <ConfigurationSignature Label="@L["Console:Storage:ScopeLabel"]" Value="@(Store is not null ? "1" : Facade.HasManagedStore ? "—" : "0")" Unit="@L["Console:Storage:PostureUnit"]">
@@ -54,7 +55,7 @@
                         <div class="cfg-storage-section">
                             <h3>@L["Console:Storage:Capabilities"]</h3>
                             <dl class="configuration-store-capabilities">
-                                @foreach (var capability in new[] { (Label: L["Storage:Capabilities:EffectiveValues"].Value, Supported: capabilities.SupportsEffectiveValues), (Label: L["Storage:Capabilities:History"].Value, Supported: capabilities.SupportsHistory), (Label: L["Storage:Capabilities:Metadata"].Value, Supported: capabilities.SupportsMetadata) })
+                                @foreach (var capability in new[] { (Label: L["Storage:Capabilities:EffectiveValues"].Value, Supported: capabilities.SupportsEffectiveValues), (Label: L["Storage:Capabilities:History"].Value, Supported: capabilities.SupportsHistory) })
                                 {
                                     <div data-supported="@(capability.Supported ? "true" : "false")"><dt>@capability.Label</dt><dd><i aria-hidden="true"></i>@(capability.Supported ? L["Storage:Workbench:Supported"] : L["Storage:Workbench:NotSupported"])</dd></div>
                                 }
@@ -100,6 +101,23 @@
             </div>
         }
         else if (_hasLoadedOverview || !Facade.HasManagedStore) { <div class="configuration-storage-empty"><p>@L["Storage:Empty"]</p></div> }
+        @if (_unregistered is { Count: > 0 } documents)
+        {
+            <section class="mo-card">
+                <h3>@L["Storage:Unregistered"]</h3>
+                <p>@L["Storage:OtherHosts"]</p>
+                <ul>
+                    @foreach (var document in documents.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                    {
+                        <li><code>@document.Key</code> · @L["History:Dialog:Version", document.Value]</li>
+                    }
+                </ul>
+            </section>
+        }
+        else if (_unregisteredError is not null)
+        {
+            <div class="mo-alert" data-tone="warning" role="status">@_unregisteredError</div>
+        }
         @if (_validationReport is { } validation)
         {
             <ConfigurationValidationReportView Title="@L["Validation:SourceTitle"]" Report="validation" />

@@ -16,7 +16,6 @@ namespace Monica.Configuration.Services;
 /// Reflection scanner that converts CLR options types into schema definitions.
 /// </summary>
 internal sealed class ConfigurationDefinitionScanner(
-    ConfigurationSchemaHasher hasher,
     ConfigurationSectionPathConvention sectionPathConvention = ConfigurationSectionPathConvention.ShortTypeName)
 {
     /// <summary>
@@ -39,7 +38,7 @@ internal sealed class ConfigurationDefinitionScanner(
         if (attribute.Kind == ConfigurationKind.Startup && attribute.ReloadBehavior is not
             (ConfigurationReloadBehavior.Unknown or ConfigurationReloadBehavior.Inherit or ConfigurationReloadBehavior.RequiresRestart))
             throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' must require restart.");
-        ConfigurationLocalDefinitionDescriptor.EnsureRootConstructible(optionsType, definitionKey);
+        ConfigurationBindingPlan.EnsureRootConstructible(optionsType, definitionKey);
         ConfigurationDefinitionKey.Normalize(definitionKey);
         var sectionPath = ConfigurationSectionPathResolver.Resolve(optionsType, attribute, sectionPathConvention);
         var root = ScanNode(
@@ -69,13 +68,8 @@ internal sealed class ConfigurationDefinitionScanner(
             FromProject = ResolveFromProject(optionsType),
             Category = attribute.Category,
             ReloadBehavior = reloadBehavior,
-            ReloadBehaviorObservationKind = reloadBehavior is ConfigurationReloadBehavior.OnlineReloadable
-                or ConfigurationReloadBehavior.RequiresRestart
-                or ConfigurationReloadBehavior.StaticAfterStartup
-                    ? ConfigurationReloadBehaviorObservationKind.Declared
-                    : ConfigurationReloadBehaviorObservationKind.Unresolved,
             Root = root,
-            SchemaHash = hasher.ComputeHash(definitionKey, sectionPath, root)
+            Binding = ConfigurationBindingPlan.Build(optionsType, root)
         };
     }
 

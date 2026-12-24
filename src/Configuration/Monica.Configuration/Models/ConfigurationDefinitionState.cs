@@ -25,14 +25,8 @@ public sealed record ConfigurationDefinitionState
     /// </summary>
     public long? EffectiveValueVersion { get; init; }
 
-    /// <summary>The configured physical destination; null for Startup definitions.</summary>
-    public ConfigurationMutationTargetKind? WriteTargetKind { get; init; }
 
-    /// <summary>The stable logical identity of that destination.</summary>
-    public string? TargetSourceKey { get; init; }
 
-    /// <summary>The observed content revision of a managed JSON file.</summary>
-    public string? TargetRevision { get; init; }
 
     /// <summary>The target's own JSON projected to the current schema, with omissions preserved. Null means absent.</summary>
     public string? TargetJson { get; init; }

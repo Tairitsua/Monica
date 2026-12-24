@@ -1,12 +1,12 @@
 # Runtime changes, history, and reload
 
-For one known Managed type use [typed options editing](typed-editing.md). Use the scoped `ConfigurationFacade` for a schema-driven editor, multi-definition changes, preview, audit, rollback and reload. The Store persists raw documents. Effective state reflects provider precedence.
+For one known Managed type use [typed options editing](typed-editing.md). Use the scoped `ConfigurationFacade` for local definitions, reads and edits, `ConfigurationHistoryFacade` for audit and rollback, and `ConfigurationDiagnosticsFacade` for source, storage and reload operations.
 
 Supply the change reason on the request. The server captures the current caller for each commit, including imports submitted as a group. History, groups, stored documents and automatic snapshots share that identity. A manual capture or restore records the caller performing that operation. An allowed anonymous operation retains a null ID. Never accept an operator ID or display name from a form.
 
 ## Read the write target and submit a change
 
-`GetDefinitionStateAsync(definitionKey)` returns the current definition, effective values, and its single write target. Inspect `WriteTargetKind`, `TargetSourceKey`, `TargetJson`, and the expected version or file revision. `TargetJson` is the schema-projected raw target JSON; a null string means no target document. A JSON null remains the JSON text `"null"`. Startup definitions are read-only.
+`GetDefinitionStateAsync(definitionKey)` returns a local definition and its effective values. For Managed settings, `TargetJson` contains the raw Store document projected onto known fields, before deployment overrides. A missing document has null text, distinct from the JSON literal `null`. Startup definitions are read-only.
 
 For example, stage a Store-backed setting using its observed `EffectiveValueVersion`:
 
@@ -30,9 +30,7 @@ var request = new ConfigurationMutationGroupApplyRequest
             LogicalPath = LogicalPath.FromProperties("minimum"),
             MutationKind = ConfigurationMutationKind.Set,
             Value = ConfigurationStoredValue.FromJson("15"),
-            ExpectedVersion = state.WriteTargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore
-                ? state.EffectiveValueVersion ?? 0 : null,
-            ExpectedRevision = state.TargetRevision
+            ExpectedVersion = state.EffectiveValueVersion ?? 0
         }
     ]
 };
@@ -48,30 +46,17 @@ var saved = await facade.ApplyMutationGroupAsync(request);
 
 ## Optimistic concurrency and durable outcomes
 
-| Target | Concurrency token |
-| --- | --- |
-| Monica Store | `ExpectedVersion`: 0 requires an absent document, a positive value requires that version, null skips the version check. |
-| Managed JSON file | `ExpectedRevision`: observed file-content SHA-256 revision, or null to skip the check. |
+Each submitted definition uses one observed `ExpectedVersion`. Zero requires a missing row. Use the observed positive version even when a document was removed. Omission permits a programmatic write based on the state read during preparation. Retain the observed version throughout an interactive edit.
 
-All changes to a Store definition share its document version; all changes within one JSON file share its file revision. For same-Store groups, EF commits documents, history, and group in one transaction. File persistence uses a cross-process lock and same-directory atomic replacement. Changes across distinct physical targets commit independently. Inspect `TargetOutcomes` and individual `Outcomes` for the actual boundary.
+- `Rejected` reports validation failures without writing.
+- `Conflict` requires another read and review.
+- `Applied` commits all changes, history and any automatic snapshot in one transaction. Inspect `PostCommitIssues` for failed local reloads and notifications. Do not retry a successful commit to repair a notification.
 
-- `BadRequest` returns structured `Issues` and readable `Message` for invalid candidate writes.
-- `Conflict` means the expected version or revision no longer matches. Reload the relevant target and review the edits against its new original state.
-- `Applied` or `PartiallyApplied` reports durable writes. `PostCommitIssues` may describe failed runtime reload, notification, audit, or capture. Avoid retrying already committed commands.
-
-`Remove`, `Set(null)`, and `Set([])` have distinct meanings. Patch only the paths the operator edits. Keep raw target omission and inheritance intact when changing a root, object, or list. See [options and validation](options-and-validation.md).
-
-## Definition publication and manual managed values
-
-`GetDefinitionPublicationOverviewAsync` provides revision audit, current publisher observations, and schema changes. `GetDefinitionPublishersAsync()` returns the mapping of all Managed definition keys to publisher states in a single bulk operation. `GetDefinitionChangeImpactAsync` reports the logical services associated with the selected paths.
-
-Definition revision, schema version, and schema hash describe publication history. Value commits and historical rollbacks use the current definition and the target concurrency token.
-
-In Manual mode, startup does not publish definition metadata, automatically seed missing target documents, or subscribe to EventBus reload notifications. Explicit edits use the same preview and apply APIs with ordinary target versions. `PurgeDefinitionAsync` and `IConfigurationSnapshots.DeleteAsync` are unavailable; `MaintenanceReadOnlyReason` identifies the restriction.
+`Remove`, `Set(null)` and `Set([])` have distinct meanings. Patch only reviewed paths. Current CLR definitions drive validation. Unregistered documents stay in the Store and cannot be edited from this host. Use `GetUnregisteredDocumentsAsync` on diagnostics to list their keys and versions. Only purge a key after all hosts have stopped using it. A purged key must never be reused.
 
 ## Undo audited changes
 
-Query audit histories with `GetHistoryAsync` or `QueryHistoryPageAsync`. Use `PreviewHistoryRollbackAsync(historyIds)` to inspect the current raw values and issues. Restore selected paths with `RollbackHistoriesAsync(historyIds, reason)`, or an entire group with `RollbackGroupAsync(groupId, reason)`. Rollback restores historical old values with stable-key list addressing or whole-list restoration for unkeyed lists, validates against the current definition, and appends audit history.
+Query the history facade with `GetHistoryAsync` or `QueryHistoryPageAsync`. Pass the reviewed history IDs to `PreviewHistoryRollbackAsync(ids, ct)`, then use `RollbackHistoriesAsync(ids, preview.ExpectedVersions, reason, ct)`. For a whole group, preview all group rows and use `RollbackGroupAsync(groupId, preview.ExpectedVersions, reason, ct)`. Rollback appends a new group. The original audit remains unchanged.
 
 ## Capture and restore snapshots
 
@@ -93,7 +78,7 @@ builder.AddMonica(monica =>
 
 Set `Include` for custom selection. Scope changes affect future captures. Both switches default to false. Only changes within the scope trigger automatic capture.
 
-A Store-only capture reads and saves documents atomically. For a single Store commit, the automatic snapshot shares the transaction with values and history. When managed JSON files participate, capture follows persistence. Check `PostCommitIssues` for `SnapshotCapture` failures.
+Both built-in Stores capture full snapshots. An automatic capture failure aborts the entire commit.
 
 Inject `IConfigurationSnapshots` within a scope. `CaptureAsync(reason, ct)` records the caller and returns a summary with `SnapshotId`. Automatic captures inherit the group's caller and reason. Use `ListAsync(beforeId: id)` for earlier snapshots, `GetAsync` for details and `CompareAsync` for saved differences.
 
@@ -103,6 +88,7 @@ if (preview.IsSuccess() && preview.Data is { CanApply: true, Targets.Count: > 0 
 {
     var result = await snapshots.RestoreAsync(new ConfigurationSnapshotRestoreRequest
     {
+        ExpectedVersions = preview.Data.ExpectedVersions,
         SnapshotId = snapshotId,
         Reason = "Restore the approved settings"
     }, ct);
@@ -110,15 +96,15 @@ if (preview.IsSuccess() && preview.Data is { CanApply: true, Targets.Count: > 0 
 }
 ```
 
-Restore revalidates current definitions and concurrency tokens, records changes in history and can trigger another snapshot. It removes targets captured as absent, leaves uncaptured definitions alone and reports retired or unavailable definitions in `SkippedDefinitionKeys`.
+Restore revalidates current definitions and concurrency tokens, records changes in history and can trigger another snapshot. It removes targets captured as absent, leaves uncaptured definitions alone and reports definitions unavailable on this host in `SkippedDefinitionKeys`.
 
 ## Reload and distributed invalidation
 
 The EventBus reload signal handler uses `ExecutionTransactionMode.Inherit`. Receiving a signal does not start an application database transaction. Check the target host's effective value separately from the original Store commit.
 
-After durable persistence the coordinator attempts local reload and notification. Use `GetRuntimeReloadStatusAsync()` for Store projection diagnostics and `ReloadRuntimeConfigurationAsync()` to refresh this host. `BroadcastReloadAllAsync()` requests best-effort refresh on other instances.
+After commit the coordinator reads changed documents together. Managed Options monitors are notified only when their effective section changes. Use the diagnostics facade for refresh operations. Use `GetRuntimeReloadStatusAsync()` for Store projection diagnostics and `ReloadRuntimeConfigurationAsync()` to refresh this host. `BroadcastReloadAllAsync()` requests best-effort refresh on other instances.
 
-Call `.UseEventBus()` on `AddConfiguration(plan)` with a distributed provider supporting per-instance subscriptions, such as native Kafka. For a keyed provider, use `.UseEventBus(key, bridge => bridge.TopicName = topic)`. Both forms return the Configuration registration. Each online Automatic instance subscribes independently to invalidation metadata on `monica.configuration.reload` by default and reads values from its configured target. Use a stable logical-service `PublisherKey` shared across that service's instances. It defaults to application name. Manual hosts refresh on demand.
+Call `.UseEventBus()` on `AddConfiguration(plan)` with a distributed provider supporting per-instance subscriptions, such as native Kafka. For a keyed provider, use `.UseEventBus(key, bridge => bridge.TopicName = topic)`. Both forms return the Configuration registration. Each online Automatic instance subscribes independently to invalidation metadata on `monica.configuration.reload` by default and reads values from its configured target. Use a separate topic or provider namespace for each independent Store. Manual hosts refresh on demand.
 
 These notifications are best effort. A change during startup, disconnection or an outage can be missed. Refresh from the configured target to reconcile a stale instance. There is no periodic catch-up.
 

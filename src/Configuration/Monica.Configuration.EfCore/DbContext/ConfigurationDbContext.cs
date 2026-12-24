@@ -6,14 +6,11 @@ using Monica.Repository.Persistence.Services;
 
 namespace Monica.Configuration.EfCore.DbContext;
 
-/// <summary>EF Core context containing the eight configuration persistence tables.</summary>
+/// <summary>EF Core context containing the five configuration persistence tables.</summary>
 /// <remarks>The consuming host owns schema creation and migrations.</remarks>
 public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbContext> options, IServiceProvider serviceProvider)
     : RepositoryDbContext<ConfigurationDbContext>(options, serviceProvider)
 {
-    public DbSet<ConfigurationDefinitionEntity> ConfigurationDefinitions => Set<ConfigurationDefinitionEntity>();
-    public DbSet<ConfigurationDefinitionPublishHistoryEntity> ConfigurationDefinitionPublishHistories => Set<ConfigurationDefinitionPublishHistoryEntity>();
-    public DbSet<ConfigurationDefinitionPublisherStateEntity> ConfigurationDefinitionPublishers => Set<ConfigurationDefinitionPublisherStateEntity>();
     public DbSet<ConfigurationEffectiveValueEntity> ConfigurationEffectiveValues => Set<ConfigurationEffectiveValueEntity>();
     public DbSet<ConfigurationValueHistoryEntity> ConfigurationValueHistories => Set<ConfigurationValueHistoryEntity>();
     public DbSet<ConfigurationMutationGroupEntity> ConfigurationMutationGroups => Set<ConfigurationMutationGroupEntity>();
@@ -24,18 +21,12 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
 
     protected override void OnModelCreatingExtend(ModelBuilder modelBuilder)
     {
-        var definitions = modelBuilder.Entity<ConfigurationDefinitionEntity>();
-        var publishers = modelBuilder.Entity<ConfigurationDefinitionPublisherStateEntity>();
-        var publicationHistory = modelBuilder.Entity<ConfigurationDefinitionPublishHistoryEntity>();
         var values = modelBuilder.Entity<ConfigurationEffectiveValueEntity>();
         var history = modelBuilder.Entity<ConfigurationValueHistoryEntity>();
         var groups = modelBuilder.Entity<ConfigurationMutationGroupEntity>();
         var snapshots = modelBuilder.Entity<ConfigurationSnapshotEntity>();
         var documents = modelBuilder.Entity<ConfigurationSnapshotDocumentEntity>();
 
-        definitions.HasKey(entity => entity.DefinitionKey);
-        publishers.HasKey(entity => new { entity.DefinitionKey, entity.PublisherKey });
-        publicationHistory.HasKey(entity => entity.HistoryId);
         values.HasKey(entity => entity.DefinitionKey);
         history.HasKey(entity => entity.HistoryId);
         groups.HasKey(entity => entity.GroupId);
@@ -43,35 +34,20 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         documents.HasKey(entity => new { entity.Version, entity.DefinitionKey });
         base.OnModelCreatingExtend(modelBuilder);
 
-        definitions.ToMonicaInfrastructureTable("ConfigurationDefinitions");
-        publishers.ToMonicaInfrastructureTable("ConfigurationDefinitionPublishers");
-        publicationHistory.ToMonicaInfrastructureTable("ConfigurationDefinitionPublishHistories");
         values.ToMonicaInfrastructureTable("ConfigurationEffectiveValues");
         groups.ToMonicaInfrastructureTable("ConfigurationMutationGroups");
         history.ToMonicaInfrastructureTable("ConfigurationValueHistories");
         snapshots.ToMonicaInfrastructureTable("ConfigurationSnapshots");
         documents.ToMonicaInfrastructureTable("ConfigurationSnapshotDocuments");
 
-        foreach (var entity in new[] { definitions.Metadata, publishers.Metadata, publicationHistory.Metadata,
-                     values.Metadata, history.Metadata, documents.Metadata })
+        foreach (var entity in new[] { values.Metadata, history.Metadata, documents.Metadata })
             modelBuilder.Entity(entity.ClrType).Property<string>("DefinitionKey")
                 .HasMaxLength(ConfigurationDefinitionKey.MaxLength);
 
-        definitions.Property(entity => entity.DefinitionRevision).IsConcurrencyToken();
-        definitions.Property(entity => entity.FromProject).HasMaxLength(200);
-        definitions.Property(entity => entity.Category).HasMaxLength(200);
-        definitions.HasIndex(entity => entity.FromProject);
-        definitions.HasIndex(entity => entity.Category);
-        publishers.Property(entity => entity.PublisherKey).HasMaxLength(191);
-        publishers.Property(entity => entity.ObservationKind).HasMaxLength(50);
-        publishers.Property(entity => entity.ReloadBehavior).HasMaxLength(50);
-        publishers.HasIndex(entity => entity.PublisherKey);
-        publicationHistory.HasIndex(entity => new { entity.DefinitionKey, entity.DefinitionRevision }).IsUnique();
-        publicationHistory.Property(entity => entity.FromProject).HasMaxLength(200);
-        publicationHistory.Property(entity => entity.Category).HasMaxLength(200);
         values.Property(entity => entity.Version).IsConcurrencyToken();
         history.HasIndex(entity => new { entity.DefinitionKey, entity.ModifiedTime });
-        history.HasIndex(entity => entity.MutationGroupId);
+        history.HasOne<ConfigurationMutationGroupEntity>().WithMany().HasForeignKey(row => row.MutationGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
         groups.HasIndex(entity => entity.CreatedTime);
         snapshots.Property(entity => entity.Version).ValueGeneratedOnAdd();
         snapshots.HasIndex(entity => entity.CreatedTime);
@@ -81,11 +57,9 @@ public sealed class ConfigurationDbContext(DbContextOptions<ConfigurationDbConte
         var provider = Database.ProviderName;
         var timeType = provider is not null && (provider.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
             || provider.Contains("GaussDB", StringComparison.OrdinalIgnoreCase)) ? "timestamp with time zone" : "timestamp";
-        publicationHistory.Property(entity => entity.PublishedTime).HasPrecision(6).HasColumnType(timeType);
         values.Property(entity => entity.LastModifiedTime).HasPrecision(6).HasColumnType(timeType);
         history.Property(entity => entity.ModifiedTime).HasPrecision(6).HasColumnType(timeType);
         groups.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
-        groups.Property(entity => entity.RolledBackTime).HasPrecision(6).HasColumnType(timeType);
         snapshots.Property(entity => entity.CreatedTime).HasPrecision(6).HasColumnType(timeType);
 
         // Only required, non-key strings in the configuration schema have an empty store default.

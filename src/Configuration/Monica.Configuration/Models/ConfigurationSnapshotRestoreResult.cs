@@ -2,7 +2,7 @@ namespace Monica.Configuration.Models;
 
 /// <summary>
 /// Describes the persisted outcome of a snapshot rollback operation.
-/// The contained mutation group can be partially applied when independent persistence boundaries do not all commit.
+/// All edits to known definitions commit together. Missing definitions are listed separately.
 /// </summary>
 public sealed record ConfigurationSnapshotRestoreResult
 {
@@ -22,7 +22,7 @@ public sealed record ConfigurationSnapshotRestoreResult
     public IReadOnlyList<ConfigurationMutationResult> Results { get; init; } = [];
 
     /// <summary>
-    /// Gets the structured group outcome, including partial external-source outcomes and post-commit issues.
+    /// Gets the atomic group outcome and any post-commit reload or notification issues.
     /// </summary>
     public required ConfigurationMutationGroupApplyResult ApplyResult { get; init; }
 
@@ -30,7 +30,7 @@ public sealed record ConfigurationSnapshotRestoreResult
     /// Gets the captured definition keys that were skipped because they are unknown to the current process.
     /// </summary>
     /// <remarks>
-    /// Historical snapshots legitimately outlive their definitions; skipped definitions were not restored and
+    /// Historical snapshots can outlive their definitions. Skipped definitions were not restored and
     /// operators must be able to see that the rollback does not cover them.
     /// </remarks>
     public IReadOnlyList<string> SkippedDefinitionKeys { get; init; } = [];

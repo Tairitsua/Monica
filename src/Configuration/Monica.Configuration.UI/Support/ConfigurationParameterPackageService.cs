@@ -14,9 +14,9 @@ internal sealed class ConfigurationParameterPackageService(
     public async Task<ConfigurationExportDocument> CreateExportAsync(ConfigurationExportRequest request,
         IProgress<ConfigurationPackageProgress>? progress = null)
     {
-        var catalog = await facade.GetDefinitionCatalogAsync();
+        var catalog = await facade.GetDefinitionsAsync();
         if (catalog.IsFailure() || catalog.Data is null) throw new InvalidOperationException(catalog.Message);
-        var definitions = catalog.Data.Definitions.Where(definition => definition.CanMutate &&
+        var definitions = catalog.Data.Where(definition => definition.CanMutate &&
             (request.DefinitionKey is null || ConfigurationNodes.SameDefinition(definition.DefinitionKey, request.DefinitionKey))).ToArray();
         var exported = new List<ConfigurationExportDefinition>();
         foreach (var definition in definitions)
@@ -32,7 +32,7 @@ internal sealed class ConfigurationParameterPackageService(
             exported.Add(new()
             {
                 DefinitionKey = definition.DefinitionKey, DisplayName = definition.DisplayName, Category = definition.Category,
-                TargetSourceKey = state.TargetSourceKey, Value = value, IsUnpersisted = state.TargetJson is null,
+                Value = value, IsUnpersisted = state.TargetJson is null,
                 RedactedPaths = redacted
             });
             progress?.Report(new()
@@ -59,9 +59,9 @@ internal sealed class ConfigurationParameterPackageService(
             return report with { Diagnostics = [new() { Severity = ConfigurationImportDiagnosticSeverity.Error,
                 Message = text["ImportExport:Diagnostics:FormatVersionMismatch", document.FormatVersion] }] };
 
-        var catalog = await facade.GetDefinitionCatalogAsync();
+        var catalog = await facade.GetDefinitionsAsync();
         if (catalog.IsFailure() || catalog.Data is null) throw new InvalidOperationException(catalog.Message);
-        var active = catalog.Data.Definitions.Where(definition => definition.CanMutate)
+        var active = catalog.Data.Where(definition => definition.CanMutate)
             .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
         var analyzed = new List<ConfigurationJsonDraftResult>();
         var processed = 0;
@@ -73,7 +73,7 @@ internal sealed class ConfigurationParameterPackageService(
             else
             {
                 var state = await facade.GetDefinitionStateAsync(incoming.DefinitionKey);
-                if (state.IsSuccess() && state.Data?.WriteTargetKind is not null)
+                if (state.IsSuccess() && state.Data?.Definition.Kind == ConfigurationKind.Managed)
                     analyzed.Add(drafts.AnalyzeImport(state.Data, incoming, document.IncludeSensitive));
                 else diagnostics.Add(new() { DefinitionKey = incoming.DefinitionKey,
                     Severity = ConfigurationImportDiagnosticSeverity.Error, Message = state.Message ?? text["Common:States:Empty"] });

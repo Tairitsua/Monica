@@ -8,19 +8,19 @@ namespace Monica.Configuration.Services;
 /// <summary>Uses the same candidate binder, target patches and commit pipeline as the configuration workbench.</summary>
 internal sealed class ManagedOptionsEditor<T>(
     ConfigurationOperationAccess access,
-    ConfigurationLocalDefinitionRegistry definitions,
+    Abstractions.IConfigurationDefinitionRegistry definitions,
     ConfigurationTargetReader targets,
     ConfigurationObjectMaterializer materializer,
     ConfigurationMutationGroupApplyService mutations) : IOptionsEditor<T> where T : class
 {
-    private readonly ConfigurationLocalDefinitionDescriptor _local = definitions.GetRequired(typeof(T));
+    private readonly ConfigurationDefinition _definition = definitions.GetAll().Single(definition => definition.Binding.Type == typeof(T));
 
     public async Task<OptionsDocument<T>> ReadAsync(CancellationToken cancellationToken = default)
     {
         var caller = await access.ReadAsync(cancellationToken);
         if (!caller.Decision.IsAllowed) throw new UnauthorizedAccessException("Configuration read access is required.");
-        var observed = await targets.ReadAsync([_local.Definition], cancellationToken);
-        var target = observed[_local.Definition.DefinitionKey];
+        var observed = await targets.ReadAsync([_definition], cancellationToken);
+        var target = observed[_definition.DefinitionKey];
         return new(Bind(target, caller.Sensitive), Revision(target), target.RawJson is null);
     }
 
@@ -38,7 +38,7 @@ internal sealed class ManagedOptionsEditor<T>(
         var caller = await access.ReadForUpdateAsync(ct);
         if (!caller.Decision.IsAllowed) return new(OptionsWriteStatus.Forbidden);
 
-        var definition = _local.Definition;
+        var definition = _definition;
         var observed = await targets.ReadAsync([definition], ct);
         var target = observed[definition.DefinitionKey];
         var revision = Revision(target);
@@ -46,7 +46,7 @@ internal sealed class ManagedOptionsEditor<T>(
 
         var commands = new List<ConfigurationMutationCommand>();
         var value = Bind(target, caller.Sensitive);
-        edit(new ManagedOptionsEdit<T>(value, definition, _local.Root, LogicalPath.Root, revision, commands));
+        edit(new ManagedOptionsEdit<T>(value, definition, _definition.Binding, LogicalPath.Root, revision, commands));
         if (commands.Count == 0) return new(OptionsWriteStatus.Unchanged);
 
         var result = await mutations.ApplyAsync(new()
@@ -78,10 +78,10 @@ internal sealed class ManagedOptionsEditor<T>(
         // The local options monitor can lag the persisted target. Replace its contribution with this exact read.
         using var candidate = (ConfigurationRoot)ConfigurationTargetReader.CreateCandidate(target, target.RawJson, targets.CaptureRuntime());
         var value = (T)materializer.Materialize(target.Definition, candidate);
-        if (!sensitive) ConfigurationReadProjection.RedactOptions(_local, value);
+        if (!sensitive) ConfigurationReadProjection.RedactOptions(_definition, value);
         return value;
     }
 
     private static OptionsRevision Revision(ConfigurationTargetDocument target) =>
-        new(target.Definition.DefinitionKey, target.SourceKey, target.Source is null ? target.Version ?? 0 : null, target.Revision);
+        new(target.Definition.DefinitionKey, target.Version ?? 0);
 }

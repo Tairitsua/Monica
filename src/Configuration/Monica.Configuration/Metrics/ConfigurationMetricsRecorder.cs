@@ -151,7 +151,6 @@ public sealed class ConfigurationMetricsRecorder(IMeterFactory meterFactory)
 
     private static string GetStageTagValue(ConfigurationStartupStage stage) => stage switch
     {
-        ConfigurationStartupStage.MetadataPublication => "metadata-publication",
         ConfigurationStartupStage.ProjectionReload => "projection-reload",
         ConfigurationStartupStage.ProviderActivation => "provider-activation",
         ConfigurationStartupStage.RuntimeValidation => "runtime-validation",
@@ -169,7 +168,6 @@ public sealed class ConfigurationMetricsRecorder(IMeterFactory meterFactory)
 
 internal enum ConfigurationStartupStage
 {
-    MetadataPublication,
     ProjectionReload,
     ProviderActivation,
     RuntimeValidation

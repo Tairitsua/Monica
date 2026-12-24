@@ -42,8 +42,10 @@ internal static class MonicaConfigurationBinder
     public static OptionsBuilder<TOptions> BindOptions<TOptions>(OptionsBuilder<TOptions> optionsBuilder,
         IConfiguration configuration, string sectionPath) where TOptions : class
     {
-        optionsBuilder.Services.AddSingleton<IOptionsChangeTokenSource<TOptions>>(
-            new ConfigurationChangeTokenSource<TOptions>(optionsBuilder.Name, configuration));
+        optionsBuilder.Services.AddSingleton<IOptionsChangeTokenSource<TOptions>>(services =>
+            new ManagedOptionsChangeSource<TOptions>(optionsBuilder.Name, configuration, sectionPath,
+                services.GetRequiredService<Abstractions.IConfigurationDefinitionRegistry>(),
+                services.GetRequiredService<Services.Support.ConfigurationObjectMaterializer>()));
         optionsBuilder.Services.AddSingleton<IConfigureOptions<TOptions>>(
             new ConfigureNamedOptions<TOptions>(optionsBuilder.Name, options => Bind(configuration, sectionPath, options)));
         return optionsBuilder;
@@ -106,7 +108,7 @@ internal static class MonicaConfigurationBinder
         }
 
         var actual = Nullable.GetUnderlyingType(type) ?? type;
-        var dictionary = ConfigurationLocalDefinitionDescriptor.FindGeneric(actual, typeof(IDictionary<,>));
+        var dictionary = ConfigurationBindingPlan.FindGeneric(actual, typeof(IDictionary<,>));
         if (dictionary is not null)
         {
             if (hasShape && shape is not (ConfigurationValueShape.Object or ConfigurationValueShape.Container or ConfigurationValueShape.Null))
@@ -115,7 +117,7 @@ internal static class MonicaConfigurationBinder
             var value = current ?? (actual.IsInterface || actual.IsAbstract
                 ? Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(arguments))!
                 : Create(actual));
-            ConfigurationLocalDefinitionDescriptor.FindGeneric(value.GetType(), typeof(ICollection<>))!
+            ConfigurationBindingPlan.FindGeneric(value.GetType(), typeof(ICollection<>))!
                 .GetMethod(nameof(ICollection<object>.Clear))!.Invoke(value, null);
             var add = dictionary.GetMethod("Add", arguments)!;
             foreach (var child in section.GetChildren())
@@ -132,7 +134,7 @@ internal static class MonicaConfigurationBinder
             return value;
         }
 
-        var collection = ConfigurationLocalDefinitionDescriptor.FindGeneric(actual, typeof(IEnumerable<>));
+        var collection = ConfigurationBindingPlan.FindGeneric(actual, typeof(IEnumerable<>));
         if (actual != typeof(string) && (actual.IsArray || collection is not null))
         {
             if (hasShape && shape == ConfigurationValueShape.Object)
@@ -154,7 +156,7 @@ internal static class MonicaConfigurationBinder
                  (bool)mutable.GetProperty(nameof(ICollection<object>.IsReadOnly))!.GetValue(current)!))
                 current = null;
             var concrete = current?.GetType() ?? (actual.IsInterface || actual.IsAbstract
-                ? ConfigurationLocalDefinitionDescriptor.FindGeneric(actual, typeof(ISet<>)) is not null
+                ? ConfigurationBindingPlan.FindGeneric(actual, typeof(ISet<>)) is not null
                     ? typeof(HashSet<>).MakeGenericType(itemType) : typeof(List<>).MakeGenericType(itemType)
                 : actual);
             var value = current ?? Create(concrete);
@@ -179,8 +181,8 @@ internal static class MonicaConfigurationBinder
 
     private static void ReplaceReadOnlyCollection(object current, object? replacement)
     {
-        var dictionary = ConfigurationLocalDefinitionDescriptor.FindGeneric(current.GetType(), typeof(IDictionary<,>));
-        var collection = ConfigurationLocalDefinitionDescriptor.FindGeneric(current.GetType(), typeof(ICollection<>));
+        var dictionary = ConfigurationBindingPlan.FindGeneric(current.GetType(), typeof(IDictionary<,>));
+        var collection = ConfigurationBindingPlan.FindGeneric(current.GetType(), typeof(ICollection<>));
         if (replacement is null || collection is null)
             throw new InvalidOperationException("A configured property cannot replace its read-only value.");
         collection.GetMethod(nameof(ICollection<object>.Clear))!.Invoke(current, null);

@@ -5,10 +5,10 @@ namespace Monica.Configuration.UI.Support;
 internal static class ConfigurationHistoryDisplayGrouper
 {
     public static IReadOnlyList<ConfigurationHistoryDisplayRow> Collapse(IReadOnlyList<ConfigurationValueHistory> rows) =>
-        rows.GroupBy(row => row.LogicalPath.Depth > 1 && row.MutationGroupId is not null
-            ? (row.MutationGroupId, row.DefinitionKey.ToUpperInvariant(), row.TargetSourceKey.ToUpperInvariant(),
+        rows.GroupBy(row => row.LogicalPath.Depth > 1
+            ? (row.MutationGroupId, row.DefinitionKey.ToUpperInvariant(),
                 new LogicalPath([row.LogicalPath.Segments[0]]).ToCanonicalString(), Unique: (string?)null)
-            : (null, null, null, null, Unique: row.HistoryId))
+            : (null, null, null, Unique: row.HistoryId))
             .Select(group =>
             {
                 var ordered = group.OrderByDescending(row => row.ModifiedTime).ThenByDescending(row => row.HistoryId, StringComparer.Ordinal).ToArray();

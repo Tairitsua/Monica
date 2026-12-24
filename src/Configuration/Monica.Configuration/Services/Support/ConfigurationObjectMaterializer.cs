@@ -11,7 +11,7 @@ using Monica.Configuration.Models;
 namespace Monica.Configuration.Services.Support;
 
 /// <summary>Materializes complete local objects through the same shape-aware binder used by production options.</summary>
-internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefinitionRegistry localRegistry)
+internal sealed class ConfigurationObjectMaterializer
 {
     internal ConfigurationValueProjection Project(ConfigurationDefinition definition, string json)
     {
@@ -23,14 +23,13 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
 
     internal object Materialize(ConfigurationDefinition definition, IConfiguration fullRoot)
     {
-        var descriptor = localRegistry.GetRequired(definition);
-        var instance = Activator.CreateInstance(descriptor.OptionsType)!;
+        var instance = Activator.CreateInstance(definition.Binding.Type)!;
         MonicaConfigurationBinder.Bind(fullRoot, definition.SectionPath, instance);
         return instance;
     }
 
     internal string Snapshot(ConfigurationDefinition definition, object instance) =>
-        SnapshotFragment(definition, localRegistry.GetRequired(definition).Root, instance, LogicalPath.Root);
+        SnapshotFragment(definition, definition.Binding, instance, LogicalPath.Root);
 
     internal static string SnapshotFragment(ConfigurationDefinition definition, ConfigurationObjectNodeDescriptor node,
         object? value, LogicalPath path) =>

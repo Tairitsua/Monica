@@ -312,7 +312,7 @@ public sealed class KafkaPageStateTests
 
     private sealed class EditableCluster
     {
-        public OptionsRevision Revision { get; } = new("test", "test", 3, null);
+        public OptionsRevision Revision { get; } = new("test", 3);
         public bool Conflict { get; set; }
         public ManagedKafkaClusters Service { get; }
 

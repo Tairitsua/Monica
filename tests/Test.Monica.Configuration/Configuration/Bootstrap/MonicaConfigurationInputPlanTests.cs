@@ -19,7 +19,7 @@ public sealed class MonicaConfigurationInputPlanTests
         Action create = () => MonicaConfigurationInputPlan.Create(inputs => { });
 
         create.Should().Throw<InvalidOperationException>()
-            .WithMessage("*store or register*");
+            .WithMessage("*configuration store*");
     }
 
     [Fact]
@@ -31,18 +31,6 @@ public sealed class MonicaConfigurationInputPlanTests
 
         create.Should().Throw<InvalidOperationException>()
             .WithMessage("*Only one*");
-    }
-
-    [Fact]
-    public void Create_WhenManagedJsonPathDiffersOnlyByCase_ShouldRejectDuplicateSource()
-    {
-        Action create = () => MonicaConfigurationInputPlan.Create(inputs => inputs
-            .UseFileConfigurationStore()
-            .AddManagedJsonFile("settings.json")
-            .AddManagedJsonFile("SETTINGS.JSON"));
-
-        create.Should().Throw<InvalidOperationException>()
-            .WithMessage("*Duplicate*");
     }
 
     [Fact]
@@ -67,7 +55,7 @@ public sealed class MonicaConfigurationInputPlanTests
             inputs.UseFileConfigurationStore();
         });
 
-        Action mutate = () => declaration!.AddManagedJsonFile("late.json");
+        Action mutate = () => declaration!.AddManagedSeedJsonFile("late.json");
 
         mutate.Should().Throw<InvalidOperationException>()
             .WithMessage("*sealed*");
@@ -83,10 +71,10 @@ public sealed class MonicaConfigurationInputPlanTests
         var secondStore = Path.Combine(directory.RootPath, "second-store");
         var firstPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
             .UseFileConfigurationStore(options => options.RootDirectory = firstStore)
-            .AddManagedJsonFile("first.json", optional: false, reloadOnChange: false));
+            .AddManagedSeedJsonFile("first.json"));
         var secondPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
             .UseFileConfigurationStore(options => options.RootDirectory = secondStore)
-            .AddManagedJsonFile("second.json", optional: false, reloadOnChange: false));
+            .AddManagedSeedJsonFile("second.json"));
         var firstBuilder = directory.CreateHostBuilder();
         var secondBuilder = directory.CreateHostBuilder();
         firstBuilder.Configuration["InputPlan:Value"] = "host-first";
@@ -104,9 +92,9 @@ public sealed class MonicaConfigurationInputPlanTests
         using var first = firstBuilder.Build();
         using var second = secondBuilder.Build();
 
-        firstBuilder.Configuration["InputPlan:Value"].Should().Be("first");
+        firstBuilder.Configuration["InputPlan:Value"].Should().Be("host-first");
         firstBuilder.Configuration["InputPlan:SecondOnly"].Should().BeNull();
-        secondBuilder.Configuration["InputPlan:Value"].Should().Be("second");
+        secondBuilder.Configuration["InputPlan:Value"].Should().Be("host-second");
         secondBuilder.Configuration["InputPlan:FirstOnly"].Should().BeNull();
         Directory.Exists(firstStore).Should().BeFalse();
         Directory.Exists(secondStore).Should().BeFalse();

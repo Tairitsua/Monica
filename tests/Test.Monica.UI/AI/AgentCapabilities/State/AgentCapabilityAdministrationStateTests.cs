@@ -272,8 +272,8 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
             null, null, [], true, true, true, null, [], [], mcpSourceKind: McpCatalogSourceKind.SkillServer);
         var initial = new AgentCapabilityManagementInfo(true, true, 4, [skill], [External(profile), skillMcp], [])
         {
-            ProfileRevision = new("Monica.AI.McpClients", "test", 1, null),
-            CapabilityRevision = new("Monica.AI.Capabilities", "test", 1, null)
+            ProfileRevision = new("Monica.AI.McpClients", 1),
+            CapabilityRevision = new("Monica.AI.Capabilities", 1)
         };
         var service = Substitute.For<IAgentCapabilityService>();
         service.ReturnsForAll(Task.FromResult(new OptionsWriteResult(OptionsWriteStatus.Applied)));

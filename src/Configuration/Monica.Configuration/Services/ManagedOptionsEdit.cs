@@ -127,6 +127,5 @@ internal sealed class ManagedOptionsEdit<T>(T value, ConfigurationDefinition def
             MutationKind = kind,
             Value = stored,
             ExpectedVersion = revision.Version,
-            ExpectedRevision = revision.FileRevision
         });
 }

@@ -16,7 +16,7 @@ internal sealed class ConfigurationSourcesPageState : IAsyncDisposable
     private readonly OperationLifetime _lifetime;
     private readonly Func<Task<Result<IReadOnlyList<ConfigurationSourceInventory>>>> _inventories;
 
-    internal ConfigurationSourcesPageState(ConfigurationFacade facade, string unavailableText,
+    internal ConfigurationSourcesPageState(ConfigurationDiagnosticsFacade facade, string unavailableText,
         OperationLifetime lifetime)
         : this(() => facade.GetConfigurationSourceInventoriesAsync(), unavailableText, lifetime: lifetime) { }
 

@@ -1,7 +1,7 @@
 @inject NavigationManager Navigation
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
-@inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -9,7 +9,7 @@
 <ConfigurationEvidenceLayout Loading="@_loading">
     <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_sourceInventoriesObservedAtUtc" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
     @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
     <section class="configuration-source-workspace">

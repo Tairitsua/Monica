@@ -1,6 +1,6 @@
 @using System.Text.Json.Nodes
 @using Microsoft.JSInterop
-@inject ConfigurationFacade Facade
+@inject ConfigurationHistoryFacade HistoryApi
 @inject ConfigurationStateStore StateStore
 @inject MoDialogs Dialogs
 @inject MoNotifications Notifications
@@ -35,7 +35,7 @@
                     }
                     @if (EffectiveValue?.EffectiveSource is { } source)
                     {
-                        <ConfigurationBadge Role="@(source.SourceKey == DefinitionState.TargetSourceKey ? MoVisualRole.Info : MoVisualRole.Warning)">@source.DisplayName</ConfigurationBadge>
+                        <ConfigurationBadge Role="MoVisualRole.Info">@source.DisplayName</ConfigurationBadge>
                     }
                 </div>
             }
@@ -49,7 +49,7 @@
                 else
                 {
                     <div class="configuration-value-description">
-                        @L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey
+                        @L["State:Target:WriteTarget"]
                         @if (TargetValue is null && ExactChange is null) { <ConfigurationBadge>@L["Console:Diff:Absent"]</ConfigurationBadge> }
                     </div>
                     @if (Node.NodeKind == ConfigurationNodeKind.Scalar)
@@ -135,7 +135,7 @@
     private IReadOnlyList<PendingChange> ScopeChanges => StateStore.GetScope(Definition.DefinitionKey, Node.RelativePath);
     private bool TargetSensitive => ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(Definition.Root, Node.RelativePath));
     private bool HasPending => ScopeChanges.Count > 0;
-    private bool CanEdit => !ReadOnly && DefinitionState.WriteTargetKind is not null
+    private bool CanEdit => !ReadOnly && Definition.Kind == ConfigurationKind.Managed
         && StateStore.CanEditScope(Definition.DefinitionKey, Node.RelativePath);
     private ConfigurationStoredValue? TargetValue => ConfigurationNodes.ReadTarget(DefinitionState, Node.RelativePath);
     private ConfigurationStoredValue? CollectionDraftValue
@@ -264,7 +264,7 @@
     private Task OpenHistoryAsync() => RunDialogAsync(async (state, node) =>
     {
         var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey, LogicalPath = node.RelativePath };
-        var page = await Facade.QueryHistoryPageAsync(request);
+        var page = await HistoryApi.QueryHistoryPageAsync(request);
         if (!Current(state, node)) return;
         if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
         var parameters = new Dictionary<string, object?>

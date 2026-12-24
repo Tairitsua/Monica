@@ -23,12 +23,12 @@ public sealed class ApplicationDebugModeProjectionTests
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         using var applicationFacadeScope = application.Services.CreateScope();
         var facade = applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var actual = await facade.GetDebugModeStateAsync();
+        var actual = await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetDebugModeStateAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(actual.IsSuccess());
         Assert.True(actual.Data!.ActualValue);
         Assert.Equal(application.Services.GetRequiredService<IMonicaApplicationOptions>().DebugMode, actual.Data.ActualValue);
         factory.Configuration!["Application:DebugMode"] = "false";
-        var candidate = await facade.GetDebugModeStateAsync();
+        var candidate = await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetDebugModeStateAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(candidate.IsSuccess());
         Assert.True(candidate.Data!.ActualValue);
         Assert.False(candidate.Data.CandidateValue);

@@ -18,7 +18,7 @@ public sealed record ConfigurationEffectiveValueSaveRequest
     /// <summary>
     /// Gets the expected document version for optimistic concurrency.
     /// </summary>
-    public long? ExpectedVersion { get; init; }
+    public required long ExpectedVersion { get; init; }
 
     /// <summary>
     /// Gets the mutation context.

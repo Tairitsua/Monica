@@ -14,7 +14,7 @@ using Monica.Configuration.Services.Support;
 
 namespace Monica.Configuration.Services;
 
-/// <summary>Runs the configuration validation contract over CLR instances or portable schema documents.</summary>
+/// <summary>Validates submitted fragments and the complete bound CLR instance.</summary>
 internal sealed class ConfigurationValidator : IConfigurationValidator
 {
     public IReadOnlyList<ConfigurationValidationIssue> Validate(object options)
@@ -58,21 +58,13 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
             try
             {
                 using var document = JsonDocument.Parse(json);
-                WalkJson(node, document.RootElement, path, fragment: true, issues);
+                WalkJson(node, document.RootElement, path, issues);
             }
             catch (JsonException exception)
             {
                 Add(issues, path, ConfigurationValidationIssueCode.InvalidType, exception.Message);
             }
         }
-        return issues.Select(issue => issue with { DefinitionKey = definition.DefinitionKey }).ToArray();
-    }
-
-    internal IReadOnlyList<ConfigurationValidationIssue> ValidatePortable(ConfigurationDefinition definition, string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var issues = new List<ConfigurationValidationIssue>();
-        WalkJson(definition.Root, document.RootElement, LogicalPath.Root, fragment: false, issues);
         return issues.Select(issue => issue with { DefinitionKey = definition.DefinitionKey }).ToArray();
     }
 
@@ -94,7 +86,7 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
 
         try
         {
-            if (ConfigurationLocalDefinitionDescriptor.FindGeneric(type, typeof(IDictionary<,>)) is { } dictionary)
+            if (ConfigurationBindingPlan.FindGeneric(type, typeof(IDictionary<,>)) is { } dictionary)
             {
                 foreach (var entry in (IEnumerable)value)
                 {
@@ -107,7 +99,7 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
                 }
                 return;
             }
-            if (value is IEnumerable items && ConfigurationLocalDefinitionDescriptor.FindGeneric(type, typeof(IEnumerable<>)) is { } enumerable)
+            if (value is IEnumerable items && ConfigurationBindingPlan.FindGeneric(type, typeof(IEnumerable<>)) is { } enumerable)
             {
                 var itemType = enumerable.GetGenericArguments()[0];
                 var scalar = MonicaConfigurationBinder.IsScalar(Nullable.GetUnderlyingType(itemType) ?? itemType);
@@ -205,14 +197,12 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
     }
 
     private static void WalkJson(ConfigurationNodeDefinition node, JsonElement value, LogicalPath path,
-        bool fragment, List<ConfigurationValidationIssue> issues)
+        List<ConfigurationValidationIssue> issues)
     {
         if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             if (value.ValueKind == JsonValueKind.Null && !node.IsNullable)
                 Add(issues, path, ConfigurationValidationIssueCode.InvalidType, "Null is not allowed for this value.");
-            if (!fragment && node.ValidationRules.OfType<RequiredRule>().FirstOrDefault() is { } required)
-                Add(issues, path, ConfigurationValidationIssueCode.Required, required.ErrorMessage ?? "A value is required.");
             return;
         }
         if (!MatchesType(node, value))
@@ -222,24 +212,20 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
             return;
         }
 
-        if (!fragment) ValidateRules(node, value, path, issues);
         if (node.NodeKind == ConfigurationNodeKind.Object)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var property in value.EnumerateObject())
             {
                 var childPath = path.Append(new PropertySegment(property.Name));
-                if (!names.Add(property.Name) && fragment)
+                if (!names.Add(property.Name))
                     Add(issues, childPath, ConfigurationValidationIssueCode.DuplicateProperty, $"Duplicate property '{property.Name}'.",
                         new() { PropertyName = property.Name });
                 var child = node.Children.FirstOrDefault(child => string.Equals(child.Name, property.Name, StringComparison.OrdinalIgnoreCase));
-                if (child is not null) WalkJson(child, property.Value, path.Append(new PropertySegment(child.Name)), fragment, issues);
-                else if (fragment) Add(issues, childPath, ConfigurationValidationIssueCode.UnknownProperty,
+                if (child is not null) WalkJson(child, property.Value, path.Append(new PropertySegment(child.Name)), issues);
+                else Add(issues, childPath, ConfigurationValidationIssueCode.UnknownProperty,
                     $"Unknown property '{property.Name}'.", new() { PropertyName = property.Name });
             }
-            if (!fragment)
-                foreach (var child in node.Children.Where(child => !names.Contains(child.Name)))
-                    WalkJson(child, default, path.Append(new PropertySegment(child.Name)), false, issues);
         }
         else if (node.DictionaryTemplate is { } dictionary)
         {
@@ -250,38 +236,20 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
                 if (!keys.Add(property.Name))
                     Add(issues, childPath, ConfigurationValidationIssueCode.DuplicateProperty, $"Duplicate dictionary key '{property.Name}'.");
                 ValidateKey(dictionary, property.Name, childPath, issues);
-                WalkJson(dictionary.ValueTemplate, property.Value, childPath, fragment, issues);
+                WalkJson(dictionary.ValueTemplate, property.Value, childPath, issues);
             }
         }
         else if (node.ListTemplate is { } list)
         {
-            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var values = new HashSet<string>(StringComparer.Ordinal);
             var index = 0;
             foreach (var item in value.EnumerateArray())
             {
                 var itemPath = path.Append(new ListIndexSegment(index++));
-                if (!fragment || list.ItemTemplate.NodeKind == ConfigurationNodeKind.Scalar)
-                {
-                    if (list.ItemTemplate.NodeKind == ConfigurationNodeKind.Scalar && !list.AllowDuplicateItems
-                        && !values.Add(item.ToString()))
-                        Add(issues, itemPath, ConfigurationValidationIssueCode.DuplicateItem, "Duplicate list item.");
-                    if (!fragment && list.ItemKeyPropertyName is { } keyName)
-                    {
-                        var key = item.ValueKind == JsonValueKind.Object
-                            ? item.EnumerateObject().FirstOrDefault(property => string.Equals(property.Name, keyName, StringComparison.OrdinalIgnoreCase)).Value
-                            : default;
-                        if (key.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null || string.IsNullOrWhiteSpace(key.ToString()))
-                            Add(issues, itemPath, ConfigurationValidationIssueCode.InvalidKey, "The list item key is required.", new() { PropertyName = keyName });
-                        else
-                        {
-                            itemPath = path.Append(new ListItemKeySegment(key.ToString()));
-                            if (!keys.Add(key.ToString()))
-                                Add(issues, itemPath, ConfigurationValidationIssueCode.DuplicateItem, $"Duplicate list item key '{key}'.");
-                        }
-                    }
-                }
-                WalkJson(list.ItemTemplate, item, itemPath, fragment, issues);
+                if (list.ItemTemplate.NodeKind == ConfigurationNodeKind.Scalar && !list.AllowDuplicateItems
+                    && !values.Add(item.ToString()))
+                    Add(issues, itemPath, ConfigurationValidationIssueCode.DuplicateItem, "Duplicate list item.");
+                WalkJson(list.ItemTemplate, item, itemPath, issues);
             }
         }
         else if (node.ValueKind == ConfigurationValueKind.Enum && !node.TryNormalizeEnumDisplayValue(value.ToString(), out _))
@@ -295,8 +263,8 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
             return value.ValueKind == JsonValueKind.Object;
         if (node.NodeKind == ConfigurationNodeKind.List) return value.ValueKind == JsonValueKind.Array;
 
-        var type = ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(node.ClrTypeName);
-        if (type.StartsWith("System.Nullable<", StringComparison.Ordinal)) type = type[16..^1];
+        var declared = Type.GetType(node.ClrTypeName, throwOnError: false);
+        var type = declared is null ? node.ClrTypeName : (Nullable.GetUnderlyingType(declared) ?? declared).FullName!;
 
         return node.ValueKind switch
         {
@@ -339,49 +307,6 @@ internal sealed class ConfigurationValidator : IConfigurationValidator
                 string.Equals(member.Name, key, StringComparison.OrdinalIgnoreCase) || member.Value == key)
             || dictionary.KeyKind == ConfigurationValueKind.Integer && !long.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
             Add(issues, path, ConfigurationValidationIssueCode.InvalidKey, $"Invalid dictionary key '{key}'.");
-    }
-
-    private static void ValidateRules(ConfigurationNodeDefinition node, JsonElement value, LogicalPath path,
-        List<ConfigurationValidationIssue> issues)
-    {
-        var length = value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString()!.Length,
-            JsonValueKind.Array => value.GetArrayLength(),
-            JsonValueKind.Object => value.EnumerateObject().Count(),
-            _ => 0
-        };
-        foreach (var rule in node.ValidationRules)
-        {
-            switch (rule)
-            {
-                case RequiredRule when value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString()):
-                    Add(issues, path, ConfigurationValidationIssueCode.Required, rule.ErrorMessage ?? "A value is required.");
-                    break;
-                case RangeRule range when value.ValueKind == JsonValueKind.Number
-                    && value.TryGetDecimal(out var number) && (number < range.Min || number > range.Max):
-                    Add(issues, path, ConfigurationValidationIssueCode.Range, rule.ErrorMessage ?? $"The value must be between {range.Min} and {range.Max}.",
-                        new() { Min = range.Min, Max = range.Max });
-                    break;
-                case RegexRule regex when value.ValueKind == JsonValueKind.String && length > 0
-                    && !Regex.IsMatch(value.GetString()!, $"\\A(?:{regex.Pattern})\\z"):
-                    Add(issues, path, ConfigurationValidationIssueCode.Regex, rule.ErrorMessage ?? "The value does not match the required pattern.",
-                        new() { Pattern = regex.Pattern });
-                    break;
-                case MinLengthRule min when length < min.Min:
-                    Add(issues, path, ConfigurationValidationIssueCode.MinLength, rule.ErrorMessage ?? $"Minimum length is {min.Min}.",
-                        new() { Length = min.Min, Min = min.Min });
-                    break;
-                case MaxLengthRule max when max.Max >= 0 && length > max.Max:
-                    Add(issues, path, ConfigurationValidationIssueCode.MaxLength, rule.ErrorMessage ?? $"Maximum length is {max.Max}.",
-                        new() { Length = max.Max, Max = max.Max });
-                    break;
-                case AllowedValuesRule allowed when node.ValueKind != ConfigurationValueKind.Enum && !allowed.Values.Contains(value.ToString(), StringComparer.Ordinal):
-                    Add(issues, path, ConfigurationValidationIssueCode.AllowedValues, rule.ErrorMessage ?? "The value is not allowed.",
-                        new() { AllowedValues = allowed.Values });
-                    break;
-            }
-        }
     }
 
     internal static ConfigurationValidationIssue InvalidType(string definitionKey, LogicalPath path, string message) => new()

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
 
-public sealed partial class DatabaseConfigurationStorePublishTests
+public sealed partial class DatabaseConfigurationStoreTests
 {
     [Fact]
     public async Task EnsureCreatedAsync_ShouldMaterializeOnlyMissingSeedsAndPreserveInputOrder()

@@ -15,32 +15,10 @@ internal sealed class ConfigurationProviderReloadCoordinator(
     ConfigurationRuntimeSnapshotLock runtimeSnapshotLock)
     : IConfigurationReloadCoordinator
 {
-    /// <inheritdoc />
-    public async Task ReloadMonicaProjectionAsync(CancellationToken cancellationToken)
-    {
-        if (accessor.Provider is not { } provider)
-        {
-            return;
-        }
-
-        await runtimeSnapshotLock.ExecuteAsync(provider.ReloadAsync, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task ReloadMonicaProjectionAsync(string definitionKey, long? minimumVersion, CancellationToken cancellationToken)
-    {
-        if (accessor.Provider is not { } provider)
-        {
-            return;
-        }
-
-        var definitions = accessor.ServiceProvider?.GetRequiredService<IConfigurationDefinitionRegistry>();
-        if (definitions?.TryGet(definitionKey, out var definition) == true
-            && ManagedJsonConfigurationSourceRegistry.Resolve(runtimeContext.Configuration, definition!) is not null)
-            await ReloadRuntimeConfigurationAsync(cancellationToken);
-        else
-            await runtimeSnapshotLock.ExecuteAsync(token => provider.ReloadDefinitionAsync(definitionKey, minimumVersion, token), cancellationToken);
-    }
+    public Task ReloadDefinitionsAsync(IReadOnlyCollection<string> definitionKeys, CancellationToken cancellationToken) =>
+        accessor.Provider is { } provider && definitionKeys.Count > 0
+            ? runtimeSnapshotLock.ExecuteAsync(token => provider.ReloadDefinitionsAsync(definitionKeys, token), cancellationToken)
+            : Task.CompletedTask;
 
     /// <inheritdoc />
     public long? GetLoadedMonicaProjectionVersion(string definitionKey)

@@ -20,19 +20,11 @@ internal static class ConfigurationCatalogSearch
     }
 
     internal static bool MatchesDefinition(
-        ConfigurationDefinitionSummary definition, IReadOnlyList<string> terms, IStringLocalizer<ConfigurationUIResource> localizer)
+        ConfigurationDefinitionSummary definition, IReadOnlyList<string> terms)
     {
-        var diagnostic = definition.MetadataDiagnostic;
         var haystack = string.Join(' ', definition.DisplayName, definition.DefinitionKey,
-            GetOptionsTypeName(definition), definition.ClrTypeName, definition.SectionPath, definition.SchemaHash,
-            definition.FromProject, definition.Category, definition.Description, definition.LifecycleState.ToString(),
-            localizer[definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired
-                ? "State:Definitions:Retired" : "State:Definitions:Active"].Value,
-            ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(definition.Availability, localizer),
-            diagnostic is not null
-                ? ConfigurationDefinitionMetadataDiagnosticFormatter.IssueLabel(diagnostic.Kind, localizer)
-                : !definition.CanManage ? localizer["State:Definitions:MetadataStoreUnavailableForDefinition"].Value : null,
-            diagnostic?.Message, diagnostic?.ErrorType);
+            GetOptionsTypeName(definition), definition.ClrTypeName, definition.SectionPath,
+            definition.FromProject, definition.Category, definition.Description);
         return MatchesAll(haystack, terms);
     }
 

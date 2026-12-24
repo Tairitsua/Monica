@@ -46,15 +46,6 @@
                         </button>
                     </div>
                 </div>
-                <div class="cfg-lifecycle" role="group" aria-label="@L["State:Definitions:LifecycleFilter:Label"]">
-                    @foreach (var filter in Enum.GetValues<ConfigurationDefinitionLifecycleFilter>())
-                    {
-                        <button type="button" aria-pressed="@(LifecycleFilter == filter ? "true" : "false")"
-                                data-mo-query-key="lifecycle" value="@filter.ToString()" data-mo-reset-keys="definitionKey path" data-mo-replace>
-                            <span>@LifecycleFilterText(filter)</span><b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b>
-                        </button>
-                    }
-                </div>
             </div>
             @if (IsSearching)
             {
@@ -89,7 +80,7 @@
                 {
                     var collapsed = IsCollapsed(group.Name);
                     var hasSelected = group.Items.Any(IsSelected);
-                    var groupErrors = group.Items.Sum(d => GetRuntimeValidationCount(d) + (!d.CanManage ? 1 : 0));
+                    var groupErrors = group.Items.Sum(GetRuntimeValidationCount);
                     var groupDrafts = group.Items.Sum(GetPendingCount);
                     var isProject = _groupMode == ConfigurationDefinitionGroupMode.FromProject;
                     var separator = isProject && !_searchTerms.Any(t => t.Contains('.')) ? group.Name.LastIndexOf('.') : -1;
@@ -134,13 +125,7 @@
                                 {
                                     var selected = IsSelected(definition);
                                     <li @key="definition.DefinitionKey">
-                                        @if (!definition.CanManage)
-                                        {
-                                            <ConfigurationDefinitionUnavailableItem Definition="@definition" SearchTerms="@_searchTerms"
-                                                Selected="@selected" PurgeRequested="@PurgeRequested" />
-                                        }
-                                        else
-                                        {
+                                    @{
                                             var matches = GetNodeMatches(definition);
                                             var pendingCount = GetPendingCount(definition);
                                             var runtimeIssueCount = GetRuntimeValidationCount(definition);
@@ -168,14 +153,6 @@
                                                             {
                                                                 <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
                                                             }
-                                                            @if (definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata && definition.LifecycleState == ConfigurationDefinitionLifecycleState.Active)
-                                                            {
-                                                                <span title="@L["State:Definitions:PublishedMetadataTooltip"]"><ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge></span>
-                                                            }
-                                                            @if (definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                                                            {
-                                                                <span title="@L["State:Definitions:RetiredTooltip"]"><ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge></span>
-                                                            }
                                                         </span>
                                                     </span>
                                                     <span class="cfg-cat-sub-row">
@@ -193,7 +170,7 @@
                                                     @foreach (var match in VisibleNodeMatches(definition))
                                                     {
                                                         <li @key="match.PathLabel">
-                                                            <a class="cfg-cat-child-btn" data-cfg-choice data-mo-preserve-query="q group values lifecycle review dock revision"
+                                                            <a class="cfg-cat-child-btn" data-cfg-choice data-mo-preserve-query="q group values review dock"
                                                                href="@Navigation.StateSelection(match.DefinitionKey, match.Node.RelativePath)">
                                                                 <span class="cfg-cat-branch"><MoIcon Icon="@MoIcons.CornerDownRight" Size="12px" /></span>
                                                                 <span class="cfg-cat-child-text">
@@ -244,8 +221,6 @@
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
     /// <summary>Reflects the editor selection. Catalog choices update the definitionKey and path in the page URL.</summary>
     [Parameter] public ConfigurationDefinitionSummary? SelectedDefinition { get; set; }
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> PurgeRequested { get; set; }
-    [Parameter] public ConfigurationDefinitionLifecycleFilter LifecycleFilter { get; set; } = ConfigurationDefinitionLifecycleFilter.Active;
     [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> NodeSearchMatches { get; set; } =
         new Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>>(StringComparer.OrdinalIgnoreCase);
     [Parameter] public string SearchText { get; set; } = string.Empty;
@@ -264,7 +239,7 @@
     [Parameter] public bool IndexingSearch { get; set; }
     /// <summary>Gets the number of completed definition indexing attempts.</summary>
     [Parameter] public int IndexedDefinitionCount { get; set; }
-    /// <summary>Gets the count of manageable definitions in the current lifecycle filter.</summary>
+    /// <summary>Gets the total number of definitions that can be indexed.</summary>
     [Parameter] public int TotalIndexableDefinitions { get; set; }
 
     private ConfigurationDefinitionGroupMode _groupMode => Group == "category" ? ConfigurationDefinitionGroupMode.Category : ConfigurationDefinitionGroupMode.FromProject;
@@ -277,7 +252,7 @@
     private bool AllGroupsCollapsed => _groups.Count > 0 && _groups.All(g => IsCollapsed(g.Name));
     private string FoldLabel => L[AllGroupsCollapsed ? "Console:State:ExpandAllGroups" : "Console:State:CollapseAllGroups"];
 
-    private (string Search, string? Group, bool? Values, ConfigurationDefinitionLifecycleFilter Filter) _lastFilter;
+    private (string Search, string? Group, bool? Values) _lastFilter;
     private MoQuerySearch? _searchBox;
     private ElementReference _scrollContainer;
     private string? _previousSelectedKey;
@@ -289,7 +264,7 @@
 
     protected override void OnParametersSet()
     {
-        var filter = (SearchText, Group, MatchValues, LifecycleFilter);
+        var filter = (SearchText, Group, MatchValues);
         if (_lastFilter != filter)
         {
             _lastFilter = filter;
@@ -297,8 +272,8 @@
         }
 
         _searchTerms = ConfigurationCatalogSearch.Tokenize(SearchText);
-        _filteredDefinitions = Definitions.Where(d => LifecycleFilter.Includes(d.LifecycleState)
-            && (!IsSearching || ConfigurationCatalogSearch.MatchesDefinition(d, _searchTerms, L) || GetNodeMatches(d).Count > 0)).ToArray();
+        _filteredDefinitions = Definitions.Where(d => !IsSearching ||
+            ConfigurationCatalogSearch.MatchesDefinition(d, _searchTerms) || GetNodeMatches(d).Count > 0).ToArray();
         _groups = _filteredDefinitions.GroupBy(GetGroupName, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CatalogGroup(g.Key, g.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray())).ToArray();
@@ -384,12 +359,6 @@
     private string GroupModeText(ConfigurationDefinitionGroupMode groupMode) =>
         L[groupMode == ConfigurationDefinitionGroupMode.FromProject ? "State:Definitions:GroupModeProject" : "State:Definitions:GroupModeCategory"];
 
-    private string LifecycleFilterText(ConfigurationDefinitionLifecycleFilter filter) => filter switch
-    {
-        ConfigurationDefinitionLifecycleFilter.Retired => L["State:Definitions:LifecycleFilter:Retired"],
-        ConfigurationDefinitionLifecycleFilter.All => L["State:Definitions:LifecycleFilter:All"],
-        _ => L["State:Definitions:LifecycleFilter:Active"]
-    };
 
     private bool IsSelected(ConfigurationDefinitionSummary definition) =>
         string.Equals(definition.DefinitionKey, SelectedDefinition?.DefinitionKey, StringComparison.OrdinalIgnoreCase);
@@ -415,8 +384,7 @@
 
     private (string Icon, string Tone) GetGlyph(ConfigurationDefinitionSummary definition, int runtimeIssueCount)
     {
-        if (!definition.CanManage || runtimeIssueCount > 0) return (MoIcons.Error, "tone-error");
-        if (definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired) return (MoIcons.Archive, "tone-neutral");
+        if (runtimeIssueCount > 0) return (MoIcons.Error, "tone-error");
         if (definition.Kind == ConfigurationKind.Startup)
             return RestartDefinitionKeys.Contains(definition.DefinitionKey) ? (MoIcons.Restart, "tone-warning") : (MoIcons.Lock, "tone-info");
         if (DriftedDefinitionKeys.Contains(definition.DefinitionKey)) return (MoIcons.Refresh, "tone-warning");

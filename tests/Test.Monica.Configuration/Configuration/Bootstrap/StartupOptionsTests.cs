@@ -125,84 +125,6 @@ public sealed class StartupOptionsTests
         access.GetSnapshot(null).Should().BeSameAs(factory.EarlyValue);
     }
 
-    [Theory]
-    [InlineData(OptionsConflict.Configure)]
-    [InlineData(OptionsConflict.PostConfigure)]
-    [InlineData(OptionsConflict.NamedConfigure)]
-    [InlineData(OptionsConflict.ClosedOptions)]
-    [InlineData(OptionsConflict.ClosedFactory)]
-    [InlineData(OptionsConflict.OpenOptions)]
-    [InlineData(OptionsConflict.OpenSnapshot)]
-    [InlineData(OptionsConflict.OpenMonitor)]
-    [InlineData(OptionsConflict.OpenFactory)]
-    public async Task Composition_WhenOrdinaryOptionsServicesConflictWithStartupOwnership_ShouldRejectTheRegistration(
-        OptionsConflict conflict)
-    {
-        var factory = new StartupApplicationFactory(conflict: conflict);
-        Func<Task> compose = async () =>
-        {
-            await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        };
-
-        var failure = await compose.Should().ThrowAsync<Exception>();
-
-        failure.Which.ToString().Should().Contain("cannot use named options");
-        factory.ConfigureCallbacks.Should().Be(0);
-        factory.ServicesConfigured.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Composition_WhenPostServiceRegistrationAddsAnOptionsContribution_ShouldRejectItAtFinalization()
-    {
-        var factory = new StartupApplicationFactory(conflict: OptionsConflict.Configure, lateConflict: true);
-        Func<Task> compose = async () =>
-        {
-            await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        };
-
-        var failure = await compose.Should().ThrowAsync<Exception>();
-
-        factory.LateConflictRegistered.Should().BeTrue();
-        failure.Which.ToString().Should().Contain("cannot use named options");
-        factory.ConfigureCallbacks.Should().Be(0);
-    }
-
-    [Theory]
-    [InlineData(OptionsConflict.ClosedOptions)]
-    [InlineData(OptionsConflict.Configure)]
-    public async Task Composition_WhenALaterFinalizerOverridesStartupOptions_ShouldRejectItAfterAllAdaptersAreRegistered(
-        OptionsConflict conflict)
-    {
-        var factory = new StartupApplicationFactory(conflict: conflict, finalizerConflict: true);
-        Func<Task> compose = async () =>
-        {
-            await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        };
-
-        var failure = await compose.Should().ThrowAsync<Exception>();
-
-        factory.LateConflictRegistered.Should().BeTrue();
-        failure.Which.ToString().Should().Contain("cannot use named options");
-        factory.ConfigureCallbacks.Should().Be(0);
-        factory.ServicesConfigured.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Composition_WhenALaterFinalizerRemovesAFrozenAdapter_ShouldRejectTheOpenGenericFallback()
-    {
-        var factory = new StartupApplicationFactory(conflict: OptionsConflict.RemoveOptions, finalizerConflict: true);
-        Func<Task> compose = async () =>
-        {
-            await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        };
-
-        var failure = await compose.Should().ThrowAsync<Exception>();
-
-        factory.LateConflictRegistered.Should().BeTrue();
-        failure.Which.ToString().Should().Contain("require their frozen IOptions");
-        factory.ServicesConfigured.Should().BeFalse();
-    }
-
     [Fact]
     public async Task Diagnostics_WhenOnlyStartupDefinitionsExist_ShouldWorkWithoutAnyManagedStore()
     {
@@ -212,21 +134,19 @@ public sealed class StartupOptionsTests
         using var applicationFacadeScope = application.Services.CreateScope();
         var facade = applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
 
-        var definitions = RequireSuccess(await facade.GetDefinitionsAsync());
-        var catalog = RequireSuccess(await facade.GetDefinitionCatalogAsync());
-        var summary = catalog.Definitions.Should().ContainSingle().Which;
+        var definitions = RequireSuccess(await facade.GetDefinitionsAsync(cancellationToken: TestContext.Current.CancellationToken));
+        var summary = definitions.Should().ContainSingle().Which;
         definitions.Should().ContainSingle();
         summary.Kind.Should().Be(ConfigurationKind.Startup);
-        summary.CanManage.Should().BeTrue();
         summary.CanMutate.Should().BeFalse();
         summary.ReadOnlyReason.Should().NotBeNullOrEmpty();
-        var state = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY));
+        var state = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY, cancellationToken: TestContext.Current.CancellationToken));
         state.EffectiveValueVersion.Should().BeNull();
         state.StartupCandidate!.ValidationReport.IsValid.Should().BeTrue();
         state.StartupCandidate.RequiresRestart.Should().BeFalse();
-        RequireSuccess(await facade.GetDefinitionStatesAsync()).Should().ContainSingle();
-        var chains = RequireSuccess(await facade.GetSourceChainsAsync(StartupApplicationFactory.DEFINITION_KEY,
-            [LogicalPath.Root, LogicalPath.FromProperties(nameof(StartupOptionsValues.Endpoint))]));
+        RequireSuccess(await facade.GetDefinitionStatesAsync(cancellationToken: TestContext.Current.CancellationToken)).Should().ContainSingle();
+        var chains = RequireSuccess(await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetSourceChainsAsync(StartupApplicationFactory.DEFINITION_KEY,
+            [LogicalPath.Root, LogicalPath.FromProperties(nameof(StartupOptionsValues.Endpoint))], cancellationToken: TestContext.Current.CancellationToken));
         chains.Should().HaveCount(2).And.AllSatisfy(chain =>
         {
             chain.Kind.Should().Be(ConfigurationKind.Startup);
@@ -234,9 +154,9 @@ public sealed class StartupOptionsTests
             chain.StartupValues.Should().NotBeEmpty();
             chain.Values.Should().NotBeEmpty();
         });
-        RequireSuccess(await facade.GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken))
+        RequireSuccess(await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken))
             .IsValid.Should().BeTrue();
-        var reloadStatus = RequireSuccess(await facade.GetRuntimeReloadStatusAsync());
+        var reloadStatus = RequireSuccess(await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetRuntimeReloadStatusAsync(cancellationToken: TestContext.Current.CancellationToken));
         reloadStatus.EffectiveValueStore.Should().BeNull();
         reloadStatus.Definitions.Should().BeEmpty();
     }
@@ -254,17 +174,17 @@ public sealed class StartupOptionsTests
         var actual = factory.EarlyValue!;
 
         factory.SetCandidate(nameof(StartupOptionsValues.Attempts), "7");
-        var changed = RequireSuccess(await facade.GetEffectiveValueAsync(StartupApplicationFactory.DEFINITION_KEY, path));
+        var changed = RequireSuccess(await facade.GetEffectiveValueAsync(StartupApplicationFactory.DEFINITION_KEY, path, cancellationToken: TestContext.Current.CancellationToken));
         changed.DisplayValue.Should().Be("3");
         changed.StartupCandidate!.DisplayValue.Should().Be("7");
         changed.StartupCandidate.RequiresRestart.Should().BeTrue();
         changed.StartupCandidate.ValidationReport.IsValid.Should().BeTrue();
-        var chain = RequireSuccess(await facade.GetSourceChainAsync(StartupApplicationFactory.DEFINITION_KEY, path));
+        var chain = RequireSuccess(await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetSourceChainAsync(StartupApplicationFactory.DEFINITION_KEY, path, cancellationToken: TestContext.Current.CancellationToken));
         chain.StartupValues.Single(value => value.IsEffective).DisplayValue.Should().Be("3");
         chain.Values.Single(value => value.IsEffective).DisplayValue.Should().Be("7");
 
         factory.SetCandidate(nameof(StartupOptionsValues.Attempts), invalidValue);
-        var invalid = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY));
+        var invalid = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY, cancellationToken: TestContext.Current.CancellationToken));
         invalid.StartupCandidate!.RequiresRestart.Should().BeTrue();
         invalid.StartupCandidate.ValidationReport.IsValid.Should().BeFalse();
         invalid.StartupCandidate.ValidationReport.Issues.Should().NotBeEmpty();
@@ -274,11 +194,11 @@ public sealed class StartupOptionsTests
         factory.Access(application.Services).Options.Should().BeSameAs(actual);
         actual.Attempts.Should().Be(3);
         actual.ValidationCalls.Should().Be(1);
-        RequireSuccess(await facade.GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken))
+        RequireSuccess(await applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken))
             .IsValid.Should().BeTrue();
 
         factory.SetCandidate(nameof(StartupOptionsValues.Attempts), "3");
-        var restored = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY));
+        var restored = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY, cancellationToken: TestContext.Current.CancellationToken));
         restored.StartupCandidate!.RequiresRestart.Should().BeFalse();
         restored.StartupCandidate.ValidationReport.IsValid.Should().BeTrue();
     }

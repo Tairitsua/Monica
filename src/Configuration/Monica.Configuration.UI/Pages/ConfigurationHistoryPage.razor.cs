@@ -20,9 +20,6 @@ public partial class ConfigurationHistoryPage
 
     /// <summary>Gets the Configuration History route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.HISTORY_ROUTE;
-    private const string TARGET_FILTER_ALL = "all";
-    private const string TARGET_FILTER_MONICA = "monica";
-    private const string TARGET_FILTER_EXTERNAL = "external";
     private const int PAGE_SIZE = 50;
 
     private readonly List<ConfigurationDefinitionSummary> _definitions = [];
@@ -34,7 +31,6 @@ public partial class ConfigurationHistoryPage
     private ConfigurationMutationGroupPageRequest? _activeGroupRequest;
     private string? _definitionKey;
     private string _pathText = string.Empty;
-    private string _targetFilter = TARGET_FILTER_ALL;
     private DateTime? _fromDate;
     private DateTime? _toDate;
     private bool _loading = true;
@@ -44,14 +40,13 @@ public partial class ConfigurationHistoryPage
     private bool _groupsHaveMore;
     private ConfigurationHistoryCursor? _historyNextCursor;
     private ConfigurationMutationGroupCursor? _groupsNextCursor;
-    private ConfigurationMetadataStoreDiagnostic? _metadataStoreDiagnostic;
 
     private OperationLifetime _operations = new();
     private readonly List<OperationLifetime> _routeOwners = [];
     private readonly object _retirementGate = new();
     private readonly ConfigurationHistoryQuerySession _queries = new();
     private ConfigurationHistoryQuerySession.Query? _activeQuery;
-    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To, string? GroupId, bool Snapshots)? _routeIdentity;
+    private (string? DefinitionKey, string? Path, string? From, string? To, string? GroupId, bool Snapshots)? _routeIdentity;
     private TaskCompletionSource? _retirement;
     private OperationLifetime? _dialogAdmission;
     private bool _disposed;
@@ -78,9 +73,9 @@ public partial class ConfigurationHistoryPage
         OperationLifetime owner;
         lock (_retirementGate)
         {
-            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To, GroupId, ShowingSnapshots)) return;
+            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, From, To, GroupId, ShowingSnapshots)) return;
             previous = _routeIdentity is null ? null : _operations;
-            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To, GroupId, ShowingSnapshots);
+            _routeIdentity = (RouteDefinitionKey, RoutePath, From, To, GroupId, ShowingSnapshots);
             owner = previous is null ? _operations : new OperationLifetime();
             _operations = owner;
             _routeOwners.Add(owner);
@@ -89,7 +84,6 @@ public partial class ConfigurationHistoryPage
         ClearQueryEvidence();
         _definitionKey = RouteDefinitionKey;
         _pathText = RoutePath ?? string.Empty;
-        _targetFilter = Target is TARGET_FILTER_EXTERNAL or TARGET_FILTER_MONICA ? Target : TARGET_FILTER_ALL;
         _fromDate = ReadDate(From);
         _toDate = ReadDate(To);
         _loading = true;
@@ -176,7 +170,7 @@ public partial class ConfigurationHistoryPage
 
     /// <summary>Freezes the edited filters at Search/Refresh admission. Invalid paths never become broad queries.</summary>
     internal static (ConfigurationHistoryPageRequest History, ConfigurationMutationGroupPageRequest Groups) CreateRequests(
-        string? definitionKey, string pathText, string targetFilter, DateTime? fromDate, DateTime? toDate,
+        string? definitionKey, string pathText, DateTime? fromDate, DateTime? toDate,
         TimeZoneInfo timeZone)
     {
         var path = string.IsNullOrWhiteSpace(pathText) ? null : LogicalPath.Parse(pathText);
@@ -184,12 +178,6 @@ public partial class ConfigurationHistoryPage
         return (new ConfigurationHistoryPageRequest
         {
             From = from, To = to, DefinitionKey = definitionKey, LogicalPath = path,
-            TargetKind = targetFilter switch
-            {
-                TARGET_FILTER_MONICA => ConfigurationMutationTargetKind.MonicaEffectiveStore,
-                TARGET_FILTER_EXTERNAL => ConfigurationMutationTargetKind.ManagedJsonFile,
-                _ => null
-            },
             PageSize = PAGE_SIZE
         }, new ConfigurationMutationGroupPageRequest
         {
@@ -202,7 +190,7 @@ public partial class ConfigurationHistoryPage
         _queries.Invalidate();
         try
         {
-            var requests = CreateRequests(_definitionKey, _pathText, _targetFilter, _fromDate, _toDate, TimeDisplay.TimeZone);
+            var requests = CreateRequests(_definitionKey, _pathText, _fromDate, _toDate, TimeDisplay.TimeZone);
             if (!string.IsNullOrWhiteSpace(GroupId)) requests.History = requests.History with { MutationGroupId = GroupId };
             if (!Equals(_loadedHistoryRequest, requests.History) || !Equals(_loadedGroupRequest, requests.Groups)) ClearQueryEvidence();
             _historyLoadError = _groupLoadError = null;
@@ -235,22 +223,21 @@ public partial class ConfigurationHistoryPage
 
     private async Task LoadDefinitionsCoreAsync(OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
-        var result = await Facade.GetDefinitionCatalogAsync();
+        var result = await Facade.GetDefinitionsAsync();
         if (!CanAdopt(owner, query)) return;
         var error = result;
         var catalog = result.Data;
         if (result.IsFailure() || catalog is null)
         {
-            _queries.TryApply(query, () => { _definitions.Clear(); _definitionDetails.Clear(); _metadataStoreDiagnostic = null; });
+            _queries.TryApply(query, () => { _definitions.Clear(); _definitionDetails.Clear(); });
             Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
         _queries.TryApply(query, () =>
         {
             _definitions.Clear();
-            _definitions.AddRange(catalog.Definitions);
+            _definitions.AddRange(catalog);
             _definitionDetails.Clear();
-            _metadataStoreDiagnostic = catalog.StoreDiagnostic;
         });
     }
 
@@ -296,7 +283,7 @@ public partial class ConfigurationHistoryPage
     private async Task LoadHistoryPageCoreAsync(ConfigurationHistoryPageRequest request, bool append,
         OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
-        var result = await Facade.QueryHistoryPageAsync(request);
+        var result = await HistoryApi.QueryHistoryPageAsync(request);
         if (!CanAdopt(owner, query)) return;
         var error = result;
         var page = result.Data;
@@ -329,7 +316,7 @@ public partial class ConfigurationHistoryPage
     private async Task LoadGroupPageCoreAsync(ConfigurationMutationGroupPageRequest request, bool append,
         OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
-        var result = await Facade.QueryMutationGroupsPageAsync(request);
+        var result = await HistoryApi.QueryMutationGroupsPageAsync(request);
         if (!CanAdopt(owner, query)) return;
         var error = result;
         var page = result.Data;
@@ -432,7 +419,7 @@ public partial class ConfigurationHistoryPage
 
     private async Task<IReadOnlyList<ConfigurationValueHistory>?> GetGroupRowsCoreAsync(ConfigurationMutationGroup group, OperationLifetime owner)
     {
-        var result = await Facade.GetGroupHistoryAsync(group.GroupId);
+        var result = await HistoryApi.GetGroupHistoryAsync(group.GroupId);
         if (_disposed || owner.IsRetired) return null;
         var error = result;
         var rows = result.Data;
@@ -572,7 +559,7 @@ public partial class ConfigurationHistoryPage
 
     private bool CanManageDefinition(string definitionKey)
     {
-        return ResolveDefinitionSummary(definitionKey)?.CanManage is true;
+        return ResolveDefinitionSummary(definitionKey) is not null;
     }
 
     private bool CanMutateDefinition(string definitionKey)
@@ -597,18 +584,6 @@ public partial class ConfigurationHistoryPage
         return canRollback
             ? L["Rollback:Confirm"].Value
             : L["History:Actions:RollbackBlockedMetadata"].Value;
-    }
-
-    private string DefinitionFilterLabel(ConfigurationDefinitionSummary definition)
-    {
-        if (!definition.CanManage)
-        {
-            return L["History:Filters:UnavailableDefinition", definition.DisplayName];
-        }
-
-        return definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired
-            ? L["History:Filters:RetiredDefinition", definition.DisplayName]
-            : definition.DisplayName;
     }
 
     private static ConfigurationNodeDefinition? ResolveNodeByPath(ConfigurationNodeDefinition root, LogicalPath path)
@@ -660,40 +635,4 @@ public partial class ConfigurationHistoryPage
         return _groups.FirstOrDefault(group => group.GroupId == groupId)?.Label ?? groupId;
     }
 
-    private string StatusText(ConfigurationMutationGroupStatus status)
-    {
-        return L[$"Group:StatusValues:{status}"];
-    }
-
-    private string TargetFilterText(string? value)
-    {
-        return value switch
-        {
-            TARGET_FILTER_MONICA => L["History:Filters:TargetMonica"],
-            TARGET_FILTER_EXTERNAL => L["History:Filters:TargetExternal"],
-            _ => L["History:Filters:TargetAll"]
-        };
-    }
-
-    private string HistoryTargetLabel(IReadOnlyList<ConfigurationValueHistory> rows)
-    {
-        if (rows.All(row => row.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore))
-        {
-            return L["History:Targets:MonicaShort"];
-        }
-
-        return rows.All(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
-            ? L["History:Targets:ExternalShort"]
-            : L["History:Targets:Mixed"];
-    }
-
-    private string HistoryTargetTooltip(IReadOnlyList<ConfigurationValueHistory> rows) =>
-        string.Join(" · ", rows.Select(row => row.TargetSourceKey).Distinct(StringComparer.OrdinalIgnoreCase));
-
-    private static string HistoryTargetIcon(IReadOnlyList<ConfigurationValueHistory> rows)
-    {
-        return rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
-            ? MoIcons.FileText
-            : MoIcons.Database;
-    }
 }

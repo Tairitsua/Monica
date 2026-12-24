@@ -7,8 +7,6 @@ public sealed class ConfigurationValueHistoryEntity
     public string DefinitionKey { get; set; } = "";
     public string LogicalPath { get; set; } = "";
     public string? ConfigurationPath { get; set; }
-    public string TargetKind { get; set; } = "";
-    public string TargetSourceKey { get; set; } = "";
     public string MutationKind { get; set; } = "";
     public string State { get; set; } = "";
     public string? OldValueJson { get; set; }
@@ -18,5 +16,5 @@ public sealed class ConfigurationValueHistoryEntity
     public string? ModifierId { get; set; }
     public string? ModifierName { get; set; }
     public string? Reason { get; set; }
-    public string? MutationGroupId { get; set; }
+    public string MutationGroupId { get; set; } = "";
 }

@@ -40,11 +40,6 @@ public sealed record ConfigurationHistoryPageRequest
     public string? MutationGroupId { get; init; }
 
     /// <summary>
-    /// Gets the optional persistence-target filter.
-    /// </summary>
-    public ConfigurationMutationTargetKind? TargetKind { get; init; }
-
-    /// <summary>
     /// Gets the exclusive continuation cursor returned by the preceding page, or null for the first page.
     /// </summary>
     public ConfigurationHistoryCursor? Cursor { get; init; }

@@ -10,20 +10,13 @@ public sealed record ConfigurationEffectiveValueDocument
     /// </summary>
     public required string DefinitionKey { get; init; }
 
-    /// <summary>
-    /// Gets the effective JSON object graph.
-    /// </summary>
-    public required string Json { get; init; }
+    /// <summary>Raw override JSON. A null document body is a versioned removal, distinct from a missing row.</summary>
+    public required string? Json { get; init; }
 
     /// <summary>
     /// Gets the optimistic concurrency version.
     /// </summary>
     public long Version { get; init; }
-
-    /// <summary>
-    /// Gets the schema version used when the document was last validated.
-    /// </summary>
-    public int SchemaVersion { get; init; }
 
     /// <summary>
     /// Gets when the document was last modified.

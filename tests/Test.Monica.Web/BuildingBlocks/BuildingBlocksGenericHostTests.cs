@@ -53,12 +53,9 @@ public sealed class BuildingBlocksGenericHostTests
         using var host = builder.Build();
         var registry = host.Services.GetRequiredService<IConfigurationDefinitionRegistry>();
 
-        // Deliberately resolves no IBuildingBlockCatalog: reload-behavior inference must have enriched
-        // the definition registry during composition so metadata publication never observes the
-        // scanner's unresolved defaults.
+        // Composition infers the behavior before a consumer asks for the building-block catalog.
         registry.TryGet("Test.ReloadableOptions", out var definition).Should().BeTrue();
-        definition!.ReloadBehaviorObservationKind.Should().Be(ConfigurationReloadBehaviorObservationKind.Inferred);
-        definition.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
+        definition!.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
     }
 
     [Fact]

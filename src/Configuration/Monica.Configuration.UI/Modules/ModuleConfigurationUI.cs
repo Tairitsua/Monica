@@ -66,11 +66,10 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
         {
             Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationDebug:Title"),
             RequiredPermissions = [ConfigurationPermissions.ViewSensitive],
-            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Bug, 30)]
         });
         registry.AddPage<ConfigurationSourcesPage>(new()
         {
-            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationSources:Title"),
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Workbench:Diagnostics"),
             RequiredPermissions = [ConfigurationPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Workflow, 35)]
         });
@@ -78,7 +77,6 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
         {
             Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationStorage:Title"),
             RequiredPermissions = [ConfigurationPermissions.View],
-            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Database, 40)]
         });
     }
 
@@ -99,13 +97,4 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
 /// </summary>
 public class ModuleConfigurationUIOption : ModuleOptions<ModuleConfigurationUI>
 {
-    /// <summary>
-    /// Gets or sets whether the save review includes a summary of logical services affected by the changed definitions.
-    /// </summary>
-    /// <remarks>
-    /// This option is intended for microservice architectures in which multiple logical services share a Monica
-    /// configuration store. It is enabled by default. The summary reflects current publisher metadata.
-    /// Saving confirms the displayed review, and the mutation pipeline checks validation and concurrency.
-    /// </remarks>
-    public bool EnableAffectedServiceConfirmation { get; set; } = true;
 }
