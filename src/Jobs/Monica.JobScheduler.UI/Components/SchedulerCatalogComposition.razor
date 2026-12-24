@@ -102,7 +102,7 @@
     else if (Items.Count == 0) { <p class="catalog-composition__empty">@L["Catalog:Empty"]</p> }
     else if (View == "rhythm")
     {
-        <div @key="_links" class="catalog-composition__cadences">
+        <div @key="(View, _links)" class="catalog-composition__cadences">
             @foreach (var bucket in _buckets)
             {
                 var group = _marks.Where(mark => mark.Bucket == bucket).ToArray();
@@ -117,7 +117,7 @@
     else
     {
         <div class="catalog-composition__caption"><span>@L["Workspace:MapDescription"] · @L["Catalog:MatrixHelp"]</span>@Legend</div>
-        <div @key="_links" class="catalog-composition__matrix">
+        <div @key="(View, _links)" class="catalog-composition__matrix">
             <table aria-label="@L["Workspace:OwnerCadence"]">
                 <thead>
                     <tr>
