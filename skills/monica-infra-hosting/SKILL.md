@@ -9,7 +9,7 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 
 | Task | Read |
 | --- | --- |
-| Compose a Web or generic host, select discovery assemblies, or inspect module diagnostics | [Host composition](references/host-composition.md) |
+| Compose a Web or generic host, place native middleware, select discovery assemblies, or inspect module diagnostics | [Host composition](references/host-composition.md) |
 | Write a module inside the application | `$monica-application` → `references/custom-modules.md` |
 | Compose domain/role ownership, placement, startup validation, or autonomous activation | [Unified application model](references/application-model.md) |
 | Configure shared domain identities and display metadata for framework consumers | [Domain catalog](references/domain-catalog.md) |

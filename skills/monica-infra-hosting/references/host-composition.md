@@ -24,6 +24,26 @@ On a web host, call `UseMonica()` for middleware and routing, then `MapMonica()`
 
 Monica runs domain and role registrations after your callback, then seals and validates the graph before `AddMonica` returns. Modules bring their own dependencies. Choose [service registration and inspection](dependency-injection.md) or [worker observation](hosted-services.md) separately when needed.
 
+## Place native middleware
+
+Keep native service registrations on `builder.Services`. Use `app.UseMonica()` as usual unless middleware needs a position inside Monica. In that case replace that call with a single configuration callback. For example, with host-owned audit and identity middleware and a [native CORS policy](../../monica-infra-web/references/access-control.md#configure-jwt-and-cors-independently):
+
+```csharp
+app.UseMonica(pipeline =>
+{
+    pipeline.BeforeRouting(http => http.UseMiddleware<RequestAuditMiddleware>());
+    pipeline.AfterRouting(http => http.UseCors());
+    pipeline.BeforeAuthorization(http => http.UseMiddleware<TenantFromClaimsMiddleware>());
+});
+app.MapMonica();
+```
+
+- `BeforeRouting` runs inside pre-routing modules such as exception handling and before route matching. Wrap the rest of the pipeline here to observe rejected requests.
+- `AfterRouting` sees the selected endpoint after port and application admission checks, before Monica authentication. Earlier rejections skip it.
+- `BeforeAuthorization` runs after Monica authentication and before authorization. Use it for claims enrichment. Both identity-related boundaries run even when the corresponding modules are absent.
+
+Callbacks configure the same application builder once at startup. Each boundary appends calls in registration order. Place outer middleware such as forwarded headers before `UseMonica`. Place middleware that needs an authorized request between `UseMonica` and `MapMonica`. Map native host routes with `app.MapGet` and similar APIs.
+
 ## Select startup inputs
 
 Supply configuration sources before `AddMonica`. Monica takes a snapshot before invoking the callback. For provider selection and connections, import `Monica.Configuration.Bootstrap` and read `monica.GetStartupOptions<T>()` for a `[Configuration("Section", Kind = ConfigurationKind.Startup)]` type. It validates immediately and stays fixed until restart. See [configuration ownership](../../monica-infra-configuration/references/bootstrap-and-stores.md) and [options validation](../../monica-infra-configuration/references/options-and-validation.md).

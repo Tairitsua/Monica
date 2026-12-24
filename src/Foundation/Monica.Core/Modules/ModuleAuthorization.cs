@@ -28,7 +28,7 @@ public static class ModuleAuthorizationBuilderExtensions
         => builder.AddModule<ModuleAuthorization, ModuleAuthorizationOption>(configure);
 }
 
-/// <summary>Compiles permissions for HTTP and non-HTTP execution. Authentication and CORS order themselves before this module.</summary>
+/// <summary>Compiles permissions for HTTP and non-HTTP execution. HTTP authorization runs after host identity enrichment.</summary>
 public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWebModule
 {
     public override void Describe(ModuleDescriptor module)
@@ -84,7 +84,7 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
         app.UseAuthorization();
     }
 
-    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterRouting;
+    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.Authorization;
 }
 
 /// <summary>Composition-time declarations and host rules. An explicit denial always wins, otherwise the most specific rule wins.</summary>

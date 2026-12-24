@@ -120,9 +120,51 @@ public sealed class PermissionHttpTests
         Assert.Contains(code, await response.Content.ReadAsStringAsync(Token));
     }
 
+    [Fact]
+    public async Task Request_WhenHostEnrichesAuthenticatedIdentity_ShouldAuthorizeWithEnrichedClaims()
+    {
+        await using var app = await new JwtFactory().CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        client.DefaultRequestHeaders.Add("Origin", JwtFactory.Origin);
+
+        using var denied = await client.GetAsync("/tenant", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        Assert.Equal(JwtFactory.Origin, Assert.Single(denied.Headers.GetValues("Access-Control-Allow-Origin")));
+
+        var token = app.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", []);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal("orders", await client.GetStringAsync("/tenant", Token));
+    }
+
     private sealed class JwtFactory : MonicaTestApplicationFactory<PermissionHttpTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType => TestTypeDiscovery.InNamespace("Test.Monica.Authority");
+
+        public const string Origin = "https://frontend.example";
+
+        protected override void ConfigureHost(WebApplicationBuilder builder)
+        {
+            builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(Origin)));
+            builder.Services.AddAuthorization(options => options.AddPolicy("tenant",
+                policy => policy.RequireClaim("tenant", "orders")));
+        }
+
+        protected override void ConfigureApplication(WebApplication app)
+        {
+            app.UseMonica(pipeline =>
+            {
+                pipeline.AfterRouting(http => http.UseCors());
+                pipeline.BeforeAuthorization(http => http.Use((context, next) =>
+                {
+                    if (context.User.Identity is ClaimsIdentity { IsAuthenticated: true } identity)
+                        identity.AddClaim(new Claim("tenant", "orders"));
+                    return next(context);
+                }));
+            });
+            app.MapMonica();
+            app.MapGet("/tenant", (ClaimsPrincipal user) => user.FindFirst("tenant")!.Value)
+                .RequireAuthorization("tenant");
+        }
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
