@@ -65,14 +65,14 @@ public sealed class DurableEventTimestampTests
             .CreateAsync(cancellationToken: Token);
 
         await app.ExecuteAsync(async scope =>
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("timestamp"),
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("timestamp"),
                 cancellationToken: Token), cancellationToken: Token);
 
         EventMessage incoming;
         await using (var scope = app.CreateScope(Token))
         {
             incoming = scope.Resolve<IEventMessageFactory>().Prepare(typeof(InboxNotice),
-                new InboxNotice("timestamp"), EventSubscriptionScope.Distributed);
+                new InboxNotice("timestamp"));
         }
         await app.Services.GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(incoming, Token);
 

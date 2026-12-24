@@ -20,13 +20,13 @@ public sealed class DeclaredOutboxTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AutomaticWriters_ShouldProbeOneStoreAndPollWithoutOpeningAnyWriter()
+    public async Task AutomaticWriters_ShouldPollWithoutOpeningAnyWriterOrProbingStoreIdentity()
     {
         await using var database = await OpenDatabaseAsync();
         var factory = new Factory(database.ConnectionString);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         _ = await factory.Clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
-        Assert.Equal(1, factory.StoreFactoryCalls);
+        Assert.Equal(0, factory.StoreFactoryCalls);
         Assert.Equal(0, factory.WriterContexts);
     }
 
@@ -39,7 +39,7 @@ public sealed class DeclaredOutboxTests
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         _ = await factory.Clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
         await app.ExecuteAsync(async scope =>
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new SharedOutboxTests.SharedNotice("handoff"),
+            await scope.Resolve<IEventBus>().PublishAsync(new SharedOutboxTests.SharedNotice("handoff"),
                 cancellationToken: Token), cancellationToken: Token);
         var writersAfterCommit = factory.WriterContexts;
         Assert.Equal(1, factory.StoreFactoryCalls);
@@ -73,7 +73,7 @@ public sealed class DeclaredOutboxTests
         Task CommitAsync() => app.ExecuteAsync(async scope =>
         {
             scope.Resolve<Writer>().Rows.Add(new GeneratedKeyRow { Title = "transaction" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new SharedOutboxTests.SharedNotice("commit"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new SharedOutboxTests.SharedNotice("commit"), cancellationToken: Token);
         }, cancellationToken: Token);
 
         if (differentDatabase)
@@ -114,13 +114,13 @@ public sealed class DeclaredOutboxTests
         protected override void ConfigureMonica(IMonicaBuilder monica)
         {
             monica.AddHostedService(options => options.FailFastOnStartupError = true);
-            monica.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
+            monica.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOp();
             monica.AddRepository()
                 .AddDbContext<Writer>(ConfigureWriter)
                 .AddDbContext<OtherWriter>(ConfigureWriter, DbContextProviderType.Default)
                 .AddDbContext<Store>(db => db.UseSqlite(connection), DbContextProviderType.Default)
                 .AddOutboxWriter<Writer, Store>(enableWorker: worker)
-                .AddSharedOutboxStore<Store>("application")
+                .AddSharedOutboxStore<Store>()
                 .AddOutboxWriter<OtherWriter, Store>(enableWorker: worker);
         }
 

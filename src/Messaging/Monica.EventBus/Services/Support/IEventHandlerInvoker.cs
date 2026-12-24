@@ -11,7 +11,7 @@ namespace Monica.EventBus.Services.Support;
 public interface IEventHandlerInvoker
 {
     /// <summary>
-    /// Invokes the exact local or distributed handler contract selected by the subscription.
+    /// Invokes the handler contract selected by the subscription.
     /// </summary>
     /// <param name="eventHandler">The resolved handler instance.</param>
     /// <param name="eventData">The event payload, or an IReadOnlyList&lt;object&gt; for an explicit batch subscription.</param>
@@ -33,7 +33,7 @@ public interface IEventHandlerInvoker
 /// </summary>
 public sealed class EventHandlerInvoker : IEventHandlerInvoker
 {
-    private readonly ConcurrentDictionary<(Type HandlerType, Type EventType), HandlerExecutors> _cache = new();
+    private readonly ConcurrentDictionary<(Type HandlerType, Type EventType), IEventHandlerMethodExecutor?> _cache = new();
 
     /// <inheritdoc />
     public async Task InvokeAsync(
@@ -44,23 +44,17 @@ public sealed class EventHandlerInvoker : IEventHandlerInvoker
         IServiceProvider serviceProvider,
         CancellationToken cancellationToken = default)
     {
-        var executors = _cache.GetOrAdd(
-            (eventHandler.GetType(), eventType),
-            static key => CreateExecutors(key.HandlerType, key.EventType));
-
-        var executor = subscription.Scope switch
-        {
-            EventSubscriptionScope.Local => executors.Local,
-            EventSubscriptionScope.Distributed => executors.Distributed,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(subscription), subscription.Scope, "Unsupported event subscription scope.")
-        };
+        var executor = _cache.GetOrAdd((eventHandler.GetType(), eventType),
+            static key => CreateExecutorIfImplemented(key.HandlerType,
+                typeof(IBatchEventHandler<>).MakeGenericType(key.EventType), key.EventType, batch: true)
+                ?? CreateExecutorIfImplemented(key.HandlerType,
+                    typeof(IEventHandler<>).MakeGenericType(key.EventType), key.EventType));
 
         if (executor is null)
         {
             throw new InvalidOperationException(
                 $"Event handler '{eventHandler.GetType().AssemblyQualifiedName}' does not implement the " +
-                $"{subscription.Scope.ToString().ToLowerInvariant()} contract for event '{eventType.FullName}'.");
+                $"handler contract for event '{eventType.FullName}'.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -70,21 +64,6 @@ public sealed class EventHandlerInvoker : IEventHandlerInvoker
             subscription,
             serviceProvider,
             cancellationToken);
-    }
-
-    private static HandlerExecutors CreateExecutors(Type handlerType, Type eventType)
-    {
-        return new HandlerExecutors(
-            CreateExecutorIfImplemented(
-                handlerType,
-                typeof(ILocalEventHandler<>).MakeGenericType(eventType),
-                eventType),
-            CreateExecutorIfImplemented(
-                handlerType,
-                typeof(IDistributedBatchEventHandler<>).MakeGenericType(eventType),
-                eventType, batch: true)
-            ?? CreateExecutorIfImplemented(
-                handlerType, typeof(IDistributedEventHandler<>).MakeGenericType(eventType), eventType));
     }
 
     private static IEventHandlerMethodExecutor? CreateExecutorIfImplemented(
@@ -101,7 +80,4 @@ public sealed class EventHandlerInvoker : IEventHandlerInvoker
             (batch ? typeof(EventBatchHandlerMethodExecutor<>) : typeof(EventHandlerMethodExecutor<>)).MakeGenericType(eventType));
     }
 
-    private sealed record HandlerExecutors(
-        IEventHandlerMethodExecutor? Local,
-        IEventHandlerMethodExecutor? Distributed);
 }

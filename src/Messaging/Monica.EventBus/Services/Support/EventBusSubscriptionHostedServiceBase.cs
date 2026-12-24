@@ -373,7 +373,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
     {
         // Only handle subscriptions matching our ServiceKey and Distributed scope
         return subscription.ServiceKey == ServiceKey &&
-               subscription.Scope == EventSubscriptionScope.Distributed;
+               subscription.Locality == EventTransportLocality.CrossHost;
     }
 
     private SubscriptionGroup GetSubscriptionGroup(IEventSubscription subscription)
@@ -533,7 +533,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         if (!_topicSubscriptions.ContainsKey(group))
         {
             foreach (var subscription in SubscriptionManager.GetByTopicName(topicName).Where(s =>
-                         s.Scope == EventSubscriptionScope.Distributed && s.ServiceKey == ServiceKey
+                         s.Locality == EventTransportLocality.CrossHost && s.ServiceKey == ServiceKey
                          && GetSubscriptionGroup(s) == group))
                 EventSubscription.EnsureRoleAvailable(subscription);
             throw new InvalidOperationException(

@@ -41,7 +41,7 @@ public sealed class KafkaEventBusProviderTests
         var attempts = new List<(string Topic, Message<string, string> Message)>();
         var failure = new ProduceException<string, string>(
             new Error(ErrorCode.Local_MsgTimedOut, "Acknowledgment was lost."),
-            new DeliveryResult<string, string>());
+            new DeliveryResult<string, string> { Status = PersistenceStatus.PossiblyPersisted });
         producer.ProduceAsync(Arg.Any<string>(), Arg.Any<Message<string, string>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -53,11 +53,11 @@ public sealed class KafkaEventBusProviderTests
         using var provider = CreateProvider(_ => producer);
         var prepared = PreparedMessage();
 
-        var observed = await Assert.ThrowsAsync<ProduceException<string, string>>(() =>
-            provider.SendAsync(prepared, TestContext.Current.CancellationToken));
-        await provider.SendAsync(prepared, TestContext.Current.CancellationToken);
-
-        Assert.Same(failure, observed);
+        var observed = await provider.SendAsync(prepared, TestContext.Current.CancellationToken);
+        Assert.Equal(EventSendStatus.Unknown, observed.Status);
+        Assert.Same(failure, observed.Error);
+        Assert.Equal(EventSendStatus.Accepted,
+            (await provider.SendAsync(prepared, TestContext.Current.CancellationToken)).Status);
         Assert.Equal(2, attempts.Count);
         foreach (var attempt in attempts)
         {
@@ -91,7 +91,7 @@ public sealed class KafkaEventBusProviderTests
     }
 
     [Fact]
-    public async Task SendAsync_WhenCanceledAfterAdmission_ShouldRetainNativeSendBeforePropagatingCancellation()
+    public async Task SendAsync_WhenCanceledAfterAdmission_ShouldRetainNativeSendAndReportAcknowledgment()
     {
         var producer = Substitute.For<IProducer<string, string>>();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -112,7 +112,7 @@ public sealed class KafkaEventBusProviderTests
 
         Assert.False(delivery.IsCompleted);
         acknowledgment.SetResult(new DeliveryResult<string, string>());
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery);
+        Assert.Equal(EventSendStatus.Accepted, (await delivery).Status);
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class KafkaEventBusProviderTests
         producer.ProduceAsync(Arg.Any<string>(), Arg.Any<Message<string, string>>(), Arg.Any<CancellationToken>())
             .Returns(_ => ++sent <= 2 ? pending.Task : Task.FromResult(new DeliveryResult<string, string>()));
         var factory = Substitute.For<IEventMessageFactory>();
-        factory.Prepare(typeof(string), Arg.Any<object>(), EventSubscriptionScope.Distributed, null, null)
+        factory.Prepare(typeof(string), Arg.Any<object>(), null, null)
             .Returns(_ => PreparedMessage());
         using var provider = CreateProvider(_ => producer, new ModuleEventBusKafkaOption
         {
@@ -298,8 +298,9 @@ public sealed class KafkaEventBusProviderTests
 
         producer.Received(1).Flush(TimeSpan.FromSeconds(7));
         producer.Received(1).Dispose();
-        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
-            provider.SendAsync(PreparedMessage(), TestContext.Current.CancellationToken));
+        var rejected = await provider.SendAsync(PreparedMessage(), TestContext.Current.CancellationToken);
+        Assert.Equal(EventSendStatus.Failed, rejected.Status);
+        Assert.IsType<ObjectDisposedException>(rejected.Error);
     }
 
     [Fact]
@@ -343,7 +344,6 @@ public sealed class KafkaEventBusProviderTests
         {
             TransportKey = "Fips.FlightChanged"
         },
-        EventSubscriptionScope.Distributed,
         Encoding.UTF8.GetBytes("{\"value\":\"航班\",\"version\":1}"));
 
     private static string? Header(Message<string, string> message, string key)

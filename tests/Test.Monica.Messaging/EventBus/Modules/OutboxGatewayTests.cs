@@ -20,8 +20,8 @@ public sealed class OutboxGatewayTests
         using var host = BuildHost(out var sink);
         using var firstScope = host.Services.CreateScope();
         using var secondScope = host.Services.CreateScope();
-        var bus = firstScope.ServiceProvider.GetRequiredService<ILocalEventBus>();
-        var otherBus = secondScope.ServiceProvider.GetRequiredService<ILocalEventBus>();
+        var bus = firstScope.ServiceProvider.GetRequiredService<IEventBus>();
+        var otherBus = secondScope.ServiceProvider.GetRequiredService<IEventBus>();
 
         bus.Should().NotBeSameAs(otherBus);
         firstScope.ServiceProvider.GetRequiredService<IEventReceiveDispatcher>()
@@ -45,7 +45,6 @@ public sealed class OutboxGatewayTests
             var id = Guid.Parse(Assert.IsType<string>(message.Metadata.MessageId));
             id.Version.Should().Be(7);
             message.Metadata.MessageId.Should().Be(id.ToString("D"));
-            message.Scope.Should().Be(EventSubscriptionScope.Local);
             message.Metadata.Source.Should().Be("urn:monica:Test.Monica.EventBus");
             message.Metadata.EventName.Should().Be("test.durable.v1");
             message.Metadata.TopicName.Should().Be("test.durable.v1");
@@ -59,7 +58,7 @@ public sealed class OutboxGatewayTests
     {
         using var host = BuildHost(out var sink);
         using var scope = host.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<ILocalEventBus>();
+        var bus = scope.ServiceProvider.GetRequiredService<IEventBus>();
         var received = new List<BaseEvent>();
         await using var subscription = await bus.SubscribeAsync<BaseEvent>((message, _) =>
         {
@@ -81,7 +80,7 @@ public sealed class OutboxGatewayTests
     {
         using var host = BuildHost(out var sink);
         using var scope = host.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<ILocalEventBus>();
+        var bus = scope.ServiceProvider.GetRequiredService<IEventBus>();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             bus.PublishAsync<BaseEvent>(new DurableEvent(), cancellationToken: TestContext.Current.CancellationToken));
@@ -90,7 +89,7 @@ public sealed class OutboxGatewayTests
 
         using var batchHost = BuildHost(out var batchSink);
         using var batchScope = batchHost.Services.CreateScope();
-        var batchBus = batchScope.ServiceProvider.GetRequiredService<ILocalEventBus>();
+        var batchBus = batchScope.ServiceProvider.GetRequiredService<IEventBus>();
         await Assert.ThrowsAsync<ArgumentException>(() =>
             batchBus.BulkPublishAsync(typeof(DurableEvent),
                 [new DurableEvent(), new BaseEvent()],
@@ -100,16 +99,16 @@ public sealed class OutboxGatewayTests
     }
 
     [Fact]
-    public async Task NoOpDistributedGateway_RejectsDurablePublication()
+    public async Task NoOpGateway_RejectsDurablePublication()
     {
-        using var host = BuildHost(out var sink);
+        using var host = BuildHost(out var sink, noOp: true);
         using var scope = host.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IDistributedEventBus>();
+        var bus = scope.ServiceProvider.GetRequiredService<IEventBus>();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             bus.PublishAsync(new DurableEvent(), cancellationToken: TestContext.Current.CancellationToken));
         sink.Messages.Should().BeEmpty();
-        host.Services.GetRequiredService<NoOpDistributedEventBus>().Should().NotBeNull();
+        host.Services.GetRequiredService<NoOpEventBus>().Should().NotBeNull();
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public sealed class OutboxGatewayTests
     {
         using var host = BuildHost(out var sink);
         using var scope = host.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<ILocalEventBus>();
+        var bus = scope.ServiceProvider.GetRequiredService<IEventBus>();
 
         await Assert.ThrowsAnyAsync<Exception>(() => bus.PublishAsync(new ThrowingEvent(),
             cancellationToken: TestContext.Current.CancellationToken));
@@ -133,7 +132,7 @@ public sealed class OutboxGatewayTests
     {
         using var host = BuildHost(out var sink);
         using var scope = host.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredKeyedService<ILocalEventBus>("audit");
+        var bus = scope.ServiceProvider.GetRequiredKeyedService<IEventBus>("audit");
 
         await bus.PublishAsync(new DurableEvent { Value = "keyed" }, "audit-topic",
             TestContext.Current.CancellationToken);
@@ -146,7 +145,7 @@ public sealed class OutboxGatewayTests
                 .DispatchAsync(message, TestContext.Current.CancellationToken));
     }
 
-    private static IHost BuildHost(out CapturingSink sink)
+    private static IHost BuildHost(out CapturingSink sink, bool noOp = false)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -155,9 +154,9 @@ public sealed class OutboxGatewayTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddEventBus(options => options.DisableAutoDiscovery = true)
-                .UseNoOpDistributedEventBus()
-                .AddKeyedLocalEventBus("audit");
+            var bus = monica.AddEventBus(options => options.DisableAutoDiscovery = true);
+            if (noOp) bus.UseNoOp();
+            else bus.UseInProcess().UseInProcess("audit");
         });
         sink = new CapturingSink();
         builder.Services.AddSingleton(sink);

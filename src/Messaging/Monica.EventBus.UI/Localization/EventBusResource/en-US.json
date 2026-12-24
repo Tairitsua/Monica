@@ -218,9 +218,7 @@
     },
     "Providers": {
       "GetRegisteredFailed": "Failed to get registered providers",
-      "LocalNotFound": "Local provider was not found: {0}",
-      "DistributedNotFound": "Distributed provider was not found: {0}",
-      "GetProviderFailed": "Failed to get provider"
+      "NotFound": "No transport is registered for bus {0}"
     }
   },
   "Shared": {
@@ -340,7 +338,7 @@
     "RetainedErrors": "Latest {0} retained errors reported by the provider.",
     "Routing": "Routing & lifecycle",
     "RegistrationHelp": "Registry membership is independent of transport delivery.",
-    "LocalHelp": "This is a local handler. External topic status is not applicable.",
+    "LocalHelp": "This subscription runs in process. External topic status does not apply.",
     "NoMetadata": "No metadata was recorded for this registration."
   },
   "Overview": {
@@ -635,11 +633,11 @@
     "TtListenerLifetime": "This page owns its standalone listener lease and attempts to stop it on navigation. If removal fails, revisiting recovers the exact handle so you can retry Stop.",
     "TtListening": "Listening",
     "TtLoopSub": "Contract: TestEventMessage · Start listening on a topic first, then publish to verify real receipt.",
-    "TtLoopTitle": "Default distributed bus round-trip bench",
+    "TtLoopTitle": "Default bus round-trip test",
     "TtMatchListener": "Match listener topic",
     "TtMessageContent": "Message content",
     "TtMessageId": "Message ID",
-    "TtMessagePh": "Enter a diagnostic payload for the default distributed provider…",
+    "TtMessagePh": "Enter a diagnostic payload for the default provider…",
     "TtNoReceiptsBody": "Start the listener, then publish to the same topic. Messages sent to a different topic will not appear here.",
     "TtNoReceiptsTitle": "No received messages yet",
     "TtNoRetained": "No active row test listeners. Open Subscriptions to run typed JSON publication or explicit local delivery on any handler.",
@@ -658,7 +656,7 @@
     "TtStepVerify": "Verify receipt",
     "TtStopListen": "Stop listening",
     "TtStopListener": "Stop listening",
-    "TtStoppedFinding": "Standalone bench listener is stopped. Start listening before publishing to confirm real receipt on the default distributed bus.",
+    "TtStoppedFinding": "Standalone bench listener is stopped. Start listening before publishing to confirm real receipt on the default bus.",
     "TzChip": "Clock · {0}",
     "Yes": "Yes",
     "InspUnreportedHelp": "The transport status store has no report for this exact service key and topic.",

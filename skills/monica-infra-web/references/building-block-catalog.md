@@ -29,7 +29,7 @@ Check assembly inventory when a contract or implementation is missing. Add metho
 
 Both catalogs recognize repositories through `IRepository<TEntity>`, including inherited implementations. A domain interface can have a different name or be omitted. The catalog links the implementation to its entity. Naming rules apply to the implementation after classification.
 
-`IDomainEvent` identifies a domain fact. The local, distributed and distributed batch interfaces identify its consumers. Batch consumers appear under distributed handlers. Keep the generic event definition in scope when handlers use closed payload types.
+`IDomainEvent` identifies a domain fact. `IEventHandler<T>` and `IBatchEventHandler<T>` both appear as `EventHandler`. The host selects the transport independently. Keep the generic event definition in scope when handlers use closed payload types.
 
 `BuildingBlocksFacade.GetDomainEventsAsync()` returns full CLR identities and sample payloads. A short name can be ambiguous (`IBuildingBlockCatalog.FindByName` returns null). Constructor-bound payloads can lack a sample and recursive references appear as null. Catalog discovery alone does not verify delivery. Use the EventBus subscription test (`$monica-infra-messaging` → `references/event-bus.md#manual-delivery-and-held-subscriptions`) for that.
 

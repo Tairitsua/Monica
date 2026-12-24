@@ -141,7 +141,7 @@ public sealed class EventBusWorkbenchState(
             var capturedSubscriptions = (subscriptionResult.Data ?? []).ToImmutableArray();
             foreach (var subscription in capturedSubscriptions)
             {
-                subscription.TopicStatus = subscription.Scope == EventSubscriptionScope.Distributed
+                subscription.TopicStatus = subscription.Scope == EventTransportLocality.CrossHost
                     && topicLookup.TryGetValue((subscription.ServiceKey, subscription.TopicName), out var topicStatus)
                         ? topicStatus
                         : null;
@@ -259,7 +259,7 @@ public sealed class EventBusWorkbenchState(
                 {
                     ObservationId = $"chg-{++_observedChangeCount}",
                     ReportedProvider = _snapshot?.Providers.FirstOrDefault(provider =>
-                        provider.IsDistributed == (registryChange.Change.Subscription.Scope == EventSubscriptionScope.Distributed)
+                        provider.IsDistributed == (registryChange.Change.Subscription.Scope == EventTransportLocality.CrossHost)
                         && string.Equals(provider.ServiceKey, registryChange.Change.Subscription.ServiceKey, StringComparison.Ordinal))?.ProviderType,
                     ChangeType = registryChange.Change.ChangeType,
                     Timestamp = registryChange.Change.Timestamp,
@@ -340,8 +340,8 @@ public sealed class EventBusWorkbenchState(
             DisabledSubscriptions = subscriptions.Count(subscription => subscription.State == EventSubscriptionState.Disabled),
             UnhealthySubscriptions = subscriptions.Count(subscription => subscription.IsUnhealthy),
             UnhealthyTopics = topicStatuses.Count(SubscriptionViewModel.HasDeliveryProblem),
-            LocalSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventSubscriptionScope.Local),
-            DistributedSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventSubscriptionScope.Distributed),
+            LocalSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventTransportLocality.InProcess),
+            DistributedSubscriptions = subscriptions.Count(subscription => subscription.Scope == EventTransportLocality.CrossHost),
             AutoDiscoveredCount = subscriptions.Count(subscription => subscription.IsAutoDiscovered),
             ManualSubscriptionCount = subscriptions.Count(subscription => !subscription.IsAutoDiscovered),
             ActionHandlerCount = subscriptions.Count(subscription => subscription.IsActionHandler),

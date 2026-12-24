@@ -38,8 +38,8 @@ public sealed class EventBusTestServiceTests
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var target = await SubscribeAsync(services, EventSubscriptionScope.Distributed);
-        var other = await SubscribeAsync(services, EventSubscriptionScope.Distributed);
+        var target = await SubscribeAsync(services, EventTransportLocality.CrossHost);
+        var other = await SubscribeAsync(services, EventTransportLocality.CrossHost);
         target.State.Should().Be(EventSubscriptionState.Held);
         var service = services.GetRequiredService<EventBusTestService>();
 
@@ -75,7 +75,7 @@ public sealed class EventBusTestServiceTests
         var factory = new EventBusUITestApplicationFactory(autonomousWork: false);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
-        var target = await SubscribeAsync(scope.ServiceProvider, EventSubscriptionScope.Distributed);
+        var target = await SubscribeAsync(scope.ServiceProvider, EventTransportLocality.CrossHost);
         var service = scope.ServiceProvider.GetRequiredService<EventBusTestService>();
         var first = service.PrepareLocalTestMessage(target.Id, JSON_PAYLOAD);
         var second = service.PrepareLocalTestMessage(target.Id, JSON_PAYLOAD);
@@ -114,7 +114,6 @@ public sealed class EventBusTestServiceTests
             {
                 EventType = typeof(RuntimeEntityChange<RuntimeFlightPlan>),
                 TopicName = TEST_TOPIC,
-                Scope = EventSubscriptionScope.Distributed,
                 HandlerFactory = new IocEventHandlerFactory(
                     services.GetRequiredService<IServiceScopeFactory>(), typeof(RuntimeFlightPlanHandler))
             }, TestContext.Current.CancellationToken);
@@ -161,10 +160,10 @@ public sealed class EventBusTestServiceTests
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var subscription = await SubscribeAsync(services, EventSubscriptionScope.Distributed, serviceKey);
+        var subscription = await SubscribeAsync(services, EventTransportLocality.CrossHost, serviceKey);
         var gateway = serviceKey is null
-            ? services.GetRequiredService<IDistributedEventBus>()
-            : services.GetRequiredKeyedService<IDistributedEventBus>(serviceKey);
+            ? services.GetRequiredService<IEventBus>()
+            : services.GetRequiredKeyedService<IEventBus>(serviceKey);
 
         // Ordinary application publication still requires the Outbox transaction boundary.
         await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.PublishAsync(
@@ -180,7 +179,7 @@ public sealed class EventBusTestServiceTests
         var message = transport.Messages.Should().ContainSingle().Which;
         otherTransport.Messages.Should().BeEmpty();
         factory.HandlerState.Deliveries.Should().BeEmpty();
-        AssertMessage(message, EventSubscriptionScope.Distributed, serviceKey, services);
+        AssertMessage(message, EventTransportLocality.CrossHost, serviceKey, services);
         transport.LastCancellationToken.Should().Be(TestContext.Current.CancellationToken);
     }
 
@@ -190,14 +189,14 @@ public sealed class EventBusTestServiceTests
     public async Task PublishRuntimePayloadAsync_WhenLocalOutboxEventHasNoTransaction_ShouldDispatchWithMetadata(
         string? serviceKey)
     {
-        var factory = new EventBusUITestApplicationFactory();
+        var factory = new EventBusUITestApplicationFactory(inProcess: true);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var subscription = await SubscribeAsync(services, EventSubscriptionScope.Local, serviceKey);
+        var subscription = await SubscribeAsync(services, EventTransportLocality.InProcess, serviceKey);
         var gateway = serviceKey is null
-            ? services.GetRequiredService<ILocalEventBus>()
-            : services.GetRequiredKeyedService<ILocalEventBus>(serviceKey);
+            ? services.GetRequiredService<IEventBus>()
+            : services.GetRequiredKeyedService<IEventBus>(serviceKey);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.PublishAsync(
             new RuntimePayload("application payload"), cancellationToken: TestContext.Current.CancellationToken));
@@ -219,14 +218,14 @@ public sealed class EventBusTestServiceTests
     }
 
     [Theory]
-    [InlineData(EventSubscriptionScope.Distributed)]
-    [InlineData(EventSubscriptionScope.Local)]
+    [InlineData(EventTransportLocality.CrossHost)]
+    [InlineData(EventTransportLocality.InProcess)]
     public async Task PublishRuntimePayloadAsync_WhenDeliveryFails_ShouldReturnSafeFailure(
-        EventSubscriptionScope deliveryScope)
+        EventTransportLocality deliveryScope)
     {
         var failure = new InvalidOperationException("runtime delivery rejected");
-        var factory = new EventBusUITestApplicationFactory();
-        if (deliveryScope == EventSubscriptionScope.Distributed) factory.DefaultTransport.Failure = failure;
+        var factory = new EventBusUITestApplicationFactory(inProcess: deliveryScope == EventTransportLocality.InProcess);
+        if (deliveryScope == EventTransportLocality.CrossHost) factory.DefaultTransport.Failure = failure;
         else factory.HandlerState.Failure = failure;
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
@@ -242,12 +241,12 @@ public sealed class EventBusTestServiceTests
     }
 
     [Theory]
-    [InlineData(EventSubscriptionScope.Distributed)]
-    [InlineData(EventSubscriptionScope.Local)]
+    [InlineData(EventTransportLocality.CrossHost)]
+    [InlineData(EventTransportLocality.InProcess)]
     public async Task PublishRuntimePayloadAsync_WhenCancelled_ShouldPropagateCancellationWithoutDelivery(
-        EventSubscriptionScope deliveryScope)
+        EventTransportLocality deliveryScope)
     {
-        var factory = new EventBusUITestApplicationFactory();
+        var factory = new EventBusUITestApplicationFactory(inProcess: deliveryScope == EventTransportLocality.InProcess);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
         var subscription = await SubscribeAsync(scope.ServiceProvider, deliveryScope);
@@ -271,7 +270,7 @@ public sealed class EventBusTestServiceTests
         var factory = new EventBusUITestApplicationFactory();
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
-        var subscription = await SubscribeAsync(scope.ServiceProvider, EventSubscriptionScope.Distributed);
+        var subscription = await SubscribeAsync(scope.ServiceProvider, EventTransportLocality.CrossHost);
 
         var result = await scope.ServiceProvider.GetRequiredService<EventBusTestService>().PublishRuntimePayloadAsync(
             subscription.Id, json, TestContext.Current.CancellationToken);
@@ -288,7 +287,7 @@ public sealed class EventBusTestServiceTests
         var factory = new EventBusUITestApplicationFactory(registerKeyedTransport: false);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
-        var subscription = await SubscribeAsync(scope.ServiceProvider, EventSubscriptionScope.Distributed, TEST_BUS);
+        var subscription = await SubscribeAsync(scope.ServiceProvider, EventTransportLocality.CrossHost, TEST_BUS);
 
         var result = await scope.ServiceProvider.GetRequiredService<EventBusTestService>().PublishRuntimePayloadAsync(
             subscription.Id, JSON_PAYLOAD, TestContext.Current.CancellationToken);
@@ -300,21 +299,19 @@ public sealed class EventBusTestServiceTests
     }
 
     private static Task<IEventSubscription> SubscribeAsync(IServiceProvider services,
-        EventSubscriptionScope deliveryScope, string? serviceKey = null)
+        EventTransportLocality deliveryScope, string? serviceKey = null)
         => services.GetRequiredService<IEventSubscriptionRegistry>().SubscribeAsync(new EventSubscriptionDescriptor
         {
             EventType = typeof(RuntimePayload),
             TopicName = TEST_TOPIC,
-            Scope = deliveryScope,
             ServiceKey = serviceKey,
             HandlerFactory = new IocEventHandlerFactory(
                 services.GetRequiredService<IServiceScopeFactory>(), typeof(RuntimePayloadHandler))
         }, TestContext.Current.CancellationToken);
 
-    private static void AssertMessage(EventMessage message, EventSubscriptionScope deliveryScope,
+    private static void AssertMessage(EventMessage message, EventTransportLocality deliveryScope,
         string? serviceKey, IServiceProvider services)
     {
-        message.Scope.Should().Be(deliveryScope);
         message.Metadata.EventName.Should().Be(EVENT_NAME);
         message.Metadata.TopicName.Should().Be(TEST_TOPIC);
         message.Metadata.ServiceKey.Should().Be(serviceKey);
@@ -344,7 +341,7 @@ public sealed class EventBusTestServiceTests
 
     private sealed class EventBusUITestApplicationFactory(
         bool registerKeyedTransport = true, bool useCustomDateTimeConverters = false,
-        bool autonomousWork = true, bool rejectProviderResolution = false)
+        bool autonomousWork = true, bool rejectProviderResolution = false, bool inProcess = false)
         : MonicaTestApplicationFactory<EventBusTestService>
     {
         public TransportProbe DefaultTransport { get; } = new();
@@ -369,20 +366,32 @@ public sealed class EventBusTestServiceTests
                     serializerOptions.Converters.Add(new CompactTimeOnlyConverter());
                 }));
             }
-            builder.AddEventBus(options => options.DisableAutoDiscovery = true)
-                .UseNoOpDistributedEventBus()
-                .AddKeyedLocalEventBus(TEST_BUS);
+            var bus = builder.AddEventBus(options => options.DisableAutoDiscovery = true);
+            if (inProcess) bus.UseInProcess().UseInProcess(TEST_BUS);
+            else bus.UseNoOp();
             builder.AddEventBusUI();
         }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.Replace(ServiceDescriptor.Singleton<IEventTransport>(DefaultTransport));
-            if (registerKeyedTransport) services.AddKeyedSingleton<IEventTransport>(TEST_BUS, KeyedTransport);
-            services.AddKeyedScoped<IDistributedEventBus>(TEST_BUS, (provider, _) =>
-                new ScopedDistributedEventBusGateway(provider.GetRequiredService<RecordingEventBus>(),
-                    provider.GetRequiredService<IEventMessageFactory>(), provider, TEST_BUS));
+            if (inProcess)
+            {
+                services.Replace(ServiceDescriptor.Singleton<IEventTransport>(sp =>
+                    sp.GetRequiredService<global::Monica.EventBus.Providers.InProcess.InProcessEventBus>()));
+            }
+            else
+            {
+                services.Replace(ServiceDescriptor.Singleton<IEventTransport>(DefaultTransport));
+                if (registerKeyedTransport)
+                {
+                    services.AddSingleton(new EventTransportRegistration(TEST_BUS, EventTransportLocality.CrossHost));
+                    services.AddKeyedSingleton<IEventTransport>(TEST_BUS, KeyedTransport);
+                }
+                services.AddKeyedScoped<IEventBus>(TEST_BUS, (provider, _) =>
+                    new ScopedEventBusGateway(provider.GetRequiredService<RecordingEventBus>(),
+                        provider.GetRequiredService<IEventMessageFactory>(), provider, TEST_BUS));
+            }
             services.AddSingleton(HandlerState);
             services.AddTransient<RuntimePayloadHandler>();
             services.AddTransient<RuntimeFlightPlanHandler>();
@@ -390,11 +399,11 @@ public sealed class EventBusTestServiceTests
             {
                 services.Replace(ServiceDescriptor.Singleton<IEventTransport>(_ =>
                     throw new InvalidOperationException("Diagnostics must not construct a transport.")));
-                services.Replace(ServiceDescriptor.Scoped<IDistributedEventBus>(_ =>
+                services.Replace(ServiceDescriptor.Scoped<IEventBus>(_ =>
                     throw new InvalidOperationException("Local delivery must not construct a distributed gateway.")));
                 services.AddKeyedSingleton<IEventTransport>(TEST_BUS, (_, _) =>
                     throw new InvalidOperationException("Diagnostics must not construct a keyed transport."));
-                services.AddKeyedScoped<IDistributedEventBus>(TEST_BUS, (_, _) =>
+                services.AddKeyedScoped<IEventBus>(TEST_BUS, (_, _) =>
                     throw new InvalidOperationException("Diagnostics must not construct a keyed gateway."));
             }
         }
@@ -406,13 +415,13 @@ public sealed class EventBusTestServiceTests
         public Exception? Failure { get; set; }
         public CancellationToken LastCancellationToken { get; private set; }
 
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             LastCancellationToken = cancellationToken;
             if (Failure is { } error) throw error;
             Messages.Add(message);
-            return Task.CompletedTask;
+            return Task.FromResult(EventSendResult.Accepted);
         }
     }
 
@@ -440,14 +449,14 @@ public sealed class EventBusTestServiceTests
             => writer.WriteStringValue(value.ToString("HHmmss", CultureInfo.InvariantCulture));
     }
 
-    public sealed class RuntimeFlightPlanHandler : IDistributedEventHandler<RuntimeEntityChange<RuntimeFlightPlan>>
+    public sealed class RuntimeFlightPlanHandler : IEventHandler<RuntimeEntityChange<RuntimeFlightPlan>>
     {
         public Task HandleEventAsync(RuntimeEntityChange<RuntimeFlightPlan> eventData, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 
     public sealed class RuntimePayloadHandler(HandlerProbe probe, IEventDeliveryContext delivery)
-        : ILocalEventHandler<RuntimePayload>, IDistributedEventHandler<RuntimePayload>
+        : IEventHandler<RuntimePayload>
     {
         public Task HandleEventAsync(RuntimePayload eventData, CancellationToken cancellationToken)
         {

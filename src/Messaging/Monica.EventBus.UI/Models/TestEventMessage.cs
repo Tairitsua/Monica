@@ -1,7 +1,7 @@
 namespace Monica.EventBus.UI.Models;
 
 /// <summary>
-/// Test event messages for distributed event bus testing
+/// Test payload for the EventBus workbench.
 /// </summary>
 public class TestEventMessage
 {

@@ -53,7 +53,7 @@ public sealed class InfrastructureContextLayoutTests
             var designModel = first.GetService<IDesignTimeModel>().Model;
             Assert.Equal(excluded, designModel.FindEntityType(typeof(OutboxMessage))!.IsTableExcludedFromMigrations());
             Assert.Equal(excluded, designModel.FindEntityType(typeof(InboxReceipt))!.IsTableExcludedFromMigrations());
-            Assert.Equal(excluded, designModel.GetEntityTypes().Single(e => e.GetTableName() == "MonicaLeases").IsTableExcludedFromMigrations());
+            Assert.DoesNotContain(designModel.GetEntityTypes(), e => e.GetTableName() == "MonicaLeases");
             var schedulerModel = scope.Resolve<JobSchedulerDbContext>().GetService<IDesignTimeModel>().Model;
             Assert.Equal(excluded, schedulerModel.GetEntityTypes().Single(e => e.GetTableName() == "MonicaLeases").IsTableExcludedFromMigrations());
         }
@@ -66,7 +66,7 @@ public sealed class InfrastructureContextLayoutTests
 
         protected override void ConfigureMonica(IMonicaBuilder monica)
         {
-            monica.AddEventBus().UseNoOpDistributedEventBus();
+            monica.AddEventBus().UseNoOp();
             monica.AddRepository()
                 .AddDbContext<ConfigurationDbContext>(Configure)
                 .AddDbContext<JobSchedulerDbContext>(Configure)
@@ -75,7 +75,6 @@ public sealed class InfrastructureContextLayoutTests
                 {
                     o.EnableWorker = false;
                     o.ExcludeFromMigrations = exclude;
-                    o.LeaseTable.ExcludeFromMigrations = exclude;
                 })
                 .AddInbox<LayoutRepositoryContext>(o => o.ExcludeFromMigrations = exclude);
         }

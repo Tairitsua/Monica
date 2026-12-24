@@ -101,7 +101,7 @@
         "Faults": "Plans whose behavior chain failed to materialize; the failure is cached for the current host lifetime."
       },
       "Concepts": {
-        "ExecutionPoint": "Stable subsystem boundary where the operation enters the pipeline, such as eventbus.distributed-handler.",
+        "ExecutionPoint": "Stable subsystem boundary where the operation enters the pipeline, such as eventbus.handler.",
         "BusinessOperation": "Whether the adapter marks this execution as application business work; behaviors may use it as an applicability filter.",
         "TransactionMode": "Both modes join an existing unit of work. Only Automatic starts one when needed.",
         "PlanStatus": "Behavior-chain state: Building is matching, Ready has an available chain, and Faulted has a cached materialization error.",

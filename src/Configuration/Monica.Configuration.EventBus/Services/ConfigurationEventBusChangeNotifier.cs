@@ -23,32 +23,32 @@ internal sealed class ConfigurationEventBusChangeNotifier(
     {
         using var scope = serviceScopeFactory.CreateScope();
         var currentOptions = options.Value;
-        await ResolveDistributedEventBus(scope.ServiceProvider, currentOptions)
+        await ResolveEventBus(scope.ServiceProvider, currentOptions)
             .PublishAsync(signal, currentOptions.TopicName, cancellationToken);
     }
 
-    internal static IDistributedEventBus ResolveDistributedEventBus(
+    internal static IEventBus ResolveEventBus(
         IServiceProvider serviceProvider,
         ModuleConfigurationEventBusOption options)
     {
-        if (string.IsNullOrWhiteSpace(options.DistributedEventBusServiceKey))
+        if (string.IsNullOrWhiteSpace(options.ServiceKey))
         {
-            return serviceProvider.GetService<IDistributedEventBus>()
+            return serviceProvider.GetService<IEventBus>()
                 ?? throw MissingDistributedEventBus(options);
         }
 
-        return serviceProvider.GetKeyedService<IDistributedEventBus>(options.DistributedEventBusServiceKey)
+        return serviceProvider.GetKeyedService<IEventBus>(options.ServiceKey)
             ?? throw MissingDistributedEventBus(options);
     }
 
     private static InvalidOperationException MissingDistributedEventBus(ModuleConfigurationEventBusOption options)
     {
-        var serviceKeyHint = string.IsNullOrWhiteSpace(options.DistributedEventBusServiceKey)
+        var serviceKeyHint = string.IsNullOrWhiteSpace(options.ServiceKey)
             ? "the default service key"
-            : $"service key '{options.DistributedEventBusServiceKey}'";
+            : $"service key '{options.ServiceKey}'";
 
         return new InvalidOperationException(
-            $"{nameof(ModuleConfigurationEventBus)} requires an {nameof(IDistributedEventBus)} for {serviceKeyHint}. " +
-            "Select a distributed EventBus provider with UseDistributedEventBus before composing the host.");
+            $"{nameof(ModuleConfigurationEventBus)} requires an {nameof(IEventBus)} for {serviceKeyHint}. " +
+            "Select a distributed EventBus provider with UseProvider before composing the host.");
     }
 }

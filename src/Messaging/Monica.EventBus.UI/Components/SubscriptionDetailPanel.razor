@@ -50,7 +50,7 @@
                     }
                     else
                     {
-                        <div class="subscription-inspector-empty"><MoIcon Icon="@MoIcons.RadioOff" Size="1.5rem" /><h3>@L[row.Scope == EventSubscriptionScope.Local ? "Registry:LocalRuntime" : "Registry:NotReported"]</h3><p>@L[row.Scope == EventSubscriptionScope.Local ? "Inspector:LocalHelp" : "SubscriptionDetail:Runtime:NoData"]</p></div>
+                        <div class="subscription-inspector-empty"><MoIcon Icon="@MoIcons.RadioOff" Size="1.5rem" /><h3>@L[row.Scope == EventTransportLocality.InProcess ? "Registry:LocalRuntime" : "Registry:NotReported"]</h3><p>@L[row.Scope == EventTransportLocality.InProcess ? "Inspector:LocalHelp" : "SubscriptionDetail:Runtime:NoData"]</p></div>
                     }
                 </section>
             </MoTab>

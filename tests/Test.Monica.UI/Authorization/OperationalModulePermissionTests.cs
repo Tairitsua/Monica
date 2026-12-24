@@ -134,7 +134,7 @@ public sealed class OperationalModulePermissionTests
             builder.AddServiceDiscoveryUI();
             builder.AddStateStoreUI();
             builder.AddRepositoryUI();
-            builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
+            builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOp();
             builder.AddEventBusUI();
             builder.AddKafkaManagement();
             builder.AddKafkaUI();

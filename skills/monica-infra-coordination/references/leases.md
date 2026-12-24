@@ -1,6 +1,6 @@
 # Shared coordinator leases
 
-Use coordinator leases for a bounded set of roles, such as one scheduler owner or one physical Outbox table's maintenance. `Monica.Locker.Leases` owns the common protocol and `LeaseCoordinator`; `Monica.Locker.EfCore` supplies the relational implementation and `Monica.Locker.Redis` supplies the StackExchange.Redis implementation. Neither provider depends on Repository; Redis leases also have no StateStore dependency. These types are explicitly bound to a store; they do not require `AddLocker()` or choose a global database through DI.
+Use coordinator leases for a bounded set of roles, such as scheduler history cleanup. `Monica.Locker.Leases` owns the common protocol and `LeaseCoordinator`; `Monica.Locker.EfCore` supplies the relational implementation and `Monica.Locker.Redis` supplies the StackExchange.Redis implementation. Neither provider depends on Repository; Redis leases also have no StateStore dependency. These types are explicitly bound to a store; they do not require `AddLocker()` or choose a global database through DI.
 
 Keep execution claims in their business records. Job execution tokens remain on executions, and Outbox delivery claims remain on messages. Moving those high-volume claims into this table adds another write and another transaction boundary. The existing [Locker handle API](lockers.md) retains provider-specific semantics; its handles are not automatically renewable or transaction-fenced. ServiceDiscovery uses this same protocol and runtime through an explicitly selected authority; sharing a protocol does not make independent backends one election.
 
@@ -51,7 +51,7 @@ Retain the coordinator around the worker loop rather than constructing one on ev
 
 ## Coordinator metrics
 
-Pass the host's `System.Diagnostics.Metrics.IMeterFactory` to `LeaseCoordinator` to emit standard .NET metrics. The built-in JobScheduler, Outbox maintenance and ServiceDiscovery workers pass their host factory when it is registered. Generic Host and ASP.NET Core supply that factory; a bare `ServiceCollection` needs `services.AddMetrics()` if instrumentation is wanted. A manually constructed coordinator must receive the factory explicitly, for example with an injected `meterFactory`:
+Pass the host's `System.Diagnostics.Metrics.IMeterFactory` to `LeaseCoordinator` to emit standard .NET metrics. The built-in JobScheduler and ServiceDiscovery workers pass their host factory when it is registered. Generic Host and ASP.NET Core supply that factory; a bare `ServiceCollection` needs `services.AddMetrics()` if instrumentation is wanted. A manually constructed coordinator must receive the factory explicitly, for example with an injected `meterFactory`:
 
 ```csharp
 await using var coordinator = new LeaseCoordinator(
@@ -88,22 +88,19 @@ builder.AddMonica(monica =>
         .UseLeaderLeaseStore("background", "service-registry");
     monica.AddJobScheduler(options =>
         options.HistoryCleanupLeaseStore = new("background", "orders-database"));
-    monica.AddRepository().AddOutbox<OrdersDbContext>(options =>
-        options.MaintenanceLeaseStore = new("background", "orders-database"));
     // Configure the membership StateStore, scheduler store and repository DbContext in this same host.
 });
 ```
 
 `KeyPrefix` is required and encoded literally, including glob/hash-tag characters; `Database` defaults to zero (required by Redis Cluster). `AddRedisLeaseStore` rejects duplicate lease keys, uses the existing unkeyed multiplexer unless a connection key is supplied, and fails when that connection is missing. It neither creates a connection nor silently falls back to memory. An independent host can register its own multiplexer or reuse the connection factory documented in [state stores](state-stores.md).
 
-Use a stable logical database/deployment identity as the consumer scope. Independent databases sharing Redis must have different scopes; aliases of the same physical Outbox table must share one scope. Never derive this namespace from a connection string, CLR context name, process ID or randomly generated host identity. Changing authority, scope or prefix requires stopping/draining old participants and switching every replica together: mixed selections can each elect a holder.
+Use a stable logical database/deployment identity as the consumer scope. Independent databases sharing Redis must have different scopes; aliases of the same database must share one scope. Never derive this namespace from a connection string, CLR context name, process ID or randomly generated host identity. Changing authority, scope or prefix requires stopping/draining old participants and switching every replica together: mixed selections can each elect a holder.
 
 | Consumer | Default | External keyed selection |
 | --- | --- | --- |
 | Scheduler owner scheduling and execution recovery | Scheduler store, validated inside each protected transaction | Never replaced by history cleanup selection |
 | Scheduler terminal-history cleanup | Scheduler store's maintenance role | `HistoryCleanupLeaseStore`; separate `jobscheduler:history:<scheduler scope>` role, advisory coordination |
 | Outbox delivery | Per-message database claims | Unchanged |
-| Outbox cleanup and statistics | One SQL role per physical table | `MaintenanceLeaseStore`; advisory Redis/other authority, no SQL lease-row check |
 | ServiceDiscovery leadership | Local memory only with memory membership | `UseLeaderLeaseStore`; required with distributed/external membership |
 
 Redis acquisition, renewal and conditional release each use one single-key Lua request. Acquisition creates a random term; renewal compares holder/term and positive TTL, and never recreates an expired key. Redis server time supplies confirmations and observation timestamps. Lost/ambiguous responses propagate; caller cancellation cannot undo a command already sent. Keep connection command timeouts bounded as well as `LeaseCoordinatorOptions.OperationTimeout`. Observation uses explicit paged `SCAN` on primaries, never a `KEYS` fallback; snapshots are low-cardinality diagnostics, not atomic cluster-wide membership or permission to write.
@@ -118,14 +115,6 @@ Call `modelBuilder.ConfigureMonicaLeases(options)` in each participating context
 
 PostgreSQL and GaussDB-compatible providers use native row locks and database time. Time is sampled **after** a row-lock wait so renewal cannot revive an expired grant. Active standbys make one indexed read without a transaction; independent roles lock different rows. Each operation owns and disposes a fresh context, so holding a grant holds no connection. Only known transaction conflicts and precisely recognized lease-key insert races are retried. SQLite uses serializable transactions and a process clock for local/fixture use; it does not establish the production multi-replica contract. Other providers fail explicitly. Verify native concurrency on the actual deployed server/provider combination.
 
-Exactly one context per database/schema must own the table's migration. Set `LeaseTableOptions.ExcludeFromMigrations = true` in other participants and configure the same [common infrastructure layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) on their context options. Apply `UseMonicaTableLayout` to every participant, including plain DbContext consumers of `ConfigureMonicaLeases`. JobScheduler exposes migration ownership through `ModuleJobSchedulerEfCoreOption.LeaseTable`; Outbox through `RepositoryOutboxOptions.LeaseTable`. Their models map the table automatically. A host can, for example, let JobScheduler own the table and configure Outbox:
+Exactly one context per database/schema must own the table's migration. Set `LeaseTableOptions.ExcludeFromMigrations = true` in other participants and configure the same [common infrastructure layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) on their context options. Apply `UseMonicaTableLayout` to every participant, including plain DbContext consumers of `ConfigureMonicaLeases`. JobScheduler exposes migration ownership through `ModuleJobSchedulerEfCoreOption.LeaseTable`. Outbox uses per-message claims and bounded cleanup without a lease table.
 
-```csharp
-repository.AddOutbox<OrdersDbContext>(options =>
-{
-    options.LeaseTable.ExcludeFromMigrations = true;
-    // Configure UseMonicaTableLayout on every participating context's options.
-});
-```
-
-Scaffold and apply the owning EF migration before starting workers. No table is created implicitly at startup. Every scheduler and Outbox worker in the same election must use the same lease table. Drain participants before switching tables to prevent independent elections.
+Scaffold and apply the owning EF migration before starting workers. No table is created implicitly at startup. Every scheduler worker in the same election must use the same lease table. Drain participants before switching tables to prevent independent elections.

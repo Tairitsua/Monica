@@ -10,7 +10,8 @@ using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
-using Monica.EventBus.Providers.Local;
+using Monica.EventBus.Providers.InProcess;
+using Monica.EventBus.Models;
 using Monica.EventBus.Providers.NoOp;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
@@ -34,11 +35,6 @@ public static class ModuleEventBusBuilderExtensions
 
 public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
 {
-    /// <summary>
-    /// Identifies the distributed-provider capability required by distributed EventBus features.
-    /// </summary>
-    public const string DISTRIBUTED_PROVIDER_FEATURE = "distributed-provider";
-
     private readonly EventBusAutoDiscovery _autoDiscovery = new();
 
     public override void ConfigureServices(ModuleContext<ModuleEventBusOption> context)
@@ -50,9 +46,6 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
         services.AddSingleton<IRoleLifecycleParticipant>(sp => sp.GetRequiredService<EventSubscriptionRegistry>());
         services.AddSingleton<ITopicSubscriptionStatusStore, TopicSubscriptionStatusStore>();
         services.AddSingleton<IEventHandlerInvoker, EventHandlerInvoker>();
-        services.AddSingleton<LocalEventBus>();
-        services.AddScoped<ILocalEventBus>(sp => new ScopedLocalEventBusGateway(
-            sp.GetRequiredService<LocalEventBus>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
         services.AddScoped<EventDeliveryContext>();
         services.AddScoped<IEventDeliveryContext>(sp => sp.GetRequiredService<EventDeliveryContext>());
         services.AddScoped<EventBatchDeliveryContext>();
@@ -82,9 +75,8 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleEventBusOption> discovery)
     {
         var handlers = TypeQuery.ClosedClass.And(TypeQuery.AnyOf(
-            TypeQuery.All.ImplementsOpenGeneric(typeof(ILocalEventHandler<>)),
-            TypeQuery.All.ImplementsOpenGeneric(typeof(IDistributedEventHandler<>)),
-            TypeQuery.All.ImplementsOpenGeneric(typeof(IDistributedBatchEventHandler<>))));
+            TypeQuery.All.ImplementsOpenGeneric(typeof(IEventHandler<>)),
+            TypeQuery.All.ImplementsOpenGeneric(typeof(IBatchEventHandler<>))));
         discovery.Match(
             handlers,
             (context, matches) =>
@@ -115,103 +107,59 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
 
 public static class ModuleEventBusRegistrationExtensions
 {
-    /// <summary>
-    /// Registers the shared distributed event bus provider for the default EventBus instance
-    /// where <c>ServiceKey</c> is <see langword="null"/>.
-    /// </summary>
-    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> UseDistributedEventBus<TProvider>(this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module) where TProvider : DistributedEventBusBase
-    {
-        module.RequireFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
-        return module
-            .ConfigureServices(context =>
-            {
-                context.Services.AddSingleton<TProvider>();
-                context.Services.AddSingleton<IEventTransport>(sp =>
-                    sp.GetRequiredService<TProvider>() as IEventTransport
-                    ?? throw new InvalidOperationException(
-                        $"Distributed provider '{typeof(TProvider)}' must implement IEventTransport."));
-                context.Services.AddScoped<IDistributedEventBus>(sp => new ScopedDistributedEventBusGateway(
-                    sp.GetRequiredService<TProvider>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
-            })
-            .SatisfyFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
-    }
+    /// <summary>Selects awaited in-process dispatch. Durable sends require a single-host store.</summary>
+    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> UseInProcess(
+        this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module, string? serviceKey = null)
+        => module.UseProvider<InProcessEventBus>(EventTransportLocality.InProcess, serviceKey);
 
-    /// <summary>
-    /// Registers a no-op distributed event bus for testing or scenarios where external event
-    /// publishing is not required.
-    /// </summary>
-    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> UseNoOpDistributedEventBus(this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module)
+    /// <summary>Registers an event provider and its prepared-message transport under one stable key.</summary>
+    /// <remarks>Use the same binding on every host that drains a given store. A named provider accepts
+    /// its key as a constructor argument. Unkeyed publication selects the default provider only.</remarks>
+    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> UseProvider<TProvider>(
+        this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module,
+        EventTransportLocality locality, string? serviceKey = null)
+        where TProvider : EventBusBase, IEventTransport
     {
-        module.RequireFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
-        return module
-            .ConfigureServices(context =>
-            {
-                context.Services.AddSingleton<NoOpDistributedEventBus>();
-                context.Services.AddScoped<IDistributedEventBus>(sp => new ScopedDistributedEventBusGateway(
-                    sp.GetRequiredService<NoOpDistributedEventBus>(),
-                    sp.GetRequiredService<IEventMessageFactory>(), sp));
-            })
-            .SatisfyFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
-    }
-
-    /// <summary>
-    /// Registers a keyed <see cref="IEventBus"/> and maps it to either the local or distributed
-    /// implementation based on <paramref name="useDistributed"/>.
-    /// </summary>
-    /// <param name="module">The EventBus module registration.</param>
-    /// <param name="key">Service key.</param>
-    /// <param name="useDistributed">
-    /// <see langword="true"/> to use the distributed event bus; otherwise, the local event bus.
-    /// </param>
-    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> AddKeyedEventBus(this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module, string key, bool useDistributed = false)
-    {
-        if (useDistributed)
+        if (serviceKey is not null)
         {
-            module.RequireFeature(ModuleEventBus.DISTRIBUTED_PROVIDER_FEATURE);
+            ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
+            module.RecordKeyedServiceKey(serviceKey);
         }
-
         module.ConfigureServices(context =>
         {
-            if (useDistributed)
+            var services = context.Services;
+            if (services.Any(d => d.ServiceType == typeof(EventTransportRegistration)
+                    && d.ImplementationInstance is EventTransportRegistration route && route.ServiceKey == serviceKey))
+                throw new InvalidOperationException($"Event bus '{serviceKey ?? "default"}' is already configured.");
+            services.AddSingleton(new EventTransportRegistration(serviceKey, locality));
+            if (serviceKey is null)
             {
-                // For distributed, delegate to the registered keyed IDistributedEventBus
-                context.Services.TryAddKeyedScoped<IEventBus>(key, (sp, _) =>
-                    sp.GetRequiredService<IDistributedEventBus>());
+                services.AddSingleton<TProvider>();
+                services.AddSingleton<IEventTransport>(sp => sp.GetRequiredService<TProvider>());
+                services.AddScoped<IEventBus>(sp => new ScopedEventBusGateway(
+                    sp.GetRequiredService<TProvider>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
             }
             else
             {
-                // For local, delegate to the registered keyed ILocalEventBus
-                context.Services.TryAddKeyedScoped<IEventBus>(key, (sp, _) =>
-                    sp.GetRequiredService<ILocalEventBus>());
+                services.AddKeyedSingleton<TProvider>(serviceKey, (sp, _) =>
+                    ActivatorUtilities.CreateInstance<TProvider>(sp, serviceKey));
+                services.AddKeyedSingleton<IEventTransport>(serviceKey, (sp, _) => sp.GetRequiredKeyedService<TProvider>(serviceKey));
+                services.AddKeyedScoped<IEventBus>(serviceKey, (sp, _) => new ScopedEventBusGateway(
+                    sp.GetRequiredKeyedService<TProvider>(serviceKey), sp.GetRequiredService<IEventMessageFactory>(), sp, serviceKey));
             }
         });
-
-        module.RecordKeyedServiceKey(key);
         return module;
     }
 
-    /// <summary>
-    /// Registers a keyed local event bus backed by a <see cref="LocalEventBus"/> instance that
-    /// carries the specified service key.
-    /// </summary>
-    /// <param name="module">The EventBus module registration.</param>
-    /// <param name="key">Service key.</param>
-    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> AddKeyedLocalEventBus(this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module, string key)
-    {
-        module.ConfigureServices(context =>
+    /// <summary>Discards ordinary notifications for tests. Durable publication requires a real transport.</summary>
+    public static ModuleRegistration<ModuleEventBus, ModuleEventBusOption> UseNoOp(
+        this ModuleRegistration<ModuleEventBus, ModuleEventBusOption> module)
+        => module.ConfigureServices(context =>
         {
-            // Register keyed LocalEventBus with the specified serviceKey
-            context.Services.AddKeyedSingleton<LocalEventBus>(key, (sp, _) =>
-                ActivatorUtilities.CreateInstance<LocalEventBus>(sp, key));
-            context.Services.AddKeyedScoped<ILocalEventBus>(key, (sp, _) =>
-                new ScopedLocalEventBusGateway(sp.GetRequiredKeyedService<LocalEventBus>(key),
-                    sp.GetRequiredService<IEventMessageFactory>(), sp, key));
+            context.Services.AddSingleton<NoOpEventBus>();
+            context.Services.AddScoped<IEventBus>(sp => new ScopedEventBusGateway(
+                sp.GetRequiredService<NoOpEventBus>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
         });
-
-        module.RecordKeyedServiceKey(key);
-        return module;
-    }
-
 }
 
 public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
@@ -222,20 +170,20 @@ public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
     /// Native Kafka applies this budget to all processing failures, including business exceptions,
     /// timeouts, deserialization failures and handler cancellation. Transport shutdown stops processing
     /// without acknowledging the message. On exhaustion the provider applies its configured failure action.
-    /// Local events and Outbox publishing have separate semantics.
+    /// In-process events and Outbox publishing have separate semantics.
     /// The budget is per transport delivery and resets after broker redelivery or process restart.
     /// </summary>
     public int MessageRetryCount { get; set; } = 1;
 
     /// <summary>
-    /// Disables automatic subscriptions for local, distributed and batch handlers. Defaults to false.
+    /// Disables automatic subscriptions for single and batch handlers. Defaults to false.
     /// </summary>
     /// <remarks>
     /// Discovered handlers remain available for explicit resolution. Earlier concrete registrations take precedence.
     /// When automatic handlers are discovered, the container must expose <see cref="IServiceProviderIsService"/>
     /// so discovery can inspect registrations without activating handlers. Disabled or empty discovery does
     /// not require the inspector. Construction and asynchronous scope disposal occur during delivery.
-    /// Distributed handlers retain the application registration owner captured from their finalized service
+    /// Handlers retain the application registration owner captured from their finalized service
     /// descriptors. Conflicting owners, including mixed owned and unowned registrations, stop composition.
     /// Concrete closed generic handler types explicitly exposed in DI participate in the same discovery;
     /// open generic templates and interface-only registrations do not identify a concrete subscription.

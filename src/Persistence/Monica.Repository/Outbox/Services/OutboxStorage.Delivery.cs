@@ -12,7 +12,7 @@ internal sealed partial class OutboxStorage<TDbContext>
 {
     private readonly SemaphoreSlim _deliverySlots = new(options.DeliveryConcurrency, options.DeliveryConcurrency);
 
-    public async Task<int> DrainAsync(OutboxRoleAdmission role, int maximumMessages, CancellationToken cancellationToken)
+    public async Task<OutboxPass> DrainAsync(OutboxRoleAdmission role, int maximumMessages, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumMessages, 1);
         using var admission = role.AdmitDelivery();
@@ -20,15 +20,16 @@ internal sealed partial class OutboxStorage<TDbContext>
             throw new InvalidOperationException("Outbox delivery cannot run inside an ambient transaction; claims must commit before sending.");
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
-        var eligibleTargets = Options.SharedStoreKey is null ? null
-            : scope.ServiceProvider.GetRequiredService<OutboxDeliveryCapabilities>().GetEligibleTargets();
-        if (eligibleTargets is { Length: 0 }) return 0;
+        var eligibleKeys = scope.ServiceProvider.GetRequiredService<OutboxRoutes>().GetKeys(Options.IsShared);
+        if (eligibleKeys.Length == 0) return default;
+
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var active = new List<Task<int>>();
         var remaining = maximumMessages;
         var cursor = long.MinValue;
         var sawOrdered = false;
         var delivered = 0;
+        var attempts = 0;
         try
         {
             while (remaining > 0 || active.Count > 0)
@@ -44,13 +45,11 @@ internal sealed partial class OutboxStorage<TDbContext>
                     {
                         // Include the claim round trip in the send budget. Reserve capacity before touching the rows.
                         var started = time.GetTimestamp();
-                        var claimed = await ClaimAsync(db, cursor, available, eligibleTargets, stopping.Token);
-                        if (claimed.Count == 0)
+                        var claimed = await ClaimAsync(db, cursor, available, eligibleKeys, stopping.Token);
+                        if (claimed.Count != 0)
                         {
-                            if (active.Count == 0) remaining = 0;
-                        }
-                        else
-                        {
+                            attempts += claimed.Count;
+                            _claimed?.Add(claimed.Count);
                             remaining -= claimed.Count;
                             // Settling a head may unlock an earlier storage row, including one passed by another batch.
                             if (claimed.Any(row => row.OutboxPosition.HasValue)) sawOrdered = true;
@@ -61,6 +60,8 @@ internal sealed partial class OutboxStorage<TDbContext>
                                 active.Add(DeliverAsync(batch, started, admission.Retain(), stopping.Token));
                             }
                         }
+                        // Only an ordered predecessor can make another existing row eligible on acknowledgment.
+                        if (!sawOrdered && claimed.Count < available) remaining = 0;
                     }
                     finally { if (reserved > 0) _deliverySlots.Release(reserved); }
                 }
@@ -72,7 +73,8 @@ internal sealed partial class OutboxStorage<TDbContext>
                     active.Remove(completed);
                 }
             }
-            return delivered;
+            _delivered?.Add(delivered);
+            return new(attempts, delivered);
         }
         catch
         {
@@ -102,14 +104,14 @@ internal sealed partial class OutboxStorage<TDbContext>
             yield break;
         }
 
-        foreach (var route in candidates.GroupBy(row => (row.Scope, row.ServiceKey, row.TopicName)))
+        foreach (var route in candidates.GroupBy(row => (row.ServiceKey, row.TopicName)))
         {
             var rows = route.ToArray();
             var messages = Array.ConvertAll(rows, row => row.ToEventMessage());
             EventBatchLimits? limits = null;
-            if (rows.Length > 1 && route.Key.Scope == EventSubscriptionScope.Distributed)
+            if (rows.Length > 1)
             {
-                var transport = route.Key.ServiceKey is { } key
+                var transport = route.Key.ServiceKey is { Length: > 0 } key
                     ? services.GetKeyedService<IEventTransport>(key) : services.GetService<IEventTransport>();
                 limits = (transport as IEventBatchTransport)?.BatchLimits;
             }
@@ -177,37 +179,21 @@ internal sealed partial class OutboxStorage<TDbContext>
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<TDbContext>();
-        var options = Options;
         IReadOnlyList<EventSendResult> results;
         try
         {
             deadline.ThrowIfCancellationRequested();
             var message = batch.Messages[0];
-            if (message.Scope == EventSubscriptionScope.Local)
+            var transport = message.Metadata.ServiceKey is { } key
+                ? services.GetRequiredKeyedService<IEventTransport>(key)
+                : services.GetRequiredService<IEventTransport>();
+            if (batch.Messages.Count == 1)
+                results = [await transport.SendAsync(message, deadline)];
+            else
             {
-                await (options.SharedStoreKey is null
-                    ? services.GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(message, deadline)
-                    : services.GetRequiredService<IEventReceiveDispatcher>().DispatchSelectedAsync(message,
-                        services.GetRequiredService<OutboxDeliveryCapabilities>().SelectLocal(batch.Rows[0]), deadline));
-                results = [EventSendResult.Accepted];
+                results = await ((IEventBatchTransport)transport).SendBatchAsync(batch.Messages, deadline);
+                EventTransportBatch.ValidateResults(results, batch.Messages.Count);
             }
-            else if (message.Scope == EventSubscriptionScope.Distributed)
-            {
-                var transport = message.Metadata.ServiceKey is { } key
-                    ? services.GetRequiredKeyedService<IEventTransport>(key)
-                    : services.GetRequiredService<IEventTransport>();
-                if (batch.Messages.Count == 1)
-                {
-                    await transport.SendAsync(message, deadline);
-                    results = [EventSendResult.Accepted];
-                }
-                else
-                {
-                    results = await ((IEventBatchTransport)transport).SendBatchAsync(batch.Messages, deadline);
-                    EventTransportBatch.ValidateResults(results, batch.Messages.Count);
-                }
-            }
-            else throw new InvalidOperationException($"Unknown outbox delivery scope '{message.Scope}'.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

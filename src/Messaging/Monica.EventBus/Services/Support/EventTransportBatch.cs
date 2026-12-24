@@ -21,7 +21,7 @@ public static class EventTransportBatch
             var batch = new EventMessage[count];
             for (var index = 0; index < count; index++) batch[index] = messages[offset + index];
             if (count == 1)
-                await transport.SendAsync(batch[0], cancellationToken);
+                (await transport.SendAsync(batch[0], cancellationToken)).EnsureAccepted();
             else
             {
                 var results = await transport.SendBatchAsync(batch, cancellationToken);

@@ -33,7 +33,7 @@
             <span>@L["SubscriptionFilter:Scope"]</span>
             <select class="mo-input" @bind:get="@(Filter?.Scope?.ToString() ?? All)" @bind:set="ScopeChanged">
                 <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
-                @foreach (var scope in Enum.GetValues<EventSubscriptionScope>())
+                @foreach (var scope in Enum.GetValues<EventTransportLocality>())
                 {
                     <option value="@scope.ToString()">@L.GetSubscriptionScopeText(scope)</option>
                 }
@@ -88,7 +88,7 @@
     private Task SearchChanged(string? value) { if (Filter != null) Filter.SearchText = value; return Notify(); }
     private async Task ProviderChanged(string value) { if (Filter != null) Filter.SelectedProvider = Providers.FirstOrDefault(provider => provider.UniqueId == value); await OnProviderSelectionChanged.InvokeAsync(value == All ? null : value); await Notify(); }
     private Task RuntimeChanged(string value) { if (Filter != null) Filter.TopicRuntimeState = Enum.TryParse<TopicSubscriptionRuntimeState>(value, out var result) ? result : null; return Notify(); }
-    private Task ScopeChanged(string value) { if (Filter != null) Filter.Scope = Enum.TryParse<EventSubscriptionScope>(value, out var result) ? result : null; return Notify(); }
+    private Task ScopeChanged(string value) { if (Filter != null) Filter.Scope = Enum.TryParse<EventTransportLocality>(value, out var result) ? result : null; return Notify(); }
     private Task DiscoveryChanged(string value) { if (Filter != null) Filter.IsAutoDiscovered = bool.TryParse(value, out var result) ? result : null; return Notify(); }
     private Task StateChanged(EventSubscriptionState? value) { if (Filter != null) Filter.State = value; return Notify(); }
     private Task ExactKeyChanged(bool value) { if (Filter != null) Filter.ServiceKey = value ? "" : null; return Notify(); }

@@ -22,7 +22,7 @@ public sealed class SignalRLocalDeliveryAnalyzerTests
 
             interface IClient : ISignalRHubContract { }
             interface IOperator : ISignalRHubOperator<IClient, ICurrentUser> { }
-            class Single(IOperator hub) : IDistributedEventHandler<string>
+            class Single(IOperator hub) : IEventHandler<string>
             {
                 public Task HandleEventAsync(string value, CancellationToken token)
                 {
@@ -31,7 +31,7 @@ public sealed class SignalRLocalDeliveryAnalyzerTests
                     return Task.CompletedTask;
                 }
             }
-            class Batch(IOperator hub) : IDistributedBatchEventHandler<string>
+            class Batch(IOperator hub) : IBatchEventHandler<string>
             {
                 public Task HandleBatchAsync(IReadOnlyList<string> values, CancellationToken token)
                 {
@@ -40,7 +40,7 @@ public sealed class SignalRLocalDeliveryAnalyzerTests
                 }
             }
             [ReceiveOnEachInstance]
-            class PerHost(IOperator hub) : IDistributedEventHandler<string>
+            class PerHost(IOperator hub) : IEventHandler<string>
             {
                 public Task HandleEventAsync(string value, CancellationToken token)
                 {
@@ -56,7 +56,7 @@ public sealed class SignalRLocalDeliveryAnalyzerTests
             {
                 public object Local => hub.Local;
             }
-            class Shared(Other other) : IDistributedEventHandler<string>
+            class Shared(Other other) : IEventHandler<string>
             {
                 public Task HandleEventAsync(string value, CancellationToken token)
                 {

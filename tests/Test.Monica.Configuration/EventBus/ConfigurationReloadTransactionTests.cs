@@ -50,7 +50,7 @@ public sealed class ConfigurationReloadTransactionTests
             var subscription = Assert.Single(subscriptions.GetByEventType(typeof(ConfigurationReloadSignal)));
             Assert.Equal(TOPIC, subscription.TopicName);
             Assert.Equal(keyed ? SERVICE_KEY : null, subscription.ServiceKey);
-            Assert.Equal(EventSubscriptionScope.Distributed, subscription.Scope);
+            Assert.Equal(EventTransportLocality.CrossHost, subscription.Locality);
             Assert.NotNull(subscription.ReceiverInstanceId);
             Assert.Equal(EventSubscriptionState.Active, subscription.State);
             Assert.False(subscription.IsAutoDiscovered);
@@ -84,9 +84,9 @@ public sealed class ConfigurationReloadTransactionTests
             await using (var publishingScope = application.Services.CreateAsyncScope())
             {
                 var eventBus = keyed
-                    ? publishingScope.ServiceProvider.GetRequiredKeyedService<IDistributedEventBus>(SERVICE_KEY)
-                    : publishingScope.ServiceProvider.GetRequiredService<IDistributedEventBus>();
-                Assert.IsType<ScopedDistributedEventBusGateway>(eventBus);
+                    ? publishingScope.ServiceProvider.GetRequiredKeyedService<IEventBus>(SERVICE_KEY)
+                    : publishingScope.ServiceProvider.GetRequiredService<IEventBus>();
+                Assert.IsType<ScopedEventBusGateway>(eventBus);
                 var controlInvoked = false;
                 await using var control = await eventBus.SubscribeAsync<ConfigurationReloadSignal>((_, _) =>
                 {
@@ -134,14 +134,14 @@ public sealed class ConfigurationReloadTransactionTests
             monica.AddConfiguration(plan).UseEventBus(options =>
             {
                 options.TopicName = TOPIC;
-                options.DistributedEventBusServiceKey = keyed ? SERVICE_KEY : null;
+                options.ServiceKey = keyed ? SERVICE_KEY : null;
             });
-            monica.AddEventBus().UseDistributedEventBus<LoopbackConfigurationBus>().ConfigureServices(context =>
+            monica.AddEventBus().UseProvider<LoopbackConfigurationBus>(EventTransportLocality.CrossHost).ConfigureServices(context =>
             {
                 if (keyed)
                 {
-                    context.Services.AddKeyedScoped<IDistributedEventBus>(SERVICE_KEY, (services, _) =>
-                        new ScopedDistributedEventBusGateway(services.GetRequiredService<LoopbackConfigurationBus>(),
+                    context.Services.AddKeyedScoped<IEventBus>(SERVICE_KEY, (services, _) =>
+                        new ScopedEventBusGateway(services.GetRequiredService<LoopbackConfigurationBus>(),
                             services.GetRequiredService<IEventMessageFactory>(), services, SERVICE_KEY));
                 }
             });
@@ -150,7 +150,7 @@ public sealed class ConfigurationReloadTransactionTests
                 .AddDbContext<FirstWriteContext>(options => options.UseSqlite("Data Source=:memory:"))
                 .AddDbContext<SecondWriteContext>(options => options.UseSqlite("Data Source=:memory:"));
             monica.AddExecutionPipeline().AddBehavior<DeliveryProbeBehavior>(
-                descriptorFilter: descriptor => descriptor.Point == EventBusExecutionPoints.DistributedHandler,
+                descriptorFilter: descriptor => descriptor.Point == EventBusExecutionPoints.Handler,
                 lifetime: ServiceLifetime.Scoped);
         }
 
@@ -162,8 +162,8 @@ public sealed class ConfigurationReloadTransactionTests
                 // Restore the distributed provider after the standard seams install their recording bus.
                 services.Replace(ServiceDescriptor.Singleton<IEventTransport>(provider =>
                     provider.GetRequiredService<LoopbackConfigurationBus>()));
-                services.Replace(ServiceDescriptor.Scoped<IDistributedEventBus>(provider =>
-                    new ScopedDistributedEventBusGateway(provider.GetRequiredService<LoopbackConfigurationBus>(),
+                services.Replace(ServiceDescriptor.Scoped<IEventBus>(provider =>
+                    new ScopedEventBusGateway(provider.GetRequiredService<LoopbackConfigurationBus>(),
                         provider.GetRequiredService<IEventMessageFactory>(), provider)));
             }
             services.AddSingleton<ReloadRecorder>();
@@ -184,8 +184,8 @@ public sealed class ConfigurationReloadTransactionTests
         IEventSubscriptionRegistry subscriptions,
         ILogger<LoopbackConfigurationBus> logger,
         IOptions<ModuleConfigurationEventBusOption> options)
-        : DistributedEventBusBase(scopeFactory, invoker, subscriptions, logger,
-            options.Value.DistributedEventBusServiceKey), IEventTransport
+        : EventBusBase(scopeFactory, invoker, subscriptions, logger,
+            options.Value.ServiceKey), IEventTransport
     {
         public List<object> PublishedEvents { get; } = [];
 
@@ -203,7 +203,7 @@ public sealed class ConfigurationReloadTransactionTests
                 await PublishAsync(eventType, item, topicName, cancellationToken);
         }
 
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
             => throw new NotSupportedException("This scenario sends only non-durable reload signals.");
     }
 

@@ -14,7 +14,6 @@ internal static class EventHandlerDispatcher
         ILogger logger,
         Type eventType,
         object eventData,
-        EventSubscriptionScope scope,
         string? serviceKey,
         string topicName,
         EventDeliveryMetadata? metadata,
@@ -25,13 +24,12 @@ internal static class EventHandlerDispatcher
             .Where(subscription => subscription.EventType == eventType &&
                                    subscription.TopicName == topicName &&
                                    subscription.State == EventSubscriptionState.Active &&
-                                   subscription.ServiceKey == serviceKey &&
-                                   subscription.Scope == scope)
+                                   subscription.ServiceKey == serviceKey)
             .ToArray();
         if (subscriptions.Length == 0 && requireSubscription)
         {
             throw new InvalidOperationException(
-                $"No active {scope} event subscription exists for '{topicName}' on bus '{serviceKey ?? "default"}'.");
+                $"No active event subscription exists for '{topicName}' on bus '{serviceKey ?? "default"}'.");
         }
 
         await DispatchSubscriptionsAsync(subscriptions, invoker, logger, eventType, eventData, metadata, cancellationToken);

@@ -3,7 +3,7 @@ using System.Diagnostics.Metrics;
 using Monica.Core.Authorization.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus;
-using Monica.Locker.Leases;
+using Monica.EventBus.Models;
 using Monica.Repository.Inbox.Annotations;
 using Monica.Repository.Inbox.Models;
 using Monica.Repository.Inbox.Services;
@@ -106,9 +106,8 @@ public class ModuleRepository : MonicaModule<ModuleRepositoryOption>
         module.Require<ModuleClock>();
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(pipeline =>
             pipeline.AddBehavior(typeof(InboxExecutionBehavior<,>), ExecutionBehaviorOrder.UnitOfWork + 100,
-                static descriptor => (descriptor.Point == EventBusExecutionPoints.LocalHandler
-                    || descriptor.Point == EventBusExecutionPoints.DistributedHandler
-                    || descriptor.Point == EventBusExecutionPoints.DistributedBatchHandler)
+                static descriptor => (descriptor.Point == EventBusExecutionPoints.Handler
+                    || descriptor.Point == EventBusExecutionPoints.BatchHandler)
                     && (Attribute.IsDefined(descriptor.ComponentType, typeof(InboxAttribute), inherit: true)
                         || descriptor.EntryMethod?.IsDefined(typeof(InboxAttribute), inherit: true) == true)));
     }
@@ -243,25 +242,27 @@ public static class ModuleRepositoryRegistrationExtensions
     /// Declares the physical Outbox and its delivery policy once. Register the repository context separately.
     /// Eligible business writers start the worker; declaring the storage context alone never starts it.
     /// </summary>
-    /// <remarks>Use a stable key and a fixed database and table mapping across all writers and replicas.
+    /// <remarks>Use a fixed database and table mapping across all writers and replicas.
     /// For PostgreSQL and GaussDB the table must have an explicit schema. Migrations belong to this context.</remarks>
     public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddSharedOutboxStore<TStoreContext>(
-        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, string storeKey,
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module,
         Action<RepositoryOutboxOptions>? configure = null)
         where TStoreContext : RepositoryDbContext<TStoreContext>
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(storeKey);
-        var options = new RepositoryOutboxOptions { SharedStoreKey = storeKey, EnableWorker = false };
+        var options = new RepositoryOutboxOptions { IsShared = true, EnableWorker = false };
         configure?.Invoke(options);
-        if (options.SharedStoreKey != storeKey || options.EnableWorker)
-            throw new ArgumentException("A declared Outbox takes its key from the declaration and its worker admission from its writers.", nameof(configure));
+        if (options.EnableWorker)
+            throw new ArgumentException("Shared Outbox workers are enabled by writers.", nameof(configure));
         module.ConfigureServices(context =>
         {
-            if (context.Services.Any(d => d.ServiceType == typeof(DeclaredOutboxStore)
-                    && d.ImplementationInstance is DeclaredOutboxStore declared && declared.Key == storeKey))
-                throw new InvalidOperationException($"Physical Outbox '{storeKey}' has already been declared.");
-            context.Services.AddSingleton(new DeclaredOutboxStore(storeKey));
             context.Services.AddSingleton<SharedOutboxBinding<TStoreContext>>();
+            context.Composition.OnServicesFinalized(static _ => { }, descriptors =>
+            {
+                if (descriptors.Any(d => d.ServiceType == typeof(EventTransportRegistration)
+                    && d.ImplementationInstance is EventTransportRegistration
+                        { ServiceKey: null, Locality: EventTransportLocality.InProcess }))
+                    throw new InvalidOperationException("A shared Outbox cannot use an in-process default bus.");
+            });
         });
         return RegisterOutboxStorage<TStoreContext>(module, options);
     }
@@ -298,14 +299,6 @@ public static class ModuleRepositoryRegistrationExtensions
         ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, RepositoryOutboxOptions options)
         where TDbContext : RepositoryDbContext<TDbContext>
     {
-        if (options.SharedStoreKey is not null)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(options.SharedStoreKey);
-            if (options.SharedStoreKey.Length > 200)
-                throw new ArgumentOutOfRangeException(nameof(options), "Shared store keys must be at most 200 characters.");
-        }
-        ArgumentNullException.ThrowIfNull(options.MaintenanceLease);
-        options.MaintenanceLease.Validate();
         if (options.DeliveryLease <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Delivery lease must be positive.");
         if (options.PollInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Poll interval must be positive.");
         if (options.BatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(options), "Batch size must be positive.");
@@ -313,7 +306,6 @@ public static class ModuleRepositoryRegistrationExtensions
         if (options.CleanupBatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup batch size must be positive.");
         if (options.CleanupInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup interval must be positive.");
         if (options.CleanupTimeBudget <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup time budget must be positive.");
-        if (options.StatusInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Status interval must be positive.");
         if (options.RetryBaseDelay <= TimeSpan.Zero || options.RetryMaxDelay < options.RetryBaseDelay)
             throw new ArgumentOutOfRangeException(nameof(options), "Retry delays must be positive and ordered.");
         if (options.DeliveredRetention <= TimeSpan.Zero)
@@ -321,8 +313,7 @@ public static class ModuleRepositoryRegistrationExtensions
         module.ConfigureServices(context => context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
             sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
             sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
-            options.MaintenanceLeaseStore is { } selection ? sp.GetRequiredKeyedService<IExclusiveLeaseStore>(selection.ServiceKey) : null,
-            sp.GetService<IMeterFactory>(), sp.GetService<SharedOutboxBinding<TDbContext>>())));
+            sp.GetService<IMeterFactory>())));
 
         return RegisterOutboxContext<TDbContext>(module, options.EnableWorker,
             sp => new OutboxRegistration<TDbContext>(options) { RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>() },
@@ -346,8 +337,8 @@ public static class ModuleRepositoryRegistrationExtensions
             context.Services.AddSingleton(registration);
             // Inspect the completed host collection at first resolution, including host overrides applied
             // after AddMonica. Never construct scoped transports while building this singleton catalog.
-            context.Services.TryAddSingleton(sp => new OutboxDeliveryCapabilities(
-                sp.GetRequiredService<IEventSubscriptionRegistry>(),
+            context.Services.TryAddSingleton(sp => new OutboxRoutes(
+                sp.GetServices<EventTransportRegistration>(),
                 context.Services.Where(descriptor => descriptor.ServiceType == typeof(IEventTransport)
                         && (!descriptor.IsKeyedService || descriptor.ServiceKey is string))
                     .Select(descriptor => descriptor.IsKeyedService ? (string?)descriptor.ServiceKey : null)

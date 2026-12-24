@@ -21,17 +21,18 @@ internal sealed class EventBatchHandlerMethodExecutor<TEvent> : IEventHandlerMet
         if (payloads.Length != batch.Metadata.Count)
             throw new InvalidOperationException("Batch payloads and delivery metadata must be aligned.");
         var descriptor = ExecutionDescriptor.ForInterface<IReadOnlyList<TEvent>, ExecutionUnit>(
-            EventBusExecutionPoints.DistributedBatchHandler, target.GetType(),
-            typeof(IDistributedBatchEventHandler<TEvent>), isBusinessOperation: true,
+            EventBusExecutionPoints.BatchHandler, target.GetType(),
+            typeof(IBatchEventHandler<TEvent>), isBusinessOperation: true,
             transactionMode: ExecutionTransactionMode.Automatic);
         var features = new ExecutionFeatureCollection();
         features.Set(batch);
         features.Set(new EventHandlerExecutionFeature(subscription.Id, subscription.TopicName,
-            subscription.Scope, subscription.ServiceKey, subscription.IsAutoDiscovered) { ReceiverInstanceId = subscription.ReceiverInstanceId });
+            subscription.ServiceKey, subscription.IsAutoDiscovered) { ReceiverInstanceId = subscription.ReceiverInstanceId });
+        using var delivery = serviceProvider.GetService<ExecutionScopeContext>()?.Suspend();
         await serviceProvider.GetRequiredService<IExecutionPipeline>().ExecuteAsync(
             descriptor, (IReadOnlyList<TEvent>)payloads, target,
             () => batch.Indices.Count == 0 ? Task.CompletedTask
-                : ((IDistributedBatchEventHandler<TEvent>)target).HandleBatchAsync(
+                : ((IBatchEventHandler<TEvent>)target).HandleBatchAsync(
                     Array.AsReadOnly(batch.Indices.Select(index => payloads[index]).ToArray()), cancellationToken),
             cancellationToken, features).ConfigureAwait(false);
     }

@@ -44,7 +44,7 @@ Provider `ServiceKey` comparisons are ordinal and case-sensitive (`null` default
 
 ## Route publication vs local test delivery
 
-- **Publish runtime payload (`EventBusTestService.PublishRuntimePayloadAsync`):** sends immediately through the local dispatcher or distributed transport—**bypassing `[Outbox]` staging**—and reaches every matching handler. Distributed success confirms transport acceptance only.
+- **Publish runtime payload (`EventBusTestService.PublishRuntimePayloadAsync`):** sends through the selected transport and **bypasses `[Outbox]` staging**. Distributed success confirms transport acceptance only.
 - **Deliver locally to one handler (`PrepareLocalTestMessage` + `DeliverLocalTestMessageAsync`):** invokes `IEventReceiveDispatcher.DispatchTestAsync` for one `Active` or `Held` subscription through the real transaction and Inbox pipeline without publishing to a broker, advancing offsets, or activating a `Held` subscription. Explicit Replay reuses the original message ID so `[Inbox]` deduplication can be verified.
 - **Temporary listeners:** row listeners require an `Automatic` subscription and retain up to `TestListenerMessageLimit` (default 20) in-memory messages; standalone listeners retain up to 100 messages on the default distributed bus.
 

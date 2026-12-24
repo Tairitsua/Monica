@@ -13,7 +13,7 @@ using Monica.Locker.Leases.Diagnostics;
 using Monica.Modules;
 
 // The host has already registered "background" as a keyed singleton
-// IExclusiveLeaseStore, selected it for Outbox maintenance, and configured its storage.
+// IExclusiveLeaseStore, selected it for scheduler history cleanup, and configured its storage.
 builder.AddMonica(monica =>
 {
     monica.AddLeaseDiagnostics(options => options.Authorities.Add(new LeaseAuthority(

@@ -37,7 +37,7 @@
                     <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(_subscription.State).ToCssClass()">
                         <span class="mo-vl-status-dot"></span>@L.GetSubscriptionStateText(_subscription.State)
                     </span>
-                    <EventBusTransportBadge Distributed="@(_subscription.Scope == EventSubscriptionScope.Distributed)" Kind="@ProviderKind" ServiceKey="@_subscription.ServiceKey" />
+                    <EventBusTransportBadge Distributed="@(_subscription.Scope == EventTransportLocality.CrossHost)" Kind="@ProviderKind" ServiceKey="@_subscription.ServiceKey" />
                     <code class="runtime-test-topic">@_subscription.TopicName</code>
                 </div>
                 <div class="runtime-test-warning"><MoIcon Icon="@MoIcons.Info" Size="16px" /><p>@L["RuntimeTest:Fanout"]</p></div>
@@ -230,7 +230,7 @@
                 return;
             }
             _hasValidationError = false;
-            _validationMessage = L[_subscription?.Scope == EventSubscriptionScope.Local
+            _validationMessage = L[_subscription?.Scope == EventTransportLocality.InProcess
                 ? "RuntimeTest:LocalDispatchCompleted"
                 : "RuntimeTest:DistributedAccepted"];
         });

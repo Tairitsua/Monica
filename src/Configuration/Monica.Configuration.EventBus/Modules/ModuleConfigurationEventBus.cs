@@ -47,13 +47,13 @@ public sealed class ModuleConfigurationEventBus : MonicaModule<ModuleConfigurati
     /// <inheritdoc />
     public override void DeclareContracts(ModuleContractDescriptor<ModuleConfigurationEventBusOption> contracts)
     {
-        if (string.IsNullOrWhiteSpace(contracts.Options.DistributedEventBusServiceKey))
+        if (string.IsNullOrWhiteSpace(contracts.Options.ServiceKey))
         {
-            contracts.RequireService<IDistributedEventBus>();
+            contracts.RequireService<IEventBus>();
             return;
         }
 
-        contracts.RequireKeyedService<IDistributedEventBus>(contracts.Options.DistributedEventBusServiceKey);
+        contracts.RequireKeyedService<IEventBus>(contracts.Options.ServiceKey);
     }
 }
 
@@ -75,9 +75,9 @@ public sealed class ModuleConfigurationEventBusOption : ModuleOptions<ModuleConf
     /// Gets or sets the keyed distributed EventBus service key used by the bridge.
     /// </summary>
     /// <remarks>
-    /// Leave this value <see langword="null"/> to use the default <see cref="IDistributedEventBus"/>.
+    /// Leave this value <see langword="null"/> to use the default <see cref="IEventBus"/>.
     /// Set it when the host registers multiple distributed EventBus providers and configuration reload
     /// signals should travel through a dedicated provider.
     /// </remarks>
-    public string? DistributedEventBusServiceKey { get; set; }
+    public string? ServiceKey { get; set; }
 }

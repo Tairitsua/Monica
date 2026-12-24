@@ -133,9 +133,8 @@ public sealed class TransactionBoundaryTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        await caller.Resolve<IDistributedEventBus>().SubscribeAsync<ForeignTransactionNotice, TransactionNoticeHandler>();
-        var message = caller.Resolve<IEventMessageFactory>().Prepare(typeof(ForeignTransactionNotice), new ForeignTransactionNotice(),
-            EventSubscriptionScope.Distributed);
+        await caller.Resolve<IEventBus>().SubscribeAsync<ForeignTransactionNotice, TransactionNoticeHandler>();
+        var message = caller.Resolve<IEventMessageFactory>().Prepare(typeof(ForeignTransactionNotice), new ForeignTransactionNotice());
         var ledger = app.Services.GetRequiredService<TransactionLedger>();
         ledger.FailEvent = failFirst;
         if (failFirst)

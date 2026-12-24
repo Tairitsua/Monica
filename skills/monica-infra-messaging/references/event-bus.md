@@ -1,16 +1,16 @@
 # Publish and receive events
 
-`monica.AddEventBus()` registers the local bus (`ILocalEventBus`), scoped publishing gateway, handler discovery, subscription registry, and receive dispatcher. For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
+`monica.AddEventBus()` registers handler discovery, the subscription registry and the receive dispatcher. Select one provider per bus key. Inject a scoped `IEventBus` for publication. For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
 
 ## Local and distributed setup
 
-Implement `ILocalEventHandler<TEvent>` for an in-process consumer. Publish through `ILocalEventBus`.
+Select `UseInProcess()` for awaited calls within one host. Each handler owns a fresh DI scope and transaction. In Manual mode eligible in-process handlers remain active. Role ownership and quarantine still apply. Only cross-host subscriptions can use `[ReceiveOnEachInstance]`.
 
 ```csharp
 public sealed record OrderApproved(Guid OrderId);
 
 public sealed class OrderApprovedHandler(ILogger<OrderApprovedHandler> logger)
-    : ILocalEventHandler<OrderApproved>
+    : IEventHandler<OrderApproved>
 {
     public Task HandleEventAsync(OrderApproved eventData, CancellationToken cancellationToken)
     {
@@ -19,16 +19,17 @@ public sealed class OrderApprovedHandler(ILogger<OrderApprovedHandler> logger)
     }
 }
 
-builder.AddMonica(monica => monica.AddEventBus());
-await localEventBus.PublishAsync(new OrderApproved(orderId), cancellationToken: cancellationToken);
+builder.AddMonica(monica => monica.AddEventBus().UseInProcess());
+await eventBus.PublishAsync(new OrderApproved(orderId), cancellationToken: cancellationToken);
 ```
 
 - Choose a stable wire name with `[EventName("orders.approved.v1")]`. For a wrapper with exactly one type argument, `[GenericEventName(Prefix = "audit.", Postfix = ".v1")]` wraps the resolved payload name, including its own name provider. The fallback for an unnamed event is its CLR full name. Outbox events require a directly declared name provider.
 - **Exact type and topic matching:** `PublishAsync<TEvent>` and `BulkPublishAsync<TEvent>` match exact event types (base-type handlers do not receive derived events).
-- **Discovery and scope.** `AddEventBus()` registers discovered concrete handlers and their local, distributed and batch contracts as transient services. Earlier concrete registrations retain their lifetimes. `DisableAutoDiscovery` disables automatic subscriptions while keeping handlers available in DI. Closed generic handlers registered explicitly by concrete type also participate in subscriptions. Each delivery activates handlers in a fresh asynchronously disposed DI scope. Even immediate local handlers execute independently of the publisher. A later publisher rollback cannot undo a handler commit. With UnitOfWork registered, handlers default to automatic transactions. Use [`ExecutionTransaction`](../../monica-infra-persistence/references/transactions.md) on `HandleEventAsync` to change that default.
+- **Discovery and scope.** `AddEventBus()` registers discovered concrete handlers and their single and batch contracts as transient services. Earlier concrete registrations retain their lifetimes. `DisableAutoDiscovery` disables automatic subscriptions while keeping handlers available in DI. Closed generic handlers registered explicitly by concrete type also participate in subscriptions. Each delivery activates handlers in a fresh asynchronously disposed DI scope. Even immediate local handlers execute independently of the publisher. A later publisher rollback cannot undo a handler commit. With UnitOfWork registered, handlers default to automatic transactions. Use [`ExecutionTransaction`](../../monica-infra-persistence/references/transactions.md) on `HandleEventAsync` to change that default.
 - **Message identity:** envelopes allocate UUIDv7 (`D` format) once; Outbox/receive retries preserve it.
-- **Distributed providers:** inject `IDistributedEventBus` and register a transport via `UseDistributedEventBus<TProvider>()`, `AddEventBusKafka().UseKafkaProvider(cluster)`, or `UseNoOpDistributedEventBus()`. `AddConfiguredCluster(cluster)` only exposes a cluster to the Kafka console without selecting the transport. `AddKeyedEventBus(key, useDistributed: true)` requires the default distributed provider.
-- When implementing a transport, pass `ILogger<TProvider>` to `LocalEventBusBase` or `DistributedEventBusBase`. `EventBusBase` shares that logger through the protected read-only `Logger` property. Handlers that log inject their own `ILogger<THandler>`.
+- Choose `AddEventBusKafka().UseKafkaProvider(cluster)` for external delivery. `AddConfiguredCluster(cluster)` only exposes a cluster to the Kafka console. Use `UseNoOp()` only to discard ordinary notifications in tests.
+- Add a named provider with `UseInProcess("audit")` or `UseProvider<TProvider>(locality, serviceKey)`. Resolve `IEventBus` by the same nonblank key. The default bus uses a null key. Each provider derives from `EventBusBase`, implements `IEventTransport` and declares its locality at registration. Use `EventTransportLocality.InProcess` for providers confined to the publishing host. Keep key bindings consistent across replicas.
+- Return one `EventSendResult` from `SendAsync`. Return `Accepted` only after acknowledgment, `Failed` for a known rejection and `Unknown` when acceptance is ambiguous. Immediate publication calls `EnsureAccepted()` to propagate errors. Keep the underlying send task alive through completion even when the caller stops waiting. A record exceeding the batch byte limit takes the single-send path.
 - **Database-coupled delivery:** mark the event `[Outbox]` and follow [transactional events](../../monica-infra-persistence/references/transactional-events.md) for writable-root staging, retries, and `[Inbox]` deduplication. Read-only roots permit ordinary immediate publication, not Outbox publication.
 
 ## Native Kafka setup and consumer ownership
@@ -54,7 +55,7 @@ public sealed record DistributedOrderApproved(Guid OrderId);
 
 [EventSubscriptionOwner("orders.notifications")]
 public sealed class OrderApprovedReceiver(ILogger<OrderApprovedReceiver> logger)
-    : IDistributedEventHandler<DistributedOrderApproved>
+    : IEventHandler<DistributedOrderApproved>
 {
     public Task HandleEventAsync(DistributedOrderApproved message, CancellationToken cancellationToken)
     {
@@ -99,7 +100,7 @@ builder.AddMonica(monica =>
 
 ## Explicit batch consumers
 
-Implement `IDistributedBatchEventHandler<TEvent>` with `HandleBatchAsync(IReadOnlyList<TEvent>, CancellationToken)` when a consumer can combine database work. Never implement both single and batch contracts for the same event; a batch subscription exclusively owns its `(topic, serviceKey, workloadOwner)`.
+Implement `IBatchEventHandler<TEvent>` with `HandleBatchAsync(IReadOnlyList<TEvent>, CancellationToken)` when a consumer can combine database work. Never implement both single and batch contracts for the same event; a batch subscription exclusively owns its `(topic, serviceKey, workloadOwner)`.
 
 - **Collection window:** `ModuleEventBusKafkaOption.ReceiveBatch` defaults to `new KafkaEventBatchOptions(maxMessages: 100, maxBytes: 1024 * 1024, maxWait: TimeSpan.FromMilliseconds(50))`. Windows are grouped by partition preserving offset order, and each group runs in one fresh scope and automatic execution transaction (`IEventBatchDeliveryContext.Current` aligns with payloads; `IEventDeliveryContext.Current` is `null`).
 - **Bisecting on failure:** on handler failure, the provider bisects the failed batch until it can report a completed ordered prefix, then resumes with the outstanding suffix; isolated singletons use `ModuleEventBusOption.MessageRetryCount`. Default batch failure action is `Block` (blocks the affected partition at its first exhausted singleton and leaves its suffix uncommitted). Pair with `[Inbox]` for durable batch deduplication (see [Inbox and timestamp behavior](../../monica-infra-persistence/references/transactional-events.md#inbox-and-timestamp-behavior)).

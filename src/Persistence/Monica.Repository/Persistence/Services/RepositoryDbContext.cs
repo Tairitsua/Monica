@@ -1,4 +1,3 @@
-using Monica.Locker.EfCore;
 using Monica.Core.Execution;
 using Monica.EntityFrameworkCore.Extensions;
 using System.Linq.Expressions;
@@ -70,7 +69,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     bool IRepositoryModelFeatures.HasInbox => Services.GetService<InboxRegistration<TDbContext>>() is not null;
     bool IRepositoryModelFeatures.ExcludeOutboxFromMigrations => OutboxOptions?.ExcludeFromMigrations == true;
     bool IRepositoryModelFeatures.ExcludeInboxFromMigrations => Services.GetService<InboxRegistration<TDbContext>>()?.Options.ExcludeFromMigrations == true;
-    bool IRepositoryModelFeatures.ExcludeLeasesFromMigrations => OutboxOptions?.LeaseTable.ExcludeFromMigrations == true;
     bool IRepositoryModelFeatures.HasSnapshots => Services.GetService<SnapshotTableRegistration<TDbContext>>() is not null;
     bool IRepositoryModelFeatures.ExcludeSnapshotsFromMigrations => Services.GetService<SnapshotTableRegistration<TDbContext>>()?.ExcludeFromMigrations == true;
     bool IOutboxStoreContext.HasOutbox => OutboxOptions is not null;
@@ -248,7 +246,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         }
         if (OutboxOptions is not null)
         {
-            builder.ConfigureMonicaLeases(OutboxOptions.LeaseTable);
             var outbox = builder.Entity<OutboxMessage>();
             outbox.ToMonicaInfrastructureTable("MonicaOutbox", table =>
             {
@@ -257,17 +254,15 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             outbox.HasKey(x => x.Sequence);
             outbox.Property(x => x.Sequence).ValueGeneratedOnAdd();
             outbox.HasIndex(x => x.MessageId).IsUnique();
-            // Claims seek to the pending range and read in sequence order, even after a long delivered prefix.
-            outbox.HasIndex(x => new { x.DeliveredAtUtc, x.Sequence });
-            outbox.HasIndex(x => new { x.DeliveryTarget, x.DeliveredAtUtc, x.NextAttemptAtUtc, x.LeaseUntilUtc, x.Sequence });
+            outbox.HasIndex(x => x.Sequence).HasFilter("\"DeliveredAtUtc\" IS NULL");
+            outbox.HasIndex(x => x.DeliveredAtUtc).HasFilter("\"DeliveredAtUtc\" IS NOT NULL");
             outbox.HasIndex(x => new { x.TransportKey, x.OutboxPosition, x.Sequence })
                 .HasFilter("\"OutboxPosition\" IS NOT NULL AND \"DeliveredAtUtc\" IS NULL");
             outbox.Property(x => x.MessageId).HasMaxLength(200).IsRequired();
             outbox.Property(x => x.Source).HasMaxLength(200).IsRequired();
             outbox.Property(x => x.EventName).HasMaxLength(200).IsRequired();
             outbox.Property(x => x.TopicName).HasMaxLength(200).IsRequired();
-            outbox.Property(x => x.ServiceKey).HasMaxLength(200);
-            outbox.Property(x => x.DeliveryTarget).HasMaxLength(66);
+            outbox.Property(x => x.ServiceKey).HasMaxLength(200).IsRequired();
             outbox.Property(x => x.TransportKey).HasMaxLength(500);
             outbox.Property(x => x.Body).IsRequired();
             outbox.Property(x => x.LastError).HasMaxLength(1000);
@@ -324,8 +319,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         if (_saveFailure is not null) throw new InvalidOperationException("This context's save failed. Retry in a fresh operation scope.", _saveFailure);
         if (OutboxOptions is null) throw new InvalidOperationException("The selected transaction owner must enable AddOutbox.");
         var captured = OutboxMessage.Capture(message, Services.GetService<TimeProvider>() ?? TimeProvider.System);
-        if (OutboxOptions.SharedStoreKey is not null)
-            captured.DeliveryTarget = Services.GetRequiredService<OutboxDeliveryCapabilities>().Capture(message);
+        Services.GetRequiredService<OutboxRoutes>().EnsureSupported(captured.ServiceKey, OutboxOptions.IsShared);
         _pendingMessages.Add(captured);
     }
 
@@ -536,7 +530,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     private static void StageProjectedEvent(object payload, IOutboxStoreContext owner, IEventMessageFactory factory)
     {
-        var message = factory.Prepare(payload.GetType(), payload, EventSubscriptionScope.Distributed);
+        var message = factory.Prepare(payload.GetType(), payload);
         owner.StagePreparedMessage(message);
     }
 }

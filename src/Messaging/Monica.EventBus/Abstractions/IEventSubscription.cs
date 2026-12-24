@@ -55,7 +55,7 @@ public interface IEventSubscription : IAsyncDisposable
 
     /// <summary>Whether this subscription explicitly uses the distributed batch handler contract.</summary>
     bool IsBatch => HandlerType is { } handlerType
-        && typeof(IDistributedBatchEventHandler<>).MakeGenericType(EventType).IsAssignableFrom(handlerType);
+        && typeof(IBatchEventHandler<>).MakeGenericType(EventType).IsAssignableFrom(handlerType);
 
     /// <summary>
     /// Handler factory for creating/managing handler instances.
@@ -69,7 +69,7 @@ public interface IEventSubscription : IAsyncDisposable
     /// <summary>
     /// Whether this subscription is for local or distributed events.
     /// </summary>
-    EventSubscriptionScope Scope { get; }
+    EventTransportLocality Locality { get; }
 
     #endregion
 

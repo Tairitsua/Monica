@@ -16,8 +16,7 @@ Distinguish a missing catalog entry from a naming diagnostic. Discovery checks t
 | `DomainService` | `DomainService{Purpose}` | Name the coordinated operation, not a generic service container. |
 | `Repository` | `Repository{Aggregate}` | Use `IRepository{Aggregate}` for a domain interface when needed. |
 | `DomainEvent` | `Event{Fact}` | Name the fact, not the consumer or delivery mechanism. |
-| `LocalEventHandler` | `LocalEventHandler{Purpose}` | The prefix describes local consumption. |
-| `DistributedEventHandler` | `DistributedEventHandler{Purpose}` | Use the same prefix for a batch consumer. |
+| `EventHandler` | `EventHandler{Purpose}` | Name the reaction independently of the configured provider. |
 | `Configuration` | `Options{Purpose}` | Both application Startup and Managed definitions use this prefix. |
 | `IJob` with `CronSchedule` | `Worker{Purpose}` | Reserve `Worker` for scheduled execution. |
 | `IJob` or `IJob<TArgs>` without a schedule | `Job{Purpose}` | Describe the independent run, not its trigger. |

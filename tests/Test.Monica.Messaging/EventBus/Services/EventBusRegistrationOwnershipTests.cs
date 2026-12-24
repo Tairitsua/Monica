@@ -44,7 +44,7 @@ public sealed class EventBusRegistrationOwnershipTests
         if (expected == EventSubscriptionState.Held)
         {
             var message = app.Services.GetRequiredService<IEventMessageFactory>()
-                .Prepare(typeof(SharedNotice), new SharedNotice(), EventSubscriptionScope.Distributed);
+                .Prepare(typeof(SharedNotice), new SharedNotice());
             await app.Services.GetRequiredService<IEventReceiveDispatcher>()
                 .DispatchTestAsync(message, [subscription.Id], TestContext.Current.CancellationToken);
             Assert.Equal(1, factory.Probe.Constructions);
@@ -89,7 +89,7 @@ public sealed class EventBusRegistrationOwnershipTests
         if (expected == EventSubscriptionState.Held)
         {
             var message = app.Services.GetRequiredService<IEventMessageFactory>()
-                .Prepare(typeof(SharedNotice), new SharedNotice(), EventSubscriptionScope.Distributed);
+                .Prepare(typeof(SharedNotice), new SharedNotice());
             await app.Services.GetRequiredService<IEventReceiveDispatcher>()
                 .DispatchTestAsync(message, [subscription.Id], TestContext.Current.CancellationToken);
             Assert.Equal(1, factory.Probe.Constructions);
@@ -231,7 +231,7 @@ public sealed class EventBusRegistrationOwnershipTests
 
     public sealed record SharedNotice;
 
-    public sealed class SharedGenericHandler<TEvent> : IDistributedEventHandler<TEvent> where TEvent : class
+    public sealed class SharedGenericHandler<TEvent> : IEventHandler<TEvent> where TEvent : class
     {
         private readonly ConstructionProbe _probe;
         public SharedGenericHandler(ConstructionProbe probe) { _probe = probe; probe.Constructions++; }
@@ -245,7 +245,7 @@ public sealed class EventBusRegistrationOwnershipTests
         public int Deliveries;
     }
 
-    public sealed class SharedHandler : IDistributedEventHandler<SharedNotice>
+    public sealed class SharedHandler : IEventHandler<SharedNotice>
     {
         private readonly ConstructionProbe _probe;
         public SharedHandler(ConstructionProbe probe) { _probe = probe; probe.Constructions++; }

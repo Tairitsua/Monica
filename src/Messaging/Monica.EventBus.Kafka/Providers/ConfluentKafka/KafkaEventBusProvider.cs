@@ -31,7 +31,7 @@ public sealed class KafkaEventBusProvider(
     IOptions<ModuleEventBusKafkaOption> options,
     ILogger<KafkaEventBusProvider> logger,
     string? serviceKey = null)
-    : DistributedEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger, serviceKey), IEventBatchTransport, IDisposable
+    : EventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger, serviceKey), IEventBatchTransport, IDisposable
 {
     // Starting a produce request and disposing the native handle must be mutually exclusive. Once
     // queued, librdkafka owns the delivery and Flush drains it during shutdown.
@@ -69,11 +69,18 @@ public sealed class KafkaEventBusProvider(
     }
 
     /// <inheritdoc />
-    public async Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+    public async Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
     {
         var record = PrepareRecord(message);
-        await StartProduce(message.Metadata.TopicName, record, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            return await ObserveDeliveryAsync(StartProduce(message.Metadata.TopicName, record, cancellationToken));
+        }
+        catch (Exception exception)
+        {
+            return EventSendResult.Failed(exception);
+        }
     }
 
     /// <inheritdoc />
@@ -122,7 +129,7 @@ public sealed class KafkaEventBusProvider(
 
     private Message<string, string> PrepareRecord(EventMessage message)
     {
-        if (message.Scope != EventSubscriptionScope.Distributed || message.Metadata.ServiceKey != ServiceKey)
+        if (message.Metadata.ServiceKey != ServiceKey)
         {
             throw new InvalidOperationException("The prepared event does not target this Kafka transport.");
         }
@@ -159,15 +166,14 @@ public sealed class KafkaEventBusProvider(
     /// <inheritdoc />
     public override async Task PublishAsync(Type eventType, object eventData, string? topicName = null, CancellationToken cancellationToken = default)
     {
-        await SendAsync(messageFactory.Prepare(eventType, eventData,
-            EventSubscriptionScope.Distributed, topicName, ServiceKey), cancellationToken);
+        (await SendAsync(messageFactory.Prepare(eventType, eventData, topicName, ServiceKey), cancellationToken)).EnsureAccepted();
     }
 
     /// <inheritdoc />
     public override async Task BulkPublishAsync(Type eventType, IEnumerable<object> eventDataList, string? topicName = null, CancellationToken cancellationToken = default)
     {
         var messages = eventDataList.Select(eventData => messageFactory.Prepare(
-            eventType, eventData, EventSubscriptionScope.Distributed, topicName, ServiceKey)).ToArray();
+            eventType, eventData, topicName, ServiceKey)).ToArray();
         await EventTransportBatch.PublishAsync(this, messages, cancellationToken);
     }
 

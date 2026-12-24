@@ -28,7 +28,6 @@ public sealed class EventBusMonitorServiceTopicStatusTests
             EventType = typeof(SampleEvent),
             TopicName = "orders.shipped",
             HandlerFactory = new UnusedHandlerFactory(),
-            Scope = EventSubscriptionScope.Distributed
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
@@ -61,7 +60,6 @@ public sealed class EventBusMonitorServiceTopicStatusTests
             EventType = typeof(SampleEvent),
             TopicName = "orders.shipped",
             HandlerFactory = new UnusedHandlerFactory(),
-            Scope = EventSubscriptionScope.Distributed
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
@@ -90,7 +88,6 @@ public sealed class EventBusMonitorServiceTopicStatusTests
             EventType = typeof(SampleEvent),
             TopicName = "orders.shipped",
             HandlerFactory = new UnusedHandlerFactory(),
-            Scope = EventSubscriptionScope.Local
         }, TestContext.Current.CancellationToken);
 
         var result = await monitor.GetAllSubscriptionsAsync();
@@ -116,7 +113,6 @@ public sealed class EventBusMonitorServiceTopicStatusTests
             EventType = typeof(SampleEvent),
             TopicName = "orders.shipped",
             HandlerFactory = new UnusedHandlerFactory(),
-            Scope = EventSubscriptionScope.Distributed
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
@@ -156,7 +152,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddEventBus().UseNoOpDistributedEventBus();
+            monica.AddEventBus().UseNoOp();
             monica.AddModule<EventBusUIConsumerModule, EventBusUIConsumerModuleOption>();
         });
 

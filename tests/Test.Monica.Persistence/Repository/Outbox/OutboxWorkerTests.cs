@@ -1,3 +1,4 @@
+using Monica.EventBus.Models;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -16,7 +17,6 @@ public sealed class OutboxWorkerTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan StatusInterval = TimeSpan.FromMinutes(2);
 
     [Fact]
     public async Task Worker_WhenIdle_ShouldPollDeliveryWithoutRunningMaintenanceEachTime()
@@ -26,7 +26,6 @@ public sealed class OutboxWorkerTests
         await using var app = await CreateAsync(time, commands);
         var poll = await time.TakeDelayAsync(PollInterval, Token);
         var cleanup = await time.TakeDelayAsync(CleanupInterval, Token);
-        var status = await time.TakeDelayAsync(StatusInterval, Token);
 
         for (var i = 0; i < 3; i++)
         {
@@ -35,11 +34,6 @@ public sealed class OutboxWorkerTests
         }
         Assert.Equal(0, commands.CleanupCount);
         Assert.Equal(0, commands.StatusCount);
-
-        status.Fire();
-        _ = await time.TakeDelayAsync(StatusInterval, Token);
-        Assert.Equal(1, commands.StatusCount);
-        Assert.Equal(0, commands.CleanupCount);
 
         cleanup.Fire();
         _ = await time.TakeDelayAsync(CleanupInterval, Token);
@@ -68,10 +62,9 @@ public sealed class OutboxWorkerTests
         var commands = new WorkerCommands { BlockStatus = true };
         await using var app = await CreateAsync(time, commands);
         var poll = await time.TakeDelayAsync(PollInterval, Token);
-        var status = await time.TakeDelayAsync(StatusInterval, Token);
         await PublishAsync(app, 1);
 
-        status.Fire();
+        (await time.TakeDelayAsync(CleanupInterval, Token)).Fire();
         await commands.StatusEntered.Task.WaitAsync(TimeSpan.FromSeconds(15), Token);
         poll.Fire();
         _ = await time.TakeDelayAsync(PollInterval, Token);
@@ -102,26 +95,59 @@ public sealed class OutboxWorkerTests
         cleanup.Fire();
         _ = await time.TakeDelayAsync(CleanupInterval, Token);
         Assert.Equal(2, commands.CleanupCount);
-        Assert.Equal(0, commands.StatusCount);
+        Assert.Equal(2, commands.StatusCount);
     }
 
-    private static Task<MonicaTestApplication> CreateAsync(OutboxTestTimeProvider time, WorkerCommands commands)
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(2, 0)]
+    public async Task Worker_WhenFullPassHasFailures_ShouldContinueOnlyAfterProgress(int failures, int acknowledged)
+    {
+        var time = new OutboxTestTimeProvider();
+        var transport = new RejectFirst(failures);
+        await using var app = await CreateAsync(time, new WorkerCommands(), transport);
+        var poll = await time.TakeDelayAsync(PollInterval, Token);
+        await PublishAsync(app, 4);
+        poll.Fire();
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+        {
+            var rows = await db.Set<OutboxMessage>().ToListAsync(ct);
+            Assert.Equal(acknowledged, rows.Count(row => row.DeliveredAtUtc.HasValue));
+            Assert.Equal(failures, rows.Count(row => row.NextAttemptAtUtc.HasValue));
+        }, Token);
+    }
+
+    private sealed class RejectFirst(int count) : IEventTransport
+    {
+        private int _remaining = count;
+
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
+            => Task.FromResult(Interlocked.Decrement(ref _remaining) >= 0
+                ? EventSendResult.Failed(new IOException("rejected")) : EventSendResult.Accepted);
+    }
+
+    private static Task<MonicaTestApplication> CreateAsync(OutboxTestTimeProvider time, WorkerCommands commands,
+        IEventTransport? transport = null)
         => new RepositoryScenarioFactory(interceptor: commands,
-            configure: services => services.AddSingleton<TimeProvider>(time),
+            configure: services =>
+            {
+                services.AddSingleton<TimeProvider>(time);
+                if (transport is not null) services.AddSingleton(transport);
+            },
             configureOutbox: options =>
             {
                 options.EnableWorker = true;
                 options.BatchSize = 2;
                 options.PollInterval = PollInterval;
                 options.CleanupInterval = CleanupInterval;
-                options.StatusInterval = StatusInterval;
             }).CreateAsync(cancellationToken: Token);
 
     private static Task PublishAsync(MonicaTestApplication app, int count)
         => app.ExecuteAsync(async scope =>
         {
             for (var i = 0; i < count; i++)
-                await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice($"notice-{i}"), cancellationToken: Token);
+                await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice($"notice-{i}"), cancellationToken: Token);
         }, cancellationToken: Token);
 
     private static Task AssertDeliveredAsync(MonicaTestApplication app, int count)
@@ -150,7 +176,7 @@ public sealed class OutboxWorkerTests
         public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("COUNT(*)", StringComparison.Ordinal)
+            if (command.CommandText.Contains("SELECT \"m\".\"CreatedAtUtc\"", StringComparison.Ordinal)
                 && command.CommandText.Contains("MonicaOutbox", StringComparison.Ordinal))
             {
                 Interlocked.Increment(ref _statusCount);

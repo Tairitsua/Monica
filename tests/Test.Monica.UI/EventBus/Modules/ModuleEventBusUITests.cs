@@ -29,7 +29,7 @@ public sealed class ModuleEventBusUITests
         await using var application = await new EventBusUITestApplicationFactory().CreateAsync(
             cancellationToken: cancellationToken);
         await using var scope = application.CreateScope(cancellationToken);
-        var bus = scope.Resolve<ILocalEventBus>();
+        var bus = scope.Resolve<IEventBus>();
         await using var subscription = await bus.SubscribeAsync<WorkbenchEvent>(
             static (_, _) => Task.CompletedTask, TOPIC_NAME);
         var facade = scope.Resolve<EventBusFacade>();
@@ -41,7 +41,7 @@ public sealed class ModuleEventBusUITests
         row.EventType.Should().Be($"{typeof(ModuleEventBusUITests).FullName}.{nameof(WorkbenchEvent)}");
         row.TopicName.Should().Be(TOPIC_NAME);
         row.ServiceKey.Should().BeNull();
-        row.Scope.Should().Be(EventSubscriptionScope.Local);
+        row.Scope.Should().Be(EventTransportLocality.InProcess);
         row.State.Should().Be(EventSubscriptionState.Active);
         row.IsActionHandler.Should().BeTrue();
         row.TopicStatus.Should().BeNull();
@@ -124,7 +124,7 @@ public sealed class ModuleEventBusUITests
             builder.AddAuthorization(auth => auth.ForGroup(EventBusPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             builder.AddLocalization(options => options.DefaultCulture = "en-US");
-            builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
+            builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseInProcess();
             builder.AddEventBusUI();
         }
     }

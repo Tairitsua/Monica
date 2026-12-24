@@ -205,7 +205,7 @@ public sealed class EventSubscriptionRegistryTests
         var registry = new EventSubscriptionRegistry(NullLogger<EventSubscriptionRegistry>.Instance, health: health);
         var owned = await registry.SubscribeAsync(CreateDescriptor(new TrackingHandlerFactory(), "owned") with
         {
-            Scope = EventSubscriptionScope.Distributed
+
         }, token);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
@@ -261,7 +261,7 @@ public sealed class EventSubscriptionRegistryTests
             EventType = typeof(TestEvent),
             TopicName = topicName,
             HandlerFactory = factory,
-            Scope = EventSubscriptionScope.Local
+
         };
     }
 

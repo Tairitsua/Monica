@@ -100,7 +100,7 @@ public class SubscriptionViewModel
     /// <summary>
     /// Subscription scope
     /// </summary>
-    public EventSubscriptionScope Scope { get; set; }
+    public EventTransportLocality Scope { get; set; }
 
     /// <summary>
     /// Subscription status
@@ -148,7 +148,7 @@ public class SubscriptionViewModel
     /// true for distributed subscriptions registered as Active whose topic is not currently healthy.
     /// </summary>
     public bool IsRuntimeStateDisplayed =>
-        Scope == EventSubscriptionScope.Distributed &&
+        Scope == EventTransportLocality.CrossHost &&
         State == EventSubscriptionState.Active &&
         TopicStatus is { State: not TopicSubscriptionRuntimeState.Healthy };
 
@@ -157,7 +157,7 @@ public class SubscriptionViewModel
     /// A blocked partition does not prevent delivery from other partitions.
     /// </summary>
     public bool IsUnhealthy =>
-        Scope == EventSubscriptionScope.Distributed &&
+        Scope == EventTransportLocality.CrossHost &&
         State == EventSubscriptionState.Active &&
         HasDeliveryProblem(TopicStatus);
 
@@ -186,7 +186,7 @@ public class SubscriptionViewModel
     /// <summary>
     /// The visual role of the subscription scope.
     /// </summary>
-    public MoVisualRole ScopeRole => Scope == EventSubscriptionScope.Local ? MoVisualRole.Info : MoVisualRole.Secondary;
+    public MoVisualRole ScopeRole => Scope == EventTransportLocality.InProcess ? MoVisualRole.Info : MoVisualRole.Secondary;
 
     #endregion
 

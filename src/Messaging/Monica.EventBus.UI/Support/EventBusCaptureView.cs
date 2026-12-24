@@ -13,7 +13,7 @@ internal sealed record EventBusTopicRow(
     EventBusProviderInfo? Provider, IReadOnlyList<SubscriptionViewModel> Handlers)
 {
     internal string Id => EventBusCaptureView.TopicId(ServiceKey, Topic);
-    internal EventBusCoverage Coverage => EventBusCaptureView.Coverage(Status, EventSubscriptionScope.Distributed);
+    internal EventBusCoverage Coverage => EventBusCaptureView.Coverage(Status, EventTransportLocality.CrossHost);
     internal int Active => Handlers.Count(row => row.State == EventSubscriptionState.Active);
     internal bool IsOrphan => Handlers.Count == 0;
     internal bool IsActiveGap => Coverage == EventBusCoverage.Unreported && Active > 0;
@@ -40,22 +40,22 @@ internal sealed class EventBusCaptureView
         EventSubscriptionState.Inactive, EventSubscriptionState.Disabled, EventSubscriptionState.Disposed
     ];
 
-    private readonly Dictionary<(EventSubscriptionScope Scope, string? Key), EventBusProviderInfo> _providers;
+    private readonly Dictionary<(EventTransportLocality Scope, string? Key), EventBusProviderInfo> _providers;
     private readonly Dictionary<string, EventBusTopicRow> _byId;
     private readonly Dictionary<(string Row, EventBusCoverage Column), int> _matrix;
 
     internal EventBusCaptureView(EventBusWorkbenchSnapshot snapshot)
     {
         Snapshot = snapshot;
-        _providers = snapshot.Providers.GroupBy(provider => (provider.IsDistributed ? EventSubscriptionScope.Distributed :
-            EventSubscriptionScope.Local, provider.ServiceKey)).ToDictionary(group => group.Key, group => group.First());
+        _providers = snapshot.Providers.GroupBy(provider => (provider.IsDistributed ? EventTransportLocality.CrossHost :
+            EventTransportLocality.InProcess, provider.ServiceKey)).ToDictionary(group => group.Key, group => group.First());
 
-        var handlers = snapshot.Subscriptions.Where(row => row.Scope == EventSubscriptionScope.Distributed)
+        var handlers = snapshot.Subscriptions.Where(row => row.Scope == EventTransportLocality.CrossHost)
             .ToLookup(row => (row.ServiceKey, row.TopicName));
         var reported = snapshot.TopicStatuses.ToDictionary(status => (status.ServiceKey, status.TopicName));
         Topics = handlers.Select(group => group.Key).Union(reported.Keys).Select(key =>
             new EventBusTopicRow(key.TopicName, key.ServiceKey, reported.GetValueOrDefault(key),
-                Provider(EventSubscriptionScope.Distributed, key.ServiceKey), handlers[key].ToArray()))
+                Provider(EventTransportLocality.CrossHost, key.ServiceKey), handlers[key].ToArray()))
             .OrderBy(TopicPriority).ThenBy(topic => topic.Topic, StringComparer.Ordinal).ToArray();
         _byId = Topics.ToDictionary(topic => topic.Id, StringComparer.Ordinal);
 
@@ -72,7 +72,7 @@ internal sealed class EventBusCaptureView
         Orphans = Topics.Count(topic => topic.IsOrphan);
         Reported = snapshot.TopicStatuses.Count;
         Active = snapshot.Subscriptions.Count(row => row.State == EventSubscriptionState.Active);
-        Distributed = snapshot.Subscriptions.Count(row => row.Scope == EventSubscriptionScope.Distributed);
+        Distributed = snapshot.Subscriptions.Count(row => row.Scope == EventTransportLocality.CrossHost);
         RetainedErrors = Topics.Count(topic => topic.Coverage == EventBusCoverage.HealthyErr);
         Shared = snapshot.Subscriptions.Count(IsShared);
         AtRisk = snapshot.Subscriptions.Count(row => row.IsUnhealthy);
@@ -96,9 +96,9 @@ internal sealed class EventBusCaptureView
     internal int Shared { get; }
     internal int AtRisk { get; }
 
-    internal EventBusProviderInfo? Provider(EventSubscriptionScope scope, string? key) => _providers.GetValueOrDefault((scope, key));
+    internal EventBusProviderInfo? Provider(EventTransportLocality scope, string? key) => _providers.GetValueOrDefault((scope, key));
     internal EventBusTopicRow? Topic(string id) => _byId.GetValueOrDefault(id);
-    internal bool IsShared(SubscriptionViewModel row) => row.Scope == EventSubscriptionScope.Distributed
+    internal bool IsShared(SubscriptionViewModel row) => row.Scope == EventTransportLocality.CrossHost
         && row.State is EventSubscriptionState.Held or EventSubscriptionState.Disabled
         && row.TopicRuntimeState == TopicSubscriptionRuntimeState.Healthy
         && Topic(TopicId(row.ServiceKey, row.TopicName)) is { Active: > 0 };
@@ -108,8 +108,8 @@ internal sealed class EventBusCaptureView
 
     internal static EventBusCoverage Coverage(SubscriptionViewModel row) => Coverage(row.TopicStatus, row.Scope);
 
-    internal static EventBusCoverage Coverage(TopicSubscriptionStatus? status, EventSubscriptionScope scope) =>
-        scope == EventSubscriptionScope.Local ? EventBusCoverage.Local : status?.State switch
+    internal static EventBusCoverage Coverage(TopicSubscriptionStatus? status, EventTransportLocality scope) =>
+        scope == EventTransportLocality.InProcess ? EventBusCoverage.Local : status?.State switch
         {
             TopicSubscriptionRuntimeState.Failed => EventBusCoverage.Failed,
             TopicSubscriptionRuntimeState.Blocked => EventBusCoverage.Blocked,

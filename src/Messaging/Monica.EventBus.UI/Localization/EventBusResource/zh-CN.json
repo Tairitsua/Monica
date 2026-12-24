@@ -218,9 +218,7 @@
     },
     "Providers": {
       "GetRegisteredFailed": "获取已注册 Provider 失败",
-      "LocalNotFound": "未找到 Local Provider：{0}",
-      "DistributedNotFound": "未找到 Distributed Provider：{0}",
-      "GetProviderFailed": "获取 Provider 失败"
+      "NotFound": "未配置事件传输程序 {0}"
     }
   },
   "Shared": {
@@ -340,7 +338,7 @@
     "RetainedErrors": "提供者报告的最近 {0} 条保留错误。",
     "Routing": "路由与生命周期",
     "RegistrationHelp": "注册成员关系与传输投递情况相互独立。",
-    "LocalHelp": "这是本地处理器，不适用外部主题运行状态。",
+    "LocalHelp": "该订阅使用进程内提供者，外部主题运行状态不适用。",
     "NoMetadata": "此注册未记录任何元数据。"
   },
   "Overview": {
@@ -635,11 +633,11 @@
     "TtListenerLifetime": "独立测试监听器归当前页面租约所有，离开页面时自动尝试停止；若停止失败，再次进入将恢复同一监听器以便重试停止。",
     "TtListening": "监听中",
     "TtLoopSub": "契约 TestEventMessage · 建议先开启监听，再向相同主题发布消息以确认真实送达。",
-    "TtLoopTitle": "默认分布式总线回环验证",
+    "TtLoopTitle": "默认总线回环验证",
     "TtMatchListener": "同步监听主题",
     "TtMessageContent": "测试消息内容",
     "TtMessageId": "消息 ID",
-    "TtMessagePh": "输入要通过默认分布式提供者发布的诊断消息…",
+    "TtMessagePh": "输入要通过默认提供者发布的诊断消息…",
     "TtNoReceiptsBody": "先在上方启动监听器，再向同一主题发布消息。若主题不一致，接收区不会显示该消息。",
     "TtNoReceiptsTitle": "暂无捕获到的消息",
     "TtNoRetained": "当前没有运行中的行级测试监听器。可前往“订阅”页对任意处理器打开类型化测试或本地定向投递。",
@@ -658,7 +656,7 @@
     "TtStepVerify": "核对回执",
     "TtStopListen": "停止监听",
     "TtStopListener": "停止监听",
-    "TtStoppedFinding": "独立回环监听器当前已停止。请先启动监听，再发送测试消息，以确认默认分布式总线实际送达。",
+    "TtStoppedFinding": "独立回环监听器当前已停止。请先启动监听，再发送测试消息，以确认默认总线实际送达。",
     "TzChip": "时区 · {0}",
     "Yes": "是",
     "InspUnreportedHelp": "传输状态存储中没有此精确服务键与主题的报告。",

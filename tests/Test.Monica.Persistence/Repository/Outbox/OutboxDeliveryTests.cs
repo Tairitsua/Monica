@@ -228,7 +228,7 @@ public sealed class OutboxDeliveryTests
             db.AddRange(Enumerable.Range(0, count).Select(index => new OutboxMessage
             {
                 MessageId = $"message-{index}", Source = "tests", EventName = "tests.delivery", TopicName = "tests",
-                Scope = EventSubscriptionScope.Distributed, Body = "{}"u8.ToArray(), CreatedAtUtc = time.GetUtcNow().UtcDateTime
+                Body = "{}"u8.ToArray(), CreatedAtUtc = time.GetUtcNow().UtcDateTime
             }));
             return await db.SaveChangesAsync(ct);
         }, Token);
@@ -258,8 +258,11 @@ public sealed class OutboxDeliveryTests
     private sealed class ScopedTransport(SendProbe probe) : IEventTransport, IAsyncDisposable
     {
         private Attempt? _attempt;
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken) =>
-            (_attempt = probe.Start(message)).Completion.Task;
+        public async Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
+        {
+            await (_attempt = probe.Start(message)).Completion.Task;
+            return EventSendResult.Accepted;
+        }
 
         public ValueTask DisposeAsync()
         {

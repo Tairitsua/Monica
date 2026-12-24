@@ -305,7 +305,7 @@ public sealed class OutboxBatchDeliveryTests
         await SeedAsync(app, time, 8, (row, index) =>
         {
             row.TopicName = index is 0 or 2 or 4 ? "first" : "second";
-            row.ServiceKey = index is 3 or 6 ? "secondary" : null;
+            row.ServiceKey = index is 3 or 6 ? "secondary" : string.Empty;
             if (index == 7) row.Body = new byte[1000];
         });
 
@@ -416,7 +416,7 @@ public sealed class OutboxBatchDeliveryTests
                 var row = new OutboxMessage
                 {
                     MessageId = $"message-{index}", Source = "tests", EventName = "tests.batch", TopicName = "tests",
-                    Scope = EventSubscriptionScope.Distributed, Body = "{}"u8.ToArray(),
+                    Body = "{}"u8.ToArray(),
                     TransportKey = $"key-{index}", TraceParent = "trace", TraceState = "state",
                     CreatedAtUtc = time.GetUtcNow().UtcDateTime
                 };
@@ -489,10 +489,10 @@ public sealed class OutboxBatchDeliveryTests
         private Attempt? _attempt;
         public EventBatchLimits BatchLimits => limits;
 
-        public async Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public async Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
         {
             var results = await Send([message], false, cancellationToken);
-            if (results[0].Error is { } error) throw error;
+            return results[0];
         }
 
         public Task<IReadOnlyList<EventSendResult>> SendBatchAsync(IReadOnlyList<EventMessage> messages, CancellationToken cancellationToken)

@@ -11,7 +11,7 @@ namespace Monica.Configuration.EventBus.Services;
 
 [ExcludeFromBusinessTypeDiscovery]
 internal sealed class ConfigurationReloadEventHandler(IConfigurationReloadSignalReceiver receiver)
-    : IDistributedEventHandler<ConfigurationReloadSignal>
+    : IEventHandler<ConfigurationReloadSignal>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
     public Task HandleEventAsync(ConfigurationReloadSignal eventData, CancellationToken cancellationToken)

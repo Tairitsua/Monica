@@ -153,8 +153,8 @@ public sealed class BuildingBlockCatalogTests
     public void Discovery_WhenHandlersCloseDiscoveredGenericEvents_ShouldLinkEachExactPayloadOnce()
     {
         var catalog = CreateCatalog(
-            typeof(EventChanged<>), typeof(DistributedEventHandlerTextChanged),
-            typeof(LocalEventHandlerTextChanged), typeof(DistributedEventHandlerNumberChanged));
+            typeof(EventChanged<>), typeof(EventHandlerTextChanged),
+            typeof(EventHandlerMirrorTextChanged), typeof(EventHandlerNumberChanged));
 
         var textEvent = catalog.FindByFullName<DomainEventBuildingBlock>(typeof(EventChanged<string>).FullName)!;
         var numberEvent = catalog.FindByFullName<DomainEventBuildingBlock>(typeof(EventChanged<int>).FullName)!;
@@ -165,24 +165,24 @@ public sealed class BuildingBlockCatalogTests
         numberEvent.ClrType.Should().Be(typeof(EventChanged<int>));
         catalog.FindByName(typeof(EventChanged<>).Name).Should().BeNull();
 
-        foreach (var handlerType in new[] { typeof(DistributedEventHandlerTextChanged), typeof(LocalEventHandlerTextChanged) })
+        foreach (var handlerType in new[] { typeof(EventHandlerTextChanged), typeof(EventHandlerMirrorTextChanged) })
         {
             var handler = catalog.FindByFullName(handlerType.FullName)!;
             handler.Dependencies.Should().Contain(textEvent);
             handler.Alerts.Should().NotContain(alert => alert.Source == "EventTypeAssociation");
         }
 
-        catalog.FindByFullName(typeof(DistributedEventHandlerNumberChanged).FullName)!
+        catalog.FindByFullName(typeof(EventHandlerNumberChanged).FullName)!
             .Dependencies.Should().Contain(numberEvent);
     }
 
     [Fact]
     public void Discovery_WhenGenericEventDefinitionIsOutsideDiscovery_ShouldRetainAssociationWarning()
     {
-        var catalog = CreateCatalog(typeof(DistributedEventHandlerTextChanged));
+        var catalog = CreateCatalog(typeof(EventHandlerTextChanged));
 
         catalog.GetAll<DomainEventBuildingBlock>().Should().BeEmpty();
-        catalog.FindByFullName(typeof(DistributedEventHandlerTextChanged).FullName)!
+        catalog.FindByFullName(typeof(EventHandlerTextChanged).FullName)!
             .Alerts.Should().ContainSingle(alert => alert.Source == "EventTypeAssociation");
     }
 
@@ -279,16 +279,16 @@ public sealed class BuildingBlockCatalogTests
     }
 
     [Theory]
-    [InlineData(typeof(DistributedEventHandlerSingleChanged), "eventbus.distributed-handler")]
-    [InlineData(typeof(DistributedEventHandlerBatchChanged), "eventbus.distributed-batch-handler")]
-    public void Discovery_WhenDistributedHandlerUsesSharedPrefix_ShouldAcceptSingleAndBatchConsumers(
+    [InlineData(typeof(EventHandlerSingleChanged), "eventbus.handler")]
+    [InlineData(typeof(EventHandlerBatchChanged), "eventbus.batch-handler")]
+    public void Discovery_WhenHandlerUsesSharedPrefix_ShouldAcceptSingleAndBatchConsumers(
         Type handlerType, string executionPoint)
     {
         var catalog = CreateNamingCatalog(handlerType, BuildingBlockNamingMode.Strict);
 
-        var handler = catalog.GetAll<DistributedEventHandlerBuildingBlock>().Should().ContainSingle().Which;
+        var handler = catalog.GetAll<EventHandlerBuildingBlock>().Should().ContainSingle().Which;
         handler.EventType.Should().Be(typeof(EventChanged<string>));
-        handler.Kind.Should().Be(BuildingBlockKind.DistributedEventHandler);
+        handler.Kind.Should().Be(BuildingBlockKind.EventHandler);
         handler.ExecutionPoints.Should().Equal(executionPoint);
         handler.Alerts.Should().NotContain(alert => alert.Source == "NamingConvention");
     }
@@ -296,7 +296,7 @@ public sealed class BuildingBlockCatalogTests
     [Fact]
     public void GetDomainEvents_WhenClosedPayloadHasRecursiveProperties_ShouldTerminateItsSampleGraph()
     {
-        var catalog = CreateCatalog(typeof(EventChanged<>), typeof(DistributedEventHandlerNodeChanged));
+        var catalog = CreateCatalog(typeof(EventChanged<>), typeof(EventHandlerNodeChanged));
 
         var descriptor = CreateService(catalog).GetDomainEvents().Should().ContainSingle().Which;
 
@@ -769,33 +769,33 @@ public sealed class BuildingBlockCatalogTests
         public HierarchyNode? Parent { get; set; }
     }
 
-    public sealed class DistributedEventHandlerNodeChanged : IDistributedEventHandler<EventChanged<HierarchyNode>>
+    public sealed class EventHandlerNodeChanged : IEventHandler<EventChanged<HierarchyNode>>
     {
         public Task HandleEventAsync(EventChanged<HierarchyNode> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerTextChanged : IDistributedEventHandler<EventChanged<string>>
+    public sealed class EventHandlerTextChanged : IEventHandler<EventChanged<string>>
     {
         public Task HandleEventAsync(EventChanged<string> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class LocalEventHandlerTextChanged : ILocalEventHandler<EventChanged<string>>
+    public sealed class EventHandlerMirrorTextChanged : IEventHandler<EventChanged<string>>
     {
         public Task HandleEventAsync(EventChanged<string> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerNumberChanged : IDistributedEventHandler<EventChanged<int>>
+    public sealed class EventHandlerNumberChanged : IEventHandler<EventChanged<int>>
     {
         public Task HandleEventAsync(EventChanged<int> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerSingleChanged : IDistributedEventHandler<EventChanged<string>>
+    public sealed class EventHandlerSingleChanged : IEventHandler<EventChanged<string>>
     {
         public Task HandleEventAsync(EventChanged<string> eventData, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 
-    public sealed class DistributedEventHandlerBatchChanged : IDistributedBatchEventHandler<EventChanged<string>>
+    public sealed class EventHandlerBatchChanged : IBatchEventHandler<EventChanged<string>>
     {
         public Task HandleBatchAsync(IReadOnlyList<EventChanged<string>> events, CancellationToken cancellationToken)
             => Task.CompletedTask;

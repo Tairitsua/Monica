@@ -23,7 +23,7 @@ public sealed class ModuleEventBusCompositionTests
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
             monica.AddEventBus(options => options.DisableAutoDiscovery = true)
-                .UseNoOpDistributedEventBus();
+                .UseNoOp();
         });
 
         compose.Should().NotThrow();
@@ -41,13 +41,13 @@ public sealed class ModuleEventBusCompositionTests
         AssertTransient<OtherLocalHandler>(scope);
         AssertTransient<BatchHandler>(scope);
         Assert.Null(scope.ServiceProvider.GetService<MarkerOnlyHandler>());
-        AssertTransient<IDistributedEventHandler<DistributedNotice>>(scope);
-        AssertTransient<IDistributedBatchEventHandler<BatchNotice>>(scope);
+        AssertTransient<IEventHandler<DistributedNotice>>(scope);
+        AssertTransient<IBatchEventHandler<BatchNotice>>(scope);
 
-        var handlers = scope.ServiceProvider.GetServices<ILocalEventHandler<LocalNotice>>().ToArray();
+        var handlers = scope.ServiceProvider.GetServices<IEventHandler<LocalNotice>>().ToArray();
         handlers.Select(handler => handler.GetType()).Should()
             .BeEquivalentTo(new[] { typeof(LocalAndDistributedHandler), typeof(OtherLocalHandler) });
-        Assert.All(scope.ServiceProvider.GetServices<ILocalEventHandler<LocalNotice>>(),
+        Assert.All(scope.ServiceProvider.GetServices<IEventHandler<LocalNotice>>(),
             handler => Assert.DoesNotContain(handlers, first => ReferenceEquals(first, handler)));
     }
 
@@ -91,18 +91,18 @@ public sealed class ModuleEventBusCompositionTests
     private sealed record DistributedNotice;
     private sealed record BatchNotice;
 
-    private sealed class LocalAndDistributedHandler : ILocalEventHandler<LocalNotice>, IDistributedEventHandler<DistributedNotice>
+    private sealed class LocalAndDistributedHandler : IEventHandler<LocalNotice>, IEventHandler<DistributedNotice>
     {
         public Task HandleEventAsync(LocalNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task HandleEventAsync(DistributedNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class OtherLocalHandler : ILocalEventHandler<LocalNotice>
+    private sealed class OtherLocalHandler : IEventHandler<LocalNotice>
     {
         public Task HandleEventAsync(LocalNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class BatchHandler : IDistributedBatchEventHandler<BatchNotice>
+    private sealed class BatchHandler : IBatchEventHandler<BatchNotice>
     {
         public Task HandleBatchAsync(IReadOnlyList<BatchNotice> events, CancellationToken cancellationToken)
             => Task.CompletedTask;

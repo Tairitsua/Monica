@@ -10,11 +10,9 @@ namespace Monica.EventBus.UI.State;
 internal sealed class EventBusRuntimeTestHandlerFactory(
     IServiceScopeFactory serviceScopeFactory,
     Type eventType,
-    EventSubscriptionScope scope,
     Func<object, Task> onEvent) : IEventHandlerFactory
 {
     private readonly Type _eventType = eventType;
-    private readonly EventSubscriptionScope _scope = scope;
     private readonly Func<object, Task> _onEvent = onEvent;
 
     /// <inheritdoc />
@@ -23,10 +21,7 @@ internal sealed class EventBusRuntimeTestHandlerFactory(
         var serviceScope = serviceScopeFactory.CreateAsyncScope();
         try
         {
-            var handlerType = _scope == EventSubscriptionScope.Local
-                ? typeof(EventBusRuntimeLocalTestHandler<>).MakeGenericType(_eventType)
-                : typeof(EventBusRuntimeDistributedTestHandler<>).MakeGenericType(_eventType);
-
+            var handlerType = typeof(EventBusRuntimeTestHandler<>).MakeGenericType(_eventType);
             var handler = (IEventHandler)Activator.CreateInstance(handlerType, _onEvent)!;
             return new EventHandlerExecutionScope(
                 handler,

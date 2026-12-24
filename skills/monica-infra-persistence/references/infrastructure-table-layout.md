@@ -27,7 +27,7 @@ Business entities are never rewritten. Prefer one physical application database 
 
 Built-in capability adapters recognize the installed PostgreSQL, GaussDB, and SQLite provider types exactly. For another relational provider, supply `InfrastructureProviderCapabilities` explicitly; for example, a MySQL adapter uses `new(false, 64)` because its `SCHEMA` is a database synonym. Unknown providers may use `DefaultSchema` without capabilities, but need an identifier limit before opting into Monica history. Capabilities never come from a connection string or a substring of a provider name.
 
-The policy adds no prefix and does not strip existing module-owned identifiers. Repository marks `MonicaOutbox`, `MonicaInbox`, and `MonicaLeases`. Configuration, JobScheduler, and Kafka console mark their own existing tables. Placement does not enable these stores, merge data, share dispatchers, or make two connections one transaction.
+The policy adds no prefix and does not strip existing module-owned identifiers. Repository marks `MonicaOutbox` and `MonicaInbox`. The lease provider marks `MonicaLeases`. Configuration, JobScheduler, and Kafka console mark their own existing tables. Placement does not enable these stores, merge data, share dispatchers, or make two connections one transaction.
 
 Schema support is resolved without database I/O. A missing schema or denied permission is an error for deployment to address, never a reason to fall back. Prepare the infrastructure schema before the provider's first history-table access requires it; prove bootstrap order on an empty instance of the actual provider.
 

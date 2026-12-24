@@ -52,8 +52,7 @@ public sealed class EventTransportBatchTests
     }
 
     private static EventMessage Message(string id, string topic = "topic", byte[]? body = null) => new(
-        new EventDeliveryMetadata(id, "source", "event", topic, null, null, null),
-        EventSubscriptionScope.Distributed, body ?? "{}"u8.ToArray());
+        new EventDeliveryMetadata(id, "source", "event", topic, null, null, null), body ?? "{}"u8.ToArray());
 
     private sealed class Transport(EventBatchLimits limits) : IEventBatchTransport
     {
@@ -61,11 +60,11 @@ public sealed class EventTransportBatchTests
         public IReadOnlyList<EventSendResult>? Results { get; init; }
         public List<EventMessage[]> Groups { get; } = [];
         public List<EventMessage> Singles { get; } = [];
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
         {
             Singles.Add(message);
             Groups.Add([message]);
-            return Task.CompletedTask;
+            return Task.FromResult(EventSendResult.Accepted);
         }
         public Task<IReadOnlyList<EventSendResult>> SendBatchAsync(IReadOnlyList<EventMessage> messages, CancellationToken cancellationToken)
         {

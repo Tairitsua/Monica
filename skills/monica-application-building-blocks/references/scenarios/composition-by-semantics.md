@@ -11,7 +11,7 @@ Start with one business outcome. Identify the state owner, which writes must suc
 | Deduct credit in another domain in the same commit | [Check placement and stores](#what-must-commit-together) before calling `ICreditCommandApi`. |
 | Credit requires remote execution | An active physical transaction cannot cross HTTP. If joint success is mandatory, change placement or revisit the promise before splitting commits. |
 | Notify Fulfillment reliably after approval | Stage an [approval event](../templates/domain-event.md) with `[Outbox]`. Protect the receiver from duplicates. |
-| Refresh a rebuildable local cache | Publish to a [local handler](../templates/event-handler.md#local-handler-example) after commit if missing a refresh is acceptable. |
+| Refresh a rebuildable local cache | Publish to a [handler on an in-process bus](../templates/event-handler.md#handler-example) after commit if missing a refresh is acceptable. |
 | Return a durable receipt before slow processing | Persist acceptance first. Process pending work in another short transaction. Define recovery after interruption. |
 | Schedule a check or allow operators to rerun it | Use a [job](../templates/job.md) with its own execution identity. |
 | Several entry points can approve the same order | Protect all writers with the same [database concurrency contract](aggregate-concurrency.md). |

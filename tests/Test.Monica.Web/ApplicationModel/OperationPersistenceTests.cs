@@ -26,9 +26,8 @@ public sealed class OperationPersistenceTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new PersistenceFactory(current: DbContextProviderType.Default).CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        await scope.Resolve<IDistributedEventBus>().SubscribeAsync<ForeignOrderNotice, WorkerNoticeHandler>();
-        var message = scope.Resolve<IEventMessageFactory>().Prepare(typeof(ForeignOrderNotice), new ForeignOrderNotice("received"),
-            EventSubscriptionScope.Distributed);
+        await scope.Resolve<IEventBus>().SubscribeAsync<ForeignOrderNotice, WorkerNoticeHandler>();
+        var message = scope.Resolve<IEventMessageFactory>().Prepare(typeof(ForeignOrderNotice), new ForeignOrderNotice("received"));
         await scope.Resolve<IEventReceiveDispatcher>().DispatchAsync(message, token);
         await scope.Resolve<IEventReceiveDispatcher>().DispatchAsync(message, token);
         await app.VerifyAsync<OrderingContext>(async (db, ct) =>
@@ -150,7 +149,7 @@ public sealed class OperationPersistenceTests
             });
             builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddTestRouting();
-            builder.AddEventBus().UseNoOpDistributedEventBus();
+            builder.AddEventBus().UseNoOp();
             var repository = builder.AddRepository()
                 .AddDbContext<HostContext>(_ => throw new InvalidOperationException("The host store must not be selected."))
                 .AddDbContext<OrderingHistoryContext>(db => db.UseSqlite("Data Source=unused"), history);

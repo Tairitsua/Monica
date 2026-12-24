@@ -71,7 +71,7 @@ public sealed class RepositorySaveTransactionTests
             db.Database.AutoSavepointsEnabled = autoSavepoints;
             var row = new GeneratedKeyRow { Title = "generated" };
             db.Add(row);
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("explicit"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("explicit"), cancellationToken: Token);
             Assert.Equal(1, await SaveAsync(db, useAsync));
             key = row.Id;
             Assert.Equal(autoSavepoints, db.Database.AutoSavepointsEnabled);
@@ -106,7 +106,7 @@ public sealed class RepositorySaveTransactionTests
         {
             var db = scope.Resolve<TestRepositoryDbContext>();
             observer.Reset();
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("message only"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("message only"), cancellationToken: Token);
             Assert.False(db.ChangeTracker.HasChanges());
             Assert.Equal(0, await SaveAsync(db, useAsync));
         }, cancellationToken: Token);
@@ -218,7 +218,7 @@ public sealed class RepositorySaveTransactionTests
             if (!empty)
             {
                 db.Add(new HardDeleteRow { Title = "must roll back" });
-                await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("must not flush"), cancellationToken: Token);
+                await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("must not flush"), cancellationToken: Token);
             }
 
             var saveFailure = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => SaveAsync(db, useAsync));
@@ -268,7 +268,7 @@ public sealed class RepositorySaveTransactionTests
                 }
             };
             db.Add(new HardDeleteRow { Title = "must roll back" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("must roll back"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("must roll back"), cancellationToken: Token);
 
             var saveFailure = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => SaveAsync(db, useAsync));
             Assert.Same(firstFailure, saveFailure.FirstFailure);

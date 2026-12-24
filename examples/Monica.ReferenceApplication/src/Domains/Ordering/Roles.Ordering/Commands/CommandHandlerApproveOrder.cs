@@ -12,7 +12,7 @@ namespace Roles.Ordering.Commands;
 
 /// <summary>Approve order.</summary>
 [BuildingBlockMetadata("Approve order")]
-internal sealed class CommandHandlerApproveOrder(IRepositoryOrder repository, ILocalEventBus localEventBus) : CommandHandler<IOrderingCommandApi>
+internal sealed class CommandHandlerApproveOrder(IRepositoryOrder repository, IEventBus localEventBus) : CommandHandler<IOrderingCommandApi>
 {
     /// <inheritdoc cref="IOrderingCommandApi.ApproveOrderAsync"/>
     [PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/commands/ApproveOrder")]

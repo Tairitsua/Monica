@@ -33,7 +33,7 @@ public sealed class ManualEventDeliveryTests
                     options.ExcludeDefault();
                     options.Add(assembly);
                 });
-                monica.AddEventBus().UseNoOpDistributedEventBus();
+                monica.AddEventBus().UseNoOp();
             });
         using var host = builder.Build();
         var token = TestContext.Current.CancellationToken;
@@ -46,10 +46,9 @@ public sealed class ManualEventDeliveryTests
         var selected = targets.Single(subscription => subscription.HandlerType == typeof(SelectedHandler));
         var dispatcher = host.Services.GetRequiredService<IEventReceiveDispatcher>();
         var message = host.Services.GetRequiredService<IEventMessageFactory>()
-            .Prepare(typeof(TestNotice), new TestNotice("manual"), EventSubscriptionScope.Distributed);
+            .Prepare(typeof(TestNotice), new TestNotice("manual"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchAsync(message, token));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchSelectedAsync(message, [selected.Id], token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => registry.ActivateAsync(selected.Id, token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => selected.ActivateAsync());
         await dispatcher.DispatchTestAsync(message, [selected.Id], token);
@@ -82,7 +81,7 @@ public sealed class ManualEventDeliveryTests
         public List<string?> MessageIds { get; } = [];
     }
 
-    public sealed class SelectedHandler : IDistributedEventHandler<TestNotice>, IAsyncDisposable
+    public sealed class SelectedHandler : IEventHandler<TestNotice>, IAsyncDisposable
     {
         private readonly Recorder _recorder;
         private readonly IEventDeliveryContext _delivery;
@@ -100,7 +99,7 @@ public sealed class ManualEventDeliveryTests
         public ValueTask DisposeAsync() { _recorder.Disposals++; return ValueTask.CompletedTask; }
     }
 
-    public sealed class OtherHandler(Recorder recorder) : IDistributedEventHandler<TestNotice>
+    public sealed class OtherHandler(Recorder recorder) : IEventHandler<TestNotice>
     {
         public Task HandleEventAsync(TestNotice eventData, CancellationToken cancellationToken)
         { recorder.OtherDeliveries++; return Task.CompletedTask; }

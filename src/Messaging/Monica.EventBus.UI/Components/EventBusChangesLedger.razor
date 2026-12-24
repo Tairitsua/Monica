@@ -113,7 +113,7 @@
                             </div></td>
                             <td data-label="@L["Precision:ChColTopic"]"><div class="eb-cell-stack">
                                 <code class="eb-topic-code mono eb-break">@row.TopicName</code>
-                                <EventBusTransportBadge Distributed="@(row.Scope == EventSubscriptionScope.Distributed)" Kind="@kind" ServiceKey="@row.ServiceKey" />
+                                <EventBusTransportBadge Distributed="@(row.Scope == EventTransportLocality.CrossHost)" Kind="@kind" ServiceKey="@row.ServiceKey" />
                             </div></td>
                             <td data-label="@L["Precision:ChColRegistration"]"><span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span></td>
                             <td data-label="@L["Precision:ChColRuntime"]"><EventBusRuntimeBadge Scope="@row.Scope" Status="@row.TopicStatus" /></td>

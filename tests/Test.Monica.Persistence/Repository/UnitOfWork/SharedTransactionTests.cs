@@ -320,12 +320,12 @@ public sealed class SharedTransactionTests
             await setup.ServiceProvider.GetRequiredService<TestRepositoryDbContext>()
                 .Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         await using (var subscriptionScope = host.Services.CreateAsyncScope())
-            await subscriptionScope.ServiceProvider.GetRequiredService<IDistributedEventBus>()
+            await subscriptionScope.ServiceProvider.GetRequiredService<IEventBus>()
                 .SubscribeAsync<SharedIncomingNotice, SharedInboxHandler>();
         EventMessage message;
         await using (var scope = host.Services.CreateAsyncScope())
             message = scope.ServiceProvider.GetRequiredService<IEventMessageFactory>().Prepare(
-                typeof(SharedIncomingNotice), new SharedIncomingNotice("transactional"), EventSubscriptionScope.Distributed);
+                typeof(SharedIncomingNotice), new SharedIncomingNotice("transactional"));
         var receiver = host.Services.GetRequiredService<IEventReceiveDispatcher>();
         await receiver.DispatchAsync(message, TestContext.Current.CancellationToken);
         await receiver.DispatchAsync(message, TestContext.Current.CancellationToken);
@@ -552,7 +552,7 @@ public sealed class SharedTransactionTests
                 }, secondParticipation);
             if (withOutbox)
             {
-                monica.AddEventBus().UseNoOpDistributedEventBus();
+                monica.AddEventBus().UseNoOp();
                 repository.AddOutbox<TestRepositoryDbContext>(options => options.EnableWorker = false);
                 if (!withInbox)
                     repository.AddEntityEventProjections<SecondDbContext>(options =>
@@ -609,7 +609,7 @@ public sealed record SharedIncomingNotice(string Value);
 public sealed class SharedInboxHandler(
     TestRepositoryDbContext primary,
     SharedTransactionTests.SecondDbContext secondary,
-    IDistributedEventBus bus) : IDistributedEventHandler<SharedIncomingNotice>
+    IEventBus bus) : IEventHandler<SharedIncomingNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic,
         DbContextTypes = new[] { typeof(TestRepositoryDbContext), typeof(SharedTransactionTests.SecondDbContext) })]

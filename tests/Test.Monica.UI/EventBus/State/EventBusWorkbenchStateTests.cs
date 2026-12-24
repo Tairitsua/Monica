@@ -47,17 +47,17 @@ public sealed class EventBusWorkbenchStateTests
         await using var scope = application.CreateScope(Token);
         var state = scope.Resolve<EventBusWorkbenchState>();
         var store = scope.Resolve<ITopicSubscriptionStatusStore>();
-        _ = await SubscribeAsync(registry, null, EventSubscriptionScope.Local);
-        _ = await SubscribeAsync(registry, "default", EventSubscriptionScope.Local);
-        _ = await SubscribeAsync(registry, "orders", EventSubscriptionScope.Local);
-        var inactive = await SubscribeAsync(registry, "Orders", EventSubscriptionScope.Local);
+        _ = await SubscribeAsync(registry, null, EventTransportLocality.InProcess);
+        _ = await SubscribeAsync(registry, "default", EventTransportLocality.InProcess);
+        _ = await SubscribeAsync(registry, "orders", EventTransportLocality.InProcess);
+        var inactive = await SubscribeAsync(registry, "Orders", EventTransportLocality.InProcess);
         await registry.DeactivateAsync(inactive.Id, Token);
-        var failed = await SubscribeAsync(registry, "orders", EventSubscriptionScope.Distributed, autoDiscovered: true);
-        var unknown = await SubscribeAsync(registry, "missing", EventSubscriptionScope.Distributed);
-        _ = await SubscribeAsync(registry, null, EventSubscriptionScope.Local, hidden: true);
-        store.ReportState("orders", "orders.approved", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed);
-        store.ReportState(null, "unreferenced", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
-        store.ReportError("orders", "orders.approved", "receiver failed");
+        var failed = await SubscribeAsync(registry, "external", EventTransportLocality.CrossHost, autoDiscovered: true);
+        var unknown = await SubscribeAsync(registry, "missing", EventTransportLocality.CrossHost);
+        _ = await SubscribeAsync(registry, null, EventTransportLocality.InProcess, hidden: true);
+        store.ReportState("external", "orders.approved", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed);
+        store.ReportState("external", "unreferenced", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
+        store.ReportError("external", "orders.approved", "receiver failed");
 
         await state.RefreshAsync(Token);
 
@@ -75,21 +75,21 @@ public sealed class EventBusWorkbenchStateTests
         capture.Statistics.ManualSubscriptionCount.Should().Be(5);
         capture.Subscriptions.Single(row => row.SubscriptionId == unknown.Id.ToString()).TopicStatus.Should().BeNull();
         var failedRow = capture.Subscriptions.Single(row => row.SubscriptionId == failed.Id.ToString());
-        failedRow.TopicStatus.Should().BeSameAs(capture.TopicStatuses.Single(topic => topic.ServiceKey == "orders"));
+        failedRow.TopicStatus.Should().BeSameAs(capture.TopicStatuses.Single(topic => topic.ServiceKey == "external" && topic.TopicName == "orders.approved"));
         failedRow.TopicRuntimeState.Should().Be(TopicSubscriptionRuntimeState.Failed);
         // Standard host seams replace the default buses and transport with RecordingEventBus; keyed local buses remain real.
         capture.Providers.Should().HaveCount(5);
         capture.Providers.Where(provider => !provider.IsDistributed).Should().HaveCount(4);
         var defaultLocal = capture.Providers.Single(provider => provider.ServiceKey is null && !provider.IsDistributed);
-        var defaultDistributed = capture.Providers.Single(provider => provider.ServiceKey is null && provider.IsDistributed);
+        var external = capture.Providers.Single(provider => provider.ServiceKey == "external" && provider.IsDistributed);
         defaultLocal.SubscriptionCount.Should().Be(1);
         defaultLocal.ActiveSubscriptionCount.Should().Be(1);
-        defaultDistributed.SubscriptionCount.Should().Be(0, "a distributed provider must not count a local handler sharing its null key");
-        defaultDistributed.ActiveSubscriptionCount.Should().Be(0);
-        defaultDistributed.UnhealthyTopicCount.Should().Be(1, "its topic evidence includes the unreferenced default-key topic");
-        defaultDistributed.ProviderType.Should().Be(EventBusProviderKind.Unknown, "the recording seam has no registered provider-module metadata");
-        defaultDistributed.Capabilities.Should().Be(EventBusProviderCapabilities.None);
-        defaultDistributed.UniqueId.Should().NotBe(defaultLocal.UniqueId);
+        external.SubscriptionCount.Should().Be(1);
+        external.ActiveSubscriptionCount.Should().Be(1);
+        external.UnhealthyTopicCount.Should().Be(2);
+        external.ProviderType.Should().Be(EventBusProviderKind.Unknown, "the recording seam has no registered provider-module metadata");
+        external.Capabilities.Should().Be(EventBusProviderCapabilities.None);
+        external.UniqueId.Should().NotBe(defaultLocal.UniqueId);
         capture.Providers.Single(provider => provider.ServiceKey == "default" && !provider.IsDistributed).SubscriptionCount.Should().Be(1);
         capture.Providers.Single(provider => provider.ServiceKey == "orders" && !provider.IsDistributed).SubscriptionCount.Should().Be(1);
         capture.Providers.Single(provider => provider.ServiceKey == "Orders" && !provider.IsDistributed).ActiveSubscriptionCount.Should().Be(0);
@@ -98,7 +98,7 @@ public sealed class EventBusWorkbenchStateTests
         {
             ServiceKey = "orders",
             SelectedProvider = capture.Providers.Single(provider => provider.ServiceKey == "orders" && !provider.IsDistributed)
-        }).Should().ContainSingle().Which.Scope.Should().Be(EventSubscriptionScope.Local);
+        }).Should().ContainSingle().Which.Scope.Should().Be(EventTransportLocality.InProcess);
         state.RefreshError.Should().BeNull();
         state.HasAttemptedCapture.Should().BeTrue();
         state.IsRefreshing.Should().BeFalse();
@@ -116,17 +116,17 @@ public sealed class EventBusWorkbenchStateTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var state = scope.Resolve<EventBusWorkbenchState>();
-        var first = await SubscribeAsync(registry, null, EventSubscriptionScope.Local);
+        var first = await SubscribeAsync(registry, null, EventTransportLocality.InProcess);
         registry.SetReadHook(call =>
         {
             if (call != 2) return;
             registry.DeactivateAsync(first.Id, Token).GetAwaiter().GetResult();
-            SubscribeAsync(registry, null, EventSubscriptionScope.Local).GetAwaiter().GetResult();
+            SubscribeAsync(registry, null, EventTransportLocality.InProcess).GetAwaiter().GetResult();
         });
 
         await state.RefreshAsync(Token);
 
-        registry.ReadCount.Should().Be(2, "only handler capture and service key discovery need the registry");
+        registry.ReadCount.Should().Be(1, "provider discovery reads transport registrations only");
         var capture = state.Snapshot!;
         capture.Subscriptions.Should().ContainSingle().Which.State.Should().Be(EventSubscriptionState.Active);
         capture.Statistics.TotalSubscriptions.Should().Be(1);
@@ -134,10 +134,8 @@ public sealed class EventBusWorkbenchStateTests
         var provider = capture.Providers.Single(row => row.ServiceKey is null && !row.IsDistributed);
         provider.SubscriptionCount.Should().Be(1, "a second service read must not replace the capture's handler scope");
         provider.ActiveSubscriptionCount.Should().Be(1);
-        var distributed = capture.Providers.Single(row => row.ServiceKey is null && row.IsDistributed);
-        distributed.SubscriptionCount.Should().Be(0, "neither captured nor later local handlers belong to the default distributed scope");
-        distributed.ActiveSubscriptionCount.Should().Be(0);
-        registry.Inner.GetAll().Should().HaveCount(2).And.ContainSingle(row => row.State == EventSubscriptionState.Inactive);
+        capture.Providers.Should().NotContain(row => row.ServiceKey == null && row.IsDistributed);
+        registry.Inner.GetAll().Should().ContainSingle();
     }
 
     [Fact]
@@ -156,7 +154,7 @@ public sealed class EventBusWorkbenchStateTests
         state.Statistics.Should().BeNull();
         state.RefreshError.Should().NotBeNullOrWhiteSpace();
         registry.SetReadHook(null);
-        _ = await SubscribeAsync(registry, null, EventSubscriptionScope.Local);
+        _ = await SubscribeAsync(registry, null, EventTransportLocality.InProcess);
         await state.RefreshAsync(Token);
         var successful = state.Snapshot;
         registry.SetReadHook(_ => throw new InvalidOperationException("registry unavailable again"));
@@ -182,7 +180,7 @@ public sealed class EventBusWorkbenchStateTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var state = scope.Resolve<EventBusWorkbenchState>();
-        _ = await SubscribeAsync(registry, null, EventSubscriptionScope.Local);
+        _ = await SubscribeAsync(registry, null, EventTransportLocality.InProcess);
         await state.RefreshAsync(Token);
         var capture = state.Snapshot;
         registry.SetReadHook(_ => throw new InvalidOperationException("previous error"));
@@ -275,7 +273,7 @@ public sealed class EventBusWorkbenchStateTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var state = scope.Resolve<EventBusWorkbenchState>();
-        _ = await SubscribeAsync(registry, "orders", EventSubscriptionScope.Distributed);
+        _ = await SubscribeAsync(registry, "orders", EventTransportLocality.CrossHost);
         await state.RefreshAsync(Token);
         var capture = state.Snapshot!;
         var notificationRow = EventBusWorkbenchState.CloneSubscription(capture.Subscriptions.Single());
@@ -349,7 +347,7 @@ public sealed class EventBusWorkbenchStateTests
             HandlerType = "Handlers.ApprovalHandler",
             ActionMethodSignature = "handler-signature",
             State = EventSubscriptionState.Active,
-            Scope = EventSubscriptionScope.Distributed,
+            Scope = EventTransportLocality.CrossHost,
             TopicStatus = TopicStatus("Orders", "orders.approved", errors),
             Metadata = new Dictionary<string, string> { ["origin"] = "registry" }
         };
@@ -380,13 +378,12 @@ public sealed class EventBusWorkbenchStateTests
         Factory.CreateAsync(scenario => scenario.With<IEventSubscriptionRegistry>(registry), Token);
 
     private static Task<IEventSubscription> SubscribeAsync(
-        IEventSubscriptionRegistry registry, string? key, EventSubscriptionScope scope,
+        IEventSubscriptionRegistry registry, string? key, EventTransportLocality scope,
         bool autoDiscovered = false, bool hidden = false) => registry.SubscribeAsync(new EventSubscriptionDescriptor
         {
             EventType = typeof(SampleEvent),
             TopicName = "orders.approved",
             HandlerFactory = new MetadataOnlyHandlerFactory(),
-            Scope = scope,
             ServiceKey = key,
             IsAutoDiscovered = autoDiscovered,
             Metadata = hidden ? new Dictionary<string, object> { ["Monica.EventBusUI.TestListener"] = true } : null

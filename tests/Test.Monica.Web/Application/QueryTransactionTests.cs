@@ -72,7 +72,7 @@ public sealed class QueryTransactionTests
             var result = await scope.Resolve<IOrderingQueryApi>().ReadTransactionAsync(new(rejection), token);
             Assert.Equal(rejection, result.Status);
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "handled query rejection" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new TransactionCompleted(), cancellationToken: token);
+            await scope.Resolve<IEventBus>().PublishAsync(new TransactionCompleted(), cancellationToken: token);
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
         {

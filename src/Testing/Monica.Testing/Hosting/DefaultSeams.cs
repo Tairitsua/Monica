@@ -1,3 +1,4 @@
+using Monica.EventBus.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -40,14 +41,15 @@ public static class DefaultSeams
         services.AddSingleton<IDistributedStateStore, InMemoryDistributedStateStore>();
 
         services.RemoveAll<RecordingEventBus>();
-        services.RemoveAll<ILocalEventBus>();
-        services.RemoveAll<IDistributedEventBus>();
+        services.RemoveAll<IEventBus>();
         services.RemoveAll<IEventTransport>();
+        // A recording transport stands in for the default broker unless a host already selected a provider.
+        if (!services.Any(d => d.ServiceType == typeof(EventTransportRegistration)
+            && d.ImplementationInstance is EventTransportRegistration { ServiceKey: null }))
+            services.AddSingleton(new EventTransportRegistration(null, EventTransportLocality.CrossHost));
         services.AddSingleton<RecordingEventBus>();
         services.AddSingleton<IEventTransport>(sp => sp.GetRequiredService<RecordingEventBus>());
-        services.AddScoped<ILocalEventBus>(sp => new ScopedLocalEventBusGateway(
-            sp.GetRequiredService<RecordingEventBus>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
-        services.AddScoped<IDistributedEventBus>(sp => new ScopedDistributedEventBusGateway(
+        services.AddScoped<IEventBus>(sp => new ScopedEventBusGateway(
             sp.GetRequiredService<RecordingEventBus>(), sp.GetRequiredService<IEventMessageFactory>(), sp));
 
         return services;

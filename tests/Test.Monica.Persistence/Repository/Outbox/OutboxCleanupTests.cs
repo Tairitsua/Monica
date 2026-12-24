@@ -62,7 +62,7 @@ public sealed class OutboxCleanupTests
     {
         var time = new OutboxTestTimeProvider();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var commands = new CleanupCommands { AfterCommit = cancellation.Cancel };
+        var commands = new CleanupCommands { AfterDelete = cancellation.Cancel };
         await using var app = await CreateAsync(time, commands);
         await SeedAsync(app, time, expiredCount: 7);
         commands.Recording = true;
@@ -77,19 +77,20 @@ public sealed class OutboxCleanupTests
     }
 
     [Fact]
-    public async Task CleanupAsync_WhenCancelledBeforeBatchCommit_ShouldRollBackThatBatch()
+    public async Task CleanupAsync_WhenCancelledBeforeExecution_ShouldLeaveEveryRow()
     {
         var time = new OutboxTestTimeProvider();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var commands = new CleanupCommands { AfterDelete = cancellation.Cancel };
+        var commands = new CleanupCommands();
         await using var app = await CreateAsync(time, commands);
         await SeedAsync(app, time, expiredCount: 7);
         commands.Recording = true;
+        cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             app.Services.GetRequiredService<OutboxDispatcher<TestRepositoryDbContext>>().CleanupAsync(cancellation.Token));
 
-        Assert.Equal(new[] { 3 }, commands.Deleted);
+        Assert.Empty(commands.Deleted);
         commands.Recording = false;
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
             Assert.Equal(7, await db.Set<OutboxMessage>().CountAsync(x => x.MessageId.StartsWith("expired-"), ct)), Token);
@@ -168,8 +169,6 @@ public sealed class OutboxCleanupTests
     [InlineData("CleanupInterval", -1)]
     [InlineData("CleanupTimeBudget", 0)]
     [InlineData("CleanupTimeBudget", -1)]
-    [InlineData("StatusInterval", 0)]
-    [InlineData("StatusInterval", -1)]
     public async Task AddOutbox_WhenMaintenanceLimitsAreInvalid_ShouldRejectConfiguration(string option, int value)
     {
         var factory = new RepositoryScenarioFactory(configureOutbox: options =>
@@ -179,7 +178,6 @@ public sealed class OutboxCleanupTests
                 case "CleanupBatchSize": options.CleanupBatchSize = value; break;
                 case "CleanupInterval": options.CleanupInterval = TimeSpan.FromSeconds(value); break;
                 case "CleanupTimeBudget": options.CleanupTimeBudget = TimeSpan.FromSeconds(value); break;
-                case "StatusInterval": options.StatusInterval = TimeSpan.FromSeconds(value); break;
             }
         });
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => factory.CreateAsync(cancellationToken: Token));
@@ -216,13 +214,11 @@ public sealed class OutboxCleanupTests
         };
     }
 
-    private sealed class CleanupCommands : DbCommandInterceptor, IDbTransactionInterceptor
+    private sealed class CleanupCommands : DbCommandInterceptor
     {
         public bool Recording { get; set; }
         public int FailOnDelete { get; init; }
         public Action? AfterDelete { get; init; }
-        public Action? AfterCommit { get; init; }
-        private readonly HashSet<DbTransaction> _cleanupTransactions = [];
         public List<string> Commands { get; } = [];
         public List<int> Deleted { get; } = [];
         public List<(string Name, object? Value)> Parameters { get; } = [];
@@ -242,8 +238,7 @@ public sealed class OutboxCleanupTests
                 Commands.Add(command.CommandText);
                 Parameters.Clear();
                 Parameters.AddRange(command.Parameters.Cast<DbParameter>().Select(p => (p.ParameterName, p.Value)));
-                Assert.NotNull(command.Transaction);
-                _cleanupTransactions.Add(command.Transaction);
+                Assert.Null(command.Transaction);
                 if (Commands.Count == FailOnDelete) throw new IOException("Cleanup database command failed.");
             }
             return ValueTask.FromResult(result);
@@ -260,11 +255,5 @@ public sealed class OutboxCleanupTests
             return ValueTask.FromResult(result);
         }
 
-        public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
-            CancellationToken cancellationToken = default)
-        {
-            if (_cleanupTransactions.Remove(transaction)) AfterCommit?.Invoke();
-            return Task.CompletedTask;
-        }
     }
 }

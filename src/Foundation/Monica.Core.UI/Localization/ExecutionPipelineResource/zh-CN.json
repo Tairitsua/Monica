@@ -101,7 +101,7 @@
         "Faults": "行为链构建失败的计划数；失败结果会在当前宿主生命周期内缓存。"
       },
       "Concepts": {
-        "ExecutionPoint": "操作进入执行管线的稳定子系统边界，例如 eventbus.distributed-handler。",
+        "ExecutionPoint": "操作进入执行管线的稳定子系统边界，例如 eventbus.handler。",
         "BusinessOperation": "适配器是否将此执行标记为应用业务工作；行为可据此决定是否应用。",
         "TransactionMode": "两种模式都会加入已有的工作单元。没有工作单元时，只有“自动”模式会新建一个。",
         "PlanStatus": "行为链状态：构建中表示正在匹配，就绪表示链已可用，失败表示构建错误已缓存。",

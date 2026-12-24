@@ -26,8 +26,8 @@ When permissions, filters or reply versions depend on the connection, use [per-i
 
 ```csharp
 [ReceiveOnEachInstance]
-public sealed class DistributedEventHandlerUpdate(IUpdatesOperator hub)
-    : IDistributedEventHandler<Update>
+public sealed class EventHandlerUpdate(IUpdatesOperator hub)
+    : IEventHandler<Update>
 {
     public async Task HandleEventAsync(Update update, CancellationToken cancellationToken)
     {

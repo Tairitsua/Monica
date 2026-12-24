@@ -227,7 +227,7 @@ public sealed class GitRepositoryHistoryTests
     {
         var configuration = Options.Create(options);
         return new GitRepositoryService(configuration, new GitCredentialManager(configuration, resolvers),
-            provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<GitRepositoryService>.Instance);
+            NullLogger<GitRepositoryService>.Instance);
     }
 
     private static (string Branch, string Commit) SeedCommit(string sourcePath, string content)

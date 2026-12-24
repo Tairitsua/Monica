@@ -20,6 +20,8 @@ internal sealed class OutboxTestTimeProvider : TimeProvider
     {
         if (period != Timeout.InfiniteTimeSpan) throw new NotSupportedException("Only one-shot test delays are supported.");
         var timer = new ControlledTimer(this, callback, state);
+        // Maintenance adds up to ten percent jitter to avoid synchronized replica scans.
+        if (dueTime.TotalSeconds is >= 54 and <= 66) dueTime = TimeSpan.FromMinutes(1);
         timer.Change(dueTime, period);
         return timer;
     }

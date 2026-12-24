@@ -100,7 +100,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         sourceUnits["Samples.RepositorySampleEntity"].Kind.Should().Be(SourceBuildingBlockKind.Repository);
         sourceUnits["Samples.NativeStore"].Kind.Should().Be(SourceBuildingBlockKind.Repository);
         sourceUnits["Samples.SampleBatchHandler"].Should().BeEquivalentTo(new Classification(
-            SourceBuildingBlockKind.DistributedEventHandler, [EventBusExecutionPoints.DistributedBatchHandler.Value]));
+            SourceBuildingBlockKind.EventHandler, [EventBusExecutionPoints.BatchHandler.Value]));
         sourceUnits["Samples.SampleMonicaHostedService"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.HostedService,
             [
@@ -201,7 +201,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             typeof(IJob).Assembly.Location,
             typeof(IEntity).Assembly.Location,
             typeof(IRepository<>).Assembly.Location,
-            typeof(IDistributedEventHandler<>).Assembly.Location
+            typeof(IEventHandler<>).Assembly.Location
         };
         var references = trustedAssemblies.Concat(projectAssemblies)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -369,17 +369,17 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         [Configuration(DisplayName = "Base options")] public class SampleConfigurationBase { }
         public sealed class SampleInheritedConfiguration : SampleConfigurationBase { }
         public sealed record SampleEvent : IDomainEvent;
-        public sealed class SampleDistributedHandler : IDistributedEventHandler<SampleEvent>
+        public sealed class SampleDistributedHandler : IEventHandler<SampleEvent>
         {
             public Task HandleEventAsync(SampleEvent eventData, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }
-        public sealed class SampleLocalHandler : ILocalEventHandler<SampleEvent>
+        public sealed class SampleLocalHandler : IEventHandler<SampleEvent>
         {
             public Task HandleEventAsync(SampleEvent eventData, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }
-        public sealed class SampleBatchHandler : IDistributedBatchEventHandler<SampleEvent>
+        public sealed class SampleBatchHandler : IBatchEventHandler<SampleEvent>
         {
             public Task HandleBatchAsync(System.Collections.Generic.IReadOnlyList<SampleEvent> events,
                 CancellationToken cancellationToken) => Task.CompletedTask;

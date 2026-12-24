@@ -17,7 +17,7 @@
 @using Monica.UI.Shared.Components.States
 @{
     var rows = Workbench.RowListenerIds.Order(StringComparer.Ordinal).ToArray();
-    var defaultProvider = Workbench.Model?.Provider(EventSubscriptionScope.Distributed, null);
+    var defaultProvider = Workbench.Model?.Provider(EventTransportLocality.CrossHost, null);
     var listenerRole = ListenerTransport is { } transport
         ? SubscriptionViewModel.GetRuntimeStateRole(transport)
         : _ownsSubscription ? MoVisualRole.Success : _listenerFailed ? MoVisualRole.Error : MoVisualRole.Neutral;

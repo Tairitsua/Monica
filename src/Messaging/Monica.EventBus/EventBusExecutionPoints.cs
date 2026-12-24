@@ -7,16 +7,9 @@ namespace Monica.EventBus;
 /// </summary>
 public static class EventBusExecutionPoints
 {
-    /// <summary>
-    /// Represents one in-process event-handler delivery.
-    /// </summary>
-    public static readonly ExecutionPoint LocalHandler = new("eventbus.local-handler");
+    /// <summary>Processes one event in its own execution scope.</summary>
+    public static readonly ExecutionPoint Handler = new("eventbus.handler");
 
-    /// <summary>
-    /// Represents one distributed event-handler delivery attempt.
-    /// </summary>
-    public static readonly ExecutionPoint DistributedHandler = new("eventbus.distributed-handler");
-
-    /// <summary>Represents one atomic distributed batch-handler delivery attempt.</summary>
-    public static readonly ExecutionPoint DistributedBatchHandler = new("eventbus.distributed-batch-handler");
+    /// <summary>Represents one atomic batch-handler delivery attempt.</summary>
+    public static readonly ExecutionPoint BatchHandler = new("eventbus.batch-handler");
 }

@@ -10,10 +10,10 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string COMMAND_HANDLER = "Monica.Application.Abstractions.CommandHandler";
     private const string QUERY_HANDLER = "Monica.Application.Abstractions.QueryHandler";
     private const string RESOURCE_SERVICE = "Monica.Application.Abstractions.ResourceService";
-    private const string DISTRIBUTED_EVENT_HANDLER_EXECUTION_POINT = "eventbus.distributed-handler";
+    private const string EVENT_HANDLER_EXECUTION_POINT = "eventbus.handler";
     private const string CONFIGURATION_ATTRIBUTE = "Monica.Configuration.Annotations.ConfigurationAttribute";
-    private const string DISTRIBUTED_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedEventHandler`1";
-    private const string DISTRIBUTED_BATCH_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedBatchEventHandler`1";
+    private const string EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IEventHandler`1";
+    private const string BATCH_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IBatchEventHandler`1";
     private const string DOMAIN_EVENT = "Monica.EventBus.Events.IDomainEvent";
     private const string DOMAIN_SERVICE = "Monica.Application.Abstractions.DomainService";
     private const string ENTITY = "Monica.Repository.Entity.Abstractions.IEntity";
@@ -23,13 +23,11 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string HOSTED_SERVICE_START_EXECUTION_POINT = "hosted-service.start";
     private const string HOSTED_SERVICE_STOP_EXECUTION_POINT = "hosted-service.stop";
     private const string HOSTED_SERVICE_WORK_ITEM_EXECUTION_POINT = "hosted-service.work-item";
-    private const string LOCAL_EVENT_HANDLER_EXECUTION_POINT = "eventbus.local-handler";
     private const string MO_BACKGROUND_SERVICE = "Monica.Core.HostedService.Abstractions.MoBackgroundService";
     private const string MO_HOSTED_SERVICE = "Monica.Core.HostedService.Abstractions.MoHostedService";
     private const string RECURRING_JOB_EXECUTION_POINT = "jobs.recurring-attempt";
     private const string SEEDER = "Monica.JobScheduler.Seeder.Abstractions.ISeeder";
     private const string SEEDER_RUN_EXECUTION_POINT = "seeder.run";
-    private const string LOCAL_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.ILocalEventHandler`1";
     private const string METADATA_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockMetadataAttribute";
     private const string PARAMETERLESS_JOB = "Monica.JobScheduler.Abstractions.IJob";
     private const string REPOSITORY = "Monica.Repository.Persistence.Abstractions.IRepository`1";
@@ -163,25 +161,17 @@ internal sealed class BuildingBlockSymbolClassifier
             return new(SourceBuildingBlockKind.Configuration, [], AnalyzeConstructorDependencies: false);
         }
 
-        if (symbol.FindInterface(DISTRIBUTED_EVENT_HANDLER) is not null)
+        if (symbol.FindInterface(EVENT_HANDLER) is not null)
         {
             return new(
-                SourceBuildingBlockKind.DistributedEventHandler,
-                [DISTRIBUTED_EVENT_HANDLER_EXECUTION_POINT],
+                SourceBuildingBlockKind.EventHandler,
+                [EVENT_HANDLER_EXECUTION_POINT],
                 AnalyzeConstructorDependencies: true);
         }
 
-        if (symbol.FindInterface(DISTRIBUTED_BATCH_EVENT_HANDLER) is not null)
+        if (symbol.FindInterface(BATCH_EVENT_HANDLER) is not null)
         {
-            return new(SourceBuildingBlockKind.DistributedEventHandler, ["eventbus.distributed-batch-handler"],
-                AnalyzeConstructorDependencies: true);
-        }
-
-        if (symbol.FindInterface(LOCAL_EVENT_HANDLER) is not null)
-        {
-            return new(
-                SourceBuildingBlockKind.LocalEventHandler,
-                [LOCAL_EVENT_HANDLER_EXECUTION_POINT],
+            return new(SourceBuildingBlockKind.EventHandler, ["eventbus.batch-handler"],
                 AnalyzeConstructorDependencies: true);
         }
 
@@ -256,17 +246,11 @@ internal sealed class BuildingBlockSymbolClassifier
         var dependencies = new List<BuildingBlockSymbolDependency>();
         switch (classification.Kind)
         {
-            case SourceBuildingBlockKind.DistributedEventHandler:
-                if ((symbol.FindInterface(DISTRIBUTED_EVENT_HANDLER) ?? symbol.FindInterface(DISTRIBUTED_BATCH_EVENT_HANDLER))
-                    ?.TypeArguments.FirstOrDefault() is INamedTypeSymbol distributedEvent)
+            case SourceBuildingBlockKind.EventHandler:
+                if ((symbol.FindInterface(EVENT_HANDLER) ?? symbol.FindInterface(BATCH_EVENT_HANDLER))
+                    ?.TypeArguments.FirstOrDefault() is INamedTypeSymbol eventType)
                 {
-                    dependencies.Add(new(distributedEvent, "BuildingBlock.EventHandler.Event.NotFound"));
-                }
-                break;
-            case SourceBuildingBlockKind.LocalEventHandler:
-                if (symbol.FindInterface(LOCAL_EVENT_HANDLER)?.TypeArguments.FirstOrDefault() is INamedTypeSymbol localEvent)
-                {
-                    dependencies.Add(new(localEvent, "BuildingBlock.EventHandler.Event.NotFound"));
+                    dependencies.Add(new(eventType, "BuildingBlock.EventHandler.Event.NotFound"));
                 }
                 break;
             case SourceBuildingBlockKind.Repository:

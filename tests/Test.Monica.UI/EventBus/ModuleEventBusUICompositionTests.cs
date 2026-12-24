@@ -25,6 +25,7 @@ public sealed class ModuleEventBusUICompositionTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddEventBus().UseInProcess();
             monica.AddModule<EventBusUIConsumerModule, EventBusUIConsumerModuleOption>();
         });
         await using var app = builder.Build();
@@ -53,7 +54,7 @@ public sealed class ModuleEventBusUICompositionTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
-            monica.AddEventBus().UseNoOpDistributedEventBus();
+            monica.AddEventBus().UseNoOp();
             monica.AddModule<EventBusUIConsumerModule, EventBusUIConsumerModuleOption>();
         });
 
@@ -66,9 +67,9 @@ public sealed class ModuleEventBusUICompositionTests
         dependencies.Should().Contain(typeof(ModuleLocalization));
         dependencies.Should().Contain(typeof(ModuleUIConsole));
         using var scope = app.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<IDistributedEventBus>().Should()
-            .BeOfType<ScopedDistributedEventBusGateway>();
-        app.Services.GetRequiredService<NoOpDistributedEventBus>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IEventBus>().Should()
+            .BeOfType<ScopedEventBusGateway>();
+        app.Services.GetRequiredService<NoOpEventBus>().Should().NotBeNull();
         app.Services.GetRequiredService<IJsonSerializerOptionsProvider>().Should().NotBeNull();
     }
 

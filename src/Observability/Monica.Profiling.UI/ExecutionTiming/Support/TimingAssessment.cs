@@ -28,7 +28,7 @@ internal static class TimingAssessment
     {
         var point when point == ApplicationExecutionPoints.Operation.Value => "operation",
         "jobs.recurring-attempt" or "jobs.triggered-attempt" => "jobs",
-        "eventbus.local-handler" or "eventbus.distributed-handler" or "eventbus.distributed-batch-handler" => "eventbus",
+        "eventbus.handler" or "eventbus.batch-handler" => "eventbus",
         "hosted-service.start" or "hosted-service.stop" or "hosted-service.work-item" or "seeder.run" => "hosted",
         "direct-scope" => "direct",
         var other => other

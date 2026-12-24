@@ -22,7 +22,7 @@ public sealed class ConfigurationEventBusBridgeTests
     {
         var eventBus = new RecordingDistributedEventBus();
         var services = new ServiceCollection()
-            .AddSingleton<IDistributedEventBus>(eventBus)
+            .AddSingleton<IEventBus>(eventBus)
             .BuildServiceProvider();
         var notifier = new ConfigurationEventBusChangeNotifier(
             services.GetRequiredService<IServiceScopeFactory>(),
@@ -45,14 +45,14 @@ public sealed class ConfigurationEventBusBridgeTests
         var defaultEventBus = new RecordingDistributedEventBus();
         var keyedEventBus = new RecordingDistributedEventBus();
         var services = new ServiceCollection()
-            .AddSingleton<IDistributedEventBus>(defaultEventBus)
-            .AddKeyedSingleton<IDistributedEventBus>("configuration-reload", keyedEventBus)
+            .AddSingleton<IEventBus>(defaultEventBus)
+            .AddKeyedSingleton<IEventBus>("configuration-reload", keyedEventBus)
             .BuildServiceProvider();
         var notifier = new ConfigurationEventBusChangeNotifier(
             services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new ModuleConfigurationEventBusOption
             {
-                DistributedEventBusServiceKey = "configuration-reload",
+                ServiceKey = "configuration-reload",
                 TopicName = "custom.configuration.reload"
             }));
         var notification = CreateNotification();
@@ -71,7 +71,7 @@ public sealed class ConfigurationEventBusBridgeTests
         var eventBus = new RecordingDistributedEventBus();
         var receiver = new RecordingReloadSignalReceiver();
         var services = new ServiceCollection()
-            .AddSingleton<IDistributedEventBus>(eventBus)
+            .AddSingleton<IEventBus>(eventBus)
             .BuildServiceProvider();
         var hostedService = new ConfigurationEventBusSubscriptionHostedService(
             services.GetRequiredService<IServiceScopeFactory>(),
@@ -96,14 +96,14 @@ public sealed class ConfigurationEventBusBridgeTests
         var keyedEventBus = new RecordingDistributedEventBus();
         var receiver = new RecordingReloadSignalReceiver();
         var services = new ServiceCollection()
-            .AddSingleton<IDistributedEventBus>(defaultEventBus)
-            .AddKeyedSingleton<IDistributedEventBus>("configuration-reload", keyedEventBus)
+            .AddSingleton<IEventBus>(defaultEventBus)
+            .AddKeyedSingleton<IEventBus>("configuration-reload", keyedEventBus)
             .BuildServiceProvider();
         var hostedService = new ConfigurationEventBusSubscriptionHostedService(
             services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new ModuleConfigurationEventBusOption
             {
-                DistributedEventBusServiceKey = "configuration-reload",
+                ServiceKey = "configuration-reload",
                 TopicName = "custom.configuration.reload"
             }),
             receiver);
@@ -127,7 +127,7 @@ public sealed class ConfigurationEventBusBridgeTests
         var act = () => hostedService.StartAsync(TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*IDistributedEventBus*");
+            .WithMessage("*IEventBus*");
     }
 
     private static ConfigurationReloadSignal CreateNotification()
@@ -166,7 +166,7 @@ public sealed class ConfigurationEventBusBridgeTests
         }
     }
 
-    private sealed class RecordingDistributedEventBus : IDistributedEventBus
+    private sealed class RecordingDistributedEventBus : IEventBus
     {
         public List<PublishedEvent> PublishedEvents { get; } = [];
 
@@ -182,7 +182,7 @@ public sealed class ConfigurationEventBusBridgeTests
                                                 subscription.State == EventSubscriptionState.Active))
             {
                 await using var scope = await subscription.HandlerFactory.CreateExecutionScopeAsync();
-                await ((IDistributedEventHandler<TEvent>)scope.EventHandler)
+                await ((IEventHandler<TEvent>)scope.EventHandler)
                     .HandleEventAsync(eventData, cancellationToken);
             }
         }

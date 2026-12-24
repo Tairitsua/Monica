@@ -107,7 +107,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         {
             var cluster = clusterConfigProvider.GetCluster();
             var config = KafkaClientConfigFactory.BuildConsumerConfig(cluster, options.Value, ServiceKey, group.WorkloadOwner, group.ReceiverInstanceId);
-            var batch = SubscriptionManager.GetAll().SingleOrDefault(s => s.IsBatch && s.Scope == EventSubscriptionScope.Distributed
+            var batch = SubscriptionManager.GetAll().SingleOrDefault(s => s.IsBatch && s.Locality == EventTransportLocality.CrossHost
                 && s.ServiceKey == ServiceKey && s.TopicName == group.TopicName && s.WorkloadOwner == group.WorkloadOwner
                 && s.ReceiverInstanceId == group.ReceiverInstanceId && s.State == EventSubscriptionState.Active);
             var policy = options.Value.ResolveFailurePolicy(group.TopicName, ServiceKey, group.WorkloadOwner, batch is not null);
@@ -280,7 +280,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         }
 
         metadata = metadata with { TransportKey = result.Message.Key is null ? null : Encoding.UTF8.GetString(result.Message.Key) };
-        return new EventMessage(metadata, EventSubscriptionScope.Distributed, result.Message.Value);
+        return new EventMessage(metadata, result.Message.Value);
     }
 
     // A protocol mismatch consumes the same finite budget as any other processing failure.

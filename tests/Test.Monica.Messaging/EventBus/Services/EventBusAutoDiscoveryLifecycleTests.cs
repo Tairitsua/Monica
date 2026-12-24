@@ -19,7 +19,7 @@ namespace Test.Monica.EventBus.Services;
 public sealed class EventBusAutoDiscoveryLifecycleTests
 {
     [Fact]
-    public async Task InactiveExternalRole_PreservesSameTypesLocalSubscription()
+    public async Task DisabledRole_ShouldPreventAllInProcessDeliveries()
     {
         var state = new DiscoveryActivationState();
         var builder = CreateBuilder([typeof(DualScopeRoleHandler)]);
@@ -31,11 +31,10 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
         var subscriptions = host.Services.GetRequiredService<IEventSubscriptionRegistry>().GetAll()
             .Where(subscription => subscription.HandlerType == typeof(DualScopeRoleHandler)).ToArray();
         Assert.Equal(2, subscriptions.Length);
-        Assert.Equal(EventSubscriptionState.Active, subscriptions.Single(item => item.Scope == EventSubscriptionScope.Local).State);
-        Assert.Equal(EventSubscriptionState.Disabled, subscriptions.Single(item => item.Scope == EventSubscriptionScope.Distributed).State);
+        Assert.All(subscriptions, subscription => Assert.Equal(EventSubscriptionState.Disabled, subscription.State));
         Assert.Equal(0, state.Constructions);
         await PublishAsync(host, new RoleScopedEvent());
-        Assert.Equal(1, state.Deliveries);
+        Assert.Equal(0, state.Deliveries);
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
@@ -290,7 +289,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     private static async Task PublishAsync<TEvent>(IHost host, TEvent message) where TEvent : class
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<ILocalEventBus>()
+        await scope.ServiceProvider.GetRequiredService<IEventBus>()
             .PublishAsync(message, cancellationToken: TestContext.Current.CancellationToken);
     }
 
@@ -322,7 +321,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
                 options.ExcludeDefault();
                 options.Add(assembly);
             });
-            monica.AddEventBus(options => options.DisableAutoDiscovery = disableAutoDiscovery);
+            monica.AddEventBus(options => options.DisableAutoDiscovery = disableAutoDiscovery).UseInProcess();
         });
 
         if (registry is not null)
@@ -345,7 +344,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
                 HandlerFactory = new IocEventHandlerFactory(
                     host.Services.GetRequiredService<IServiceScopeFactory>(),
                     typeof(AutoDiscoveredHandler)),
-                Scope = EventSubscriptionScope.Local,
+
                 IsAutoDiscovered = false
             },
             TestContext.Current.CancellationToken);
@@ -356,7 +355,7 @@ public sealed record LifecycleEvent;
 
 public sealed record RoleScopedEvent;
 public sealed record RoleExternalEvent;
-public sealed class DualScopeRoleHandler : ILocalEventHandler<RoleScopedEvent>, IDistributedEventHandler<RoleExternalEvent>
+public sealed class DualScopeRoleHandler : IEventHandler<RoleScopedEvent>, IEventHandler<RoleExternalEvent>
 {
     private readonly DiscoveryActivationState _state;
     public DualScopeRoleHandler(DiscoveryActivationState state)
@@ -393,8 +392,8 @@ public sealed class DiscoveryActivationState
 }
 
 public sealed class LazyDiscoveryHandler :
-    ILocalEventHandler<DiscoveryProbeEvent>,
-    ILocalEventHandler<SecondaryDiscoveryProbeEvent>,
+    IEventHandler<DiscoveryProbeEvent>,
+    IEventHandler<SecondaryDiscoveryProbeEvent>,
     IDisposable
 {
     private readonly DiscoveryActivationState _state;
@@ -420,13 +419,13 @@ public sealed class LazyDiscoveryHandler :
     public void Dispose() => _state.HandlerDisposals++;
 }
 
-public sealed class UnregisteredDiscoveryHandler : ILocalEventHandler<UnregisteredDiscoveryEvent>
+public sealed class UnregisteredDiscoveryHandler : IEventHandler<UnregisteredDiscoveryEvent>
 {
     public Task HandleEventAsync(UnregisteredDiscoveryEvent eventData, CancellationToken cancellationToken)
         => Task.CompletedTask;
 }
 
-public sealed class ThrowingDiscoveryHandler : ILocalEventHandler<ThrowingDiscoveryEvent>
+public sealed class ThrowingDiscoveryHandler : IEventHandler<ThrowingDiscoveryEvent>
 {
     public ThrowingDiscoveryHandler(DiscoveryActivationState state)
     {
@@ -438,7 +437,7 @@ public sealed class ThrowingDiscoveryHandler : ILocalEventHandler<ThrowingDiscov
         => Task.CompletedTask;
 }
 
-public sealed class AsyncOnlyDiscoveryHandler : ILocalEventHandler<DiscoveryProbeEvent>, IAsyncDisposable
+public sealed class AsyncOnlyDiscoveryHandler : IEventHandler<DiscoveryProbeEvent>, IAsyncDisposable
 {
     private readonly DiscoveryActivationState _state;
 
@@ -478,7 +477,7 @@ public sealed class AsyncOnlyDiscoveryDependency : IAsyncDisposable
     }
 }
 
-public sealed class AsyncDependentDiscoveryHandler : ILocalEventHandler<DiscoveryProbeEvent>
+public sealed class AsyncDependentDiscoveryHandler : IEventHandler<DiscoveryProbeEvent>
 {
     private readonly DiscoveryActivationState _state;
 
@@ -496,8 +495,8 @@ public sealed class AsyncDependentDiscoveryHandler : ILocalEventHandler<Discover
 }
 
 public sealed class AutoDiscoveredHandler :
-    ILocalEventHandler<LifecycleEvent>,
-    ILocalEventHandler<SecondaryLifecycleEvent>
+    IEventHandler<LifecycleEvent>,
+    IEventHandler<SecondaryLifecycleEvent>
 {
     public Task HandleEventAsync(LifecycleEvent eventData, CancellationToken cancellationToken)
         => Task.CompletedTask;
@@ -662,7 +661,6 @@ internal sealed class ControlledBatchRegistry(bool blockAfterFirstSubscription) 
 
     public IReadOnlyList<IEventSubscription> GetByState(EventSubscriptionState state) => _inner.GetByState(state);
 
-    public IReadOnlyList<IEventSubscription> GetByScope(EventSubscriptionScope scope) => _inner.GetByScope(scope);
 
     public Task ActivateAsync(
         EventSubscriptionId subscriptionId,

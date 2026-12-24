@@ -7,12 +7,12 @@ Register the primary repository context and its UnitOfWork [transaction boundary
 | Need | Pattern | Transaction / Scope |
 | --- | --- | --- |
 | Domain effects that must finish **before** commit | `IDomainEventQueue` + `IDomainEventHandler<TEvent>` | Runs in the publisher's scope and transaction; exceptions abort commit. Keep free of external side effects. |
-| Immediate in-process reactions | `ILocalEventBus` + `ILocalEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
+| Immediate in-process reactions | `UseInProcess()` + `IEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
 | Best-effort process-local work after commit | [`IUnitOfWork.OnCommitted`](transactions.md#work-after-a-successful-commit) | The owner awaits it once after success. No crash recovery or retry. |
-| Reliable local delivery after commit | `[Outbox]` + `ILocalEventBus` + `ILocalEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
+| Durable delivery on a single host | `[Outbox]` + `UseInProcess()` + `IEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
 | Durable cross-process notifications after commit | `[Outbox]` EventBus event + distributed handler (+ `[Inbox]` for receive deduplication) | Staged in the primary context transaction; delivered at-least-once after commit. |
 
-Before-commit effects, Outbox staging and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation). For entity CRUD projections, `EntityChangedLocalEventHandler<TEntity>` is a local consumer.
+Before-commit effects, Outbox staging and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation).
 
 Queue and publish before the final flush, including during domain-event draining. Abort stops subsequent handlers/events and prevents staging from an aborted preparation. Publish before saving: public Outbox staging also rejects while its owner is saving, even during an early explicit save. Registered entity-event projections remain the supported capture path during saves.
 
@@ -29,9 +29,9 @@ monica.AddRepository()
 ```
 
 - `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport. For distributed delivery configure a transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.
-- Resolve `ILocalEventBus` or `IDistributedEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful Outbox `PublishAsync` confirms staging only; consumers still need idempotency.
+- Resolve `IEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful Outbox `PublishAsync` confirms staging only; consumers still need idempotency.
 - **Activation and quarantine:** `Application:AutonomousWork = false` (Manual mode) and `EnableWorker = false` hold background workers while keeping staging and explicit dispatchers available. A quarantined context stops new claims, wakes idle polling, and throws `RoleUnavailableException` on explicit `DrainAsync` / `CleanupAsync` while letting in-flight sends settle.
-- **Table layout & projections:** Outbox, Inbox, and `MonicaLeases` support [common infrastructure table layout](infrastructure-table-layout.md). `AddEntityEventProjections<TContext>` stages side-effect-free entity projections during save and requires Outbox on the primary context. When multiple contexts map the same physical Outbox/Inbox tables, choose exactly one migration owner and set `ExcludeFromMigrations = true` on all others.
+- **Table layout & projections:** Outbox and Inbox support [common infrastructure table layout](infrastructure-table-layout.md). `AddEntityEventProjections<TContext>` stages side-effect-free entity projections during save and requires Outbox on the primary context. When multiple contexts map the same physical Outbox/Inbox tables, choose exactly one migration owner and set `ExcludeFromMigrations = true` on all others.
 
 ## Native Outbox insertion
 
@@ -46,32 +46,29 @@ Native insertion writes already-serialized pending messages after the business f
 
 ## Shared physical stores
 
-When several business contexts use one physical Outbox, register their repository contexts and declare the storage context and its delivery policy once.
+Declare the physical store once and bind each business writer to it. Register all three repository contexts using the same database and table mapping. PostgreSQL and GaussDB require an explicit schema. The storage context owns migrations. Apply the same ownership rule to Inbox tables.
 
 ```csharp
-repository.AddSharedOutboxStore<MessagingDbContext>("application-messages",
-        options => options.DeliveryConcurrency = 8)
+monica.AddRepository()
+    .AddSharedOutboxStore<MessagingDbContext>(options => options.DeliveryConcurrency = 32)
     .AddOutboxWriter<OrdersDbContext, MessagingDbContext>()
     .AddOutboxWriter<BillingDbContext, MessagingDbContext>();
-monica.AddHostedService(options => options.FailFastOnStartupError = true);
 ```
 
-- Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. When a role is quarantined, its in-flight deliveries drain before another eligible role takes over.
-- Automatic startup resolves the physical store once for all its declared writers. The first transaction that stages a message compares the writer's actual connection and mapped table against the declared store before committing. The comparison uses local metadata. PostgreSQL and GaussDB require an explicitly mapped Outbox schema for this registration. SQLite supports persistent databases and named shared memory databases.
-- Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup when `FailFastOnStartupError` is enabled.
-- Shared publication records `DeliveryTarget` with the payload (for local targets, the complete registered typed handler set; delegates are rejected). Shared workers claim only targets available locally; drain or reconcile pending local rows before changing the intended local handler set.
-- **Ordered streams:** implement `IOrderedOutboxEvent.GetOutboxOrder()` (stream UUID + positive position) to claim only the first undelivered position per stream key across replicas while other streams progress concurrently (at-least-once delivery still applies; consumers retain deduplication).
+- Each writer stages messages inside its own transaction. The storage context performs delivery. Eligible writers share one delivery loop per store. Quarantining one writer leaves the other eligible writers available. Manual operations remain subject to the selected context's role.
+- Shared stores require cross-host transports. A default in-process provider fails composition. A named in-process target fails staging and cannot be claimed. A context-owned store registered through `AddOutbox<TContext>()` can use `UseInProcess()` when one host owns delivery.
+- The database uses an empty `ServiceKey` for the default provider. Named keys are case-sensitive. Bind a key to the same transport across replicas. During an upgrade stop incompatible writers and drain pending in-process messages before removing the old route columns. Ensure the migration keeps lease tables still owned by other modules.
 
 ## Outbox delivery and maintenance
 
-Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING` with `FOR UPDATE SKIP LOCKED` on PostgreSQL/GaussDB). Cleanup and backlog sampling elect one maintenance owner per physical table through `MonicaLeases` or an advisory keyed Redis lease selected with `MaintenanceLeaseStore = new LeaseStoreSelection(...)`. For the choice of provider, see `$monica-infra-coordination` → `references/leases.md#provider-selection-and-redis`.
+Each active replica claims eligible rows and commits before sending. Run manual `DrainAsync` outside an ambient transaction. A claim token guards every settlement. Ordered streams wait for their pending predecessor, including delayed or leased rows.
 
-- Manual `DrainAsync` calls must run outside an ambient transaction so claims commit before sending.
-- When the selected transport implements `IEventBatchTransport`, the dispatcher groups distributed rows by `(serviceKey, topic)` within `DeliveryConcurrency` and provider limits. It acknowledges accepted sequences in chunks of up to 100. Failed or ambiguous batches never fall back to single sends; claims expire for safe replay. See `$monica-infra-messaging` → `references/event-bus.md#bounded-transport-batches`.
+- `IEventBatchTransport` groups by key and topic within count and byte limits. Oversized records take the single-message path. Only accepted messages are acknowledged. Known failures back off. Uncertain sends keep their claims until expiry. A timed-out operation retains its scope and capacity until the transport finishes.
+- A full pass with at least one acknowledgment continues immediately. An idle, failed or incomplete pass waits for the poll interval. Public `DrainAsync` returns the acknowledgment count. The `Monica.Outbox` meter reports `monica.outbox.claimed` and `monica.outbox.delivered`.
+- PostgreSQL and GaussDB use `FOR UPDATE SKIP LOCKED` for claims and bounded cleanup. Other providers use conditional EF updates and bounded deletes. Maintenance samples the first pending row by sequence, including unsupported keys. It warns about an old row even if no replica can claim it. Cleanup runs with up to ten percent jitter and needs no coordinator.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `SharedStoreKey` | `null` | Coalesces contributions to one physical store and qualifies destinations |
 | `BatchSize` | `100` | Max messages claimed per delivery pass |
 | `DeliveryConcurrency` | `1` | Max active messages across passes (also caps transport groups) |
 | `DeliveryLease` | `5 min` | Claim lifetime (includes claim round trip and conservative safety margin) |
@@ -79,14 +76,13 @@ Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING
 | `CleanupBatchSize` | `1,000` | Max expired acknowledged rows deleted per SQL statement |
 | `CleanupInterval` / `CleanupTimeBudget` | `1 min` / `2 s` | Maintenance interval and per-pass elapsed budget checked between commits |
 | `DeliveredRetention` | `7 days` | Retention window for acknowledged rows (pending rows never expire) |
-| `MaintenanceLease` (`Duration` / `StandbyInterval` / `OperationTimeout`) | `30 s` / `5 s` / `5 s` | Independent lease renewal every 10 s; `OperationTimeout` must stay below `Duration / 3` |
 
 ## Inbox and timestamp behavior
 
-Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handler class or method `[Inbox("stable.consumer.name")]`. Receipts, business writes, and outgoing Outbox rows share the primary context's transaction.
+Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handler class or method `[Inbox("stable.consumer.name")]`. Receipts, business writes, and outgoing Outbox rows share the primary context's transaction. PostgreSQL and GaussDB insert receipts before handler execution using `ON CONFLICT ... DO NOTHING RETURNING`. A rolled-back receipt can be claimed again. On other providers concurrent attempts may both enter business code before the receipt primary key rejects one commit. Keep external side effects out of the handler transaction.
 
 - Keep consumer names stable across deployments. For `[ReceiveOnEachInstance]`, Inbox appends `.instance.<host-run-guid>` (reserve 42 characters inside the 200-char column).
-- **Batch Inbox:** `[Inbox]` also supports `IDistributedBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in chunks of up to 100 pairs and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
+- **Batch Inbox:** `[Inbox]` also supports `IBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in input order and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
 - **Application-owned retry in a fresh scope:** forward `new EventDeliveryExecutionFeature(originalMetadata)` in `ExecutionFeatureCollection` so Inbox keeps the original `(Source, MessageId)` atomically across a fresh scope after a known rollback (never retry ambiguous commits).
 - **UTC timestamp storage:** Outbox and Inbox map UTC instants into `timestamp` columns as `DateTimeKind.Unspecified` parameters and restore `DateTimeKind.Utc` on read. Do not convert them to local time or enable a global legacy PostgreSQL timestamp switch.
 - For transport delivery beyond the database transaction, see EventBus (`$monica-infra-messaging` → `references/event-bus.md`); for JobScheduler durability, see scheduler (`$monica-infra-jobs` → `references/scheduler.md`).

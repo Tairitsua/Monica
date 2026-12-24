@@ -52,20 +52,16 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
             return ConfigurationBuildingBlock.Create(shape, catalog, configuration);
         }
 
-        if (FindInterface(shape, typeof(IDistributedEventHandler<>)) is { ClosedInterface.FullName: not null } distributedHandler)
+        if (FindInterface(shape, typeof(IEventHandler<>)) is { ClosedInterface.FullName: not null } handlerContract)
         {
-            return DistributedEventHandlerBuildingBlock.Create(shape, catalog, distributedHandler.GenericArguments[0]);
+            return EventHandlerBuildingBlock.Create(shape, catalog, handlerContract.GenericArguments[0]);
         }
 
-        if (FindInterface(shape, typeof(IDistributedBatchEventHandler<>)) is { ClosedInterface.FullName: not null } batchHandler)
+        if (FindInterface(shape, typeof(IBatchEventHandler<>)) is { ClosedInterface.FullName: not null } batchHandler)
         {
-            return DistributedEventHandlerBuildingBlock.Create(shape, catalog, batchHandler.GenericArguments[0], isBatch: true);
+            return EventHandlerBuildingBlock.Create(shape, catalog, batchHandler.GenericArguments[0], isBatch: true);
         }
 
-        if (FindInterface(shape, typeof(ILocalEventHandler<>)) is { ClosedInterface.FullName: not null } localHandler)
-        {
-            return LocalEventHandlerBuildingBlock.Create(shape, catalog, localHandler.GenericArguments[0]);
-        }
 
         if (shape.IsAssignableTo(typeof(IDomainEvent)))
         {
