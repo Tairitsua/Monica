@@ -4,7 +4,8 @@
 @attribute [Route(PAGE_URL)]
 @using Monica.Profiling.ExecutionTiming.Models
 @using Monica.Profiling.UI.ExecutionTiming.Components
-@inject ExecutionTimingPageStateFactory PageStateFactory
+@inject IServiceProvider Services
+@inject IStringLocalizer<ProfilingResource> ProfilingL
 @using Monica.UI.Shared.Components.Visual
 @using Microsoft.JSInterop
 @inject NavigationManager Nav
@@ -16,6 +17,19 @@
 @implements IAsyncDisposable
 
 <PageTitle>@L["Pages:ExecutionTiming:Title"]</PageTitle>
+@if (_state is null)
+{
+    <div class="mo-workbench-container">
+        <ProfilingModuleUnavailable HeadingId="execution-timing-unavailable-title"
+                                    Icon="@MoIcons.Timer"
+                                    Eyebrow="@ProfilingL["Unavailable:Eyebrow"]"
+                                    Title="@ProfilingL["Unavailable:ExecutionTiming:Title"]"
+                                    Description="@ProfilingL["Unavailable:ExecutionTiming:Description"]"
+                                    RegistrationHint="AddExecutionTiming()" />
+    </div>
+    return;
+}
+
 <div class="mo-workbench-container">
 <monica-profiling-workbench class="execution-timing-page mo-page-shell mo-page-shell--workbench">
     <MoPageMasthead Icon="@MoIcons.Timer" Class="et-masthead" SealAccent Title="@L["Design:Title"]">
@@ -76,7 +90,8 @@
 
 @code {
     public const string PAGE_URL = "/execution-timing";
-    private ExecutionTimingPageState PageState { get; set; } = null!;
+    private ExecutionTimingPageState? _state;
+    private ExecutionTimingPageState PageState => _state!;
     private readonly HashSet<Task> _renderTasks = [];
     private readonly object _renderLock = new();
     [SupplyParameterFromQuery(Name = "op")] public string? Operation { get; set; }
@@ -102,7 +117,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        PageState = PageStateFactory.Create();
+        _state = Services.GetService<ExecutionTimingPageStateFactory>()?.Create();
+        if (_state is null) return;
         PageState.StateChanged += HandleStateChanged;
         await PageState.InitializeAsync();
     }
@@ -139,6 +155,7 @@
     {
         if (_disposed) return;
         _disposed = true;
+        if (_state is null) return;
         PageState.StateChanged -= HandleStateChanged;
         try { await PageState.DisposeAsync(); }
         finally

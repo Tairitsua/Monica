@@ -8,9 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Monica.Core.HostedService.Abstractions;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Bootstrap;
@@ -35,58 +34,39 @@ public sealed class RoleStartupPreflightTests
     private const string API_ROLE = "ordering.api";
 
     [Fact]
-    public async Task OptionalWorkerFault_QuarantinesAllOwnedBoundariesAndKeepsTheActualValueUnavailable()
+    public async Task ResourceHealth_ReportsOnlyOwnedCurrentFactsWithoutChangingPlacementOrInvocation()
     {
-        await using var app = await new Factory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var roles = app.Services.GetRequiredService<IRoleHealthStateProvider>();
-        var snapshot = roles.GetSnapshot();
-        Assert.Equal([API_ROLE], app.Services.GetServices<HostRoleRegistration>().Select(registration => registration.RoleId));
+        var source = new Resources();
+        await using var app = await new Factory(configure: services => services.AddSingleton<IRuntimeResourceSource>(source))
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var provider = app.Services.GetRequiredService<IRoleHealthStateProvider>();
+        var snapshot = provider.GetSnapshot();
         Assert.Equal(2, snapshot.ApplicationCount);
         Assert.Equal("local-uat", snapshot.DeploymentScope);
-        Assert.Equal(RoleHealthStatus.Healthy, snapshot.Roles.Single(role => role.RoleId == API_ROLE).Status);
+        Assert.Equal([API_ROLE, WORKER_ROLE], app.Services.GetServices<HostRoleRegistration>().Select(item => item.RoleId).Order());
+        Assert.Equal(RoleHealthStatus.Unobserved, snapshot.Roles.Single(role => role.RoleId == API_ROLE).Status);
         var worker = snapshot.Roles.Single(role => role.RoleId == WORKER_ROLE);
-        Assert.Equal(RoleHealthStatus.Faulted, worker.Status);
-        Assert.Equal(RoleCriticality.Optional, worker.EffectiveCriticality);
-        var issue = Assert.Single(Assert.Single(worker.Faults).ConfigurationIssues);
-        Assert.Equal(WorkerStartupOptions.KEY, issue.DefinitionKey);
-        using var appFacadeScope = app.Services.CreateScope();
-        var validation = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>()
-            .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
-        Assert.NotNull(validation.Data);
-        Assert.False(validation.Data.IsValid);
-        Assert.Contains(validation.Data.Issues, finding => finding.DefinitionKey == WorkerStartupOptions.KEY
-            && finding.Code == ConfigurationValidationIssueCode.Range);
-        Assert.Null(issue.CandidateObservedValidInThisInstance);
-        Assert.False(roles.GetSnapshot(true).Roles.Single(role => role.RoleId == WORKER_ROLE)
-            .Faults.Single().ConfigurationIssues.Single().CandidateObservedValidInThisInstance);
-
+        Assert.Equal(RoleHealthStatus.Unhealthy, worker.Status);
+        Assert.Equal(2, worker.ResourceCount);
+        Assert.Equal(1, worker.ObservedCount);
         var activation = app.Services.GetRequiredService<ITypeActivationPolicy>();
-        Assert.Equal([API_ROLE], activation.ActiveWorkloadOwners);
-        Assert.Equal([WORKER_ROLE], activation.SuspendedWorkloadOwners);
-        TypeActivationKind[] held = [TypeActivationKind.Job, TypeActivationKind.ExternalSubscription,
-            TypeActivationKind.HostedService, TypeActivationKind.DataChannel, TypeActivationKind.Seeder, TypeActivationKind.Outbox];
-        foreach (var boundary in held)
-            Assert.Equal(ActivationMode.Disabled, activation.GetActivation(typeof(object), boundary, typeof(Worker)));
+        Assert.Equal([API_ROLE, WORKER_ROLE], activation.ActiveWorkloadOwners);
+        Assert.Equal(ActivationMode.Automatic, activation.GetActivation(typeof(object), TypeActivationKind.Job, typeof(Worker)));
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("api", (await scope.Resolve<IOrderingQueryApi>().ReadAsync(new(), scope.CancellationToken)).Data);
-        var refusal = await scope.Resolve<IWorkerQueryApi>().ReadWorkerAsync(new(), scope.CancellationToken);
-        Assert.Equal(ResultStatus.ServiceUnavailable, refusal.Status);
-        var localOnly = await scope.Resolve<IWorkerQueryApi>().PrivateAsync(new(), scope.CancellationToken);
-        Assert.Equal(ResultStatus.ServiceUnavailable, localOnly.Status);
+        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), scope.CancellationToken)).Data);
+        source.Health = RuntimeResourceHealth.Healthy;
+        Assert.Equal(RoleHealthStatus.Healthy, provider.GetSnapshot().Roles.Single(role => role.RoleId == WORKER_ROLE).Status);
+    }
 
-        app.Services.GetRequiredService<IConfiguration>()["WorkerStartup:Attempts"] = "4";
-        var repairedCandidate = roles.GetSnapshot(true).Roles.Single(role => role.RoleId == WORKER_ROLE);
-        Assert.Equal(RoleHealthStatus.Faulted, repairedCandidate.Status);
-        Assert.True(repairedCandidate.Faults.Single().ConfigurationIssues.Single().CandidateObservedValidInThisInstance);
-        Assert.Throws<StartupConfigurationUnavailableException>(() => app.Services.GetRequiredService<IOptions<WorkerStartupOptions>>().Value);
-        var result = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
-        Assert.NotNull(result.Data);
-        Assert.Equal(ConfigurationStartupStatus.Faulted, result.Data.StartupStatus);
-        var attempts = Assert.Single(result.Data.EffectiveValues);
-        Assert.Null(attempts.DisplayValue);
-        Assert.Null(attempts.EffectiveSource);
-        Assert.Equal("4", attempts.StartupCandidate?.DisplayValue);
-        Assert.True(attempts.StartupCandidate?.RequiresRestart);
+    private sealed class Resources : IRuntimeResourceSource
+    {
+        public RuntimeResourceHealth Health = RuntimeResourceHealth.Unhealthy;
+        public IEnumerable<RuntimeResource> GetResources() =>
+        [
+            new("worker", "worker", "Worker", typeof(Worker), null, WORKER_ROLE, "worker", Health, default, default),
+            new("unknown", "unknown", "Unknown", typeof(Worker), null, WORKER_ROLE, "unknown", RuntimeResourceHealth.Unknown, default, default),
+            new("host", "host", "Host", typeof(object), null, null, "host", RuntimeResourceHealth.Unhealthy, default, default)
+        ];
     }
 
     [Fact]
@@ -109,31 +89,11 @@ public sealed class RoleStartupPreflightTests
     }
 
     [Fact]
-    public async Task ReadinessChecks_TrackDegradationAndRecoveryIndependentlyOfStartupFaults()
-    {
-        await using var app = await new Factory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var sink = app.Services.GetRequiredService<IRoleProbeStateSink>();
-        var roles = app.Services.GetRequiredService<IRoleHealthStateProvider>();
-        RoleHealthStatus Status(string id) => roles.GetSnapshot().Roles.Single(role => role.RoleId == id).Status;
-
-        sink.Report(API_ROLE, "database", true);
-        sink.Report(API_ROLE, "index", true);
-        Assert.Equal(RoleHealthStatus.Degraded, Status(API_ROLE));
-        sink.Report(API_ROLE, "database", false);
-        Assert.Equal(RoleHealthStatus.Degraded, Status(API_ROLE));
-        sink.Report(API_ROLE, "index", false);
-        Assert.Equal(RoleHealthStatus.Healthy, Status(API_ROLE));
-        sink.Report(WORKER_ROLE, "index", false);
-        Assert.Equal(RoleHealthStatus.Faulted, Status(WORKER_ROLE));
-    }
-
-    [Fact]
     public async Task InactiveWorkerInputs_RemainUnboundAndUnenforcedOnApiHost()
     {
-        await using var app = await new Factory(combined: false, appId: "api").CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var app = await new Factory(combined: false, appId: "api", validWorker: false).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(entry => entry.RoleId == WORKER_ROLE);
         Assert.Equal(RoleHealthStatus.Inactive, role.Status);
-        Assert.Empty(role.Faults);
         var options = app.Services.GetRequiredService<IOptions<WorkerStartupOptions>>();
         var unavailable = Assert.Throws<StartupConfigurationUnavailableException>(() => options.Value);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, unavailable.Status);
@@ -149,7 +109,7 @@ public sealed class RoleStartupPreflightTests
     {
         await using var app = await new Factory(combined: true, appId: "api")
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var snapshot = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot(true);
+        var snapshot = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot();
         Assert.All(snapshot.Roles, role => Assert.Equal(RoleHealthStatus.Inactive, role.Status));
         Assert.Empty(app.Services.GetRequiredService<ITypeActivationPolicy>().ActiveWorkloadOwners!);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, Assert.Throws<StartupConfigurationUnavailableException>(
@@ -157,170 +117,76 @@ public sealed class RoleStartupPreflightTests
     }
 
     [Fact]
-    public async Task RoleFaults_PreserveValidatorMessagesAndLogicalPaths()
+    public async Task InvalidConfiguration_PreservesValidatorMessagesAndLogicalPaths()
     {
-        await using var app = await new Factory(unsafeValidator: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot(true).Roles.Single(entry => entry.RoleId == WORKER_ROLE);
-        var diagnostic = Assert.Single(role.Faults.SelectMany(fault => fault.ConfigurationIssues),
-            issue => issue.DefinitionKey == "test.nested-startup");
-        using var appFacadeScope = app.Services.CreateScope();
-        var report = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>()
-            .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
-        Assert.NotNull(report.Data);
-        var issue = Assert.Single(report.Data.Issues, finding => finding.DefinitionKey == "test.nested-startup");
+        var error = await Assert.ThrowsAsync<ConfigurationRuntimeValidationException>(() =>
+            new Factory(unsafeValidator: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
+        var issue = Assert.Single(error.Report.Issues, finding => finding.DefinitionKey == "test.nested-startup");
         Assert.Equal(ConfigurationValidationIssueCode.ObjectRule, issue.Code);
         Assert.Equal(LogicalPath.Root.Append(new PropertySegment("Values")).Append(new DictionaryKeySegment("private-key"))
             .Append(new PropertySegment("Value")), issue.LogicalPath);
         Assert.Equal("Unexpected input private-input", issue.Message);
-        Assert.Equal(issue.LogicalPath.ToCanonicalString(), diagnostic.LogicalPath);
-        Assert.Equal(issue.Message, diagnostic.Problem);
     }
 
     [Theory]
-    [InlineData("Auto", "Required", true)]
-    [InlineData("Auto", "Optional", false)]
-    [InlineData("FailFast", "Optional", true)]
-    public async Task FatalPolicy_BlocksHostBeforeStartup(string mode, string criticality, bool combined)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidRequiredInput_BlocksStartupWheneverAssigned(bool combined)
     {
-        var error = await Assert.ThrowsAnyAsync<Exception>(() => new Factory(mode, criticality, combined)
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => new Factory(combined: combined, validWorker: false)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("worker-startup", error.ToString());
     }
 
     [Fact]
-    public async Task UnscopedDefinition_FailsEvenWithIsolateAllAndAggregatesOtherStartupFailures()
+    public async Task UnscopedDefinition_AggregatesOtherStartupFailures()
     {
-        var error = await Assert.ThrowsAnyAsync<Exception>(() => new Factory("IsolateAll", invalidShared: true)
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => new Factory(invalidShared: true, validWorker: false)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("worker-startup", error.ToString());
         Assert.Contains("shared-startup", error.ToString());
     }
 
     [Fact]
-    public async Task IsolateAll_AllowsDiagnosticsOnASingleFaultedRequiredRole()
+    public async Task OwnedStartupHookFailure_PreventsStartup()
     {
-        await using var app = await new Factory("IsolateAll", "Required", false)
-            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        Assert.True(app.Services.GetRequiredService<IRoleHealthStateProvider>().IsRoleFaulted(WORKER_ROLE));
-        Assert.Empty(app.Services.GetRequiredService<ITypeActivationPolicy>().ActiveWorkloadOwners!);
+        var factory = new Factory(configure: services => services.AddHostedService<FailingStartupService>());
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("startup diagnostic fixture", error.ToString());
     }
 
     [Fact]
-    public async Task RuntimeQuarantine_ClosesHandlerAdmissionBeforeParticipantsDrain()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var drain = new DrainParticipant();
-        await using var app = await new Factory(validWorker: true, configure: services =>
-            services.AddSingleton<IRoleLifecycleParticipant>(drain)).CreateAsync(cancellationToken: token);
-        var coordinator = app.Services.GetRequiredService<IRoleFaultCoordinator>();
-        var health = app.Services.GetRequiredService<IRoleHealthStateProvider>();
-        var fault = RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, typeof(Worker));
-        await coordinator.ReportRuntimeResourceFaultAsync(WORKER_ROLE, false, fault, token);
-        Assert.Equal(RoleHealthStatus.Degraded, health.GetSnapshot().Roles.Single(role => role.RoleId == WORKER_ROLE).Status);
-        await using var scope = app.CreateScope(token);
-        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), token)).Data);
-
-        coordinator.ReportRuntimeResourceFault(WORKER_ROLE, true, fault);
-        Assert.True(health.IsRoleFaulted(WORKER_ROLE));
-        var quarantine = coordinator.ReportRuntimeResourceFaultAsync(WORKER_ROLE, true, fault, token);
-        try
-        {
-            await drain.Entered.Task.WaitAsync(token);
-            Assert.False(quarantine.IsCompleted);
-            var policy = app.Services.GetRequiredService<ITypeActivationPolicy>();
-            Assert.Contains(WORKER_ROLE, policy.SuspendedWorkloadOwners);
-            Assert.DoesNotContain(WORKER_ROLE, policy.ActiveWorkloadOwners!);
-            Assert.Equal(ResultStatus.ServiceUnavailable, (await scope.Resolve<IWorkerQueryApi>().PrivateAsync(new(), token)).Status);
-            Assert.False(health.IsRoleFaulted(API_ROLE));
-        }
-        finally { drain.Release.TrySetResult(); }
-        await quarantine;
-        await coordinator.ReportRuntimeResourceFaultAsync(WORKER_ROLE, false, fault, token);
-        Assert.Equal(RoleHealthStatus.Faulted, health.GetSnapshot().Roles.Single(role => role.RoleId == WORKER_ROLE).Status);
-        Assert.Equal(1, drain.Calls);
-    }
-
-    [Theory]
-    [InlineData("Auto", false)]
-    [InlineData("IsolateAll", true)]
-    public async Task OwnedStartupFailure_UsesRolePolicyEvenWhenHostedFailFastIsDisabled(string mode, bool isolate)
-    {
-        var drain = new DrainParticipant();
-        var factory = new Factory(mode, validWorker: true, configure: services =>
-        {
-            services.AddSingleton<IRoleLifecycleParticipant>(drain);
-            services.AddHostedService<FailingStartupService>();
-        });
-        var token = TestContext.Current.CancellationToken;
-        if (!isolate)
-        {
-            var error = await Assert.ThrowsAnyAsync<Exception>(() => factory.CreateAsync(cancellationToken: token));
-            Assert.Contains("startup diagnostic fixture", error.ToString());
-            return;
-        }
-
-        await using var app = await factory.CreateAsync(cancellationToken: token);
-        // The Generic Host has returned even though role cleanup is still waiting for an admitted operation.
-        await drain.Entered.Task.WaitAsync(token);
-        drain.Release.SetResult();
-        var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(r => r.RoleId == API_ROLE);
-        Assert.Equal(RoleHealthStatus.Faulted, role.Status);
-        var evidence = Assert.Single(role.Faults);
-        Assert.Equal(RoleFaultStage.HostedServiceStartup, evidence.Stage);
-        Assert.DoesNotContain("startup diagnostic fixture", evidence.Summary);
-        Assert.Contains(nameof(FailingStartupService), evidence.Summary);
-        await using var scope = app.CreateScope(token);
-        Assert.Equal("required", (await scope.Resolve<IWorkerQueryApi>().RequiredAsync(new(), token)).Data);
-    }
-
-    [Fact]
-    public async Task CriticalBackgroundExit_QuarantinesRoleWithSafeRuntimeEvidence()
+    public async Task BackgroundExit_ReportsUnhealthyWithoutClosingOtherOperations()
     {
         var token = TestContext.Current.CancellationToken;
         await using var app = await new Factory(validWorker: true, configure: services =>
-            services.AddHostedService<CriticalBackgroundService>()).CreateAsync(cancellationToken: token);
-        var service = app.Services.GetServices<IHostedService>().OfType<CriticalBackgroundService>().Single();
+            services.AddHostedService<FailingBackgroundService>()).CreateAsync(cancellationToken: token);
+        var service = app.Services.GetServices<IHostedService>().OfType<FailingBackgroundService>().Single();
         service.Exit.SetResult();
         await service.ExecuteTask!.WaitAsync(token);
         var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(r => r.RoleId == API_ROLE);
-        Assert.Equal(RoleHealthStatus.Faulted, role.Status);
-        Assert.Equal(RoleFaultStage.RuntimeResource, Assert.Single(role.Faults).Stage);
-        Assert.DoesNotContain("background diagnostic fixture", role.Faults[0].Summary);
+        Assert.Equal(RoleHealthStatus.Unhealthy, role.Status);
+        Assert.Equal(HostedServiceState.Faulted, service.RuntimeInfo.CurrentState);
+        await using var scope = app.CreateScope(token);
+        Assert.Equal("api", (await scope.Resolve<IOrderingQueryApi>().ReadAsync(new(), token)).Data);
     }
 
     [Fact]
-    public async Task StopAsync_WhenTheStoppingHookCancelsCriticalWork_ShouldKeepTheRoleHealthy()
+    public async Task StopAsync_WhenTheStoppingHookCancelsWork_ShouldReportStopped()
     {
         var token = TestContext.Current.CancellationToken;
         await using var app = await new Factory(validWorker: true, configure: services =>
-            services.AddHostedService<CriticalBackgroundService>()).CreateAsync(cancellationToken: token);
-        var service = app.Services.GetServices<IHostedService>().OfType<CriticalBackgroundService>().Single();
+            services.AddHostedService<FailingBackgroundService>()).CreateAsync(cancellationToken: token);
+        var service = app.Services.GetServices<IHostedService>().OfType<FailingBackgroundService>().Single();
 
         await service.StopAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
 
         Assert.Equal(HostedServiceState.Stopped, service.RuntimeInfo.CurrentState);
-        var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(r => r.RoleId == API_ROLE);
-        Assert.Equal(RoleHealthStatus.Healthy, role.Status);
-        Assert.Empty(role.Faults);
     }
 
-    private sealed class DrainParticipant : IRoleLifecycleParticipant
-    {
-        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal int Calls;
-
-        public Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref Calls);
-            Entered.TrySetResult();
-            return Release.Task.WaitAsync(cancellationToken);
-        }
-    }
-
-    private sealed class Factory(string mode = "Auto", string criticality = "Optional", bool combined = true,
+    private sealed class Factory(bool combined = true,
         string appId = "worker", bool invalidShared = false, bool unsafeValidator = false, bool earlySharedRead = false,
-        bool earlyScopedRead = false, bool validWorker = false, Action<IServiceCollection>? configure = null)
+        bool earlyScopedRead = false, bool validWorker = true, Action<IServiceCollection>? configure = null)
         : MonicaTestApplicationFactory<ApiQuery>
     {
         internal SharedStartupOptions? FirstRead { get; private set; }
@@ -335,8 +201,6 @@ public sealed class RoleStartupPreflightTests
             {
                 ["WorkerStartup:Attempts"] = validWorker ? "1" : "0",
                 ["SharedStartup:Count"] = invalidShared ? "0" : "1",
-                ["Application:RoleFaultPolicy:Mode"] = mode,
-                ["Application:RoleFaultPolicy:RoleCriticalityOverrides:ordering.worker"] = criticality
             };
             if (unsafeValidator) input["NestedStartup:Values:private-key:Value"] = "private-input";
             builder.Configuration.AddInMemoryCollection(input);

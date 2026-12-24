@@ -3,8 +3,9 @@
 @inject IStringLocalizer<DataChannelResource> L
 
 @{
-    var id = Channel.Id;
-    var pipeline = Query.Open(id).Url(false);
+    var row = Channel;
+    var id = row.Id;
+    var pipeline = Query.Open(Channel).Url(false);
     var endpoint = Channel.Status.OuterEndpoint;
     var inner = Channel.Status.InnerEndpoint;
     var debugger = Channel.Debugger;
@@ -63,7 +64,7 @@
             </a>
             @if (Channel.FilteredMessages is { } filtered && filteredStage is not null)
             {
-                <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(filteredStage)).Url(false)"
+                <a href="@Query.Open(Channel, "middleware", DataChannelVisual.SelectionKey(filteredStage)).Url(false)"
                    class="dc-pill is-btn mo-vl-role--warning dc-filtered">
                     <MoIcon Icon="@MoIcons.Filter" Size="12px" />@L["Typed:FilteredCount", filtered.ToString("N0")]
                 </a>
@@ -71,7 +72,7 @@
             @if (debugger?.IsDebuggerActive == true)
             {
                 <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
-                    <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(debugger), debugger: true).Url(false)"
+                    <a href="@Query.Open(Channel, "middleware", DataChannelVisual.SelectionKey(debugger), debugger: true).Url(false)"
                        class="dc-pill is-btn mo-vl-role--info dc-live-dbg">
                         <MoIcon Icon="@MoIcons.Bug" Size="12px" />@liveLabel
                     </a>
@@ -84,29 +85,29 @@
             <DataChannelInitBadge State="@Channel.Initialization" />
             @if (Channel.Blocked.FirstOrDefault() is { } blocked)
             {
-                <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(id, "endpoints").Url(false)"
+                <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(Channel, "endpoints").Url(false)"
                    title="@L["KafkaInput:Offset", blocked.Offset]">@L["Design:BlueprintBlockedShort", blocked.Partition]</a>
             }
             else if (Channel.HasCommitRetry)
             {
-                <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(id, "endpoints").Url(false)">
+                <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(Channel, "endpoints").Url(false)">
                     @L["Design:BlueprintCommitRetry", Channel.UncommittedRetry.ToString("N0")]
                 </a>
             }
             else if (Channel.HasBackpressure)
             {
-                <a class="dc-pill is-btn mo-vl-role--warning mono" href="@Query.Open(id, "endpoints").Url(false)">
+                <a class="dc-pill is-btn mo-vl-role--warning mono" href="@Query.Open(Channel, "endpoints").Url(false)">
                     @L["Design:BlueprintBackpressure", Channel.PausedByBackpressure, Channel.AssignedPartitions]
                 </a>
             }
         </div>
     </td>
     <td data-label="@L["Design:Cols:Retained"]">
-        <DataChannelPoolCell Channel="Channel" Href="@Query.Open(id, "exceptions").Url(false)" Directory="true" />
+        <DataChannelPoolCell Channel="Channel" Href="@Query.Open(Channel, "exceptions").Url(false)" Directory="true" />
     </td>
     <td data-label="@L["Design:Cols:Lifetime"]" class="is-num">
         <div class="dc-life-cell">
-            <b class="mono">@Channel.Lifetime.ToString("N0")</b>
+            <b class="mono">@(Channel.Status.Exceptions is null ? "—" : Channel.Lifetime.ToString("N0"))</b>
             @if (Channel.Trimmed > 0) { <small class="dc-evicted-note">@L["Design:ExEvictedSub", Channel.Trimmed]</small> }
         </div>
     </td>
@@ -117,7 +118,7 @@
                aria-label="@L["Design:OpenExceptionsRoute"]"><MoIcon Icon="@MoIcons.Warning" Size="15px" /></a>
             <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
                 <button type="button" class="icon-btn" title="@L["Design:ClearHistoryBtn"]" aria-label="@L["Design:ClearHistoryBtn"]"
-                        disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+                        disabled="@(IsBusy || Channel.Retained == 0)" @onclick="() => OnClear.InvokeAsync(row)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
             </MoAuthorize>
         </div>
     </td>
@@ -131,7 +132,7 @@
     /// <summary>Disables channel commands while the owner is busy.</summary>
     [Parameter] public bool IsBusy { get; set; }
     /// <summary>Requests confirmation to clear the channel's history.</summary>
-    [Parameter] public EventCallback<string> OnClear { get; set; }
+    [Parameter] public EventCallback<ChannelEvidence> OnClear { get; set; }
 
     private string MiddlewareHint
     {

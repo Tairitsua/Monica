@@ -96,7 +96,8 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (_retired || _debuggerOpen || !Query.Debugger || Query.Inspect is not { } id ||
-            View?.ById.GetValueOrDefault(id) is not { } channel)
+            View?.ById.GetValueOrDefault(id) is not { } channel ||
+            Query.Registration is { } registration && registration != channel.RegistrationId)
         {
             return Task.CompletedTask;
         }
@@ -140,8 +141,10 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         if (Query.Debugger) Navigate(Query with { DebuggerKey = key, Component = key }, replace: true);
     }
 
-    private Task ClearHistoryAsync(string channelId) => RunOwned(async token =>
+    private Task ClearHistoryAsync(ChannelEvidence channel) => RunOwned(async token =>
     {
+        var channelId = channel.Id;
+        var registrationId = channel.RegistrationId;
         lock (_ownershipGate)
         {
             if (!_pendingChannels.Add(channelId)) return;
@@ -149,10 +152,14 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         try
         {
             var confirmation = await ShowOwnedAsync<ClearChannelHistoryDialog>(L["Workbench:ClearHistoryTitle"].Value,
-                new Dictionary<string, object?> { [nameof(ClearChannelHistoryDialog.ChannelId)] = channelId }, token);
+                new Dictionary<string, object?>
+                {
+                    [nameof(ClearChannelHistoryDialog.ChannelId)] = channelId,
+                    [nameof(ClearChannelHistoryDialog.RegistrationId)] = registrationId
+                }, token);
             token.ThrowIfCancellationRequested();
             if (confirmation is not { Accepted: true, Value: true }) return;
-            var result = await State.ClearHistoryAsync(channelId, token);
+            var result = await State.ClearHistoryAsync(channelId, registrationId, token);
             token.ThrowIfCancellationRequested();
             if (result.IsFailure()) Notifications.Publish(result.Message ?? L["Workbench:OperationFailed"].Value, MoNoticeKind.Error);
             else Notifications.Publish(L["Workbench:HistoryCleared", channelId].Value, MoNoticeKind.Success);

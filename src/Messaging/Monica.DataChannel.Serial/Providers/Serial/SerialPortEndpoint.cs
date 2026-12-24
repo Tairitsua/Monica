@@ -65,7 +65,7 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
 
     private async Task ReceiveAsync(Stream stream, CancellationToken cancellationToken)
     {
-        await using var reader = Pipe.UsesTypedMessages ? Metadata.Framing?.CreateReader() : null;
+        await using var reader = Pipe.UsesTypedMessages ? Metadata.Framing?.CreateReader(Pipe) : null;
         var buffer = new byte[4096];
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -79,7 +79,7 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
             catch (Exception exception)
             {
                 Pipe.IsNotAvailable = true;
-                CollectException(exception, description: "Serial port receive failed.", logger: logger);
+                logger.LogError(exception, "Serial port receive failed on {ChannelId} {ChannelInstanceId}.", Pipe.Id, Pipe.InstanceId);
                 break;
             }
             try
@@ -94,9 +94,9 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
                 await SendDataAsync(data);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
-            catch (Exception exception)
+            catch (Exception)
             {
-                CollectException(exception, description: "Serial pipeline delivery failed.", logger: logger);
+                // The decoder or pipeline logged the failed attempt. Keep reading the port.
             }
         }
     }

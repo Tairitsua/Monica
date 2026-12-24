@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions;
+using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
@@ -139,7 +139,7 @@ public sealed class EventReceiveDispatcherTests
         var subscription = registry.GetAll().Single(item => item.WorkloadOwner == "policy-owner");
         await registry.UnsubscribeAsync(subscription.Id, token);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() =>
             dispatcher.DispatchAsync(CreateMessage(), "policy-owner", token));
 
         application.Services.GetRequiredService<DeliveryRecorder>().Owners.Should().BeEmpty();
@@ -153,7 +153,7 @@ public sealed class EventReceiveDispatcherTests
         var registry = application.Services.GetRequiredService<IEventSubscriptionRegistry>();
         await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => application.Services
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => application.Services
             .GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(CreateMessage(), token));
     }
 
@@ -198,15 +198,27 @@ public sealed class EventReceiveDispatcherTests
         probe.ChangeState("explicit-owner", TopicSubscriptionRuntimeState.Healthy);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Failed);
 
+        RuntimeResource[] ReadResources() => application.Services.GetServices<IRuntimeResourceSource>()
+            .SelectMany(source => source.GetResources()).Where(resource => resource.Kind == "EventSubscription").ToArray();
+        var resources = ReadResources();
+        var worker = Assert.Single(resources, item => item.RoleId == "worker");
+        Assert.Equal(RuntimeResourceHealth.Unhealthy, worker.Health);
+        Assert.Equal(RuntimeResourceHealth.Healthy, Assert.Single(resources, item => item.RoleId == "explicit").Health);
+        Assert.Contains(resources, item => item.RoleId is null && item.ResourceType == typeof(UnownedHandler));
+        Assert.DoesNotContain(resources, item => item.ResourceType == typeof(LocalOwnedHandler));
+        Assert.Empty(application.Services.GetRequiredService<DeliveryRecorder>().Owners);
+
         var failedSubscription = registry.GetAll().Single(subscription => subscription.WorkloadOwner == "policy-owner");
+        Assert.Equal(failedSubscription.Id.ToString(), worker.InstanceId);
         await registry.UnsubscribeAsync(failedSubscription.Id, token);
+        Assert.DoesNotContain(ReadResources(), item => item.InstanceId == worker.InstanceId);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
         probe.ChangeState("policy-owner", TopicSubscriptionRuntimeState.Failed);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
 
         await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Stopped);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => probe.DeliverAsync(CreateMessage(), "policy-owner", token));
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => probe.DeliverAsync(CreateMessage(), "policy-owner", token));
     }
 
     private static EventMessage CreateMessage()
@@ -214,53 +226,7 @@ public sealed class EventReceiveDispatcherTests
                 null, "original-parent", null),
             EventSubscriptionScope.Distributed, Encoding.UTF8.GetBytes("{\"value\":\"payload\"}"));
 
-    [Fact]
-    public async Task Quarantine_ClosesNewReceivesAndDrainsBeforeRemovingTheExternalSubscription()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var health = new ReceiverHealth();
-        await using var app = await new OwnershipFactory(health).CreateAsync(cancellationToken: token);
-        var registry = app.Services.GetRequiredService<IEventSubscriptionRegistry>();
-        var probe = app.Services.GetRequiredService<OwnerSubscriptionProbe>();
-        var recorder = app.Services.GetRequiredService<DeliveryRecorder>();
-        var dispatcher = app.Services.GetRequiredService<IEventReceiveDispatcher>();
-        using var observation = registry.Subscribe(probe);
-        foreach (var subscription in registry.GetAll())
-            probe.OnNext(new EventSubscriptionChange(EventSubscriptionChangeType.Added, subscription, DateTime.UtcNow));
-        var subscriptionId = registry.GetAll().Single(s => s.HandlerType == typeof(PolicyOwnedHandler)).Id;
-        recorder.ReleasePolicyHandler = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var admitted = dispatcher.DispatchAsync(CreateMessage(), "policy-owner", token);
-        await recorder.PolicyHandlerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-        try
-        {
-            health.Faulted = true;
-            var drain = ((IRoleLifecycleParticipant)registry).OnRoleQuarantinedAsync("receiver.integration", token);
-            Assert.False(drain.IsCompleted);
-            Assert.Empty(probe.RemovedOwners);
-            await Assert.ThrowsAsync<RoleUnavailableException>(() => dispatcher.DispatchAsync(CreateMessage(), "policy-owner", token));
-            await Assert.ThrowsAsync<RoleUnavailableException>(() => dispatcher.DispatchAsync(CreateMessage(), token));
-            Assert.Equal(["policy-owner"], recorder.Owners);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => registry.ActivateAsync(subscriptionId, token));
-            await dispatcher.DispatchAsync(CreateMessage(), "explicit-owner", token);
-            recorder.ReleasePolicyHandler.TrySetResult();
-            await admitted.WaitAsync(TimeSpan.FromSeconds(5), token);
-            await drain.WaitAsync(TimeSpan.FromSeconds(5), token);
-            Assert.Equal(["policy-owner"], probe.RemovedOwners);
-            Assert.Equal(EventSubscriptionState.Disabled, registry.GetById(subscriptionId)!.State);
-        }
-        finally { recorder.ReleasePolicyHandler.TrySetResult(); }
-    }
-
-    private sealed class ReceiverHealth : IRoleHealthStateProvider
-    {
-        internal bool Faulted { get; set; }
-        public bool IsRoleFaulted(string roleId) => Faulted && roleId == "receiver.integration";
-        public string? GetRoleId(Type implementationType, Type? registrationOwner = null)
-            => implementationType == typeof(PolicyOwnedHandler) ? "receiver.integration" : null;
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
-    }
-
-    private sealed class OwnershipFactory(ReceiverHealth? health = null) : MonicaTestApplicationFactory<OwnershipNotice>
+    private sealed class OwnershipFactory : MonicaTestApplicationFactory<OwnershipNotice>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             static type => type == typeof(PolicyOwnedHandler) || type == typeof(ExplicitOwnedHandler) ||
@@ -279,14 +245,18 @@ public sealed class EventReceiveDispatcherTests
             services.RemoveAll<IDistributedEventBus>();
             services.Add(productionGateway);
             services.AddSingleton<ITypeActivationPolicy, OwnershipPolicy>();
-            if (health is not null) services.AddSingleton<IRoleHealthStateProvider>(health);
+            services.AddSingleton<IRolePlacement, OwnershipPolicy>();
             services.AddSingleton<DeliveryRecorder>();
             services.AddSingleton<OwnerSubscriptionProbe>();
         }
     }
 
-    private sealed class OwnershipPolicy : ITypeActivationPolicy
+    private sealed class OwnershipPolicy : ITypeActivationPolicy, IRolePlacement
     {
+        public string? GetRoleId(Type type, Type? owner = null) =>
+            type == typeof(PolicyOwnedHandler) ? "worker" : type == typeof(ExplicitOwnedHandler) ? "explicit" : null;
+        public bool IsRoleActive(string roleId) => true;
+        public IReadOnlyList<string> GetAssignedRoles(IReadOnlyList<string> requiredByRoles) => requiredByRoles;
         public ActivationMode GetActivation(Type implementationType, TypeActivationKind kind, Type? registrationOwner = null) => ActivationMode.Automatic;
         public void EnsureCanExecuteRequest(Type requestType) { }
         public string? GetWorkloadOwner(Type implementationType, Type? registrationOwner = null)
@@ -298,8 +268,6 @@ public sealed class EventReceiveDispatcherTests
         public List<string> Owners { get; } = [];
         public List<EventDeliveryMetadata> Metadata { get; } = [];
         public Action? AfterDelivery { get; set; }
-        public TaskCompletionSource? ReleasePolicyHandler { get; set; }
-        public TaskCompletionSource PolicyHandlerStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void Record(string owner, IEventDeliveryContext delivery)
         {
@@ -318,8 +286,7 @@ public sealed class EventReceiveDispatcherTests
         public Task HandleEventAsync(OwnershipNotice eventData, CancellationToken cancellationToken)
         {
             recorder.Record("policy-owner", delivery);
-            recorder.PolicyHandlerStarted.TrySetResult();
-            return recorder.ReleasePolicyHandler?.Task ?? Task.CompletedTask;
+            return Task.CompletedTask;
         }
     }
 
@@ -362,12 +329,11 @@ public sealed class EventReceiveDispatcherTests
         IEventSubscriptionRegistry registry,
         IEventReceiveDispatcher dispatcher,
         ITopicSubscriptionStatusStore statusStore,
-        IObservableInstanceRegistry observableRegistry,
         IOptions<ModuleHostedServiceOption> hostedOptions,
         IServiceScopeFactory scopeFactory,
         ILogger<OwnerSubscriptionProbe> logger)
         : EventBusSubscriptionHostedServiceBase(registry, dispatcher, statusStore,
-            observableRegistry, hostedOptions, scopeFactory, logger, serviceKey: null)
+            hostedOptions, scopeFactory, logger, serviceKey: null)
     {
         public List<string?> CreatedOwners { get; } = [];
         public List<string?> RemovedOwners { get; } = [];

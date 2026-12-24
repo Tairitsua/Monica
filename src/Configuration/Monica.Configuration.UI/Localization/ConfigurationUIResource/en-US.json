@@ -18,8 +18,6 @@
   },
   "Startup": {
     "SkippedOnHost": "No role assigned to this instance requires this definition. Startup validation was skipped.",
-    "RoleFaulted": "Startup validation failed. The assigned roles that require this definition are quarantined on this instance.",
-    "RoleCandidateVerified": "The candidate visible in this instance now passes validation. Restart and confirm recovery on the replacement instance.",
     "Kind": "Startup",
     "ReadOnly": "Startup configuration is owned by deployment and is read-only here. Update its startup input and restart the service to apply changes; running values remain frozen.",
     "CandidateUnavailable": "The current startup candidate is unavailable.",

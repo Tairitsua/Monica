@@ -99,7 +99,7 @@ Source = Outer
 External provider → middleware chain → InnerEndpoint
 ```
 
-transform middleware 按注册顺序执行。任何 middleware 或 endpoint 异常都会写入当前 pipeline 的 `ObservableInstanceTracker`，随后继续向调用者抛出。
+Transforms run in registration order. The pipeline logs a delivery failure once with the channel and registration IDs, then propagates it to the caller.
 
 ## 4. 宿主生命周期
 
@@ -139,7 +139,6 @@ Web 宿主通过 `monica.AddDataChannel().UseManagementApi()` 显式开启通道
 
 | 属性 | 默认值 | 约束 | 影响 |
 |---|---:|---|---|
-| `RecentExceptionToKeep` | `10` | 大于 `0` | 单个 pipeline 保留的最近异常数量。 |
 | `InitThreadCount` | `10` | 大于 `0` | 启动时并行初始化 channel 的上限。 |
 
 完整用户文档见 `../Monica.Docs/docs/zh-CN/modules/data-channel/`。

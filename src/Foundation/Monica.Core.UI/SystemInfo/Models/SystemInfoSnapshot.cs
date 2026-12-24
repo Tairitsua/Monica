@@ -24,7 +24,7 @@ public sealed record SystemInfoSnapshot
     /// <summary>Gets frozen host policies and the observed diagnostic-policy candidate.</summary>
     public SystemInfoMonicaHost? MonicaHost { get; init; }
 
-    /// <summary>Gets the placement and role recovery summary when the application model is enabled.</summary>
+    /// <summary>Gets the placement and current role health when the application model is enabled.</summary>
     public SystemInfoRoleDeployment? ApplicationModel { get; init; }
 
     /// <summary>Gets metadata for the executable artifact that hosts the application.</summary>
@@ -44,27 +44,19 @@ public sealed record SystemInfoSnapshot
 public sealed record SystemInfoMonicaHost(string FrameworkVersion, int ModuleCount, int ModuleErrorCount, string? DeploymentScope,
     bool AutonomousWork, ApplicationDebugModeState DebugMode);
 
-/// <summary>Role identity, placement and recovery evidence without configuration values or exception details.</summary>
-public sealed record SystemInfoRole(string Id, string DomainId, string AppId, RoleHealthStatus Status,
-    RoleCriticality Criticality, bool HasOverride, bool? StartupCandidateValid)
-{
-    /// <summary>Whether the role reported a startup configuration fault on this instance.</summary>
-    public bool HasStartupConfigurationFault { get; init; }
-}
+/// <summary>Static placement and local health, without configuration values or exception details.</summary>
+public sealed record SystemInfoRole(string Id, string DomainId, string AppId, RoleHealthStatus Status);
 
-/// <summary>Catalog placement and process-local restart impact captured at the same instant as the host dossier.</summary>
-public sealed record SystemInfoRoleDeployment(string AppId, int ApplicationCount, RoleFaultPolicyMode Policy, ImmutableArray<SystemInfoRole> Roles)
+/// <summary>Local and remote assignments in the frozen application model.</summary>
+public sealed record SystemInfoRoleDeployment(string AppId, int ApplicationCount, ImmutableArray<SystemInfoRole> Roles)
 {
     internal IEnumerable<SystemInfoRole> Local => Roles.Where(role => role.Status != RoleHealthStatus.Inactive);
-    internal IEnumerable<SystemInfoRole> Faulted => Local.Where(role => role.Status == RoleHealthStatus.Faulted);
-    internal int ServingCount => Local.Count(role => role.Status is RoleHealthStatus.Healthy or RoleHealthStatus.Degraded);
-    internal int AttentionCount => Local.Count(role => role.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Faulted);
+    internal int ObservedCount => Local.Count(role => role.Status != RoleHealthStatus.Unobserved);
+    internal int AttentionCount => Local.Count(role => role.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy);
 
     internal static SystemInfoRoleDeployment Capture(RoleHealthSnapshot snapshot) => new(
-        snapshot.AppId, snapshot.ApplicationCount, snapshot.ConfiguredPolicyMode, snapshot.Roles.Select(role =>
-            new SystemInfoRole(role.RoleId, role.DomainId, role.AssignedAppId, role.Status, role.EffectiveCriticality,
-                role.OverrideCriticality.HasValue, role.StartupCandidateObservedValid)
-            { HasStartupConfigurationFault = role.Faults.Any(fault => fault.Stage == RoleFaultStage.StartupConfiguration) }).ToImmutableArray());
+        snapshot.AppId, snapshot.ApplicationCount, snapshot.Roles.Select(role =>
+            new SystemInfoRole(role.RoleId, role.DomainId, role.AssignedAppId, role.Status)).ToImmutableArray());
 }
 
 /// <summary>

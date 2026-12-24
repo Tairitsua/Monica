@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.Profiling.ExecutionTiming.Abstractions.Internal;
 using Monica.Profiling.ExecutionTiming.Models;
@@ -15,12 +14,11 @@ namespace Monica.Profiling.ExecutionTiming.Services;
 /// </summary>
 internal sealed class BackgroundExecutionTimingCoordinator(
     ExecutionTimingCollector collector,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IOptions<ModuleExecutionTimingOption> executionTimingOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<BackgroundExecutionTimingCoordinator> logger)
-    : MoBackgroundService(observableManager, hostedServiceOptions, serviceScopeFactory, logger), IExecutionTimingCoordinator
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger), IExecutionTimingCoordinator
 {
     private static readonly TimeSpan _defaultFlushInterval = TimeSpan.FromMilliseconds(250);
 

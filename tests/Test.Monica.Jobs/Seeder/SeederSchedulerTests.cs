@@ -349,7 +349,7 @@ public sealed class SeederSchedulerTests
             new ModuleSeederOption { MaxConcurrency = siblingRunning ? 2 : 1 },
             services =>
             {
-                services.AddSingleton<IRoleHealthStateProvider>(attempts);
+                services.AddSingleton<IRolePlacement>(attempts);
                 services.AddSingleton(attempts);
             });
 
@@ -364,13 +364,12 @@ public sealed class SeederSchedulerTests
         Assert.Equal(SeederStatus.Succeeded, GetStatus<ARoleFailure>(retried));
     }
 
-    private sealed class RoleAttempts : IRoleHealthStateProvider
+    private sealed class RoleAttempts : IRolePlacement
     {
         public int Attempts;
         public TaskCompletionSource ReadyToFail { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
+        public IReadOnlyList<string> GetAssignedRoles(IReadOnlyList<string> requiredByRoles) => requiredByRoles;
         public bool IsRoleActive(string roleId) => true;
-        public bool IsRoleFaulted(string roleId) => false;
         public string? GetRoleId(Type implementationType, Type? registrationOwner = null) =>
             implementationType == typeof(CIndependent) ? null : "worker";
     }

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
-using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
@@ -48,7 +48,6 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
     /// <inheritdoc />
     public override void ValidateOptions(ModuleDataChannelOption options, string? profileName)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.RecentExceptionToKeep);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.InitThreadCount);
     }
 
@@ -57,7 +56,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
         var services = context.Services;
         services.TryAddSingleton<DataChannelInitializationContext>();
         services.TryAddSingleton<DataChannelRuntime>();
-        services.AddSingleton<IRoleLifecycleParticipant>(provider => provider.GetRequiredService<DataChannelRuntime>());
+        services.AddSingleton<IRuntimeResourceSource>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelRegistrar>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelManager>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelLifecycle>(provider => provider.GetRequiredService<DataChannelRuntime>());
@@ -66,8 +65,6 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
         services.AddHostedService(provider => new DataChannelInitializerService(
             provider.GetRequiredService<DataChannelRuntime>(),
             provider.GetRequiredService<DataChannelInitializationContext>(),
-            provider.GetRequiredService<Monica.Core.ObservableInstance.Abstractions.IObservableInstanceRegistry>(),
-            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ModuleHostedServiceOption>>(),
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DataChannelInitializerService>>()));
         // Every setup is admitted independently before construction. This coordinator only sees admitted channels.
@@ -110,11 +107,11 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
 
         endpoints.MapGet("/channel/{id}/exceptions",
             async ([FromRoute] string id, [FromServices] DataChannelFacade service,
-                CancellationToken cancellationToken, [FromQuery] int count = 10) =>
+                CancellationToken cancellationToken, [FromQuery] int count = 10, [FromQuery] string? registrationId = null) =>
             {
                 // Routing preserves escaped slashes inside a single path segment.
                 var channelId = id.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase);
-                return (await service.GetChannelExceptionsAsync(channelId, count, cancellationToken)).GetResponse();
+                return (await service.GetChannelExceptionsAsync(channelId, count, cancellationToken, registrationId)).GetResponse();
             })
             .RequirePermission(DataChannelPermissions.View)
             .WithName("DataChannel.GetExceptions")
@@ -141,7 +138,7 @@ public static class ModuleDataChannelBuilderExtensions
         /// <summary>
         /// Adds the DataChannel module to the current Monica host.
         /// </summary>
-        /// <param name="action">An optional callback that configures retention and initialization.</param>
+        /// <param name="action">An optional callback that configures initialization.</param>
         /// <returns>The host-bound DataChannel registration.</returns>
         public ModuleRegistration<ModuleDataChannel, ModuleDataChannelOption> AddDataChannel(
             Action<ModuleDataChannelOption>? action = null)
@@ -212,12 +209,6 @@ public static class ModuleDataChannelBuilderExtensions
 /// </summary>
 public class ModuleDataChannelOption : ModuleOptions<ModuleDataChannel>
 {
-    /// <summary>
-    /// Gets or sets each channel's shared observable history capacity, including ordinary records and exceptions.
-    /// The default is 10 and the value must be positive; lifetime counters survive trimming and clearing.
-    /// </summary>
-    public int RecentExceptionToKeep { get; set; } = 10;
-
     /// <summary>
     /// Gets or sets the maximum number of channels initialized concurrently. The default is 10 and the value must be positive.
     /// </summary>

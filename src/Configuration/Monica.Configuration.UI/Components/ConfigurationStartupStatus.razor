@@ -6,14 +6,6 @@
     {
         <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:SkippedOnHost"]</div></div>
     }
-    else if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.Faulted)
-    {
-        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Startup:RoleFaulted"]</div></div>
-    }
-    @if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.Faulted && Candidate?.ValidationReport.IsValid is true)
-    {
-        <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Startup:RoleCandidateVerified"]</div></div>
-    }
     else if (Candidate is null && Admission != Monica.Configuration.Models.ConfigurationStartupStatus.NotRequiredOnHost)
     {
         <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:CandidateUnavailable"]</div></div>

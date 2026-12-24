@@ -16,6 +16,9 @@ using Monica.HealthCheck.Facades;
 using Monica.Markdown.Facades;
 using Monica.Modules;
 using Monica.OpenTelemetry.InProcessCollector.Facades;
+using Monica.OpenTelemetry.UI.State;
+using Monica.Profiling.ExecutionTiming.Abstractions;
+using Monica.Profiling.UI.ExecutionTiming.State;
 using Monica.Profiling.ExecutionTiming.Facades;
 using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Repository.Facades;
@@ -111,6 +114,41 @@ public sealed class OperationalModulePermissionTests
         }
         var asset = Assert.Single(routes, e => e.RoutePattern.RawText?.StartsWith("/markdown-ui/assets/") == true);
         Assert.Equal(MarkdownPermissions.View, asset.Metadata.GetMetadata<PermissionEndpointMetadata>()?.Permission);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Dashboards_WithoutExplicitCollection_ShouldKeepPermissionsAndLeaveRuntimeDisabled(bool sdk)
+    {
+        await using var app = await new PassiveDashboardFactory(sdk).CreateAsync(cancellationToken: Token);
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.Null(services.GetService<IExecutionTimingQuery>());
+        Assert.Null(services.GetService<ExecutionTimingFacade>());
+        Assert.Null(services.GetService<ExecutionTimingPageStateFactory>());
+        Assert.Null(services.GetService<OpenTelemetryFacade>());
+        Assert.Null(services.GetService<OpenTelemetryDashboardPageStateFactory>());
+        var permissions = services.GetRequiredService<IPermissionAuthorizer>();
+        Assert.False((await permissions.AuthorizeAsync(OpenTelemetryPermissions.View, ct: Token)).IsAllowed);
+        Assert.True((await permissions.AuthorizeAsync(ExecutionTimingPermissions.View, ct: Token)).IsAllowed);
+    }
+
+    private sealed class PassiveDashboardFactory(bool sdk) : MonicaTestApplicationFactory<OperationalModulePermissionTests>
+    {
+        protected override void ConfigureHost(WebApplicationBuilder builder) =>
+            builder.Environment.ApplicationName = typeof(OperationalModulePermissionTests).Assembly.GetName().Name!;
+
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+            builder.ConfigureTypeDiscovery(discovery => discovery.ExcludeDefault());
+            builder.AddAuthorization(auth => auth.ForOperational()
+                .Where(p => p.Effect == PermissionEffect.Read && p.Traits == PermissionTraits.None).AllowAnonymous());
+            builder.AddOpenTelemetryUI();
+            builder.AddExecutionTimingUI();
+            if (sdk) builder.AddOpenTelemetry();
+        }
     }
 
     private sealed class Factory(bool inspect) : MonicaTestApplicationFactory<OperationalModulePermissionTests>

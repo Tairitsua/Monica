@@ -214,7 +214,7 @@
     /// <summary>Receives changes to directory filtering and view mode.</summary>
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
     /// <summary>Requests confirmation to clear the selected channel's history.</summary>
-    [Parameter] public EventCallback<string> OnClear { get; set; }
+    [Parameter] public EventCallback<ChannelEvidence> OnClear { get; set; }
     /// <summary>Reports whether history clearing is unavailable for the channel.</summary>
     [Parameter, EditorRequired] public Func<string, bool> IsBusy { get; set; } = null!;
 

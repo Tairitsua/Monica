@@ -20,7 +20,8 @@
                     <SystemInfoCopyValue Value="@identity.Application.Id" />
                     @if (identity.ApplicationModel is { } deployment)
                     {
-                        <a href="@RoleHealthUrl" class="system-info-role-badge @(deployment.AttentionCount > 0 ? "needs-attention" : null)">
+                        <a href="@RoleHealthUrl" title="@(RoleHealthUrl is null ? null : L["Page:Roles:Open"].Value)"
+                           class="system-info-role-badge @(deployment.AttentionCount > 0 ? "needs-attention" : null)">
                             <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />
                             @L["Page:Roles:Badge", deployment.Local.Count(), deployment.Roles.Length]
                             @if (deployment.AttentionCount > 0) { <b>@L["Page:Roles:Attention", deployment.AttentionCount]</b> }

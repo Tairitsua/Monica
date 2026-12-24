@@ -3,9 +3,7 @@ using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Kafka.Services.Support;
 using Monica.EventBus.Models;
@@ -23,7 +21,6 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
     IEventReceiveDispatcher dispatcher,
     EventMessageRetryPolicy retryPolicy,
     ITopicSubscriptionStatusStore topicStatusStore,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     IKafkaClusterConfigProvider clusterConfigProvider,
@@ -35,7 +32,6 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         subscriptionManager,
         dispatcher,
         topicStatusStore,
-        observableManager,
         hostedServiceOptions,
         serviceScopeFactory,
         logger,
@@ -56,11 +52,15 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
 
     protected override bool SupportsBatchReceiving => true;
 
+    protected override string? GetTopicRestartReason(string topicName) => _consumers.GetRestartReason(topicName);
+
     protected override Task CreateExternalSubscriptionForTopicAsync(SubscriptionGroup group, Type eventType, CancellationToken cancellationToken)
     {
         var consumer = new TopicConsumer(group.TopicName, cancellationToken, Consume, group.WorkloadOwner, group.ReceiverInstanceId);
         if (!_consumers.TryAddAndStart(consumer))
         {
+            if (_consumers.RequiresRestart(consumer))
+                ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Failed, TopicConsumerRegistry.CLEANUP_FAILURE);
             return consumer.StopAsync();
         }
 
@@ -68,30 +68,11 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         return Task.CompletedTask;
     }
 
-    protected override async Task RemoveExternalSubscriptionForTopicAsync(SubscriptionGroup group, CancellationToken cancellationToken)
-    {
-        var consumer = _consumers.Remove(group.TopicName, group.WorkloadOwner, group.ReceiverInstanceId);
-        if (consumer is null)
-        {
-            return;
-        }
-
-        await consumer.StopAsync();
-    }
-
-    protected override async Task DrainExternalSubscriptionForTopicAsync(SubscriptionGroup group, CancellationToken cancellationToken)
-    {
-        // Keep the consumer visible to host shutdown while a native commit or handler is still outstanding.
-        if (_consumers.Find(group.TopicName, group.WorkloadOwner, group.ReceiverInstanceId) is not { } consumer) return;
-        try { await consumer.DrainAsync(); }
-        finally { _consumers.Remove(group.TopicName, group.WorkloadOwner, group.ReceiverInstanceId); }
-    }
+    protected override Task RemoveExternalSubscriptionForTopicAsync(SubscriptionGroup group, CancellationToken cancellationToken)
+        => _consumers.RemoveAsync(group.TopicName, group.WorkloadOwner, group.ReceiverInstanceId);
 
     protected override Task DisposeExternalSubscriptionsAsync(CancellationToken cancellationToken)
-    {
-        var stopTasks = _consumers.Drain().Select(consumer => consumer.StopAsync());
-        return Task.WhenAll(stopTasks);
-    }
+        => _consumers.StopAllAsync();
 
     protected override Task OnStoppingAsync(CancellationToken cancellationToken)
     {
@@ -147,7 +128,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                         $"Kafka partition {blocked.Partition} is blocked at offset {blocked.Offset} ({blocked.Reason}). Repair the cause and restart the consumer.",
                     TopicSubscriptionRuntimeState.Healthy => $"Kafka group '{config.GroupId}' has an assignment.",
                     TopicSubscriptionRuntimeState.Subscribing => $"Waiting for Kafka group '{config.GroupId}' assignment.",
-                    TopicSubscriptionRuntimeState.Failed => "Kafka consumer cleanup failed. Restart the host.",
+                    TopicSubscriptionRuntimeState.Failed => TopicConsumerRegistry.CLEANUP_FAILURE,
                     TopicSubscriptionRuntimeState.Stopped => "Kafka consumer stopped.",
                     _ when snapshot.LastCommitError is { } error => $"Kafka is retrying an unconfirmed offset ({error}).",
                     _ when snapshot.State == KafkaConsumerState.Retrying => "Kafka is retrying delivery.",
@@ -190,15 +171,10 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 (error, detail) =>
                 {
                     TopicStatusStore.ReportError(ServiceKey, group.TopicName, detail, error);
-                    Logger.LogError(error, "{KafkaDeliveryError}", detail);
+                    Logger.LogError(error, "{InstanceId} {KafkaDeliveryError}", RuntimeInfo.InstanceId, detail);
                 },
                 ReportSnapshot,
-                failure =>
-                {
-                    if (failure is not RoleUnavailableException) return false;
-                    subscription.RequestDrain();
-                    return true;
-                },
+                subscription.HandleRefusal,
                 confirmed =>
                 {
                     for (var index = 0; index < confirmed; index++)
@@ -209,13 +185,23 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 await engine.StartAsync(token);
                 await subscription.DrainRequested.WaitAsync(token);
             }
-            finally { await engine.StopAsync(subscription.DrainRequested.IsCompleted ? token : null); }
+            finally
+            {
+                try { await engine.StopAsync(subscription.DrainRequested.IsCompleted ? token : null); }
+                catch
+                {
+                    _consumers.ReportCleanupFailure(subscription);
+                    throw;
+                }
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
-            ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Failed, $"Kafka consumer failed for '{group.TopicName}'.", error);
-            RecordState($"Kafka subscription failed for '{group.TopicName}'.", HostedServiceState.Degraded, error);
+            var reason = _consumers.RequiresRestart(subscription)
+                ? TopicConsumerRegistry.CLEANUP_FAILURE : $"Kafka subscription failed for '{group.TopicName}'.";
+            ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Failed, reason, error);
+            RecordState(reason, HostedServiceState.Degraded, error);
         }
     }
 
@@ -294,7 +280,9 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
     internal sealed class TopicConsumerRegistry
     {
         private readonly object _lifecycleLock = new();
-        private readonly Dictionary<(string TopicName, string? WorkloadOwner, Guid? ReceiverInstanceId), TopicConsumer> _consumers = new();
+        internal const string CLEANUP_FAILURE = "Kafka consumer cleanup failed. Restart the host before reusing the group.";
+        private readonly Dictionary<(string TopicName, string? WorkloadOwner, Guid? ReceiverInstanceId), TopicConsumer> _consumers = [];
+        private readonly HashSet<(string TopicName, string? WorkloadOwner, Guid? ReceiverInstanceId)> _unsafeGroups = [];
         private bool _isAccepting = true;
 
         internal bool TryAddAndStart(TopicConsumer consumer)
@@ -302,7 +290,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
             lock (_lifecycleLock)
             {
                 var key = (consumer.TopicName, consumer.WorkloadOwner, consumer.ReceiverInstanceId);
-                if (!_isAccepting || !_consumers.TryAdd(key, consumer))
+                if (!_isAccepting || _unsafeGroups.Contains(key) || !_consumers.TryAdd(key, consumer))
                 {
                     return false;
                 }
@@ -317,28 +305,57 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
             }
         }
 
-        internal TopicConsumer? Remove(string topicName, string? workloadOwner = null, Guid? receiverInstanceId = null)
+        internal void ReportCleanupFailure(TopicConsumer consumer)
+        {
+            lock (_lifecycleLock) _unsafeGroups.Add((consumer.TopicName, consumer.WorkloadOwner, consumer.ReceiverInstanceId));
+        }
+
+        internal bool RequiresRestart(TopicConsumer consumer)
+        {
+            lock (_lifecycleLock) return _unsafeGroups.Contains((consumer.TopicName, consumer.WorkloadOwner, consumer.ReceiverInstanceId));
+        }
+
+        internal string? GetRestartReason(string topicName)
         {
             lock (_lifecycleLock)
             {
-                return _consumers.Remove((topicName, workloadOwner, receiverInstanceId), out var consumer)
-                    ? consumer
-                    : null;
+                foreach (var unsafeGroup in _unsafeGroups)
+                    if (unsafeGroup.TopicName == topicName)
+                        return $"Owner '{unsafeGroup.WorkloadOwner ?? "<unowned>"}': {CLEANUP_FAILURE}";
+                return null;
             }
         }
 
-        internal TopicConsumer? Find(string topicName, string? workloadOwner, Guid? receiverInstanceId = null)
+        internal Task RemoveAsync(string topicName, string? workloadOwner, Guid? receiverInstanceId = null)
         {
-            lock (_lifecycleLock) return _consumers.GetValueOrDefault((topicName, workloadOwner, receiverInstanceId));
+            TopicConsumer? consumer;
+            lock (_lifecycleLock) _consumers.TryGetValue((topicName, workloadOwner, receiverInstanceId), out consumer);
+            return consumer is null ? Task.CompletedTask : StopAndRemoveAsync(consumer);
         }
 
-        internal IReadOnlyList<TopicConsumer> Drain()
+        internal Task StopAllAsync()
         {
-            lock (_lifecycleLock)
+            TopicConsumer[] current;
+            lock (_lifecycleLock) current = _consumers.Values.ToArray();
+            return Task.WhenAll(current.Select(StopAndRemoveAsync));
+        }
+
+        private async Task StopAndRemoveAsync(TopicConsumer consumer)
+        {
+            // Keep the key occupied through native cleanup, including publication of any restart requirement.
+            try { await consumer.StopAsync(); }
+            catch
             {
-                var consumers = _consumers.Values.ToList();
-                _consumers.Clear();
-                return consumers;
+                ReportCleanupFailure(consumer);
+                throw;
+            }
+            finally
+            {
+                lock (_lifecycleLock)
+                {
+                    var key = (consumer.TopicName, consumer.WorkloadOwner, consumer.ReceiverInstanceId);
+                    if (_consumers.GetValueOrDefault(key) == consumer) _consumers.Remove(key);
+                }
             }
         }
 
@@ -387,6 +404,13 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         internal Task DrainRequested => _draining.Task;
         internal bool AdmissionClosed => DrainRequested.IsCompleted || CancellationToken.IsCancellationRequested;
         internal void RequestDrain() => _draining.TrySetResult();
+
+        internal bool HandleRefusal(Exception failure)
+        {
+            if (failure is not EventDeliveryNotAcceptedException) return false;
+            RequestDrain();
+            return true;
+        }
 
         internal async Task DrainAsync()
         {

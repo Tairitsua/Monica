@@ -212,8 +212,11 @@ public sealed class ChainTracingDatabaseExecutionTests
         }
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
-            => builder.AddChainTracing(options => options.MaxNodeCount = maxNodeCount)
+        {
+            builder.ConfigureApplication(options => options.DebugMode = true);
+            builder.AddChainTracing(options => options.MaxNodeCount = maxNodeCount)
                 .UseExecutionTracing().UseEntityFrameworkCoreTracing();
+        }
 
         protected override void ConfigureServices(IServiceCollection services)
         {

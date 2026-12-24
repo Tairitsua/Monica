@@ -253,6 +253,7 @@ public sealed class RemoteCallClientTests
         var result = await Invoke<Result>(host, client);
         var error = Error(host, result);
         Assert.Equal(32, error.TraceId.Length);
+        Assert.Equal(error.TraceId, ((IDictionary<string, object?>)result.Metadata!)[ResultMetadataKeys.TraceId]);
         var entry = Assert.Single(logs.Entries);
         Assert.Contains(error.TraceId, entry);
         Assert.Contains("RetryAfter 17", entry);

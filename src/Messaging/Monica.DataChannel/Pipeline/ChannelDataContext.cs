@@ -49,6 +49,9 @@ public class ChannelDataContext
     /// </summary>
     public Type? DataType => Data?.GetType();
 
+    // Set only on typed failure. The pipeline logs once after cleanup and preserves the original exception.
+    internal int FailureStage { get; set; } = -1;
+
     internal ChannelWriteState WriteState { get; private set; }
     private TimeProvider? _writeClock;
     private long _writeStart;

@@ -4,6 +4,7 @@ using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
 using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.DataChannel.Abstractions;
 using Monica.JobScheduler;
 using Monica.JobScheduler.Abstractions;
 using Monica.BuildingBlocks.Models;
@@ -102,6 +103,11 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
         if (shape.IsAssignableTo(typeof(ISeeder)))
         {
             return SeederBuildingBlock.Create(shape, catalog);
+        }
+
+        if (shape.IsAssignableTo(typeof(IDataChannelSetup)))
+        {
+            return DataChannelSetupBuildingBlock.Create(shape, catalog);
         }
 
         if (shape.IsAssignableTo(typeof(IHostedService)))

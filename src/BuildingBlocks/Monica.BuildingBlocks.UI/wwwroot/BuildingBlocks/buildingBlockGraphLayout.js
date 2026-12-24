@@ -6,7 +6,7 @@ import { describeGroup, groupKeyForBlock, computeDimensionFlowMatrix } from "./b
 import { createSpatialGrid } from "../../Monica.UI.Console/js/graph/canvas-graph-index.js";
 
 const RUNTIME_STATUS_ROLE = {
-    Healthy: "success", Degraded: "warning", Faulted: "error", Inactive: "neutral",
+    Healthy: "success", Degraded: "warning", Unhealthy: "error", Inactive: "neutral",
     Shared: "third", HostActive: "primary", Initializing: "info", NotApplicable: "neutral"
 };
 
@@ -71,7 +71,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                     emphasized: true
                 });
             } else {
-                const riskRole = rec.runtime.status === "Faulted"
+                const riskRole = rec.runtime.status === "Unhealthy"
                     ? "error"
                     : rec.runtime.status === "Degraded"
                         ? "warning"
@@ -106,7 +106,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                 role: rec.runtime.role,
                 kind: "health",
                 dot: true,
-                emphasized: rec.runtime.status === "Faulted" || rec.runtime.status === "Degraded"
+                emphasized: rec.runtime.status === "Unhealthy" || rec.runtime.status === "Degraded"
             });
         }
     }
@@ -382,7 +382,7 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
             };
         }
         if (inv.routeKind === "local-runonrole") {
-            const role = inv.riskStatus === "Faulted" ? "error" : inv.riskStatus === "Degraded" ? "warning" : "info";
+            const role = inv.riskStatus === "Unhealthy" ? "error" : inv.riskStatus === "Degraded" ? "warning" : "info";
             return {
                 role,
                 width: 2.0,
@@ -1011,7 +1011,7 @@ function computeStructureLayout(model, nodes, structureLayout, lang, t, displayF
             }
 
             const domMeta = model.domains.find(d => d.id === domId);
-            const statusOrder = { Faulted: 0, Degraded: 1, Healthy: 2, Inactive: 3 };
+            const statusOrder = { Unhealthy: 0, Degraded: 1, Healthy: 2, Inactive: 3 };
             return {
                 domId,
                 label: domainLabel(domId, model.domainCatalog, lang),
@@ -1067,7 +1067,7 @@ function computeStructureLayout(model, nodes, structureLayout, lang, t, displayF
             for (const d of row) {
                 const domH = balancedBoxHeight(d.h, rowH);
                 const domRole = displayFields?.health
-                    ? (d.runtimeStatus === "Faulted" ? "error" : d.runtimeStatus === "Degraded" ? "warning" : d.runtimeStatus === "Inactive" ? "neutral" : "primary")
+                    ? (d.runtimeStatus === "Unhealthy" ? "error" : d.runtimeStatus === "Degraded" ? "warning" : d.runtimeStatus === "Inactive" ? "neutral" : "primary")
                     : "primary";
                 containers.push({
                     id: `dom:${d.domId}`,

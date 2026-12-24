@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
@@ -14,6 +15,7 @@ using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler.Seeder.Annotations;
 using Monica.JobScheduler.Seeder.Facades;
 using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Services;
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
@@ -183,14 +185,16 @@ public sealed class SeederActivationTests
         var state = application.Services.GetRequiredService<ISeederState>();
         Assert.Equal(SeederReadinessStatus.Unhealthy, state.GetSnapshot().ReadinessStatus);
         Assert.False(state.IsInitialized(SeederType("Target")));
-        Assert.False(roles.Faulted);
-        Assert.Null(roles.Fault);
-        Assert.Single(roles.Degraded);
+        RuntimeResource[] Resources() => application.Services.GetServices<IRuntimeResourceSource>()
+            .SelectMany(source => source.GetResources()).Where(item => item.RoleId == "worker").ToArray();
+        var initial = Assert.Single(Resources(), item => item.Health == RuntimeResourceHealth.Unhealthy);
+        Assert.Equal("Seeder", initial.Kind);
+        Assert.Equal(initial.InstanceId, initial.RegistrationId);
 
         probe.FailTarget = false;
         var recovered = await executor.RunAsync(Identity("Target"), Token);
         Assert.Equal(SeederReadinessStatus.Healthy, recovered.ReadinessStatus);
-        Assert.Empty(roles.Degraded);
+        Assert.DoesNotContain(Resources(), item => item.Health == RuntimeResourceHealth.Degraded);
         probe.BlockTarget = true;
         var refresh = executor.RunAsync(Identity("Target"), Token);
         await probe.TargetStarted.Task.WaitAsync(Token);
@@ -213,80 +217,35 @@ public sealed class SeederActivationTests
         Assert.Equal(SeederStatus.Failed, target.Status);
         Assert.Equal(SeederReadinessStatus.Degraded, failed.ReadinessStatus);
         Assert.Equal(0, failed.RequiredUnsuccessfulCount);
-        Assert.Single(roles.Degraded);
+        Assert.Equal(initial.InstanceId, Assert.Single(Resources(), item => item.Health == RuntimeResourceHealth.Degraded).InstanceId);
         probe.FailFoundation = true;
         await executor.RunAsync(Identity("Foundation"), Token);
-        Assert.Equal(2, roles.Degraded.Count);
+        Assert.Equal(2, Resources().Count(item => item.Health == RuntimeResourceHealth.Degraded));
         probe.FailTarget = false;
         await executor.RunAsync(Identity("Target"), Token);
-        Assert.Single(roles.Degraded);
+        Assert.Single(Resources(), item => item.Health == RuntimeResourceHealth.Degraded);
         Assert.Equal(2, probe.Calls.Count(call => call == "Foundation"));
         Assert.Equal(SeederReadinessStatus.Degraded, state.GetSnapshot().ReadinessStatus);
         probe.FailFoundation = false;
         await executor.RunAsync(Identity("Foundation"), Token);
-        Assert.Empty(roles.Degraded);
+        Assert.DoesNotContain(Resources(), item => item.Health == RuntimeResourceHealth.Degraded);
         Assert.Equal(SeederReadinessStatus.Healthy, state.GetSnapshot().ReadinessStatus);
     }
 
-    [Fact]
-    public async Task ExhaustedCriticalResource_QuarantinesTheRoleAndRefusesANewAttempt()
+    private sealed class SeederRole : IRolePlacement
     {
-        var roles = new SeederRole();
-        await using var application = await CreateAsync(new Factory(roles: roles));
-        var executor = application.Services.GetRequiredService<ISeederExecutor>();
-        var probe = application.Services.GetRequiredService<Probe>();
-        probe.FailCritical = true;
-
-        var result = await executor.RunAsync(Identity("LocalIndependent"), Token);
-        Assert.True(roles.Faulted);
-        Assert.Equal(RoleFaultStage.SeederExecution, roles.Fault?.Stage);
-        Assert.DoesNotContain("Synthetic", roles.Fault!.Summary);
-        var target = result.Seeders.Single(seeder => seeder.SeederTypeName == Identity("LocalIndependent"));
-        Assert.True(target.IsRoleQuarantined);
-        Assert.Equal(SeederStatus.Failed, target.Status);
-        await Assert.ThrowsAsync<RoleUnavailableException>(() => executor.RunAsync(Identity("Target"), Token));
-        using var scope = application.Services.CreateScope();
-        var rejected = await scope.ServiceProvider.GetRequiredService<SeederFacade>().RunAsync(Identity("Target"), Token);
-        Assert.Equal(ResultStatus.ServiceUnavailable, rejected.Status);
-        await executor.RunAsync(Identity("Independent"), Token);
-        Assert.DoesNotContain("Target", probe.Calls);
-    }
-
-    private sealed class SeederRole : IRoleHealthStateProvider, IRoleFaultCoordinator, IRoleProbeStateSink
-    {
-        internal HashSet<string> Degraded { get; } = [];
-        public void Report(string roleId, string registrationName, bool degraded)
-        {
-            if (degraded) Degraded.Add(registrationName);
-            else Degraded.Remove(registrationName);
-        }
-
-        internal bool Faulted;
-        internal RoleFaultRecord? Fault;
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
+        public IReadOnlyList<string> GetAssignedRoles(IReadOnlyList<string> requiredByRoles) => requiredByRoles;
         public bool IsRoleActive(string roleId) => roleId == "worker";
-        public bool IsRoleFaulted(string roleId) => IsRoleActive(roleId) && Faulted;
         public string? GetRoleId(Type implementationType, Type? registrationOwner = null) =>
             implementationType.Name is "Target" or "Foundation" or "LocalIndependent" ? "worker" : null;
-        public bool TryIsolateStartupFault(string roleId, RoleFaultRecord fault) => throw new NotSupportedException();
-        public void ReportRuntimeResourceFault(string roleId, bool isRoleCriticalResource, RoleFaultRecord fault)
-        {
-            Faulted = isRoleCriticalResource;
-            Fault = fault;
-        }
-        public Task ReportRuntimeResourceFaultAsync(string roleId, bool isRoleCriticalResource, RoleFaultRecord fault,
-            CancellationToken cancellationToken = default)
-        {
-            ReportRuntimeResourceFault(roleId, isRoleCriticalResource, fault);
-            return Task.CompletedTask;
-        }
     }
 
     private static async Task<MonicaTestApplication> CreateAsync(Factory factory)
     {
         var application = await factory.CreateAsync(cancellationToken: Token);
-        await WaitFor.UntilAsync(_ => Task.FromResult(application.Services.GetRequiredService<ISeederState>().GetSnapshot().IsCompleted),
-            cancellationToken: Token);
+        // The final snapshot is visible before the startup callback releases the scheduler's batch gate.
+        var worker = application.Services.GetServices<IHostedService>().OfType<SeederBackgroundService>().Single();
+        await worker.ExecuteTask!.WaitAsync(Token);
         return application;
     }
 
@@ -323,12 +282,7 @@ public sealed class SeederActivationTests
         {
             base.ConfigureServices(services);
             services.AddSingleton(probe ?? new Probe());
-            if (roles is not null)
-            {
-                services.AddSingleton<IRoleHealthStateProvider>(roles);
-                services.AddSingleton<IRoleFaultCoordinator>(roles);
-                services.AddSingleton<IRoleProbeStateSink>(roles);
-            }
+            if (roles is not null) services.AddSingleton<IRolePlacement>(roles);
         }
     }
 
@@ -361,7 +315,6 @@ public sealed class SeederActivationTests
     {
         public ConcurrentQueue<string> Calls { get; } = new();
         public bool FailFoundation { get; set; }
-        public bool FailCritical { get; set; }
         public bool FailTarget { get; set; }
         public bool BlockTarget { get; set; }
         public TaskCompletionSource TargetStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -369,7 +322,7 @@ public sealed class SeederActivationTests
         public async Task InvokeAsync(string name, CancellationToken cancellationToken)
         {
             Calls.Enqueue(name);
-            if ((FailCritical && name == "LocalIndependent") || (FailFoundation && name == "Foundation"))
+            if (FailFoundation && name == "Foundation")
                 throw new InvalidOperationException("Synthetic seeder failure.");
             if (name != "Target") return;
             if (FailTarget) throw new InvalidOperationException("Synthetic target failure.");
@@ -403,8 +356,6 @@ public sealed class SeederActivationTests
             if (dependency is not null)
                 type.SetCustomAttribute(new CustomAttributeBuilder(typeof(SeederDependsOnAttribute<>).MakeGenericType(dependency)
                     .GetConstructor(Type.EmptyTypes)!, []));
-            if (name == "LocalIndependent")
-                type.SetCustomAttribute(new CustomAttributeBuilder(typeof(RoleCriticalResourceAttribute).GetConstructor(Type.EmptyTypes)!, []));
             if (processLocal)
                 type.SetCustomAttribute(new CustomAttributeBuilder(typeof(ProcessLocalAttribute).GetConstructor(Type.EmptyTypes)!, []));
             return type.CreateType()!;

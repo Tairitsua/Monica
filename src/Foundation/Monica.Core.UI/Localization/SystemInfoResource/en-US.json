@@ -13,18 +13,13 @@
       "Scope": "Deployment scope",
       "Topology": "Topology",
       "TopologyValue": "{0} applications · {1} catalog roles · {2} assigned here",
-      "Policy": "Fault policy",
-      "AutoSingle": "Auto (single-role fail-fast)",
-      "AutoMultiple": "Auto (multi-role isolation)",
-      "Overridden": "Deployment overrides the declared criticality",
-      "Split": "{0} required · {1} optional · {2} overrides",
       "Assigned": "Assigned roles",
       "Peers": "Peer applications",
       "Inactive": "View inactive roles",
       "Open": "View role health",
       "Badge": "{0}/{1} roles",
       "Attention": "· {0} requiring attention",
-      "Summary": "{0}/{1} serving"
+      "Summary": "{0}/{1} observed"
     },
     "Policies": {
       "Title": "Monica host and policies",
@@ -40,19 +35,8 @@
       "Invalid": "Invalid or unavailable"
     },
     "Recovery": {
-      "ReadyTitle": "A corrected startup candidate is visible",
-      "PendingTitle": "This role is still isolated",
-      "Evidence": "Candidate validation uses the sources visible to this instance. A mounted subPath may still contain old values. Check role health on the new instance after restart.",
       "Impact": "Restart impact on this instance",
-      "Observed": "Candidate validated on this instance",
-      "Missing": "No valid candidate observed",
-      "None": "None",
-      "OtherFaults": "Isolated for another fault",
-      "MissingNote": "Verify deployment inputs on the replacement instance.",
-      "ObservedNote": "Validation used the inputs visible to this process.",
-      "InterruptedNote": "All serving roles stop during instance replacement.",
-      "Interrupted": "Serving roles interrupted",
-      "Serving": "{0} of {1} assigned roles"
+      "Interrupted": "Restart interrupts all {0} roles assigned to this instance."
     },
     "Title": "System information",
     "Eyebrow": "Host profile",

@@ -9,5 +9,6 @@ namespace Monica.Core.ExceptionHandling.Models;
 public sealed record RequestRejection(ResultStatus Status, string Message, ResultError Error)
 {
     /// <summary>Creates the result at a host-facing response boundary.</summary>
-    public Result ToResult() => Result.Failure(Message, Status).SetError(Error);
+    public Result ToResult() => Result.Failure(Message, Status).SetError(Error)
+        .SetMetadata(ResultMetadataKeys.TraceId, Error.TraceId);
 }

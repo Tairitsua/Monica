@@ -29,17 +29,18 @@ public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : I
 - `ModuleSeederOption.MaxConcurrency` defaults to `Environment.ProcessorCount`; an exclusive seeder always runs alone.
 - Seeders default to an automatic UnitOfWork when registered. Place any `ExecutionTransactionAttribute` override on the concrete `SeedAsync` method.
 
-## Activation, role faults, and explicit runs
+## Activation, batch failures and explicit runs
 
 - **Automatic vs Manual vs Disabled:** with `AddApplicationModel()`, role placement and `BackgroundRole` determine ownership; standalone hosts follow `Application:AutonomousWork` (default `true`). Automatic seeders run after `ApplicationStarted`, Manual seeders stay `Held` until explicitly invoked, and Disabled definitions receive no executable registration.
 - **`[ProcessLocal]` boundary:** reserved strictly for finite in-memory initialization needed by passive behavior. Read-only input access is permitted; shared writes, event publication, locks, queue claims, and service advertisement are prohibited. A `[ProcessLocal]` initializer may run automatically in a Manual host, but it cannot trigger a Manual or Disabled prerequisite.
 - **First initialization** gates readiness only for automatic Required seeders. An Optional prerequisite still blocks a Required dependent until it succeeds. A held automatic Required target remains unready until the target itself initializes.
-- **Exhausted attempts** degrade the owning role until the affected seeder succeeds. Only `[RoleCriticalResource]` requests role quarantine. `FailFast` cancels remaining work for that role in this batch. Without an owner it aborts the batch. Other roles continue unless a prerequisite is missing.
+- **Exhausted attempts** affect the current seeder. `FailFast` cancels remaining work for that role in this batch. Without an owner it aborts the batch. Other roles continue unless a prerequisite is missing.
 - **Explicit execution:** `ISeederExecutor.RunAsync(fullSeederTypeName, ct)` and `SeederFacade.RunAsync(...)` run the selected target and only its unsatisfied eligible prerequisites (selecting an already-succeeded target intentionally reruns it; any Disabled dependency rejects the request). Only one batch runs at a time, and requests before startup scheduling finishes fail admission.
 
 ## Readiness and operator workbench
 
-- **`monica.seeder` readiness check** reports `Unhealthy` for unmet automatic Required initialization outside quarantined roles. Otherwise a latest Failed, Blocked or Cancelled outcome reports `Degraded`, including manual runs and failed refreshes. Retrying a target never adds startup requirements.
+- **`monica.seeder` readiness check** reports `Unhealthy` for unmet automatic Required initialization. Otherwise a latest Failed, Blocked or Cancelled outcome reports `Degraded`, including manual runs and failed refreshes. Retrying a target never adds startup requirements.
+- The passive resource view reads the existing state of each registered Seeder. Held or disabled Seeders have no health evidence. A required automatic Seeder with no successful initialization reports an unsuccessful run as unhealthy. After successful initialization a failed refresh reports degraded. Failed attempts log the same `InstanceId` across retries and reruns of one registration.
 - **Dependent APIs** can check `ISeederState.IsInitialized(typeof(RequiredInitializer))` without starting work. Success persists for this process across reruns. Keep the old value usable until a refresh succeeds. Coordinate destructive changes in application code. Inspect `Status` for the latest outcome.
 - **Host diagnostics:** `SeederFacade.GetSnapshotAsync()` returns current-process status, activation reasons, dependency blocks, and cumulative attempt history (seeder state is process-local, not a durable queue).
 - **Operator UI:** `monica.AddSeederUI()` (package `Monica.JobScheduler.UI`) exposes `/seeders` (requires `UseMonica()` / `MapMonica()`, requires `Seeder.View`). **Run with prerequisites** previews unsatisfied prerequisites before confirmation; `CompletedWithFailures` can reflect retained failures from earlier runs in the same process.

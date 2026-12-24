@@ -4,24 +4,20 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.HostedService.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 
 namespace Test.Monica.ApplicationModel;
 
-internal sealed class FailingStartupService(IObservableInstanceRegistry registry, IOptions<ModuleHostedServiceOption> options,
-    IServiceScopeFactory scopes, ILogger<FailingStartupService> logger) : MoHostedService(registry, options, scopes, logger)
+internal sealed class FailingStartupService(IServiceScopeFactory scopes, ILogger<FailingStartupService> logger) : MoHostedService(scopes, logger)
 {
     protected override Task OnStartingAsync(CancellationToken cancellationToken) =>
         throw new InvalidOperationException("startup diagnostic fixture");
 }
 
-[RoleCriticalResource]
-internal sealed class CriticalBackgroundService(
-    IObservableInstanceRegistry registry, IOptions<ModuleHostedServiceOption> options,
-    IServiceScopeFactory scopes, ILogger<CriticalBackgroundService> logger) : MoBackgroundService(registry, options, scopes, logger)
+internal sealed class FailingBackgroundService(
+    IOptions<ModuleHostedServiceOption> options,
+    IServiceScopeFactory scopes, ILogger<FailingBackgroundService> logger) : MoBackgroundService(options, scopes, logger)
 {
     internal TaskCompletionSource Exit { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

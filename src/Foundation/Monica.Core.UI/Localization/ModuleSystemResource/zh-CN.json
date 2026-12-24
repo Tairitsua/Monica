@@ -418,7 +418,6 @@
         "DataChannelSetupAllowed": "允许初始化器声明并创建通道。",
         "DataChannelSetupHeld": "初始化器暂未构造，通道工厂和端点未创建。",
         "DataChannelMaterialized": "初始化器已创建通道，具体就绪状态由通道报告。",
-        "DataChannelRetired": "角色进入隔离后，此通道已退役。",
         "DataChannelHeld": "通道初始化器尚未运行。",
         "DataChannelDisabled": "通道初始化器所有者无运行资格。",
         "DataChannelStopped": "通道初始化器的端点已停止。",

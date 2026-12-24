@@ -18,7 +18,7 @@ public interface IResultEnvelope
     ResultStatus Status { get; set; }
 
     /// <summary>
-    /// Gets or sets additional debug metadata such as chain-tracing details.
+    /// Gets or sets public metadata such as the trace identifier and any host-selected diagnostics.
     /// </summary>
     ExpandoObject? Metadata { get; set; }
 }

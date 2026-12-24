@@ -418,7 +418,6 @@
         "DataChannelSetupAllowed": "The setup may declare and materialize channels.",
         "DataChannelSetupHeld": "The setup is held before construction.",
         "DataChannelMaterialized": "A channel has been materialized by its setup.",
-        "DataChannelRetired": "A channel has been retired because its role was quarantined.",
         "DataChannelHeld": "The channel setup has not been run.",
         "DataChannelDisabled": "The channel setup owner is ineligible.",
         "DataChannelStopped": "The channel setup endpoints are stopped.",

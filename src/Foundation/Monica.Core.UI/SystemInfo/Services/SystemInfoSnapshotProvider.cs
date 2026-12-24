@@ -63,7 +63,7 @@ internal sealed class SystemInfoSnapshotProvider(
                     ?? typeof(MonicaApplication).Assembly.GetName().Version?.ToString() ?? string.Empty,
                 monicaApplication.Modules.RuntimeSnapshots.Count, monicaApplication.Modules.RegistrationErrorCount, monicaApplication.Application.DeploymentScope,
                 monicaApplication.Application.AutonomousWork, monicaApplication.GetDebugModeState()),
-            ApplicationModel = roleHealth is null ? null : SystemInfoRoleDeployment.Capture(roleHealth.GetSnapshot(includeCandidateValidation: true)),
+            ApplicationModel = roleHealth is null ? null : SystemInfoRoleDeployment.Capture(roleHealth.GetSnapshot()),
             Application = new SystemInfoApplication
             {
                 Name = identity.ResolveAppName(fallback: nameof(Monica)),

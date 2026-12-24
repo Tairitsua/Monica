@@ -35,7 +35,6 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Execution;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.ApplicationModel.Annotations;
 using Domains.Ordering.Repositories;
@@ -47,11 +46,10 @@ namespace Roles.Ordering.HostedServices;
     Tags = ["ordering", "approval"])]
 public sealed class BackgroundServiceOrderApproval(
     OrderApprovalBuffer buffer,
-    IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> options,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<BackgroundServiceOrderApproval> logger)
-    : MoBackgroundService(observableRegistry, options, serviceScopeFactory, logger)
+    : MoBackgroundService(options, serviceScopeFactory, logger)
 {
     protected override Task OnStartedAsync(CancellationToken cancellationToken)
     {

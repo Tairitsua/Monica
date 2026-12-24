@@ -15,7 +15,7 @@
         </div>
         <div class="bb-decision-finding">
             <p class="lede">
-                @if (View.Snapshot.CoverageGaps.Count == 0 && View.Faulted + View.Degraded == 0)
+                @if (View.Snapshot.CoverageGaps.Count == 0 && View.Unhealthy + View.Degraded == 0)
                 {
                     @T(View.HasRuntime ? "ov:findingCalm" : "ov:findingCalmStatic", View.Blocks.Count)
                 }
@@ -33,9 +33,9 @@
                     {
                         <MoRichFinding Template="@T("ov:findingKind")" Values="@KindFinding(concentration.Key)" />
                     }
-                    @if (View.Faulted + View.Degraded + View.Inactive > 0)
+                    @if (View.Unhealthy + View.Degraded + View.Inactive > 0)
                     {
-                        <a class="bb-inline-link" href="health-checks/roles">@T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive)</a>
+                        <a class="bb-inline-link" href="health-checks/roles">@T("ov:factRoleIssuesSub", View.Unhealthy, View.Degraded, View.Inactive)</a>
                     }
                 }
             </p>
@@ -163,9 +163,9 @@
         @Fact("ov:factEdges", View.Snapshot.Dependencies.EdgeCount, View.Hub is { } hub ? T("ov:factEdgesSub", hub.Title) : T("graph:noDeps"), "info")
         @Fact("ov:factIsolated", View.Snapshot.Dependencies.IsolatedBuildingBlockCount, T("ov:factIsolatedSub"), "neutral")
         @Fact("ov:factWorking", View.HasRuntime ? View.Working : null, View.HasRuntime ? T("ov:factWorkingSub", View.Working, View.Blocks.Count) : T("structure:runtimeUnavailable"), "success")
-        @Fact("ov:factRoleIssues", View.Snapshot.Roles.Count > 0 ? View.Faulted + View.Degraded : null,
-              View.Snapshot.Roles.Count > 0 ? T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive) : T("structure:runtimeUnavailable"),
-              View.Faulted > 0 ? "error" : View.Degraded > 0 ? "warning" : "success")
+        @Fact("ov:factRoleIssues", View.Snapshot.Roles.Count > 0 ? View.Unhealthy + View.Degraded : null,
+              View.Snapshot.Roles.Count > 0 ? T("ov:factRoleIssuesSub", View.Unhealthy, View.Degraded, View.Inactive) : T("structure:runtimeUnavailable"),
+              View.Unhealthy > 0 ? "error" : View.Degraded > 0 ? "warning" : "success")
     </dl>
 </section>
 <BuildingBlockInventory Backlog="true" />
@@ -183,7 +183,7 @@
 
     private static int HealthOrder(RoleHealthStatus status) => status switch
     {
-        RoleHealthStatus.Faulted => 0,
+        RoleHealthStatus.Unhealthy => 0,
         RoleHealthStatus.Degraded => 1,
         RoleHealthStatus.Initializing => 2,
         RoleHealthStatus.Healthy => 3,

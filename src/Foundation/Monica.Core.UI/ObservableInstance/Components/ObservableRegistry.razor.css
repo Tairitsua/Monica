@@ -31,7 +31,7 @@
 button.oi-mark:hover { transform: scale(1.2); }
 .oi-mark.is-critical, .oi-mark.is-error { background: var(--mo-color-error); }
 .oi-mark.is-warning { background: var(--mo-color-warning); }
-.oi-mark.is-recovered {
+.oi-mark.is-withEvidence {
     background: color-mix(in srgb, var(--mo-color-error) 24%, var(--mo-color-surface));
     box-shadow: inset 0 0 0 1.75px var(--mo-color-error);
 }

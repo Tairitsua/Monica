@@ -7,8 +7,6 @@ using Monica.Core.HostedService;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.ObservableInstance.Services;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -76,8 +74,6 @@ public sealed class HostedServiceWorkItemPipelineTests
             .AddScoped<IExecutionPipeline, RecordingPipeline>()
             .BuildServiceProvider();
         var service = new TestHostedService(
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
-            Options.Create(new ModuleHostedServiceOption()),
             provider.GetRequiredService<IServiceScopeFactory>());
 
         var result = await service.RunWorkItemAsync(
@@ -94,12 +90,8 @@ public sealed class HostedServiceWorkItemPipelineTests
     }
 
     private sealed class TestHostedService(
-        ObservableInstanceRegistry observableInstanceRegistry,
-        IOptions<ModuleHostedServiceOption> options,
         IServiceScopeFactory serviceScopeFactory)
         : MoHostedService(
-            observableInstanceRegistry,
-            options,
             serviceScopeFactory,
             NullLogger<TestHostedService>.Instance)
     {
@@ -170,10 +162,8 @@ public sealed class HostedServiceWorkItemPipelineTests
     }
 
     private sealed class InterfaceWorkItemHostedService(
-        IObservableInstanceRegistry observableInstanceRegistry,
-        IOptions<ModuleHostedServiceOption> options,
         IServiceScopeFactory serviceScopeFactory)
-        : MoHostedService(observableInstanceRegistry, options, serviceScopeFactory,
+        : MoHostedService(serviceScopeFactory,
             NullLogger<InterfaceWorkItemHostedService>.Instance)
     {
         public Task RunUntypedAsync(CancellationToken cancellationToken) =>

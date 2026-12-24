@@ -1,6 +1,10 @@
 # Call-chain tracing
 
-`AddChainTracing()` (package `Monica.ChainTracing`, zero external NuGet dependencies) registers request and operation call-chain tracing; integrations are opt-in. Response disclosure is controlled by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (`Application:DebugMode`, default `false`).
+Monica HTTP result envelopes publish `metadata.traceId` for successful responses, rejections and exceptions. This works without tracing modules or an exporter. A forwarded `metadata.error.traceId` identifies the original failure and can differ from the presenting host's identifier. Use the identifier to search structured logs. Only sampled and exported spans will be available in a trace backend.
+
+For background failures without an activity, capture `ResultTraceId.Capture()` once and reuse it in the log and result. A second capture without an HTTP context or activity generates a new value.
+
+Detailed chains need both `AddChainTracing()` and the [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (`Application:DebugMode`, default `false`). With debug mode off the host omits the tracing service, pipeline behavior, endpoint hooks, remote stitching and SQL interceptors. Use [OpenTelemetry](opentelemetry-metrics.md) independently for sampled production traces.
 
 ## Register HTTP operation, execution, and EF Core tracing
 
@@ -17,9 +21,9 @@ monica.AddChainTracing(options =>
     .UseEntityFrameworkCoreTracing();
 ```
 
-- **`UseEndpointTracing()`** records admitted application HTTP operations. Envelopes carry a trace identifier. Debug mode includes the chain on normal and exception responses. A streamed response completes its trace when enumeration and writing finish. The default maximum depth is 50 and the maximum node count is 1,000.
+- **`UseEndpointTracing()`** records admitted application HTTP operations. It attaches the completed chain to normal and exception responses. A streamed response completes its trace when enumeration and writing finish. The default maximum depth is 50 and the maximum node count is 1,000.
 - **`UseExecutionTracing()`:** traces execution-pipeline operations with `IsBusinessOperation = true` (including event handlers and jobs). Diagnostic failure status never requests transaction rollback.
-- **`UseEntityFrameworkCoreTracing()` (package `Monica.Repository`):** attaches host-owned EF Core interceptors automatically across `AddDbContext`, `AddDbContextFactory`, pooled contexts, and Monica repositories. For manual/sharding `DbContextOptionsBuilder` instances outside EF DI, call `optionsBuilder.UseChainTracing(hostServices)` (`Monica.Repository.ChainTracing.Extensions`). Omit on migration/design-time hosts.
+- **`UseEntityFrameworkCoreTracing()` (package `Monica.Repository`):** attaches host-owned EF Core interceptors automatically across `AddDbContext`, `AddDbContextFactory`, pooled contexts, and Monica repositories. For manual/sharding `DbContextOptionsBuilder` instances outside EF DI, call `optionsBuilder.UseChainTracing(hostServices)` (`Monica.Repository.ChainTracing.Extensions`). Use the same active debug selection for the host and physical context. Skip attachment when `IChainTracing` is absent and on migration hosts. Calling `UseChainTracing` without its host EF registration throws.
 - **Parent requirement:** database tracing requires an active HTTP operation, execution, or explicit `IChainTracing.BeginScope(...)` parent—unowned background polling (such as outbox scans) is skipped rather than creating root chains.
 
 ## Reading database and remote chain nodes

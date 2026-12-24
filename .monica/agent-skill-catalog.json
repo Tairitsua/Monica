@@ -686,7 +686,7 @@
           "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource.cs",
           "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource",
           "src/Foundation/Monica.Core.UI/wwwroot/js/observable-instance.js",
-          "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceLocalizationExtensions.cs"
+          "src/Foundation/Monica.Core/Modules/ModuleExceptionMonitor.cs"
         ]
       }
     },

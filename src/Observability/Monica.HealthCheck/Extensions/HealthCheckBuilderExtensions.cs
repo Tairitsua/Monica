@@ -40,9 +40,8 @@ public static class HealthCheckBuilderExtensions
     /// Registers a typed readiness check and adds the stable <c>ready</c> and <c>monica</c> tags.
     /// </summary>
     /// <remarks>With an application model, Monica resolves ownership from the check type and its registration owner.
-    /// Assigned quarantined roles are short-circuited before constructing the check. Optional multi-role checks
-    /// may cap failures at Degraded according to the deployment policy. A check explicitly tagged for liveness as
-    /// well keeps a separate native live entry and its original failure semantics.</remarks>
+    /// Checks owned by an inactive role are omitted. Active checks retain their native failure status,
+    /// timeout and explicit liveness tags.</remarks>
     /// <typeparam name="THealthCheck">The health-check implementation activated by ASP.NET Core.</typeparam>
     /// <param name="builder">The host health-check builder.</param>
     /// <param name="name">A unique, stable registration name.</param>

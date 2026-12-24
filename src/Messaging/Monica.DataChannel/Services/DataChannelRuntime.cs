@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.DataChannel.Abstractions;
@@ -16,13 +17,12 @@ using Monica.Modules;
 namespace Monica.DataChannel.Services;
 
 /// <summary>Owns setup admission, channel identity and endpoint lifetimes for one host.</summary>
-internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelManager, IDataChannelLifecycle, IRoleLifecycleParticipant
+internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelManager, IDataChannelLifecycle, IRuntimeResourceSource
 {
     private readonly object _syncRoot = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly IServiceProvider _services;
     private readonly MonicaApplication _application;
-    private readonly IRoleHealthStateProvider? _roleHealth;
     private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<DataChannelRuntime> _logger;
     private readonly int _initThreadCount;
@@ -32,7 +32,6 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     private bool _configured;
     private bool _stopping;
     private Task? _shutdown;
-    private readonly Dictionary<string, Lazy<Task>> _roleRetirements = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _shutdownCancellation;
     private readonly CancellationToken _shutdownToken;
 
@@ -47,9 +46,9 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         _initThreadCount = options.Value.InitThreadCount;
         _shutdownCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStopping);
         _shutdownToken = _shutdownCancellation.Token;
-        _roleHealth = services.GetService<IRoleHealthStateProvider>();
+        var placement = services.GetService<IRolePlacement>();
         _setups = registrations.Select(registration => new SetupEntry(registration,
-            _roleHealth?.GetRoleId(registration.ImplementationType, registration.RegistrationOwner))).ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+            placement?.GetRoleId(registration.ImplementationType, registration.RegistrationOwner))).ToDictionary(entry => entry.Id, StringComparer.Ordinal);
     }
 
     /// <inheritdoc />
@@ -63,9 +62,8 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         try
         {
             // Detect duplicate identities across every automatic declaration before building any endpoint.
-            foreach (var entry in automatic)
-                await ConfigureEntryAsync(entry, () => { Declare(entry); return Task.CompletedTask; });
-            foreach (var entry in automatic) await ConfigureEntryAsync(entry, () => MaterializeAsync(entry, atStartup: true));
+            foreach (var entry in automatic) Declare(entry);
+            foreach (var entry in automatic) await MaterializeAsync(entry, atStartup: true);
             // These callbacks can mutate the host and cannot be rolled back. Only committed setups reach them.
             foreach (var component in ApplicationComponents())
             {
@@ -91,75 +89,6 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     private IEnumerable<IApplicationBuilderConfigurable> ApplicationComponents() =>
         FetchAll().SelectMany(channel => channel.Pipe.GetComponents()).OfType<IApplicationBuilderConfigurable>();
 
-    private bool IsQuarantined(SetupEntry entry) => entry.RoleId is { } roleId && _roleHealth!.IsRoleFaulted(roleId);
-
-    private async Task ConfigureEntryAsync(SetupEntry entry, Func<Task> configure)
-    {
-        if (IsQuarantined(entry)) return;
-        try { await configure(); }
-        catch (Exception exception) when (entry.RoleId is not null && exception is not
-            (ChannelIdentityConflictException or PipelineRollbackException or OperationCanceledException))
-        {
-            var fault = RoleFaultRecord.ForResource(RoleFaultStage.PipelineSetup, entry.Registration.ImplementationType);
-            var coordinator = _services.GetService<IRoleFaultCoordinator>();
-            if (coordinator is null) throw;
-            // No channel has started yet. Roll back this owner before host callbacks or deferred participant cleanup.
-            await OnRoleQuarantinedAsync(entry.RoleId, CancellationToken.None);
-            if (!coordinator.TryIsolateStartupFault(entry.RoleId, fault)) throw;
-            _logger.LogError(exception, "Quarantined role {RoleId} after data-channel setup {SetupId} failed.", entry.RoleId, entry.Id);
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken)
-    {
-        Lazy<Task> retirement;
-        await _lifecycle.WaitAsync();
-        try
-        {
-            if (!_roleRetirements.TryGetValue(roleId, out retirement!))
-            {
-                var retired = new List<DataChannel>();
-                lock (_syncRoot)
-                {
-                    foreach (var entry in _setups.Values.Where(entry => entry.RoleId == roleId))
-                    {
-                        foreach (var channel in entry.Channels)
-                        {
-                            _channels.Remove(channel.Id);
-                            retired.Add(channel);
-                            RecordActivation(entry, $"DataChannel:channel:{channel.Id}", "Retired because its role was quarantined.", ResourceActivationReasonCode.DataChannelRetired, ActivationMode.Disabled);
-                        }
-                        entry.Materialized = false;
-                        entry.Channels = [];
-                        SetState(entry, DataChannelSetupState.Disabled, RoleUnavailableException.MessageForRole(roleId));
-                    }
-                }
-                retirement = new Lazy<Task>(() => DrainAndDisposeAsync(retired));
-                _roleRetirements.Add(roleId, retirement);
-                ReportAutomaticHealth();
-            }
-        }
-        finally { _lifecycle.Release(); }
-        // Deliveries may depend on another setup's lifecycle or on host shutdown to signal cancellation.
-        await retirement.Value;
-    }
-
-    private static async Task DrainAndDisposeAsync(List<DataChannel> retired)
-    {
-        var failures = new List<Exception>();
-        foreach (var channel in retired.AsEnumerable().Reverse())
-        {
-            try
-            {
-                if (!channel.Pipe.UsesTypedMessages) await channel.Pipe.DrainRoleDeliveriesAsync();
-                await channel.Pipe.DisposeAsync();
-            }
-            catch (Exception failure) { failures.Add(failure); }
-        }
-        if (failures.Count > 0) throw new AggregateException(failures);
-    }
-
     private Action<int>? _reportAutomaticFailures;
 
     internal async Task InitializeAutomaticAsync(Action<int> reportFailures, CancellationToken cancellationToken)
@@ -171,12 +100,11 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         {
             foreach (var entry in _setups.Values.Where(entry => entry.Registration.Mode == ActivationMode.Automatic))
             {
-                if (IsQuarantined(entry)) continue;
                 try { await StartCoreAsync(entry, cancellationToken); }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                catch (Exception exception)
+                catch (ChannelStartupException failure)
                 {
-                    _logger.LogError(exception, "Failed to initialize data-channel setup {SetupId}.", entry.Id);
+                    // The failed endpoint attempts have already logged their exceptions with channel identities.
+                    _logger.LogWarning("Data-channel setup {SetupId} needs attention. {Summary}", entry.Id, failure.Summary);
                 }
             }
             _reportAutomaticFailures = reportFailures;
@@ -240,7 +168,6 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 if (_stopping) throw new InvalidOperationException("The data-channel host is stopping.");
                 if (!_configured) throw new InvalidOperationException("The data-channel host has not completed composition.");
                 entry = _setups.GetValueOrDefault(setupId) ?? throw new KeyNotFoundException($"Data-channel setup '{setupId}' was not found.");
-                if (IsQuarantined(entry)) throw new RoleUnavailableException(entry.RoleId!);
                 if (entry.Registration.Mode == ActivationMode.Disabled)
                     throw new InvalidOperationException($"Data-channel setup '{setupId}' belongs to an owner that is disabled in this host.");
             }
@@ -288,8 +215,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         {
             foreach (var builder in entry.Definitions!)
             {
-                var pipeline = await builder.BuildAsync(_services);
-                if (entry.RoleId is { } roleId) pipeline.BindRole(roleId, _roleHealth!, _shutdownToken);
+                var pipeline = await builder.BuildAsync(_services, _shutdownToken);
                 var channel = new DataChannel(pipeline) { Reinitializer = token => ReinitializeAsync(entry, pipeline, token) };
                 channels.Add(channel);
                 if (!atStartup && pipeline.GetComponents().OfType<IApplicationBuilderConfigurable>().Any())
@@ -335,7 +261,8 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             // Provisional endpoints are not owned by the setup after a failed build rollback.
             entry.RollbackFailed = exception is PipelineRollbackException;
             SetState(entry, DataChannelSetupState.Failed, entry.RollbackFailed
-                ? "Pipeline rollback failed. Restart the host before rebuilding this setup." : exception.Message);
+                ? "Pipeline rollback failed. Restart the host before rebuilding this setup."
+                : $"Data-channel composition failed ({exception.GetType().Name}).");
             throw;
         }
 
@@ -362,8 +289,8 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             var cleanup = await StopChannelsAsync(targets.Where(channel => channel.Pipe.IsInitialized));
-            foreach (var failure in cleanup)
-                _logger.LogError(failure, "Failed to roll back cancelled setup {SetupId}.", entry.Id);
+            if (cleanup.Count > 0)
+                _logger.LogWarning("Rollback of cancelled setup {SetupId} failed on {Count} channels.", entry.Id, cleanup.Count);
             UpdateInitializationState(entry, "Startup was cancelled.");
             throw;
         }
@@ -397,7 +324,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         if (failures.Count > 0)
         {
             var exception = new AggregateException(failures);
-            SetState(entry, DataChannelSetupState.Failed, exception.Message);
+            SetState(entry, DataChannelSetupState.Failed, $"Channel cleanup failed for {failures.Count} channel(s). Inspect the failed registrations.");
             throw exception;
         }
         SetState(entry, DataChannelSetupState.Stopped);
@@ -427,6 +354,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     {
         lock (_syncRoot)
         {
+            entry.UpdatedAt = DateTime.UtcNow;
             entry.State = state;
             entry.Error = error;
             RecordActivation(entry, $"DataChannel:setup:{entry.Registration.ImplementationType.FullName}",
@@ -465,6 +393,39 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     /// <inheritdoc />
     public IReadOnlyList<DataChannel> FetchAll() { lock (_syncRoot) return _channels.Values.ToArray(); }
 
+    /// <inheritdoc />
+    public IEnumerable<RuntimeResource> GetResources()
+    {
+        lock (_syncRoot)
+        {
+            return _channels.Values.Select(channel =>
+            {
+                var pipe = channel.Pipe;
+                var owner = _channelOwners[channel.Id];
+                var state = pipe.CaptureInitializationState();
+                var inbound = pipe.Inbound.Capture();
+                var outbound = pipe.Outbound.Capture();
+                var latest = inbound.LastCompletedAt is null || outbound.LastCompletedAt > inbound.LastCompletedAt
+                    ? outbound.LastCompletedAt : inbound.LastCompletedAt;
+                var health = state switch
+                {
+                    { IsInitializing: true } => RuntimeResourceHealth.Initializing,
+                    { IsInitialized: true, IsNotAvailable: false } => RuntimeResourceHealth.Healthy,
+                    _ when owner.State is DataChannelSetupState.Stopped or DataChannelSetupState.Stopping => RuntimeResourceHealth.Unknown,
+                    { IsNotAvailable: true } => RuntimeResourceHealth.Unhealthy,
+                    _ => RuntimeResourceHealth.Initializing
+                };
+                var status = state.IsInitializing ? "Initializing"
+                    : state.IsInitialized ? state.IsNotAvailable ? "Unavailable" : "Running"
+                    : state.Error is not null ? "Failed" : owner.State.ToString();
+                return new RuntimeResource(pipe.Id, pipe.InstanceId, pipe.Id, owner.Registration.ImplementationType,
+                    pipe.GroupId, owner.RoleId, status, health, pipe.RegisteredAt,
+                    state.UpdatedAt > owner.UpdatedAt ? state.UpdatedAt : owner.UpdatedAt, state.Error,
+                    LastProgressAt: latest, Completed: inbound.Completed + outbound.Completed) { Kind = "DataChannel" };
+            }).ToArray();
+        }
+    }
+
     internal Task ShutdownAsync()
     {
         lock (_syncRoot)
@@ -496,12 +457,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 }
                 failures.AddRange(entryFailures);
                 SetState(entry, entryFailures.Count == 0 ? DataChannelSetupState.Stopped : DataChannelSetupState.Failed,
-                    entryFailures.Count == 0 ? null : new AggregateException(entryFailures).Message);
-            }
-            foreach (var retirement in _roleRetirements.Values)
-            {
-                try { await retirement.Value; }
-                catch (Exception failure) { failures.Add(failure); }
+                    entryFailures.Count == 0 ? null : $"Channel cleanup failed for {entryFailures.Count} channel(s) during shutdown.");
             }
         }
         finally { _lifecycle.Release(); _shutdownCancellation.Dispose(); }
@@ -517,6 +473,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         public string? RoleId { get; } = roleId;
         public DataChannelSetupState State { get; set; } = registration.Mode == ActivationMode.Disabled
             ? DataChannelSetupState.Disabled : registration.Mode == ActivationMode.Manual ? DataChannelSetupState.Held : DataChannelSetupState.Stopped;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public string? Error { get; set; }
         public ChannelPipelineBuilder[]? Definitions { get; set; }
         public DataChannel[] Channels { get; set; } = [];

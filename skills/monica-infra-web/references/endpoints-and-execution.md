@@ -39,7 +39,7 @@ Constraint misses return 404. Invalid bound values produce a 400 envelope before
 
 ## Role-owned endpoint admission
 
-`UseMonica()` runs application transport admission immediately after routing and before normal post-routing middleware, including Antiforgery. An inactive role responds with 404. A locally active role in quarantine responds with a 503 envelope for admitted requests and records a [quarantined HTTP request](../../monica-infra-observability/references/opentelemetry-metrics.md#application-role-isolation). Quarantine affects new admissions and allows active executions to finish.
+`UseMonica()` runs application transport admission immediately after routing and before normal post-routing middleware, including Antiforgery. An inactive role responds with 404. Active ownership still requires transport admission and operation authorization.
 
 A remote-capable API method has an internal `POST /_monica/internal/v1/{operationId}` receiver excluded from OpenAPI. A separate `[PublicHttp]` binding on the handler can expose the same operation publicly. `[LocalOnly]` excludes both. Internal receivers return 403 without an [admission policy](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport). Authorize the caller independently of service admission.
 

@@ -47,9 +47,8 @@
     "atlasDecisionUnit": "/ {0} deployed apps",
     "atlasFilterAll": "All roles",
     "atlasFilterDegraded": "Degraded",
-    "atlasFilterFaulted": "Faulted",
+    "atlasFilterFaulted": "Unhealthy",
     "atlasFilterRemote": "Cross-service remote",
-    "atlasFilterRequired": "Required",
     "atlasGroupApp": "By deployment app",
     "atlasGroupDomain": "By subdomain",
     "atlasHighlightRole": "Highlighting peers of role \"{0}\"",
@@ -63,7 +62,7 @@
     "atlasOpenRoleHealthBoard": "Role health",
     "atlasPickNotFound": "This selection is absent from the capture",
     "atlasReasonDegraded": "Degraded {0}",
-    "atlasReasonFaulted": "Faulted (503) {0}",
+    "atlasReasonFaulted": "{0} unhealthy",
     "atlasReasonHealthy": "Healthy {0}",
     "atlasReasonRemote": "Remote calls {0}",
     "atlasRemoteCapableTip": "Calls a remote active owner or an operation outside the source artifact",
@@ -101,14 +100,6 @@
       "unhosted": "Unhosted",
       "unlisted": "Unlisted"
     },
-    "criticality": {
-      "Optional": "Optional",
-      "Required": "Required"
-    },
-    "criticalityShort": {
-      "Optional": "Opt",
-      "Required": "Req"
-    },
     "depCallsCount": "{0} API usage records",
     "depCatalogNodeTag": "Catalog",
     "depClearFocus": "Show all",
@@ -129,14 +120,14 @@
     "depFactLocalOrdinarySub": "In-process inside unified hosts",
     "depFactRemote": "Real remote HTTP calls",
     "depFactRemoteSub": "Across {0} cross-service pairs",
-    "depFactRisk": "Faulted / offline / unlisted",
-    "depFactRiskSub": "503 {0} · Offline {1} · Unlisted {2}",
+    "depFactRisk": "Unhealthy / offline / unlisted",
+    "depFactRiskSub": "Unhealthy {0} · Offline {1} · Unlisted {2}",
     "depFactActiveOwner": "ActiveOwner operations",
     "depFactActiveOwnerSub": "{0} pairs (remote + co-located)",
     "depFilterShort": {
       "local": "Local-first",
       "remote": "Real remote",
-      "risk": "Risks / 503",
+      "risk": "Health risks",
       "activeowner": "ActiveOwner",
       "remoteartifact": "Selective"
     },
@@ -159,7 +150,7 @@
     },
     "depLedgerSearch": "Search domain, role, AppId, or operation ID…",
     "depLedgerTitle": "Compiled operation calls",
-    "depLegendRiskErr": "Target offline / 503 faulted",
+    "depLegendRiskErr": "Target offline / Unhealthy",
     "depLegendRiskWarn": "Degraded / unlisted",
     "depMatrixTab": "Coupling matrix",
     "depMatrixTitle": "API coupling matrix (Source → Target)",
@@ -190,7 +181,7 @@
       "remoteartifact": "Selective artifact remote",
       "remoteactiveowner": "Remote HTTP · active owner",
       "targetdegraded": "Target role degraded",
-      "targetfaulted": "Target quarantined (503)",
+      "targetfaulted": "Unhealthy target",
       "targetoffline": "Remote target offline"
     },
     "depSplitView": "Split view",
@@ -200,7 +191,7 @@
       "localactiveowner": "Co-located",
       "localordinary": "Local-first",
       "targetoffline": "Offline",
-      "targetfaulted": "503 faulted",
+      "targetfaulted": "Unhealthy",
       "targetdegraded": "Degraded",
       "unlisted": "Unlisted",
       "unknown": "Unknown"
@@ -377,14 +368,6 @@
     "expectedOnly": "Predefined only",
     "eyebrow": "Monica / Service discovery",
     "failedStatus": "Capture failed",
-    "faultStage": {
-      "HostedServiceStartup": "Hosted service startup",
-      "PipelineSetup": "Pipeline setup",
-      "Runtime": "Runtime",
-      "RuntimeResource": "Runtime resource",
-      "SeederExecution": "Seeder execution",
-      "StartupConfiguration": "Startup configuration"
-    },
     "freshHb": "{0}s ago",
     "hbHealth": {
       "Healthy": "Healthy",
@@ -555,29 +538,32 @@
     "retry": "Retry read",
     "roleCallsHeading": "Role-to-role operation calls",
     "roleHealthExplanation": {
-      "Heartbeat": "Most severe status reported by registered peers for this role. Open that host to see its full admission evidence.",
-      "Local": "Process-local admission evidence from the querying instance.",
+      "Heartbeat": "Worst reported resource health for this role across registered instances.",
+      "Local": "Based on current resources on this host.",
       "Offline": "No live registration for the assigned service.",
       "Unknown": "Online registrations did not publish role-health evidence. Inspect the role on the target host."
     },
-    "roleHealthHeading": "Role health & quarantine",
+    "roleHealthHeading": "Role health",
     "roleHealthShort": {
       "Degraded": "Degraded",
-      "Faulted": "Faulted",
       "Healthy": "Healthy",
       "Inactive": "Inactive",
       "Initializing": "Init",
-      "Unavailable": "Unavailable"
+      "Unavailable": "Unavailable",
+      "Unhealthy": "Unhealthy",
+      "Unobserved": "Unobserved",
+      "Unknown": "Unknown"
     },
     "roleHealthStatuses": {
       "Degraded": "Degraded",
-      "Faulted": "Faulted",
       "Healthy": "Healthy",
       "Inactive": "Inactive",
       "Initializing": "Initializing",
-      "Unavailable": "Unavailable"
+      "Unavailable": "Unavailable",
+      "Unhealthy": "Unhealthy",
+      "Unobserved": "Unobserved",
+      "Unknown": "Unknown"
     },
-    "roleTransition": "Last transition {0}",
     "routesVerdict": {
       "unknown": "Execution path unverified",
       "localordinary": "Local in-process",
@@ -589,7 +575,7 @@
     "routingRisk": {
       "unlisted": "Unlisted endpoint",
       "targetdegraded": "Target role degraded",
-      "targetfaulted": "Target quarantined (503)",
+      "targetfaulted": "Unhealthy target",
       "targetoffline": "Remote target offline"
     },
     "scopeChip": "Store · {0}",
@@ -660,6 +646,7 @@
     "atlasLocalOwnerHint": "The owning role is active on the same application. Split deployments require a reachable owner for remote calls.",
     "atlasOrdinaryHint": "Local-first operations run in-process when the source artifact includes their implementation.",
     "targetInstanceEvidence": "{0} observed target instances",
-    "splitImpact": "Split placement uses HTTP when exposure permits"
+    "splitImpact": "Split placement uses HTTP when exposure permits",
+    "roleCoverage": "{0}/{1} resources reporting health"
   }
 }

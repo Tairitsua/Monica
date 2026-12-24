@@ -16,4 +16,7 @@ internal sealed record SeederDescriptor(
     int MaxAttempts,
     SeederPolicySource MaxAttemptsSource,
     ImmutableArray<Type> Dependencies,
-    ActivationMode Activation = ActivationMode.Automatic);
+    ActivationMode Activation = ActivationMode.Automatic)
+{
+    internal string InstanceId { get; } = Guid.NewGuid().ToString("N");
+}

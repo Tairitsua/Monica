@@ -3,7 +3,7 @@ using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.BuildingBlocks.Models;
-using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 
 namespace Monica.BuildingBlocks.Services.Support;
 
@@ -13,9 +13,9 @@ internal sealed class BuildingBlockRuntimeProjection
     private readonly IReadOnlyDictionary<string, ApplicationDomainDefinition> _domains;
     private readonly IReadOnlyDictionary<string, ApplicationRoleDefinition> _roles;
     private readonly IReadOnlyDictionary<Type, ApplicationOperationDefinition[]> _operations;
-    private readonly IReadOnlyDictionary<string, RoleHealthEntrySnapshot> _health;
+    private readonly IReadOnlyDictionary<Type, RuntimeResource> _resources;
 
-    internal BuildingBlockRuntimeProjection(IApplicationModel? model, RoleHealthSnapshot? health)
+    internal BuildingBlockRuntimeProjection(IApplicationModel? model, IEnumerable<IRuntimeResourceSource> sources)
     {
         _model = model;
         _domains = model?.Domains.Values.ToDictionary(domain => domain.AssemblyName, StringComparer.Ordinal)
@@ -28,9 +28,19 @@ internal sealed class BuildingBlockRuntimeProjection
             .GroupBy(entry => entry.Type)
             .ToDictionary(group => group.Key, group => group.Select(entry => entry.Operation).ToArray())
             ?? new Dictionary<Type, ApplicationOperationDefinition[]>();
-        _health = health?.Roles.ToDictionary(role => role.RoleId, StringComparer.Ordinal)
-            ?? new Dictionary<string, RoleHealthEntrySnapshot>();
+        _resources = sources.SelectMany(source => source.GetResources())
+            .GroupBy(resource => resource.ResourceType)
+            .ToDictionary(group => group.Key, group => group.MaxBy(resource => Rank(resource.Health))!);
     }
+
+    private static int Rank(RuntimeResourceHealth health) => health switch
+    {
+        RuntimeResourceHealth.Unhealthy => 4,
+        RuntimeResourceHealth.Degraded => 3,
+        RuntimeResourceHealth.Initializing => 2,
+        RuntimeResourceHealth.Unknown => 1,
+        _ => 0
+    };
 
     internal BuildingBlockStructuralOwnership Structure(Type type, BuildingBlockKind kind)
     {
@@ -61,8 +71,9 @@ internal sealed class BuildingBlockRuntimeProjection
 
     internal BuildingBlockRuntimePosture Posture(Type type, BuildingBlockStructuralOwnership structure)
     {
+        var resource = _resources.GetValueOrDefault(type);
         if (_model is null)
-            return new(BuildingBlockRuntimeStatus.NotApplicable, true);
+            return new(Status(resource, BuildingBlockRuntimeStatus.NotApplicable), true, FaultSummary: Fault(resource));
 
         var operations = _operations.GetValueOrDefault(type);
         var required = CommonRequiredRole(operations);
@@ -70,21 +81,19 @@ internal sealed class BuildingBlockRuntimeProjection
         if (roleId is null && operations is not null && operations.All(op => op.RoleId == operations[0].RoleId))
             roleId = operations[0].RoleId;
         var available = operations is null || operations.Any(operation => operation.Binding is not null);
-        if (!available && roleId is not null)
-            return new(BuildingBlockRuntimeStatus.Inactive, false, required, roleId,
-                _model.RoleApplications.GetValueOrDefault(roleId), _health.GetValueOrDefault(roleId)?.EffectiveCriticality);
-
+        roleId = resource?.RoleId ?? roleId;
         if (roleId is not null)
         {
-            var role = _health.GetValueOrDefault(roleId);
-            var latestFault = role?.Faults.MaxBy(fault => fault.OccurredAt);
-            return new(Status(role), available, required, roleId, _model.RoleApplications.GetValueOrDefault(roleId),
-                role?.EffectiveCriticality, latestFault?.Stage, latestFault?.Summary);
+            var active = _model.IsRoleActive(roleId);
+            var status = !available || !active ? BuildingBlockRuntimeStatus.Inactive : Status(resource);
+            return new(status, available, required, roleId, _model.RoleApplications.GetValueOrDefault(roleId),
+                Fault(resource));
         }
 
-        return new(structure.Tier == BuildingBlockStructuralTier.Host
-                ? BuildingBlockRuntimeStatus.HostActive : BuildingBlockRuntimeStatus.Shared,
-            available, IsPassiveDomainCore: structure.Tier == BuildingBlockStructuralTier.DomainCore);
+        var fallback = structure.Tier == BuildingBlockStructuralTier.Host
+            ? BuildingBlockRuntimeStatus.HostActive : BuildingBlockRuntimeStatus.Shared;
+        return new(Status(resource, fallback), available, FaultSummary: Fault(resource),
+            IsPassiveDomainCore: structure.Tier == BuildingBlockStructuralTier.DomainCore);
     }
 
     internal BuildingBlockInvocation Invocation(BuildingBlockStructuralOwnership source, ApplicationOperationDefinition operation)
@@ -102,17 +111,21 @@ internal sealed class BuildingBlockRuntimeProjection
         var isLocal = route is BuildingBlockInvocationRoute.Local or BuildingBlockInvocationRoute.LocalFirst
             or BuildingBlockInvocationRoute.LocalActiveOwner;
         return new(route, operation.OperationId, operation.RequiredRole, isLocal ? model.AppId : appId,
-            isLocal ? Status(_health.GetValueOrDefault(roleId)) : null);
+            isLocal && operation.Binding is { } binding ? Status(_resources.GetValueOrDefault(binding.ImplementationType)) : null);
     }
 
-    private static BuildingBlockRuntimeStatus Status(RoleHealthEntrySnapshot? role) => role?.Status switch
+    private static string? Fault(RuntimeResource? resource) =>
+        resource?.Health is RuntimeResourceHealth.Degraded or RuntimeResourceHealth.Unhealthy ? resource.Reason : null;
+
+    private static BuildingBlockRuntimeStatus Status(RuntimeResource? resource,
+        BuildingBlockRuntimeStatus fallback = BuildingBlockRuntimeStatus.Unobserved) => resource?.Health switch
     {
-        RoleHealthStatus.Healthy => BuildingBlockRuntimeStatus.Healthy,
-        RoleHealthStatus.Degraded => BuildingBlockRuntimeStatus.Degraded,
-        RoleHealthStatus.Faulted => BuildingBlockRuntimeStatus.Faulted,
-        RoleHealthStatus.Inactive => BuildingBlockRuntimeStatus.Inactive,
-        RoleHealthStatus.Initializing => BuildingBlockRuntimeStatus.Initializing,
-        _ => BuildingBlockRuntimeStatus.NotApplicable
+        RuntimeResourceHealth.Healthy => BuildingBlockRuntimeStatus.Healthy,
+        RuntimeResourceHealth.Degraded => BuildingBlockRuntimeStatus.Degraded,
+        RuntimeResourceHealth.Unhealthy => BuildingBlockRuntimeStatus.Unhealthy,
+        RuntimeResourceHealth.Initializing => BuildingBlockRuntimeStatus.Initializing,
+        RuntimeResourceHealth.Unknown => BuildingBlockRuntimeStatus.Unobserved,
+        _ => fallback
     };
 
     private static string? CommonRequiredRole(ApplicationOperationDefinition[]? operations)
@@ -124,6 +137,6 @@ internal sealed class BuildingBlockRuntimeProjection
     }
 
     private static bool IsBackgroundWork(BuildingBlockKind kind) => kind is BuildingBlockKind.Seeder
-        or BuildingBlockKind.HostedService or BuildingBlockKind.RecurringJob or BuildingBlockKind.TriggeredJob
+        or BuildingBlockKind.HostedService or BuildingBlockKind.DataChannelSetup or BuildingBlockKind.RecurringJob or BuildingBlockKind.TriggeredJob
         or BuildingBlockKind.DistributedEventHandler or BuildingBlockKind.LocalEventHandler;
 }

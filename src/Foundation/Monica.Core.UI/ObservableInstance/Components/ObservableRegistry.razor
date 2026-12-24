@@ -8,7 +8,7 @@
             <p id="oi-review-count" class="oi-display-label">@L["Design:ReviewLabel"]</p>
             <div class="mo-vl-display mo-vl-display--compact">
                 <strong class="mo-vl-display__value">@Evidence.ReviewCount</strong>
-                <span class="mo-vl-display__unit">@L["Design:OfTracked", Evidence.Trackers.Length]</span>
+                <span class="mo-vl-display__unit">@L["Design:OfTracked", Evidence.Resources.Length]</span>
             </div>
             <div class="oi-reasons">
                 @foreach (var reason in Reasons())
@@ -40,7 +40,6 @@
         }
     </dl>
 
-    <ObservableRetentionHorizon Evidence="Evidence" SelectedId="@Query.Inspector" Inspect="Inspect" />
 </section>
 
 <div class="oi-inventory-area @(Query["section"] == "registry" ? "is-registry-anchor" : null)">
@@ -49,7 +48,7 @@
             <div class="oi-inv-title-wrap">
                 <div class="oi-inv-title">
                     <h2 id="oi-inv-title">@L["Design:RegistryTitle"]</h2>
-                    <span class="oi-count">@L["Design:MatchesCount", _matches.Length, Evidence.Trackers.Length]</span>
+                    <span class="oi-count">@L["Design:MatchesCount", _matches.Length, Evidence.Resources.Length]</span>
                 </div>
                 <p class="oi-inv-desc">@L["Design:RegistryDesc"]</p>
             </div>
@@ -77,7 +76,7 @@
             <button type="button" class="oi-gpill" aria-pressed="@Pressed(Query["group"] is null)"
                     data-mo-query-key="group" data-mo-reset-keys="section" data-mo-replace>
                 <span class="oi-gpill-name">@L["Design:AllGroups"]</span>
-                <span class="oi-gpill-n mo-vl-mono">@Evidence.Trackers.Length</span>
+                <span class="oi-gpill-n mo-vl-mono">@Evidence.Resources.Length</span>
             </button>
             @foreach (var group in Evidence.Groups)
             {
@@ -105,10 +104,10 @@
                                 @foreach (var type in Evidence.Types)
                                 {
                                     <th scope="col">
-                                        <button type="button" class="oi-mx-col" title="@type.First().Snapshot.InstanceTypeName"
+                                        <button type="button" class="oi-mx-col" title="@type.First().Snapshot.Resource.ResourceType.FullName"
                                                 aria-pressed="@Pressed(Query["type"] == type.Key)"
                                                 data-mo-query-key="type" value="@type.Key" data-mo-toggle data-mo-reset-keys="section" data-mo-replace>
-                                            @(type.First().Snapshot.InstanceTypeShortName ?? L["Design:NoType"].Value)
+                                            @(type.First().Snapshot.Resource.ResourceType.Name ?? L["Design:NoType"].Value)
                                         </button>
                                     </th>
                                 }
@@ -181,7 +180,7 @@
                     </select>
                 </div>
             </div>
-            <details class="oi-more-filters" open="@(_from is not null || _to is not null || Query["type"] is not null || Query["level"] is not null)">
+            <details class="oi-more-filters" open="@(_from is not null || _to is not null || Query["type"] is not null)">
                 <summary>@L["Design:MoreFilters"]</summary>
                 <div class="oi-more-grid">
                     <div class="oi-field">
@@ -190,16 +189,7 @@
                                 data-mo-query-key="type" data-mo-reset-keys="section" data-mo-replace>
                             <option value="@string.Empty">@L["Design:AllTypes"]</option>
                             @foreach (var type in Evidence.Types)
-                            { <option value="@type.Key">@(type.First().Snapshot.InstanceTypeName ?? L["Design:NoType"].Value)</option> }
-                        </select>
-                    </div>
-                    <div class="oi-field">
-                        <span>@L["Design:LevelFilter"]</span>
-                        <select class="mo-input mo-select-compact" aria-label="@L["Design:LevelFilter"]" value="@(Query["level"] ?? "")"
-                                data-mo-query-key="level" data-mo-reset-keys="section" data-mo-replace>
-                            <option value="@string.Empty">@L["Design:AllLevels"]</option>
-                            @foreach (var level in LevelOptions)
-                            { <option value="@level">@L[$"Design:Levels:{level}"]</option> }
+                            { <option value="@type.Key">@(type.First().Snapshot.Resource.ResourceType.FullName ?? L["Design:NoType"].Value)</option> }
                         </select>
                     </div>
                     <ObservableDateFilter Label="@L["Design:RegisteredFrom"]" Value="_from" ValueChanged='value => ChangeDate("from", value)' />
@@ -244,7 +234,7 @@
 </div>
 
 @code {
-    private RenderFragment Table(IEnumerable<TrackerEvidence> items) => @<div class="oi-table-wrap">
+    private RenderFragment Table(IEnumerable<ResourceEvidence> items) => @<div class="oi-table-wrap">
         <table class="oi-table">
             <thead>
                 <tr>
@@ -259,53 +249,53 @@
             <tbody>
                 @foreach (var item in items)
                 {
-                    var state = item.Snapshot.CurrentState;
-                    <tr class="@(item.Health == HealthState.Unhealthy ? "is-alert-row" : null)" @key="item.Id">
+                    var resource = item.Snapshot.Resource;
+                    var window = item.Snapshot.Window;
+                    <tr class="@(item.Health == RuntimeResourceHealth.Unhealthy ? "is-alert-row" : null)" @key="item.Id">
                         <td class="oi-col-id" data-label="@L["Design:Cols:Identity"]">
                             <button type="button" class="oi-row-name" @onclick="() => Open(item)">
                                 <strong>@item.Name</strong><MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" />
                             </button>
                             <code class="oi-row-id mo-vl-mono">@ObservableMarkup.Breakable(item.Id)</code>
                             <div class="oi-row-tags">
-                                <span class="oi-row-type mo-vl-mono" title="@item.Snapshot.InstanceTypeName">@(item.Snapshot.InstanceTypeShortName ?? L["Design:NoType"].Value)</span>
+                                <span class="oi-row-type mo-vl-mono" title="@item.Snapshot.Resource.ResourceType.FullName">@(item.Snapshot.Resource.ResourceType.Name ?? L["Design:NoType"].Value)</span>
                                 <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@GroupLabel(item)</span>
-                                @if (item.Snapshot.InstanceKey is { Length: > 0 } key)
+                                @if (item.Snapshot.Resource.InstanceKey is { Length: > 0 } key)
                                 { <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral mo-vl-mono">@key</span> }
                             </div>
                         </td>
                         <td class="oi-col-state" data-label="@L["Design:Cols:State"]">
                             <ObservableStatus Snapshot="item.Snapshot" />
-                            <div class="oi-row-state-val mo-vl-mono @(state.CaptureError is not null ? "oi-err-text" : null)" title="@(state.CaptureError ?? state.Text)">
-                                @(state.CaptureError is not null ? L["Design:ValueUnavailable"].Value : state.Text is { Length: > 0 } text ? ObservableText.Preview(text, 44) : L["Design:NoState"].Value)
-                            </div>
-                            <small class="oi-row-lvl">@L[$"Design:Levels:{item.Level}"]</small>
+                            <div class="oi-row-state-val mo-vl-mono" title="@resource.Reason">@resource.State</div>
+                            <small class="oi-row-lvl">@resource.RoleId</small>
                         </td>
                         <td class="oi-col-buf" data-label="@L["Design:Cols:Buffer"]">
-                            <div class="oi-buf-line">
-                                <b class="mo-vl-mono">@L["Design:BufferText", item.Retained, item.Snapshot.MaxHistorySize]</b>
-                                @if (item.EvictedRecords > 0) { <span class="oi-evict-tag mo-vl-mono">@L["Design:EvictedNote", item.EvictedRecords]</span> }
-                            </div>
-                            <ObservableBufferBar Snapshot="item.Snapshot" />
-                            <small class="oi-row-span mo-vl-mono">
-                                @(item.Oldest is not null ? L["Design:SpanNote", Time.FormatTime(item.Oldest), Time.FormatTime(item.Latest)] : L["Design:NoHistoryLabel"]) · @item.Snapshot.TotalRecords.ToString("N0")
-                            </small>
-                        </td>
-                        <td class="oi-col-ex is-num" data-label="@L["Design:Cols:Exceptions"]">
-                            @if (item.LatestException is { } seq)
-                            {
-                                <button type="button" class="oi-ex-pair is-err is-clickable mo-vl-mono" @onclick='() => Open(item, "exceptions", seq)'>
-                                    <b>@item.RetainedExceptions.Length</b> / @item.Snapshot.TotalExceptions
-                                </button>
-                            }
+                            @if (window is null) { <span class="oi-dim">@L["Design:Off"]</span> }
                             else
                             {
-                                <span class="oi-ex-pair mo-vl-mono @(item.EvictedExceptions > 0 ? "is-warn" : "is-dim")">0 / @item.Snapshot.TotalExceptions</span>
+                                <div class="oi-buf-line">
+                                    <b class="mo-vl-mono">@L["Design:BufferText", item.Retained, window.Capacity]</b>
+                                    @if (window.Cleared > 0) { <small>@L["Design:Cleared", window.Cleared]</small> }
+                                </div>
+                                <ObservableBufferBar Snapshot="item.Snapshot" />
+                                @if (window.Partial > 0) { <small class="oi-warn-sub">@L["Design:Partial", window.Partial]</small> }
                             }
+                        </td>
+                        <td class="oi-col-ex is-num" data-label="@L["Design:Cols:Exceptions"]">
+                            @if (window is null || window.Incomplete && window.Total == 0)
+                            { <span class="oi-dim">—</span> }
+                            else if (item.LatestException is { } seq)
+                            {
+                                <button type="button" class="oi-ex-pair is-err is-clickable mo-vl-mono" @onclick='() => Open(item, "exceptions", seq)'>
+                                    <b>@item.Retained</b> / @window.Total
+                                </button>
+                            }
+                            else { <span class="oi-dim">0 / @window.Total</span> }
                             @if (item.EvictedExceptions > 0) { <small class="oi-warn-sub">@L["Design:EvictedBadge", item.EvictedExceptions]</small> }
                         </td>
                         <td class="oi-col-at is-num mo-vl-mono" data-label="@L["Design:Cols:LastAt"]">
-                            @if (item.Snapshot.TotalRecords > 0)
-                            { <time datetime="@item.Snapshot.LastRecordedAt.ToString("O")">@Time.Format(item.Snapshot.LastRecordedAt)</time> }
+                            @if (window?.LastAt is { } last)
+                            { <time datetime="@last.ToString("O")">@Time.Format(last)</time> }
                             else { <span class="oi-dim">—</span> }
                         </td>
                         <td class="oi-col-act" data-label="@L["Design:Cols:Actions"]">

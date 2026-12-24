@@ -16,26 +16,15 @@
                 }
             </div>
             @Select("domain", Domain, Snapshot.Host.Roles.Select(r => r.DomainId).Distinct().Order(), v => v)
-            @if (Snapshot.Host.Roles.Any(r => r.Faults.Count > 0))
-            {
-                @Select("stage", Stage, Snapshot.Host.Roles.SelectMany(r => r.Faults.Select(f => f.Stage.ToString())).Distinct().Order(), v => L[$"Roles:Stages:{v}"].Value)
-            }
-            @Select("sort", Sort ?? "severity", ["severity", "criticality", "domain"], v => L[$"Roles:Sorts:{v}"].Value)
+            @Select("sort", Sort ?? "severity", ["severity", "domain"], v => L[$"Roles:Sorts:{v}"].Value)
         </div>
         <div class="rh-filters" role="group" aria-label="@L["Design:Cols:Status"]">
             <MoFilterChip Label="@L["Roles:All"]" Role="MoVisualRole.Primary" Selected="@(Status is null)" Count="@_statusFacet.Length" Class="mo-vl-chip--instrument" Pill="true" SelectedChanged="@(() => Set("status", null))" />
-            @foreach (var state in new[] { RoleHealthStatus.Faulted, RoleHealthStatus.Degraded, RoleHealthStatus.Healthy, RoleHealthStatus.Initializing, RoleHealthStatus.Inactive })
+            @foreach (var state in new[] { RoleHealthStatus.Unhealthy, RoleHealthStatus.Degraded, RoleHealthStatus.Healthy, RoleHealthStatus.Initializing, RoleHealthStatus.Unobserved, RoleHealthStatus.Inactive })
             {
                 if (state == RoleHealthStatus.Inactive && !IncludesRemote || state == RoleHealthStatus.Initializing && !_statusFacet.Any(r => r.Status == state)) continue;
                 <MoFilterChip Label="@L[$"Roles:States:{state}"]" Role="@RoleHealthDisplay.Color(state)" Selected="@(Status == state.ToString())" Count="@_statusFacet.Count(r => r.Status == state)" ShowDot="true" Pill="true" Class="@(state == RoleHealthStatus.Degraded ? "mo-vl-chip--instrument mo-vl-chip--diamond" : "mo-vl-chip--instrument")"
                     SelectedChanged="@(() => Set("status", Status == state.ToString() ? null : state.ToString()))" />
-            }
-            <span class="rh-separator"></span>
-            @foreach (var criticality in Enum.GetValues<RoleCriticality>())
-            {
-                <MoFilterChip Label="@L[$"Roles:Criticalities:{criticality}"]" Role="@(criticality == RoleCriticality.Required ? MoVisualRole.Primary : MoVisualRole.Info)"
-                    Selected="@(Criticality == criticality.ToString())" Count="@_criticalityFacet.Count(r => r.EffectiveCriticality == criticality)" Pill="true" Class="mo-vl-chip--instrument"
-                    SelectedChanged="@(() => Set("criticality", Criticality == criticality.ToString() ? null : criticality.ToString()))" />
             }
             @if (Snapshot.Host.Roles.Any(role => !role.IsActiveOnCurrentHost))
             {
@@ -43,7 +32,7 @@
             }
             @if (HasFilters)
             {
-                <a href="@Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["q"] = null, ["domain"] = null, ["stage"] = null, ["criticality"] = null, ["status"] = null })" class="mo-button" data-variant="text" data-size="small">@L["Actions:ClearFilters"]</a>
+                <a href="@Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["q"] = null, ["domain"] = null, ["status"] = null })" class="mo-button" data-variant="text" data-size="small">@L["Actions:ClearFilters"]</a>
             }
         </div>
     </div>
@@ -58,9 +47,9 @@
                 <thead>
                     <tr>
                         <th scope="col">@L["Roles:Role"]</th>
-                        <th scope="col">@L["Roles:Criticality"]</th>
+                        <th scope="col">@L["Roles:Coverage"]</th>
                         <th scope="col">@L["Design:Cols:Status"]</th>
-                        <th scope="col">@L["Roles:Evidence"]</th>
+                        <th scope="col">@L["Roles:Probe"]</th>
                         <th scope="col">@L["Design:Cols:Actions"]</th>
                     </tr>
                 </thead>
@@ -68,22 +57,29 @@
                     @foreach (var role in _rows)
                     {
                         var selected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
-                        var rowClass = selected ? "is-selected" : role.Status == RoleHealthStatus.Faulted ? "is-faulted"
+                        var rowClass = selected ? "is-selected" : role.Status == RoleHealthStatus.Unhealthy ? "is-faulted"
                             : role.Status == RoleHealthStatus.Inactive ? "is-remote" : null;
                         <tr @key="role.RoleId" class="@rowClass">
                             <td data-label="@L["Roles:Role"]">
                                 <div class="rh-row-title"><a class="rh-id" href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-haspopup="dialog">@role.RoleId</a><span class="mo-vl-capsule mo-vl-role--neutral">@role.DomainId</span>
-                                @if (RoleHealthDisplay.CandidateReady(role)) { <span class="mo-vl-capsule mo-vl-role--success">@L["Roles:Verified"]</span> }</div><small>@(role.Faults.FirstOrDefault()?.Summary ?? (role.IsActiveOnCurrentHost ? L["Roles:InventoryCount", Snapshot.Resources.GetValueOrDefault(role.RoleId)?.Count ?? 0].Value : role.AssignedAppId))</small>
+                                </div><small>@role.AssignedAppId</small>
                             </td>
-                            <td data-label="@L["Roles:Criticality"]">
-                                <span class="mo-vl-capsule @(role.EffectiveCriticality == RoleCriticality.Required ? "mo-vl-role--primary" : "mo-vl-role--info")">@L[$"Roles:Criticalities:{role.EffectiveCriticality}"]</span>@if (role.OverrideCriticality.HasValue) { <small>@L["Roles:Override"]</small> }
-                            </td>
+                            <td data-label="@L["Roles:Coverage"]">@L["Roles:Observed", role.ObservedCount, role.ResourceCount]</td>
                             <td data-label="@L["Design:Cols:Status"]">
-                                <span class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(role.Status).ToCssClass()"><i class="mo-vl-status-dot"></i>@L[$"Roles:States:{role.Status}"]@if (role.Status == RoleHealthStatus.Faulted) { <em class="rh-code">503</em> }</span>
+                                <span class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(role.Status).ToCssClass()"><i class="mo-vl-status-dot"></i>@L[$"Roles:States:{role.Status}"]</span>
                             </td>
-                            <td data-label="@L["Roles:Evidence"]">
-                                @if (role.Faults.FirstOrDefault() is { } fault) { <span class="mo-vl-capsule @RoleHealthDisplay.Color(role.Status).ToCssClass()">@L[$"Roles:Stages:{fault.Stage}"]</span><small>@(fault.ConfigurationIssues.FirstOrDefault() is { } issue ? $"{issue.SectionPath}:{issue.LogicalPath}" : fault.Summary)</small> }
-                                else { <span>@L[role.Status == RoleHealthStatus.Degraded ? "Roles:ProbeEvidence" : role.IsActiveOnCurrentHost ? "Roles:NoFault" : "Roles:RemoteUnknown"]</span> }
+                            <td data-label="@L["Roles:Probe"]">
+                                @if (!role.IsActiveOnCurrentHost) { @L["Roles:RemoteUnknown"] }
+                                else if (Snapshot.LastReadinessProbe is not { } probe) { @L["Roles:NotProbed"] }
+                                else
+                                {
+                                    var checks = probe.Entries.Where(entry => entry.RoleId == role.RoleId).ToArray();
+                                    @if (checks.Length == 0) { @L["Roles:NoChecks"] }
+                                    @foreach (var check in checks)
+                                    {
+                                        <small>@check.Name · @L[$"Status:{check.Status}"]</small>
+                                    }
+                                }
                             </td>
                             <td data-label="@L["Design:Cols:Actions"]">
                                 <a class="rh-inspect" href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-label="@L["Actions:DetailsFor", role.RoleId]" aria-haspopup="dialog" aria-expanded="@(selected ? "true" : "false")"><MoIcon Icon="@MoIcons.ChevronRight" Size="16px" /></a>
@@ -101,30 +97,24 @@
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [SupplyParameterFromQuery] public string? Status { get; set; }
-    [SupplyParameterFromQuery] public string? Criticality { get; set; }
     [SupplyParameterFromQuery] public string? Domain { get; set; }
-    [SupplyParameterFromQuery] public string? Stage { get; set; }
     [SupplyParameterFromQuery] public string? Sort { get; set; }
     [SupplyParameterFromQuery] public string? Inactive { get; set; }
     [SupplyParameterFromQuery] public string? Role { get; set; }
-    private bool HasFilters => !string.IsNullOrEmpty(Search) || Status is not null || Criticality is not null || Stage is not null || Domain is not null;
+    private bool HasFilters => !string.IsNullOrEmpty(Search) || Status is not null || Domain is not null;
     private bool IncludesRemote => Inactive == "1" || Status == nameof(RoleHealthStatus.Inactive);
-    private RoleHealthEntrySnapshot[] _rows = [], _statusFacet = [], _criticalityFacet = [];
+    private RoleHealthEntrySnapshot[] _rows = [], _statusFacet = [];
 
     protected override void OnParametersSet()
     {
         var search = Search?.Trim() ?? "";
         var filtered = Snapshot.Host.Roles.Where(role => (role.IsActiveOnCurrentHost || IncludesRemote)
             && (string.IsNullOrEmpty(Domain) || role.DomainId == Domain)
-            && (string.IsNullOrEmpty(Stage) || role.Faults.Any(f => f.Stage.ToString() == Stage))
             && (role.RoleId.Contains(search, StringComparison.OrdinalIgnoreCase) || role.DomainId.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || role.AssignedAppId.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || role.Faults.Any(fault => fault.ConfigurationIssues.Any(issue => issue.SectionPath.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || issue.LogicalPath.Contains(search, StringComparison.OrdinalIgnoreCase))))).ToArray();
-        _criticalityFacet = filtered.Where(role => Status is null || role.Status.ToString() == Status).ToArray();
-        _statusFacet = filtered.Where(role => Criticality is null || role.EffectiveCriticality.ToString() == Criticality).ToArray();
+                || role.AssignedAppId.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray();
+        _statusFacet = filtered;
         var visible = _statusFacet.Where(role => Status is null || role.Status.ToString() == Status);
-        var sorted = Sort switch { "criticality" => visible.OrderBy(role => role.EffectiveCriticality),
+        var sorted = Sort switch {
             "domain" => visible.OrderBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase), _ => visible.OrderBy(RoleHealthDisplay.Severity) };
         _rows = sorted.ThenBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase).ThenBy(role => role.RoleId, StringComparer.OrdinalIgnoreCase).ToArray();
     }

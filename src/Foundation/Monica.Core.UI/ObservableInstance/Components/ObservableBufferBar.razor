@@ -4,14 +4,12 @@
 </span>
 
 @code {
-    /// <summary>Gets the tracker with retained occupancy, configured capacity and lifetime records.</summary>
+    /// <summary>Gets the resource with retained occupancy, configured capacity and lifetime records.</summary>
     [Parameter, EditorRequired] public ObservableInstanceSnapshot Snapshot { get; set; } = default!;
     /// <summary>Uses the detail sheet's larger meter when true.</summary>
     [Parameter] public bool Tall { get; set; }
 
-    private int Evicted => Snapshot.TotalRecords - Snapshot.History.Count;
-    private double Fill => Snapshot.History.Count == 0 ? 0 : Math.Clamp(100d * Snapshot.History.Count / Snapshot.MaxHistorySize, Tall ? 0 : 4, 100);
-    private MoVisualRole Role => Evicted > 0 && (Tall || Snapshot.History.Count >= Snapshot.MaxHistorySize)
-        || Snapshot.TotalExceptions > Snapshot.History.Count(entry => entry.Exception is not null)
-            ? MoVisualRole.Warning : Snapshot.History.Count == 0 ? MoVisualRole.Neutral : MoVisualRole.Info;
+    private long Evicted => Snapshot.Window?.Evicted ?? 0;
+    private double Fill => Snapshot.Window is { Capacity: > 0 } window ? 100d * window.Retained / window.Capacity : 0;
+    private MoVisualRole Role => Evicted > 0 ? MoVisualRole.Warning : Fill == 0 ? MoVisualRole.Neutral : MoVisualRole.Info;
 }

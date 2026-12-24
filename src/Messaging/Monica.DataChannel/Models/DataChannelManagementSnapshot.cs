@@ -3,7 +3,7 @@ namespace Monica.DataChannel.Models;
 
 /// <summary>
 /// Detached management evidence for one host. Each channel's status and exception summary share
-/// one tracker capture; channels and component values are independent reads, not an atomic host snapshot.
+/// one exception summary; channels and component values are independent reads, not an atomic host snapshot.
 /// </summary>
 public sealed class DataChannelManagementSnapshot
 {

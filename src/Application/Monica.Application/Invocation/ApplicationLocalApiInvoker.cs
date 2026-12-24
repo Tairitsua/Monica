@@ -60,7 +60,12 @@ internal sealed class ApplicationLocalApiInvoker(
         }
 
         if (!presentationBoundary) return result;
-        return result.PrepareForPresentation(services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions,
-            services.GetRequiredService<IResultErrorMessageProvider>(), ResultTraceId.Capture(null));
+        var json = services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
+        var traceId = result.Metadata is IDictionary<string, object?> metadata &&
+            metadata.TryGetValue(ResultMetadataKeys.TraceId, out var captured) && captured is string existing
+            ? existing
+            : ResultTraceId.Capture();
+        result.SetMetadata(ResultMetadataKeys.TraceId, traceId);
+        return result.PrepareForPresentation(json, services.GetRequiredService<IResultErrorMessageProvider>(), traceId);
     }
 }

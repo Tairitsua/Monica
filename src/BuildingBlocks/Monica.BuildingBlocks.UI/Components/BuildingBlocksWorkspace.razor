@@ -58,9 +58,9 @@
             {
                 <a class="bb-wbn-link bb-wbn-cross" href="health-checks/roles">
                     <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /><span>@T("structure:openRoleHealth")</span>
-                    @if (_view.Faulted + _view.Degraded > 0)
+                    @if (_view.Unhealthy + _view.Degraded > 0)
                     {
-                        <span class="bb-wbn-count role-@(_view.Faulted > 0 ? "error" : "warning")">@(_view.Faulted + _view.Degraded)</span>
+                        <span class="bb-wbn-count role-@(_view.Unhealthy > 0 ? "error" : "warning")">@(_view.Unhealthy + _view.Degraded)</span>
                     }
                     <MoIcon Icon="@MoIcons.ExternalLink" Size="12px" />
                 </a>
@@ -175,7 +175,7 @@
         (true, _) => ("warning", T("status:stale")),
         (_, null) => ("info", T("status:loading")),
         (_, { Snapshot.TotalBuildingBlocks: 0 }) => ("neutral", T("status:empty")),
-        (_, { Snapshot.Alerts.ErrorCount: > 0 } or { Faulted: > 0 }) => ("error", T("status:attention", Attention)),
+        (_, { Snapshot.Alerts.ErrorCount: > 0 } or { Unhealthy: > 0 }) => ("error", T("status:attention", Attention)),
         (_, { Degraded: > 0 }) when Attention == 0 => ("warning", T("structure:runtimeLabels:Degraded")),
         _ when Attention > 0 => ("warning", T("status:attention", Attention)),
         _ => ("success", T("status:calm"))

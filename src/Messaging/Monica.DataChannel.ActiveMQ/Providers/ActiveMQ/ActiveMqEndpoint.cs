@@ -66,20 +66,21 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
                 var receiving = _receiving.Token;
                 async Task Receive(IMessage message, CancellationToken _)
                 {
+                    receiving.ThrowIfCancellationRequested();
+                    ChannelDataContext context;
                     try
                     {
-                        receiving.ThrowIfCancellationRequested();
                         if (message is not ITextMessage text)
                             throw new InvalidDataException($"ActiveMQ text input received {message.GetType().Name}.");
-                        var context = CreateData(text.Text);
-                        context.CancellationToken = receiving;
-                        await SendDataAsync(context);
+                        context = CreateData(text.Text);
                     }
                     catch (Exception error)
                     {
-                        CollectException(error, this, "ActiveMQ text delivery failed.", logger);
+                        logger.LogError(error, "ActiveMQ decoding failed on {ChannelId} {ChannelInstanceId}.", Pipe.Id, Pipe.InstanceId);
                         throw;
                     }
+                    context.CancellationToken = receiving;
+                    await SendDataAsync(context);
                 }
 
                 if (!string.IsNullOrEmpty(Metadata.QueueName))

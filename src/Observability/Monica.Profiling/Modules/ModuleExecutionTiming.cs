@@ -1,5 +1,4 @@
 using Monica.Core.Authorization;
-using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
@@ -73,11 +72,7 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions(ExecutionTimingPermissions.Group, PermissionScope.Operational, permissions =>
-            {
-                permissions.Read(ExecutionTimingPermissions.View);
-            }, typeof(ModuleExecutionTiming)));
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(ExecutionTimingPermissions.Declare);
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(option =>
             option.AddBehavior(
                 typeof(ExecutionTimingBehavior<,>),

@@ -60,19 +60,19 @@
   },
   "Workbench": {
     "DirectoryDescription": "Inspect registered channel pipelines, endpoint metadata, middleware evidence and message capture.",
-    "ExceptionsDescription": "Inspect retained channel exceptions and lifetime counters, or clear a channel’s retained observable history.",
+    "ExceptionsDescription": "Inspect retained exceptions and lifetime counts for each channel registration.",
     "Captured": "Captured",
     "NoCapture": "No capture yet",
     "Routes": {
       "Channels": "Channel directory"
     },
     "Loading": "Capturing channel evidence",
-    "LoadingDescription": "Reading registered channels, component metadata, and retained observable history.",
+    "LoadingDescription": "Reading channel status, delivery counters and exception summaries.",
     "Ungrouped": "Ungrouped",
     "OperationFailed": "The operation failed.",
-    "HistoryCleared": "Retained observable history for channel {0} was cleared. Lifetime counters remain.",
+    "HistoryCleared": "Cleared retained exceptions for {0}. Lifetime counts remain.",
     "DebuggerDialogTitle": "Message debugger",
-    "ClearHistoryTitle": "Clear retained history?"
+    "ClearHistoryTitle": "Clear retained exceptions?"
   },
   "Channel": {
     "States": {
@@ -160,10 +160,10 @@
     "RawData": "Serialized value"
   },
   "ClearHistory": {
-    "Description": "Delete the observable records currently retained by this channel.",
-    "Scope": "This clears all retained records, including ordinary records and exceptions. The removed evidence cannot be recovered from this history.",
+    "Description": "Delete the locally retained exceptions for this registration.",
+    "Scope": "Clearing applies only to this registration. Deleted details cannot be recovered here.",
     "LifetimeHelp": "Lifetime counters are preserved. This action does not reinitialize endpoints, recover a channel, or resolve a failure.",
-    "Confirm": "Clear retained history"
+    "Confirm": "Clear retained exceptions"
   },
   "Exceptions": {
     "Columns": {
@@ -301,7 +301,7 @@
     "BlueprintNoChannels": "No declared channels.",
     "BlueprintUndeclared": "Channel IDs appear after the host starts this setup for the first time.",
     "CfgBadge": "{0} cfg",
-    "ClearHistoryBtn": "Clear history",
+    "ClearHistoryBtn": "Clear exceptions",
     "ClearSearch": "Clear search",
     "Close": "Close",
     "Cols": {
@@ -313,7 +313,7 @@
       "Retained": "Retained / cap"
     },
     "CopyChannel": "Copy channel ID",
-    "CopyPipeline": "Copy pipeline ID",
+    "CopyPipeline": "Copy registration ID",
     "Debugger": {
       "CopyPayload": "Copy formatted payload",
       "Sample": "Simulated sample",
@@ -331,7 +331,7 @@
     "EmptyBody": "No channel setups or pipelines are registered in this host yet. Register a setup to inspect local initialization and exception evidence.",
     "EmptyTitle": "No channels are registered",
     "EvidenceAll": "All evidence states",
-    "EvidenceClean": "No exceptions recorded",
+    "EvidenceClean": "No exceptions observed",
     "EvidenceHistorical": "Historical lifetime only",
     "EvidenceLabel": "Exception evidence",
     "EvidenceRetained": "Retained exceptions",
@@ -339,32 +339,32 @@
     "ExCols": {
       "Actions": "Actions",
       "Channel": "Channel / group",
-      "ChannelPipeline": "Channel / pipeline ID",
+      "ChannelPipeline": "Channel / registration ID",
       "Latest": "Latest retained",
       "Lifetime": "Lifetime total",
-      "PipelineId": "Pipeline ID",
-      "Retained": "Retained / pool cap",
+      "PipelineId": "Registration ID",
+      "Retained": "Retained / capacity",
       "Runtime": "Initialization"
     },
     "ExFilterAll": "All channels",
     "ExFilterHistorical": "Historical only",
     "ExFilterNone": "No retained exceptions",
     "ExFilterRetained": "Retained exceptions",
-    "ExHorizonDesc": "Left track compares retained exceptions against each channel's shared history capacity; right track contrasts solid retained records against hatched trimmed or cleared lifetime exceptions.",
+    "ExHorizonDesc": "The left bar shows retained exceptions against capacity. The right bar splits lifetime counts into retained and removed exceptions.",
     "ExHorizonEmpty": "No channels currently hold retained or lifetime exceptions.",
     "ExHorizonLegendEvicted": "Trimmed / cleared lifetime",
-    "ExHorizonLegendPool": "Remaining shared pool (includes ordinary records)",
+    "ExHorizonLegendPool": "Remaining capacity",
     "ExHorizonLegendRetained": "Retained exceptions",
     "ExHorizonOnlyEx": "Channels with exceptions",
     "ExHorizonPeak": "Peak {0} lifetime",
-    "ExHorizonReadout": "{0}: {1} retained / {2} shared cap · {3} lifetime ({4} no longer retained) · latest {5}",
+    "ExHorizonReadout": "{0} · {1} of {2} retained · {3} lifetime ({4} removed) · latest {5}",
     "ExHorizonReadoutIdle": "Focus or click any channel lane to open its frozen exception details and stack trace.",
     "ExHorizonShowAll": "All channels",
     "ExHorizonTitle": "Retained evidence vs lifetime history",
-    "ExLedgerDesc": "Compare each channel's exact pipeline identity, local runtime state, retained count, lifetime counter, and shared history capacity.",
+    "ExLedgerDesc": "Compare registration IDs, channel status, retained exceptions and lifetime counts.",
     "ExLedgerTitle": "Channel exception ledger",
-    "ExScopeNote": "History capacity is shared by ordinary records and exceptions. A channel with no retained exceptions may still hold ordinary records; clearing history removes both while leaving lifetime counters intact.",
-    "ExSearchPlaceholder": "Channel ID, group, pipeline ID, or exception message",
+    "ExScopeNote": "Counts cover exception logs observed on this host for each registration. Log filtering and retention limits can hide failures. Clearing preserves counts and channel status.",
+    "ExSearchPlaceholder": "Channel, group, registration ID or loaded message",
     "ExSorts": {
       "Latest": "By latest exception",
       "Lifetime": "By lifetime count",
@@ -416,9 +416,9 @@
       "EndpointConfigHelp": "These entries configure endpoints separately from the per-message transform sequence.",
       "ExCaptureWarningTitle": "Some exception evidence could not be captured",
       "ExContext": "Recorded context",
-      "ExEmptyClean": "This capture has 0 retained and 0 lifetime exceptions.",
+      "ExEmptyClean": "No exceptions were observed within the current filters and retention window.",
       "ExEmptyTitle": "No retained exception details",
-      "ExEmptyWithLifetime": "0 exceptions are currently retained; {0} lifetime exceptions were previously recorded and have been trimmed or cleared.",
+      "ExEmptyWithLifetime": "The {0} previously observed exceptions were evicted or cleared.",
       "ExEvidenceTab": "Evidence",
       "ExLoadMore": "Load all {0} retained",
       "ExMessage": "Exception message",
@@ -427,9 +427,9 @@
       "ExShown": "{0} / {1}",
       "ExShownLabel": "Shown / requested limit",
       "ExSource": "Source component",
-      "ExSourceUnavailable": "Not recorded (tracker omits component provenance)",
+      "ExSourceUnavailable": "Component unavailable",
       "ExStackTab": "Stack trace",
-      "ExSubsetHelp": "Retained counts cover the full current history pool. The list below shows the requested most recent subset (default 10); lifetime counters include exceptions that were trimmed or cleared.",
+      "ExSubsetHelp": "The list shows the requested recent records. Lifetime counts also include evicted and cleared exceptions.",
       "Eyebrow": "Frozen channel evidence",
       "FrozenNote": "Captured {0} · shows the detached evidence from when it opened",
       "InnerLabel": "Inner endpoint",
@@ -470,7 +470,7 @@
       },
       "TransientTag": "Transient: new instance per operation",
       "UnavailableHelp": "The local endpoints are currently unavailable.",
-      "UnknownBody": "The channel identity \"{0}\" is absent from this capture. Its setup may be held or stopped, or the identifier changed.",
+      "UnknownBody": "Channel “{0}” or its selected registration is no longer in this capture. Refresh the directory to inspect the current registration.",
       "UnknownTitle": "Channel not found"
     },
     "ShowAllChannels": "Show all channels",
@@ -494,9 +494,9 @@
     "ExFacts": {
       "Retained": "Retained exceptions",
       "Lifetime": "Lifetime exceptions",
-      "Capacity": "Shared history capacity"
+      "Capacity": "Exception capacity per registration"
     },
-    "ExEvictedSub": "{0} trimmed/cleared"
+    "ExEvictedSub": "{0} evicted or cleared"
   },
   "Map": {
     "Title": "Channel map",
@@ -524,7 +524,7 @@
     "Title": "Exception timeline",
     "Compare": "Retention",
     "Period": "Time range",
-    "All": "Full history",
+    "All": "All retained records",
     "Minutes": "Last {0} min",
     "Visible": "In view",
     "Records": "Retained exceptions",
@@ -545,7 +545,26 @@
     "Outside": "Selected record is outside this window",
     "Missing": "Selected record is absent from these results",
     "Reset": "Reset selection",
-    "Note": "Only retained records have timestamps. Cleared and trimmed records contribute to lifetime counts.",
+    "Note": "The timeline includes only retained records. Lifetime counts also include evicted and cleared exceptions.",
     "Latest": "View latest record"
+  },
+  "Retention": {
+    "Disabled": "Local exception retention is disabled. Delivery counters are still available.",
+    "Incomplete": "Exception collection has gaps. Some events may be missing.",
+    "Off": "Disabled",
+    "Refresh": "Details unavailable. Refresh the directory and reopen this registration.",
+    "Since": "Registered at {0}",
+    "Progress": "{0} received · {1} completed · {2} failed · {3} filtered · {4} cancelled",
+    "LastInput": "Last input {0}",
+    "NoInput": "No input observed",
+    "LastCompleted": "Last completion {0}",
+    "NoCompleted": "No completion observed",
+    "DeliveryScope": "Completion means the receiver returned successfully. Check business records to confirm processing and recovery.",
+    "LoadTimeline": "Load timeline and message search",
+    "TimelineScope": "Load retained details to search messages across channels.",
+    "Event": "Level and event",
+    "Location": "Direction, stage and component",
+    "Trace": "Trace ID and span ID",
+    "Breakdown": "{0} evicted · {1} cleared · {2} with incomplete details since registration"
   }
 }

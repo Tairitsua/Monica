@@ -134,7 +134,7 @@ The four tables are `JobSchedulerOwners` (accepted revision), `JobDefinitions` (
 - For rolling releases, increase `PublicationRevision` on each deployment, including rollback. Older or missing revisions cannot replace a versioned catalog. Reusing a revision requires identical declarations. For unversioned deployments, drain incompatible writers first.
 - Workers match owner, key, kind and argument identity before limiting claims. Typed producers reject changed argument contracts. Drain incompatible payloads before removing handlers.
 - **Manual mode (`Application:AutonomousWork = false`)** runs explicit triggers and run-now requests in a fresh in-memory store. No shared access, automatic scheduling, recovery or cleanup. Restart discards history.
-- **Role faults and quarantine** stop new admissions for that owner and drain its accepted work. Sibling owners stay available.
+- **Deployment placement** selects durable owners for the host lifetime. Owners assigned elsewhere keep their published definitions and queued executions. Health summaries never change the selected owners or interrupt lease settlement.
 
 ## Coordinator leases and worker supervision
 

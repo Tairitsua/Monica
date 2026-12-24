@@ -3,7 +3,7 @@
 @using Monica.UI.Hosting
 @implements IAsyncDisposable
 @inject ObservableWorkspaceState Workspace
-@inject ObservableInstanceMonitorService MonitorService
+@inject Monica.Core.ObservableInstance.Facades.ObservableInstanceFacade MonitorService
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
@@ -13,7 +13,7 @@
 
 @{ var pageTitle = L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]; }
 <PageTitle>@pageTitle</PageTitle>
-@if (HasTrackers)
+@if (HasResources)
 {
     <MoPageModule Asset="@CHART_ASSET" />
 }
@@ -57,7 +57,7 @@
             @L["Design:MonitorTitle"]
             @if (Workspace.Evidence is { } counts)
             {
-                <span class="oi-nav-count @ReviewRole(counts).ToCssClass()">@(counts.ReviewCount == 0 ? counts.Trackers.Length.ToString() : $"{counts.ReviewCount}/{counts.Trackers.Length}")</span>
+                <span class="oi-nav-count @ReviewRole(counts).ToCssClass()">@(counts.ReviewCount == 0 ? counts.Resources.Length.ToString() : $"{counts.ReviewCount}/{counts.Resources.Length}")</span>
             }
         </a>
         <a href="@Link(ObservableViewQuery.ExceptionsPath)" aria-current="@(IsExceptions ? "page" : null)">
@@ -65,10 +65,19 @@
             @L["Design:ExceptionsTitle"]
             @if (Workspace.Evidence is { } exceptionCounts)
             {
-                <span class="oi-nav-count @((exceptionCounts.Exceptions.Length > 0 ? MoVisualRole.Error : MoVisualRole.Neutral).ToCssClass())">@exceptionCounts.Exceptions.Length</span>
+                <span class="oi-nav-count @((exceptionCounts.Capture.RetainedExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral).ToCssClass())">@exceptionCounts.Capture.RetainedExceptions</span>
             }
         </a>
     </MoWorkbenchNavigation>
+
+    @if (Workspace.Evidence?.Resources.FirstOrDefault()?.Snapshot.Window is null && HasResources)
+    {
+        <p class="mo-vl-callout mo-vl-role--neutral" role="status">@L["Design:Disabled"]</p>
+    }
+    else if (Workspace.Evidence?.Resources.Any(item => item.Snapshot.Window?.Incomplete == true) == true)
+    {
+        <p class="mo-vl-callout mo-vl-role--warning" role="status">@L["Design:Incomplete"]</p>
+    }
 
     @if (Workspace.ReadError is { } error && Workspace.Evidence is { } prior)
     {
@@ -81,7 +90,7 @@
         </div>
     }
 
-    @if (Workspace.Evidence is not { } evidence || evidence.Trackers.Length == 0)
+    @if (Workspace.Evidence is not { } evidence || evidence.Resources.Length == 0)
     {
         var initial = Workspace.Evidence is null;
         var loading = initial && _busy;
@@ -118,7 +127,7 @@
 
     @if (_query.Inspector is { } id && Workspace.Evidence is { } capture)
     {
-        <ObservableSnapshotSheet @key="id" InstanceId="@id" Snapshot="@(capture.ById.GetValueOrDefault(id)?.Snapshot)"
+        <ObservableSnapshotSheet @key="(id, capture.ReadAt, _query.Registration)" InstanceId="@id" Snapshot="@(capture.ById.GetValueOrDefault(id)?.Snapshot)"
                                  Query="_query" ChangeInspection="OpenInspection" Closed="CloseInspection" Clear="ClearHistoryAsync" Busy="_busy" />
     }
 </mo-observable-workspace>

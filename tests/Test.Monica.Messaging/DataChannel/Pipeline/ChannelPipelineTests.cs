@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Monica.Core.ObservableInstance.Models;
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,40 @@ namespace Test.Monica.DataChannel.Pipeline;
 public sealed class ChannelPipelineTests
 {
     [Fact]
+    public async Task UntypedDelivery_WhenReceiverFails_ShouldCorrelateOnlyTheOwningRegistrationAndActivity()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var scenario = new DataChannelScenario();
+        scenario.Channels.Add(new ScenarioChannel { Id = "orders:second" });
+        scenario.Primary.Inner.FailReceive = true;
+        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: token);
+        var channels = application.Services.GetRequiredService<IDataChannelManager>();
+        var first = channels.Fetch(scenario.Primary.Id)!;
+        var second = channels.Fetch("orders:second")!;
+        var monitor = application.Services.GetRequiredService<IExceptionMonitor>();
+        Activity? delivery = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Monica.DataChannel",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity =>
+            {
+                if (Equals(first.Pipe.InstanceId, activity.GetTagItem("channel.instance.id"))) delivery = activity;
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first.SendDataFromOuterAsync("bad", token));
+        await second.SendDataFromOuterAsync("accepted", token);
+        Assert.NotNull(delivery);
+        Assert.Equal(ActivityStatusCode.Error, delivery.Status);
+        var entry = Assert.Single(monitor.Read(first.Id, first.Pipe.InstanceId, true).Entries);
+        Assert.Equal(delivery.TraceId.ToHexString(), entry.TraceId);
+        Assert.Equal(delivery.SpanId.ToHexString(), entry.SpanId);
+        Assert.Equal(typeof(ScenarioInnerEndpoint).FullName, entry.ComponentType);
+        Assert.Equal(0, monitor.Read(second.Id, second.Pipe.InstanceId).Total);
+    }
+
+    [Fact]
     public async Task Reinitialize_WhenAnEndpointFailsThenRecoversAndFailsAgain_ShouldRetireEachActualAttemptAccurately()
     {
         var scenario = new DataChannelScenario();
@@ -34,6 +70,11 @@ public sealed class ChannelPipelineTests
         failed.IsInitializing.Should().BeFalse();
         failed.IsNotAvailable.Should().BeTrue();
         failed.TotalExceptionCount.Should().Be(1);
+        Assert.DoesNotContain("Initial endpoint failure.", failed.InitializationError);
+        var entry = Assert.Single(ResultAssertions.Success(await facade.GetChannelExceptionsAsync(failed.Id, 1,
+            scope.CancellationToken, failed.RegistrationId)).Exceptions);
+        Assert.Equal("Initial endpoint failure.", entry.Message);
+        Assert.Equal(typeof(ScenarioOuterEndpoint).FullName, entry.ComponentType);
 
         scenario.Primary.Outer.Initialization = _ => Task.CompletedTask;
         var recovered = await facade.ReInitializeChannelAsync(scenario.Primary.Id, scope.CancellationToken);
@@ -41,6 +82,7 @@ public sealed class ChannelPipelineTests
         recovered.Message.Should().Contain("reinitialized successfully");
         var ready = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
         ready.IsInitialized.Should().BeTrue();
+        ready.RegistrationId.Should().Be(failed.RegistrationId);
         ready.IsInitializing.Should().BeFalse();
         ready.IsNotAvailable.Should().BeFalse();
         ready.TotalExceptionCount.Should().Be(1, "recovering does not clear retained or lifetime exceptions");
@@ -145,8 +187,7 @@ public sealed class ChannelPipelineTests
         capture.OuterEndpoint.TypeName.Should().Contain(nameof(TransientScenarioOuterEndpoint));
         capture.OuterEndpoint.AssemblyQualifiedName.Should().Be(typeof(TransientScenarioOuterEndpoint).AssemblyQualifiedName);
         capture.OuterEndpoint.Metadata.CaptureError.Should().BeNull();
-        capture.OuterEndpoint.Metadata.Json.Should().Contain(channel.Id);
-        capture.OuterEndpoint.Metadata.Json.Should().Contain("Outer");
+        capture.OuterEndpoint.Metadata.Json.Should().BeNull();
         var debugger = capture.Middlewares.Single();
         debugger.IsTransient.Should().BeTrue();
         debugger.CanDebugMessages.Should().BeFalse();
@@ -205,7 +246,7 @@ public sealed class ChannelPipelineTests
         var failure = await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
         Assert.Contains(opening, failure.Flatten().InnerExceptions);
         Assert.Contains(closing, failure.Flatten().InnerExceptions);
-        Assert.Contains(closing.Message, channel.Pipe.CaptureInitializationState().Error);
+        Assert.Contains("Channel cleanup failed", channel.Pipe.CaptureInitializationState().Error);
         Assert.False(channel.Pipe.IsInitialized);
         behavior.InitializeOuter = _ =>
         {
@@ -406,15 +447,13 @@ public sealed class ChannelPipelineTests
 
         var setup = application.Services.GetRequiredService<IDataChannelLifecycle>().GetSetups().Single();
         setup.State.Should().Be(DataChannelSetupState.Failed);
-        setup.Error.Should().Contain(endpointFailure.Message);
+        setup.Error.Should().Contain("Channel cleanup failed").And.NotContain(endpointFailure.Message);
         behavior.Events.Should().Equal("dispose-outer", "dispose-inner");
         channel.Pipe.IsInitialized.Should().BeFalse();
         channel.Pipe.IsNotAvailable.Should().BeTrue();
-        var errors = initializer.RuntimeInfo.StateHistory.Where(entry => entry.Exception is not null).ToArray();
-        errors.Should().HaveCount(2, "both host shutdown calls must observe the cleanup failure");
-        var firstFailure = errors[0].Exception.Should().BeOfType<AggregateException>().Which;
-        firstFailure.InnerExceptions.Should().ContainSingle().Which.Should().BeSameAs(endpointFailure);
-        errors[1].Exception.Should().BeSameAs(firstFailure);
+        var firstFailure = await Assert.ThrowsAsync<AggregateException>(() => channel.Pipe.DisposeAsync());
+        firstFailure.Flatten().InnerExceptions.Should().ContainSingle().Which.Should().BeSameAs(endpointFailure);
+        Assert.Same(firstFailure, await Assert.ThrowsAsync<AggregateException>(() => channel.Pipe.DisposeAsync()));
         var rejected = () => channel.ReInitialize(TestContext.Current.CancellationToken);
         await rejected.Should().ThrowAsync<ObjectDisposedException>();
     }

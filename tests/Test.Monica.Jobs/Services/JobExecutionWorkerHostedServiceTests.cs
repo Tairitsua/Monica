@@ -4,11 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.HostedService.Models;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.ObservableInstance.Services;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
@@ -139,43 +137,6 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task RuntimeQuarantine_WaitsForAcceptedLeaseAndSuppressesFurtherOwnerClaims()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var time = new ControllableTimeProvider(NOW);
-        var probe = new CancellationProbe();
-        using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
-        var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
-        var store = Substitute.For<IJobSchedulerStore>();
-        store.GetClaimableOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<string>>([OWNER]));
-        store.ClaimAsync(Arg.Any<JobClaimRequest>(), Arg.Any<CancellationToken>()).Returns(
-            Task.FromResult<IReadOnlyList<JobExecutionLease>>([CreateLease(definition.Declaration.JobKey, TimeSpan.FromMinutes(1))]));
-        var activation = Substitute.For<ITypeActivationPolicy>();
-        var health = Substitute.For<IRoleHealthStateProvider>();
-        health.GetSnapshot().Returns(new RoleHealthSnapshot("test", "test", null, RoleFaultPolicyMode.Auto, true,
-            [new("ordering.worker", "ordering", OWNER, "test", RoleCriticality.Optional, null, RoleHealthStatus.Faulted, NOW, [])]));
-        var (worker, _) = CreateWorker(store, [definition], host.Services.GetRequiredService<IServiceScopeFactory>(),
-            settings => settings.WorkerConcurrency = 1, timeProvider: time, activation: activation, roleHealth: health);
-        using (worker)
-        {
-            await worker.StartAsync(token);
-            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-            try
-            {
-                activation.SuspendedWorkloadOwners.Returns([OWNER]);
-                var drain = worker.OnRoleQuarantinedAsync("ordering.worker", token);
-                Assert.False(drain.IsCompleted);
-                await store.Received(1).ClaimAsync(Arg.Any<JobClaimRequest>(), Arg.Any<CancellationToken>());
-                probe.Release.TrySetResult();
-                await drain.WaitAsync(TimeSpan.FromSeconds(5), token);
-                await store.Received(1).CompleteAttemptAsync(Arg.Any<JobAttemptCompletion>(), Arg.Any<CancellationToken>());
-            }
-            finally { probe.Release.TrySetResult(); await worker.StopAsync(token); }
-        }
-    }
-
     private static IHost CreateJobHost<TJob, TProbe>(TProbe probe)
         where TJob : class, IJob
         where TProbe : class
@@ -202,7 +163,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             Action<ModuleJobSchedulerOption>? configure,
             JobSchedulerRuntimeState? runtime = null,
             TimeProvider? timeProvider = null,
-            ITypeActivationPolicy? activation = null, IRoleHealthStateProvider? roleHealth = null)
+            ITypeActivationPolicy? activation = null)
     {
         var options = new OptionsWrapper<ModuleJobSchedulerOption>(new ModuleJobSchedulerOption
         {
@@ -227,10 +188,9 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             runtime ?? new JobSchedulerRuntimeState(),
             timeProvider ?? TimeProvider.System,
             schedulerOptions,
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
             Options.Create(new ModuleHostedServiceOption()),
             scopeFactory,
-            NullLogger<JobExecutionWorkerHostedService>.Instance, activation: activation, roleHealth: roleHealth);
+            NullLogger<JobExecutionWorkerHostedService>.Instance);
         return (worker, options);
     }
 

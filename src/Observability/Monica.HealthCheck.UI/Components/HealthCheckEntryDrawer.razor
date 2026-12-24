@@ -136,16 +136,9 @@
                 var gate = HealthCheckEntryTable.Probes.First(probe => HealthCheckPageSession.MatchesProbe(entry, probe.Id));
                 <div class="hc-sheet-actions">
                     <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => CopySnapshotAsync(snapshot, entry))"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyJson"]</button>
-                    @if (entry.Name == "monica.application.roles")
-                    {
-                        <a href="health-checks/roles" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"><MoIcon Icon="@MoIcons.ShieldCheck" />@L["Roles:Title"]</a>
-                    }
-                    else
-                    {
                         <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => NavigateFilter("probe", gate.Id))"><MoIcon Icon="@MoIcons.Filter" />
                         @L["Design:Inspector:FilterByGate", L[gate.Label]]
                         </button>
-                    }
                 </div>
             }
         </FooterContent>

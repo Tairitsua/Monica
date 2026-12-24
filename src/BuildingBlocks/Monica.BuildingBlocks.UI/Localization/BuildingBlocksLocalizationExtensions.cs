@@ -44,6 +44,7 @@ public static class BuildingBlocksLocalizationExtensions
             BuildingBlockKind.DomainEvent => localizer["Shared:BuildingBlockKinds:DomainEvent"].Value,
             BuildingBlockKind.DistributedEventHandler => localizer["Shared:BuildingBlockKinds:DistributedEventHandler"].Value,
             BuildingBlockKind.LocalEventHandler => localizer["Shared:BuildingBlockKinds:LocalEventHandler"].Value,
+            BuildingBlockKind.DataChannelSetup => localizer["Shared:BuildingBlockKinds:DataChannelSetup"].Value,
             BuildingBlockKind.Seeder => localizer["Shared:BuildingBlockKinds:Seeder"].Value,
             BuildingBlockKind.RecurringJob => localizer["Shared:BuildingBlockKinds:RecurringJob"].Value,
             BuildingBlockKind.TriggeredJob => localizer["Shared:BuildingBlockKinds:TriggeredJob"].Value,

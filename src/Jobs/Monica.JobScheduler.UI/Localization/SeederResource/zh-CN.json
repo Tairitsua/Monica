@@ -163,7 +163,6 @@
       "LogsHint": "此处仅显示长度受限的诊断摘要；完整异常证据请查看结构化日志。"
     },
     "Wave": "波次 {0}",
-    "RoleQuarantined": "所属角色已隔离",
     "Latest": "最近状态 · {0}",
     "Initialized": "本进程已初始化",
     "NotInitialized": "本进程尚未初始化",

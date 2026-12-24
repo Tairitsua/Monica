@@ -2,25 +2,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.HostedService.Abstractions.Internal;
 using Monica.Core.HostedService.Models;
 using Monica.Core.HostedService.Services.Support;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions.Internal;
-using Monica.Core.ObservableInstance.Models;
 using Monica.Modules;
 
 namespace Monica.Core.HostedService.Abstractions;
 
 /// <summary>
 /// Base class for observable BackgroundService implementations with built-in state management,
-/// exception tracking, and heartbeat monitoring.
+/// structured logging, and heartbeat monitoring.
 /// </summary>
-public abstract class MoBackgroundService : BackgroundService, IMoHostedService, IHostedServiceRuntimeOwner
+public abstract class MoBackgroundService : BackgroundService, IMoHostedService
 {
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly ModuleHostedServiceOption _options;
-    private readonly IObservableInstanceRegistry _observableManager;
     private HostedServiceRuntimeInfo? _runtimeInfo;
 
     private CancellationTokenSource? _heartbeatCts;
@@ -31,17 +26,14 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     /// <summary>
     /// Initializes an observable background service with dependencies owned by the current host.
     /// </summary>
-    /// <param name="observableManager">The registry used to expose service state.</param>
     /// <param name="options">The shared hosted-service options.</param>
     /// <param name="serviceScopeFactory">Creates operation scopes for lifecycle and finite work-item behaviors.</param>
     /// <param name="logger">The logger for the concrete background service.</param>
     protected MoBackgroundService(
-        IObservableInstanceRegistry observableManager,
         IOptions<ModuleHostedServiceOption> options,
         IServiceScopeFactory serviceScopeFactory,
         ILogger logger)
     {
-        _observableManager = observableManager;
         _options = options.Value;
         _serviceScopeFactory = serviceScopeFactory;
         Logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -67,11 +59,6 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     public virtual string? ServiceGroupId => null;
 
     /// <summary>
-    /// Gets the maximum number of state history entries to retain
-    /// </summary>
-    public virtual int MaxHistorySize => _options.DefaultMaxHistorySize;
-
-    /// <summary>
     /// Gets the heartbeat interval for this service (null to disable heartbeat)
     /// </summary>
     public virtual TimeSpan? HeartbeatInterval => _options.DefaultHeartbeatInterval;
@@ -79,85 +66,20 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     /// <summary>
     /// Gets the runtime information for this service.
     /// </summary>
-    public HostedServiceRuntimeInfo RuntimeInfo => _runtimeInfo ??= CreateRuntimeInfo();
-
-    /// <summary>
-    /// Creates runtime information lazily after the derived hosted service has finished construction.
-    /// </summary>
-    private HostedServiceRuntimeInfo CreateRuntimeInfo()
-    {
-        var trackerId = $"HostedService_{ServiceName}_{Guid.NewGuid():N}";
-        var tracker = _observableManager.Register(trackerId, opt =>
+    public HostedServiceRuntimeInfo RuntimeInfo => LazyInitializer.EnsureInitialized(ref _runtimeInfo,
+        () => new HostedServiceRuntimeInfo(ServiceName, GetType(), ServiceKey, ServiceGroupId)
         {
-            opt.MaxHistorySize = MaxHistorySize;
-            opt.InstanceName = ServiceName;
-            opt.InstanceType = GetType();
-            opt.InstanceKey = ServiceKey;
-            opt.GroupId = ServiceGroupId;
-            opt.Logger = Logger;
+            HeartbeatInterval = HeartbeatInterval
         });
 
-        try
-        {
-            ConfigureStateLogLevels(tracker);
-
-            return new HostedServiceRuntimeInfo(tracker)
-            {
-                HeartbeatInterval = HeartbeatInterval
-            };
-        }
-        catch
-        {
-            ReleaseTracker(tracker);
-            throw;
-        }
-    }
-
-    void IHostedServiceRuntimeOwner.ReleaseRuntimeInfo()
-    {
-        var runtimeInfo = Interlocked.Exchange(ref _runtimeInfo, null);
-        if (runtimeInfo is not null)
-        {
-            ReleaseTracker(runtimeInfo.Tracker);
-        }
-    }
-
-    private void ReleaseTracker(ObservableInstanceTracker tracker)
-    {
-        if (_observableManager is not IObservableInstanceRegistryWriter writer)
-        {
-            throw new InvalidOperationException(
-                $"Observable registry '{_observableManager.GetType().FullName}' does not support reversible registrations.");
-        }
-
-        _ = writer.Unregister(tracker.InstanceId);
-    }
-
-    /// <summary>
-    /// Configures default log level mappings for HostedServiceState.
-    /// Override to customize per service.
-    /// </summary>
-    protected virtual void ConfigureStateLogLevels(ObservableInstanceTracker tracker)
-    {
-        tracker.SetDebugStates(HostedServiceState.NotStarted, HostedServiceState.Starting);
-        tracker.SetInformationStates(
-            HostedServiceState.Running,
-            HostedServiceState.Executing,
-            HostedServiceState.WaitingDependency,
-            HostedServiceState.Stopping,
-            HostedServiceState.Stopped
-        );
-        tracker.SetWarningStates(HostedServiceState.Degraded);
-        tracker.SetErrorStates(HostedServiceState.Faulted);
-    }
-
-    /// <inheritdoc cref="ObservableInstanceTracker.RecordState" />
+    /// <summary>Updates lifecycle facts when a state is supplied and emits one structured service log.
+    /// Log severity never controls lifecycle or readiness. Use a safe status message without payloads.</summary>
     protected void RecordState(string message,
         HostedServiceState? newState = null,
         Exception? exception = null,
         LogLevel? logLevel = null)
     {
-        RuntimeInfo.Tracker.RecordState(message, newState, exception, logLevel);
+        RuntimeInfo.Record(Logger, message, newState, exception, logLevel);
     }
 
     private async Task StopHeartbeatAsync()
@@ -195,7 +117,7 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
                 }
                 catch (Exception ex)
                 {
-                    Logger.LogWarning(ex, "{ServiceName} heartbeat error", ServiceName);
+                    Logger.LogWarning(ex, "{ServiceName} ({InstanceId}) heartbeat error", ServiceName, RuntimeInfo.InstanceId);
                 }
             }
         });
@@ -217,12 +139,6 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     public sealed override async Task StartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var role = RuntimeInfo.Role;
-        if (role?.TryBeginStart() == false)
-        {
-            RecordState("Startup skipped because the owning role is quarantined", HostedServiceState.Faulted);
-            return;
-        }
         try
         {
             await HostedServiceExecutionAdapter.ExecuteLifecycleAsync(
@@ -238,7 +154,8 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
 
                     await OnStartingAsync(cancellationToken).ConfigureAwait(false);
                     StartHeartbeat();
-                    RecordState("Service started, executing background work", HostedServiceState.Running);
+                    if (RuntimeInfo.CurrentState == HostedServiceState.Starting)
+                        RecordState("Service started, executing background work", HostedServiceState.Running);
                     await base.StartAsync(cancellationToken).ConfigureAwait(false);
                     await OnStartedAsync(cancellationToken).ConfigureAwait(false);
                 },
@@ -246,22 +163,14 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            await StopHeartbeatAsync().ConfigureAwait(false);
             throw;
         }
         catch (Exception ex)
         {
             RecordState("Service start failed", HostedServiceState.Faulted, ex);
-            if (role is null)
-            {
-                if (_options.FailFastOnStartupError) throw;
-                return;
-            }
-
-            if (!role.TryIsolateStartupFault()) throw;
-        }
-        finally
-        {
-            role?.CompleteStart();
+            await StopHeartbeatAsync().ConfigureAwait(false);
+            throw;
         }
     }
 
@@ -271,14 +180,7 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     /// <see cref="OnStoppedAsync"/> so all cleanup remains inside the lifecycle boundary.
     /// </summary>
     /// <param name="cancellationToken">Signals the graceful-shutdown deadline.</param>
-    public sealed override Task StopAsync(CancellationToken cancellationToken)
-    {
-        var role = RuntimeInfo.Role;
-        if (role?.Skipped == true) return Task.CompletedTask;
-        return role is null ? StopCoreAsync(cancellationToken) : role.StopOnceAsync(() => StopCoreAsync(cancellationToken));
-    }
-
-    private async Task StopCoreAsync(CancellationToken cancellationToken)
+    public sealed override async Task StopAsync(CancellationToken cancellationToken)
     {
         _stopRequested = true;
         try
@@ -353,12 +255,9 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     {
         try
         {
-            RecordState("Executing background work", HostedServiceState.Executing);
+            if (RuntimeInfo.CurrentState == HostedServiceState.Running)
+                RecordState("Executing background work", HostedServiceState.Executing);
             await ExecuteBackgroundAsync(stoppingToken);
-        }
-        catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (RuntimeInfo.Role?.Quarantined == true)
-        {
-            Logger.LogDebug("{ServiceName} stopped accepting work for its quarantined role", ServiceName);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || _stopRequested)
         {
@@ -368,11 +267,6 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
         {
             RecordState("Background work failed", HostedServiceState.Faulted, ex);
             await StopHeartbeatAsync().ConfigureAwait(false);
-            if (RuntimeInfo.Role is { } role)
-            {
-                // StopAsync waits for this loop. Let it return while the host-owned coordinator drains the role.
-                _ = role.ObserveBackgroundFaultAsync(ex, Logger);
-            }
         }
     }
 
@@ -383,7 +277,7 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     /// <remarks>
     /// Cancellation escaping the loop during shutdown, even while <see cref="OnStoppingAsync"/> runs, ends quietly.
     /// An unhandled exception, including cancellation before shutdown, records <see cref="HostedServiceState.Faulted"/>,
-    /// stops the heartbeat and notifies the owning role, if any. The base class does not stop the host.
+    /// and stops the heartbeat. The base class does not stop the host.
     /// </remarks>
     protected abstract Task ExecuteBackgroundAsync(CancellationToken stoppingToken);
 

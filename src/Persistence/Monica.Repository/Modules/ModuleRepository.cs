@@ -16,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
@@ -268,7 +267,7 @@ public static class ModuleRepositoryRegistrationExtensions
 
     /// <summary>
     /// Writes Outbox rows in the business context's own transaction. Explicit and automatic delivery use the
-    /// declared store context. The writer's role controls automatic dispatch and quarantine.
+    /// declared store context. The writer's role controls automatic dispatch.
     /// </summary>
     /// <param name="module">The repository registration.</param>
     /// <param name="useBulkInsert">Use the writer's registered native bulk provider. The default is EF insertion.</param>
@@ -289,8 +288,7 @@ public static class ModuleRepositoryRegistrationExtensions
             sp => new OutboxRegistration<TDbContext>(sp.GetRequiredService<OutboxRegistration<TStoreContext>>()
                 .Options.ForWriter(useBulkInsert, enableWorker))
             {
-                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter,
-                RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()
+                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter
             }, sp => sp.GetRequiredService<OutboxStorage<TStoreContext>>());
     }
 
@@ -325,7 +323,7 @@ public static class ModuleRepositoryRegistrationExtensions
             sp.GetService<IMeterFactory>(), sp.GetService<SharedOutboxBinding<TDbContext>>())));
 
         return RegisterOutboxContext<TDbContext>(module, options.EnableWorker,
-            sp => new OutboxRegistration<TDbContext>(options) { RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>() },
+            _ => new OutboxRegistration<TDbContext>(options),
             sp => sp.GetRequiredService<OutboxStorage<TDbContext>>());
     }
 
@@ -341,8 +339,6 @@ public static class ModuleRepositoryRegistrationExtensions
         {
             if (context.Services.Any(descriptor => descriptor.ServiceType == typeof(OutboxRegistration<TDbContext>)))
                 throw new InvalidOperationException($"Outbox context '{typeof(TDbContext).FullName}' must be registered once with one declaring owner.");
-            context.Services.AddSingleton<OutboxRoleAdmission<TDbContext>>();
-            context.Services.AddSingleton<IRoleLifecycleParticipant>(sp => sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>());
             context.Services.AddSingleton(registration);
             // Inspect the completed host collection at first resolution, including host overrides applied
             // after AddMonica. Never construct scoped transports while building this singleton catalog.
@@ -353,8 +349,7 @@ public static class ModuleRepositoryRegistrationExtensions
                     .Select(descriptor => descriptor.IsKeyedService ? (string?)descriptor.ServiceKey : null)
                     .Distinct().ToArray()));
             context.Services.TryAddScoped<ITransactionalEventSink, TransactionalEventSink>();
-            context.Services.AddSingleton(sp => new OutboxDispatcher<TDbContext>(storage(sp),
-                sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()));
+            context.Services.AddSingleton(sp => new OutboxDispatcher<TDbContext>(storage(sp)));
             var mode = enableWorker
                 ? context.Application.TypeActivation!.GetActivation(typeof(TDbContext), TypeActivationKind.Outbox)
                 : ActivationMode.Disabled;

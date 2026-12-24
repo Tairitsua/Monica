@@ -38,7 +38,7 @@ public class TcpClientEndpoint(
     {
         await DisposeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        _client = new TcpClientExtends(runtime) { WriteTimeout = Metadata.WriteTimeout };
+        _client = new TcpClientExtends(runtime) { Pipe = Pipe, WriteTimeout = Metadata.WriteTimeout };
         _client.MsgReceivedEvent = async (eventArgs, token) =>
         {
             if (Metadata.Direction == ConnectionDirection.Output) return;

@@ -163,7 +163,6 @@
       "LogsHint": "This is a bounded diagnostic summary. Use structured logs for the complete exception evidence."
     },
     "Wave": "Wave {0}",
-    "RoleQuarantined": "Owner role quarantined",
     "Latest": "Latest · {0}",
     "Initialized": "Initialized in this process",
     "NotInitialized": "Not yet initialized in this process",

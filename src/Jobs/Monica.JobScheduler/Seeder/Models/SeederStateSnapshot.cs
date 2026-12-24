@@ -58,9 +58,9 @@ public sealed record SeederStateSnapshot
     /// <summary>Gets the number of seeders in a terminal state.</summary>
     public int CompletedCount => SucceededCount + FailedCount + BlockedCount + CancelledCount;
 
-    /// <summary>Gets the number of automatic required seeders still awaiting their first success outside quarantined roles.</summary>
+    /// <summary>Gets the number of automatic required seeders still awaiting their first success.</summary>
     public int RequiredUnsuccessfulCount => Seeders.Count(static seeder =>
-        seeder.ParticipatesInReadiness && !seeder.IsRoleQuarantined &&
+        seeder.ParticipatesInReadiness &&
         seeder.Criticality == SeederCriticality.Required && !seeder.IsInitialized);
 
     /// <summary>Gets the number of optional seeders that ended unsuccessfully.</summary>

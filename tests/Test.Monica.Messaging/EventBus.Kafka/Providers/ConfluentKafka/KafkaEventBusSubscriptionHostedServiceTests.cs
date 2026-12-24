@@ -6,6 +6,8 @@ using Monica.Modules;
 using Monica.Kafka;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.EventBus.Models;
+using Monica.EventBus.Services.Support;
+using Test.Monica.DataChannel.Providers.Kafka;
 using Xunit;
 
 namespace Test.Monica.EventBus.Kafka.Providers.ConfluentKafka;
@@ -127,6 +129,52 @@ public class KafkaEventBusSubscriptionHostedServiceTests
         Assert.Throws<ArgumentException>(options.ValidateConsumerSettings);
     }
 
+    [Theory]
+    [InlineData(KafkaFailureAction.LogAndSkip)]
+    [InlineData(KafkaFailureAction.DeadLetter)]
+    public async Task TopicConsumer_RefusalLeavesHeadUnacknowledgedAndCommitsOnlyAcceptedPrefix(KafkaFailureAction action)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var consumer = CreateConsumer(_ => { });
+        var deadLetter = action == KafkaFailureAction.DeadLetter ? Substitute.For<IProducer<byte[], byte[]>>() : null;
+        var calls = new List<long>();
+        ScriptedKafkaConsumer? member = null;
+        var engine = new KafkaConsumerEngine(new(KafkaScenario.TOPIC, "audit")
+        {
+            CommitBatchSize = 1,
+            ProcessingMaxAttempts = 3,
+            ProcessingFailureAction = action,
+            DeadLetterTopic = deadLetter is null ? null : "audit-dlq"
+        }, callbacks =>
+        {
+            member = new ScriptedKafkaConsumer(callbacks, new KafkaStateSignal());
+            member.Assign(0);
+            member.Enqueue(KafkaScenario.Record(0, 20), KafkaScenario.Record(0, 21), KafkaScenario.Record(0, 22));
+            return member.Client;
+        }, deadLetter, (records, _) =>
+        {
+            calls.Add(records[0].Offset.Value);
+            if (records[0].Offset.Value != 20) throw new EventDeliveryNotAcceptedException("Receiver stopped.");
+            return Task.FromResult(1);
+        }, () => consumer.AdmissionClosed, (_, _) => { }, _ => { }, consumer.HandleRefusal);
+        try
+        {
+            await engine.StartAsync(deadline.Token);
+            await consumer.DrainRequested.WaitAsync(deadline.Token);
+        }
+        finally
+        {
+            await engine.StopAsync(deadline.Token);
+            await consumer.StopAsync();
+        }
+        Assert.Equal([20L, 21L], calls);
+        Assert.Equal(21, Assert.Single(member!.Commits).Offset.Value);
+        Assert.Equal(0, engine.Snapshot.SkippedMessages);
+        Assert.Equal(0, engine.Snapshot.DeadLetteredMessages);
+        if (deadLetter is not null) Assert.Empty(deadLetter.ReceivedCalls());
+    }
+
     [Fact]
     public async Task TopicConsumerRegistry_WhenSameTopicHasDifferentOwners_ShouldRetainIndependentConsumers()
     {
@@ -136,12 +184,52 @@ public class KafkaEventBusSubscriptionHostedServiceTests
 
         registry.TryAddAndStart(first).Should().BeTrue();
         registry.TryAddAndStart(second).Should().BeTrue();
-        registry.Remove("orders", "orders").Should().BeSameAs(first);
-        var remaining = registry.Drain();
-        remaining.Should().ContainSingle().Which.Should().BeSameAs(second);
+        await registry.RemoveAsync("orders", "orders");
+        Assert.True(first.CancellationToken.IsCancellationRequested);
+        Assert.False(second.CancellationToken.IsCancellationRequested);
+        await registry.StopAllAsync();
+        Assert.True(second.CancellationToken.IsCancellationRequested);
+    }
 
-        await first.StopAsync();
-        await second.StopAsync();
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TopicConsumerRegistry_ReplacementWaitsForCleanupAndFailedGroupsRequireRestart(bool cleanupFails)
+    {
+        var registry = new KafkaEventBusSubscriptionHostedService.TopicConsumerRegistry();
+        var token = TestContext.Current.CancellationToken;
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishCleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new KafkaEventBusSubscriptionHostedService.TopicConsumer("orders", token, async current =>
+        {
+            using var registration = current.CancellationToken.Register(() => stopping.TrySetResult());
+            await finishCleanup.Task.WaitAsync(token);
+            if (cleanupFails) registry.ReportCleanupFailure(current);
+        }, "audit");
+        Assert.True(registry.TryAddAndStart(first));
+        var removal = registry.RemoveAsync("orders", "audit");
+        var replacement = CreateConsumer(_ => { }, "audit");
+        try
+        {
+            await stopping.Task.WaitAsync(token);
+            Assert.False(registry.TryAddAndStart(replacement));
+            Assert.True(registry.TryAddAndStart(CreateConsumer(_ => { }, "inventory")));
+        }
+        finally { finishCleanup.TrySetResult(); }
+        await removal.WaitAsync(token);
+
+        Assert.Equal(!cleanupFails, registry.TryAddAndStart(replacement));
+        Assert.Equal(cleanupFails, registry.RequiresRestart(replacement));
+        if (cleanupFails)
+        {
+            Assert.Contains("Restart the host", registry.GetRestartReason("orders"));
+            Assert.Contains("audit", registry.GetRestartReason("orders"));
+        }
+        else Assert.Null(registry.GetRestartReason("orders"));
+        Assert.Null(registry.GetRestartReason("other-topic"));
+        await registry.StopAllAsync();
+        await replacement.StopAsync();
+        Assert.Equal(cleanupFails, registry.RequiresRestart(replacement));
     }
 
     [Fact]
@@ -232,18 +320,14 @@ public class KafkaEventBusSubscriptionHostedServiceTests
         await consumerStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
         registry.StopAccepting();
-        var drainedConsumers = registry.Drain();
+        var draining = registry.StopAllAsync();
         var lateConsumer = CreateConsumer(_ => { });
         registry.TryAddAndStart(lateConsumer).Should().BeFalse();
 
         await lateConsumer.StopAsync().WaitAsync(TestContext.Current.CancellationToken);
-        foreach (var consumer in drainedConsumers)
-        {
-            await consumer.StopAsync().WaitAsync(TestContext.Current.CancellationToken);
-        }
-
-        drainedConsumers.Should().ContainSingle().Which.Should().BeSameAs(activeConsumer);
-        registry.Drain().Should().BeEmpty();
+        await draining.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(activeConsumer.CancellationToken.IsCancellationRequested);
+        await registry.StopAllAsync();
     }
 
     private static KafkaEventBusSubscriptionHostedService.TopicConsumer CreateConsumer(

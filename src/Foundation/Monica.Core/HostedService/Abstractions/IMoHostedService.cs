@@ -3,7 +3,7 @@ using Monica.Core.HostedService.Models;
 namespace Monica.Core.HostedService.Abstractions;
 
 /// <summary>
-/// Interface for observable hosted services with state management and exception tracking.
+/// Interface for observable hosted services with lifecycle state.
 /// </summary>
 public interface IMoHostedService
 {
@@ -26,11 +26,6 @@ public interface IMoHostedService
     /// A null value leaves the service ungrouped.
     /// </summary>
     string? ServiceGroupId { get; }
-
-    /// <summary>
-    /// Gets the maximum number of state history entries to retain
-    /// </summary>
-    int MaxHistorySize { get; }
 
     /// <summary>
     /// Gets the heartbeat interval for this service (null if not applicable or disabled)

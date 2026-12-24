@@ -8,8 +8,6 @@ using Monica.Core.HostedService.Abstractions.Internal;
 using Monica.Core.HostedService.Models;
 using Monica.Core.HostedService.Services.Support;
 using Monica.Core.Modularity.Extensions;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.ObservableInstance.Services;
 using Monica.Modules;
 using Xunit;
 
@@ -80,18 +78,13 @@ public sealed class HostedServiceRegistryLifecycleTests
     {
         var observer = new RecordingObserver(throwOnObservation: 2);
         var builder = CreateBuilder();
-        var observableRegistry = new ObservableInstanceRegistry(
-            Options.Create(new ModuleObservableInstanceOption()));
-        builder.Services.AddSingleton<IObservableInstanceRegistry>(observableRegistry);
         builder.Services.AddSingleton<IHostedServiceRuntimeObserver>(observer);
         builder.Services.AddSingleton<IHostedService>(provider =>
             new RollbackHostedService(
-                observableRegistry,
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 "one"));
         builder.Services.AddSingleton<IHostedService>(provider =>
             new RollbackHostedService(
-                observableRegistry,
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 "two"));
 
@@ -105,7 +98,6 @@ public sealed class HostedServiceRegistryLifecycleTests
         host.Services.GetRequiredService<IMoHostedServiceRegistry>()
             .GetAllServices()
             .Should().BeEmpty();
-        observableRegistry.GetAllInstances().Should().BeEmpty();
         host.Services.GetServices<IHostedService>()
             .OfType<RollbackHostedService>()
             .Should().OnlyContain(static service => service.StartCount == 0);
@@ -177,15 +169,7 @@ public sealed class HostedServiceRegistryLifecycleTests
         {
             _registry = registry;
             ServiceKey = serviceKey;
-            var observableRegistry = new ObservableInstanceRegistry(
-                Options.Create(new ModuleObservableInstanceOption()));
-            var tracker = observableRegistry.Register($"test-hosted-service-{Guid.NewGuid():N}", registration =>
-            {
-                registration.InstanceName = ServiceName;
-                registration.InstanceType = GetType();
-                registration.InstanceKey = serviceKey;
-            });
-            RuntimeInfo = new HostedServiceRuntimeInfo(tracker);
+            RuntimeInfo = new HostedServiceRuntimeInfo(ServiceName, GetType(), serviceKey, ServiceGroupId);
         }
 
         public string ServiceName => nameof(TestHostedService);
@@ -193,8 +177,6 @@ public sealed class HostedServiceRegistryLifecycleTests
         public string? ServiceKey { get; }
 
         public string? ServiceGroupId => "Tests";
-
-        public int MaxHistorySize => 100;
 
         public TimeSpan? HeartbeatInterval => null;
 
@@ -208,29 +190,26 @@ public sealed class HostedServiceRegistryLifecycleTests
         {
             StartCount++;
             WasVisibleWhenStarted = _registry?.GetServiceByInstanceId(RuntimeInfo.InstanceId) is not null;
-            RuntimeInfo.Tracker.RecordState("Started", HostedServiceState.Running);
+            RuntimeInfo.Record(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, "Started", HostedServiceState.Running);
             return Task.CompletedTask;
         }
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            RuntimeInfo.Tracker.RecordState("Stopped", HostedServiceState.Stopped);
+            RuntimeInfo.Record(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, "Stopped", HostedServiceState.Stopped);
             return Task.CompletedTask;
         }
 
         public void RecordTestTransition()
         {
-            RuntimeInfo.Tracker.RecordState("After observer disposal", HostedServiceState.Degraded);
+            RuntimeInfo.Record(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, "After observer disposal", HostedServiceState.Degraded);
         }
     }
 
     private sealed class RollbackHostedService(
-        IObservableInstanceRegistry observableRegistry,
         IServiceScopeFactory serviceScopeFactory,
         string serviceKey)
         : MoHostedService(
-            observableRegistry,
-            Options.Create(new ModuleHostedServiceOption()),
             serviceScopeFactory,
             NullLogger<RollbackHostedService>.Instance)
     {
@@ -264,12 +243,12 @@ public sealed class HostedServiceRegistryLifecycleTests
                 throw new InvalidOperationException("Observer attachment failed.");
             }
 
-            global::Monica.Core.ObservableInstance.Models.ObservableInstanceTracker.StateChangedHandler handler =
-                _ => Interlocked.Increment(ref _transitionCount);
-            service.RuntimeInfo.Tracker.StateChanged += handler;
+            Action<HostedServiceState, HostedServiceState, bool> handler =
+                (_, _, _) => Interlocked.Increment(ref _transitionCount);
+            service.RuntimeInfo.StateChanged += handler;
             return new Subscription(() =>
             {
-                service.RuntimeInfo.Tracker.StateChanged -= handler;
+                service.RuntimeInfo.StateChanged -= handler;
                 Interlocked.Increment(ref _disposeCount);
             });
         }

@@ -60,7 +60,6 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Application:AppId"] = SplitAppId ?? "monica-ordering-reference",
-            ["Application:RoleFaultPolicy:RoleCriticalityOverrides:ordering.reporting"] = "Optional",
             ["Deployment:Scope"] = "monica-reference-ordering",
             ["Application:AutonomousWork"] = "false",
             ["ReferenceUI:EnableDiagnostics"] = "true"

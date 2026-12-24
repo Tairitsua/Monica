@@ -44,7 +44,7 @@
             </div>
             @foreach (var channel in lanes)
             {
-                <a class="dc-eh-lane" href="@Query.Open(channel.Id, "exceptions").Url(true)" @key="channel.Id"
+                <a class="dc-eh-lane" href="@Query.Open(channel, "exceptions").Url(true)" @key="channel.Id"
                    @onmouseenter="() => _focusedId = channel.Id" @onfocus="() => _focusedId = channel.Id"
                    @onmouseleave="() => _focusedId = null" @onblur="() => _focusedId = null">
                     <span class="dc-eh-id">

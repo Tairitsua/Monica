@@ -1,208 +1,220 @@
-using Monica.Testing.Authorization;
+using System.Diagnostics;
 using AwesomeAssertions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Monica.Core.ObservableInstance.Abstractions.Internal;
-using Monica.Core.ObservableInstance.Abstractions;
+using Monica.Core.Modularity.Extensions;
 using Monica.Core.ObservableInstance.Facades;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.ObservableInstance.Services;
 using Monica.Core.Results;
-using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Authorization;
 using Xunit;
 
 namespace Test.Monica.Core.ObservableInstance;
 
 public sealed class ObservableSnapshotTests
 {
-    [Fact]
-    public void Capture_PreservesFullDetachedValuesAndExceptionEvidence()
-    {
-        var registry = CreateRegistry();
-        var tracker = registry.Register("one");
-        var payload = new Payload { Content = new string('x', 1400) + "完整证据" };
-        var exception = new InvalidOperationException("retained", new IOException("inner"));
-        tracker.RecordState("record", payload, exception);
-        var capture = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        payload.Content = "changed";
-        tracker.RecordState("new state", "replacement");
-        tracker.ClearHistory();
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-        capture.CurrentState.Text.Should().Contain(new string('x', 1400));
-        capture.CurrentState.Text.Should().NotContain("changed");
-        capture.History.Should().HaveCount(1);
-        capture.History[0].Exception!.Details.Should().Contain("inner");
-        capture.History[0].CurrentState.Should().Be(capture.CurrentState);
-        capture.Identity.RegistrationId.Should().Be(tracker.RegistrationId);
+    [Fact]
+    public async Task Storm_RetainsLastTenAndPreservesCountersAndHealthAcrossClear()
+    {
+        using var monitor = CreateMonitor();
+        var source = new Source();
+        var facade = CreateFacade(source, monitor);
+        var logger = monitor.CreateLogger("pipeline");
+        var error = new InvalidOperationException("parser");
+        for (var i = 0; i < 5194; i++) Log(logger, source.Current, error);
+
+        var snapshot = (await facade.CaptureAsync(Token)).Data!.Single();
+        System.Text.Json.JsonSerializer.Serialize(snapshot).Should().Contain(snapshot.Resource.ResourceType.Name);
+        var summary = snapshot.Window!;
+        summary.Total.Should().Be(5194);
+        summary.Retained.Should().Be(10);
+        summary.Evicted.Should().Be(5184);
+        summary.Partial.Should().BePositive();
+        summary.Entries.Should().BeEmpty();
+        var details = (await facade.InspectAsync(snapshot.Identity, Token)).Data!.Window!.Entries;
+        details.Select(e => e.Sequence).Should().Equal(Enumerable.Range(5185, 10).Select(i => (long)i));
+        (await facade.ClearInstanceHistoryAsync(snapshot.Identity, Token)).IsSuccess().Should().BeTrue();
+        var cleared = (await facade.InspectAsync(snapshot.Identity, Token)).Data!;
+        cleared.Resource.Should().Be(snapshot.Resource);
+        cleared.Window!.Total.Should().Be(5194);
+        cleared.Window.Cleared.Should().Be(10);
+        cleared.Window.Retained.Should().Be(0);
+        cleared.Window.Evicted.Should().Be(5184);
+        details.Should().HaveCount(10);
+        Log(logger, source.Current, error);
+        (await facade.InspectAsync(snapshot.Identity, Token)).Data!.Window!.Entries.Single().Sequence.Should().Be(5195);
     }
 
     [Fact]
-    public void Capture_ReportsSerializationFailureWithoutInventingValue()
+    public async Task Replacement_RejectsOldInspectionAndClearAndIgnoresLateWrites()
     {
-        var tracker = CreateRegistry().Register("invalid");
-        tracker.RecordState("invalid value", new FailingPayload());
-        var snapshot = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        snapshot.CurrentState.Text.Should().BeNull();
-        snapshot.CurrentState.TypeName.Should().Contain(nameof(FailingPayload));
-        snapshot.CurrentState.CaptureError.Should().NotBeNullOrEmpty();
-        snapshot.History[0].CurrentState.CaptureError.Should().NotBeNullOrEmpty();
-    }
-
-    [Fact]
-    public void Clear_PreservesCurrentValueLifetimeTotalsAndMonotonicSequence()
-    {
-        var tracker = CreateRegistry().Register("one", o => o.MaxHistorySize = 2);
-        tracker.RecordState("first", "ready", new Exception("error"));
-        tracker.RecordState("message only");
-        tracker.RecordState("third", "recovered");
-        var before = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        before.History.Select(e => e.Sequence).Should().Equal(2, 3);
-        tracker.ClearHistory();
-        var cleared = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        cleared.History.Should().BeEmpty();
-        cleared.CurrentState.Should().Be(before.CurrentState);
-        cleared.LastRecordedAt.Should().Be(before.LastRecordedAt);
-        cleared.TotalRecords.Should().Be(3);
-        cleared.TotalExceptions.Should().Be(1);
-        tracker.RecordState("fourth");
-        tracker.CaptureSnapshot(TestContext.Current.CancellationToken).History.Single().Sequence.Should().Be(4);
-    }
-
-    [Fact]
-    public async Task Clear_RejectsReplacementRegistrationAndCanceledCommand()
-    {
-        var registry = CreateRegistry();
-        var facade = CreateFacade(registry);
-        var first = registry.Register("one");
-        first.RecordState("old", "ready");
-        var identity = first.CaptureSnapshot(TestContext.Current.CancellationToken).Identity;
-        ((IObservableInstanceRegistryWriter)registry).Unregister("one").Should().BeTrue();
-        var replacement = registry.Register("one");
-        replacement.RecordState("replacement", "ready");
-        var rejected = await facade.ClearInstanceHistoryAsync(identity, TestContext.Current.CancellationToken);
-        rejected.IsFailure().Should().BeTrue();
-        replacement.Count.Should().Be(1);
+        using var monitor = CreateMonitor();
+        var source = new Source();
+        var facade = CreateFacade(source, monitor);
+        var old = source.Current;
+        var identity = (await facade.CaptureAsync(Token)).Data!.Single().Identity;
+        source.Current = old with { RegistrationId = Guid.NewGuid().ToString("N") };
+        var logger = monitor.CreateLogger("same");
+        Log(logger, source.Current, new Exception("current"));
+        Log(logger, old, new Exception("late"));
+        (await facade.InspectAsync(identity, Token)).IsFailure().Should().BeTrue();
+        (await facade.ClearInstanceHistoryAsync(identity, Token)).IsFailure().Should().BeTrue();
+        var current = (await facade.CaptureAsync(Token, true)).Data!.Single();
+        current.Window!.Entries.Single().Message.Should().Be("current");
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
-        var action = () => facade.ClearInstanceHistoryAsync(replacement.CaptureSnapshot(TestContext.Current.CancellationToken).Identity, canceled.Token);
-        await action.Should().ThrowAsync<OperationCanceledException>();
-        replacement.Count.Should().Be(1);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => facade.ClearInstanceHistoryAsync(current.Identity, canceled.Token));
+        monitor.Read(current.Resource.InstanceId, current.Resource.RegistrationId).Retained.Should().Be(1);
     }
 
     [Fact]
-    public void Capture_CurrentMappingIsIndependentOfRecordedExceptionLevel()
+    public async Task SameCategoryAndNestedScopes_CannotMoveEvidenceBetweenConcurrentRegistrations()
     {
-        var tracker = CreateRegistry().Register("one").SetInformationStates(State.Ready).SetErrorStates(State.Failed);
-        tracker.RecordState("failed", State.Failed, new Exception("retained failure"));
-        tracker.RecordState("recovered", State.Ready);
-        tracker.RecordState("message with explicit error level", exception: new Exception("message"), logLevel: LogLevel.Error);
-        var captured = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        captured.CurrentLogLevel.Should().Be(LogLevel.Information);
-        captured.History[^1].LogLevel.Should().Be(LogLevel.Error);
-        captured.TotalRecords.Should().Be(3);
-        captured.TotalExceptions.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task Capture_ConcurrentWritesKeepCountersRetentionAndSequencesCoherent()
-    {
-        var tracker = CreateRegistry().Register("one", o => o.MaxHistorySize = 30);
-        using var started = new ManualResetEventSlim();
-        var writer = Task.Run(() =>
+        using var monitor = CreateMonitor();
+        var logger = monitor.CreateLogger("same");
+        var a = new Source().Current;
+        var b = new Source().Current with { InstanceId = "orders:I1" };
+        using var scope = logger.BeginScope("outer {ChannelId} {ChannelInstanceId}", a.InstanceId, a.RegistrationId);
+        await Task.WhenAll(new[] { a, b }.Select(resource => Task.Run(() =>
         {
-            started.Set();
-            for (var i = 1; i <= 4000; i++) tracker.RecordState("record", i, i % 4 == 0 ? new Exception("evidence") : null);
-        }, TestContext.Current.CancellationToken);
-        started.Wait(TestContext.Current.CancellationToken);
-        for (var i = 0; i < 80; i++)
+            for (var i = 0; i < 50; i++) Log(logger, resource, new Exception(resource.InstanceId));
+        }, Token)));
+        foreach (var resource in new[] { a, b })
         {
-            var snapshot = tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-            snapshot.History.Count.Should().Be(Math.Min(30, snapshot.TotalRecords));
-            if (snapshot.History.Count > 0)
-            {
-                snapshot.History[^1].Sequence.Should().Be(snapshot.TotalRecords);
-                snapshot.CurrentState.Text.Should().Be(snapshot.TotalRecords.ToString());
-                snapshot.TotalExceptions.Should().Be(snapshot.TotalRecords / 4);
-            }
+            var window = monitor.Read(resource.InstanceId, resource.RegistrationId, true);
+            window.Total.Should().Be(50);
+            window.Entries.Should().OnlyContain(e => e.CaptureError != null || e.Message == resource.InstanceId);
         }
-        await writer;
-        tracker.CaptureSnapshot(TestContext.Current.CancellationToken).TotalRecords.Should().Be(4000);
     }
 
     [Fact]
-    public async Task Capture_UsesOneHostRegistryAndLeavesExistingCapturesStableAfterRemoval()
+    public void Evidence_BoundsAndRedactsDetailsWithoutCallingFormatterOrReusingAnotherStack()
     {
-        var first = CreateRegistry();
-        var second = CreateRegistry();
-        first.Register("same").RecordState("host one", "first");
-        second.Register("same").RecordState("host two", "second");
-        var result = await CreateFacade(first).CaptureAsync(TestContext.Current.CancellationToken);
-        result.IsSuccess().Should().BeTrue();
-        var snapshots = result.Data;
-        snapshots!.Single().CurrentState.Text.Should().Be("first");
-        ((IObservableInstanceRegistryWriter)first).Unregister("same");
-        snapshots!.Single().CurrentState.Text.Should().Be("first");
-        var empty = await CreateFacade(first).CaptureAsync(TestContext.Current.CancellationToken);
-        empty.IsSuccess().Should().BeTrue();
-        empty.Data.Should().BeEmpty();
-        second.GetById("same")!.CaptureSnapshot(TestContext.Current.CancellationToken).CurrentState.Text.Should().Be("second");
+        using var monitor = CreateMonitor();
+        var logger = monitor.CreateLogger("worker");
+        var id = Guid.NewGuid().ToString("N");
+        using var activity = new Activity("operation").SetIdFormat(ActivityIdFormat.W3C).Start();
+        var state = new Dictionary<string, object?> { ["InstanceId"] = id, ["InvocationId"] = "42" };
+        void Record(Exception exception) => logger.Log(LogLevel.Warning, new EventId(7), state, exception,
+            static (_, _) => throw new InvalidOperationException("formatter"));
+        Record(new StackError("first", "frame A(CancellationToken cancellationToken)"));
+        Record(new StackError("password=hidden", "frame B"));
+        Record(new Exception(new string('x', 5000), new IOException("inner")));
+        Record(new BadError());
+        var events = monitor.Read(id, id, true).Entries;
+        events[0].Details.Should().Contain("frame A");
+        events[1].Details.Should().Contain("frame B").And.NotContain("frame A").And.NotContain("hidden");
+        events[1].InvocationId.Should().Be("42");
+        events[1].TraceId.Should().Be(activity.TraceId.ToHexString());
+        events[2].CaptureError.Should().NotBeNull();
+        events[2].Details.Should().Contain("inner");
+        events[2].Message.Length.Should().BeLessThanOrEqualTo(1024);
+        events[3].CaptureError.Should().NotBeNull();
+        events[3].Details.Should().BeEmpty();
     }
 
     [Fact]
-    public void Capture_CancellationAndDisposalDoNotReturnPartialEvidence()
+    public async Task MissingAndConflictingIds_RequireSeparatePermissionAndDoNotAllocateResources()
     {
-        var tracker = CreateRegistry().Register("one");
-        using var canceled = new CancellationTokenSource();
-        canceled.Cancel();
-        var capture = () => tracker.CaptureSnapshot(canceled.Token);
-        capture.Should().Throw<OperationCanceledException>();
-        tracker.Dispose();
-        tracker.Dispose();
-        var disposed = () => tracker.CaptureSnapshot(TestContext.Current.CancellationToken);
-        disposed.Should().Throw<ObjectDisposedException>();
-        var mapping = () => tracker.SetDefaultLogLevel(LogLevel.Warning);
-        mapping.Should().Throw<ObjectDisposedException>();
+        using var monitor = CreateMonitor();
+        var source = new Source();
+        var logger = monitor.CreateLogger("same");
+        var resource = source.Current;
+        var exception = new Exception("unassigned");
+        logger.LogError(exception, "no id");
+        logger.LogError(exception, "ambiguous {InstanceId} {ChannelId} {ChannelInstanceId}",
+            resource.RegistrationId, resource.InstanceId, resource.RegistrationId);
+        logger.LogError(exception, "missing generation {ChannelId}", resource.InstanceId);
+        logger.LogInformation(exception, "ignored");
+        logger.LogCritical("no exception");
+        var facade = new ObservableInstanceFacade(TestPermissions.Create(p => p == ObservableInstancePermissions.View),
+            [source], NullLogger<ObservableInstanceFacade>.Instance, monitor);
+        var snapshot = (await facade.CaptureAsync(Token)).Data!.Single();
+        snapshot.Window!.Total.Should().Be(0);
+        (await facade.GetUnassignedExceptionsAsync(Token)).IsFailure().Should().BeTrue();
+        (await facade.ClearInstanceHistoryAsync(snapshot.Identity, Token)).IsFailure().Should().BeTrue();
+        (await CreateFacade(source, monitor).GetUnassignedExceptionsAsync(Token)).Data!.Total.Should().Be(3);
+        var denied = new ObservableInstanceFacade(TestPermissions.Create(_ => false), [source],
+            NullLogger<ObservableInstanceFacade>.Instance, monitor);
+        (await denied.InspectAsync(snapshot.Identity, Token)).IsFailure().Should().BeTrue();
     }
 
-    private static ObservableInstanceRegistry CreateRegistry() => new(Options.Create(new ModuleObservableInstanceOption()));
-
     [Fact]
-    public async Task ComposedHosts_OwnIndependentRegistryOptionsAndCaptureFacades()
+    public void HostLimit_MarksMissingCoverageAndPreservesKnownCounts()
     {
-        static IHost CreateHost(int capacity)
+        using var monitor = new ExceptionMonitor(Options.Create(new ModuleExceptionMonitorOption { MaxInstances = 1 }));
+        var a = new Source().Current;
+        var b = new Source().Current;
+        var logger = monitor.CreateLogger("same");
+        Log(logger, a, new Exception());
+        Log(logger, b, new Exception());
+        monitor.Read(a.InstanceId, a.RegistrationId).Total.Should().Be(1);
+        monitor.Read(b.InstanceId, b.RegistrationId).Incomplete.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ComposedHost_ObservesOnlyLogsAdmittedByTheProviderFilter(bool enabled, bool filtered)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.ClearProviders();
+        if (filtered) builder.Logging.AddFilter<ExceptionMonitor>("pipeline", LogLevel.None);
+        var resource = new Source();
+        builder.Services.AddSingleton<IRuntimeResourceSource>(resource);
+        builder.AddMonica(monica =>
         {
-            var builder = Host.CreateApplicationBuilder();
-            builder.AddMonica(monica =>
-            {
-                monica.ConfigureTypeDiscovery(d => d.ExcludeDefault());
-                monica.AddAuthorization(auth => auth.For(ObservableInstancePermissions.View).AllowAnonymous());
-                monica.AddObservableInstance(o => o.DefaultMaxHistorySize = capacity);
-            });
-            return builder.Build();
+            monica.ConfigureTypeDiscovery(d => d.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ObservableInstancePermissions.View).AllowAnonymous());
+            monica.AddObservableInstance();
+            if (enabled) monica.AddExceptionMonitor(o => o.MaxRetainedPerInstance = 2);
+        });
+        using var host = builder.Build();
+        var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("pipeline");
+        for (var i = 0; i < 4; i++) Log(logger, resource.Current, new Exception());
+        using var scope = host.Services.CreateScope();
+        var facade = scope.ServiceProvider.GetRequiredService<ObservableInstanceFacade>();
+        var snapshot = (await facade.CaptureAsync(Token)).Data!.Single();
+        snapshot.Resource.Health.Should().Be(RuntimeResourceHealth.Healthy);
+        if (!enabled) snapshot.Window.Should().BeNull();
+        else
+        {
+            snapshot.Window!.Total.Should().Be(filtered ? 0 : 4);
+            snapshot.Window.Retained.Should().Be(filtered ? 0 : 2);
         }
-        using var first = CreateHost(2);
-        using var second = CreateHost(5);
-        var one = first.Services.GetRequiredService<IObservableInstanceRegistry>().Register("same");
-        var two = second.Services.GetRequiredService<IObservableInstanceRegistry>().Register("same");
-        for (var i = 0; i < 4; i++) { one.RecordState("first host", i); two.RecordState("second host", i); }
-        using var firstFacadeScope = first.Services.CreateScope();
-        var firstRead = await firstFacadeScope.ServiceProvider.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
-        using var secondFacadeScope = second.Services.CreateScope();
-        var secondRead = await secondFacadeScope.ServiceProvider.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
-        firstRead.IsSuccess().Should().BeTrue();
-        secondRead.IsSuccess().Should().BeTrue();
-        var firstInstances = firstRead.Data;
-        var secondInstances = secondRead.Data;
-        firstInstances!.Single().History.Should().HaveCount(2);
-        secondInstances!.Single().History.Should().HaveCount(4);
-        firstInstances!.Single().Identity.Should().NotBe(secondInstances!.Single().Identity);
     }
-    private static ObservableInstanceFacade CreateFacade(ObservableInstanceRegistry registry) => new(TestPermissions.AllowAll(), registry, NullLogger<ObservableInstanceFacade>.Instance);
-    private enum State { Ready, Failed }
-    private sealed class Payload { public string Content { get; set; } = string.Empty; }
-    private sealed class FailingPayload { public string Content => throw new InvalidOperationException("Value cannot be serialized."); }
+
+    private static ExceptionMonitor CreateMonitor() => new(Options.Create(new ModuleExceptionMonitorOption()));
+
+    private static ObservableInstanceFacade CreateFacade(Source source, ExceptionMonitor monitor) =>
+        new(TestPermissions.AllowAll(), [source], NullLogger<ObservableInstanceFacade>.Instance, monitor);
+
+    private static void Log(ILogger logger, RuntimeResource resource, Exception exception) =>
+        logger.LogError(exception, "Delivery failed for {ChannelId} ({ChannelInstanceId})",
+            resource.InstanceId, resource.RegistrationId);
+
+    private sealed class Source : IRuntimeResourceSource
+    {
+        internal RuntimeResource Current = new("orders", Guid.NewGuid().ToString("N"), "Orders", typeof(Source),
+            "radar", "worker", "Running", RuntimeResourceHealth.Healthy, DateTime.UtcNow, DateTime.UtcNow);
+        public IEnumerable<RuntimeResource> GetResources() => [Current];
+    }
+
+    private sealed class StackError(string message, string frame) : Exception(message)
+    {
+        public override string StackTrace => frame;
+    }
+
+    private sealed class BadError : Exception
+    {
+        public override string Message => throw new InvalidOperationException();
+    }
 }

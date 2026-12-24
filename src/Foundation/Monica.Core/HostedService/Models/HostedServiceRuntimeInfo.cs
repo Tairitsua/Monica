@@ -1,160 +1,106 @@
-
+using Microsoft.Extensions.Logging;
 using Monica.Core.ObservableInstance.Models;
-using Monica.Core.HostedService.Services.Support;
 
 namespace Monica.Core.HostedService.Models;
 
-/// <summary>
-/// Provides runtime information about a hosted service including state, health, and history.
-/// </summary>
-public class HostedServiceRuntimeInfo
+/// <summary>Current lifecycle and heartbeat facts for a single hosted service. The service owns this object for life.</summary>
+/// <param name="serviceName">Display name of the service.</param>
+/// <param name="serviceType">Concrete implementation.</param>
+/// <param name="serviceKey">Optional registration key.</param>
+/// <param name="groupId">Optional module group.</param>
+public sealed class HostedServiceRuntimeInfo(string serviceName, Type serviceType, string? serviceKey = null, string? groupId = null)
 {
-    private readonly ObservableInstanceTracker _tracker;
+    private readonly Lock _gate = new();
+    private HostedServiceState _state;
+    private DateTime _changedAt = DateTime.UtcNow;
+    private string? _reason;
+    private DateTime? _heartbeat;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HostedServiceRuntimeInfo"/> class.
-    /// </summary>
-    /// <param name="tracker">The observable tracker that tracks state and history</param>
-    public HostedServiceRuntimeInfo(ObservableInstanceTracker tracker)
+    /// <summary>Unique registration ID used by structured service logs.</summary>
+    public string InstanceId { get; } = Guid.NewGuid().ToString("N");
+    /// <summary>Display name shared by registrations of the same service.</summary>
+    public string ServiceName { get; } = serviceName;
+    /// <summary>Concrete service implementation.</summary>
+    public Type ServiceType { get; } = serviceType;
+    /// <summary>Optional registration key.</summary>
+    public string? ServiceKey { get; } = serviceKey;
+    /// <summary>Optional group for diagnostics.</summary>
+    public string? GroupId { get; } = groupId;
+    /// <summary>Static placement assigned before host startup.</summary>
+    public string? RoleId { get; internal set; }
+    /// <summary>UTC registration time.</summary>
+    public DateTime RegisteredAt { get; } = DateTime.UtcNow;
+    /// <summary>Latest lifecycle state, independent of log filters and retained evidence.</summary>
+    public HostedServiceState CurrentState { get { lock (_gate) return _state; } }
+    /// <summary>UTC time of the last state transition.</summary>
+    public DateTime StateChangedAt { get { lock (_gate) return _changedAt; } }
+    /// <summary>Current degraded or faulted reason, cleared on recovery.</summary>
+    public string? CurrentFailure { get { lock (_gate) return _reason; } }
+    /// <summary>UTC time when startup began.</summary>
+    public DateTime? StartedAt { get; set; }
+    /// <summary>UTC time when graceful shutdown completed.</summary>
+    public DateTime? StoppedAt { get; set; }
+    /// <summary>Whether the service is running or executing work.</summary>
+    public bool IsHealthy => (CurrentState is HostedServiceState.Running or HostedServiceState.Executing) && IsHeartbeatHealthy;
+    /// <summary>Whether the service reported degraded operation.</summary>
+    public bool IsDegraded => CurrentState == HostedServiceState.Degraded;
+    /// <summary>Whether the service faulted.</summary>
+    public bool IsFaulted => CurrentState == HostedServiceState.Faulted;
+    /// <summary>Latest UTC heartbeat. This does not prove work is advancing.</summary>
+    public DateTime? LastHeartbeat { get { lock (_gate) return _heartbeat; } set { lock (_gate) _heartbeat = value; } }
+    /// <summary>Heartbeat cadence. Null and nonpositive intervals disable monitoring.</summary>
+    public TimeSpan? HeartbeatInterval { get; init; }
+    /// <summary>Whether heartbeat monitoring is enabled.</summary>
+    public bool IsHeartbeatEnabled => HeartbeatInterval > TimeSpan.Zero;
+    /// <summary>True when disabled or when less than two intervals have elapsed since startup or the latest pulse.</summary>
+    public bool IsHeartbeatHealthy => HeartbeatInterval is not { } interval || interval <= TimeSpan.Zero ||
+        (LastHeartbeat ?? StartedAt) is not { } last || DateTime.UtcNow - last < interval * 2;
+    /// <summary>Elapsed time since startup, null before startup or after shutdown.</summary>
+    public TimeSpan? Uptime => StartedAt is { } started && StoppedAt is null ? DateTime.UtcNow - started : null;
+
+    internal event Action<HostedServiceState, HostedServiceState, bool>? StateChanged;
+
+    internal void Record(ILogger logger, string message, HostedServiceState? state, Exception? exception = null, LogLevel? level = null)
     {
-        _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
+        if (state is { } next)
+        {
+            HostedServiceState previous;
+            lock (_gate)
+            {
+                previous = _state;
+                _state = next;
+                if (next != previous) _changedAt = DateTime.UtcNow;
+                _reason = next is HostedServiceState.Faulted or HostedServiceState.Degraded ? message : null;
+            }
+            if (next != previous) StateChanged?.Invoke(previous, next, exception is not null);
+        }
+
+        level ??= exception is not null ? LogLevel.Error : state switch
+        {
+            HostedServiceState.Faulted => LogLevel.Error,
+            HostedServiceState.Degraded => LogLevel.Warning,
+            HostedServiceState.Starting or HostedServiceState.NotStarted => LogLevel.Debug,
+            _ => LogLevel.Information
+        };
+        logger.Log(level.Value, exception, "{ServiceName} ({InstanceId}) {State} {Message}", ServiceName, InstanceId, state, message);
     }
 
-    /// <summary>
-    /// Gets the underlying observable tracker for internal runtime operations.
-    /// </summary>
-    internal ObservableInstanceTracker Tracker => _tracker;
-
-    internal HostedServiceRoleBinding? Role { get; set; }
-
-    // Service Identity (delegates to tracker)
-
-    /// <summary>
-    /// Gets the unique identity of this hosted-service instance within the current host.
-    /// </summary>
-    public string InstanceId => _tracker.InstanceId;
-
-    /// <summary>
-    /// Gets the name of the service
-    /// </summary>
-    public string ServiceName => _tracker.InstanceName;
-
-    /// <summary>
-    /// Gets the type of the service
-    /// </summary>
-    public Type ServiceType => _tracker.InstanceType ?? typeof(object);
-
-    /// <summary>
-    /// Gets the service key for keyed service instances (optional)
-    /// </summary>
-    public string? ServiceKey => _tracker.InstanceKey;
-
-    // Current State (delegates to tracker with typed state)
-
-    /// <summary>
-    /// Gets the current state of the service
-    /// </summary>
-    public HostedServiceState CurrentState =>
-        _tracker.CurrentState is HostedServiceState state ? state : HostedServiceState.NotStarted;
-
-    /// <summary>
-    /// Gets the timestamp when the current state was entered
-    /// </summary>
-    public DateTime StateChangedAt => _tracker.StateChangedAt;
-
-    /// <summary>
-    /// Gets the timestamp when the service was registered
-    /// </summary>
-    public DateTime RegisteredAt => _tracker.RegisteredAt;
-
-    /// <summary>
-    /// Gets or sets the timestamp when the service was started (StartAsync called)
-    /// </summary>
-    public DateTime? StartedAt { get; set; }
-
-    /// <summary>
-    /// Gets or sets the timestamp when the service was stopped (StopAsync completed)
-    /// </summary>
-    public DateTime? StoppedAt { get; set; }
-
-    // Health Information
-
-    /// <summary>
-    /// Gets a value indicating whether the service is healthy (Running or Executing state)
-    /// </summary>
-    public bool IsHealthy => CurrentState is HostedServiceState.Running or HostedServiceState.Executing;
-
-    /// <summary>
-    /// Gets a value indicating whether the service is in a degraded state
-    /// </summary>
-    public bool IsDegraded => CurrentState == HostedServiceState.Degraded;
-
-    /// <summary>
-    /// Gets a value indicating whether the service is in a faulted state
-    /// </summary>
-    public bool IsFaulted => CurrentState == HostedServiceState.Faulted;
-
-
-    // Heartbeat Information (BackgroundService only)
-
-    /// <summary>
-    /// Gets or sets the timestamp of the last heartbeat
-    /// </summary>
-    public DateTime? LastHeartbeat { get; set; }
-
-    /// <summary>
-    /// Gets the configured heartbeat interval (null if heartbeat is disabled)
-    /// </summary>
-    public TimeSpan? HeartbeatInterval { get; init; }
-
-    /// <summary>
-    /// Gets a value indicating whether heartbeat monitoring is enabled
-    /// </summary>
-    public bool IsHeartbeatEnabled => HeartbeatInterval.HasValue;
-
-    /// <summary>
-    /// Gets a value indicating whether the heartbeat is healthy
-    /// (either heartbeat is disabled or last heartbeat is within acceptable threshold)
-    /// </summary>
-    public bool IsHeartbeatHealthy =>
-        !IsHeartbeatEnabled ||
-        (LastHeartbeat.HasValue &&
-         (DateTime.UtcNow - LastHeartbeat.Value) < (HeartbeatInterval!.Value * 2));
-
-    // State History (delegates to agent with typed conversion)
-
-    /// <summary>
-    /// Gets the state history for this service
-    /// </summary>
-    public IReadOnlyList<HostedServiceStateTransition> StateHistory =>
-        _tracker.GetHistory()
-            .Select(h => new HostedServiceStateTransition
+    internal RuntimeResource Capture()
+    {
+        lock (_gate)
+        {
+            var health = _state switch
             {
-                Timestamp = h.Timestamp,
-                PreviousState = h.PreviousState as HostedServiceState?,
-                CurrentState = h.CurrentState is HostedServiceState s ? s : HostedServiceState.NotStarted,
-                Message = h.Message,
-                Exception = h.Exception
-            })
-            .ToList()
-            .AsReadOnly();
-
-    /// <summary>
-    /// Gets the maximum number of history entries to retain
-    /// </summary>
-    public int MaxHistorySize => _tracker.MaxHistorySize;
-
-    // Execution Statistics
-
-    /// <summary>
-    /// Gets the total number of state changes that have occurred
-    /// </summary>
-    public long TotalStateChanges => _tracker.TotalStateChanges;
-
-    /// <summary>
-    /// Gets the uptime of the service (time since started, null if not started or already stopped)
-    /// </summary>
-    public TimeSpan? Uptime => StartedAt.HasValue && StoppedAt == null
-        ? DateTime.UtcNow - StartedAt.Value
-        : null;
+                HostedServiceState.NotStarted or HostedServiceState.Starting => RuntimeResourceHealth.Initializing,
+                HostedServiceState.Executing or HostedServiceState.Running => RuntimeResourceHealth.Healthy,
+                HostedServiceState.Degraded or HostedServiceState.WaitingDependency => RuntimeResourceHealth.Degraded,
+                HostedServiceState.Faulted => RuntimeResourceHealth.Unhealthy,
+                _ => RuntimeResourceHealth.Unknown
+            };
+            var overdue = health == RuntimeResourceHealth.Healthy && !IsHeartbeatHealthy;
+            return new(InstanceId, InstanceId, ServiceName, ServiceType, GroupId, RoleId, _state.ToString(),
+                overdue ? RuntimeResourceHealth.Degraded : health, RegisteredAt, _changedAt,
+                overdue ? "Heartbeat overdue." : _reason, ServiceKey) { LastHeartbeatAt = _heartbeat, Kind = "HostedService" };
+        }
+    }
 }

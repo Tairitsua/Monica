@@ -17,11 +17,19 @@ builder.AddMonica(monica =>
 });
 ```
 
-- **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (gRPC by default, for enabled signals), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
+- **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (selected signals, shared `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL` settings, gRPC by default), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
 - **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. The host logger factory supplies formatted messages and native scopes by default. Optional [Serilog logging](logging.md) can be registered in either order. Configure shared category levels with `Logging:LogLevel`. Serilog sink filters do not affect OpenTelemetry export.
-- `UseTracing()` includes `Monica.Application.Invocation`. Find a business action by `monica.operation.id` across local execution, public HTTP and internal RPC. Filter by `monica.role.id` and `monica.transport`. A client span names the target AppId, the execution span identifies the receiving app and binding. Keep invocation IDs on traces only. Use the W3C trace context to follow individual requests across hosts.
+- `UseTracing()` includes `Monica.Application.Invocation` and `Monica.DataChannel`. Look for `channel.deliver` on channel delivery. Find a business action by `monica.operation.id` across local execution, public HTTP and internal RPC. Filter by `monica.role.id` and `monica.transport`. A client span names the target AppId, the execution span identifies the receiving app and binding. Keep invocation IDs on traces only. Use the W3C trace context to follow individual requests across hosts.
 - **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. In-process collection, console output and host-configured exporters remain available.
 - **Resource defaults:** `ResourceServiceName` / `ResourceServiceVersion` default to the application assembly, and `DeploymentEnvironment` defaults to `Deployment:Scope`.
+
+For a logs-only OTLP host, disable the SDK meter provider. Tracing stays off unless selected. The independent local collector remains opt-in.
+
+```csharp
+monica.AddOpenTelemetry(options => options.EnableMetrics = false)
+    .UseLogging()
+    .UseOtlpExporter();
+```
 
 ## Prometheus scraping
 
@@ -49,22 +57,24 @@ app.Run();
 
 The example denies access until the host grants the permission. `WithMonicaEndpoint()` applies the configured Monica port policy. The scrape endpoint works independently of the dashboard and its in-process collector.
 
-## Application role isolation
+## Business execution outcomes
 
-Hosts using `AddApplicationModel()` publish meter `Monica.ApplicationModel` (`ApplicationRoleMetricNames.MeterName`), included by the default `Monica.*` pattern:
+The typed pipeline publishes meter `Monica.Execution` through `IMeterFactory`. It records one `monica.execution.executions` increment and one `monica.execution.duration` observation in seconds for each finished business execution, including short circuits. The only tags are `point` (a stable subsystem boundary such as `application.operation`) and `outcome`.
 
-| Instrument | Meaning | Tags |
-| --- | --- | --- |
-| `monica.application.role.state` | Current state per assigned role (`0` Healthy, `1` Degraded, `2` Faulted; inactive/initializing omitted) | `role_id`, `criticality`, `fault_stage` |
-| `monica.application.role.quarantined_requests` | Actual requests refused on this instance (excludes probes/polling) | `role_id`, `transport` (`http` or `local`) |
+| Outcome | Meaning |
+| --- | --- |
+| `completed` | Successful result or a normally completed operation without a failed outcome |
+| `rejected` | A returned 4xx result or a 4xx `BusinessException` |
+| `canceled` | An `OperationCanceledException` reaches the execution boundary |
+| `failed` | Other failed envelopes, failed adapter outcomes or exceptions |
 
-See [application model](../../monica-infra-hosting/references/application-model.md) for quarantine and readiness rules.
+A job retry is a new attempt. Nested handlers have their own executions. Use `monica.invocation.remote.duration` for transport calls and DataChannel write metrics for `completed`, `not_started` and `indeterminate` delivery. An indeterminate write needs reconciliation before replay. Exception log counts and execution failures answer different questions. Clearing local evidence never resets these instruments.
 
 ## In-process collector and dashboard
 
 Grant `OpenTelemetry.View` for the dashboard and scoped facade. Instrument dimensions and raw tag values can expose host or application details.
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector. `OpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
+Use `monica.AddOpenTelemetryUI()` to expose the pages. Without explicit `UseInProcessCollector()` they report that local collection is disabled and leave the SDK and collector unchanged. `OpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
 
 ```csharp
 builder.AddMonica(monica =>

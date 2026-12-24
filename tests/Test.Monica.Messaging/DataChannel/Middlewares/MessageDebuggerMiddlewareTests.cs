@@ -1,3 +1,4 @@
+using Monica.Core.ObservableInstance.Models;
 using AwesomeAssertions;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Middlewares;
@@ -78,6 +79,6 @@ public sealed class MessageDebuggerMiddlewareTests
         await failingSend.Should().ThrowAsync<InvalidOperationException>();
         debugger.GetDebugMessageSnapshots().Should().HaveCount(3, "debugger capture precedes endpoint dispatch");
         scenario.Primary.Outer.Receipts.Should().HaveCount(2);
-        channel.Pipe.ObservableTracker.TotalExceptions.Should().Be(1);
+        scope.Resolve<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total.Should().Be(1);
     }
 }

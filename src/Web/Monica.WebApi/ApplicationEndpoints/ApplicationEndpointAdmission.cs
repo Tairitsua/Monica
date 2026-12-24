@@ -3,16 +3,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
-using Monica.Core.ApplicationRoles;
-using Monica.Core.Results;
-using Monica.Core.Results.Services;
 
 namespace Monica.WebApi.ApplicationEndpoints;
 
 internal static class ApplicationEndpointAdmission
 {
-    public static async Task InvokeAsync(HttpContext context, RequestDelegate next, IApplicationModel model,
-        IRoleHealthStateProvider health)
+    public static async Task InvokeAsync(HttpContext context, RequestDelegate next, IApplicationModel model)
     {
         if (context.GetEndpoint()?.Metadata.GetMetadata<ApplicationOperationEndpointMetadata>() is not { } endpoint)
         {
@@ -43,15 +39,6 @@ internal static class ApplicationEndpointAdmission
             if (status is < 400 or > 599)
                 throw new InvalidOperationException($"Application transport admission returned invalid HTTP status {status}.");
             context.Response.StatusCode = status;
-            return;
-        }
-
-        if (health.IsRoleFaulted(roleId))
-        {
-            context.RequestServices.GetService<IRoleQuarantineRequestMetrics>()?.RecordHttpRejection(roleId);
-            await ResultHttpProjection.ToMinimalApiResult(
-                Result.Failure(RoleUnavailableException.MessageForRole(roleId), ResultStatus.ServiceUnavailable))
-                .ExecuteAsync(context);
             return;
         }
 

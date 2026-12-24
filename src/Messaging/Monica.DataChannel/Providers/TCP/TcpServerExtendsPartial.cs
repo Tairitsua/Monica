@@ -43,8 +43,8 @@ internal sealed partial class TcpServerExtends
             catch (Exception) when (cancellationToken.IsCancellationRequested) { break; }
             catch (SocketException exception)
             {
-                logger.LogWarning(exception, "TCP listener {ListenerName} failed to accept a connection. Retrying in {Delay}.",
-                    metadata.ServerAddress.Key, TcpConnectionRuntime.ReconnectDelay);
+                logger.LogWarning(exception, "TCP listener {ListenerName} failed on {ChannelId} {ChannelInstanceId}. Retrying in {Delay}.",
+                    metadata.ServerAddress.Key, Pipe?.Id, Pipe?.InstanceId, TcpConnectionRuntime.ReconnectDelay);
                 try { await Task.Delay(TcpConnectionRuntime.ReconnectDelay, cancellationToken); }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
                 continue;
@@ -55,6 +55,7 @@ internal sealed partial class TcpServerExtends
             var name = $"{metadata.ServerAddress.Key}|{remote.Address}:{remote.Port}";
             var connection = new TcpClientExtends(_runtime)
             {
+                Pipe = Pipe,
                 ServerKey = metadata.ServerAddress.Key,
                 WriteTimeout = metadata.WriteTimeout,
                 Client = client,
@@ -94,7 +95,8 @@ internal sealed partial class TcpServerExtends
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "TCP heartbeat failed for {ConnectionName}.", connection.ConnectionName);
+            logger.LogWarning(exception, "TCP heartbeat failed for {ConnectionName} on {ChannelId} {ChannelInstanceId}.",
+                connection.ConnectionName, Pipe?.Id, Pipe?.InstanceId);
             connection.Connected = false;
             connection.Client?.Dispose();
         }

@@ -60,19 +60,19 @@
   },
   "Workbench": {
     "DirectoryDescription": "检查已注册通道管道、端点元数据、中间件证据与消息捕获。",
-    "ExceptionsDescription": "检查通道保留异常与累计计数，或清除通道保留的可观察历史。",
+    "ExceptionsDescription": "查看各通道注册实例的留存异常及累计计数。",
     "Captured": "采集时间",
     "NoCapture": "尚未采集",
     "Routes": {
       "Channels": "通道目录"
     },
     "Loading": "正在采集通道证据",
-    "LoadingDescription": "正在读取已注册通道、端点元数据、中间件配置与保留的可观察历史。",
+    "LoadingDescription": "正在读取通道状态、投递计数和异常摘要。",
     "Ungrouped": "未分组",
     "OperationFailed": "操作失败。",
-    "HistoryCleared": "已清除通道 {0} 保留的可观察历史，累计计数保持不变。",
+    "HistoryCleared": "已清除通道 {0} 的留存异常，累计计数保持不变。",
     "DebuggerDialogTitle": "消息调试器",
-    "ClearHistoryTitle": "清除保留历史？"
+    "ClearHistoryTitle": "清除留存异常？"
   },
   "Channel": {
     "States": {
@@ -160,10 +160,10 @@
     "RawData": "序列化值"
   },
   "ClearHistory": {
-    "Description": "删除此通道当前保留的可观察记录。",
-    "Scope": "这会清除全部保留记录，包括普通记录和异常。删除的证据无法从此历史中恢复。",
+    "Description": "删除本机为此注册实例留存的异常。",
+    "Scope": "仅清除此注册实例的异常。删除后无法在此恢复详情。",
     "LifetimeHelp": "累计计数保持不变。此操作不会重新初始化端点、恢复通道或解决故障。",
-    "Confirm": "清除保留历史"
+    "Confirm": "清除留存异常"
   },
   "Exceptions": {
     "Columns": {
@@ -301,7 +301,7 @@
     "BlueprintNoChannels": "本组合未声明通道。",
     "BlueprintUndeclared": "宿主首次启动此组合后会显示通道标识。",
     "CfgBadge": "{0} 配置",
-    "ClearHistoryBtn": "清除保留历史",
+    "ClearHistoryBtn": "清除留存异常",
     "ClearSearch": "清除搜索词",
     "Close": "关闭",
     "Cols": {
@@ -313,7 +313,7 @@
       "Retained": "保留异常 / 容量"
     },
     "CopyChannel": "复制通道 ID",
-    "CopyPipeline": "复制管道 ID",
+    "CopyPipeline": "复制注册 ID",
     "Debugger": {
       "CopyPayload": "复制格式化载荷",
       "Sample": "模拟样本",
@@ -331,7 +331,7 @@
     "EmptyBody": "本机尚未声明通道组合或注册通道管道。注册通道管道后，可在此查看本地初始化状态与保留异常证据。",
     "EmptyTitle": "尚未注册通道",
     "EvidenceAll": "全部证据态",
-    "EvidenceClean": "无异常记录",
+    "EvidenceClean": "未观察到异常",
     "EvidenceHistorical": "仅历史累计",
     "EvidenceLabel": "异常证据",
     "EvidenceRetained": "有保留异常",
@@ -339,32 +339,32 @@
     "ExCols": {
       "Actions": "操作",
       "Channel": "通道 / 分组",
-      "ChannelPipeline": "通道 / 管道 ID",
+      "ChannelPipeline": "通道 / 注册 ID",
       "Latest": "最新保留异常",
       "Lifetime": "累计异常",
-      "PipelineId": "管道 ID",
-      "Retained": "保留异常 / 池容量",
+      "PipelineId": "注册 ID",
+      "Retained": "留存 / 容量",
       "Runtime": "本地初始化"
     },
     "ExFilterAll": "全部通道",
     "ExFilterHistorical": "仅历史累计",
     "ExFilterNone": "无保留异常",
     "ExFilterRetained": "有保留异常",
-    "ExHorizonDesc": "左侧条柱对比各通道在共享历史池中的保留异常占比；右侧条柱以实色显示保留异常、以斜线显示已裁剪或清除的历史累计异常。",
+    "ExHorizonDesc": "左侧条形图显示留存异常所占容量。右侧条形图显示累计异常中仍留存和已移除的数量。",
     "ExHorizonEmpty": "当前没有任何通道存在保留异常或历史累计异常。",
     "ExHorizonLegendEvicted": "已裁剪 / 已清除累计异常",
-    "ExHorizonLegendPool": "共享历史池剩余容量（含普通记录）",
+    "ExHorizonLegendPool": "剩余留存容量",
     "ExHorizonLegendRetained": "当前保留异常",
     "ExHorizonOnlyEx": "仅看有异常通道",
     "ExHorizonPeak": "累计峰值 {0} 条",
-    "ExHorizonReadout": "{0}：保留 {1} 条 / 共享池上限 {2} 条 · 累计 {3} 条（已离开保留池 {4} 条）· 最新 {5}",
+    "ExHorizonReadout": "{0} · 留存 {1} 条 / 上限 {2} 条 · 累计 {3} 条（已移除 {4} 条）· 最新 {5}",
     "ExHorizonReadoutIdle": "聚焦或点击任意通道条带可打开该通道的冻结异常详情与堆栈跟踪。",
     "ExHorizonShowAll": "显示全部通道",
     "ExHorizonTitle": "保留证据与累计历史分布",
-    "ExLedgerDesc": "核对各通道精确管道标识、运行态、保留异常数、累计异常数与共享历史容量，支持直接展开异常详情或清除保留历史。",
+    "ExLedgerDesc": "核对注册 ID、运行状态、留存异常和累计计数。",
     "ExLedgerTitle": "通道异常账本",
-    "ExScopeNote": "历史容量由普通状态记录与异常记录共享。无保留异常的通道仍可能持有普通记录；清除保留历史会一并删除两者，且不会重置累计计数或恢复故障。",
-    "ExSearchPlaceholder": "通道 ID、分组、管道 ID 或异常消息",
+    "ExScopeNote": "仅统计本机各注册实例已观察到的异常日志。日志过滤和留存限制可能导致故障不可见。清除不会重置累计计数或改变通道状态。",
+    "ExSearchPlaceholder": "通道、分组、注册 ID 或已加载的异常消息",
     "ExSorts": {
       "Latest": "按最新异常",
       "Lifetime": "按累计数量",
@@ -416,9 +416,9 @@
       "EndpointConfigHelp": "仅在端点配置阶段生效，与逐消息转换序列相互独立。",
       "ExCaptureWarningTitle": "部分异常证据无法采集",
       "ExContext": "记录上下文",
-      "ExEmptyClean": "本次采集中无保留异常，生命周期累计为 0。",
+      "ExEmptyClean": "当前过滤和留存范围内未观察到异常。",
       "ExEmptyTitle": "当前无保留异常详情",
-      "ExEmptyWithLifetime": "当前保留池中有 0 条异常；该通道生命周期累计记录过 {0} 条异常，均已被容量裁剪或手工清除。",
+      "ExEmptyWithLifetime": "此前观察到的 {0} 条异常均已淘汰或清除。",
       "ExEvidenceTab": "证据详情",
       "ExLoadMore": "加载全部 {0} 条保留记录",
       "ExMessage": "异常消息",
@@ -427,9 +427,9 @@
       "ExShown": "{0} / {1}",
       "ExShownLabel": "已显示 / 请求上限",
       "ExSource": "来源组件",
-      "ExSourceUnavailable": "未记录（跟踪器不采集来源组件）",
+      "ExSourceUnavailable": "未记录组件信息",
       "ExStackTab": "堆栈跟踪",
-      "ExSubsetHelp": "保留数量涵盖当前完整历史池；下方列表为最近子集（默认 10 条），累计计数包含已清除或裁剪的异常。",
+      "ExSubsetHelp": "列表显示所请求的最近记录。累计计数包含已淘汰和已清除的异常。",
       "Eyebrow": "冻结通道证据",
       "FrozenNote": "采集于 {0} · 检查器展示打开时的独立快照",
       "InnerLabel": "内侧端点",
@@ -470,7 +470,7 @@
       },
       "TransientTag": "瞬态：每次操作创建新实例",
       "UnavailableHelp": "本地端点当前不可用。",
-      "UnknownBody": "通道标识 “{0}” 不存在于本次管理采集中，可能已被停止、所属组合尚未启动或标识已变更。",
+      "UnknownBody": "当前快照中没有通道“{0}”或指定的注册实例。请刷新目录后查看当前实例。",
       "UnknownTitle": "未找到所选通道"
     },
     "ShowAllChannels": "显示全部通道",
@@ -494,9 +494,9 @@
     "ExFacts": {
       "Retained": "当前保留异常",
       "Lifetime": "生命周期累计异常",
-      "Capacity": "每通道共享历史上限"
+      "Capacity": "每个注册实例的异常留存上限"
     },
-    "ExEvictedSub": "{0} 条已离开池"
+    "ExEvictedSub": "已淘汰或清除 {0} 条"
   },
   "Map": {
     "Title": "通道线路图",
@@ -524,7 +524,7 @@
     "Title": "异常时间线",
     "Compare": "留存对比",
     "Period": "时间范围",
-    "All": "全部时间",
+    "All": "全部留存记录",
     "Minutes": "近 {0} 分钟",
     "Visible": "窗口内",
     "Records": "保留异常",
@@ -545,7 +545,26 @@
     "Outside": "选中记录在当前时间范围外",
     "Missing": "当前结果中没有这条记录",
     "Reset": "重置选择",
-    "Note": "仅绘制仍有时间戳的保留记录。已清除或被裁剪的记录只计入累计数。",
+    "Note": "时间线仅显示留存记录，累计计数也包含已淘汰和清除的异常。",
     "Latest": "查看最新记录"
+  },
+  "Retention": {
+    "Disabled": "本机未启用异常留存，仍可查看投递计数。",
+    "Incomplete": "异常采集不完整，部分事件可能缺失。",
+    "Off": "未启用",
+    "Refresh": "无法读取详情，请刷新目录后重新打开该注册实例。",
+    "Since": "注册于 {0}",
+    "Progress": "收到 {0} · 完成 {1} · 失败 {2} · 已过滤 {3} · 已取消 {4}",
+    "LastInput": "最近输入 {0}",
+    "NoInput": "尚未观察到输入",
+    "LastCompleted": "最近完成 {0}",
+    "NoCompleted": "尚未观察到完成",
+    "DeliveryScope": "完成表示接收端调用成功返回。请结合业务记录确认处理结果和恢复情况。",
+    "LoadTimeline": "加载时间线及异常消息检索",
+    "TimelineScope": "加载留存详情后可跨通道检索异常消息。",
+    "Event": "级别及事件",
+    "Location": "方向、阶段和组件",
+    "Trace": "追踪 ID 与跨度 ID",
+    "Breakdown": "注册以来，容量淘汰 {0} 条 · 已清除 {1} 条 · 详情不完整 {2} 条"
   }
 }

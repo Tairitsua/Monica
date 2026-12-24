@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Services;
 using Monica.Locker.Leases;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
@@ -150,8 +149,7 @@ public sealed class CoordinatedLeaderServiceTests
 
     private sealed class Worker(ILeaderElectionService leadership, IServiceScopeFactory scopes)
         : CoordinatedLeaderService(leadership, Microsoft.Extensions.Options.Options.Create(new ModuleServiceDiscoveryOption { SkipRegistrationWait = true }),
-            Substitute.For<IServiceRegistrationCoordinator>(), new ObservableInstanceRegistry(Microsoft.Extensions.Options.Options.Create(new ModuleObservableInstanceOption())),
-            Microsoft.Extensions.Options.Options.Create(new ModuleHostedServiceOption()), scopes, NullLogger.Instance)
+            Substitute.For<IServiceRegistrationCoordinator>(), Microsoft.Extensions.Options.Options.Create(new ModuleHostedServiceOption()), scopes, NullLogger.Instance)
     {
         private int _initializations;
         public TaskCompletionSource FirstInitializing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -242,8 +240,7 @@ public sealed class CoordinatedLeaderServiceTests
     private sealed class RetryWorker(ILeaderElectionService leadership, IServiceScopeFactory scopes,
         TimeProvider time, bool failExecution, bool failCleanup)
         : CoordinatedLeaderService(leadership, Microsoft.Extensions.Options.Options.Create(new ModuleServiceDiscoveryOption { SkipRegistrationWait = true }),
-            Substitute.For<IServiceRegistrationCoordinator>(), new ObservableInstanceRegistry(Microsoft.Extensions.Options.Options.Create(new ModuleObservableInstanceOption())),
-            Microsoft.Extensions.Options.Options.Create(new ModuleHostedServiceOption()), scopes, NullLogger.Instance, time)
+            Substitute.For<IServiceRegistrationCoordinator>(), Microsoft.Extensions.Options.Options.Create(new ModuleHostedServiceOption()), scopes, NullLogger.Instance, time)
     {
         public ConcurrentQueue<Attempt> Attempts { get; } = new();
         public TaskCompletionSource AllowCleanup { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

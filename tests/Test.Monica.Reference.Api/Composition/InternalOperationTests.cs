@@ -12,7 +12,6 @@ using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Results;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
@@ -94,7 +93,7 @@ public sealed class InternalOperationTests
     }
 
     [Fact]
-    public async Task Admission_DoesNotReplaceBusinessAuthorizationOrQuarantine()
+    public async Task Admission_DoesNotReplaceBusinessAuthorization()
     {
         var token = TestContext.Current.CancellationToken;
         using var factory = new ReferenceApiTestApplicationFactory { AdmitPeer = true };
@@ -110,14 +109,6 @@ public sealed class InternalOperationTests
             host.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", [new Claim(ClaimTypes.Name, "reader")]));
         using var forbidden = await client.PostAsync(ROUTE, null, token);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        var coordinator = host.Services.GetRequiredService<IRoleFaultCoordinator>();
-        var operation = host.Services.GetRequiredService<IApplicationModel>().GetOperation(OPERATION);
-        var fault = RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, operation.Binding!.ImplementationType);
-        await coordinator.ReportRuntimeResourceFaultAsync(ReferenceRoles.OrderingReporting, true, fault, token);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            host.Services.GetRequiredService<ISystemUserManager>().GetTokenOfCurSystemUser());
-        using var unavailable = await client.PostAsync(ROUTE, null, token);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Message.StartsWith("Read the reporting backlog"));
     }
 }

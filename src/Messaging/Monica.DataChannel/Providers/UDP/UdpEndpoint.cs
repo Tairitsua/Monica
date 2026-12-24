@@ -61,6 +61,7 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
         {
             while (!cancellationToken.IsCancellationRequested)
             {
+                var delivering = false;
                 try
                 {
                     var received = await client.ReceiveAsync(cancellationToken);
@@ -71,9 +72,10 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                             var previous = reader;
                             reader = null;
                             if (previous is not null) await previous.DisposeAsync();
-                            reader = framing.CreateReader();
+                            reader = framing.CreateReader(Pipe);
                         }
                         sender = received.RemoteEndPoint;
+                        delivering = true;
                         await reader!.DeliverAsync(received.Buffer, DeliverMessageAsync, cancellationToken);
                         continue;
                     }
@@ -84,6 +86,7 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                         IDictionary<string, object?> metadata = context.Metadata;
                         metadata["RemoteEndpoint"] = received.RemoteEndPoint.ToString();
                     }
+                    delivering = true;
                     await SendDataAsync(context);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
@@ -91,7 +94,8 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                 catch (SocketException) when (cancellationToken.IsCancellationRequested) { break; }
                 catch (Exception exception)
                 {
-                    CollectException(exception, description: "UDP receive or pipeline delivery failed.", logger: logger);
+                    if (!delivering)
+                        logger.LogError(exception, "UDP receive failed on {ChannelId} {ChannelInstanceId}.", Pipe.Id, Pipe.InstanceId);
                     await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
                 }
             }

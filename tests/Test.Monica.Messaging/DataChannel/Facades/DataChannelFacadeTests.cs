@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using AwesomeAssertions;
 using System.Security.Claims;
 using Monica.Core.Identity;
@@ -77,7 +78,7 @@ public sealed class DataChannelFacadeTests
         var snapshot = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(token));
         var channel = snapshot.Channels.Single();
         Assert.Equal(ResultStatus.Unauthorized, (await facade.StartSetupAsync("missing", token)).Status);
-        Assert.Equal(ResultStatus.Unauthorized, (await facade.ClearChannelExceptionsAsync(channel.Id)).Status);
+        Assert.Equal(ResultStatus.Unauthorized, (await facade.ClearChannelExceptionsAsync(channel.Id, channel.RegistrationId)).Status);
         var middleware = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, "missing");
         Assert.Equal(ResultStatus.Unauthorized, middleware.Status);
         Assert.Null(middleware.Data);
@@ -91,7 +92,7 @@ public sealed class DataChannelFacadeTests
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
         var facade = scope.Resolve<DataChannelFacade>();
         var channel = scope.Resolve<IDataChannelManager>().Fetch(scenario.Primary.Id)!;
-        channel.Pipe.RecordState(PipelineState.Error, "Ordinary state record without an exception.");
+        channel.Pipe.Logger.LogError("No exception for {ChannelId} {ChannelInstanceId}", channel.Id, channel.Pipe.InstanceId);
         scenario.Primary.Outer.FailReceive = true;
         for (var index = 0; index < 4; index++)
         {
@@ -121,26 +122,49 @@ public sealed class DataChannelFacadeTests
         detail.TotalExceptions.Should().Be(4);
         detail.RequestedCount.Should().Be(1);
         var last = detail.Exceptions.Single();
-        last.Sequence.Should().Be(5);
+        last.Sequence.Should().Be(4);
         last.Message.Should().Contain("failure-3");
-        last.StackTrace.Should().Contain(nameof(EndpointBehavior.ReceiveAsync));
-        last.SourceType.Should().BeEmpty();
-        last.SourceDescription.Should().BeEmpty();
+        last.Details.Should().Contain(nameof(EndpointBehavior.ReceiveAsync));
+        last.Direction.Should().Be("LocalToPeer");
+        last.ComponentType.Should().Contain(nameof(ScenarioOuterEndpoint));
+        status.Exceptions!.Entries.Should().BeEmpty();
+        status.Outbound.Failed.Should().Be(4);
         last.CaptureError.Should().BeNull();
         ResultAssertions.Success(await facade.GetChannelExceptionsAsync(channel.Id, 0, scope.CancellationToken)).Exceptions.Should().BeEmpty();
 
-        channel.Pipe.RecordState(PipelineState.Error, "Another ordinary record to clear.");
-        var cleared = await facade.ClearChannelExceptionsAsync(channel.Id);
+        var stale = Guid.NewGuid().ToString("N");
+        Assert.Equal(ResultStatus.BadRequest, (await facade.ClearChannelExceptionsAsync(channel.Id, stale)).Status);
+        Assert.Equal(ResultStatus.BadRequest, (await facade.GetChannelDetailsAsync(channel.Id, stale, scope.CancellationToken)).Status);
+        var cleared = await facade.ClearChannelExceptionsAsync(channel.Id, channel.Pipe.InstanceId);
         cleared.Status.Should().Be(ResultStatus.Ok);
-        cleared.Message.Should().Contain("retained observable history");
-        channel.Pipe.ObservableTracker.Count.Should().Be(0);
+        cleared.Message.Should().Contain("Retained channel exceptions");
         var after = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(scope.CancellationToken));
         after.Channels.Single().ExceptionCount.Should().Be(0);
         after.Channels.Single().HasExceptions.Should().BeFalse();
         after.Channels.Single().IsInitialized.Should().BeTrue();
+        after.Channels.Single().Exceptions!.Cleared.Should().Be(3);
+        after.Channels.Single().Exceptions!.Evicted.Should().Be(1);
         after.ExceptionSummary.TotalHistoricalExceptions.Should().Be(4);
         after.ExceptionSummary.ChannelSummaries.Single().LatestException.Should().BeNull();
+        after.Channels.Single().Exceptions!.LastAt.Should().Be(last.Timestamp);
         detail.Exceptions.Single().Message.Should().Contain("failure-3", "an earlier capture remains frozen after clear");
+    }
+
+    [Fact]
+    public async Task Capture_WhenMonitorIsDisabled_ShouldStillReportDeliveryProgress()
+    {
+        var scenario = new DataChannelScenario();
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new DataChannelTestApplicationFactory(scenario, historyCapacity: 0)
+            .CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var channel = scope.Resolve<IDataChannelManager>().Fetch(scenario.Primary.Id)!;
+        await channel.SendDataFromOuterAsync("received", token);
+        var status = Assert.Single(ResultAssertions.Success(await scope.Resolve<DataChannelFacade>().GetChannelsStatusAsync(token)));
+        Assert.Null(status.Exceptions);
+        Assert.Equal(1, status.Inbound.Completed);
+        Assert.NotNull(status.Inbound.LastCompletedAt);
+        Assert.Equal(0, status.Outbound.Completed);
     }
 
     [Fact]
@@ -157,7 +181,10 @@ public sealed class DataChannelFacadeTests
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
         var facade = scope.Resolve<DataChannelFacade>();
         var capture = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(scope.CancellationToken));
-        var components = capture.Channels.Single().Middlewares;
+        var row = capture.Channels.Single();
+        Assert.Null(row.Middlewares[0].Metadata.Json);
+        Assert.Null(row.Middlewares[1].InfoDictionary);
+        var components = ResultAssertions.Success(await facade.GetChannelDetailsAsync(row.Id, row.RegistrationId, scope.CancellationToken)).Middlewares;
         var capturedMetadata = components[0].Metadata;
         var capturedInfo = components[1].InfoDictionary!;
 
@@ -173,7 +200,7 @@ public sealed class DataChannelFacadeTests
         capturedInfo["unreadable"].CaptureError.Should().NotBeNullOrEmpty();
         components[2].Metadata.Json.Should().BeNull();
         components[2].Metadata.CaptureError.Should().Contain("Metadata getter failed");
-        var current = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(scope.CancellationToken)).Channels.Single();
+        var current = ResultAssertions.Success(await facade.GetChannelDetailsAsync(row.Id, row.RegistrationId, scope.CancellationToken));
         current.Middlewares[0].Metadata.Json.Should().Contain("Changed metadata");
         current.Middlewares[1].InfoDictionary.Should().BeEmpty();
     }

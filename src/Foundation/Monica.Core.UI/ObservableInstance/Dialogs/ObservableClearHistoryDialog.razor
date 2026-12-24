@@ -3,9 +3,9 @@
 <MoDialog FocusSelector=".observable-clear-cancel">
     <ChildContent>
         <div class="observable-clear-scope">
-            <p><strong>@L["Design:ClearMessage", Instance.InstanceName]</strong></p>
+            <p><strong>@L["Design:ClearMessage", Instance.Resource.Name]</strong></p>
             <p>@L["Design:ClearScope"]</p>
-            <p class="mo-vl-mono">@L["Design:ClearDetails", Instance.History.Count, Instance.History.Count(entry => entry.Exception is not null), Instance.Identity.RegistrationId[..Math.Min(12, Instance.Identity.RegistrationId.Length)]]</p>
+            <p class="mo-vl-mono">@L["Design:ClearDetails", Instance.Window?.Retained ?? 0, Instance.Window?.Total ?? 0, Instance.Identity.RegistrationId[..Math.Min(12, Instance.Identity.RegistrationId.Length)]]</p>
         </div>
     </ChildContent>
     <FooterContent>

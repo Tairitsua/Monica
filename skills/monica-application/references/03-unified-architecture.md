@@ -110,7 +110,7 @@ Placement is frozen until restart. Discovery supplies live addresses. Durable wo
 
 Keep `ApplicationRegistration` in the owner's `Registration/` directory. Register dependencies for ordinary calls passively and subscriptions, jobs and owned integrations actively. An autonomous domain core needs a same-domain `BackgroundRole`. Host-selected integrations stay in `Composition/`.
 
-Use [registration and activation](../../monica-infra-hosting/references/application-model.md#compose-placement-and-registrations) for callbacks and [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy) for role isolation. Check whether siblings can operate without the isolated role. Passive operations still need their own credentials. Placement grants no database access or user permissions.
+Use [registration and activation](../../monica-infra-hosting/references/application-model.md#compose-placement-and-registrations) for callbacks and [startup validation and role health](../../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health) for required inputs and monitoring. Passive operations still need their own credentials. Placement grants no database access or user permissions.
 
 ## Calls and required execution location
 

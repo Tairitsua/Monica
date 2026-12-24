@@ -1,6 +1,5 @@
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.EventBus.Services.Support;
 using Monica.Modules;
@@ -15,12 +14,12 @@ public sealed class KafkaEventBatchReceiverTests
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
-    public async Task DeliverPrefixAsync_WhenRoleRefuses_ShouldPropagateWithoutRetryOrSplit(int count)
+    public async Task DeliverPrefixAsync_WhenReceiverClosed_ShouldPropagateWithoutRetryOrSplit(int count)
     {
         var records = Enumerable.Range(0, count).Select(n => Record(n)).ToArray();
         var attempts = 0;
-        await Assert.ThrowsAsync<RoleUnavailableException>(() => KafkaEventBatchReceiver.DeliverPrefixAsync(records,
-            _ => { attempts++; throw new RoleUnavailableException("sync"); }, Policy(3), Token));
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => KafkaEventBatchReceiver.DeliverPrefixAsync(records,
+            _ => { attempts++; throw new EventDeliveryNotAcceptedException("sync"); }, Policy(3), Token));
         Assert.Equal(1, attempts);
     }
 

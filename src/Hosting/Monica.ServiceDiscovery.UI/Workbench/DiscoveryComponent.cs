@@ -47,7 +47,7 @@ public abstract class DiscoveryComponent : ComponentBase
     private protected static string HealthRole(RoleHealthStatus? status) => status switch
     {
         RoleHealthStatus.Healthy => "success", RoleHealthStatus.Degraded => "warning",
-        RoleHealthStatus.Faulted => "error", RoleHealthStatus.Initializing => "info", _ => "neutral"
+        RoleHealthStatus.Unhealthy => "error", RoleHealthStatus.Initializing => "info", _ => "neutral"
     };
 
     private protected static string RoutingRole(string route) => route switch

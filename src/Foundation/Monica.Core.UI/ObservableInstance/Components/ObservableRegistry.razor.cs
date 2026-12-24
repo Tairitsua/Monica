@@ -12,14 +12,14 @@ namespace Monica.Core.UI.ObservableInstance.Components;
 public partial class ObservableRegistry
 {
     private const int PageSize = 15;
-    private static readonly string[] FilterKeys = ["health", "group", "type", "level", "evidence", "q", "from", "to"];
+    private static readonly string[] FilterKeys = ["health", "group", "type", "evidence", "q", "from", "to"];
     private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
-    private static readonly string[] EvidenceOptions = ["retainedEx", "evictedEx", "full", "critErr"];
+    private static readonly string[] EvidenceOptions = ["retainedEx", "evictedEx", "full"];
     private static readonly string[] SortOptions = ["attention", "lastRecorded", "retainedEx", "churn", "name"];
-    private static readonly string[] LevelOptions = ["Critical", "Error", "Warning", "Information", "Debug", "Trace", "None", "Unknown"];
     private static readonly (string Name, MoVisualRole Role)[] HealthFacets =
-        [("Unhealthy", MoVisualRole.Error), ("Healthy", MoVisualRole.Success), ("Unknown", MoVisualRole.Neutral)];
-    private TrackerEvidence[] _matches = [], _healthBase = [];
+        [("Unhealthy", MoVisualRole.Error), ("Degraded", MoVisualRole.Warning), ("Healthy", MoVisualRole.Success),
+         ("Initializing", MoVisualRole.Info), ("Unknown", MoVisualRole.Neutral)];
+    private ResourceEvidence[] _matches = [], _healthBase = [];
     private DateTime? _from, _to;
     private int _page;
     private bool _matrix;
@@ -31,7 +31,7 @@ public partial class ObservableRegistry
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
     /// <summary>Publishes parsed registration time bounds to the workspace URL owner.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> ChangeFilters { get; set; }
-    /// <summary>Opens the requested frozen tracker evidence.</summary>
+    /// <summary>Opens the requested frozen resource evidence.</summary>
     [Parameter] public EventCallback<ObservableInspection> Inspect { get; set; }
     /// <summary>Requests source-qualified history clearing after confirmation.</summary>
     [Parameter] public EventCallback<ObservableInstanceSnapshot> Clear { get; set; }
@@ -52,38 +52,36 @@ public partial class ObservableRegistry
         _filterValues = filterValues;
         _from = ReadWallTime("from");
         _to = ReadWallTime("to");
-        _healthBase = Evidence.Trackers.Where(MatchesOtherFacets).ToArray();
+        _healthBase = Evidence.Resources.Where(MatchesOtherFacets).ToArray();
         var filtered = _healthBase.Where(item => Query["health"] is not { } health || item.Health.ToString() == health);
         _matches = (Query["sort"] switch
         {
-            "lastRecorded" => filtered.OrderByDescending(item => item.Snapshot.TotalRecords == 0 ? DateTime.MinValue : item.Snapshot.LastRecordedAt)
+            "lastRecorded" => filtered.OrderByDescending(item => item.Snapshot.Window?.LastAt)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
-            "retainedEx" => filtered.OrderByDescending(item => item.RetainedExceptions.Length).ThenByDescending(item => item.Snapshot.TotalExceptions)
+            "retainedEx" => filtered.OrderByDescending(item => item.Retained).ThenByDescending(item => item.Snapshot.Window?.Total)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
-            "churn" => filtered.OrderByDescending(item => item.EvictedRecords).ThenByDescending(item => (double)item.Retained / item.Snapshot.MaxHistorySize)
+            "churn" => filtered.OrderByDescending(item => item.EvictedExceptions).ThenByDescending(item => item.Retained)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
             "name" => filtered.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
             _ => filtered
         }).ToArray();
     }
 
-    private bool MatchesOtherFacets(TrackerEvidence item)
+    private bool MatchesOtherFacets(ResourceEvidence item)
     {
         if (Query["group"] is { } group && group != item.GroupKey ||
-            Query["type"] is { } type && type != item.TypeKey ||
-            Query["level"] is { } level && level != item.Level) return false;
+            Query["type"] is { } type && type != item.TypeKey) return false;
 
         var evidence = Query["evidence"] switch
         {
-            "retainedEx" => item.RetainedExceptions.Length > 0,
+            "retainedEx" => item.Retained > 0,
             "evictedEx" => item.EvictedExceptions > 0,
             "full" => item.AtCapacity,
-            "critErr" => item.Snapshot.CurrentLogLevel is LogLevel.Critical or LogLevel.Error,
             _ => true
         };
         if (!evidence) return false;
 
-        var registered = Time.ToDisplayTime(item.Snapshot.RegisteredAt);
+        var registered = Time.ToDisplayTime(item.Snapshot.Resource.RegisteredAt);
         return (_from is null || registered >= _from) && (_to is null || registered <= _to)
             && (Query.Search.Length == 0 || item.MatchesText(Query.Search));
     }
@@ -96,29 +94,28 @@ public partial class ObservableRegistry
         [key] = value?.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)
     });
 
-    private Task Open(TrackerEvidence item, string? tab = null, long? seq = null) => Inspect.InvokeAsync(new ObservableInspection(item.Id, tab, seq));
-    private string GroupLabel(TrackerEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
-    private string MatrixLabel(TrackerEvidence item) => $"{item.Name} · {GroupLabel(item)} · {L[$"Design:Standings:{Capitalize(item.Standing)}"]}";
+    private Task Open(ResourceEvidence item, string? tab = null, long? seq = null) => Inspect.InvokeAsync(new ObservableInspection(item.Id, tab, seq));
+    private string GroupLabel(ResourceEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
+    private string MatrixLabel(ResourceEvidence item) => $"{item.Name} · {GroupLabel(item)} · {L[$"Design:Standings:{Capitalize(item.Standing)}"]}";
     private static string Pressed(bool value) => value ? "true" : "false";
     private static string Capitalize(string key) => char.ToUpperInvariant(key[0]) + key[1..];
 
     private IEnumerable<(string Key, int Count, MoVisualRole Role)> Reasons()
     {
         yield return ("Unhealthy", Evidence.Unhealthy.Length, MoVisualRole.Error);
-        yield return ("Recovered", Evidence.Recovered.Length, MoVisualRole.Error);
-        yield return ("Evicted", Evidence.Trackers.Count(item => item.Standing == "evicted"), MoVisualRole.Warning);
+        yield return ("WithEvidence", Evidence.WithEvidence.Length, MoVisualRole.Error);
+        yield return ("Evicted", Evidence.Evicted.Length, MoVisualRole.Warning);
         yield return ("Unknown", Evidence.Capture.UnknownCount, MoVisualRole.Neutral);
     }
 
     private IEnumerable<(string Key, long Count, MoVisualRole Role, string Detail)> Facts()
     {
         var capture = Evidence.Capture;
-        yield return ("RetainedRec", capture.RetainedRecords, Evidence.EvictedRecords > 0 ? MoVisualRole.Warning : MoVisualRole.Info,
-            Evidence.EvictedRecords > 0 ? L["Design:FactRetainedRecords", Evidence.EvictedRecords.ToString("N0"), Evidence.Trackers.Count(item => item.AtCapacity)] : L["Design:FactRetainedRecordsCalm"]);
-        yield return ("RetainedEx", Evidence.Exceptions.Length, Evidence.Exceptions.Length > 0 ? MoVisualRole.Error : MoVisualRole.Success,
-            Evidence.Exceptions.Length > 0 ? L["Design:FactRetainedExceptions", Evidence.SourceCount] : L["Design:FactRetainedExceptionsCalm"]);
-        yield return ("LifetimeRec", capture.LifetimeRecords, MoVisualRole.Neutral,
-            L["Design:FactLifetimeRecords", Evidence.Trackers.Count(item => item.Snapshot.TotalRecords > 0)]);
+        yield return ("RetainedRec", Evidence.SourceCount, MoVisualRole.Info, L["Design:SourceSummary"]);
+        yield return ("RetainedEx", capture.RetainedExceptions, capture.RetainedExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral,
+            capture.RetainedExceptions > 0 ? L["Design:FactRetainedExceptions", Evidence.SourceCount] : L["Design:FactRetainedExceptionsCalm"]);
+        yield return ("LifetimeRec", Evidence.Resources.Sum(item => item.Snapshot.Window?.Cleared ?? 0), MoVisualRole.Neutral,
+            L["Design:ClearedSummary"]);
         yield return ("LifetimeEx", capture.LifetimeExceptions, Evidence.EvictedExceptions > 0 ? MoVisualRole.Warning :
             capture.LifetimeExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral,
             Evidence.EvictedExceptions > 0 ? L["Design:FactLifetimeExceptions", Evidence.EvictedExceptions] : L["Design:FactLifetimeExceptionsCalm"]);
@@ -131,23 +128,23 @@ public partial class ObservableRegistry
             builder.AddContent(0, MoRichFinding.Compose(message.Value, values));
             builder.AddContent(1, " ");
         }
-        RenderFragment Link(TrackerEvidence item, MoVisualRole role) => ObservableMarkup.Mark(item.Name, role,
+        RenderFragment Link(ResourceEvidence item, MoVisualRole role) => ObservableMarkup.Mark(item.Name, role,
             EventCallback.Factory.Create(this, () => Open(item, item.LatestException is null ? null : "exceptions", item.LatestException)));
 
         if (Evidence.ReviewCount == 0)
-            Add(L["Design:LedeCalm"], ObservableMarkup.Mark(Evidence.Trackers.Length, MoVisualRole.Success),
-                ObservableMarkup.Mark(Evidence.Capture.RetainedRecords.ToString("N0"), MoVisualRole.Info));
+            Add(L["Design:LedeCalm"], ObservableMarkup.Mark(Evidence.Resources.Length, MoVisualRole.Success),
+                ObservableMarkup.Mark(Evidence.Capture.RetainedExceptions.ToString("N0"), MoVisualRole.Info));
         if (Evidence.Unhealthy.FirstOrDefault() is { } worst)
             Add(L["Design:LedeUnhealthy"], ObservableMarkup.Mark(Evidence.Unhealthy.Length, worst.StandingRole), Link(worst, worst.StandingRole),
-                ObservableMarkup.Mark(L[$"Design:Levels:{worst.Level}"].Value, worst.StandingRole));
+                ObservableMarkup.Mark(worst.Snapshot.Resource.State, worst.StandingRole));
         if (Evidence.Bursts.FirstOrDefault() is { } burst)
-            Add(L["Design:LedeBurst"], ObservableMarkup.Mark(Time.FormatTime(burst.Start), MoVisualRole.Error), ObservableMarkup.Mark(burst.Trackers.Length, MoVisualRole.Error));
-        if (Evidence.Recovered.Length > 0)
-            Add(L["Design:LedeRecovered"], ObservableMarkup.Mark(Evidence.Recovered.Length, MoVisualRole.Error),
-                ObservableMarkup.Mark(Evidence.Recovered.Sum(item => item.RetainedExceptions.Length), MoVisualRole.Error));
+            Add(L["Design:LedeBurst"], ObservableMarkup.Mark(Time.FormatTime(burst.Start), MoVisualRole.Error), ObservableMarkup.Mark(burst.Resources.Length, MoVisualRole.Error));
+        if (Evidence.WithEvidence.Length > 0)
+            Add(L["Design:LedeWithEvidence"], ObservableMarkup.Mark(Evidence.WithEvidence.Length, MoVisualRole.Error),
+                ObservableMarkup.Mark(Evidence.WithEvidence.Sum(item => item.Retained), MoVisualRole.Error));
         if (Evidence.Evicted.FirstOrDefault() is { } evicted)
             Add(L["Design:LedeEvicted"], Link(evicted, MoVisualRole.Warning), ObservableMarkup.Mark(evicted.EvictedExceptions, MoVisualRole.Warning));
-        if (Evidence.Trackers.FirstOrDefault(item => item.Snapshot.CurrentState.CaptureError is not null) is { } failed)
+        if (Evidence.Resources.FirstOrDefault(item => item.Snapshot.Window?.Incomplete == true) is { } failed)
             Add(L["Design:LedeCaptureError"], Link(failed, MoVisualRole.Warning));
     };
 }

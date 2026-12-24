@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Communication;
+using Monica.DataChannel.Pipeline;
 
 namespace Monica.DataChannel.Providers;
 
@@ -18,7 +20,8 @@ public abstract class ChannelFraming
     internal int ActiveReaders;
     internal Type? ObservedDecoder;
     /// <summary>Creates the decoder for one connection or port-open epoch.</summary>
-    public abstract FrameReader CreateReader();
+    /// <param name="pipeline">Owning pipeline for decoder failures, omitted for a standalone decoder.</param>
+    public abstract FrameReader CreateReader(ChannelPipeline? pipeline = null);
 
     /// <summary>Declares an application frame type and its state factory.</summary>
     public static ChannelFraming Create<T>(Func<IChannelFramer<T>> create)
@@ -32,16 +35,16 @@ public abstract class ChannelFraming
         internal override Type FrameType => typeof(T);
         internal override ChannelFraming ForEndpoint() => new Framing<T>(create);
 
-        public override FrameReader CreateReader()
+        public override FrameReader CreateReader(ChannelPipeline? pipeline = null)
         {
             var decoder = create() ?? throw new InvalidOperationException("Framing factory returned null.");
             Volatile.Write(ref ObservedDecoder, decoder.GetType());
             Interlocked.Increment(ref ActiveReaders);
-            return new Reader<T>(decoder, this);
+            return new Reader<T>(decoder, this, pipeline);
         }
     }
 
-    private sealed class Reader<T>(IChannelFramer<T> framer, ChannelFraming owner) : FrameReader
+    private sealed class Reader<T>(IChannelFramer<T> framer, ChannelFraming owner, ChannelPipeline? pipeline) : FrameReader
     {
         private int _disposed;
         public override async ValueTask DisposeAsync()
@@ -57,7 +60,15 @@ public abstract class ChannelFraming
 
         public override async ValueTask DeliverAsync(ReadOnlyMemory<byte> bytes, Func<object?, CancellationToken, Task> deliver, CancellationToken token)
         {
-            var frames = framer.Append(bytes.Span);
+            IReadOnlyList<T> frames;
+            try { frames = framer.Append(bytes.Span); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception error) when (pipeline is not null)
+            {
+                pipeline.Logger.LogError(error, "Frame decoding failed in {ComponentType} on {ChannelId} {ChannelInstanceId}.",
+                    framer.GetType().FullName, pipeline.Id, pipeline.InstanceId);
+                throw;
+            }
             foreach (var frame in frames)
             {
                 token.ThrowIfCancellationRequested();

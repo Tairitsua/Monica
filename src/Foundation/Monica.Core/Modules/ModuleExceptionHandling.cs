@@ -72,8 +72,9 @@ public class ModuleExceptionHandling : MonicaModule<ModuleExceptionHandlingOptio
 
             if (rejection is not null)
             {
-                rejection.SetError(new ResultError(ResultErrorCodes.InvalidRequest,
-                    ResultTraceId.Capture(statusCodeContext.HttpContext)));
+                var traceId = ResultTraceId.Capture(statusCodeContext.HttpContext);
+                rejection.SetError(new ResultError(ResultErrorCodes.InvalidRequest, traceId))
+                    .SetMetadata(ResultMetadataKeys.TraceId, traceId);
                 await response.WriteAsJsonAsync(rejection, statusCodeContext.HttpContext.RequestAborted);
             }
         });

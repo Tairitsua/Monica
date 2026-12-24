@@ -1,6 +1,7 @@
 using Monica.Core.Diagnostics;
 using System.Collections.Immutable;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Extensions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Seeder.Abstractions;
@@ -9,8 +10,9 @@ using Monica.JobScheduler.Seeder.Models.Internal;
 
 namespace Monica.JobScheduler.Seeder.Services.Support;
 
-internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, IRoleHealthStateProvider? roles = null) : ISeederState
+internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, IRolePlacement? roles = null) : ISeederState, IRuntimeResourceSource
 {
+    private readonly DateTime _registeredAt = timeProvider.GetUtcNow().UtcDateTime;
     private const int MAX_ERROR_TYPE_LENGTH = 512;
     private const int MAX_ERROR_MESSAGE_LENGTH = 2048;
     private readonly object _sync = new();
@@ -21,6 +23,30 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
     private long? _startedTimestamp;
     private long? _completedTimestamp;
     private string? _failFastTriggerSeederTypeName;
+
+    public IEnumerable<RuntimeResource> GetResources()
+    {
+        lock (_sync)
+        {
+            return graph.Nodes.Select(descriptor =>
+            {
+                var state = GetMutableState(descriptor.SeederType);
+                var health = state.Status switch
+                {
+                    SeederStatus.Disabled or SeederStatus.Held => RuntimeResourceHealth.Unknown,
+                    SeederStatus.Failed or SeederStatus.Blocked or SeederStatus.Cancelled =>
+                        descriptor.Activation == ActivationMode.Automatic && descriptor.Criticality == SeederCriticality.Required &&
+                        !state.IsInitialized ? RuntimeResourceHealth.Unhealthy : RuntimeResourceHealth.Degraded,
+                    _ => state.IsInitialized ? RuntimeResourceHealth.Healthy : RuntimeResourceHealth.Initializing
+                };
+                var id = descriptor.InstanceId;
+                var updated = state.CompletedAtUtc ?? state.AttemptHistory.LastOrDefault()?.StartedAtUtc;
+                return new RuntimeResource(id, id, descriptor.SeederName, descriptor.SeederType, "Seeder",
+                    roles?.GetRoleId(descriptor.SeederType), state.Status.ToString(), health, _registeredAt,
+                    updated?.UtcDateTime ?? _registeredAt, state.ErrorType ?? state.ActivationReason) { Kind = "Seeder" };
+            }).ToArray();
+        }
+    }
 
     public SeederStateSnapshot GetSnapshot()
     {
@@ -301,7 +327,6 @@ internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, 
             Status = state.Status,
             Activation = descriptor.Activation,
             ActivationReason = state.ActivationReason,
-            IsRoleQuarantined = roles?.GetRoleId(descriptor.SeederType) is { } role && roles.IsRoleFaulted(role),
             IsInitialized = state.IsInitialized,
             Attempts = state.Attempts,
             MaxAttempts = descriptor.MaxAttempts,

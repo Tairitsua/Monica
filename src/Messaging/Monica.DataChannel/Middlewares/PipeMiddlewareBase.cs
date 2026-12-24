@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Pipeline;
 
@@ -41,12 +40,6 @@ public abstract class PipelineMonitorMiddlewareBase : IPipelineMonitorMiddleware
     }
 
     public ChannelPipeline Pipe { get; set; } = null!;
-    public virtual void CollectException(Exception exception, object? source = null, string? description = null,
-        ILogger? logger = null)
-    {
-        Pipe.CollectException(exception, source ?? this, description);
-        logger?.LogError(exception, description);
-    }
 }
 
 /// <summary>

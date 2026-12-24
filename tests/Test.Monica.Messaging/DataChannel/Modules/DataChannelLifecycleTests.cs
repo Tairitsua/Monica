@@ -79,7 +79,7 @@ public sealed class DataChannelLifecycleTests
         Assert.Equal(["first", "tail"], probe.Open.Keys.Order());
         Assert.Equal(DataChannelSetupState.PartiallyRunning, Setup<FirstSetup>(lifecycle).State);
         Assert.Contains("failure", Setup<FirstSetup>(lifecycle).Error);
-        Assert.Contains("test initialization failed", manager.Fetch("failure")!.Pipe.CaptureInitializationState().Error);
+        Assert.Contains("Channel initialization failed", manager.Fetch("failure")!.Pipe.CaptureInitializationState().Error);
         manager.Fetch("first")!.Pipe.IsNotAvailable = true;
         probe.Fail = false;
         await lifecycle.StartSetupAsync(setup.Id, token);

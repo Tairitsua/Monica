@@ -30,7 +30,7 @@
                             <span class="mo-vl-capsule mo-vl-role--neutral">@T("isolatedUnit", Graph.Isolated)</span>
                             @if (View.Snapshot.Roles.Count > 0)
                             {
-                                <a class="mo-vl-capsule mo-vl-role--error" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Faulted"] @View.Faulted</a>
+                                <a class="mo-vl-capsule mo-vl-role--error" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Unhealthy"] @View.Unhealthy</a>
                                 <a class="mo-vl-capsule mo-vl-role--warning" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
                             }
                         }
@@ -58,7 +58,7 @@
                         {
                             <MoRichFinding Template="@T("scopeHub")" Values="@ScopeHub(hub)" />
                         }
-                        @if (View.Faulted + View.Degraded > 0)
+                        @if (View.Unhealthy + View.Degraded > 0)
                         {
                             <MoRichFinding Template="@T("scopePosture")" Values="@ScopePosture()" />
                         }
@@ -195,7 +195,7 @@
                                 <span><i class="mo-vl-swatch mo-vl-role--third"></i>@(View.Query.Shows("health") ? T("legendRemoteArt") : L["Workbench:layers:domain"].Value)</span>
                                 @if (View.Query.Shows("health"))
                                 {
-                                    <span><i class="mo-vl-swatch mo-vl-role--error"></i>@L["Workbench:structure:runtimeShort:Faulted"]</span>
+                                    <span><i class="mo-vl-swatch mo-vl-role--error"></i>@L["Workbench:structure:runtimeShort:Unhealthy"]</span>
                                     <span><i class="mo-vl-swatch mo-vl-role--warning"></i>@L["Workbench:structure:runtimeShort:Degraded"]</span>
                                     <span><i class="mo-vl-swatch mo-vl-role--neutral"></i>@T("legendRemoteNode")</span>
                                 }
@@ -502,7 +502,7 @@
 
     private RenderFragment[] ScopePosture() =>
     [
-        @<MoValueMark Role="@(View.Faulted > 0 ? MoVisualRole.Error : MoVisualRole.Warning)">@T("scopeRoleCounts", View.Faulted, View.Degraded)</MoValueMark>
+        @<MoValueMark Role="@(View.Unhealthy > 0 ? MoVisualRole.Error : MoVisualRole.Warning)">@T("scopeRoleCounts", View.Unhealthy, View.Degraded)</MoValueMark>
     ];
 
     private static string ModeIcon(string mode) => mode switch

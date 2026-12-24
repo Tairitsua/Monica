@@ -10,8 +10,8 @@ public readonly record struct ChannelContext(string ChannelId, ChannelFlow Direc
     public T GetOrCreateState<T>(Func<T> create) where T : class =>
         (Stage ?? throw new InvalidOperationException("This context is detached from a channel.")).GetOrCreate(create);
 
-    /// <summary>Records an application observation that should appear in channel history without failing delivery.</summary>
-    public void RecordException(Exception error, string description) => Stage?.Pipeline.CollectException(error, this, description);
+    /// <summary>Registration identifier shared across generations. Detached test contexts have no owning pipeline.</summary>
+    public string? InstanceId => Stage?.Pipeline.InstanceId;
 }
 
 /// <summary>Transforms one message and passes its result to the next step.</summary>

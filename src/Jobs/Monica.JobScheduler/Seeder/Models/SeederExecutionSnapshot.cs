@@ -47,9 +47,6 @@ public sealed record SeederExecutionSnapshot
     /// <summary>Gets whether initialization has succeeded in this process. A later run can fail without clearing it.</summary>
     public required bool IsInitialized { get; init; }
 
-    /// <summary>Gets whether the owning role is quarantined. Role readiness then owns the failure's effect on the host.</summary>
-    public bool IsRoleQuarantined { get; init; }
-
     /// <summary>Gets the cumulative number of attempts started in this process, including explicit reruns.</summary>
     public required int Attempts { get; init; }
 

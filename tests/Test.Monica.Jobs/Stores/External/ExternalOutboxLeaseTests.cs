@@ -238,8 +238,7 @@ public sealed partial class ExternalOutboxLeaseTests
                                 .CountAsync(row => row.DeliveredAtUtc < now.UtcDateTime.AddDays(-7), token);
                             var failures = hosts.SelectMany(host => host.Services.GetServices<IHostedService>())
                                 .OfType<global::Monica.Core.HostedService.Abstractions.MoBackgroundService>()
-                                .SelectMany(service => service.RuntimeInfo.StateHistory)
-                                .Where(state => state.Exception is not null).Select(state => state.Exception!.ToString());
+                                .Select(service => service.RuntimeInfo.CurrentFailure).OfType<string>();
                             Assert.Fail($"{authority}/{replicas} iteration {iteration}: {commands.Deletes} deletes in {elapsed.Elapsed.TotalMilliseconds} ms, "
                                 + $"{remaining} expired rows remain. " + string.Join("\n", failures));
                         }

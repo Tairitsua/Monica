@@ -13,18 +13,13 @@
       "Scope": "部署范围",
       "Topology": "部署拓扑",
       "TopologyValue": "{0} 个应用 · {1} 个目录角色 · 本机承载 {2} 个",
-      "Policy": "故障策略",
-      "AutoSingle": "Auto（单角色快速失败）",
-      "AutoMultiple": "Auto（多角色隔离可选项）",
-      "Overridden": "部署配置已覆盖角色声明的必要性",
-      "Split": "{0} 个必需 · {1} 个可选 · {2} 个覆盖项",
       "Assigned": "本机承载角色",
       "Peers": "其他应用",
       "Inactive": "查看非本机角色",
       "Open": "查看角色健康",
       "Badge": "承载 {0}/{1} 个角色",
       "Attention": "· {0} 个需关注",
-      "Summary": "{0}/{1} 个角色可服务"
+      "Summary": "已观测 {0}/{1}"
     },
     "Policies": {
       "Title": "Monica 宿主与策略",
@@ -40,19 +35,8 @@
       "Invalid": "无效或不可用"
     },
     "Recovery": {
-      "ReadyTitle": "本实例已观测到通过校验的启动配置",
-      "PendingTitle": "角色仍处于隔离状态",
-      "Evidence": "候选校验使用本实例可见的配置源。通过 subPath 挂载的文件可能仍为旧值。重启后请以新实例的角色健康状态为准。",
       "Impact": "重启对本实例的影响",
-      "Observed": "本实例候选已通过校验",
-      "Missing": "本实例尚未观测到有效候选",
-      "None": "无",
-      "OtherFaults": "其他故障导致隔离",
-      "MissingNote": "请在接替实例上验证部署输入。",
-      "ObservedNote": "验证使用当前进程可见的输入。",
-      "InterruptedNote": "替换实例期间，所有正在服务的角色都会停止。",
-      "Interrupted": "重启期间将中断服务的角色",
-      "Serving": "承载的 {1} 个角色中有 {0} 个正在服务"
+      "Interrupted": "重启将中断本机全部 {0} 个已分配角色。"
     },
     "Title": "系统信息",
     "Eyebrow": "主机档案",

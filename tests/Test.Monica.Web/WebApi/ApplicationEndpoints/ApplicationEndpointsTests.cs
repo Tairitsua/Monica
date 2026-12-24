@@ -18,7 +18,6 @@ using Microsoft.Extensions.Http;
 using Microsoft.OpenApi;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Modularity.Abstractions;
@@ -292,22 +291,13 @@ public sealed class ApplicationEndpointsTests
     }
 
     [Theory]
-    [InlineData(false, false, HttpStatusCode.NotFound)]
-    [InlineData(true, false, HttpStatusCode.Forbidden)]
-    [InlineData(true, true, HttpStatusCode.ServiceUnavailable)]
-    public async Task Post_WhenAdmissionRejects_ShouldSkipDownstreamFormReading(bool active, bool faulted,
+    [InlineData(false, HttpStatusCode.NotFound)]
+    [InlineData(true, HttpStatusCode.Forbidden)]
+    public async Task Post_WhenAdmissionRejects_ShouldSkipDownstreamFormReading(bool active,
         HttpStatusCode status)
     {
-        await using var host = await new EndpointFactory(active, interruptForm: !faulted, observeForm: true)
+        await using var host = await new EndpointFactory(active, interruptForm: true, observeForm: true)
             .CreateAsync(cancellationToken: Token);
-        var operation = host.Services.GetRequiredService<IApplicationModel>().Operations.Values
-            .Single(candidate => candidate.MethodName == "FormAsync");
-        if (faulted)
-        {
-            var coordinator = host.Services.GetRequiredService<IRoleFaultCoordinator>();
-            await coordinator.ReportRuntimeResourceFaultAsync(EndpointTransportProbeManifest.RoleId, true,
-                RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, operation.Binding!.ImplementationType), Token);
-        }
 
         using var client = Client(host);
         using var message = new HttpRequestMessage(HttpMethod.Post, "/endpoint-probe/form/37")

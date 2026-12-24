@@ -1,6 +1,5 @@
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Core.Authorization;
-using Monica.Core.ApplicationRoles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
@@ -37,10 +36,6 @@ public sealed class SeederFacade(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
-        }
-        catch (RoleUnavailableException ex)
-        {
-            return Result.Failure<SeederStateSnapshot>(ex.Message, ResultStatus.ServiceUnavailable);
         }
         catch (SeederAdmissionException ex)
         {

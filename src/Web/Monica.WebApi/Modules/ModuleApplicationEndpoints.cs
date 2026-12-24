@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Core;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -34,8 +33,7 @@ public sealed class ModuleApplicationEndpoints : MonicaModule<ModuleApplicationE
     {
         var services = context.ApplicationBuilder.ApplicationServices;
         var model = services.GetRequiredService<IApplicationModel>();
-        var health = services.GetRequiredService<IRoleHealthStateProvider>();
-        context.ApplicationBuilder.Use((http, next) => ApplicationEndpointAdmission.InvokeAsync(http, next, model, health));
+        context.ApplicationBuilder.Use((http, next) => ApplicationEndpointAdmission.InvokeAsync(http, next, model));
     }
 
     /// <inheritdoc />

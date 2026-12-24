@@ -1,11 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Providers.Default;
-using Monica.Modules;
 
 namespace Monica.DataChannel.Pipeline;
 
@@ -176,15 +173,14 @@ public class ChannelPipelineBuilder
     /// Components marked as transient are wrapped in proxies.
     /// </summary>
     /// <param name="provider">The service provider used to resolve dependencies.</param>
+    /// <param name="hostStopping">Host shutdown token for ordinary deliveries.</param>
     /// <returns>The fully built data pipeline instance.</returns>
-    internal async ValueTask<ChannelPipeline> BuildAsync(IServiceProvider provider)
+    internal async ValueTask<ChannelPipeline> BuildAsync(IServiceProvider provider, CancellationToken hostStopping)
     {
         static bool CanWrite(CommunicationOptions? options) => options is not DefaultEndpointOptions
             && options?.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput;
 
-        var observableManager = provider.GetRequiredService<IObservableInstanceRegistry>();
         var logger = provider.GetRequiredService<ILogger<ChannelPipeline>>();
-        var options = provider.GetRequiredService<IOptions<ModuleDataChannelOption>>().Value;
         IPipelineEndpoint? inner = null;
         IPipelineEndpoint? outer = null;
         ChannelPipeline? pipeline = null;
@@ -197,7 +193,7 @@ public class ChannelPipelineBuilder
             foreach (var type in _diMiddlewares)
                 middlewares.Add(TransientProxy.CreateMiddlewareProxy(provider, type));
 
-            pipeline = new ChannelPipeline(inner, outer, Id, observableManager, logger, options.RecentExceptionToKeep, GroupId);
+            pipeline = new ChannelPipeline(inner, outer, Id, logger, hostStopping, GroupId);
             pipeline.ConfigureOutputs(provider.GetService<Metrics.MessageMetrics>(),
                 TypedPlan is { } plan ? plan.ToLocal is { HasReceiver: false } : CanWrite(_innerEndpointMetadata),
                 TypedPlan is { } outputPlan ? outputPlan.ToPeer is not null : CanWrite(_outerEndpointMetadata));
@@ -228,5 +224,5 @@ public class ChannelPipelineBuilder
     }
 }
 
-/// <summary>The host cannot isolate a setup whose provisional endpoint cleanup failed.</summary>
+/// <summary>Provisional endpoint cleanup failed. Rebuilding requires a host restart.</summary>
 internal sealed class PipelineRollbackException(IEnumerable<Exception> failures) : AggregateException(failures);

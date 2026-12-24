@@ -42,7 +42,7 @@
                     <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@session.IsRefreshing" @onclick="@(() => RefreshAsync(session))"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Refresh"]</button>
                 </Actions>
             </MoPageMasthead>
-            <HealthWorkbenchNav Attention="@RoleAttention(session)" />
+            <HealthWorkbenchNav />
 
             @if (session.RefreshError is { } refreshError)
             {
@@ -86,12 +86,6 @@
 
 @code {
     public const string PAGE_URL = "/health-checks";
-
-    private static int RoleAttention(HealthCheckPageSession session)
-    {
-        var gate = session.Snapshot?.Entries.FirstOrDefault(entry => entry.Name == "monica.application.roles");
-        return int.TryParse(gate?.Data.GetValueOrDefault("attentionCount"), out var count) ? count : 0;
-    }
 
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [SupplyParameterFromQuery] public string? Status { get; set; }

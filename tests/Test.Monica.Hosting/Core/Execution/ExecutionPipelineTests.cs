@@ -1,4 +1,7 @@
+using System.Diagnostics.Metrics;
 using System.Reflection;
+using Monica.Core.Execution.Metrics;
+using Monica.Core.Results;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -350,6 +353,69 @@ public sealed class ExecutionPipelineTests
     }
 
     private static readonly ExecutionPoint SelectedPoint = new("test.selected");
+
+    [Fact]
+    public async Task ExecuteAsync_ShouldRecordOneDurationAndOutcomePerBusinessBoundary()
+    {
+        using var host = BuildHost(registration => registration
+            .AddBehavior<OuterBehavior>(order: 0)
+            .AddBehavior<AlphaBehavior>(order: 1));
+        using var scope = host.Services.CreateScope();
+        var pipeline = scope.ServiceProvider.GetRequiredService<IExecutionPipeline>();
+        var factory = host.Services.GetRequiredService<IMeterFactory>();
+        var completions = new List<string>();
+        var durations = new List<string>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, owner) =>
+        {
+            if (instrument.Meter.Name == ExecutionMetricNames.MeterName && ReferenceEquals(instrument.Meter.Scope, factory))
+                owner.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
+        {
+            Assert.Equal(ExecutionMetricNames.Executions, instrument.Name);
+            Assert.Equal(1, value);
+            completions.Add(ReadOutcome(tags));
+        });
+        listener.SetMeasurementEventCallback<double>((instrument, value, tags, _) =>
+        {
+            Assert.Equal(ExecutionMetricNames.Duration, instrument.Name);
+            Assert.True(value >= 0);
+            durations.Add(ReadOutcome(tags));
+        });
+        listener.Start();
+
+        var descriptor = ExecutionDescriptor.ForMethod<int, Result>(SelectedPoint, typeof(ExecutionPipelineTests),
+            null, true, ExecutionTransactionMode.Inherit);
+        var unit = ExecutionDescriptor.ForMethod<int, ExecutionUnit>(SelectedPoint, typeof(ExecutionPipelineTests),
+            null, true, ExecutionTransactionMode.Inherit);
+        var lifecycle = ExecutionDescriptor.ForMethod<int, ExecutionUnit>(SelectedPoint, typeof(ExecutionPipelineTests),
+            null, false, ExecutionTransactionMode.Inherit);
+        var token = TestContext.Current.CancellationToken;
+        await pipeline.ExecuteAsync<int, Result>(descriptor, 1, null, () => Task.FromResult(Result.Success()), token);
+        await pipeline.ExecuteAsync<int, Result>(descriptor, 2, null, () => Task.FromResult(Result.Failure("Rejected")), token);
+        await pipeline.ExecuteAsync<int, Result>(descriptor, 3, null,
+            () => Task.FromResult(Result.Failure("Error", ResultStatus.InternalError)), token);
+        await pipeline.ExecuteAsync(unit, 4, null, CACHED_UNIT_TERMINAL, token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            pipeline.ExecuteAsync<int>(unit, 5, null, () => throw new InvalidOperationException("private"), token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            pipeline.ExecuteAsync<int>(unit, 6, null, () => Task.FromCanceled(new CancellationToken(true)), token));
+        await pipeline.ExecuteAsync(lifecycle, 7, null, CACHED_UNIT_TERMINAL, token);
+        await ExecuteAsync(pipeline, CreateDescriptor(), CACHED_RESULT_TERMINAL);
+
+        completions.Should().Equal("completed", "rejected", "failed", "completed", "failed", "canceled", "completed");
+        durations.Should().Equal(completions);
+
+        static string ReadOutcome(ReadOnlySpan<KeyValuePair<string, object?>> tags)
+        {
+            Assert.Equal(2, tags.Length);
+            Assert.Equal("point", tags[0].Key);
+            Assert.Equal(SelectedPoint.Value, tags[0].Value);
+            Assert.Equal("outcome", tags[1].Key);
+            return Assert.IsType<string>(tags[1].Value);
+        }
+    }
 
     private static IHost BuildHost(
         Action<ModuleRegistration<ModuleExecutionPipeline, ModuleExecutionPipelineOption>> configure,

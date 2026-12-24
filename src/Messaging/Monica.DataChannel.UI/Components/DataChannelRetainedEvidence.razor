@@ -5,7 +5,11 @@
 @implements IAsyncDisposable
 
 <div class="dc-tab-stack">
-    @if (_evidence is { } evidence)
+    @if (Channel.Status.Exceptions is null)
+    {
+        <p role="status">@L["Retention:Disabled"]</p>
+    }
+    else if (_evidence is { } evidence)
     {
         var records = evidence.Exceptions.Where(item => Matches(item, Query.RecordSearch)).ToArray();
         var history = evidence.Exceptions;
@@ -15,8 +19,8 @@
         var later = history.ElementAtOrDefault(index - 1)?.Sequence;
         if (selected is not null && earlier is null && history.Count < evidence.CurrentExceptions)
         {
-            earlier = Channel.RetainedErrors.OrderByDescending(entry => entry.Timestamp).ThenByDescending(entry => entry.Sequence)
-                .SkipWhile(entry => entry.Sequence != selected.Sequence).Skip(1).Select(entry => (long?)entry.Sequence).FirstOrDefault();
+            // Sequence numbers are contiguous within the retained queue. Request the next page on selection.
+            earlier = selected.Sequence - 1;
         }
         @if (selected is not null)
         {
@@ -37,7 +41,7 @@
                                 data-mo-query-key="detail" value="stack" data-mo-replace>@L["Design:Sheet:ExStackTab"]</button>
                     </div>
                 </header>
-                <h3 class="mono">@selected.ExceptionType</h3>
+                <h3 class="mono">@selected.TypeName</h3>
                 @if (selected.CaptureError is { } error)
                 {
                     <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:Sheet:ExCaptureWarningTitle"]">@error</MoSemanticCallout>
@@ -45,7 +49,7 @@
                 @if (Query.Stack)
                 {
                     <div class="dc-stack-wrap">
-                        <StackTraceViewer Message="@selected.StackTrace" />
+                        <StackTraceViewer Message="@selected.Details" AllowRawView="true" />
                     </div>
                 }
                 else
@@ -53,13 +57,22 @@
                     <div class="dc-ex-ev-body">
                         <dl class="dc-key-values">
                             <div><dt>@L["Design:Sheet:ExSource"]</dt><dd>
-                                @(string.IsNullOrEmpty(selected.SourceType) ? L["Design:Sheet:ExSourceUnavailable"].Value : selected.SourceType)
+                                @(string.IsNullOrEmpty(selected.Category) ? L["Design:Sheet:ExSourceUnavailable"].Value : selected.Category)
                             </dd></div>
+                            <div><dt>@L["Retention:Event"]</dt><dd>@selected.Level · @selected.EventId</dd></div>
+                            @if (selected.ComponentType is not null)
+                            {
+                                <div><dt>@L["Retention:Location"]</dt><dd>@selected.Direction @selected.StageIndex @selected.ComponentType</dd></div>
+                            }
+                            @if (selected.TraceId is not null)
+                            {
+                                <div><dt>@L["Retention:Trace"]</dt><dd>@selected.TraceId · @selected.SpanId</dd></div>
+                            }
                         </dl>
                         <div class="dc-ex-textblock"><h4>@L["Design:Sheet:ExMessage"]</h4><p class="mono">@selected.Message</p></div>
-                        @if (!string.IsNullOrWhiteSpace(selected.Description))
+                        @if (!string.IsNullOrWhiteSpace(selected.Template))
                         {
-                            <div class="dc-ex-textblock"><h4>@L["Design:Sheet:ExContext"]</h4><p>@selected.Description</p></div>
+                            <div class="dc-ex-textblock"><h4>@L["Design:Sheet:ExContext"]</h4><p>@selected.Template</p></div>
                         }
                     </div>
                 }
@@ -82,9 +95,17 @@
             <div><span>@L["Design:ExFacts:Capacity"]</span><b class="mono">@evidence.MaxPoolSize.ToString("N0")</b></div>
             <div><span>@L["Design:Sheet:ExShownLabel"]</span><b class="mono">@L["Design:Sheet:ExShown", evidence.Exceptions.Count, evidence.RequestedCount]</b></div>
         </div>
+        @if (evidence.Summary is { } summary)
+        {
+            <p class="dc-tab-help">@L["Retention:Breakdown", summary.Evicted, summary.Cleared, summary.Partial]</p>
+            @if (summary.Incomplete)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Warning">@L["Retention:Incomplete"]</MoSemanticCallout>
+            }
+        }
         <div class="dc-pipe-strip">
-            <span>@L["Design:ExCols:PipelineId"]</span><code class="mono">@evidence.PipelineId</code>
-            <MoCopyButton Value="@evidence.PipelineId" Label="@L["Design:CopyPipeline"]" />
+            <span>@L["Design:ExCols:PipelineId"]</span><code class="mono">@evidence.RegistrationId</code>
+            <MoCopyButton Value="@evidence.RegistrationId" Label="@L["Design:CopyPipeline"]" />
         </div>
         <p class="dc-tab-help">
             @L["Design:Sheet:ExSubsetHelp"]
@@ -100,7 +121,7 @@
             <MoContentState Compact="true" Class="dc-empty">
                 <span class="mo-vl-tile mo-vl-role--success"><MoIcon Icon="@MoIcons.Success" Size="18px" /></span>
                 <h2>@L["Design:Sheet:ExEmptyTitle"]</h2>
-                <p>@(evidence.TotalExceptions > 0 ? L["Design:Sheet:ExEmptyWithLifetime", evidence.TotalExceptions] : L["Design:Sheet:ExEmptyClean"])</p>
+                <p>@(evidence.Summary?.Incomplete == true ? L["Retention:Incomplete"] : evidence.TotalExceptions > 0 ? L["Design:Sheet:ExEmptyWithLifetime", evidence.TotalExceptions] : L["Design:Sheet:ExEmptyClean"])</p>
             </MoContentState>
         }
         else
@@ -120,7 +141,7 @@
                         <button type="button" class="dc-ex-rec @(pressed ? "is-selected" : null)" aria-pressed="@(pressed ? "true" : "false")"
                                 @key="record.Sequence" @onclick="() => Select(record.Sequence)">
                             <span class="dc-ex-rec-top">
-                                <span class="mono dc-ex-seq">#@record.Sequence</span><b class="mono dc-ex-type">@record.ExceptionType</b>
+                                <span class="mono dc-ex-seq">#@record.Sequence</span><b class="mono dc-ex-type">@record.TypeName</b>
                                 @if (record.CaptureError is not null)
                                 {
                                     <span class="dc-pill mo-vl-role--warning" title="@L["Design:Sheet:ExCaptureWarningTitle"]"><MoIcon Icon="@MoIcons.Warning" Size="13px" /></span>
@@ -171,7 +192,9 @@
     private async Task LoadAsync(bool retry = false)
     {
         var channel = Channel;
-        var key = (channel.Id, channel.Status.CapturedAt, Query.AllRetained);
+        if (channel.Status.Exceptions is null) return;
+        var key = (channel.RegistrationId, channel.Status.CapturedAt, Query.AllRetained);
+        if (_evidence?.RegistrationId != channel.RegistrationId) _evidence = null;
         var target = Query.Sequence;
         var needsSequence = target is not null && target != _requestedSequence && _evidence is { } current &&
             current.Exceptions.Count < current.CurrentExceptions && current.Exceptions.All(record => record.Sequence != target);
@@ -190,16 +213,16 @@
             token.ThrowIfCancellationRequested();
             var knownCount = _evidence?.CurrentExceptions ?? channel.Retained;
             var requested = expanded ? (int)Math.Min(knownCount, channel.Capacity) : RECENT_LIMIT;
-            var result = await Facade.GetChannelExceptionsAsync(channel.Id, requested, token);
+            var result = await Facade.GetChannelExceptionsAsync(channel.Id, requested, token, channel.RegistrationId);
             if (result.Data is { } recent && recent.CurrentExceptions > recent.Exceptions.Count &&
                 (expanded || target is { } sequence && recent.Exceptions.All(entry => entry.Sequence != sequence)))
             {
                 var full = (int)Math.Min(recent.CurrentExceptions, recent.MaxPoolSize);
-                result = await Facade.GetChannelExceptionsAsync(channel.Id, full, token);
+                result = await Facade.GetChannelExceptionsAsync(channel.Id, full, token, channel.RegistrationId);
             }
             if (generation != _generation || token.IsCancellationRequested) return;
             if (result.IsSuccess() && result.Data is { } evidence) _evidence = evidence;
-            else _failure = result.Message ?? L["Workbench:OperationFailed"].Value;
+            else { _evidence = null; _failure = L["Retention:Refresh"].Value; }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally
@@ -216,9 +239,9 @@
 
     private Task RetryAsync() => LoadAsync(retry: true);
     private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
-    private static bool Matches(ExceptionDetailInfo item, string? query) => string.IsNullOrWhiteSpace(query) ||
-        DataChannelView.Contains(item.ExceptionType, query) || DataChannelView.Contains(item.Message, query) ||
-        DataChannelView.Contains(item.Description, query);
+    private static bool Matches(Monica.Core.ObservableInstance.Models.ExceptionEvidence item, string? query) => string.IsNullOrWhiteSpace(query) ||
+        DataChannelView.Contains(item.TypeName, query) || DataChannelView.Contains(item.Message, query) ||
+        DataChannelView.Contains(item.Template, query);
 
     /// <summary>Cancels the local read before the component can adopt any later result.</summary>
     public ValueTask DisposeAsync()

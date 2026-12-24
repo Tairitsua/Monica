@@ -7,6 +7,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Extensions;
 using Monica.HealthCheck.Extensions;
+using Monica.HealthCheck.Facades;
 using Monica.Modules;
 using Xunit;
 
@@ -15,86 +16,71 @@ namespace Test.Monica.HealthCheck.Modules;
 public sealed class RoleReadinessTests
 {
     [Fact]
-    public async Task OptionalReadiness_CapsRawResult_WithoutChangingLivenessOrUnownedChecks()
+    public async Task RoleSnapshot_OnlyRetainsActualReadinessResults_AndNeverRunsChecks()
     {
         var state = new ProbeFixture();
         await using var app = await StartAsync(state);
+        using var scope = app.Services.CreateScope();
+        var facade = scope.ServiceProvider.GetRequiredService<RoleHealthFacade>();
         using var client = app.GetTestClient();
-        var checks = app.Services.GetRequiredService<HealthCheckService>();
         var token = TestContext.Current.CancellationToken;
+        var initial = (await facade.GetSnapshotAsync()).Data!;
+        Assert.Null(initial.LastReadinessProbe);
+        Assert.Equal(0, state.Created);
 
-        var report = await checks.CheckHealthAsync(r => r.Tags.Contains("ready"), token);
-        var entry = report.Entries["test.optional"];
-        Assert.Equal(HealthStatus.Degraded, entry.Status);
-        Assert.Equal("Unhealthy", entry.Data["rawStatus"]);
-        Assert.True(state.Degraded);
-        Assert.Equal(1, state.Created);
-        Assert.Equal(1, state.Disposed);
+        var report = await app.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(
+            r => r.Tags.Contains("ready"), token);
+        Assert.Equal(HealthStatus.Unhealthy, report.Entries["test.worker"].Status);
+        Assert.DoesNotContain("monica.application.roles", report.Entries.Keys);
         using var live = await client.GetAsync("/alive", token);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, live.StatusCode);
-        state.InfrastructureHealthy = false;
+        Assert.Null((await facade.GetSnapshotAsync()).Data!.LastReadinessProbe);
+
         using var ready = await client.GetAsync("/health", token);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        var checks = state.Created;
+        var snapshot = (await facade.GetSnapshotAsync()).Data!;
+        var probe = Assert.IsType<ReadinessProbeSnapshot>(snapshot.LastReadinessProbe);
+        Assert.Equal(HealthStatus.Unhealthy, probe.Status);
+        Assert.Equal("worker", Assert.Single(probe.Entries, item => item.Name == "test.worker").RoleId);
+        Assert.Equal(RoleHealthStatus.Unobserved, Assert.Single(snapshot.Host.Roles).Status);
+        Assert.Equal(checks, state.Created);
+        Assert.Equal(state.Created, state.Disposed);
 
-        state.InfrastructureHealthy = true;
         state.Healthy = true;
-        report = await checks.CheckHealthAsync(r => r.Name == "test.optional", token);
-        Assert.Equal(HealthStatus.Healthy, report.Status);
-        Assert.False(state.Degraded);
         using var recovered = await client.GetAsync("/health", token);
         Assert.Equal("Healthy", await recovered.Content.ReadAsStringAsync(token));
-        Assert.Equal(state.Created, state.Disposed);
+        Assert.Equal(HealthStatus.Healthy, (await facade.GetSnapshotAsync()).Data!.LastReadinessProbe!.Status);
+        state.InfrastructureHealthy = false;
+        using var blocked = await client.GetAsync("/health", token);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+        using var responsive = await client.GetAsync("/alive", token);
+        Assert.Equal(HttpStatusCode.OK, responsive.StatusCode);
     }
 
-    [Theory]
-    [InlineData(RoleCriticality.Optional, HealthStatus.Degraded)]
-    [InlineData(RoleCriticality.Required, HealthStatus.Unhealthy)]
-    public async Task QuarantinedCheck_IsNotConstructed(RoleCriticality criticality, HealthStatus expected)
+    [Fact]
+    public async Task InactiveRole_IsFilteredBeforeConstructingTheCheck()
     {
-        var state = new ProbeFixture { Faulted = true, Criticality = criticality };
+        var state = new ProbeFixture { Active = false };
         await using var app = await StartAsync(state);
         var report = await app.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(
             r => r.Tags.Contains("ready"), TestContext.Current.CancellationToken);
-        Assert.Equal(expected, report.Status);
-        Assert.Equal(true, report.Entries["test.optional"].Data["quarantined"]);
+        Assert.Equal(HealthStatus.Healthy, report.Status);
+        Assert.DoesNotContain("test.worker", report.Entries.Keys);
         Assert.Equal(0, state.Created);
     }
 
     [Fact]
-    public async Task FailFastRuntimeQuarantine_Returns503ForAnOptionalRoleWithASurvivingSibling()
-    {
-        var state = new ProbeFixture { Faulted = true, Mode = RoleFaultPolicyMode.FailFast };
-        await using var app = await StartAsync(state);
-        using var client = app.GetTestClient();
-        using var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task OptionalTimeout_ReportsRawUnhealthy_AndCallerCancellationPropagates()
+    public async Task Timeout_ReportsUnhealthy_AndCallerCancellationPropagates()
     {
         var state = new ProbeFixture { Wait = true };
         await using var app = await StartAsync(state);
         var checks = app.Services.GetRequiredService<HealthCheckService>();
-        var report = await checks.CheckHealthAsync(r => r.Name == "test.optional", TestContext.Current.CancellationToken);
-        Assert.Equal(HealthStatus.Degraded, report.Status);
-        Assert.Equal("Unhealthy", report.Entries["test.optional"].Data["rawStatus"]);
+        var report = await checks.CheckHealthAsync(r => r.Name == "test.worker", TestContext.Current.CancellationToken);
+        Assert.Equal(HealthStatus.Unhealthy, report.Status);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         state.OnCheck = cancel.Cancel;
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => checks.CheckHealthAsync(r => r.Name == "test.optional", cancel.Token));
-    }
-
-    [Theory]
-    [InlineData(false, HealthStatus.Healthy)]
-    [InlineData(true, HealthStatus.Unhealthy)]
-    public async Task Aggregate_AcceptsEmptyPlacement_BlocksAnEntirelyFaultedHost(bool active, HealthStatus expected)
-    {
-        var state = new ProbeFixture { Faulted = true, Active = active, Sibling = false };
-        await using var app = await StartAsync(state);
-        var report = await app.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(
-            r => r.Tags.Contains("ready"), TestContext.Current.CancellationToken);
-        Assert.Equal(expected, report.Entries["monica.application.roles"].Status);
-        Assert.Equal(active, report.Entries.ContainsKey("test.optional"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => checks.CheckHealthAsync(r => r.Name == "test.worker", cancel.Token));
     }
 
     private static async Task<WebApplication> StartAsync(ProbeFixture state)
@@ -103,14 +89,15 @@ public sealed class RoleReadinessTests
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton<IRoleHealthStateProvider>(state);
-        builder.Services.AddSingleton<IRoleProbeStateSink>(state);
+        builder.Services.AddSingleton<IRolePlacement>(state);
         builder.Services.AddScoped<OwnedCheck>();
         builder.Services.AddHealthChecks()
-            .AddMonicaReadinessCheck<OwnedCheck>("test.optional", tags: ["live"], timeout: TimeSpan.FromMilliseconds(75))
+            .AddMonicaReadinessCheck<OwnedCheck>("test.worker", tags: ["live"], timeout: TimeSpan.FromMilliseconds(75))
             .AddCheck("test.infrastructure", () => state.InfrastructureHealthy ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy(), tags: ["ready"]);
         builder.AddMonica(m =>
         {
             m.ConfigureTypeDiscovery(d => d.ExcludeDefault().Add(typeof(ModuleHealthCheck).Assembly));
+            m.AddAuthorization(auth => auth.For(HealthCheckPermissions.View).AllowAnonymous());
             m.AddHealthCheck();
         });
         var app = builder.Build();
@@ -144,27 +131,19 @@ public sealed class RoleReadinessTests
         }
     }
 
-    private sealed class ProbeFixture : IRoleHealthStateProvider, IRoleProbeStateSink
+    private sealed class ProbeFixture : IRoleHealthStateProvider, IRolePlacement
     {
         public Action? OnCheck;
         public int Created, Disposed;
-        public bool Active = true, Sibling = true, InfrastructureHealthy = true, Faulted, Healthy, Wait, Degraded;
-        public RoleCriticality Criticality = RoleCriticality.Optional;
-        public RoleFaultPolicyMode Mode = RoleFaultPolicyMode.Auto;
+        public bool Active = true, InfrastructureHealthy = true, Healthy, Wait;
+        public string? GetRoleId(Type implementationType, Type? registrationOwner = null) =>
+            implementationType == typeof(OwnedCheck) ? "worker" : null;
+        public bool IsRoleActive(string roleId) => roleId == "worker" && Active;
+        public IReadOnlyList<string> GetAssignedRoles(IReadOnlyList<string> requiredByRoles) =>
+            requiredByRoles.Where(IsRoleActive).ToArray();
 
-        public string? GetRoleId(Type implementationType, Type? registrationOwner = null) => implementationType == typeof(OwnedCheck) ? "optional" : null;
-        public bool IsRoleFaulted(string roleId) => roleId == "optional" && Faulted;
-        public void Report(string roleId, string registrationName, bool degraded) => Degraded = degraded;
-
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false)
-        {
-            var status = !Active ? RoleHealthStatus.Inactive : Faulted ? RoleHealthStatus.Faulted : Degraded ? RoleHealthStatus.Degraded : RoleHealthStatus.Healthy;
-            var roles = new List<RoleHealthEntrySnapshot>
-            {
-                new("optional", "domain", "optional", "app", Criticality, null, status, DateTimeOffset.UnixEpoch, [])
-            };
-            if (Sibling) roles.Add(new("core", "domain", "core", "app", RoleCriticality.Required, null, RoleHealthStatus.Healthy, DateTimeOffset.UnixEpoch, []));
-            return new("app", "Application", "test", Mode, true, roles);
-        }
+        public RoleHealthSnapshot GetSnapshot() => new("app", "Application", "test",
+            [new("worker", "domain", "worker", Active ? "app" : "peer",
+                Active ? RoleHealthStatus.Unobserved : RoleHealthStatus.Inactive, 0, 0)]);
     }
 }

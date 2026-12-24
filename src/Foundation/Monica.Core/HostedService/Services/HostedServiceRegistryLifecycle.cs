@@ -33,18 +33,18 @@ internal sealed class HostedServiceRegistryLifecycle(
         ValidateDistinctInstances(hostedServices);
 
         var subscriptions = new List<IDisposable>(hostedServices.Length * 2);
-        var runtimeOwners = new List<IHostedServiceRuntimeOwner>(hostedServices.Length);
         try
         {
-            // Materialize identity before attaching observers so every observer sees the same immutable runtime identity.
-            foreach (var service in hostedServices)
+            var placement = serviceProvider.GetService<Monica.Core.ApplicationRoles.IRolePlacement>();
+            var catalog = serviceProvider.GetRequiredService<HostedServiceDescriptorCatalog>();
+            var descriptors = placement is null ? null : catalog
+                .GetDescriptors().Where(descriptor => !descriptor.IsKeyedService).ToArray();
+            for (var index = 0; index < allServices.Length; index++)
             {
-                if (service is IHostedServiceRuntimeOwner runtimeOwner)
-                {
-                    runtimeOwners.Add(runtimeOwner);
-                }
-
-                _ = service.RuntimeInfo;
+                if (allServices[index] is not IMoHostedService service) continue;
+                var info = service.RuntimeInfo;
+                if (placement is not null)
+                    info.RoleId = catalog.GetRoleId(descriptors![index], service.GetType(), placement);
             }
 
             foreach (var service in hostedServices)
@@ -55,7 +55,6 @@ internal sealed class HostedServiceRegistryLifecycle(
                 }
             }
 
-            serviceProvider.GetService<HostedServiceRoleParticipant>()?.Bind(allServices);
             registryWriter.Publish(hostedServices);
         }
         catch (Exception exception)
@@ -63,7 +62,6 @@ internal sealed class HostedServiceRegistryLifecycle(
             var observerRollback = DisposeSubscriptions(subscriptions);
             RetainFailedSubscriptions(observerRollback.FailedSubscriptions);
             var rollbackErrors = observerRollback.Errors;
-            rollbackErrors.AddRange(ReleaseRuntimeRegistrations(runtimeOwners));
             if (rollbackErrors.Count != 0)
             {
                 throw new AggregateException(
@@ -172,25 +170,6 @@ internal sealed class HostedServiceRegistryLifecycle(
         }
 
         return new ObserverCleanupResult(errors, failedSubscriptions);
-    }
-
-    private static IReadOnlyList<Exception> ReleaseRuntimeRegistrations(
-        IReadOnlyList<IHostedServiceRuntimeOwner> runtimeOwners)
-    {
-        var errors = new List<Exception>();
-        for (var index = runtimeOwners.Count - 1; index >= 0; index--)
-        {
-            try
-            {
-                runtimeOwners[index].ReleaseRuntimeInfo();
-            }
-            catch (Exception exception)
-            {
-                errors.Add(exception);
-            }
-        }
-
-        return errors;
     }
 
     private sealed record ObserverCleanupResult(

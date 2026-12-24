@@ -60,7 +60,7 @@
                                        aria-expanded="@((Session.IsDetailsOpen && Session.SelectedSeeder?.SeederTypeName == seeder.SeederTypeName) ? "true" : "false")">
                                         @seeder.SeederName
                                     </a>
-                                    @if (!seeder.ParticipatesInReadiness || seeder.IsRoleQuarantined)
+                                    @if (!seeder.ParticipatesInReadiness)
                                     {
                                         <small class="seeder-participation-note">@L.GetReadinessText(seeder)</small>
                                     }

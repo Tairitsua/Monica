@@ -11,8 +11,8 @@
 .host-role i { width: .43rem; height: .43rem; border-radius: 50%; background: var(--mo-color-text-muted); }
 .host-role.healthy i { background: var(--mo-color-success); }
 .host-role.degraded i { background: var(--mo-color-warning); }
-.host-role.faulted { color: var(--mo-color-error-strong); border-color: currentColor; }
-.host-role.faulted i { background: var(--mo-color-error); }
+.host-role.unhealthy { color: var(--mo-color-error-strong); border-color: currentColor; }
+.host-role.unhealthy i { background: var(--mo-color-error); }
 .host-role b { font-size: .62rem; }
 .role-override { color: var(--mo-color-role-third); font-size: .52rem; }
 .host-role[href]:hover, .role-summary[href]:hover { text-decoration: underline; }

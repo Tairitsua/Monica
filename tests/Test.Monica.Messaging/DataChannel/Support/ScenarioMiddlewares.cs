@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Pipeline;
@@ -18,8 +17,6 @@ internal sealed class ConfigurationMiddleware : IPipelineEndpointMiddleware
 {
     public ChannelPipeline Pipe { get; set; } = null!;
     public dynamic GetMetadata() => new { Description = "Local endpoint configuration" };
-    public void CollectException(Exception exception, object? source = null, string? description = null, ILogger? logger = null) =>
-        Pipe.CollectException(exception, source ?? this, description);
 }
 
 internal sealed class MutableInfoMiddleware : PipelineInfoDisplayMiddlewareBase

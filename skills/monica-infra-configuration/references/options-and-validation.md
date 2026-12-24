@@ -80,6 +80,6 @@ A preview or apply checks the submitted fragment for invalid paths, types, and u
 
 ## Role-scoped Startup configuration
 
-Under `AddApplicationModel()`, declare `RequiredByRoles = ["ordering.reporting"]` on a Startup definition and read it after placement has frozen (inside the owning active registration or later). The assigned roles validate before startup. Accessing an unassigned (`NotRequiredOnHost`) or isolated faulted definition raises `StartupConfigurationUnavailableException`. See [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy).
+Under `AddApplicationModel()`, declare `RequiredByRoles = ["ordering.reporting"]` on a Startup definition and read it after placement has frozen (inside the owning active registration or later). Validation failures for an assigned role prevent startup. Accessing an unassigned definition (`NotRequiredOnHost`) raises `StartupConfigurationUnavailableException`. See [startup validation and role health](../../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health).
 
 `Application:DebugMode` belongs to Core's [shared debug policy](../../monica-infra-hosting/references/debug-mode.md).

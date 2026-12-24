@@ -134,6 +134,7 @@ internal sealed class RemoteCallFacade(
             // exactly what the call chain needs to answer.
             return TEnvelope.CreateRemoteFailure(failure.Status, messages.GetMessage(error))
                 .SetError(error)
+                .SetMetadata(ResultMetadataKeys.TraceId, traceId)
                 .SetMetadata(ResultMetadataKeys.RemoteService, context.Service.Name);
         }
     }

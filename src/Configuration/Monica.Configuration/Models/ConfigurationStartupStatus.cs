@@ -7,6 +7,6 @@ public enum ConfigurationStartupStatus
     Valid,
     /// <summary>No assigned role requires this explicitly scoped definition.</summary>
     NotRequiredOnHost,
-    /// <summary>The configuration failed validation and its assigned owners were quarantined.</summary>
+    /// <summary>The configuration failed validation and prevents host startup.</summary>
     Faulted
 }

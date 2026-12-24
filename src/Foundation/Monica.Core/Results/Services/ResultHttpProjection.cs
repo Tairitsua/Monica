@@ -12,12 +12,16 @@ public static class ResultHttpProjection
     public static IResult ToMinimalApiResult(IResultEnvelope response) => new EnvelopeHttpResult(response);
 
     /// <summary>Normalizes a result with the current host's canonical serialization and message policy.</summary>
-    public static void Prepare(IResultEnvelope response, HttpContext context) =>
+    public static void Prepare(IResultEnvelope response, HttpContext context)
+    {
+        var traceId = ResultTraceId.Capture(context);
+        response.SetMetadata(ResultMetadataKeys.TraceId, traceId);
         response.PrepareForPresentation(
             context.RequestServices.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions,
-            context.RequestServices.GetRequiredService<IResultErrorMessageProvider>(), ResultTraceId.Capture(context),
+            context.RequestServices.GetRequiredService<IResultErrorMessageProvider>(), traceId,
             exposeReservedDiagnostics: context.RequestServices
                 .GetRequiredService<IMonicaApplicationOptions>().DebugMode);
+    }
 
     /// <summary>Resolves the transport status; unassigned or unsupported statuses are local contract errors.</summary>
     public static int GetStatusCode(IResultEnvelope response)

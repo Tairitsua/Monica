@@ -14,29 +14,19 @@
         var peers = deployment.Roles.Where(role => role.Status == RoleHealthStatus.Inactive).GroupBy(role => role.AppId);
         <section class="system-info-evidence" aria-labelledby="system-info-roles-title">
             <EvidenceHeader Icon="@MoIcons.ShieldCheck" HeadingId="system-info-roles-title" Title="@L["Page:Roles:Title"]" Description="@L["Page:Roles:Description"]">
-                <a class="role-summary" href="@RoleHealthUrl">@L["Page:Roles:Summary", deployment.ServingCount, local.Length] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+                <a class="role-summary" href="@RoleHealthUrl">@L["Page:Roles:Summary", deployment.ObservedCount, local.Length] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
             </EvidenceHeader>
             <dl class="system-info-facts">
                 <EvidenceRow Label="@L["Page:Roles:AppId"]"><SystemInfoCopyValue Value="@deployment.AppId" /></EvidenceRow>
                 <EvidenceRow Label="@L["Page:Roles:Scope"]" Value="@Display(Snapshot.MonicaHost?.DeploymentScope)" />
                 <EvidenceRow Label="@L["Page:Roles:Topology"]" Value="@L["Page:Roles:TopologyValue", deployment.ApplicationCount, deployment.Roles.Length, local.Length]" Monospace="false" />
-                <EvidenceRow Label="@L["Page:Roles:Policy"]">
-                    <span class="evidence-chip">@(deployment.Policy == RoleFaultPolicyMode.Auto && local.Length > 0
-                        ? L[local.Length == 1 ? "Page:Roles:AutoSingle" : "Page:Roles:AutoMultiple"].Value : deployment.Policy.ToString())</span>
-                    <small class="evidence-note">@L["Page:Roles:Split", local.Count(role => role.Criticality == RoleCriticality.Required), local.Count(role => role.Criticality == RoleCriticality.Optional), local.Count(role => role.HasOverride)]</small>
-                </EvidenceRow>
                 <EvidenceRow Label="@L["Page:Roles:Assigned"]" Wide="true">
                     @if (local.Length == 0) { <span>—</span> }
                     @foreach (var role in local)
                     {
                         <a class="host-role @role.Status.ToString().ToLowerInvariant()" href="@(RoleHealthUrl is null ? null : $"{RoleHealthUrl}?role={Uri.EscapeDataString(role.Id)}")"
-                           title="@($"{role.DomainId} · {role.Status} · {role.Criticality}")">
-                            <i aria-hidden="true"></i>@role.Id @if (role.Status == RoleHealthStatus.Faulted) { <b>503</b> }
-                            @if (role.HasOverride)
-                            {
-                                <span class="role-override" title="@L["Page:Roles:Overridden"]" aria-hidden="true">◆</span>
-                                <span class="mo-visually-hidden">@L["Page:Roles:Overridden"]</span>
-                            }
+                           title="@($"{role.DomainId} · {role.Status}")">
+                            <i aria-hidden="true"></i>@role.Id
                         </a>
                     }
                 </EvidenceRow>

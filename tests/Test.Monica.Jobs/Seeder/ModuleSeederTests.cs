@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.ObservableInstance.Services;
 using Monica.Core.Results;
 using Monica.JobScheduler.Seeder.Annotations;
 using Monica.JobScheduler.Seeder.Abstractions;
@@ -105,7 +104,6 @@ public sealed class ModuleSeederTests
             lifetime,
             scheduler,
             state,
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
             Options.Create(new ModuleHostedServiceOption
             {
                 DefaultHeartbeatInterval = TimeSpan.Zero
@@ -149,7 +147,6 @@ public sealed class ModuleSeederTests
             lifetime,
             scheduler,
             state,
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
             Options.Create(new ModuleHostedServiceOption
             {
                 DefaultHeartbeatInterval = TimeSpan.Zero

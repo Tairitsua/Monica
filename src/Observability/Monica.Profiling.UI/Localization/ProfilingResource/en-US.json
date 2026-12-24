@@ -1,6 +1,10 @@
 {
   "Unavailable": {
     "Eyebrow": "OPTIONAL PROFILING MODULE",
+    "ExecutionTiming": {
+      "Title": "Execution timing is not enabled",
+      "Description": "Enable execution timing on this host to inspect running calls and completed operations."
+    },
     "MemoryAnalysis": {
       "PageTitle": "Memory Analysis Unavailable",
       "Title": "Memory analysis is not enabled",

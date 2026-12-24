@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
-using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -25,7 +24,6 @@ using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Execution;
 using Monica.Core.Identity;
 using Monica.Core.Modularity;
@@ -375,88 +373,12 @@ public sealed class ApplicationInvocationTests
     }
 
     [Fact]
-    public async Task QuarantinedRole_RejectsLocalCallsAndOwnedHttpActionsWhileOtherRolesContinueServing()
+    public async Task InvalidActiveRoleConfiguration_RejectsCompositionBeforeOpeningReceivers()
     {
-        var token = TestContext.Current.CancellationToken;
-        await using var host = await new InvocationApplicationFactory(colocated: true, receivers: true, authority: true, remoteOnly: true,
-            faultInvocation: true).CreateAsync(cancellationToken: token);
-        var meterFactory = host.Services.GetRequiredService<IMeterFactory>();
-        var rejected = new ConcurrentQueue<(string Role, string Transport, long Value)>();
-        var states = new List<(string Role, string Criticality, string Stage, int Value)>();
-        using var listener = new MeterListener
-        {
-            InstrumentPublished = (instrument, observer) =>
-            {
-                if (ReferenceEquals(instrument.Meter.Scope, meterFactory) && instrument.Meter.Name == "Monica.ApplicationModel")
-                    observer.EnableMeasurementEvents(instrument);
-            }
-        };
-        listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
-        {
-            Assert.Equal("monica.application.role.quarantined_requests", instrument.Name);
-            var labels = tags.ToArray().ToDictionary(pair => pair.Key, pair => (string)pair.Value!);
-            Assert.Equal(2, labels.Count);
-            rejected.Enqueue((labels["role_id"], labels["transport"], value));
-        });
-        listener.SetMeasurementEventCallback<int>((instrument, value, tags, _) =>
-        {
-            Assert.Equal("monica.application.role.state", instrument.Name);
-            var labels = tags.ToArray().ToDictionary(pair => pair.Key, pair => (string)pair.Value!);
-            Assert.Equal(3, labels.Count);
-            states.Add((labels["role_id"], labels["criticality"], labels["fault_stage"], value));
-        });
-        listener.Start();
-        listener.RecordObservableInstruments();
-        Assert.Equal(2, states.Count);
-        Assert.Contains(("ordering.invocation", "Optional", "StartupConfiguration", 2), states);
-        Assert.Contains(("ordering.worker", "Required", "none", 0), states);
-        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
-        foreach (var (method, path) in new[]
-        {
-            (HttpMethod.Post, ORDINARY_ROUTE), (HttpMethod.Post, CONSTRAINED_ROUTE),
-            (HttpMethod.Get, "/api/v1/Ordering/ledger"), (HttpMethod.Get, "/api/v1/Ordering/inherited-ledger"),
-            (HttpMethod.Get, "/role-owned/minimal")
-        })
-        {
-            using var request = new HttpRequestMessage(method, path);
-            if (method == HttpMethod.Post)
-                request.Content = new StringContent("malformed", Encoding.UTF8, "application/json");
-            using var response = await client.SendAsync(request, token);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-            Assert.Equal(503, body.RootElement.GetProperty("code").GetInt32());
-        }
-        using var healthy = await client.PostAsJsonAsync(WorkerRoute(host), new { request = new OrdinaryQuery() }, token);
-        Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
-        await using var scope = host.CreateScope(token);
-        var invoker = scope.Resolve<IInvocationQueryApi>();
-        var ordinary = await invoker.OrdinaryAsync(new QueryOrdinary("local"), token);
-        var constrained = await scope.Resolve<IInvocationCommandApi>().ConstrainedAsync(new CommandConstrained(1), token);
-        Assert.Equal(ResultStatus.ServiceUnavailable, ordinary.Status);
-        Assert.Equal(ResultStatus.ServiceUnavailable, constrained.Status);
-        Assert.Empty(host.Services.GetRequiredService<RecordingTransport>().Calls);
-        Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
-        Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().ConstrainedCalls);
-
-        host.Services.GetRequiredService<AuthorityChoice>().Destination = new ApplicationInvocationDestination("external", "primary");
-        var remote = await invoker.WithTransaction(ApiTransaction.Independent).OrdinaryAsync(new QueryOrdinary("authority"), token);
-        Assert.Equal(501, remote.Data);
-        Assert.StartsWith("https://primary.test/external/", Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls).Uri);
-
-        var coordinator = host.Services.GetRequiredService<IRoleFaultCoordinator>();
-        var fault = RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, typeof(IWorkerQueryApi));
-        await coordinator.ReportRuntimeResourceFaultAsync("ordering.worker", false, fault, token);
-        states.Clear();
-        listener.RecordObservableInstruments();
-        Assert.Contains(("ordering.worker", "Required", "RuntimeResource", 1), states);
-        await coordinator.ReportRuntimeResourceFaultAsync("ordering.worker", true, fault, token);
-        states.Clear();
-        listener.RecordObservableInstruments();
-        Assert.Contains(("ordering.worker", "Required", "RuntimeResource", 2), states);
-        Assert.Equal(7, rejected.Count);
-        Assert.All(rejected, point => Assert.Equal(("ordering.invocation", 1L), (point.Role, point.Value)));
-        Assert.Equal(5, rejected.Count(point => point.Transport == "http"));
-        Assert.Equal(2, rejected.Count(point => point.Transport == "local"));
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => new InvocationApplicationFactory(colocated: true,
+            receivers: true, authority: true, remoteOnly: true, faultInvocation: true)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("InvocationStartup", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     private static string WorkerRoute(MonicaTestApplication host) =>
@@ -488,7 +410,6 @@ public sealed class ApplicationInvocationTests
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["InvocationStartup:Capacity"] = "0",
-                    ["Application:RoleFaultPolicy:RoleCriticalityOverrides:ordering.invocation"] = "Optional"
                 });
         }
 

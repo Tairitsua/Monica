@@ -27,12 +27,12 @@ public sealed class ObservableViewQuery
     internal string? this[string key] => _values.TryGetValue(key, out var values) &&
         !string.IsNullOrWhiteSpace(values[0]) ? values[0] : null;
     internal string Search => this["q"]?.Trim() ?? "";
+    internal string? Registration => this["registration"];
     internal string? Inspector => this["inspect"];
     internal string Timeline => this["tab"] switch
     {
         "exceptions" => "exceptions",
-        "transitions" => "transitions",
-        "timeline" or "history" => "timeline",
+        "timeline" => "timeline",
         "current" => "current",
         null when _exceptionRoute => "exceptions",
         _ => "current"
@@ -68,7 +68,7 @@ public sealed class ObservableViewQuery
     internal static string Epoch(DateTime instant) => new DateTimeOffset(instant).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>Qualifies a timeline position by the tracker that owns its sequence.</summary>
+/// <summary>Qualifies a timeline position by the resource that owns its sequence.</summary>
 /// <param name="Id">Registry instance ID.</param>
 /// <param name="Tab">Initial evidence view, optionally including a timeline filter.</param>
 /// <param name="Sequence">Position within this registration, when known.</param>

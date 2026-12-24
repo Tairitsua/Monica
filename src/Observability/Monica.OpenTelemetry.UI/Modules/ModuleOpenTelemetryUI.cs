@@ -19,7 +19,7 @@ public static class ModuleOpenTelemetryUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers the OpenTelemetry dashboard UI module and applies optional module configuration.
+        /// Registers the metrics dashboard. Select UseInProcessCollector separately to supply data.
         /// </summary>
         /// <param name="action">Optional module option configuration delegate.</param>
         /// <returns>The host-bound OpenTelemetry UI registration.</returns>
@@ -32,15 +32,15 @@ public static class ModuleOpenTelemetryUIBuilderExtensions
 }
 
 /// <summary>
-/// UI module that contributes the OpenTelemetry metrics dashboard and enables Monica's in-process collector.
+/// Contributes the metrics dashboard independently of telemetry collection.
 /// </summary>
 public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, IUIModule
 {
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleOpenTelemetry, ModuleOpenTelemetryOption>(
-            static option => option.EnableInProcessCollector = true);
+        module.AfterIfPresent<ModuleOpenTelemetry>();
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(OpenTelemetryPermissions.Declare);
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<OpenTelemetryUIResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
@@ -74,7 +74,9 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleOpenTelemetryUIOption> context)
     {
-        context.Services.AddScoped<OpenTelemetryDashboardPageStateFactory>();
+        if (context.Modules.TryGet<ModuleOpenTelemetry, ModuleOpenTelemetryOption>(out var options)
+            && options is { EnableInProcessCollector: true })
+            context.Services.AddScoped<OpenTelemetryDashboardPageStateFactory>();
     }
 }
 

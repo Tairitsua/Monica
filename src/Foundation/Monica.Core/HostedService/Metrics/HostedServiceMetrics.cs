@@ -2,7 +2,6 @@ using System.Diagnostics.Metrics;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Abstractions.Internal;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Models;
 
 namespace Monica.Core.HostedService.Metrics;
 
@@ -18,7 +17,6 @@ internal sealed class HostedServiceMetrics : IHostedServiceRuntimeObserver
     private const string OUTCOME_TAG_NAME = "outcome";
     private const string STATE_TAG_NAME = "state";
     private const string MODULE_UNKNOWN = "unknown";
-    private const string STATE_UNKNOWN = "unknown";
     private const string OUTCOME_SUCCESS = "success";
     private const string OUTCOME_FAILED = "failed";
 
@@ -52,29 +50,18 @@ internal sealed class HostedServiceMetrics : IHostedServiceRuntimeObserver
     {
         ArgumentNullException.ThrowIfNull(service);
 
-        ObservableInstanceTracker.StateChangedHandler handler =
-            stateChange => RecordTransition(service, stateChange);
-        var tracker = service.RuntimeInfo.Tracker;
-        tracker.StateChanged += handler;
-        return new StateChangedSubscription(tracker, handler);
-    }
+        void OnTransition(HostedServiceState previous, HostedServiceState current, bool failed)
+        {
+            _transitions.Add(1,
+                new KeyValuePair<string, object?>(MODULE_TAG_NAME, FormatModule(service.ServiceGroupId)),
+                new KeyValuePair<string, object?>(SERVICE_NAME_TAG_NAME, service.ServiceName),
+                new KeyValuePair<string, object?>(FROM_TAG_NAME, FormatState(previous)),
+                new KeyValuePair<string, object?>(TO_TAG_NAME, FormatState(current)),
+                new KeyValuePair<string, object?>(OUTCOME_TAG_NAME, failed ? OUTCOME_FAILED : OUTCOME_SUCCESS));
+        }
 
-    private void RecordTransition(IMoHostedService service, ObservableStateEntry stateChange)
-    {
-        var from = stateChange.PreviousState is HostedServiceState previousState
-            ? FormatState(previousState)
-            : STATE_UNKNOWN;
-        var to = stateChange.CurrentState is HostedServiceState currentState
-            ? FormatState(currentState)
-            : STATE_UNKNOWN;
-
-        _transitions.Add(
-            1,
-            new KeyValuePair<string, object?>(MODULE_TAG_NAME, FormatModule(service.ServiceGroupId)),
-            new KeyValuePair<string, object?>(SERVICE_NAME_TAG_NAME, service.ServiceName),
-            new KeyValuePair<string, object?>(FROM_TAG_NAME, from),
-            new KeyValuePair<string, object?>(TO_TAG_NAME, to),
-            new KeyValuePair<string, object?>(OUTCOME_TAG_NAME, stateChange.Exception is null ? OUTCOME_SUCCESS : OUTCOME_FAILED));
+        service.RuntimeInfo.StateChanged += OnTransition;
+        return new StateChangedSubscription(service.RuntimeInfo, OnTransition);
     }
 
     private Measurement<int>[] ObserveHostedServiceStates()
@@ -96,7 +83,7 @@ internal sealed class HostedServiceMetrics : IHostedServiceRuntimeObserver
 
     private static string? GetServiceModule(HostedServiceRuntimeInfo service)
     {
-        return service.Tracker.GroupId;
+        return service.GroupId;
     }
 
     private static string FormatModule(string? module)
@@ -112,8 +99,8 @@ internal sealed class HostedServiceMetrics : IHostedServiceRuntimeObserver
     private readonly record struct HostedServiceStateKey(string Module, string ServiceName, string State);
 
     private sealed class StateChangedSubscription(
-        ObservableInstanceTracker tracker,
-        ObservableInstanceTracker.StateChangedHandler handler) : IDisposable
+        HostedServiceRuntimeInfo runtime,
+        Action<HostedServiceState, HostedServiceState, bool> handler) : IDisposable
     {
         private int _disposed;
 
@@ -121,7 +108,7 @@ internal sealed class HostedServiceMetrics : IHostedServiceRuntimeObserver
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0)
             {
-                tracker.StateChanged -= handler;
+                runtime.StateChanged -= handler;
             }
         }
     }

@@ -106,6 +106,17 @@ public sealed class ChainTracingEfOptionsTests
         await database.Database.CloseConnectionAsync();
     }
 
+    [Fact]
+    public async Task ExplicitAttachment_WhenEfTracingWasNotSelected_ShouldRejectConfiguration()
+    {
+        await using var app = await new Factory("unbound").CreateAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(app.Services.GetService<IChainTracing>());
+        var options = new DbContextOptionsBuilder<OptionsContext>();
+        var error = Assert.Throws<InvalidOperationException>(() => options.UseChainTracing(app.Services));
+        Assert.Contains("UseEntityFrameworkCoreTracing", error.Message, StringComparison.Ordinal);
+    }
+
     private static Task<int> Read(DbContext database) => database.Database.SqlQueryRaw<int>("SELECT 42 AS Value")
         .SingleAsync(TestContext.Current.CancellationToken);
 
@@ -120,7 +131,10 @@ public sealed class ChainTracingEfOptionsTests
     {
         protected override void ConfigureMonica(IMonicaBuilder monica)
         {
-            monica.AddChainTracing().UseEntityFrameworkCoreTracing().UseEntityFrameworkCoreTracing();
+            monica.ConfigureApplication(options => options.DebugMode = true);
+            var tracing = monica.AddChainTracing();
+            if (mode != "unbound")
+                tracing.UseEntityFrameworkCoreTracing().UseEntityFrameworkCoreTracing();
             if (mode == "repository")
                 monica.AddRepository().AddDbContext<RepositoryContext>(options =>
                     options.UseSqlite("Data Source=:memory:"));

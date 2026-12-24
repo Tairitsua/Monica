@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Monica.Core.ApplicationRoles;
 
 namespace Monica.BuildingBlocks.Models;
 
@@ -34,14 +33,16 @@ public enum BuildingBlockRuntimeStatus
 {
     /// <summary>The serving host did not supply applicable application role evidence.</summary>
     NotApplicable,
-    /// <summary>The role is assigned and has yet to finish initializing.</summary>
+    /// <summary>The resource is still initializing.</summary>
     Initializing,
-    /// <summary>The assigned role reports healthy.</summary>
+    /// <summary>The local resource reports healthy.</summary>
     Healthy,
-    /// <summary>The assigned role is running with degraded health.</summary>
+    /// <summary>The local resource is running with degraded health.</summary>
     Degraded,
-    /// <summary>The assigned role is quarantined on the serving instance.</summary>
-    Faulted,
+    /// <summary>One or more local instances report unhealthy.</summary>
+    Unhealthy,
+    /// <summary>No current facts were supplied for this assigned block.</summary>
+    Unobserved,
     /// <summary>The executable does not run the role or operation on this instance.</summary>
     Inactive,
     /// <summary>The block is loaded as shared code without an execution role.</summary>
@@ -50,20 +51,18 @@ public enum BuildingBlockRuntimeStatus
     HostActive
 }
 
-/// <summary>Joins a catalog record with a single observation of placement and role health.</summary>
+/// <summary>Joins a catalog record with a single observation of placement and resource health.</summary>
 /// <param name="Status">Current-instance posture, never inferred remote health.</param>
 /// <param name="IsLocallyAvailable">Whether the executable includes the implementation or, for a published operation, its handler.</param>
 /// <param name="RequiredRole">The role required by the published request.</param>
 /// <param name="EffectiveRoleId">The role used for placement or health evidence.</param>
 /// <param name="AssignedAppId">Logical owner of the effective role, when known.</param>
-/// <param name="Criticality">The effective criticality on this instance.</param>
-/// <param name="FaultStage">The latest observed role fault stage, when available.</param>
-/// <param name="FaultSummary">The latest safe role fault summary, when available.</param>
+/// <param name="FaultSummary">The safe reason supplied by an affected resource, when available.</param>
 /// <param name="IsPassiveDomainCore">Whether the block is shared domain core code without an execution role.</param>
 public sealed record BuildingBlockRuntimePosture(
     BuildingBlockRuntimeStatus Status, bool IsLocallyAvailable, string? RequiredRole = null,
-    string? EffectiveRoleId = null, string? AssignedAppId = null, RoleCriticality? Criticality = null,
-    RoleFaultStage? FaultStage = null, string? FaultSummary = null, bool IsPassiveDomainCore = false)
+    string? EffectiveRoleId = null, string? AssignedAppId = null,
+    string? FaultSummary = null, bool IsPassiveDomainCore = false)
 {
     /// <summary>Gets whether this observation places the block in active service on the serving host.</summary>
     public bool IsWorkingInCurrentHost => IsLocallyAvailable && Status is BuildingBlockRuntimeStatus.Healthy
@@ -78,7 +77,7 @@ public enum BuildingBlockInvocationRoute
     Local,
     /// <summary>Uses a local handler across ownership boundaries under the local-first rule.</summary>
     LocalFirst,
-    /// <summary>Uses the locally active required role and is subject to its health.</summary>
+    /// <summary>Uses the locally active required role on this host.</summary>
     LocalActiveOwner,
     /// <summary>Requires a role assigned to a peer application.</summary>
     RemoteActiveOwner,
@@ -91,7 +90,7 @@ public enum BuildingBlockInvocationRoute
 /// <param name="OperationId">Published operation identity.</param>
 /// <param name="RequiredRole">The role required by the request, when declared.</param>
 /// <param name="TargetAppId">Logical destination application.</param>
-/// <param name="RiskStatus">Observed health when the request terminates at an assigned local role.</param>
+/// <param name="RiskStatus">Observed state of the local target implementation, when available.</param>
 public sealed record BuildingBlockInvocation(
     BuildingBlockInvocationRoute Route, string OperationId, string? RequiredRole, string TargetAppId,
     BuildingBlockRuntimeStatus? RiskStatus = null);

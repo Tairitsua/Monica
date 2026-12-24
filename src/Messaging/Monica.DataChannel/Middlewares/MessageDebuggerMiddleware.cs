@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Monica.Core.Diagnostics;
 using System.Collections.ObjectModel;
 using Monica.Core.Extensions;
@@ -212,7 +213,7 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
         }
         catch (Exception ex)
         {
-            CollectException(ex, this, "Message debugging failed.");
+            Pipe.Logger.LogError(ex, "Message debugging failed on {ChannelId} {ChannelInstanceId}.", Pipe.Id, Pipe.InstanceId);
         }
 
         return false;

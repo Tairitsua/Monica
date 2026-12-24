@@ -10,8 +10,11 @@ Both scoped diagnostic facades (`HealthCheckFacade` and `RoleHealthFacade`) requ
 
 ## Role readiness and companion UI
 
-`monica.application.roles` contributes to readiness only. Under `Auto` or `IsolateAll`, a degraded or isolated optional role with a healthy sibling makes this check `Degraded`. It becomes `Unhealthy` if a required role faults, `FailFast` has a quarantined role, or the host has active roles and none is `Healthy` or `Degraded`.
+Only checks tagged `ready` determine readiness. With `AddApplicationModel()`, Monica uses the typed check and registration owner to filter out readiness checks belonging to roles assigned elsewhere. Active checks keep their native failure status and timeout. Tag a check `live` only if it also determines whether the process should survive.
 
-An isolated optional role's own readiness check reports `Degraded`. A running optional role's `Unhealthy` probe becomes `Degraded` only if the host has multiple active roles and `Application:RoleFaultPolicy:CapOptionalRoleHealthChecksAtDegraded` is enabled. Only `Auto` enables this by default. With `IsolateAll` defaults the failing probe makes readiness return HTTP 503 even with a healthy sibling. See [application model](../../monica-infra-hosting/references/application-model.md).
+`monica.AddHealthCheckUI()` adds `/health-checks` and `/health-checks/roles`. Both require `HealthCheck.View`. The host page and `HealthCheckFacade.GetSnapshotAsync` execute checks. The role page and `RoleHealthFacade.GetSnapshotAsync` read two separate sources without executing a check.
 
-`monica.AddHealthCheckUI()` adds `/health-checks` (10-second refresh by default, `?entry=<name>`) and `/health-checks/roles` for placement and policy diagnostics. Both run with or without the Shell and require `HealthCheck.View`. In the host list, use Up, Down, Home and End to preview a check. Role cells also support Left and Right. These keys stay inside the focused list. Enter or Space opens the selected evidence. An installation without an application model offers a return link to host health. See $monica-infra-ui (`references/shell-and-access.md`).
+- **Current health** summarizes the resources each local role owns. Compare the number reporting health with the total in the module snapshots. See [role placement and coverage](../../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health).
+- **Last readiness probe** shows the last actual readiness endpoint response, its time and named check results. An instance with no response shows “Not probed”. The page marks results older than five minutes stale. An old result says nothing about the current freshness of a dependency.
+
+Use the host page to run a fresh check. A liveness request or programmatic check leaves the last readiness response unchanged. Without an application model, use the host page directly.

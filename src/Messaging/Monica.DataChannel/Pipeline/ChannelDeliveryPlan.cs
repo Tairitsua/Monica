@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.DataChannel.Abstractions.Pipeline;
@@ -8,27 +7,15 @@ namespace Monica.DataChannel.Pipeline;
 internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] Steps, bool HasReceiver, Type SourceType, Type DestinationType)
 {
     internal int MiddlewareCount => Steps.Length - (HasReceiver ? 1 : 0);
-    private static readonly ActivitySource ActivitySource = new("Monica.DataChannel");
 
     internal async ValueTask DeliverAsync(IServiceProvider services, ChannelDataContext data, ChannelPipeline pipeline,
         IPipelineEndpoint destination, CancellationToken token)
     {
-        using var activity = ActivitySource.StartActivity("channel.deliver");
-        activity?.SetTag("channel.id", pipeline.Id);
-        activity?.SetTag("channel.direction", Direction.ToString());
         if (Steps.Length == 0)
         {
-            try
-            {
-                await pipeline.DispatchAsync(destination, data);
-                token.ThrowIfCancellationRequested();
-            }
-            catch (Exception error)
-            {
-                activity?.SetStatus(ActivityStatusCode.Error);
-                pipeline.CollectException(error, destination);
-                throw;
-            }
+            data.FailureStage = 0;
+            await pipeline.DispatchAsync(destination, data);
+            token.ThrowIfCancellationRequested();
             return;
         }
 
@@ -53,7 +40,6 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
                 {
                     stage.RecordFilter();
                     data.FilterReason = reason;
-                    activity?.SetTag("channel.filter.reason", reason);
                     break;
                 }
                 value = result.Message;
@@ -66,9 +52,7 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
         }
         catch (Exception error)
         {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            pipeline.CollectException(error, index < Steps.Length ? Steps[index].ComponentType : destination,
-                $"Delivery failed in {Direction} at stage {index}.");
+            data.FailureStage = index;
             (failures ??= []).Add(error);
         }
         for (var i = owned.Count - 1; i >= 0; i--)
@@ -78,7 +62,11 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
                 if (owned[i] is IAsyncDisposable asynchronous) await asynchronous.DisposeAsync();
                 else if (owned[i] is IDisposable disposable) disposable.Dispose();
             }
-            catch (Exception error) { (failures ??= []).Add(error); }
+            catch (Exception error)
+            {
+                if (failures is null) data.FailureStage = i;
+                (failures ??= []).Add(error);
+            }
         }
         try { await scope.DisposeAsync(); }
         catch (Exception error) { (failures ??= []).Add(error); }

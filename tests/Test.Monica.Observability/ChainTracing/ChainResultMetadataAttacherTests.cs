@@ -1,7 +1,6 @@
 using Monica.Core;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.ExceptionHandling.Services;
@@ -39,7 +38,7 @@ public sealed class ChainResultMetadataAttacherTests
         var document = ExceptionDiagnosticProjection.GetOrCreate(response);
         document.ExceptionId = ExceptionDiagnosticProjection.Capture(document, failure);
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         var metadata = Serialize(response).GetProperty("metadata");
         var diagnostics = metadata.GetProperty("diagnostics");
@@ -68,7 +67,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root);
         var response = Result.Failure("Safe message");
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         var metadata = Serialize(response).GetProperty("metadata");
         metadata.GetProperty("diagnostics").GetProperty("exceptions").GetArrayLength().Should().Be(2);
@@ -91,7 +90,7 @@ public sealed class ChainResultMetadataAttacherTests
         document.ExceptionId = ExceptionDiagnosticProjection.Capture(document, failure);
         document.Request = new DiagnosticRequest("POST", "/local-operation", "Action", DateTime.UtcNow);
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         ExceptionDiagnosticProjection.GetOrCreate(response).Should().BeSameAs(document);
         var metadata = Serialize(response).GetProperty("metadata");
@@ -115,7 +114,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root);
         var response = Result.Failure("Safe message");
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         var metadata = Serialize(response).GetProperty("metadata");
         var exceptions = metadata.GetProperty("diagnostics").GetProperty("exceptions");
@@ -139,8 +138,8 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root, "Exception", false, new InvalidOperationException("local failure"));
         var attacher = CreateAttacher();
 
-        attacher.Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
-        attacher.Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        attacher.Attach(tracing.GetCurrentChain(), response);
+        attacher.Attach(tracing.GetCurrentChain(), response);
 
         var metadata = Serialize(response).GetProperty("metadata");
         metadata.GetProperty("chain").GetProperty("operation").GetString().Should().Be("Action");
@@ -175,7 +174,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root);
         var mapped = success ? downstream.WithData(7).WithoutData() : Result.FromFailure<int>(downstream).WithoutData();
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), mapped);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), mapped);
 
         var chain = Serialize(mapped).GetProperty("metadata").GetProperty("chain");
         chain.TryGetProperty("remote", out _).Should().BeFalse();
@@ -198,7 +197,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root, "Result(InternalError)", false);
         var response = Result.Failure("Dependencies failed");
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         var children = Serialize(response).GetProperty("metadata").GetProperty("chain").GetProperty("children");
         children.GetArrayLength().Should().Be(2);
@@ -226,7 +225,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(remoteNode, "Result(InternalError)", false);
         tracing.EndTrace(root, "Exception", false, new InvalidOperationException("local failure"));
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         ExceptionDiagnosticProjection.GetOrCreate(response).Should().NotBeSameAs(remoteDocument);
         var metadata = Serialize(response).GetProperty("metadata");
@@ -245,7 +244,7 @@ public sealed class ChainResultMetadataAttacherTests
         tracing.EndTrace(root);
         var response = RemoteResponse("actor-host", "remote-trace");
 
-        CreateAttacher().Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+        CreateAttacher().Attach(tracing.GetCurrentChain(), response);
 
         var metadata = Serialize(response).GetProperty("metadata");
         metadata.GetProperty("chain").GetProperty("operation").GetString().Should().Be("Action");

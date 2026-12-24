@@ -7,6 +7,7 @@ using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution.Http;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
+using Monica.Core.Results.Services;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -46,19 +47,25 @@ public sealed class ApplicationEndpointTracingTests
     {
         await using var application = await new ChainTracingTestApplicationFactory(exposeDiagnostics).CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
-        var services = application.Services;
-        var context = new DefaultHttpContext();
-        var trace = services.GetRequiredService<IApplicationEndpointTracing>().Begin(context, "Test.Get", "Test.Get.get");
-        var tracing = services.GetRequiredService<IChainTracing>();
-        var database = tracing.BeginTrace("SELECT 1", null);
-        tracing.EndTrace(database);
+        using var scope = application.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var context = new DefaultHttpContext { RequestServices = services };
+        var endpoint = services.GetService<IApplicationEndpointTracing>();
+        (endpoint is not null).Should().Be(exposeDiagnostics);
+        var trace = endpoint?.Begin(context, "Test.Get", "Test.Get.get");
+        if (services.GetService<IChainTracing>() is { } tracing)
+        {
+            var database = tracing.BeginTrace("SELECT 1", null);
+            tracing.EndTrace(database);
+        }
         var response = Result.Failure("Safe failure");
-
-        trace.Complete(response);
+        trace?.Complete(response);
+        ResultHttpProjection.Prepare(response, context);
 
         var metadata = JsonSerializer.SerializeToElement(response, new JsonSerializerOptions(JsonSerializerDefaults.Web))
             .GetProperty("metadata");
-        metadata.TryGetProperty("traceId", out _).Should().BeTrue();
+        metadata.GetProperty("traceId").GetString().Should().Be(ResultTraceId.Capture(context));
+        metadata.GetProperty("error").GetProperty("traceId").GetString().Should().Be(ResultTraceId.Capture(context));
         metadata.TryGetProperty("chain", out var chain).Should().Be(exposeDiagnostics);
         if (exposeDiagnostics) chain.ToString().Should().Contain("SELECT 1");
     }

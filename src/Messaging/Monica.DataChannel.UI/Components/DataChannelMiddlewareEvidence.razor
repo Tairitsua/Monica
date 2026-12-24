@@ -1,3 +1,5 @@
+@using Monica.DataChannel.UI.Abstractions
+@inject IEnumerable<IDataChannelMiddlewareRowAction> RowActions
 @using Monica.Modules
 @using Monica.UI.Authorization
 @using System.Text.Json
@@ -185,6 +187,16 @@
                         }
                     </span>
                 </button>
+                @foreach (var action in RowActions.Where(item => item.IsVisible(Channel.Id, component)).OrderBy(item => item.Order))
+                {
+                    <div class="dc-mw-row-actions">
+                        <button type="button" class="btn btn-sm btn-outline @action.Role.ToCssClass()" title="@action.Tooltip"
+                                @onclick="() => action.ExecuteAsync(Channel.Id, component)">
+                            <MoIcon Icon="@action.Icon" Size="14px" />
+                            <span>@action.Tooltip</span>
+                        </button>
+                    </div>
+                }
                 @if (component.CanDebugMessages)
                 {
                     <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">

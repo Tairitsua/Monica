@@ -33,18 +33,18 @@ public sealed class EventReceiveDispatcher(
         cancellationToken.ThrowIfCancellationRequested();
         if (messages.Count == 0) throw new ArgumentException("A receive batch cannot be empty.", nameof(messages));
         var subscription = registry.GetById(id)
-            ?? throw new InvalidOperationException($"Event subscription '{id}' no longer exists.");
-        EventSubscription.EnsureRoleAvailable(subscription);
-        if (!subscription.IsBatch || subscription.Scope != EventSubscriptionScope.Distributed
-            || !EventSubscription.HasDeliveryState(subscription, allowHeld))
+            ?? throw new EventDeliveryNotAcceptedException($"Event subscription '{id}' no longer exists.");
+        if (!subscription.IsBatch || subscription.Scope != EventSubscriptionScope.Distributed)
             throw new InvalidOperationException($"Event subscription '{id}' is not eligible for batch delivery.");
+        if (!EventSubscription.HasDeliveryState(subscription, allowHeld))
+            throw new EventDeliveryNotAcceptedException($"Event subscription '{id}' stopped before batch delivery.");
         var inputs = messages.ToArray();
         foreach (var message in inputs)
             if (message.Scope != subscription.Scope || message.Metadata.TopicName != subscription.TopicName
                 || message.Metadata.ServiceKey != subscription.ServiceKey)
                 throw new ArgumentException("A receive batch must match the selected subscription's scope, topic and bus.", nameof(messages));
         var payloads = inputs.Select(message => Deserialize(message, subscription.EventType)).ToArray();
-        await EventHandlerDispatcher.DispatchBatchAsync(subscription, invoker, payloads,
+        await EventHandlerDispatcher.DispatchBatchAsync(subscription, invoker, logger, payloads,
             inputs.Select(message => message.Metadata).ToArray(), cancellationToken, allowHeld).ConfigureAwait(false);
     }
 
@@ -80,7 +80,6 @@ public sealed class EventReceiveDispatcher(
             ?? throw new InvalidOperationException($"Event subscription '{id}' no longer exists.")).ToArray();
         foreach (var subscription in subscriptions)
         {
-            EventSubscription.EnsureRoleAvailable(subscription);
             if (!EventSubscription.HasDeliveryState(subscription, allowHeld)
                 || subscription.Scope != message.Scope
                 || subscription.TopicName != message.Metadata.TopicName
@@ -96,19 +95,13 @@ public sealed class EventReceiveDispatcher(
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
         var metadata = message.Metadata;
-        // Check every matching role before invoking any handler on the shared broker acknowledgment.
         var active = registry.GetAll().AsEnumerable()
             .Where(subscription => subscription.TopicName == metadata.TopicName &&
                                    subscription.ServiceKey == metadata.ServiceKey &&
                                    subscription.Scope == message.Scope &&
                                    subscription.ReceiverInstanceId == receiverInstanceId &&
                                    (!filterWorkloadOwner || subscription.WorkloadOwner == workloadOwner))
-            .Where(subscription =>
-            {
-                var state = subscription.State;
-                EventSubscription.EnsureRoleAvailable(subscription);
-                return state == EventSubscriptionState.Active;
-            }).ToArray();
+            .Where(subscription => subscription.State == EventSubscriptionState.Active).ToArray();
         await DispatchSelectedAsync(message, active, cancellationToken, allowHeld: false).ConfigureAwait(false);
     }
 
@@ -119,8 +112,10 @@ public sealed class EventReceiveDispatcher(
         var eventTypes = subscriptions.Select(subscription => subscription.EventType).Distinct().ToArray();
         if (eventTypes.Length == 0)
         {
-            throw new InvalidOperationException(
-                $"No eligible {message.Scope} event subscription exists for '{metadata.TopicName}'.");
+            var reason = $"No eligible {message.Scope} event subscription exists for '{metadata.TopicName}'.";
+            if (message.Scope == EventSubscriptionScope.Distributed)
+                throw new EventDeliveryNotAcceptedException(reason);
+            throw new InvalidOperationException(reason);
         }
         if (eventTypes.Length != 1)
         {

@@ -88,7 +88,7 @@ public class DefaultServiceDiscoveryClientInfo(
             instanceState.Diagnostics = diagnostics with
             {
                 RoleHealth = roleHealth.GetSnapshot().Roles.Where(role => role.IsActiveOnCurrentHost)
-                    .Select(role => new RegisteredRoleHealth(role.RoleId, role.Status, role.LastTransitionAt)).ToArray()
+                    .Select(role => new RegisteredRoleHealth(role.RoleId, role.Status, role.ResourceCount, role.ObservedCount)).ToArray()
             };
         }
 

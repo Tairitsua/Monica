@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,18 +20,12 @@ internal sealed class SeederScheduler(
     IOptions<Monica.Modules.ModuleSeederOption> options,
     ILogger<SeederScheduler> logger,
     IHostApplicationLifetime? applicationLifetime = null,
-    IRoleHealthStateProvider? roles = null,
-    IRoleFaultCoordinator? roleFaults = null,
-    IRoleProbeStateSink? probes = null) : ISeederExecutor, IRoleLifecycleParticipant
+    IRolePlacement? roles = null) : ISeederExecutor
 {
     private readonly Monica.Modules.ModuleSeederOption _options = options.Value;
-    private readonly ConcurrentDictionary<string, RoleWorkAdmission> _roleAdmissions = new(StringComparer.Ordinal);
     private int _batchRunning;
     private volatile bool _startupFinished;
     private Action<SeederStateSnapshot>? _reportBatch;
-
-    public Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken) =>
-        _roleAdmissions.GetOrAdd(roleId, static _ => new()).CloseAndDrainAsync().WaitAsync(cancellationToken);
 
     public async Task RunAsync(CancellationToken cancellationToken, Action<SeederStateSnapshot>? reportBatch = null)
     {
@@ -66,7 +59,6 @@ internal sealed class SeederScheduler(
             var selected = new Dictionary<Type, SeederDescriptor>();
             void Include(SeederDescriptor node)
             {
-                if (GetQuarantinedRole(node) is { } role) throw new RoleUnavailableException(role);
                 if (node.Activation == ActivationMode.Disabled)
                     throw new SeederAdmissionException($"Seeder '{node.SeederTypeName}' is disabled in this application's placement.");
                 if (!selected.TryAdd(node.SeederType, node)) return;
@@ -157,7 +149,7 @@ internal sealed class SeederScheduler(
                          item.Result.Status == SeederStatus.Failed &&
                          item.Descriptor.FailureBehavior == SeederFailureBehavior.FailFast))
             {
-                // Cancel only this role's work in this batch. No admission gate is closed for a later retry.
+                // Other roles may continue and a later batch can retry.
                 BlockDependents(pending);
                 foreach (var active in running.Values.Where(item => item.RoleId == failure.RoleId))
                     await SignalAbortAsync(active.RoleCancellation!, failure.Descriptor).ConfigureAwait(false);
@@ -263,9 +255,6 @@ internal sealed class SeederScheduler(
             execution.Task.Result.Status == SeederStatus.Failed);
     }
 
-    private string? GetQuarantinedRole(SeederDescriptor descriptor) =>
-        roles?.GetRoleId(descriptor.SeederType) is { } roleId && roles.IsRoleFaulted(roleId) ? roleId : null;
-
     private bool IsReady(SeederDescriptor descriptor)
     {
         return descriptor.Dependencies.All(state.IsInitialized);
@@ -281,7 +270,7 @@ internal sealed class SeederScheduler(
         var role = roles?.GetRoleId(descriptor.SeederType);
         if (role is not null && !roles!.IsRoleActive(role)) role = null;
         var roleCancellation = role is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var task = ExecuteWithRetryAsync(descriptor, role, roleCancellation?.Token ?? cancellationToken);
+        var task = ExecuteWithRetryAsync(descriptor, roleCancellation?.Token ?? cancellationToken);
         running.Add(descriptor.SeederType, new RunningSeeder(descriptor, role, roleCancellation, task));
     }
 
@@ -320,7 +309,6 @@ internal sealed class SeederScheduler(
         {
             running.Remove(execution.Descriptor.SeederType, out var active);
             active!.RoleCancellation?.Dispose();
-            ReportOutcome(execution.Descriptor, execution.Result.Status);
             switch (execution.Result.Status)
             {
                 case SeederStatus.Succeeded:
@@ -347,33 +335,16 @@ internal sealed class SeederScheduler(
         }
     }
 
-    private void ReportOutcome(SeederDescriptor descriptor, SeederStatus status)
-    {
-        if (probes is not null && roles?.GetRoleId(descriptor.SeederType) is { } role)
-            probes.Report(role, $"seeder:{descriptor.SeederTypeName}", status != SeederStatus.Succeeded);
-    }
-
     private async Task<SeederExecutionResult> ExecuteWithRetryAsync(
         SeederDescriptor descriptor,
-        string? role,
         CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= descriptor.MaxAttempts; attempt++)
         {
-            var admission = role is null ? null : _roleAdmissions.GetOrAdd(role, static _ => new()).TryEnter();
-            if (role is not null && (admission is null || roles!.IsRoleFaulted(role)))
-            {
-                admission?.Dispose();
-                return new SeederExecutionResult(SeederStatus.Cancelled, new RoleUnavailableException(role));
-            }
             try
             {
-                // Release the attempt before reporting its fault. The notification drains other admitted attempts.
-                using (admission)
-                {
-                    state.MarkRunning(descriptor.SeederType, attempt);
-                    await ExecuteAttemptAsync(descriptor.SeederType, cancellationToken).ConfigureAwait(false);
-                }
+                state.MarkRunning(descriptor.SeederType, attempt);
+                await ExecuteAttemptAsync(descriptor.SeederType, cancellationToken).ConfigureAwait(false);
                 state.MarkAttemptSucceeded(descriptor.SeederType);
                 return SeederExecutionResult.Succeeded;
             }
@@ -389,24 +360,20 @@ internal sealed class SeederScheduler(
                 {
                     logger.LogError(
                         exception,
-                        "Seeder {SeederTypeName} failed terminal attempt {Attempt} of {MaxAttempts} with behavior {FailureBehavior}.",
+                        "Seeder {SeederTypeName} ({InstanceId}) failed terminal attempt {Attempt} of {MaxAttempts} with behavior {FailureBehavior}.",
                         descriptor.SeederTypeName,
+                        descriptor.InstanceId,
                         attempt,
                         descriptor.MaxAttempts,
                         descriptor.FailureBehavior);
-                    if (role is not null && roleFaults is not null &&
-                        descriptor.SeederType.IsDefined(typeof(RoleCriticalResourceAttribute), inherit: true))
-                    {
-                        roleFaults.ReportRuntimeResourceFault(role, true,
-                            RoleFaultRecord.ForResource(RoleFaultStage.SeederExecution, descriptor.SeederType));
-                    }
                     return new SeederExecutionResult(SeederStatus.Failed, exception);
                 }
 
                 logger.LogWarning(
                     exception,
-                    "Seeder {SeederTypeName} failed attempt {Attempt} of {MaxAttempts}; retrying.",
+                    "Seeder {SeederTypeName} ({InstanceId}) failed attempt {Attempt} of {MaxAttempts}; retrying.",
                     descriptor.SeederTypeName,
+                    descriptor.InstanceId,
                     attempt,
                     descriptor.MaxAttempts);
                 try
@@ -469,7 +436,6 @@ internal sealed class SeederScheduler(
 
                 pending.Remove(descriptor.SeederType);
                 state.MarkBlocked(descriptor.SeederType, unsuccessfulDependencies);
-                ReportOutcome(descriptor, SeederStatus.Blocked);
                 changed = true;
             }
         } while (changed);
@@ -482,7 +448,6 @@ internal sealed class SeederScheduler(
             if (roleId is not null && roles?.GetRoleId(descriptor.SeederType) != roleId) continue;
             pending.Remove(descriptor.SeederType);
             state.MarkCancelled(descriptor.SeederType, message);
-            ReportOutcome(descriptor, SeederStatus.Cancelled);
         }
     }
 

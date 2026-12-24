@@ -13,8 +13,8 @@ public static class ResultMetadataKeys
     public const string Diagnostics = "diagnostics";
 
     /// <summary>
-    /// Correlation identifier of the host request that produced the envelope. Set by the result metadata
-    /// filter when chain tracing is attached; safe to expose in every environment.
+    /// Public correlation identifier set by the presenting host independently of chain tracing and sampling.
+    /// A forwarded error can carry a different identifier for its original failure.
     /// </summary>
     public const string TraceId = "traceId";
 

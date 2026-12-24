@@ -58,13 +58,13 @@ public sealed class ChainTracingHttpMetadataTests
     }
 
     private static async Task<IResult> ReadAsync(HttpContext http, ChainTracingHttpProbeDbContext database,
-        IApplicationEndpointTracing tracing, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        var trace = tracing.Begin(http, "Probe.Read", "Probe.Read.get");
+        var trace = http.RequestServices.GetService<IApplicationEndpointTracing>()?.Begin(http, "Probe.Read", "Probe.Read.get");
         await Task.Yield();
         var value = await database.Database.SqlQueryRaw<int>("SELECT 42 AS Value").SingleAsync(cancellationToken);
         var envelope = Result.Success(value);
-        trace.Complete(envelope);
+        trace?.Complete(envelope);
         return envelope.GetResponse();
     }
 

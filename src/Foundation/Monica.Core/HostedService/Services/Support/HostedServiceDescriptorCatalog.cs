@@ -9,9 +9,9 @@ namespace Monica.Core.HostedService.Services.Support;
 /// </summary>
 internal sealed class HostedServiceDescriptorCatalog(IServiceCollection services, MonicaCompositionState composition)
 {
-    internal string? GetRoleId(ServiceDescriptor descriptor, Type implementation, IRoleHealthStateProvider health) =>
+    internal string? GetRoleId(ServiceDescriptor descriptor, Type implementation, IRolePlacement placement) =>
         composition.GetAdmittedHostedLifecycle(descriptor) is null
-            ? health.GetRoleId(implementation, composition.GetServiceRegistrationOwner(descriptor)) : null;
+            ? placement.GetRoleId(implementation, composition.GetServiceRegistrationOwner(descriptor)) : null;
 
     public IReadOnlyList<ServiceDescriptor> GetDescriptors()
     {

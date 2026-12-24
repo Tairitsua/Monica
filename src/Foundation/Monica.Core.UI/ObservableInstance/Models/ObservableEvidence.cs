@@ -4,53 +4,52 @@ using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.ObservableInstance.Models;
 
-/// <summary>Projects one detached registry capture into tracker and exception evidence for the workbench.</summary>
+/// <summary>Projects one detached registry capture into resource and exception evidence for the workbench.</summary>
 public sealed class ObservableEvidence
 {
     internal ObservableEvidence(ObservableInstanceCapture capture)
     {
         Capture = capture;
-        Trackers = capture.Instances.Select(instance => new TrackerEvidence(instance))
-            .OrderBy(item => item.Priority).ThenByDescending(item => item.RetainedExceptions.Length)
+        Resources = capture.Instances.Select(instance => new ResourceEvidence(instance))
+            .OrderBy(item => item.Priority).ThenByDescending(item => item.Retained)
             .ThenByDescending(item => item.EvictedExceptions).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        ById = Trackers.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        Groups = Trackers.GroupBy(item => item.GroupKey).OrderByDescending(group => group.Count())
+        ById = Resources.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        Groups = Resources.GroupBy(item => item.GroupKey).OrderByDescending(group => group.Count())
             .ThenBy(group => group.First().Group ?? "\uffff", StringComparer.OrdinalIgnoreCase).ToArray();
-        Types = Trackers.GroupBy(item => item.TypeKey).OrderByDescending(group => group.Count())
-            .ThenBy(group => group.First().Snapshot.InstanceTypeShortName ?? "\uffff", StringComparer.OrdinalIgnoreCase).ToArray();
-        Exceptions = Trackers.SelectMany(item => item.RetainedExceptions.Select(entry => new ExceptionEvidence(item, entry)))
-            .OrderByDescending(item => item.Entry.Timestamp).ThenBy(item => item.Tracker.Id, StringComparer.Ordinal)
+        Types = Resources.GroupBy(item => item.TypeKey).OrderByDescending(group => group.Count())
+            .ThenBy(group => group.First().Snapshot.Resource.ResourceType.Name ?? "\uffff", StringComparer.OrdinalIgnoreCase).ToArray();
+        Exceptions = Resources.SelectMany(item => item.RetainedExceptions.Select(entry => new ExceptionRow(item, entry)))
+            .OrderByDescending(item => item.Entry.Timestamp).ThenBy(item => item.Source.Id, StringComparer.Ordinal)
             .ThenByDescending(item => item.Entry.Sequence).ToArray();
         ExceptionTypes = Exceptions.GroupBy(item => item.Type).OrderByDescending(group => group.Count())
             .ThenBy(group => group.First().ShortType, StringComparer.OrdinalIgnoreCase).ToArray();
         Bursts = FindBursts(Exceptions);
-        Unhealthy = Trackers.Where(item => item.Health == HealthState.Unhealthy).ToArray();
-        Recovered = Trackers.Where(item => item.Standing == "recovered").ToArray();
-        Evicted = Trackers.Where(item => item.EvictedExceptions > 0).ToArray();
-        ReviewCount = Trackers.Count(item => item.NeedsReview);
-        SourceCount = Trackers.Count(item => item.RetainedExceptions.Length > 0);
+        Unhealthy = Resources.Where(item => item.Health is RuntimeResourceHealth.Unhealthy or RuntimeResourceHealth.Degraded).ToArray();
+        WithEvidence = Resources.Where(item => item.Standing == "withEvidence").ToArray();
+        Evicted = Resources.Where(item => item.EvictedExceptions > 0).ToArray();
+        ReviewCount = Resources.Count(item => item.NeedsReview);
+        SourceCount = Resources.Count(item => item.Retained > 0);
     }
 
     internal ObservableInstanceCapture Capture { get; }
     internal DateTime ReadAt => Capture.ReadAt;
-    internal DateTime StartAt => Trackers.Length == 0 ? ReadAt : Trackers.Min(item => item.Snapshot.RegisteredAt);
-    internal TrackerEvidence[] Trackers { get; }
-    internal IReadOnlyDictionary<string, TrackerEvidence> ById { get; }
-    internal IGrouping<string, TrackerEvidence>[] Groups { get; }
-    internal IGrouping<string, TrackerEvidence>[] Types { get; }
-    internal ExceptionEvidence[] Exceptions { get; }
-    internal IGrouping<string, ExceptionEvidence>[] ExceptionTypes { get; }
-    internal TrackerEvidence[] Unhealthy { get; }
-    internal TrackerEvidence[] Recovered { get; }
-    internal TrackerEvidence[] Evicted { get; }
+    internal DateTime StartAt => Resources.Length == 0 ? ReadAt : Resources.Min(item => item.Snapshot.Resource.RegisteredAt);
+    internal ResourceEvidence[] Resources { get; }
+    internal IReadOnlyDictionary<string, ResourceEvidence> ById { get; }
+    internal IGrouping<string, ResourceEvidence>[] Groups { get; }
+    internal IGrouping<string, ResourceEvidence>[] Types { get; }
+    internal ExceptionRow[] Exceptions { get; }
+    internal IGrouping<string, ExceptionRow>[] ExceptionTypes { get; }
+    internal ResourceEvidence[] Unhealthy { get; }
+    internal ResourceEvidence[] WithEvidence { get; }
+    internal ResourceEvidence[] Evicted { get; }
     internal int ReviewCount { get; }
     internal int SourceCount { get; }
-    internal long EvictedExceptions => Capture.LifetimeExceptions - Exceptions.Length;
-    internal long EvictedRecords => Capture.LifetimeRecords - Capture.RetainedRecords;
+    internal long EvictedExceptions => Resources.Sum(item => item.EvictedExceptions);
     internal IReadOnlyList<ExceptionBurst> Bursts { get; }
 
-    private static ExceptionBurst[] FindBursts(ExceptionEvidence[] exceptions)
+    private static ExceptionBurst[] FindBursts(ExceptionRow[] exceptions)
     {
         var bursts = new List<ExceptionBurst>();
         var ordered = exceptions.OrderBy(item => item.Entry.Timestamp).ToArray();
@@ -61,58 +60,54 @@ public sealed class ObservableEvidence
                 end++;
 
             var entries = ordered[start..end];
-            var trackers = entries.Select(item => item.Tracker).DistinctBy(item => item.Id).ToArray();
-            if (trackers.Length >= 2)
+            var resources = entries.Select(item => item.Source).DistinctBy(item => item.Id).ToArray();
+            if (resources.Length >= 2)
             {
-                bursts.Add(new ExceptionBurst(entries, trackers));
+                bursts.Add(new ExceptionBurst(entries, resources));
                 start = end;
             }
             else
             {
-                // A late record from this tracker may still correlate with another registration.
+                // A late record from this resource may still correlate with another registration.
                 start++;
             }
         }
 
-        return bursts.OrderByDescending(burst => burst.Trackers.Length).ThenByDescending(burst => burst.Entries.Length)
+        return bursts.OrderByDescending(burst => burst.Resources.Length).ThenByDescending(burst => burst.Entries.Length)
             .ThenByDescending(burst => burst.End).ToArray();
     }
 }
 
-internal sealed class TrackerEvidence(ObservableInstanceSnapshot snapshot)
+internal sealed class ResourceEvidence(ObservableInstanceSnapshot snapshot)
 {
     internal ObservableInstanceSnapshot Snapshot { get; } = snapshot;
     internal string Id => Snapshot.Identity.InstanceId;
-    internal string Name => Snapshot.InstanceName;
-    internal string? Group => string.IsNullOrEmpty(Snapshot.GroupId) ? null : Snapshot.GroupId;
+    internal string Name => Snapshot.Resource.Name;
+    internal string? Group => string.IsNullOrEmpty(Snapshot.Resource.GroupId) ? null : Snapshot.Resource.GroupId;
     internal string GroupKey => Group is { } group ? $"group:{group}" : "ungrouped";
-    internal string TypeKey => Snapshot.InstanceTypeName is { } type ? $"type:{type}" : "untyped";
-    internal HealthState Health { get; } = ObservableInstanceCapture.Health(snapshot);
-    internal ObservableStateEntrySnapshot[] RetainedExceptions { get; } = snapshot.History.Where(entry => entry.Exception is not null).ToArray();
-    internal int Retained => Snapshot.History.Count;
-    internal int EvictedRecords => Math.Max(0, Snapshot.TotalRecords - Retained);
-    internal int EvictedExceptions => Math.Max(0, Snapshot.TotalExceptions - RetainedExceptions.Length);
-    internal bool AtCapacity => Retained >= Snapshot.MaxHistorySize;
-    internal bool NeedsReview => Health == HealthState.Unhealthy || RetainedExceptions.Length > 0 || EvictedExceptions > 0;
-    internal DateTime? Oldest => Retained == 0 ? null : Snapshot.History[0].Timestamp;
-    internal DateTime? Latest => Retained == 0 ? null : Snapshot.History[^1].Timestamp;
-    internal long? LatestException => RetainedExceptions.LastOrDefault()?.Sequence;
-    internal string Level => Snapshot.CurrentLogLevel?.ToString() ?? "Unknown";
-    internal MoVisualRole HealthRole => Health switch
+    internal string TypeKey => Snapshot.Resource.ResourceType.FullName is { } type ? $"type:{type}" : "untyped";
+    internal RuntimeResourceHealth Health => Snapshot.Resource.Health;
+    internal IReadOnlyList<ExceptionEvidence> RetainedExceptions => Snapshot.Window?.Entries ?? [];
+    internal int Retained => Snapshot.Window?.Retained ?? 0;
+    internal long EvictedExceptions => Snapshot.Window?.Evicted ?? 0;
+    internal bool AtCapacity => Snapshot.Window is { } window && window.Retained >= window.Capacity;
+    internal bool NeedsReview => Health is RuntimeResourceHealth.Unhealthy or RuntimeResourceHealth.Degraded || Retained > 0 || EvictedExceptions > 0 || Snapshot.Window?.Incomplete == true;
+    internal long? LatestException => Retained > 0 ? Snapshot.Window?.Total : null;
+    internal MoVisualRole HealthRole => Snapshot.Resource.Health switch
     {
-        HealthState.Unhealthy => Snapshot.CurrentLogLevel == LogLevel.Warning ? MoVisualRole.Warning : MoVisualRole.Error,
-        HealthState.Healthy => MoVisualRole.Success,
+        RuntimeResourceHealth.Degraded => MoVisualRole.Warning,
+        RuntimeResourceHealth.Unhealthy => MoVisualRole.Error,
+        RuntimeResourceHealth.Healthy => MoVisualRole.Success,
         _ => MoVisualRole.Neutral
     };
 
-    internal int Priority => Snapshot.CurrentLogLevel switch
+    internal int Priority => Snapshot.Resource.Health switch
     {
-        LogLevel.Critical => 0,
-        LogLevel.Error => 1,
-        LogLevel.Warning => 2,
-        _ when RetainedExceptions.Length > 0 => 3,
+        RuntimeResourceHealth.Unhealthy => 1,
+        RuntimeResourceHealth.Degraded => 2,
+        _ when Retained > 0 => 3,
         _ when EvictedExceptions > 0 => 4,
-        _ when Health == HealthState.Unknown => 5,
+        _ when Health == RuntimeResourceHealth.Unknown => 5,
         _ => 6
     };
 
@@ -121,7 +116,7 @@ internal sealed class TrackerEvidence(ObservableInstanceSnapshot snapshot)
         0 => "critical",
         1 => "error",
         2 => "warning",
-        3 => "recovered",
+        3 => "withEvidence",
         4 => "evicted",
         5 => "unknown",
         _ => "healthy"
@@ -135,8 +130,8 @@ internal sealed class TrackerEvidence(ObservableInstanceSnapshot snapshot)
         _ => MoVisualRole.Success
     };
 
-    internal bool MatchesText(string search) => ObservableText.Contains(search, Id, Name, Snapshot.InstanceTypeName,
-        Snapshot.InstanceKey, Group, Snapshot.CurrentState.Text);
+    internal bool MatchesText(string search) => ObservableText.Contains(search, Id, Name, Snapshot.Resource.ResourceType.FullName,
+        Snapshot.Resource.InstanceKey, Group, Snapshot.Resource.State, Snapshot.Resource.RoleId, Snapshot.Identity.RegistrationId);
 
     internal static MoVisualRole LevelRole(LogLevel? level) => level switch
     {
@@ -148,15 +143,15 @@ internal sealed class TrackerEvidence(ObservableInstanceSnapshot snapshot)
     };
 }
 
-internal sealed record ExceptionEvidence(TrackerEvidence Tracker, ObservableStateEntrySnapshot Entry)
+internal sealed record ExceptionRow(ResourceEvidence Source, ExceptionEvidence Entry)
 {
-    internal ObservableExceptionSnapshot Exception => Entry.Exception!;
+    internal ExceptionEvidence Exception => Entry;
     internal string Type => Exception.TypeName;
     internal string ShortType => ObservableText.ShortType(Type);
-    internal string Level => Entry.LogLevel?.ToString() ?? "Unknown";
+    internal string Level => Entry.Level.ToString();
 }
 
-internal sealed record ExceptionBurst(ExceptionEvidence[] Entries, TrackerEvidence[] Trackers)
+internal sealed record ExceptionBurst(ExceptionRow[] Entries, ResourceEvidence[] Resources)
 {
     internal DateTime Start => Entries[0].Entry.Timestamp;
     internal DateTime End => Entries[^1].Entry.Timestamp;

@@ -1,3 +1,5 @@
+using Monica.Core.ObservableInstance.Models;
+
 namespace Monica.DataChannel.Models;
 
 /// <summary>
@@ -20,12 +22,12 @@ public class DataChannelExceptionSummaryInfo
     /// <summary>
     /// Sum of retained exception counts across the captured channels.
     /// </summary>
-    public int TotalCurrentExceptions { get; set; }
+    public long TotalCurrentExceptions { get; set; }
 
     /// <summary>
     /// Accumulated number of exception events recorded historically.
     /// </summary>
-    public int TotalHistoricalExceptions { get; set; }
+    public long TotalHistoricalExceptions { get; set; }
     
     /// <summary>
     /// Detailed statistics per channel.
@@ -38,47 +40,22 @@ public class DataChannelExceptionSummaryInfo
 /// </summary>
 public class DataChannelExceptionSummaryItem
 {
-    /// <summary>Gets or sets the UTC time of this channel's tracker capture.</summary>
-    public DateTime CapturedAt { get; set; }
-
-    /// <summary>Gets or sets the exact pipeline group ID; null or empty indicates ungrouped.</summary>
-    public string? GroupId { get; set; }
-    /// <summary>
-    /// Identifier of the DataChannel.
-    /// </summary>
-    public string ChannelId { get; set; } = string.Empty;
-    
-    /// <summary>
-    /// Identifier of the associated pipeline.
-    /// </summary>
-    public string PipelineId { get; set; } = string.Empty;
-    
-    /// <summary>
-    /// Retained exception count for the channel.
-    /// </summary>
-    public long CurrentExceptionCount { get; set; }
-
-    /// <summary>
-    /// Total exception count recorded.
-    /// </summary>
-    public long TotalExceptionCount { get; set; }
-    
-    /// <summary>
-    /// Shared observable history capacity, including ordinary records and exceptions.
-    /// </summary>
-    public int MaxPoolSize { get; set; }
-    
-    /// <summary>
-    /// Indicates whether the channel currently has exceptions.
-    /// </summary>
-    public bool HasExceptions { get; set; }
-    
-    /// <summary>
-    /// Timestamp of the latest retained exception, or null after all exception evidence is cleared or trimmed.
-    /// </summary>
-    public DateTime? LatestException { get; set; }
-
-    /// <summary>Retained error identities, UTC timestamps and text for local inspection without loading stack traces.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<(long Sequence, DateTime Timestamp, string Type, string Message)> RetainedErrors { get; init; } = [];
+    /// <summary>UTC time of the channel capture.</summary>
+    public DateTime CapturedAt { get; init; }
+    /// <summary>Optional channel group.</summary>
+    public string? GroupId { get; init; }
+    /// <summary>Host-local channel key.</summary>
+    public required string ChannelId { get; init; }
+    /// <summary>Identity of this materialized pipeline.</summary>
+    public required string RegistrationId { get; init; }
+    /// <summary>Observed exception counters without retained entries. Null when local retention is disabled.</summary>
+    public ExceptionWindow? Summary { get; init; }
+    /// <summary>Number of retained exception events.</summary>
+    public int CurrentExceptionCount => Summary?.Retained ?? 0;
+    /// <summary>Number of observed events during known coverage for this registration.</summary>
+    public long TotalExceptionCount => Summary?.Total ?? 0;
+    /// <summary>Whether any exception events are currently retained.</summary>
+    public bool HasExceptions => CurrentExceptionCount > 0;
+    /// <summary>UTC timestamp of the latest retained event, or null after clearing.</summary>
+    public DateTime? LatestException => HasExceptions ? Summary?.LastAt : null;
 }

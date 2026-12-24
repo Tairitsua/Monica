@@ -47,34 +47,13 @@ internal static class EventHandlerDispatcher
         CancellationToken cancellationToken,
         bool allowHeld = false)
     {
-        List<IDisposable>? admissions = null;
-        try
-        {
-            // Reserve all selected handlers before side effects. A shared physical delivery has one acknowledgment.
-            foreach (var subscription in subscriptions)
-                if (subscription is EventSubscription owned && owned.AdmitDelivery() is { } admission)
-                    (admissions ??= []).Add(admission);
-
-            await InvokeSelectedAsync(subscriptions, invoker, logger, eventType, eventData, metadata, cancellationToken, allowHeld);
-        }
-        finally
-        {
-            if (admissions is not null)
-                foreach (var admission in admissions) admission.Dispose();
-        }
-    }
-
-    private static async Task InvokeSelectedAsync(IReadOnlyList<IEventSubscription> subscriptions,
-        IEventHandlerInvoker invoker, ILogger logger, Type eventType, object eventData,
-        EventDeliveryMetadata? metadata, CancellationToken cancellationToken, bool allowHeld)
-    {
         foreach (var subscription in subscriptions)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!EventSubscription.HasDeliveryState(subscription, allowHeld))
             {
-                throw new InvalidOperationException(
-                    $"Event subscription '{subscription.Id}' stopped before delivery completed.");
+                throw new EventDeliveryNotAcceptedException(
+                    $"Event subscription '{subscription.Id}' stopped before dispatch.");
             }
             try
             {
@@ -97,26 +76,38 @@ internal static class EventHandlerDispatcher
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error invoking handler {HandlerType} for event {EventType}",
-                    subscription.HandlerType?.Name ?? "Unknown", eventType.Name);
+                logger.LogError(ex, "Error invoking handler {HandlerType} for event {EventType} on subscription {InstanceId}, message {MessageId}",
+                    subscription.HandlerType?.Name ?? "Unknown", eventType.Name, subscription.Id.Value, metadata?.MessageId);
                 throw;
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    internal static async Task DispatchBatchAsync(IEventSubscription subscription, IEventHandlerInvoker invoker,
+    internal static async Task DispatchBatchAsync(IEventSubscription subscription, IEventHandlerInvoker invoker, ILogger logger,
         IReadOnlyList<object> payloads, IReadOnlyList<EventDeliveryMetadata> metadata, CancellationToken cancellationToken,
         bool allowHeld)
     {
-        using var admission = (subscription as EventSubscription)?.AdmitDelivery();
         if (!EventSubscription.HasDeliveryState(subscription, allowHeld))
-            throw new InvalidOperationException($"Batch subscription '{subscription.Id}' stopped before delivery.");
-        await using var scope = await subscription.HandlerFactory.CreateExecutionScopeAsync().ConfigureAwait(false);
-        scope.ServiceProvider.GetRequiredService<EventDeliveryContext>().Set(null);
-        scope.ServiceProvider.GetRequiredService<EventBatchDeliveryContext>().Feature = new(metadata);
-        await invoker.InvokeAsync(scope.EventHandler, payloads, subscription.EventType, subscription,
-            scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+            throw new EventDeliveryNotAcceptedException($"Batch subscription '{subscription.Id}' stopped before delivery.");
+        try
+        {
+            await using var scope = await subscription.HandlerFactory.CreateExecutionScopeAsync().ConfigureAwait(false);
+            scope.ServiceProvider.GetRequiredService<EventDeliveryContext>().Set(null);
+            scope.ServiceProvider.GetRequiredService<EventBatchDeliveryContext>().Feature = new(metadata);
+            await invoker.InvokeAsync(scope.EventHandler, payloads, subscription.EventType, subscription,
+                scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error invoking batch handler {HandlerType} for event {EventType} on subscription {InstanceId}",
+                subscription.HandlerType?.Name ?? "Unknown", subscription.EventType.Name, subscription.Id.Value);
+            throw;
+        }
         cancellationToken.ThrowIfCancellationRequested();
         if (!EventSubscription.HasDeliveryState(subscription, allowHeld))
             throw new InvalidOperationException($"Batch subscription '{subscription.Id}' stopped before acknowledgment.");

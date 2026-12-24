@@ -36,7 +36,6 @@ public class ModuleHostedService : MonicaModule<ModuleHostedServiceOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleObservableInstance>();
         module.Require<ModuleExecutionPipeline>();
     }
 
@@ -44,21 +43,13 @@ public class ModuleHostedService : MonicaModule<ModuleHostedServiceOption>
     {
         var services = context.Services;
         services.AddSingleton(new HostedServiceDescriptorCatalog(services, context.Composition));
-        if (Application.TypeActivation is Monica.Core.ApplicationRoles.IRoleHealthStateProvider)
-        {
-            services.AddSingleton<HostedServiceRoleParticipant>();
-            services.AddSingleton<Monica.Core.ApplicationRoles.IRoleLifecycleParticipant>(provider =>
-                provider.GetRequiredService<HostedServiceRoleParticipant>());
-        }
         services.AddSingleton<IValidateOptions<HostedServiceRegistrationValidationOptions>, HostedServiceRegistrationValidator>();
         services.AddOptions<HostedServiceRegistrationValidationOptions>().ValidateOnStart();
 
         services.AddSingleton<HostedServiceRegistry>();
         services.AddSingleton<IHostedServiceRegistryWriter>(provider => provider.GetRequiredService<HostedServiceRegistry>());
         services.AddSingleton<IMoHostedServiceRegistry>(provider => provider.GetRequiredService<HostedServiceRegistry>());
-        services.AddSingleton<HostedServiceCheckpointCoordinator>();
-        services.AddSingleton<IHostedServiceRuntimeObserver>(provider => provider.GetRequiredService<HostedServiceCheckpointCoordinator>());
-        services.AddSingleton<IMoHostedServiceCheckpointCoordinator>(provider => provider.GetRequiredService<HostedServiceCheckpointCoordinator>());
+        services.AddSingleton<Monica.Core.ObservableInstance.Models.IRuntimeResourceSource>(provider => provider.GetRequiredService<HostedServiceRegistry>());
         services.TryAddSingleton<HostedServiceMetrics>();
         services.AddSingleton<IHostedServiceRuntimeObserver>(provider => provider.GetRequiredService<HostedServiceMetrics>());
         services.AddHostedService<HostedServiceRegistryLifecycle>();
@@ -71,21 +62,6 @@ public class ModuleHostedService : MonicaModule<ModuleHostedServiceOption>
 /// </summary>
 public class ModuleHostedServiceOption : ModuleOptions<ModuleHostedService>
 {
-    /// <summary>
-    /// Gets or sets the default maximum history size for all services
-    /// </summary>
-    public int DefaultMaxHistorySize { get; set; } = 100;
-
-    /// <summary>
-    /// Gets or sets the default heartbeat interval for BackgroundServices
-    /// </summary>
+    /// <summary>Default background-service heartbeat interval. Defaults to one minute.</summary>
     public TimeSpan DefaultHeartbeatInterval { get; set; } = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    /// Gets or sets whether to fail fast (throw exception) when StartAsync encounters an error.
-    /// When true, exceptions during service startup will be re-thrown, causing the application to fail fast.
-    /// When false, exceptions are logged but not re-thrown, allowing the application to continue.
-    /// Default is false for production stability.
-    /// </summary>
-    public bool FailFastOnStartupError { get; set; }
 }

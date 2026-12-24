@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
 using Monica.BuildingBlocks.Services.Support;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Modules;
 using Monica.Core;
 using Monica.BuildingBlocks.Abstractions;
@@ -18,7 +19,8 @@ internal sealed class BuildingBlockProjectionService(
     ILogger<BuildingBlockProjectionService> logger,
     IApplicationModel? applicationModel = null,
     IRoleHealthStateProvider? roleHealth = null,
-    IOptions<ModuleBuildingBlocksOption>? options = null)
+    IOptions<ModuleBuildingBlocksOption>? options = null,
+    IEnumerable<IRuntimeResourceSource>? sources = null)
 {
     internal List<BuildingBlockSummary> GetAll()
     {
@@ -271,8 +273,8 @@ internal sealed class BuildingBlockProjectionService(
         BuildingBlockRuntimeProjection Runtime) Capture(
         IReadOnlyList<BuildingBlock> units)
     {
-        var health = applicationModel is null ? null : roleHealth?.GetSnapshot(includeCandidateValidation: false);
-        var runtime = new BuildingBlockRuntimeProjection(applicationModel, health);
+        var health = applicationModel is null ? null : roleHealth?.GetSnapshot();
+        var runtime = new BuildingBlockRuntimeProjection(applicationModel, sources ?? []);
         var records = units.ToDictionary(unit => unit.Key, StringComparer.Ordinal);
         var structures = units.ToDictionary(unit => unit.Key, unit => runtime.Structure(unit.ClrType, unit.Kind), StringComparer.Ordinal);
         var edges = units.ToDictionary(unit => unit.Key, unit => unit.Dependencies.ToDictionary(

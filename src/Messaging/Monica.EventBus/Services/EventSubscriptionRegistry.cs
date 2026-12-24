@@ -1,8 +1,9 @@
 using System.Collections.Concurrent;
-using Monica.Core.ApplicationRoles;
 using Microsoft.Extensions.Logging;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core;
+using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
@@ -19,14 +20,19 @@ public class EventSubscriptionRegistry(
     ILogger<EventSubscriptionRegistry> logger,
     ITypeActivationPolicy? activation = null,
     MonicaApplication? application = null,
-    IRoleHealthStateProvider? health = null) : IEventSubscriptionRegistry, IRoleLifecycleParticipant
+    IRolePlacement? placement = null) : IEventSubscriptionRegistry, IRuntimeResourceSource
 {
-    private readonly ConcurrentQueue<PendingNotification> _notificationQueue = new();
+    private readonly ConcurrentQueue<EventSubscriptionChange> _notificationQueue = new();
     private readonly ConcurrentDictionary<EventSubscriptionId, EventSubscription> _subscriptions = new();
     private readonly ConcurrentDictionary<Guid, IObserver<EventSubscriptionChange>> _observers = new();
     private readonly Guid _hostInstanceId = Guid.NewGuid();
     private int _isDispatchingNotifications;
     private readonly object _registrationLock = new();
+
+    /// <summary>Reads distributed subscriptions and their own transport state without probing or constructing handlers.</summary>
+    IEnumerable<RuntimeResource> IRuntimeResourceSource.GetResources() => _subscriptions.Values
+        .Where(subscription => subscription.Scope == EventSubscriptionScope.Distributed)
+        .Select(subscription => subscription.Capture());
 
     #region EventSubscription CRUD
 
@@ -37,14 +43,14 @@ public class EventSubscriptionRegistry(
         ArgumentNullException.ThrowIfNull(descriptor);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (descriptor.Scope == EventSubscriptionScope.Distributed && descriptor.WorkloadOwner is null
-            && descriptor.HandlerFactory.GetHandlerType() is { } handlerType)
+        var handler = descriptor.HandlerFactory.GetHandlerType();
+        if (descriptor.Scope == EventSubscriptionScope.Distributed && descriptor.WorkloadOwner is null && handler is not null)
         {
             descriptor = descriptor with
             {
-                WorkloadOwner = handlerType.GetCustomAttributes(inherit: true)
+                WorkloadOwner = handler.GetCustomAttributes(inherit: true)
                     .OfType<EventSubscriptionOwnerAttribute>().FirstOrDefault()?.WorkloadOwner
-                    ?? activation?.GetWorkloadOwner(handlerType, descriptor.RegistrationOwner)
+                    ?? activation?.GetWorkloadOwner(handler, descriptor.RegistrationOwner)
             };
         }
         if (descriptor.WorkloadOwner is not null)
@@ -52,7 +58,6 @@ public class EventSubscriptionRegistry(
             ArgumentException.ThrowIfNullOrWhiteSpace(descriptor.WorkloadOwner, nameof(descriptor));
         }
 
-        var handler = descriptor.HandlerFactory.GetHandlerType();
         var eachInstance = descriptor.ReceiveOnEachInstance
             || handler?.IsDefined(typeof(ReceiveOnEachInstanceAttribute), inherit: true) == true;
         if (eachInstance && descriptor.Scope != EventSubscriptionScope.Distributed)
@@ -62,8 +67,8 @@ public class EventSubscriptionRegistry(
             : activation?.GetActivation(handler ?? typeof(EventSubscription),
                 TypeActivationKind.ExternalSubscription, descriptor.RegistrationOwner) ?? ActivationMode.Automatic;
         var roleId = descriptor.Scope == EventSubscriptionScope.Distributed
-            ? health?.GetRoleId(handler ?? typeof(EventSubscription), descriptor.RegistrationOwner) : null;
-        var subscription = new EventSubscription(descriptor, mode, roleId, health, eachInstance ? _hostInstanceId : null);
+            ? placement?.GetRoleId(handler ?? typeof(EventSubscription), descriptor.RegistrationOwner) : null;
+        var subscription = new EventSubscription(descriptor, mode, eachInstance ? _hostInstanceId : null, roleId);
         application?.RecordActivation(new ResourceActivation
         {
             Key = $"EventBus:{descriptor.ServiceKey ?? "default"}:{descriptor.TopicName}:{descriptor.WorkloadOwner ?? "unowned"}:{handler?.FullName ?? subscription.Id.ToString()}",
@@ -127,7 +132,7 @@ public class EventSubscriptionRegistry(
                     if (committed.State == EventSubscriptionState.Active)
                         EnqueueNotification(EventSubscriptionChangeType.Activated, committed);
                 },
-                cancellationToken, creating: true).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false);
             await DispatchNotificationsAsync().ConfigureAwait(false);
             return subscription;
         }
@@ -356,21 +361,6 @@ public class EventSubscriptionRegistry(
 
     #endregion
 
-    /// <inheritdoc />
-    public async Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken)
-    {
-        var affected = _subscriptions.Values.Where(subscription => subscription.RoleId == roleId).ToArray();
-        await Task.WhenAll(affected.Select(async subscription =>
-        {
-            await subscription.DrainDeliveriesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-            var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            EnqueueNotification(EventSubscriptionChangeType.Deactivated, subscription, delivered);
-            await DispatchNotificationsAsync().ConfigureAwait(false);
-            // Another thread can own the dispatcher. Its ordered callback retires the physical subscription.
-            await delivered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-        })).ConfigureAwait(false);
-    }
-
     #region Batch Operations
 
     public async Task UnsubscribeByEventTypeAsync(Type eventType, CancellationToken cancellationToken = default)
@@ -472,11 +462,9 @@ public class EventSubscriptionRegistry(
 
     private void EnqueueNotification(
         EventSubscriptionChangeType changeType,
-        IEventSubscription subscription,
-        TaskCompletionSource? delivered = null)
+        IEventSubscription subscription)
     {
-        _notificationQueue.Enqueue(new PendingNotification(
-            new EventSubscriptionChange(changeType, subscription, DateTime.UtcNow), delivered));
+        _notificationQueue.Enqueue(new EventSubscriptionChange(changeType, subscription, DateTime.UtcNow));
     }
 
     private async Task DispatchNotificationsAsync()
@@ -515,26 +503,20 @@ public class EventSubscriptionRegistry(
         }
     }
 
-    private sealed record PendingNotification(EventSubscriptionChange Change, TaskCompletionSource? Delivered);
-
-    private void NotifyObservers(PendingNotification notification)
+    private void NotifyObservers(EventSubscriptionChange notification)
     {
-        List<Exception>? failures = null;
         foreach (var observer in _observers.Values)
         {
             try
             {
-                observer.OnNext(notification.Change);
+                observer.OnNext(notification);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error notifying observer of subscription change");
-                if (notification.Delivered is not null) (failures ??= []).Add(ex);
             }
         }
 
-        if (failures is null) notification.Delivered?.TrySetResult();
-        else notification.Delivered?.TrySetException(failures);
     }
 
     private sealed class Unsubscriber(

@@ -2,11 +2,8 @@ using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
@@ -24,14 +21,11 @@ internal sealed class JobExecutionWorkerHostedService(
     JobSchedulerRuntimeState runtimeState,
     TimeProvider timeProvider,
     IOptions<ModuleJobSchedulerOption> schedulerOptions,
-    IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<JobExecutionWorkerHostedService> logger,
-    IMeterFactory? meterFactory = null,
-    ITypeActivationPolicy? activation = null,
-    IRoleHealthStateProvider? roleHealth = null)
-    : MoBackgroundService(observableRegistry, hostedServiceOptions, serviceScopeFactory, logger), IRoleLifecycleParticipant
+    IMeterFactory? meterFactory = null)
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger)
 {
     private readonly ModuleJobSchedulerOption _options = schedulerOptions.Value;
     private readonly JobExecutionWorkerMetrics? _metrics = meterFactory is null ? null : new(meterFactory);
@@ -65,15 +59,12 @@ internal sealed class JobExecutionWorkerHostedService(
             try
             {
                 var claim = await WaitForClaimAsync(stoppingToken);
-                using (claim.Admission)
+                runtimeState.ChangeInFlight(1);
+                try { await ExecuteLeaseAsync(claim.Lease, stoppingToken, claim.Started); }
+                finally
                 {
-                    runtimeState.ChangeInFlight(1);
-                    try { await ExecuteLeaseAsync(claim.Lease, stoppingToken, claim.Started); }
-                    finally
-                    {
-                        runtimeState.ChangeInFlight(-1);
-                        runtimeState.WakeWorker();
-                    }
+                    runtimeState.ChangeInFlight(-1);
+                    runtimeState.WakeWorker();
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
@@ -122,7 +113,7 @@ internal sealed class JobExecutionWorkerHostedService(
 
     private async Task<Claim?> TryClaimAsync(CancellationToken token)
     {
-        var keys = _owners.Where(owner => !IsSuspended(owner.Key)).Select(owner => owner.Key).ToArray();
+        var keys = _owners.Select(owner => owner.Key).ToArray();
         if (keys.Length == 0) return null;
         var ready = await store.GetClaimableOwnersAsync(_options.SchedulerScopeKey, keys, token);
         if (ready.Count == 0) return null;
@@ -131,45 +122,24 @@ internal sealed class JobExecutionWorkerHostedService(
             var owner = _owners[_nextOwner];
             _nextOwner = (_nextOwner + 1) % _owners.Length;
             if (!ready.Contains(owner.Key)) continue;
-            var admission = owner.Admission.TryEnter();
-            if (admission is null) continue;
-            try
+            var started = timeProvider.GetTimestamp();
+            var leases = await store.ClaimAsync(new JobClaimRequest
             {
-                if (IsSuspended(owner.Key)) continue;
-                var started = timeProvider.GetTimestamp();
-                var leases = await store.ClaimAsync(new JobClaimRequest
-                {
-                    SchedulerScopeKey = _options.SchedulerScopeKey, OwnerKey = owner.Key, LocalJobs = owner.Jobs,
-                    JobKeys = owner.Jobs.Keys, HasCapacityHint = true, WorkerInstanceId = _options.WorkerInstanceId,
-                    LeaseDuration = _options.ExecutionLeaseDuration
-                }, token);
-                if (leases.Count == 0) continue;
-                var claim = new Claim(leases[0], started, admission);
-                admission = null;
-                return claim;
-            }
-            finally { admission?.Dispose(); }
+                SchedulerScopeKey = _options.SchedulerScopeKey, OwnerKey = owner.Key, LocalJobs = owner.Jobs,
+                JobKeys = owner.Jobs.Keys, HasCapacityHint = true, WorkerInstanceId = _options.WorkerInstanceId,
+                LeaseDuration = _options.ExecutionLeaseDuration
+            }, token);
+            if (leases.Count == 0) continue;
+            return new Claim(leases[0], started);
         }
         return null;
     }
-
-    private bool IsSuspended(string owner) => activation?.SuspendedWorkloadOwners.Contains(owner) == true;
 
     internal Task ExecuteLeaseAsync(JobExecutionLease lease, CancellationToken workerToken,
         long? claimRequestStartedTimestamp = null) =>
         new JobAttemptRunner(store, orchestrator, _options, runtimeState, timeProvider, logger, _metrics)
             .RunAsync(lease, claimRequestStartedTimestamp ?? timeProvider.GetTimestamp(), workerToken, _deadline.Token);
 
-    public Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken)
-    {
-        var key = roleHealth?.GetSnapshot().Roles.Single(role => role.RoleId == roleId).WorkloadOwner;
-        var owner = _owners.FirstOrDefault(item => item.Key == key);
-        return owner?.Admission.CloseAndDrainAsync().WaitAsync(cancellationToken) ?? Task.CompletedTask;
-    }
-
-    private sealed record Claim(JobExecutionLease Lease, long Started, RoleWorkAdmission.Lease Admission);
-    private sealed record LocalOwner(string Key, Dictionary<string, JobDeclaration> Jobs)
-    {
-        internal RoleWorkAdmission Admission { get; } = new();
-    }
+    private sealed record Claim(JobExecutionLease Lease, long Started);
+    private sealed record LocalOwner(string Key, Dictionary<string, JobDeclaration> Jobs);
 }

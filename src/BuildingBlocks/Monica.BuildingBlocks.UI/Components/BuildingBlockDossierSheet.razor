@@ -196,7 +196,7 @@
             var routingLink = RoutingLink(runtime);
         }
         <p class="bb-sheet-desc @(block.Description is null ? "is-empty" : null)">@(block.Description ?? T("noDescription"))</p>
-        @if (runtime is { Status: BuildingBlockRuntimeStatus.Faulted or BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Inactive })
+        @if (runtime is { Status: BuildingBlockRuntimeStatus.Unhealthy or BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Inactive })
         {
             var inactive = runtime.Status == BuildingBlockRuntimeStatus.Inactive;
             var tone = inactive && (runtime.RequiredRole is not null || !runtime.IsLocallyAvailable)
@@ -220,7 +220,7 @@
                     <div><dt>@T("kAssembly")</dt><dd><code>@structure.AssemblyName</code><MoCopyButton Value="@structure.AssemblyName" Label="@L["Workbench:copy"]" /></dd></div>
                     @if (structure.DomainId is { } domain) { <div><dt>@T("kDomain")</dt><dd>@Facet("domain", domain, domain)</dd></div> }
                     @if (structure.PublishedDomainId is { } published) { <div><dt>@T("kPublishedDomain")</dt><dd>@Facet("domain", published, published)</dd></div> }
-                    @if (runtime?.EffectiveRoleId is { } role) { <div><dt>@T("kRole")</dt><dd>@Facet("role", role, role)@if (runtime.Criticality is { } criticality) { <span> (@L[$"Workbench:structure:criticality:{criticality}"])</span> }</dd></div> }
+                    @if (runtime?.EffectiveRoleId is { } role) { <div><dt>@T("kRole")</dt><dd>@Facet("role", role, role)</dd></div> }
                     @if (runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable })
                     {
                         <div><dt>@T("kRuntimeStatus")</dt><dd><BuildingBlockPosture Block="@block" ShowStructure="false" ShowRouting="false" /></dd></div>
@@ -345,7 +345,6 @@
             return runtime.AssignedAppId is { } app ? $"{status} · {app}" : status;
 
         if (runtime.EffectiveRoleId is { } role) status += $" · {role}";
-        if (runtime.FaultStage is { } stage) status += $" ({L[$"Workbench:structure:faultStage:{stage}"]})";
         return status;
     }
 

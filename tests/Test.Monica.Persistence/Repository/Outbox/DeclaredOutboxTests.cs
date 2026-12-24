@@ -1,7 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.Modules;
@@ -28,30 +27,6 @@ public sealed class DeclaredOutboxTests
         _ = await factory.Clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
         Assert.Equal(1, factory.StoreFactoryCalls);
         Assert.Equal(0, factory.WriterContexts);
-    }
-
-    [Fact]
-    public async Task QuarantinedWriter_ShouldHandPollingToTheNextRoleWithoutOpeningItsContext()
-    {
-        await using var database = await OpenDatabaseAsync();
-        var health = new WriterHealth();
-        var factory = new Factory(database.ConnectionString, health: health);
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        _ = await factory.Clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
-        await app.ExecuteAsync(async scope =>
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new SharedOutboxTests.SharedNotice("handoff"),
-                cancellationToken: Token), cancellationToken: Token);
-        var writersAfterCommit = factory.WriterContexts;
-        Assert.Equal(1, factory.StoreFactoryCalls);
-        health.Faulted = true;
-        await Task.WhenAll(app.Services.GetServices<IRoleLifecycleParticipant>()
-            .Select(participant => participant.OnRoleQuarantinedAsync("first", Token)));
-        await Assert.ThrowsAsync<RoleUnavailableException>(() =>
-            app.Services.GetRequiredService<OutboxDispatcher<Writer>>().DrainAsync(1, Token));
-        _ = await factory.Clock.TakeDelayAsync(TimeSpan.FromSeconds(5), Token);
-        await app.VerifyAsync<Store>(async (db, ct) =>
-            Assert.NotNull((await db.Set<OutboxMessage>().SingleAsync(ct)).DeliveredAtUtc), Token);
-        Assert.Equal(writersAfterCommit, factory.WriterContexts);
     }
 
     [Theory]
@@ -101,7 +76,7 @@ public sealed class DeclaredOutboxTests
         return connection;
     }
 
-    private sealed class Factory(string connection, string? writerConnection = null, bool worker = true, WriterHealth? health = null)
+    private sealed class Factory(string connection, string? writerConnection = null, bool worker = true)
         : MonicaTestApplicationFactory<Writer>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -113,7 +88,7 @@ public sealed class DeclaredOutboxTests
 
         protected override void ConfigureMonica(IMonicaBuilder monica)
         {
-            monica.AddHostedService(options => options.FailFastOnStartupError = true);
+            monica.AddHostedService();
             monica.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             monica.AddRepository()
                 .AddDbContext<Writer>(ConfigureWriter)
@@ -135,20 +110,10 @@ public sealed class DeclaredOutboxTests
             base.ConfigureServices(services);
             services.UseTestDatabase<Store>((_, options) => options.UseSqlite(connection));
             services.AddSingleton<TimeProvider>(Clock);
-            if (health is not null) services.AddSingleton<IRoleHealthStateProvider>(health);
             var factoryType = services.Last(d => d.ServiceType == typeof(IDbContextFactory<Store>)).ImplementationType!;
             services.AddSingleton<IDbContextFactory<Store>>(sp => new CountingFactory(
                 (IDbContextFactory<Store>)ActivatorUtilities.CreateInstance(sp, factoryType), this));
         }
-    }
-
-    private sealed class WriterHealth : IRoleHealthStateProvider
-    {
-        public volatile bool Faulted;
-        public bool IsRoleFaulted(string roleId) => Faulted && roleId == "first";
-        public string? GetRoleId(Type implementationType, Type? registrationOwner = null)
-            => implementationType == typeof(Writer) ? "first" : implementationType == typeof(OtherWriter) ? "second" : null;
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
     }
 
     private sealed class CountingFactory(IDbContextFactory<Store> inner, Factory counters) : IDbContextFactory<Store>

@@ -11,7 +11,7 @@ public static class ChainTracingDbContextOptionsExtensions
 {
     /// <summary>Adds connection, command, and reader tracing once to these options.</summary>
     /// <remarks>
-    /// The host must select UseEntityFrameworkCoreTracing on its ChainTracing registration first.
+    /// The host must enable application debug mode and select UseEntityFrameworkCoreTracing first.
     /// Standard EF DI registrations attach automatically. Call this only in adapters which construct options
     /// outside that pipeline. Interceptors are host-owned and never capture scoped application services.
     /// This method preserves all existing interceptors, provider settings, connections, and transaction ownership.

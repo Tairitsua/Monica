@@ -26,8 +26,8 @@ internal sealed class DiscoveryEvidence
             localHealth?.TryGetValue(role.Id, out local);
             var summaries = service?.Instances.Select(instance => instance.State.Diagnostics?.RoleHealth?
                 .FirstOrDefault(health => health.RoleId == role.Id)).OfType<RegisteredRoleHealth>().ToArray() ?? [];
-            var worst = summaries.OrderByDescending(summary => summary.Status).ThenByDescending(summary => summary.LastTransitionAt).FirstOrDefault();
-            return new RoleRow(role.Id, role.DomainId, appId, local?.EffectiveCriticality ?? role.Criticality,
+            var worst = summaries.OrderByDescending(summary => summary.Status).FirstOrDefault();
+            return new RoleRow(role.Id, role.DomainId, appId,
                 local?.Status ?? worst?.Status, local, worst, RoleHealthSource(local, worst, service), service);
         }).OrderBy(role => role.Id, StringComparer.Ordinal).ToArray();
         RoleById = Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
@@ -94,10 +94,10 @@ internal sealed class DiscoveryEvidence
                     : source == target.App ? "local-active-owner" : "remote-active-owner"
                 : binding switch { true => "local-ordinary", false => "remote-artifact", _ => "unknown" };
             var remote = route.StartsWith("remote-", StringComparison.Ordinal);
-            var admission = route is "remote-active-owner" or "local-active-owner" or "remote-artifact";
+            var usesOwner = route is "remote-active-owner" or "local-active-owner" or "remote-artifact";
             var risk = remote && target?.Service?.Offline != false ? "target-offline"
-                : admission && target?.Status == RoleHealthStatus.Faulted ? "target-faulted"
-                : admission && target?.Status == RoleHealthStatus.Degraded ? "target-degraded"
+                : usesOwner && target?.Status == RoleHealthStatus.Unhealthy ? "target-faulted"
+                : usesOwner && target?.Status == RoleHealthStatus.Degraded ? "target-degraded"
                 : !known.Contains(dependency.SourceDomainId) || !known.Contains(dependency.TargetDomainId) ? "unlisted" : null;
             yield return new CallRow(dependency, source, target?.App, route, risk,
                 target?.Service?.Instances.Count ?? 0);
@@ -151,7 +151,7 @@ internal sealed class ServiceRow
     public bool Attention => Offline || Overdue || Skew || State.OverallStatus == ServiceStatus.Error || State.EvictedInstances.Count > 0;
 }
 
-internal sealed record RoleRow(string Id, string Domain, string? App, RoleCriticality Criticality,
+internal sealed record RoleRow(string Id, string Domain, string? App,
     RoleHealthStatus? Status, RoleHealthEntrySnapshot? Local, RegisteredRoleHealth? Heartbeat, string Provenance, ServiceRow? Service);
 
 /// <summary>A compiled use projected against one source deployment and observed evidence.</summary>

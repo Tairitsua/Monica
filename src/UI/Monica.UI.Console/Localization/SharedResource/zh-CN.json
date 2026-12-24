@@ -238,6 +238,7 @@
     }
   },
   "StackTrace": {
+    "AccessDenied": "当前账号没有查看堆栈的权限。",
     "Highlighted": "高亮",
     "Raw": "原文",
     "Caption": "诊断文本",

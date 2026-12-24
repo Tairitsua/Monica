@@ -1,6 +1,10 @@
 {
   "Unavailable": {
     "Eyebrow": "可选性能分析模块",
+    "ExecutionTiming": {
+      "Title": "未启用执行计时",
+      "Description": "在当前宿主中启用执行计时后，即可查看运行中的调用和已完成的操作。"
+    },
     "MemoryAnalysis": {
       "PageTitle": "内存分析不可用",
       "Title": "未启用内存分析",

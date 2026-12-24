@@ -1,6 +1,5 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.JsonSerialization.Models;
@@ -28,6 +27,12 @@ public sealed class ChainTraceMetadataTests
     {
         await using var application = await new ChainTraceMetadataTestApplicationFactory(exposeDiagnostics)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        if (!exposeDiagnostics)
+        {
+            application.Services.GetService<IChainTracing>().Should().BeNull();
+            application.Services.GetService<ChainResultMetadataAttacher>().Should().BeNull();
+            return;
+        }
         var tracing = application.Services.GetRequiredService<IChainTracing>();
         var serializer = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>();
         var attacher = application.Services.GetRequiredService<ChainResultMetadataAttacher>();
@@ -40,20 +45,12 @@ public sealed class ChainTraceMetadataTests
         tracing.EndTrace(rootId, success: success);
         var response = success ? Result.Success() : Result.Failure("Safe failure");
 
-        var httpContext = new DefaultHttpContext();
-        attacher.Attach(tracing.GetCurrentChain(), httpContext, response);
-        attacher.Attach(tracing.GetCurrentChain(), httpContext, response);
+        attacher.Attach(tracing.GetCurrentChain(), response);
+        attacher.Attach(tracing.GetCurrentChain(), response);
 
         var metadata = JsonSerializer.SerializeToElement(response, serializer.SerializerOptions)
             .GetProperty("metadata");
-        metadata.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
-        if (!exposeDiagnostics)
-        {
-            metadata.TryGetProperty("chain", out _).Should().BeFalse();
-            metadata.ToString().Should().NotContain(SERVICE_VERSION);
-            return;
-        }
-
+        metadata.TryGetProperty("traceId", out _).Should().BeFalse();
         var root = metadata.GetProperty("chain");
         root.GetProperty("service").GetString().Should().Be("test-api");
         root.GetProperty("serviceVersion").GetString().Should().Be(SERVICE_VERSION);
@@ -82,7 +79,7 @@ public sealed class ChainTraceMetadataTests
         var response = Result.Success();
 
         application.Services.GetRequiredService<ChainResultMetadataAttacher>()
-            .Attach(tracing.GetCurrentChain(), new DefaultHttpContext(), response);
+            .Attach(tracing.GetCurrentChain(), response);
 
         var json = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         var root = JsonSerializer.SerializeToElement(response, json).GetProperty("metadata").GetProperty("chain");

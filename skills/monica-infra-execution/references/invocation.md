@@ -27,7 +27,7 @@ builder.AddMonica(monica =>
 The application model registers generated scoped clients and private execution bindings. Invocation supplies the invoker. Never register handlers directly. Factory handlers are pooled. Obtain request-specific credentials at send time and [authenticate the receiving transport](caller-context-and-authority.md#authenticate-the-receiving-transport).
 
 1. Each call, including nested calls, consults [authority](caller-context-and-authority.md).
-2. Without a remote decision, `LocalWhenAvailable` prefers a packaged implementation. `ActiveOwner` also requires active ownership. A quarantined local target rejects new calls with 503.
+2. Without a remote decision, `LocalWhenAvailable` prefers a packaged implementation. `ActiveOwner` also requires active ownership.
 3. Otherwise a remote-capable call uses the internal receiver at the selected destination. `[LocalOnly]` requires an eligible local implementation. A failed remote attempt never falls back locally.
 
 Run `dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Release` in a Monica checkout. The query sees two local drafts, three on Reporting, 503 during its outage and three after recovery. The caller stays up. Both processes use loopback and temporary credentials.

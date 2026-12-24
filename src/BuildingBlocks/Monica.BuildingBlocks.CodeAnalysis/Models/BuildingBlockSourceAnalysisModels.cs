@@ -28,6 +28,7 @@ public static class BuildingBlockSourceAnalysisContract
         SourceBuildingBlockKind.TriggeredJob,
         SourceBuildingBlockKind.Entity,
         SourceBuildingBlockKind.Configuration,
+        SourceBuildingBlockKind.DataChannelSetup,
         SourceBuildingBlockKind.HostedService
     }.ToFrozenSet();
 }
@@ -96,7 +97,9 @@ public enum SourceBuildingBlockKind
     /// <summary>One read operation, with or without a typed API.</summary>
     QueryHandler = 23,
     /// <summary>HTTP operations for one resource.</summary>
-    ResourceService = 24
+    ResourceService = 24,
+    /// <summary>One declaration contributing zero or more data channel pipelines.</summary>
+    DataChannelSetup = 25
 }
 
 /// <summary>Severity assigned to a source-analysis diagnostic.</summary>

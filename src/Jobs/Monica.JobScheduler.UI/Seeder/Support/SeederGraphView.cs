@@ -41,7 +41,7 @@ internal sealed class SeederGraphView
     public int OverrideCount { get; }
 
     public static bool IsRequiredForReadiness(SeederExecutionSnapshot seeder) =>
-        seeder.ParticipatesInReadiness && !seeder.IsRoleQuarantined && seeder.Criticality == SeederCriticality.Required;
+        seeder.ParticipatesInReadiness && seeder.Criticality == SeederCriticality.Required;
 
     public static bool IsOutsideBatch(SeederExecutionSnapshot seeder) =>
         seeder.Status == SeederStatus.Disabled ||
@@ -115,7 +115,7 @@ internal sealed class SeederGraphView
                 return;
             }
 
-            if (seeder.IsRoleQuarantined || seeder.Activation == ActivationMode.Disabled)
+            if (seeder.Activation == ActivationMode.Disabled)
             {
                 unavailable.Add(seeder.SeederTypeName);
             }

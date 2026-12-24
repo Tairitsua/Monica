@@ -231,7 +231,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
     }
 
     /// <inheritdoc />
-    public void ValidateRoleStartup(MonicaApplication application, IRoleStartupFaultPolicy policy)
+    public void ValidateRoleStartup(MonicaApplication application, IRolePlacement policy)
     {
         var types = application.TypeFinder.GetTypes().Where(type => type.IsClass && !type.IsAbstract
             && !type.IsDefined(typeof(ExcludeFromBusinessTypeDiscoveryAttribute), inherit: false)

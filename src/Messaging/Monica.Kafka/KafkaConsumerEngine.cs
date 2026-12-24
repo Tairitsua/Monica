@@ -8,6 +8,7 @@ namespace Monica.Kafka;
 /// <remarks>Create one engine per subscription. Start once, then stop once. The factory must create a fresh consumer with automatic commit and offset storage disabled.
 /// The delivery delegate returns the length of the successfully handled prefix of its partition batch. A thrown processing error identifies the first outstanding record.
 /// The engine owns the consumer and borrows the optional dead-letter producer until shutdown completes.
+/// When the receiver already logs processing failures, supply reportDisposition for retry and terminal decisions only.
 /// Admission refusal keeps the offset for redelivery. Observer callbacks execute on the poll owner and must return promptly.
 /// The observer receives the same detached snapshot as Snapshot. Subscription alone does not establish group membership.
 /// After a transport error, a new assignment, an owned record or a confirmed commit proves progress.
@@ -23,7 +24,8 @@ public sealed partial class KafkaConsumerEngine(
     Action<Exception, string> reportFailure,
     Action<KafkaConsumerSnapshot> reportSnapshot,
     Func<Exception, bool>? isAdmissionRefusal = null,
-    Action<int>? reportConfirmed = null)
+    Action<int>? reportConfirmed = null,
+    Action<string>? reportDisposition = null)
 {
     /// <summary>Creates an engine for a receiver that processes every record in its completed prefix.</summary>
     public KafkaConsumerEngine(KafkaConsumerSettings options,
@@ -31,10 +33,11 @@ public sealed partial class KafkaConsumerEngine(
         IProducer<byte[], byte[]>? deadLetterProducer,
         Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<int>> deliver,
         Func<bool> isAdmissionClosed, Action<Exception, string> reportFailure, Action<KafkaConsumerSnapshot> reportSnapshot,
-        Func<Exception, bool>? isAdmissionRefusal = null, Action<int>? reportConfirmed = null)
+        Func<Exception, bool>? isAdmissionRefusal = null, Action<int>? reportConfirmed = null,
+        Action<string>? reportDisposition = null)
         : this(options, createConsumer, deadLetterProducer,
             async (records, token) => new KafkaDeliveryPrefix(await deliver(records, token)),
-            isAdmissionClosed, reportFailure, reportSnapshot, isAdmissionRefusal, reportConfirmed) { }
+            isAdmissionClosed, reportFailure, reportSnapshot, isAdmissionRefusal, reportConfirmed, reportDisposition) { }
 
     private static readonly TimeSpan POLL_TIMEOUT = TimeSpan.FromMilliseconds(100);
     private readonly CancellationTokenSource _lifetime = new();
@@ -473,6 +476,12 @@ public sealed partial class KafkaConsumerEngine(
         }
     }
 
+    private void ReportDisposition(Exception failure, string message)
+    {
+        if (reportDisposition is null) reportFailure(failure, message);
+        else reportDisposition(message);
+    }
+
     private void CompleteWorkers()
     {
         for (var index = _workers.Count - 1; index >= 0; index--)
@@ -498,7 +507,7 @@ public sealed partial class KafkaConsumerEngine(
             }
             if (isAdmissionClosed() || isAdmissionRefusal?.Invoke(failure) == true)
             {
-                // Quarantine can outlast a retry budget while another delivery drains. Keep the unadmitted offset for restart.
+                // A refusal leaves the head unacknowledged without consuming processing retries or dispatching a dead letter.
                 state.Blocked = new(record.Topic, record.Partition.Value, record.Offset.Value, failure.GetType().Name);
                 state.ClearRecords();
                 continue;
@@ -512,7 +521,7 @@ public sealed partial class KafkaConsumerEngine(
             if (state.Attempts < options.ProcessingMaxAttempts)
             {
                 state.RetryAt = DateTimeOffset.UtcNow + options.RetryDelay;
-                reportFailure(failure, $"Kafka processing failed at {record.TopicPartitionOffset}; retry {state.Attempts + 1} is pending without acknowledgment.");
+                ReportDisposition(failure, $"Kafka processing failed at {record.TopicPartitionOffset}; retry {state.Attempts + 1} is pending without acknowledgment.");
                 continue;
             }
 
@@ -520,18 +529,18 @@ public sealed partial class KafkaConsumerEngine(
             switch (options.ProcessingFailureAction)
             {
                 case KafkaFailureAction.LogAndSkip:
-                    reportFailure(failure, $"Kafka input is skipping {identity} after {state.Attempts} attempts.");
+                    ReportDisposition(failure, $"Kafka input is skipping {identity} after {state.Attempts} attempts.");
                     state.ProcessingFailure = failure;
                     SettleHead(state);
                     break;
                 case KafkaFailureAction.DeadLetter:
-                    reportFailure(failure, $"Kafka input is forwarding {identity} to '{options.DeadLetterTopic}' after {state.Attempts} attempts.");
+                    ReportDisposition(failure, $"Kafka input is forwarding {identity} to '{options.DeadLetterTopic}' after {state.Attempts} attempts.");
                     state.ProcessingFailure = failure;
                     break;
                 default:
                     state.Blocked = new(record.Topic, record.Partition.Value, record.Offset.Value, failure.GetType().Name);
                     state.ClearRecords();
-                    reportFailure(failure, $"Kafka partition {record.TopicPartition} is blocked at offset {record.Offset}; reinitialize after correcting the failure. {identity}");
+                    ReportDisposition(failure, $"Kafka partition {record.TopicPartition} is blocked at offset {record.Offset}; reinitialize after correcting the failure. {identity}");
                     break;
             }
         }

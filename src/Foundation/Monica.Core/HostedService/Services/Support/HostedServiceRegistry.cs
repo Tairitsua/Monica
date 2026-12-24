@@ -1,14 +1,18 @@
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Abstractions.Internal;
 using Monica.Core.HostedService.Models;
+using Monica.Core.ObservableInstance.Models;
 
 namespace Monica.Core.HostedService.Services.Support;
 
 /// <summary>
 /// Stores registered Monica hosted service instances and exposes read-only runtime queries.
 /// </summary>
-internal sealed class HostedServiceRegistry : IMoHostedServiceRegistry, IHostedServiceRegistryWriter
+internal sealed class HostedServiceRegistry : IMoHostedServiceRegistry, IHostedServiceRegistryWriter, IRuntimeResourceSource
 {
+    public IEnumerable<RuntimeResource> GetResources() =>
+        GetSnapshot().Select(static service => service.RuntimeInfo.Capture());
+
     private IMoHostedService[] _services = [];
 
     /// <inheritdoc />

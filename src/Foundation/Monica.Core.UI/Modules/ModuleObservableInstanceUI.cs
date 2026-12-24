@@ -75,8 +75,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
 
     public override void ConfigureServices(ModuleContext<ModuleObservableInstanceUIOption> context)
     {
-        // The query service is stateless; the Blazor circuit owns workspace evidence and filters.
-        context.Services.AddScoped<ObservableInstanceMonitorService>();
         context.Services.AddScoped<ObservableWorkspaceState>();
     }
 }

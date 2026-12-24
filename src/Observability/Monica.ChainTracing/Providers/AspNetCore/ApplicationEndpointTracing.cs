@@ -30,7 +30,7 @@ internal sealed class ApplicationEndpointTracing(IChainTracing chainTracing, Cha
             var outcome = response?.Status.ToString() ?? $"HTTP {context.Response.StatusCode}";
             if (success) scope.EndWithSuccess(outcome);
             else scope.EndWithFailure(outcome);
-            if (response is not null) attacher.Attach(chain, context, response);
+            if (response is not null) attacher.Attach(chain, response);
             else chain?.MarkComplete();
         }
 

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Pipeline;
 
 namespace Monica.DataChannel.Abstractions.Communication;
@@ -12,12 +11,6 @@ public abstract class CommunicationEndpointBase : ICommunicationEndpoint
     public abstract Task InitAsync(CancellationToken cancellationToken = default);
     public abstract Task DisposeAsync(CancellationToken cancellationToken = default);
 
-    public void CollectException(Exception exception, object? source = null, string? description = null,
-        ILogger? logger = null)
-    {
-        Pipe.CollectException(exception, source ?? this, description);
-        logger?.LogError(exception, description);
-    }
     public abstract ConnectionDirection SupportedConnectionDirection();
 
     /// <summary>
@@ -103,6 +96,8 @@ public abstract class CommunicationEndpointBase : ICommunicationEndpoint
     }
 
     public ChannelSide EntranceType { get; set; }
+    internal virtual ConnectionDirection? ConfiguredDirection => null;
+
     public abstract dynamic GetMetadata();
 }
 
@@ -124,6 +119,8 @@ public abstract class CommunicationEndpointBase<TMetadata>(TMetadata metadata) :
     {
         return Task.CompletedTask;
     }
+
+    internal override ConnectionDirection? ConfiguredDirection => Metadata.Direction;
 
     public override dynamic GetMetadata() => Metadata;
 }

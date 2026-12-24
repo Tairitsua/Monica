@@ -11,7 +11,7 @@ namespace Monica.Modules;
 public static class ModuleChainTracingEntityFrameworkCoreRegistrationExtensions
 {
     /// <summary>
-    /// Automatically attaches host-owned connection, command, and reader tracing to standard EF Core
+    /// In application debug mode, automatically attaches host-owned connection, command, and reader tracing to standard EF Core
     /// DbContext options composition, including factories and pools. An active business chain is required.
     /// Third-party or manually built options use the UseChainTracing options extension. Repeated selection
     /// is idempotent. No connection, transaction, retry, or result-consumption behavior is changed.
@@ -20,6 +20,7 @@ public static class ModuleChainTracingEntityFrameworkCoreRegistrationExtensions
     {
         module.ConfigureServices(context =>
         {
+            if (!context.Application.Application.DebugMode) return;
             context.Services.TryAddSingleton<DatabaseTraceRecorder>();
             context.Services.TryAddSingleton<ChainTracingDbConnectionInterceptor>();
             context.Services.TryAddSingleton<ChainTracingDbCommandInterceptor>();

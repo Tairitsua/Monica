@@ -1,3 +1,5 @@
+@inject DataChannelFacade Facade
+@implements IDisposable
 @using Monica.Modules
 @using Monica.UI.Authorization
 @using Monica.UI.Shared.Services
@@ -16,7 +18,20 @@
     ];
     var missingExact = Query.Channel is not null && !View.ById.ContainsKey(Query.Channel);
 }
-<ExceptionTimeline View="View" Rows="rows" Query="Query" OnQuery="OnQuery" />
+@if (View.TotalRetained == 0 || Query.Compare || (_loaded == View && _timelineChannel == Query.Channel))
+{
+    <ExceptionTimeline View="View" Rows="rows" Query="Query" OnQuery="OnQuery" />
+}
+else
+{
+    <section class="mo-vl-surface dc-toolbar">
+        <button type="button" class="btn btn-outline" disabled="@_loading" @onclick="ReadTimelineAsync">
+            <MoIcon Icon="@MoIcons.Clock" /> @L["Retention:LoadTimeline"]
+        </button>
+        <button type="button" class="btn btn-ghost" data-mo-query-key="panel" value="pool" data-mo-replace>@L["Timeline:Compare"]</button>
+        <span>@L[_failed ? "Retention:Refresh" : "Retention:TimelineScope"]</span>
+    </section>
+}
 <section class="mo-vl-surface dc-ex-ledger" aria-labelledby="dc-ex-title">
     <header class="mo-vl-surface-heading dc-dir-head">
         <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Warning" Size="16px" /></span>
@@ -78,7 +93,7 @@
                 <tbody>
                     @foreach (var ch in rows)
                     {
-                        var evidence = Query.Open(ch.Id, "exceptions").Url(true);
+                        var evidence = Query.Open(ch, "exceptions").Url(true);
                         <tr class="dc-ch-row @(ch.Retained > 0 ? "is-attention" : null)" @key="ch.Id">
                             <td data-label="@L["Design:ExCols:ChannelPipeline"]">
                                 <div class="dc-cell-channel">
@@ -87,8 +102,8 @@
                                         <span class="dc-sub">@(ch.Group ?? L["Workbench:Ungrouped"].Value)</span>
                                     </div>
                                     <div class="dc-pipe-id">
-                                        <code class="mono" title="@ch.PipelineId">@ch.PipelineId</code>
-                                        <MoCopyButton Value="@ch.PipelineId" Label="@L["Design:CopyPipeline"]" />
+                                        <code class="mono" title="@ch.RegistrationId">@ch.RegistrationId</code>
+                                        <MoCopyButton Value="@ch.RegistrationId" Label="@L["Design:CopyPipeline"]" />
                                     </div>
                                 </div>
                             </td>
@@ -106,10 +121,10 @@
                             <td data-label="@L["Design:ExCols:Actions"]" class="is-end">
                                 <div class="dc-row-actions">
                                     <a class="btn btn-soft btn-sm mo-vl-role--error" href="@evidence">@L["Channel:Actions:Inspect"]</a>
-                                    <a class="icon-btn" href="@Query.Open(ch.Id, "pipeline").Url(true)" title="@L["Design:Sheet:Tabs:Pipeline"]" aria-label="@L["Design:Sheet:Tabs:Pipeline"]"><MoIcon Icon="@MoIcons.Route" Size="15px" /></a>
+                                    <a class="icon-btn" href="@Query.Open(ch, "pipeline").Url(true)" title="@L["Design:Sheet:Tabs:Pipeline"]" aria-label="@L["Design:Sheet:Tabs:Pipeline"]"><MoIcon Icon="@MoIcons.Route" Size="15px" /></a>
                                     <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
-                                        <button type="button" class="icon-btn" disabled="@IsBusy(ch.Id)" title="@L["Design:ClearHistoryBtn"]"
-                                                aria-label="@L["Design:ClearHistoryBtn"]" @onclick="() => OnClear.InvokeAsync(ch.Id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+                                        <button type="button" class="icon-btn" disabled="@(IsBusy(ch.Id) || ch.Retained == 0)" title="@L["Design:ClearHistoryBtn"]"
+                                                aria-label="@L["Design:ClearHistoryBtn"]" @onclick="() => OnClear.InvokeAsync(ch)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
                                     </MoAuthorize>
                                 </div>
                             </td>
@@ -122,6 +137,48 @@
 </section>
 
 @code {
+    private DataChannelView? _loaded;
+    private string? _timelineChannel;
+    private bool _loading;
+    private bool _failed;
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private async Task ReadTimelineAsync()
+    {
+        if (_loading) return;
+        var view = View;
+        var filter = Query.Channel;
+        var token = _lifetime.Token;
+        _loading = true;
+        _failed = false;
+        try
+        {
+            foreach (var channel in view.Retaining)
+            {
+                if (filter is not null && channel.Id != filter) continue;
+                var result = await Facade.GetChannelExceptionsAsync(channel.Id, channel.Capacity, token, channel.RegistrationId);
+                if (View != view || token.IsCancellationRequested) return;
+                if (result.IsFailure() || result.Data is not { } details)
+                {
+                    _failed = true;
+                    return;
+                }
+                channel.RetainedErrors = details.Exceptions.Select(entry =>
+                    (entry.Sequence, entry.Timestamp, entry.TypeName, entry.Message)).ToArray();
+            }
+            _timelineChannel = filter;
+            _loaded = view;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { _loading = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
     private const string FilterKeys = "evidence q sort";
     /// <summary>Gets or sets detached channel evidence for the ledger.</summary>
     [Parameter, EditorRequired] public DataChannelView View { get; set; } = null!;
@@ -130,7 +187,7 @@
     /// <summary>Applies ledger filters to the URL.</summary>
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
     /// <summary>Requests confirmation to clear the selected channel's history.</summary>
-    [Parameter] public EventCallback<string> OnClear { get; set; }
+    [Parameter] public EventCallback<ChannelEvidence> OnClear { get; set; }
     /// <summary>Reports whether a channel is busy.</summary>
     [Parameter, EditorRequired] public Func<string, bool> IsBusy { get; set; } = null!;
 }

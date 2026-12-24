@@ -1,64 +1,47 @@
 @using Microsoft.Extensions.Diagnostics.HealthChecks
 @inject IStringLocalizer<HealthCheckResource> L
-@inject NavigationManager Nav
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
 
 @{
-    var host = Snapshot.Host;
-    var active = host.Roles.Where(role => role.IsActiveOnCurrentHost).ToArray();
-    var faults = active.Where(role => role.Status == RoleHealthStatus.Faulted).ToArray();
-    var attention = active.Where(role => role.Status is RoleHealthStatus.Faulted or RoleHealthStatus.Degraded).OrderBy(RoleHealthDisplay.Severity).ToArray();
-    var candidates = faults.Where(role => role.Faults.Any(fault => fault.Stage == RoleFaultStage.StartupConfiguration)).ToArray();
-    var gate = Snapshot.RoleReadiness switch { HealthStatus.Healthy => MoVisualRole.Success, HealthStatus.Degraded => MoVisualRole.Warning, _ => MoVisualRole.Error };
-    var http = Snapshot.RoleReadiness == HealthStatus.Unhealthy ? 503 : 200;
+    var active = Snapshot.Host.Roles.Where(role => role.IsActiveOnCurrentHost).ToArray();
+    var attention = active.Count(role => role.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy);
+    var probe = Snapshot.LastReadinessProbe;
+    var tone = attention > 0 ? MoVisualRole.Warning : MoVisualRole.Info;
 }
-<section class="rh-signature mo-vl-surface @gate.ToCssClass()" aria-label="@L["Roles:Attention"]">
+<section class="rh-signature mo-vl-surface @tone.ToCssClass()" aria-label="@L["Roles:Attention"]">
     <div class="rh-decision">
         <div>
-            <div class="rh-kicker">@L["Roles:Attention"] <span class="mo-vl-capsule mo-vl-role--primary">@Policy</span> <span class="mo-vl-capsule @gate.ToCssClass()">@L["Roles:Gate"] · HTTP @http</span></div>
-            <div class="rh-display-row"><i class="rh-verdict-bar" aria-hidden="true"></i><strong>@attention.Length</strong><small>@L["Roles:ActiveTotal", active.Length]</small></div>
-            <p class="rh-pop">@L["Roles:Population", active.Count(r => r.Status == RoleHealthStatus.Healthy), active.Count(r => r.Status == RoleHealthStatus.Degraded), faults.Length, host.Roles.Count - active.Length]</p>
+            <div class="rh-kicker">@L["Roles:Attention"]</div>
+            <div class="rh-display-row"><i class="rh-verdict-bar" aria-hidden="true"></i><strong>@attention</strong><small>@L["Roles:ActiveTotal", active.Length]</small></div>
+            <p class="rh-pop">@L["Roles:Observed", active.Sum(role => role.ObservedCount), active.Sum(role => role.ResourceCount)]</p>
         </div>
-        <p class="rh-finding">
-            @if (attention.Length == 0) { @L[active.Length == 0 ? "Roles:Zero" : "Roles:Calm"] }
+        <div class="rh-finding">
+            <strong>@L["Roles:Probe"]</strong>
+            @if (probe is null) { <span>@L["Roles:NotProbed"]</span> }
             else
             {
-                @if (faults.Length > 0)
+                var stale = Snapshot.CheckedAt - probe.CheckedAt > TimeSpan.FromMinutes(5);
+                var status = stale ? MoVisualRole.Neutral : probe.Status switch
                 {
-                    <span>@L["Roles:IsolatedFinding", faults.Length]</span>
-                    @foreach (var role in faults) { @RoleLink(role) }
-                }
-                @if (attention.Length > faults.Length)
-                {
-                    <span>@L["Roles:DegradedFinding", attention.Length - faults.Length]</span>
-                    @foreach (var role in attention.Where(r => r.Status == RoleHealthStatus.Degraded)) { @RoleLink(role) }
-                }
-                <span>@L["Roles:ServingFinding", active.Count(role => role.Status is RoleHealthStatus.Healthy or RoleHealthStatus.Degraded), active.Length, http]</span>
-                @if (candidates.Length > 0) { <span>@L["Roles:CandidateFinding", candidates.Count(RoleHealthDisplay.CandidateReady), candidates.Length]</span> }
+                    HealthStatus.Healthy => MoVisualRole.Success,
+                    HealthStatus.Unhealthy => MoVisualRole.Error,
+                    _ => MoVisualRole.Warning
+                };
+                <span class="mo-vl-capsule @status.ToCssClass()">@L[$"Status:{probe.Status}"]</span>
+                <time datetime="@probe.CheckedAt.ToString("O")">@Time.Format(probe.CheckedAt)</time>
+                @if (stale) { <small>@L["Roles:Expired"]</small> }
+                <details>
+                    <summary>@L["Roles:Checks", probe.Entries.Count]</summary>
+                    @foreach (var entry in probe.Entries)
+                    {
+                        <div><code>@entry.Name</code> · @L[$"Status:{entry.Status}"]</div>
+                    }
+                </details>
             }
-        </p>
+        </div>
     </div>
-    <div class="rh-strip">
-        @{
-            var quarantine = faults.Length == 0 ? MoVisualRole.Success : MoVisualRole.Error;
-            var recovery = faults.Length == 0 || candidates.Any(RoleHealthDisplay.CandidateReady) ? MoVisualRole.Success : MoVisualRole.Warning;
-            var filterKey = candidates.Length > 0 ? "stage" : "status";
-            var filterValue = candidates.Length > 0 ? nameof(RoleFaultStage.StartupConfiguration) : nameof(RoleHealthStatus.Faulted);
-            var selected = candidates.Length > 0 ? Stage == filterValue : Status == filterValue;
-        }
-        <div class="mo-vl-role--primary"><h3><i class="mo-vl-swatch mo-vl-swatch--instrument"></i>@L["Roles:Policy"]<span>@host.ConfiguredPolicyMode</span></h3><strong>@Policy</strong><small>@host.DeploymentScope · @L["Roles:PolicyCounts", active.Count(r => r.EffectiveCriticality == RoleCriticality.Required), active.Count(r => r.EffectiveCriticality == RoleCriticality.Optional), active.Count(r => r.OverrideCriticality is not null)]</small></div>
-        <a class="@gate.ToCssClass()" href="health-checks?entry=monica.application.roles"><h3><i class="mo-vl-swatch mo-vl-swatch--instrument"></i>@L["Roles:Gate"]<span>HTTP @http</span></h3><strong>@L[$"Status:{Snapshot.RoleReadiness}"]</strong><small>monica.application.roles</small></a>
-        <button type="button" class="@quarantine.ToCssClass()" aria-pressed="@((Status == "Faulted").ToString().ToLowerInvariant())" @onclick="@(() => Filter("status", Status == "Faulted" ? null : "Faulted"))"><h3><i class="mo-vl-swatch mo-vl-swatch--instrument"></i>@L["Roles:Quarantine"]<span>@(faults.Length > 0 ? "503" : "OK")</span></h3><strong>@L["Roles:QuarantinedCount", faults.Length]</strong><small>@L["Roles:ResourcesCount", faults.Sum(r => Snapshot.Resources.GetValueOrDefault(r.RoleId)?.Count ?? 0)]</small></button>
-        <button type="button" class="@recovery.ToCssClass()" disabled="@(faults.Length == 0)" aria-pressed="@(selected.ToString().ToLowerInvariant())" @onclick="@(() => Filter(filterKey, selected ? null : filterValue))"><h3><i class="mo-vl-swatch mo-vl-swatch--instrument"></i>@L["Roles:Recovery"]<span>@(candidates.Length > 0 ? $"{candidates.Count(RoleHealthDisplay.CandidateReady)}/{candidates.Length}" : faults.Length.ToString())</span></h3><strong>@(candidates.Length > 0 ? L["Roles:VerifiedCount", candidates.Count(RoleHealthDisplay.CandidateReady), candidates.Length] : L[faults.Length > 0 ? "Roles:TerminalCount" : "Roles:NoFault", faults.Length])</strong><small>@L[candidates.Length > 0 ? "Roles:InstanceOnly" : faults.Length > 0 ? "Roles:TerminalFault" : "Roles:Calm"]</small></button>
-    </div>
-    <RoleBulkheadBoard Roles="@host.Roles" Resources="@Snapshot.Resources" />
 </section>
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
-    [SupplyParameterFromQuery] public string? Stage { get; set; }
-    [SupplyParameterFromQuery] public string? Status { get; set; }
-    private RenderFragment RoleLink(RoleHealthEntrySnapshot role) => @<a class="mo-vl-mark @RoleHealthDisplay.Color(role.Status).ToCssClass()" href="@Nav.GetUriWithQueryParameter("role", role.RoleId)">@role.RoleId</a>;
-    private void Filter(string key, string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter(key, value), replace: true);
-    private string Policy => Snapshot.Host.ConfiguredPolicyMode == RoleFaultPolicyMode.Auto && Snapshot.Host.Roles.Count(r => r.IsActiveOnCurrentHost) == 1
-        ? L["Roles:AutoSingle"].Value : Snapshot.Host.ConfiguredPolicyMode == RoleFaultPolicyMode.Auto ? L["Roles:AutoMulti"].Value : Snapshot.Host.ConfiguredPolicyMode.ToString();
 }

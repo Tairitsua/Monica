@@ -268,11 +268,10 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
         if (role != null)
         {
             var key = role.Argument(0);
-            if (string.IsNullOrWhiteSpace(key) || key != key!.Trim() || role.Named("Criticality") is int value && value is not (0 or 1))
+            if (string.IsNullOrWhiteSpace(key) || key != key!.Trim())
                 throw new InvalidOperationException($"Assembly '{assembly.Name}' has an invalid role declaration.");
             entry.SetAttributeValue("Role", key);
             entry.SetAttributeValue("Workload", role.Named("WorkloadOwner"));
-            if (role.Named("Criticality") is 1) entry.SetAttributeValue("Optional", "true");
         }
         else entry.SetAttributeValue("Background", domain.Named("BackgroundRole"));
         return entry;
@@ -348,8 +347,7 @@ public sealed class OperationSourceGenerator : IIncrementalGenerator
         code.AppendLine("];\n/// <inheritdoc/>\npublic IReadOnlyList<ApplicationRoleDefinition> Roles { get; } = [");
         foreach (var item in all.Where(e => e.Attribute("Role") != null))
         {
-            var criticality = item.Attribute("Optional") == null ? "" : " { Criticality = global::Monica.Core.ApplicationRoles.RoleCriticality.Optional }";
-            code.AppendLine($"new({Value(item, "Role")}, {Value(item, "Domain")}, {Value(item, "Name")}, {Value(item, "Workload")}){criticality},");
+            code.AppendLine($"new({Value(item, "Role")}, {Value(item, "Domain")}, {Value(item, "Name")}, {Value(item, "Workload")}),");
         }
         code.AppendLine("""
             ];

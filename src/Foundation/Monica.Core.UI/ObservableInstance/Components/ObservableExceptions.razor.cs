@@ -13,7 +13,7 @@ public partial class ObservableExceptions
     private static readonly string[] FilterKeys = ["exType", "source", "group", "level", "q", "from", "to"];
     private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
     private static readonly string[] MainLevels = ["Critical", "Error", "Warning", "Information"];
-    private ExceptionEvidence[] _levelBase = [], _matches = [];
+    private ExceptionRow[] _levelBase = [], _matches = [];
     private Bucket[] _buckets = [];
     private Lane[] _lanes = [];
     private string?[] _filterValues = [];
@@ -45,17 +45,18 @@ public partial class ObservableExceptions
         Plot();
     }
 
-    private bool MatchOtherFacets(ExceptionEvidence item)
+    private bool MatchOtherFacets(ExceptionRow item)
     {
         if (Query["exType"] is { } type && item.Type != type ||
-            Query["source"] is { } source && item.Tracker.Id != source ||
-            Query["group"] is { } group && item.Tracker.GroupKey != group ||
+            Query["source"] is { } source && item.Source.Id != source ||
+            Query["group"] is { } group && item.Source.GroupKey != group ||
             _from is { } from && item.Entry.Timestamp < from ||
             _to is { } to && item.Entry.Timestamp >= to)
             return false;
 
-        return Query.Search.Length == 0 || ObservableText.Contains(Query.Search, item.Tracker.Id, item.Tracker.Name, item.Tracker.Group,
-            item.Type, item.Entry.Message, item.Exception.Message, item.Exception.Details, $"#{item.Entry.Sequence}");
+        return Query.Search.Length == 0 || ObservableText.Contains(Query.Search, item.Source.Id, item.Source.Name, item.Source.Group,
+            item.Type, item.Entry.Template, item.Entry.Category, item.Entry.TraceId, item.Entry.OperationId, item.Entry.InvocationId,
+            item.Entry.MessageId, item.Entry.ExecutionId, item.Entry.ComponentType, item.Exception.Message, item.Exception.Details, $"#{item.Entry.Sequence}");
     }
 
     private IEnumerable<string> VisibleLevels() => MainLevels.Concat(Evidence.Exceptions.Select(item => item.Level)
@@ -82,17 +83,17 @@ public partial class ObservableExceptions
         _buckets = Enumerable.Range(0, count).Select(index =>
             new Bucket(aligned.AddTicks(index * step.Ticks), aligned.AddTicks((index + 1) * step.Ticks))).ToArray();
 
-        var lanes = _matches.GroupBy(item => ByInstance ? item.Tracker.Id : item.Type).ToArray();
+        var lanes = _matches.GroupBy(item => ByInstance ? item.Source.Id : item.Type).ToArray();
         foreach (var item in _matches)
         {
             var index = Math.Clamp((int)((item.Entry.Timestamp - aligned) / step), 0, count - 1);
             var bucket = _buckets[index];
-            var key = ByInstance ? item.Tracker.Id : item.Type;
+            var key = ByInstance ? item.Source.Id : item.Type;
             bucket.Counts[key] = bucket.Counts.GetValueOrDefault(key) + 1;
             bucket.Total++;
         }
 
-        _lanes = lanes.Select(group => new Lane(group.Key, ByInstance ? group.First().Tracker.Name : group.First().ShortType,
+        _lanes = lanes.Select(group => new Lane(group.Key, ByInstance ? group.First().Source.Name : group.First().ShortType,
                 group.Count(), _buckets.Max(bucket => bucket.Counts.GetValueOrDefault(group.Key))))
             .OrderByDescending(lane => lane.Total).ThenBy(lane => lane.Label, StringComparer.OrdinalIgnoreCase).ToArray();
     }
@@ -101,7 +102,7 @@ public partial class ObservableExceptions
         $"--oi-slot:{100d / _buckets.Length:F4}%;--oi-center:{100d * (index + .5) / _buckets.Length:F4}%;height:{Math.Round(24d * count / peak)}px");
 
     private string BucketLabel(Bucket bucket) => L["Design:BucketReadout", Time.FormatTime(bucket.From), Time.FormatTime(bucket.To), bucket.Total];
-    private string GroupName(TrackerEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
+    private string GroupName(ResourceEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
     private static string On(bool value) => value ? "true" : "false";
 
     private RenderFragment Finding() => builder =>
@@ -118,12 +119,13 @@ public partial class ObservableExceptions
             else if (Evidence.EvictedExceptions > 0)
                 Add(L["Design:ExLedeEvictedOnly"], ObservableMarkup.Mark(Evidence.EvictedExceptions, MoVisualRole.Warning),
                     ObservableMarkup.Mark(Evidence.Capture.LifetimeExceptions, MoVisualRole.Warning));
-            else Add(L["Design:ExLedeCalm"]);
+            else if (Evidence.Resources.Any(item => item.Snapshot.Window is { Incomplete: false }))
+                Add(L[Evidence.Capture.LifetimeExceptions > 0 ? "Design:ExCleared" : "Design:ExLedeCalm"]);
             return;
         }
 
         Add(L["Design:ExLedeShown"], ObservableMarkup.Mark(_matches.Length, MoVisualRole.Error),
-            ObservableMarkup.Mark(_matches.DistinctBy(item => item.Tracker.Id).Count(), MoVisualRole.Neutral));
+            ObservableMarkup.Mark(_matches.DistinctBy(item => item.Source.Id).Count(), MoVisualRole.Neutral));
         var type = _matches.GroupBy(item => item.Type).MaxBy(group => group.Count())!;
         Add(L["Design:ExLedeType"], TypeFilter(type.Key, type.First().ShortType), ObservableMarkup.Mark(type.Count(), MoVisualRole.Error));
         if (Evidence.Bursts.FirstOrDefault(burst => burst.Entries.Count(_matches.Contains) >= 2) is { } burst)

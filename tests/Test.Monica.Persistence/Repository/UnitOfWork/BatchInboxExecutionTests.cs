@@ -126,7 +126,7 @@ public sealed class BatchInboxExecutionTests
         var subscription = Subscription(app);
         var messages = await PrepareAsync(app, "a", "b");
         var receiver = app.Services.GetRequiredService<IEventReceiveDispatcher>();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => receiver.DispatchBatchAsync(messages, subscription.Id, Token));
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => receiver.DispatchBatchAsync(messages, subscription.Id, Token));
         await receiver.DispatchTestBatchAsync(messages, subscription.Id, Token);
         await receiver.DispatchTestBatchAsync(messages, subscription.Id, Token);
         Assert.Equal(EventSubscriptionState.Held, subscription.State);

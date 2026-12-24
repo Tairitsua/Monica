@@ -1,5 +1,4 @@
 using Confluent.Kafka;
-using Monica.Core.ApplicationRoles;
 using Monica.EventBus.Services.Support;
 
 namespace Monica.EventBus.Kafka.Providers.ConfluentKafka;
@@ -18,7 +17,7 @@ internal static class KafkaEventBatchReceiver
                 await handle(records);
                 return records.Count;
             }
-            catch (Exception failure) when (failure is not RoleUnavailableException && !token.IsCancellationRequested)
+            catch (Exception failure) when (failure is not EventDeliveryNotAcceptedException && !token.IsCancellationRequested)
             {
                 records = records.Take(records.Count / 2).ToArray();
             }

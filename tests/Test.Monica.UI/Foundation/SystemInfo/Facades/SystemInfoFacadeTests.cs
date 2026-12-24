@@ -167,20 +167,16 @@ public sealed class SystemInfoFacadeTests
     }
 
     [Fact]
-    public void RoleDeployment_RequiresVisibleValidCandidatesForEveryStartupFault()
+    public void RoleDeployment_CountsOnlyObservedLocalResources()
     {
-        var now = DateTimeOffset.UtcNow;
-        RoleFaultRecord Fault(bool valid) => new(RoleFaultStage.StartupConfiguration, "Validation", now,
-            [new("input", "Integration", "Endpoint", "Invalid", valid)]);
-        RoleHealthEntrySnapshot Role(string id, params RoleFaultRecord[] faults) => new(id, "Reporting", id, "host",
-            RoleCriticality.Optional, null, RoleHealthStatus.Faulted, now, faults);
-        var deployment = SystemInfoRoleDeployment.Capture(new RoleHealthSnapshot("host", "Host", null, RoleFaultPolicyMode.Auto, true,
-            [Role("ready", Fault(true), Fault(true)), Role("pending", Fault(true), Fault(false)), Role("unknown")]));
+        var deployment = SystemInfoRoleDeployment.Capture(new RoleHealthSnapshot("host", "Host", null,
+            [new("worker", "Reporting", "worker", "host", RoleHealthStatus.Unhealthy, 1, 1),
+             new("passive", "Reporting", "passive", "host", RoleHealthStatus.Unobserved, 0, 0),
+             new("remote", "Reporting", "remote", "peer", RoleHealthStatus.Inactive, 0, 0)]));
 
-        deployment.Roles.Single(role => role.Id == "ready").StartupCandidateValid.Should().BeTrue();
-        deployment.Roles.Single(role => role.Id == "pending").StartupCandidateValid.Should().BeFalse();
-        deployment.Roles.Single(role => role.Id == "unknown").StartupCandidateValid.Should().BeNull();
-        deployment.ServingCount.Should().Be(0);
+        deployment.ObservedCount.Should().Be(1);
+        deployment.AttentionCount.Should().Be(1);
+        deployment.Local.Should().HaveCount(2);
     }
 
     private static async Task<IHost> StartHostAsync(MonicaStartup? startup = null)

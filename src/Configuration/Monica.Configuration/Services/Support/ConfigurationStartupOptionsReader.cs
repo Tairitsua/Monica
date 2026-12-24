@@ -40,17 +40,15 @@ internal sealed class ConfigurationStartupOptionsReader
     internal TOptions Get<TOptions>() where TOptions : class, new()
     {
         var entry = Get(typeof(TOptions));
-        if (entry.Status == ConfigurationStartupStatus.Faulted && entry.OptionsType
-            .GetCustomAttribute<ConfigurationAttribute>(inherit: false)!.RequiredByRoles is null)
+        if (entry.Status == ConfigurationStartupStatus.Faulted)
             throw new ConfigurationRuntimeValidationException(entry.ValidationReport, startup: true);
         return entry.Instance is TOptions value ? value :
             throw new StartupConfigurationUnavailableException(entry.Definition.DefinitionKey, entry.Status);
     }
 
-    internal void Preflight(IEnumerable<Type> optionsTypes, IRoleStartupFaultPolicy policy)
+    internal void Preflight(IEnumerable<Type> optionsTypes, IRolePlacement policy)
     {
         var faults = new List<ConfigurationValidationReport>();
-        var mustStop = false;
         foreach (var type in optionsTypes.OrderBy(type => type.FullName, StringComparer.Ordinal))
         {
             var declared = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)!.RequiredByRoles;
@@ -58,21 +56,8 @@ internal sealed class ConfigurationStartupOptionsReader
             var entry = Get(type, assigned);
             if (entry.Status != ConfigurationStartupStatus.Faulted) continue;
             faults.Add(entry.ValidationReport);
-            if (assigned is null)
-            {
-                mustStop = true;
-                continue;
-            }
-
-            var issues = entry.ValidationReport.Issues.Select(issue => new RoleConfigValidationIssueRef(
-                entry.Definition.DefinitionKey, entry.Definition.SectionPath, issue.LogicalPath.ToCanonicalString(), issue.Message)).ToArray();
-            var fault = new RoleFaultRecord(RoleFaultStage.StartupConfiguration,
-                $"Startup validation failed for '{entry.Definition.DefinitionKey}'.", DateTimeOffset.UtcNow, Array.AsReadOnly(issues));
-            Func<bool> validateCandidate = () => ReadCandidate(entry.Definition).ValidationReport.IsValid;
-            foreach (var roleId in assigned)
-                if (!policy.RecordConfigurationFault(roleId, fault, validateCandidate)) mustStop = true;
         }
-        if (mustStop)
+        if (faults.Count != 0)
             throw new ConfigurationRuntimeValidationException(new ConfigurationValidationReport
             {
                 Issues = faults.SelectMany(report => report.Issues).ToArray()
@@ -129,8 +114,7 @@ internal sealed class ConfigurationStartupOptionsReader
             foreach (var registration in registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Startup))
             {
                 var entry = Get(registration.OptionsType);
-                if (entry.Status == ConfigurationStartupStatus.Faulted && registration.OptionsType
-                    .GetCustomAttribute<ConfigurationAttribute>(inherit: false)!.RequiredByRoles is null)
+                if (entry.Status == ConfigurationStartupStatus.Faulted)
                     throw new ConfigurationRuntimeValidationException(entry.ValidationReport, startup: true);
                 EnsureSameDefinition(entry.Definition, registration.Definition);
             }

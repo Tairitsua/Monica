@@ -329,8 +329,8 @@
     "Stale": "快照已过时",
     "StaleBody": "显示上次成功快照，构建于 {0}，读取于 {1}。",
     "StaleTitle": "刷新失败 · 已保留快照",
-    "UnavailableBody": "当前主机无法访问进程内指标采集器。",
-    "UnavailableTitle": "遥测不可用",
+    "UnavailableBody": "请在当前宿主中调用 UseInProcessCollector() 启用进程内指标采集。",
+    "UnavailableTitle": "未启用本机指标采集",
     "ViewRead": "界面读取"
   }
 }

@@ -46,7 +46,8 @@
       "EventBus": "Event Bus",
       "Actor": "Actor",
       "Entity": "Entity",
-      "Configuration": "Configuration"
+      "Configuration": "Configuration",
+      "DataChannelSetup": "Data channel setup"
     },
     "Counts": {
       "Assembly": {
@@ -443,7 +444,7 @@
       "scopeFinding": "{0} shows {1} blocks and {2} directed edges. ",
       "scopeHub": "Highest-degree hub is {0} ({1} in / {2} out). ",
       "scopePosture": "Host role posture · {0}.",
-      "scopeRoleCounts": "{0} faulted / {1} degraded",
+      "scopeRoleCounts": "{0} unhealthy / {1} degraded",
       "selectedTitle": "Selected building block",
       "selectPromptBody": "Pick a node on the canvas, search above, or select a ledger row to inspect structure, role health, neighbors, and trace actions.",
       "selectPromptTitle": "Select a building block",
@@ -505,7 +506,7 @@
       "factIsolated": "Isolated blocks",
       "factIsolatedSub": "0 out & 0 in (not a runtime fault)",
       "factRoleIssues": "Role posture",
-      "factRoleIssuesSub": "{0} faulted · {1} degraded · {2} remote",
+      "factRoleIssuesSub": "{0} unhealthy · {1} degraded · {2} remote",
       "factWorking": "Working here",
       "factWorkingSub": "{0}/{1} active or shared in this host",
       "filterDimAll": "Any missing dimension",
@@ -553,7 +554,7 @@
     "refresh": "Refresh",
     "reset": "Reset filters",
     "retry": "Retry",
-    "scopeNote": "Startup-stable catalog discovered on this host, joined live with IRoleHealthStateProvider for instance activation & fault posture. Refresh reloads projections without rescanning assemblies.",
+    "scopeNote": "The startup catalog is fixed. Refresh reads existing resources and role summaries without activating components.",
     "sheet": {
       "configHint": "Definition metadata and discovered options accessor patterns; live configuration values are never loaded here.",
       "domainCoreRoleNote": "This domain-core block runs its background work under role {0}.",
@@ -641,19 +642,7 @@
       "s4": "05 · Entities & Config"
     },
     "structure": {
-      "criticality": {
-        "Optional": "Optional",
-        "Required": "Required"
-      },
       "domainCoreZone": "Domain core (shared services / repos / entities)",
-      "faultStage": {
-        "HostedServiceStartup": "Hosted service startup",
-        "PipelineSetup": "Pipeline setup",
-        "Runtime": "Runtime",
-        "RuntimeResource": "Runtime resource",
-        "SeederExecution": "Startup seeding",
-        "StartupConfiguration": "Startup configuration"
-      },
       "foundationBand": "Shared foundation (Platform shared + Host composition)",
       "heading": "Project structure & live role runtime posture",
       "hostLayer": "Host composition",
@@ -683,35 +672,38 @@
       "activeOwner": "ActiveOwner",
       "runtimeFilterLabels": {
         "all": "All runtime states",
-        "Degraded": "Degraded role",
-        "Faulted": "Faulted role (503)",
-        "Healthy": "Healthy role",
+        "Degraded": "Degraded",
+        "Unhealthy": "Unhealthy",
+        "Healthy": "Healthy",
         "inactive": "Inactive (remote host)",
-        "issue": "Faulted / Degraded role",
+        "issue": "Unhealthy / Degraded",
         "remoteHttp": "Cross-host remote HTTP",
         "activeOwner": "Has ActiveOwner constraint",
         "shared": "Shared Platform / Host",
-        "working": "Working in this host"
+        "working": "Working in this host",
+        "Unobserved": "Unobserved"
       },
       "runtimeLabels": {
         "Degraded": "Degraded",
-        "Faulted": "Faulted (503)",
+        "Unhealthy": "Unhealthy",
         "Healthy": "Active · Healthy",
         "HostActive": "Host active",
         "Inactive": "Inactive (remote)",
         "Initializing": "Initializing",
         "NotApplicable": "Role status unobserved",
-        "Shared": "Shared library"
+        "Shared": "Shared library",
+        "Unobserved": "Unobserved"
       },
       "runtimeShort": {
         "Degraded": "Degraded",
-        "Faulted": "Faulted",
+        "Unhealthy": "Unhealthy",
         "Healthy": "Healthy",
         "HostActive": "Host",
         "Inactive": "Inactive",
         "Initializing": "Initializing",
         "NotApplicable": "Unobserved",
-        "Shared": "Shared"
+        "Shared": "Shared",
+        "Unobserved": "Unobserved"
       },
       "runtimeUnavailable": "Role health evidence is unavailable on this host",
       "sub": "Separates Role assemblies, Domain Cores, Platform shared libraries, and Host composition via Monica ApplicationModel, linked live to Role Health.",
@@ -733,7 +725,8 @@
       "unassignedOwner": "Unassigned",
       "unassignedOwnerSub": "Awaiting ownership assignment",
       "untagged": "Untagged",
-      "untaggedSub": "Blocks with no classification tags"
+      "untaggedSub": "Blocks with no classification tags",
+      "localRoleNote": "Required role {0} runs here. Current resource status is {1}."
     },
     "copyHost": "Copy host identifier"
   }

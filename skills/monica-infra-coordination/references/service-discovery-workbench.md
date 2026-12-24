@@ -24,6 +24,8 @@ Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdo
 
 ## Reading workbench evidence accurately
 
+- Deployment identifies assigned roles and call destinations. Resource health is a separate passive observation. An absent reading means unobserved. A degraded or unhealthy resource does not reassign a role or block unrelated calls. Inspect the latest explicit ready probe separately.
+
 - Opening a service with `?inspect=<appId>` freezes a detached snapshot. Reopen the inspector to see later updates.
 - `Running` reflects unexpired registrations. Check HTTP readiness separately. `Offline` marks predefined services with no active registration.
 - A registration's `IsLeader` badge is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease shown on Current Host. Resignation stops local renewal. Force-delete revokes the **current** application lease, even if its holder changed after capture.

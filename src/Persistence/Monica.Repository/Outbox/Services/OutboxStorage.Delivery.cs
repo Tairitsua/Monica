@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Monica.Core.ApplicationRoles;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 using Monica.EventBus.Services.Support;
@@ -12,10 +11,9 @@ internal sealed partial class OutboxStorage<TDbContext>
 {
     private readonly SemaphoreSlim _deliverySlots = new(options.DeliveryConcurrency, options.DeliveryConcurrency);
 
-    public async Task<int> DrainAsync(OutboxRoleAdmission role, int maximumMessages, CancellationToken cancellationToken)
+    public async Task<int> DrainAsync(int maximumMessages, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumMessages, 1);
-        using var admission = role.AdmitDelivery();
         if (System.Transactions.Transaction.Current is not null)
             throw new InvalidOperationException("Outbox delivery cannot run inside an ambient transaction; claims must commit before sending.");
         await using var scope = scopes.CreateAsyncScope();
@@ -34,8 +32,6 @@ internal sealed partial class OutboxStorage<TDbContext>
             while (remaining > 0 || active.Count > 0)
             {
                 stopping.Token.ThrowIfCancellationRequested();
-                // Completed claims retain their send/acknowledgment budget after role quarantine.
-                if (role.IsQuarantined) remaining = 0;
                 var available = ReserveDeliverySlots(remaining);
                 if (available > 0)
                 {
@@ -58,7 +54,7 @@ internal sealed partial class OutboxStorage<TDbContext>
                             foreach (var batch in CreateDeliveryBatches(claimed, scope.ServiceProvider))
                             {
                                 reserved -= batch.Rows.Count;
-                                active.Add(DeliverAsync(batch, started, admission.Retain(), stopping.Token));
+                                active.Add(DeliverAsync(batch, started, stopping.Token));
                             }
                         }
                     }
@@ -124,8 +120,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         }
     }
 
-    private async Task<int> DeliverAsync(DeliveryBatch batch, long claimStarted, RoleWorkAdmission.Lease admission,
-        CancellationToken cancellationToken)
+    private async Task<int> DeliverAsync(DeliveryBatch batch, long claimStarted, CancellationToken cancellationToken)
     {
         CancellationTokenSource? timeout = null;
         CancellationTokenSource? deadline = null;
@@ -152,12 +147,12 @@ internal sealed partial class OutboxStorage<TDbContext>
         finally
         {
             // Waiting can end before sending. The real operation retains its scope, cancellation sources and slot.
-            _ = ReleaseDeliverySlotAsync(delivery ?? Task.FromResult(0), timeout, deadline, batch.Rows, admission);
+            _ = ReleaseDeliverySlotAsync(delivery ?? Task.FromResult(0), timeout, deadline, batch.Rows);
         }
     }
 
     private async Task ReleaseDeliverySlotAsync(Task<int> delivery, CancellationTokenSource? timeout,
-        CancellationTokenSource? deadline, IReadOnlyList<OutboxMessage> candidates, RoleWorkAdmission.Lease admission)
+        CancellationTokenSource? deadline, IReadOnlyList<OutboxMessage> candidates)
     {
         try { await delivery; }
         catch (OperationCanceledException) { }
@@ -167,7 +162,6 @@ internal sealed partial class OutboxStorage<TDbContext>
             deadline?.Dispose();
             timeout?.Dispose();
             _deliverySlots.Release(candidates.Count);
-            admission.Dispose();
         }
     }
 

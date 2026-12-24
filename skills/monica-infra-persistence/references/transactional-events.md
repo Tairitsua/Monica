@@ -30,7 +30,7 @@ monica.AddRepository()
 
 - `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport. For distributed delivery configure a transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.
 - Resolve `ILocalEventBus` or `IDistributedEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful Outbox `PublishAsync` confirms staging only; consumers still need idempotency.
-- **Activation and quarantine:** `Application:AutonomousWork = false` (Manual mode) and `EnableWorker = false` hold background workers while keeping staging and explicit dispatchers available. A quarantined context stops new claims, wakes idle polling, and throws `RoleUnavailableException` on explicit `DrainAsync` / `CleanupAsync` while letting in-flight sends settle.
+- **Activation** `Application:AutonomousWork = false` (Manual mode) and `EnableWorker = false` hold background workers while keeping staging and explicit dispatchers available. A delivery timeout stops the wait. The send keeps its scope and capacity until it finishes.
 - **Table layout & projections:** Outbox, Inbox, and `MonicaLeases` support [common infrastructure table layout](infrastructure-table-layout.md). `AddEntityEventProjections<TContext>` stages side-effect-free entity projections during save and requires Outbox on the primary context. When multiple contexts map the same physical Outbox/Inbox tables, choose exactly one migration owner and set `ExcludeFromMigrations = true` on all others.
 
 ## Native Outbox insertion
@@ -53,12 +53,11 @@ repository.AddSharedOutboxStore<MessagingDbContext>("application-messages",
         options => options.DeliveryConcurrency = 8)
     .AddOutboxWriter<OrdersDbContext, MessagingDbContext>()
     .AddOutboxWriter<BillingDbContext, MessagingDbContext>();
-monica.AddHostedService(options => options.FailFastOnStartupError = true);
 ```
 
-- Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. When a role is quarantined, its in-flight deliveries drain before another eligible role takes over.
+- Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. Shared-store policy or physical identity conflicts prevent startup.
 - Automatic startup resolves the physical store once for all its declared writers. The first transaction that stages a message compares the writer's actual connection and mapped table against the declared store before committing. The comparison uses local metadata. PostgreSQL and GaussDB require an explicitly mapped Outbox schema for this registration. SQLite supports persistent databases and named shared memory databases.
-- Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup when `FailFastOnStartupError` is enabled.
+- Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup.
 - Shared publication records `DeliveryTarget` with the payload (for local targets, the complete registered typed handler set; delegates are rejected). Shared workers claim only targets available locally; drain or reconcile pending local rows before changing the intended local handler set.
 - **Ordered streams:** implement `IOrderedOutboxEvent.GetOutboxOrder()` (stream UUID + positive position) to claim only the first undelivered position per stream key across replicas while other streams progress concurrently (at-least-once delivery still applies; consumers retain deduplication).
 

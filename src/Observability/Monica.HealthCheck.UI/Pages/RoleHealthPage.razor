@@ -34,13 +34,13 @@ else
             <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Refresh"]</button>
         </Actions>
     </MoPageMasthead>
-    <HealthWorkbenchNav RolesActive="true" Attention="@(_snapshot?.Host.Roles.Count(r => r.Status is RoleHealthStatus.Faulted or RoleHealthStatus.Degraded) ?? 0)" />
+    <HealthWorkbenchNav RolesActive="true" Attention="@(_snapshot?.Host.Roles.Count(r => r.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded) ?? 0)" />
     @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {
         <RoleHealthOverview Snapshot="@current" />
         <RoleHealthRegistry Snapshot="@current" />
-        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" CanInspectConfig="@_canInspectConfig" CanInspectSystem="@_canInspectSystem" />
+        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" />
     }
     else if (!_failed)
     {
@@ -68,7 +68,6 @@ else
     private Task? _poll;
     private RoleHealthDashboardSnapshot? _snapshot;
     private bool _checked, _authorized, _paused, _busy, _failed;
-    private bool _canInspectConfig, _canInspectSystem;
     private string HostName => $"{_snapshot?.Host.AppId} · {Environment.MachineName}";
 
     protected override async Task OnInitializedAsync()
@@ -87,11 +86,6 @@ else
             if (_lifetime.IsCancellationRequested) return;
             _checked = true;
             _snapshot = _authorized ? (await Facade.GetSnapshotAsync()).Data : null;
-            if (_authorized)
-            {
-                _canInspectConfig = await PageAccess.IsRegisteredRouteAuthorizedAsync("/configuration/state", _lifetime.Token);
-                _canInspectSystem = await PageAccess.IsRegisteredRouteAuthorizedAsync("/system-info", _lifetime.Token);
-            }
             _failed = false;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

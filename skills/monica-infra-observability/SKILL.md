@@ -9,7 +9,7 @@ Health, logging, execution timing, tracing, and metrics have independent registr
 
 | Task | Read |
 | --- | --- |
-| Register an observable object or inspect state, history and exceptions | [Observable instances](references/observable-instances.md) |
+| Inspect current resources, add bounded local exception retention or correlate structured logs | [Observable instances](references/observable-instances.md) |
 | Decide whether the host and its dependencies are ready or live | [Health checks](references/health-checks.md) |
 | Configure Serilog sinks, request logging, or local log-file inspection | [Logging](references/logging.md) |
 | Measure slow or running business operations | [Execution timing](references/execution-timing.md) |

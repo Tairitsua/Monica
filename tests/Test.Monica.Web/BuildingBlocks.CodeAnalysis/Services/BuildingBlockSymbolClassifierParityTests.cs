@@ -13,11 +13,11 @@ using Monica.Core.Execution;
 using Monica.Core.HostedService;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.Modularity.Annotations;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
+using Monica.DataChannel.Abstractions;
 using Monica.JobScheduler.Seeder;
 using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler;
@@ -95,6 +95,8 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         sourceUnits["Samples.SampleSeeder"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.Seeder,
             [SeederExecutionPoints.Run.Value]));
+        sourceUnits["Samples.SampleChannelSetup"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.DataChannelSetup, []));
         sourceUnits["Samples.SamplePlainHostedService"].ExecutionPoints.Should().BeEmpty();
         sourceUnits["Samples.SampleEvent"].Kind.Should().Be(SourceBuildingBlockKind.DomainEvent);
         sourceUnits["Samples.RepositorySampleEntity"].Kind.Should().Be(SourceBuildingBlockKind.Repository);
@@ -193,9 +195,9 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             typeof(DomainService).Assembly.Location,
             typeof(BuildingBlockMetadataAttribute).Assembly.Location,
             typeof(ConfigurationAttribute).Assembly.Location,
-            typeof(MoHostedService).Assembly.Location,
+            typeof(IDataChannelSetup).Assembly.Location,
             typeof(ExcludeFromBusinessTypeDiscoveryAttribute).Assembly.Location,
-            typeof(IObservableInstanceRegistry).Assembly.Location,
+            typeof(MoHostedService).Assembly.Location,
             typeof(IDomainEvent).Assembly.Location,
             typeof(ISeeder).Assembly.Location,
             typeof(IJob).Assembly.Location,
@@ -264,7 +266,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using Monica.Configuration.Annotations;
         using Monica.Core.HostedService.Abstractions;
         using Monica.Core.Modularity.Annotations;
-        using Monica.Core.ObservableInstance.Abstractions;
+        using Monica.DataChannel.Abstractions;
         using Monica.EventBus.Abstractions.Handlers;
         using Monica.EventBus.Events;
         using Monica.JobScheduler.Seeder.Abstractions;
@@ -416,25 +418,27 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         {
             public Task SeedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
+        public sealed class SampleChannelSetup : IDataChannelSetup
+        {
+            public SampleChannelSetup() => throw new InvalidOperationException();
+            public void Setup(IDataChannelRegistrar channels) => throw new InvalidOperationException();
+        }
         public sealed class SamplePlainHostedService : IHostedService
         {
             public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
             public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
         public sealed class SampleMonicaHostedService(
-            IObservableInstanceRegistry observableInstances,
-            IOptions<ModuleHostedServiceOption> options,
             IServiceScopeFactory scopeFactory,
             ILogger<SampleMonicaHostedService> logger)
-            : MoHostedService(observableInstances, options, scopeFactory, logger)
+            : MoHostedService(scopeFactory, logger)
         {
         }
         public sealed class SampleMonicaBackgroundService(
-            IObservableInstanceRegistry observableInstances,
             IOptions<ModuleHostedServiceOption> options,
             IServiceScopeFactory scopeFactory,
             ILogger<SampleMonicaBackgroundService> logger)
-            : MoBackgroundService(observableInstances, options, scopeFactory, logger)
+            : MoBackgroundService(options, scopeFactory, logger)
         {
             protected override Task ExecuteBackgroundAsync(CancellationToken stoppingToken) => Task.CompletedTask;
         }

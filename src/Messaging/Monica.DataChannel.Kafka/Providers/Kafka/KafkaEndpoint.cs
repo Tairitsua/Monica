@@ -22,7 +22,7 @@ public class KafkaEndpoint(
     ILogger<KafkaEndpoint> logger,
     IKafkaDataChannelClientFactory? clients = null,
     IDataChannelPartitionKeyResolver? partitionKeyResolver = null,
-    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress, IChannelOutput
+    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress, IChannelOutput, IDataChannelEndpointStatusSource
 {
     bool? IChannelOutput.IsOutputAvailable { get { lock (_sendGate) return _acceptingSends && _producer is not null; } }
 
@@ -164,7 +164,9 @@ public class KafkaEndpoint(
                     _consumer = new KafkaConsumerEngine(settings,
                         callbacks => _clients.CreateConsumer(new ConsumerConfig(configuration), callbacks), _producer,
                         (records, token) => DeliverAsync(records[0], token),
-                        () => Pipe.IsRoleQuarantined || Pipe.IsIngressClosed, ReportFailure, snapshot => Pipe.IsNotAvailable = !snapshot.IsAvailable);
+                        () => Pipe.IsIngressClosed, ReportFailure, snapshot => Pipe.IsNotAvailable = !snapshot.IsAvailable,
+                        reportDisposition: message => logger.LogWarning("Kafka disposition on {ChannelId} {ChannelInstanceId}. {Disposition}",
+                            Pipe.Id, Pipe.InstanceId, message));
                     await _consumer.StartAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -184,19 +186,29 @@ public class KafkaEndpoint(
 
     private async Task<KafkaDeliveryPrefix> DeliverAsync(ConsumeResult<byte[], byte[]> record, CancellationToken cancellationToken)
     {
-        if (record.Message is null) throw new InvalidDataException("Kafka supplied a record without a message.");
-        var value = record.Message.Value;
-        var metadata = new KafkaMessageMetadata(
-            record.Topic, record.Partition.Value, record.Offset.Value, record.Message.Key?.ToArray(),
-            Array.AsReadOnly(record.Message.Headers?.Select(header => new KafkaMessageHeader(header.Key, header.GetValueBytes()?.ToArray())).ToArray() ?? []),
-            record.Message.Timestamp);
-        object? payload = Pipe.UsesTypedMessages
-            ? new KafkaInboundMessage(value is null ? (ReadOnlyMemory<byte>?)null : value.AsMemory(), metadata)
-            : value is null ? null : Metadata.InputPayloadFormat == KafkaInputPayloadFormat.RawBytes
-                ? value.ToArray() : UTF8.GetString(value);
-        var context = CreateData(payload);
-        context.CancellationToken = cancellationToken;
-        if (!Pipe.UsesTypedMessages) ((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY] = metadata;
+        ChannelDataContext context;
+        try
+        {
+            if (record.Message is null) throw new InvalidDataException("Kafka supplied a record without a message.");
+            var value = record.Message.Value;
+            var metadata = new KafkaMessageMetadata(
+                record.Topic, record.Partition.Value, record.Offset.Value, record.Message.Key?.ToArray(),
+                Array.AsReadOnly(record.Message.Headers?.Select(header => new KafkaMessageHeader(header.Key, header.GetValueBytes()?.ToArray())).ToArray() ?? []),
+                record.Message.Timestamp);
+            object? payload = Pipe.UsesTypedMessages
+                ? new KafkaInboundMessage(value is null ? (ReadOnlyMemory<byte>?)null : value.AsMemory(), metadata)
+                : value is null ? null : Metadata.InputPayloadFormat == KafkaInputPayloadFormat.RawBytes
+                    ? value.ToArray() : UTF8.GetString(value);
+            context = CreateData(payload);
+            context.CancellationToken = cancellationToken;
+            if (!Pipe.UsesTypedMessages) ((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY] = metadata;
+        }
+        catch (Exception error)
+        {
+            logger.LogError(error, "Kafka decoding failed at {Offset} on {ChannelId} {ChannelInstanceId}.",
+                record.TopicPartitionOffset, Pipe.Id, Pipe.InstanceId);
+            throw;
+        }
         await SendDataAsync(context);
         cancellationToken.ThrowIfCancellationRequested();
         return new(1, context.FilterReason is null ? 0 : 1);
@@ -228,7 +240,7 @@ public class KafkaEndpoint(
         {
             try
             {
-                await consumer.StopAsync(Pipe.IsRoleQuarantined ? Pipe.HostStopping : null);
+                await consumer.StopAsync();
                 _consumer = null;
             }
             catch (Exception exception) { (failures ??= []).Add(exception); }
@@ -263,10 +275,14 @@ public class KafkaEndpoint(
         throw _cleanupFailure;
     }
 
-    private void ReportFailure(Exception exception, string message) => CollectException(exception, this, message, logger);
+    private void ReportFailure(Exception exception, string message) =>
+        logger.LogError(exception, "Kafka transport failure on {ChannelId} {ChannelInstanceId}. {Failure}", Pipe.Id, Pipe.InstanceId, message);
 
     /// <summary>Returns safe configuration and detached input state, including paused and blocked counts.</summary>
-    public override dynamic GetMetadata() => new KafkaEndpointMetadata(Metadata, _consumer?.Snapshot);
+    public override dynamic GetMetadata() => GetStatus();
+
+    /// <inheritdoc />
+    public IDataChannelEndpointStatus GetStatus() => new KafkaEndpointMetadata(Metadata, _consumer?.Snapshot);
 
     /// <inheritdoc />
     public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;

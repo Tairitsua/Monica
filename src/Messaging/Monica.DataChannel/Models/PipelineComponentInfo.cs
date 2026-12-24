@@ -7,7 +7,7 @@ using Monica.DataChannel.Pipeline;
 
 namespace Monica.DataChannel.Models;
 
-/// <summary>Detached component identity and evidence, captured eagerly without retaining the live component.</summary>
+/// <summary>Detached component identity and evidence, with optional values and no live component references.</summary>
 public class PipelineComponentInfo
 {
     /// <summary>Captures standalone evidence without an owner-issued action key or stage ordinal.</summary>
@@ -20,12 +20,12 @@ public class PipelineComponentInfo
     {
     }
 
-    internal PipelineComponentInfo(PipelineComponentRegistration registration, Type? declaration = null)
-        : this(registration.Component, registration.Stage, registration.Ordinal, registration.Key, declaration)
+    internal PipelineComponentInfo(PipelineComponentRegistration registration, Type? declaration, bool includeDetails)
+        : this(registration.Component, registration.Stage, registration.Ordinal, registration.Key, declaration, includeDetails)
     {
     }
 
-    private PipelineComponentInfo(IPipelineComponent component, PipelineComponentStage stage, int ordinal, string componentKey, Type? declaration = null)
+    private PipelineComponentInfo(IPipelineComponent component, PipelineComponentStage stage, int ordinal, string componentKey, Type? declaration = null, bool includeDetails = true)
     {
         var componentType = declaration ?? (component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType());
         Type = component is IPipelineEndpoint ? PipelineComponentKind.Endpoint : GetPipeComponentType(componentType);
@@ -39,28 +39,33 @@ public class PipelineComponentInfo
         IsTransient = component is TransientComponentProxyBase;
         CanDebugMessages = component is MessageDebuggerMiddleware && !IsTransient;
         IsDebuggerActive = component is MessageDebuggerMiddleware { IsActive: true } && CanDebugMessages;
-        object? metadata = null;
-        Metadata = DataChannelValueSnapshot.Capture(() => metadata = (object?)component.GetMetadata());
+        // A transient declaration is inspectable without resolving a scoped receiver or middleware.
+        if (includeDetails)
+            Metadata = DataChannelValueSnapshot.Capture(() => component is TransientComponentProxyBase transient
+                ? transient.DeclaredMetadata : (object?)component.GetMetadata());
         if (component is IPipelineEndpoint)
         {
             if (component is Providers.TCP.TcpClientEndpoint client) ConnectionEpoch = client.CurrentEpoch;
             if (component is Providers.TCP.TcpServerEndpoint server) LastBroadcastFailure = server.LastBroadcastFailure;
-            if (metadata is IDataChannelEndpointStatus status)
+            if (component is IDataChannelEndpointStatusSource source)
             {
+                var status = source.GetStatus();
                 EndpointDirection = status.Direction;
                 InputStatus = status.InputStatus;
                 Transport = status.Transport;
             }
-            else if (metadata is CommunicationOptions options) EndpointDirection = options.Direction;
+            else if (component is CommunicationEndpointBase endpoint) EndpointDirection = endpoint.ConfiguredDirection;
+            else if (component is TransientComponentProxyBase { DeclaredMetadata: CommunicationOptions options })
+                EndpointDirection = options.Direction;
         }
-        if (component is PipelineInfoDisplayMiddlewareBase infoMiddleware)
+        if (includeDetails && component is PipelineInfoDisplayMiddlewareBase infoMiddleware)
         {
             InfoDictionary = new ReadOnlyDictionary<string, DataChannelValueSnapshot>(infoMiddleware.GetInfoDictionary()
                 .ToDictionary(entry => entry.Key, entry => DataChannelValueSnapshot.Capture(entry.Value), StringComparer.Ordinal));
         }
     }
 
-    internal PipelineComponentInfo(ChannelStep step, ChannelFlow direction, int index, string key, ChannelStageState? stageState)
+    internal PipelineComponentInfo(ChannelStep step, ChannelFlow direction, int index, string key, ChannelStageState? stageState, bool includeDetails)
     {
         Type = PipelineComponentKind.TransformMiddleware;
         Stage = PipelineComponentStage.Transform;
@@ -71,7 +76,7 @@ public class PipelineComponentInfo
         OutputType = step.Output.GetCleanName();
         IsFilter = step.IsFilter;
         FilteredMessages = step.IsFilter ? stageState?.Filtered : null;
-        if (step.Options is { } options)
+        if (includeDetails && step.Options is { } options)
         {
             var snapshot = DataChannelValueSnapshot.Capture(options.GetDiagnostics);
             RegisteredOptions = snapshot with { TypeName = options.GetType().GetCleanName() };
@@ -84,8 +89,10 @@ public class PipelineComponentInfo
         TypeName = step.ComponentType.GetCleanFullName();
         AssemblyQualifiedName = step.ComponentType.AssemblyQualifiedName ?? TypeName;
         IsTransient = true;
-        CanDebugMessages = state is MessageDebuggerMiddleware;
+        CanDebugMessages = step.Options is CaptureOptions && step.ComponentType.IsGenericType &&
+            step.ComponentType.GetGenericTypeDefinition() == typeof(MessageDebugger<>);
         IsDebuggerActive = state is MessageDebuggerMiddleware { IsActive: true };
+        if (!includeDetails) return;
         Metadata = DataChannelValueSnapshot.Capture(new { Input = step.Input.GetCleanFullName(), Output = step.Output.GetCleanFullName() });
         if (state is PipelineInfoDisplayMiddlewareBase info)
             InfoDictionary = new ReadOnlyDictionary<string, DataChannelValueSnapshot>(info.GetInfoDictionary()
@@ -135,8 +142,9 @@ public class PipelineComponentInfo
     /// <summary>Gets the configured direction when the endpoint exposes typed communication options.</summary>
     /// <remarks>Null represents unknown direction. It is independent of the transport's supported directions.</remarks>
     public ConnectionDirection? EndpointDirection { get; }
-    /// <summary>Gets complete detached metadata or its local capture failure.</summary>
-    public DataChannelValueSnapshot Metadata { get; }
+    /// <summary>Detached component metadata on detail reads. Summary reads leave all values empty.</summary>
+    public DataChannelValueSnapshot Metadata { get; } = EmptyMetadata;
+    private static readonly DataChannelValueSnapshot EmptyMetadata = new(null, null, null);
     /// <summary>Optional detached partitioned input status for an operator view.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public PartitionedInputStatus? InputStatus { get; }

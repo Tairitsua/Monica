@@ -83,6 +83,11 @@ class LocalizationValidatorTests(unittest.TestCase):
                     'var value = settings.GetSection("Application:DebugMode");'
                     'string a = "Auth:Login", b = "Auth:Unknown";'
                 ),
+                'Startup.cs': (
+                    'var scope = app.StartupConfiguration["Deployment:Scope"];'
+                    'var old = app.StartupConfiguration.Contributions.Any(c => c.Contains("Node:Mode"));'
+                    'string label = "Auth:Missing";'
+                ),
                 'Labels.cs': 'string key = "Unlisted:Missing";',
                 'Errors.cs': 'class Errors(IStringLocalizer<MessagesResource> l) { string Text => l["Other:Missing"]; }',
             },
@@ -95,7 +100,8 @@ class LocalizationValidatorTests(unittest.TestCase):
         self.assertIn((resource, 'Auth:Unknown'), validator.missing_keys)
         self.assertIn((resource, 'Other:Missing'), validator.missing_keys)
         self.assertIn((resource, 'Unlisted:Missing'), validator.missing_keys)
-        self.assertEqual(3, report['summary']['missing_count'])
+        self.assertIn((resource, 'Auth:Missing'), validator.missing_keys)
+        self.assertEqual(4, report['summary']['missing_count'])
 
     def test_dotted_literal_and_interpolated_keys_are_resource_scoped(self) -> None:
         self._add_project(

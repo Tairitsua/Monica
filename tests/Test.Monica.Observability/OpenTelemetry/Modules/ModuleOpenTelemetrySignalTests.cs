@@ -80,6 +80,18 @@ public sealed class ModuleOpenTelemetrySignalTests
     }
 
     [Fact]
+    public async Task Tracing_ShouldSubscribeToDataChannelIndependentlyOfMetrics()
+    {
+        var factory = new SignalFactory(enableSignals: true, configure: registration =>
+            registration.Configure(options => options.EnableMetrics = false));
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        using var source = new ActivitySource("Monica.DataChannel");
+        using (source.StartActivity("channel.deliver.test")) { }
+        factory.Activities.Names.Should().Contain("channel.deliver.test");
+        app.Services.GetService<MeterProvider>().Should().BeNull();
+    }
+
+    [Fact]
     public async Task Signals_WhenExplicitlySelected_ShouldExportOnceWithSharedIdentityAndLiveScopes()
     {
         var factory = new SignalFactory(enableSignals: true);

@@ -112,7 +112,7 @@ public sealed class TcpConnectionRuntime
         {
             try
             {
-                reader = connection.Framing?.CreateReader();
+                reader = connection.Framing?.CreateReader(connection.Pipe);
                 var stream = connection.Client?.GetStream()
                     ?? throw new IOException("TCP connection has no stream.");
                 while (connection.Connected && !cancellationToken.IsCancellationRequested)
@@ -131,10 +131,9 @@ public sealed class TcpConnectionRuntime
                         }, cancellationToken);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
-                    catch (Exception exception)
+                    catch (Exception)
                     {
-                        // Pipeline dispatch already records the exception. Keep the receiver alive for subsequent input.
-                        logger.LogError(exception, "TCP pipeline delivery failed for {ConnectionName}.", connection.ConnectionName);
+                        // The decoder or pipeline already reported this failure. Keep reading the same connection.
                     }
                 }
             }
@@ -152,7 +151,8 @@ public sealed class TcpConnectionRuntime
         catch (Exception) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception) when (exception is SocketException or IOException or ObjectDisposedException)
         {
-            logger.LogWarning(exception, "TCP connection {ConnectionName} was interrupted.", connection.ConnectionName);
+            logger.LogWarning(exception, "TCP connection {ConnectionName} was interrupted on {ChannelId} {ChannelInstanceId}.",
+                connection.ConnectionName, connection.Pipe?.Id, connection.Pipe?.InstanceId);
         }
     }
 

@@ -59,7 +59,7 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
         await DisposeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         Volatile.Write(ref _lastBroadcastFailure, null);
-        _server = new TcpServerExtends(runtime);
+        _server = new TcpServerExtends(runtime) { Pipe = Pipe };
         _server.ReceivedMsgEvent = async (eventArgs, token) =>
         {
             if (Metadata.Direction == ConnectionDirection.Output) return;

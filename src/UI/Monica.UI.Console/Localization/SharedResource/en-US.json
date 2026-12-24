@@ -238,6 +238,7 @@
     }
   },
   "StackTrace": {
+    "AccessDenied": "This account does not have permission to view stack traces.",
     "Highlighted": "Highlighted",
     "Raw": "Raw",
     "Caption": "Diagnostic text",

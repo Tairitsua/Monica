@@ -158,7 +158,7 @@ public sealed class SharedOutboxTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddHostedService(options => options.FailFastOnStartupError = true);
+            builder.AddHostedService();
             builder.AddEventBus(options => options.DisableAutoDiscovery = true).UseNoOpDistributedEventBus();
             var repository = builder.AddRepository()
                 .AddDbContext<FirstContext>(db => db.UseSqlite(connection))

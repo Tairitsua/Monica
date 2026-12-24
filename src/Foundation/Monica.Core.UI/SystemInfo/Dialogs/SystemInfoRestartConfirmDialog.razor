@@ -14,7 +14,7 @@
             @if (Deployment is { } deployment)
             {
                 <section class="system-info-dialog-impact"><h3>@L["Page:Recovery:Impact"]</h3>
-                    <SystemInfoRestartImpact Deployment="@deployment" Compact="true" />
+                    <p>@L["Page:Recovery:Interrupted", deployment.Local.Count()]</p>
                 </section>
             }
             <div class="system-info-restart-dialog__delay">

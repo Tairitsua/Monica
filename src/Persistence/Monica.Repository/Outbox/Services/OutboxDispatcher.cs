@@ -2,7 +2,6 @@ using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Monica.Core.ApplicationRoles;
 using Monica.Repository.Persistence.Services;
 using Monica.Locker.Leases;
 
@@ -12,37 +11,27 @@ internal interface IOutboxStore
 {
     string StoreName { get; }
     IOutboxStorage Storage { get; }
-    OutboxRoleAdmission Admission { get; }
 }
 
 /// <summary>Claims and acknowledges messages through the physical Outbox bound to this context and its role.</summary>
 public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext : RepositoryDbContext<TDbContext>
 {
     private readonly IOutboxStorage _storage;
-    private readonly OutboxRoleAdmission _admission;
 
-    internal OutboxDispatcher(IOutboxStorage storage, OutboxRoleAdmission admission)
+    internal OutboxDispatcher(IOutboxStorage storage)
     {
         _storage = storage;
-        _admission = admission;
     }
 
     /// <summary>Creates a dispatcher using the supplied context as its physical store.</summary>
     public OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider time, OutboxRegistration<TDbContext> registration,
         ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
-        IExclusiveLeaseStore? maintenanceLeaseStore = null, IMeterFactory? meterFactory = null, IRoleHealthStateProvider? roleHealth = null)
+        IExclusiveLeaseStore? maintenanceLeaseStore = null, IMeterFactory? meterFactory = null)
         : this(new OutboxStorage<TDbContext>(scopes, time, registration.Options, logger, contextFactory,
-            maintenanceLeaseStore, meterFactory), registration.RoleAdmission ?? new OutboxRoleAdmission<TDbContext>(roleHealth)) { }
-
-    /// <summary>Creates a dispatcher for a store without a role health provider.</summary>
-    public OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider time, OutboxRegistration<TDbContext> registration,
-        ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
-        IExclusiveLeaseStore? maintenanceLeaseStore, IMeterFactory? meterFactory)
-        : this(scopes, time, registration, logger, contextFactory, maintenanceLeaseStore, meterFactory, null) { }
+            maintenanceLeaseStore, meterFactory)) { }
 
     string IOutboxStore.StoreName => typeof(TDbContext).Name;
     IOutboxStorage IOutboxStore.Storage => _storage;
-    OutboxRoleAdmission IOutboxStore.Admission => _admission;
 
     /// <summary>
     /// Runs one bounded pass, claiming only available delivery slots. Failed attempts count toward the limit.
@@ -57,7 +46,7 @@ public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext
     /// bounded EF conditional updates; a native bulk-insert provider is not required for acknowledgment.
     /// </remarks>
     public Task<int> DrainAsync(int maximumMessages = 100, CancellationToken cancellationToken = default)
-        => _storage.DrainAsync(_admission, maximumMessages, cancellationToken);
+        => _storage.DrainAsync(maximumMessages, cancellationToken);
 
     /// <summary>
     /// Deletes acknowledged rows beyond retention in independently committed, bounded SQL batches.
@@ -69,5 +58,5 @@ public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext
     /// ownership inside each deletion transaction; an external authority uses repeat-safe autocommitted deletes.
     /// This manual invocation releases its role after completion.</remarks>
     public Task<int> CleanupAsync(CancellationToken cancellationToken = default)
-        => _storage.CleanupAsync(_admission, cancellationToken);
+        => _storage.CleanupAsync(cancellationToken);
 }

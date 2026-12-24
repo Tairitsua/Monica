@@ -2,8 +2,16 @@
 
 <div class="dc-pool-cell @(Directory ? "is-dir" : null)">
     <a class="dc-ex-btn mono @Role.ToCssClass() @(Channel.Retained > 0 ? "is-hot" : Channel.Lifetime > 0 ? "is-hist" : null)"
-       href="@Href" aria-label="@L["Design:PoolInspect", Channel.Id, Channel.Retained, Channel.Capacity]">
-        @Channel.Retained / @Channel.Capacity
+       href="@Href" aria-label="@(Channel.Status.Exceptions is null ? L["Retention:Disabled"] : L["Design:PoolInspect", Channel.Id, Channel.Retained, Channel.Capacity])">
+        @if (Channel.Status.Exceptions is null)
+        {
+            @L["Retention:Off"]
+        }
+        else
+        {
+            <text>@Channel.Retained / @Channel.Capacity</text>
+            @if (Channel.Status.Exceptions.Incomplete) { <MoIcon Icon="@MoIcons.Warning" Size="14px" /> }
+        }
     </a>
     <span class="dc-pool-bar" aria-hidden="true">
         @if (Channel.Retained > 0)
@@ -14,7 +22,7 @@
 </div>
 
 @code {
-    /// <summary>Gets or sets the channel's retained count and shared capacity.</summary>
+    /// <summary>Gets or sets the channel's retained count and exception capacity.</summary>
     [Parameter, EditorRequired] public ChannelEvidence Channel { get; set; } = null!;
     /// <summary>Gets or sets the URL targeting this channel's exception evidence.</summary>
     [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;

@@ -37,8 +37,6 @@ public enum ResourceActivationReasonCode
     DataChannelSetupHeld,
     /// <summary>A channel has been materialized by its setup.</summary>
     DataChannelMaterialized,
-    /// <summary>A channel has been retired because its role was quarantined.</summary>
-    DataChannelRetired,
     /// <summary>The channel setup has not been run.</summary>
     DataChannelHeld,
     /// <summary>The channel setup owner is ineligible.</summary>

@@ -27,7 +27,7 @@
         }
     }
     var attention = Query.State == "Attention";
-    var endpoints = Query.Open(selected.Id, "endpoints");
+    var endpoints = Query.Open(selected, "endpoints");
 }
 @if (!RendererInfo.IsInteractive)
 {
@@ -138,7 +138,7 @@
                             {
                                 <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
                                     <button type="button" class="btn btn-sm dk-debug @(point.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                                            aria-label="@L["Design:Sheet:OpenDebugger"]" @onclick="() => Change(Query.Open(channel.Id, component: DataChannelVisual.SelectionKey(point), debugger: true))">
+                                            aria-label="@L["Design:Sheet:OpenDebugger"]" @onclick="() => Change(Query.Open(channel, component: DataChannelVisual.SelectionKey(point), debugger: true))">
                                         <MoIcon Icon="@MoIcons.Bug" /><span>@(channel.ActiveCaptureCount > 1 ? L["Typed:MultipleLiveSampling", channel.ActiveCaptureCount] :
                                             L[point.IsDebuggerActive ? "Design:BlueprintDebugLive" : "Map:Debug"])</span>
                                     </button>
@@ -153,7 +153,7 @@
                                     <MoIcon Icon="@MoIcons.Warning" />@L["Map:Retained", channel.Retained]
                                 </a>
                             }
-                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => Change(Query.Open(channel.Id))">
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => Change(Query.Open(channel))">
                                 @L["Map:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" />
                             </button>
                         </div>
@@ -256,7 +256,7 @@
         return _port is not null && selected.Transport != _port ? Change(Query with { Path = port.First().Id }) : Task.CompletedTask;
     }
 
-    private Task Inspect(ChannelEvidence channel, string key) => Change(Query.Open(channel.Id, "middleware", key));
+    private Task Inspect(ChannelEvidence channel, string key) => Change(Query.Open(channel, "middleware", key));
     private static string Pressed(bool value) => value ? "true" : "false";
     private static string Role(ChannelEvidence channel) => channel.Initialization == "Unavailable" ? "mo-vl-role--error" :
         channel.Tracks.Count == 2 ? "mo-vl-role--third" : channel.Tracks[0].Role;

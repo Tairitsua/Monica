@@ -13,13 +13,13 @@
         else if (Faulted == 0 && Degraded == 0 && Unavailable == 0) { @T("atlasCalm", Model.Roles.Count, Model.Services.Count) }
         else
         {
-            @foreach (var group in Model.Roles.Where(role => role.Status is null or RoleHealthStatus.Degraded or RoleHealthStatus.Faulted)
+            @foreach (var group in Model.Roles.Where(role => role.Status is null or RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy)
                 .GroupBy(role => role.Status))
             {
                 var role = group.First();
-                <MoValueMark Role="@(role.Status == RoleHealthStatus.Faulted ? MoVisualRole.Error : role.Status == RoleHealthStatus.Degraded ? MoVisualRole.Warning : MoVisualRole.Neutral)"
+                <MoValueMark Role="@(role.Status == RoleHealthStatus.Unhealthy ? MoVisualRole.Error : role.Status == RoleHealthStatus.Degraded ? MoVisualRole.Warning : MoVisualRole.Neutral)"
                              Href="@Workbench.Here(("role", role.Id), ("app", null))">
-                    @T(role.Status == RoleHealthStatus.Faulted ? "atlasReasonFaulted" : role.Status == RoleHealthStatus.Degraded ? "atlasReasonDegraded" : "atlasRoleUnavailableCount", group.Count()) · @role.Id
+                    @T(role.Status == RoleHealthStatus.Unhealthy ? "atlasReasonFaulted" : role.Status == RoleHealthStatus.Degraded ? "atlasReasonDegraded" : "atlasRoleUnavailableCount", group.Count()) · @role.Id
                 </MoValueMark><text> </text>
             }
         }
@@ -95,7 +95,7 @@
                                     var roles = _roles.Where(role => role.App == app.Id).ToArray();
                                     var visible = roles.Where(role => Matches(role, Filter))
                                         .OrderByDescending(role => role.Id == SelectedRole?.Id)
-                                        .ThenByDescending(role => role.Status == RoleHealthStatus.Faulted)
+                                        .ThenByDescending(role => role.Status == RoleHealthStatus.Unhealthy)
                                         .ThenByDescending(role => role.Status == RoleHealthStatus.Degraded).ToArray();
                                     var addresses = ListeningAddresses(app);
                                     var artifacts = Artifacts(app);
@@ -185,7 +185,7 @@
                             </div>
                             @if (SelectedRole is { } placed)
                             {
-                                <div class="sv-deploy-dock-meta"><a class="mo-vl-capsule mo-vl-capsule--outline" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code><span class="mo-vl-capsule role-third">@T("criticality:" + placed.Criticality)</span></div>
+                                <div class="sv-deploy-dock-meta"><a class="mo-vl-capsule mo-vl-capsule--outline" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code></div>
                             }
                             else if (SelectedApp is { } selected)
                             {
@@ -203,18 +203,9 @@
                                 <div class="sv-role-health-card role-@HealthRole(roleDetail.Status)">
                                     <div class="sv-role-health-top"><b>@T("roleHealthHeading")</b><span class="sv-role-health-src">@T("provenance:" + roleDetail.Provenance)</span></div>
                                     <p class="sv-role-health-note">@T("roleHealthExplanation:" + roleDetail.Provenance)</p>
-                                    @if ((roleDetail.Local?.LastTransitionAt ?? roleDetail.Heartbeat?.LastTransitionAt) is { } transition)
+                                    @if ((roleDetail.Local?.ResourceCount ?? roleDetail.Heartbeat?.ResourceCount) is { } total)
                                     {
-                                        <p class="sv-role-health-note">@T("roleTransition", UiTime.Format(transition))</p>
-                                    }
-                                    @if (roleDetail.Local is { } local)
-                                    {
-                                        @foreach (var fault in local.Faults)
-                                        {
-                                            <div class="sv-role-health-note"><span class="mo-vl-capsule role-warning">@T("faultStage:" + fault.Stage)</span> <time>@UiTime.Format(fault.OccurredAt)</time>
-                                                @foreach (var issue in fault.ConfigurationIssues) { <p><code>@issue.DefinitionKey · @issue.LogicalPath</code></p> }
-                                            </div>
-                                        }
+                                        <p class="sv-role-health-note">@T("roleCoverage", roleDetail.Local?.ObservedCount ?? roleDetail.Heartbeat?.ObservedCount ?? 0, total)</p>
                                     }
                                     <div class="sv-role-health-actions">
                                         @if (Workbench.CanOpenRoleHealth && roleDetail.Local is not null)
@@ -228,7 +219,7 @@
                             else if (SelectedApp is { } appDetail)
                             {
                                 var appRoles = Model.Roles.Where(role => role.App == appDetail.Id).ToArray();
-                                <section class="sv-deploy-app-health role-@(appRoles.Any(role => role.Status == RoleHealthStatus.Faulted) ? "error" : "info")">
+                                <section class="sv-deploy-app-health role-@(appRoles.Any(role => role.Status == RoleHealthStatus.Unhealthy) ? "error" : "info")">
                                     <div class="sv-role-health-top">
                                         <b>@T("atlasAppRoleHealth")</b>
                                         <span class="sv-role-health-src">@string.Join(" · ", appRoles.Select(role => T("provenance:" + role.Provenance)).Distinct())</span>
@@ -240,7 +231,7 @@
                                         }
                                     </div>
                                     <div class="sv-deploy-unhealthy-list">
-                                        @foreach (var role in appRoles.Where(role => role.Status is RoleHealthStatus.Faulted or RoleHealthStatus.Degraded))
+                                        @foreach (var role in appRoles.Where(role => role.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded))
                                         {
                                             <a class="sv-deploy-uh-row role-@HealthRole(role.Status)" href="@Workbench.Here(("role", role.Id), ("app", null), ("direction", null))">
                                                 <span class="sw"></span><code>@role.Id</code><span class="sv-deploy-uh-note">@T("roleHealthStatuses:" + role.Status)</span>
@@ -286,16 +277,15 @@
     private static readonly (string Key, string Label, MoVisualRole Role)[] Filters =
     [
         ("all", "atlasFilterAll", MoVisualRole.Primary), ("faulted", "atlasFilterFaulted", MoVisualRole.Error),
-        ("degraded", "atlasFilterDegraded", MoVisualRole.Warning), ("remote", "atlasFilterRemote", MoVisualRole.Primary),
-        ("required", "atlasFilterRequired", MoVisualRole.Info)
+        ("degraded", "atlasFilterDegraded", MoVisualRole.Warning), ("remote", "atlasFilterRemote", MoVisualRole.Primary)
     ];
     private static readonly string[] Directions = ["remote", "local-owner", "ordinary"];
-    private static readonly RoleHealthStatus[] AppHealthStatuses = [RoleHealthStatus.Healthy, RoleHealthStatus.Degraded, RoleHealthStatus.Faulted];
+    private static readonly RoleHealthStatus[] AppHealthStatuses = [RoleHealthStatus.Healthy, RoleHealthStatus.Degraded, RoleHealthStatus.Unhealthy, RoleHealthStatus.Initializing, RoleHealthStatus.Unobserved];
     private IReadOnlyList<ServiceRow> _apps = [];
     private IReadOnlyList<RoleRow> _roles = [];
     private IReadOnlyDictionary<string, string> _peers = new Dictionary<string, string>();
     private DiscoveryEvidence Model => Workbench.Evidence!;
-    private int Faulted => Model.Roles.Count(role => role.Status == RoleHealthStatus.Faulted);
+    private int Faulted => Model.Roles.Count(role => role.Status == RoleHealthStatus.Unhealthy);
     private int Degraded => Model.Roles.Count(role => role.Status == RoleHealthStatus.Degraded);
     private int Healthy => Model.Roles.Count(role => role.Status == RoleHealthStatus.Healthy);
     private int Unavailable => Model.Roles.Count(role => role.Status is null);
@@ -323,7 +313,7 @@
                 .Concat(Model.Roles.Where(role => role.App == app.Id).Select(role => role.Id))
                 .Any(value => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)))
             .OrderByDescending(app => app.Id == Model.Host.CurrentInstance.AppId)
-            .ThenByDescending(app => Model.Roles.Count(role => role.App == app.Id && role.Status == RoleHealthStatus.Faulted))
+            .ThenByDescending(app => Model.Roles.Count(role => role.App == app.Id && role.Status == RoleHealthStatus.Unhealthy))
             .ThenByDescending(app => Model.Roles.Count(role => role.App == app.Id && role.Status == RoleHealthStatus.Degraded))
             .ThenByDescending(app => Model.Roles.Count(role => role.App == app.Id))
             .ThenBy(app => app.Name).ToArray();
@@ -353,9 +343,8 @@
 
     private bool Matches(RoleRow role, string filter) => filter switch
     {
-        "faulted" => role.Status == RoleHealthStatus.Faulted,
+        "faulted" => role.Status == RoleHealthStatus.Unhealthy,
         "degraded" => role.Status == RoleHealthStatus.Degraded,
-        "required" => role.Criticality == RoleCriticality.Required,
         "remote" => HasRemote(role.Id),
         _ => true
     };
@@ -367,8 +356,7 @@
         aria-pressed="@DiscoveryWorkbench.Bool(SelectedRole?.Id == role.Id)" data-mo-query-key="role" value="@role.Id" data-mo-toggle data-mo-reset-keys="app direction">
         <span class="sw"></span><span class="sv-role-pill-id mono">@role.Id</span>
         @if (domainGroup) { <span class="sv-role-app-sub mono">@role.App</span> }
-        else { <span class="sv-role-crit mono @(role.Criticality == RoleCriticality.Required ? "is-req" : "is-opt")">@T("criticalityShort:" + role.Criticality)</span> }
-        @if (role.Status == RoleHealthStatus.Faulted) { <span class="sv-role-flag role-error mono">503</span> }
+        @if (role.Status == RoleHealthStatus.Unhealthy) { <span class="sv-role-flag role-error mono">@T("roleHealthShort:Unhealthy")</span> }
         @if (role.Status == RoleHealthStatus.Degraded) { <span class="sv-role-flag role-warning">@T("roleHealthShort:Degraded")</span> }
         @if (HasRemote(role.Id)) { <span class="sv-role-remote-cue" title="@T("atlasRemoteCapableTip")">⇄</span> }
     </button>;

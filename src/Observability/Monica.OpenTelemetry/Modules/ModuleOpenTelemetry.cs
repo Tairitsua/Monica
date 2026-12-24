@@ -1,5 +1,4 @@
 using Monica.Core.Execution;
-using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -53,11 +52,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions(OpenTelemetryPermissions.Group, PermissionScope.Operational, permissions =>
-            {
-                permissions.Read(OpenTelemetryPermissions.View, PermissionTraits.Sensitive);
-            }, typeof(ModuleOpenTelemetry)));
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(OpenTelemetryPermissions.Declare);
         module.Require<ModuleLocalization>();
     }
 
@@ -81,9 +76,10 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
         }
         var existingHostedServices = services.Where(descriptor => descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)).ToHashSet();
         var telemetry = services.AddOpenTelemetry()
-            .ConfigureResource(resource => ConfigureResource(resource, Option))
-            .WithMetrics(metrics => ConfigureMetrics(metrics, Option));
+            .ConfigureResource(resource => ConfigureResource(resource, Option));
 
+        if (Option.EnableMetrics)
+            telemetry.WithMetrics(metrics => ConfigureMetrics(metrics, Option));
         if (Option.EnableTracing)
             telemetry.WithTracing(tracing => ConfigureTracing(tracing, Option));
         if (Option.EnableLogging)
@@ -173,6 +169,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
     private static void ConfigureTracing(TracerProviderBuilder tracing, ModuleOpenTelemetryOption option)
     {
         var sources = option.ActivitySourceNames.Append(ApplicationExecutionPoints.ActivitySourceName)
+            .Append("Monica.DataChannel")
             .Where(static source => !string.IsNullOrWhiteSpace(source))
             .Select(static source => source.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         if (sources.Length > 0)
@@ -191,7 +188,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
     {
         if (!string.IsNullOrWhiteSpace(option.OtlpEndpoint))
             exporter.Endpoint = new Uri(option.OtlpEndpoint, UriKind.Absolute);
-        exporter.Protocol = option.OtlpProtocol;
+        if (option.OtlpProtocol is { } protocol) exporter.Protocol = protocol;
     }
 }
 
@@ -202,7 +199,7 @@ public static class ModuleOpenTelemetryRegistrationExtensions
 {
     /// <summary>
     /// Enables the SDK's cross-signal OTLP exporter and its endpoint, protocol, header, and signal-specific
-    /// environment defaults. Also enables tracing and logging. Cannot be combined with UseOtlpExporter
+    /// environment defaults. Enables metrics, tracing and logging. Cannot be combined with UseOtlpExporter
     /// or separately registered SDK OTLP exporters for this host.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
@@ -214,12 +211,13 @@ public static class ModuleOpenTelemetryRegistrationExtensions
                 throw new InvalidOperationException("Select either explicit OTLP options or SDK environment defaults, not both.");
             options.UseOtlpExporter = true;
             options.UseOtlpEnvironmentDefaults = true;
+            options.EnableMetrics = true;
             options.EnableTracing = true;
             options.EnableLogging = true;
         });
 
     /// <summary>
-    /// Enables host-owned tracing with the selected ASP.NET Core and HttpClient instrumentations.
+    /// Enables host-owned tracing for application invocations, DataChannel and the selected HTTP instrumentations.
     /// Additional source names are cumulative; no custom application source is inferred. Does not enable an exporter.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
@@ -256,14 +254,14 @@ public static class ModuleOpenTelemetryRegistrationExtensions
         });
 
     /// <summary>
-    /// Enables one OTLP exporter per enabled signal: metrics, plus explicitly enabled tracing and logging.
-    /// Endpoint environment variables are honored by the OpenTelemetry SDK when no endpoint is supplied.
+    /// Enables an OTLP exporter for each selected SDK signal. The SDK reads shared environment settings
+    /// for the endpoint and protocol unless they are explicitly overridden.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
     /// <param name="endpoint">Optional absolute OTLP endpoint URI.</param>
-    /// <param name="protocol">OTLP transport protocol.</param>
+    /// <param name="protocol">Optional transport override. The SDK defaults to gRPC.</param>
     /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> UseOtlpExporter(this ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> module, string? endpoint = null, OtlpExportProtocol protocol = OtlpExportProtocol.Grpc)
+    public static ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> UseOtlpExporter(this ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> module, string? endpoint = null, OtlpExportProtocol? protocol = null)
     {
         module.Configure(options =>
         {
@@ -376,6 +374,9 @@ public class ModuleOpenTelemetryOption : ModuleOptions<ModuleOpenTelemetry>
     /// <remarks>When omitted, defaults to Deployment:Scope.</remarks>
     public string? DeploymentEnvironment { get; set; }
 
+    /// <summary>Whether to register the SDK meter provider. Defaults to true. The local collector is independent.</summary>
+    public bool EnableMetrics { get; set; } = true;
+
     /// <summary>Whether to register a tracing provider. Defaults to false; metrics remain enabled independently.</summary>
     public bool EnableTracing { get; set; }
 
@@ -422,9 +423,8 @@ public class ModuleOpenTelemetryOption : ModuleOptions<ModuleOpenTelemetry>
     public bool IncludeInstrumentationMetersInProcessCollector { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets whether OTLP export is enabled for metrics and any explicitly enabled tracing or logging.
-    /// The OpenTelemetry SDK honors OTLP endpoint environment variables unless OtlpEndpoint overrides them.
-    /// Protocol is explicitly selected by OtlpProtocol. Defaults to false.
+    /// Enables OTLP export for selected SDK signals. Defaults to false. Shared endpoint and protocol
+    /// environment settings apply unless overridden by OtlpEndpoint or OtlpProtocol.
     /// </summary>
     public bool UseOtlpExporter { get; set; }
 
@@ -436,9 +436,9 @@ public class ModuleOpenTelemetryOption : ModuleOptions<ModuleOpenTelemetry>
     public string? OtlpEndpoint { get; set; }
 
     /// <summary>
-    /// Gets or sets the OTLP transport protocol. Defaults to gRPC.
+    /// Overrides the SDK transport protocol. Null retains OTEL_EXPORTER_OTLP_PROTOCOL or the SDK default of gRPC.
     /// </summary>
-    public OtlpExportProtocol OtlpProtocol { get; set; } = OtlpExportProtocol.Grpc;
+    public OtlpExportProtocol? OtlpProtocol { get; set; }
 
     /// <summary>
     /// Gets or sets whether to enable console export for metrics and any explicitly enabled tracing or logging.

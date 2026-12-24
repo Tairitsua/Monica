@@ -1,5 +1,8 @@
 # Logging and local inspection
 
+Use standard `ILogger<T>` and named structured fields. For handled channel and worker exceptions, use the explicit [runtime identity and retention contract](observable-instances.md#write-one-native-exception-log). A Serilog sink filter and a host `ILoggerProvider` filter control different destinations. Include the IDs in the message template when a text sink renders only the message. Use structured export for field-based searches.
+
+
 Inside `builder.AddMonica(...)`, register Serilog and optional [OpenTelemetry](opentelemetry-metrics.md) in either order.
 
 ```csharp

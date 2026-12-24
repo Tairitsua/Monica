@@ -2,6 +2,8 @@
 
 Use `Monica.Profiling` to collect measurements. A host can add `Monica.Profiling.UI` to browse them without installing `Monica.Core.UI`. The execution pipeline workbench is a separate feature in `Monica.Core.UI`.
 
+Timing is opt-in. `AddExecutionTimingUI()` alone shows that recording is disabled and installs no timing behavior. Keep job progress and remaining-time estimates with their owner. For example, at a successful batch commit share the committed item count and elapsed time for that run. Report an unknown estimate until the run has a positive sample.
+
 `monica.AddExecutionTiming()` installs an ordered behavior for business operations on the shared typed execution pipeline (including generic hosts). If measurements are missing, inspect the effective plan in `$monica-infra-execution` (`references/execution-pipeline.md`).
 
 ## Register inline or batch aggregation

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Services.Support;
@@ -21,13 +20,12 @@ public class ServiceDiscoveryClientHostedService(
     LeaderElectionService leaderService,
     IServiceDiscoveryClientInfo clientInfo,
     IOptions<ModuleServiceDiscoveryOption> option,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     ResiliencePipelineProvider<string> pipelineProvider,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<ServiceDiscoveryClientHostedService> logger,
     TimeProvider timeProvider)
-    : MoBackgroundService(observableManager, hostedServiceOptions, serviceScopeFactory, logger), IServiceRegistrationCoordinator
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger), IServiceRegistrationCoordinator
 {
     private readonly ModuleServiceDiscoveryOption _option = option.Value;
     private readonly TaskCompletionSource<bool> _registrationCompletionSource = new();

@@ -25,9 +25,9 @@ internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scen
             else auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous();
         });
         builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+        if (historyCapacity > 0) builder.AddExceptionMonitor(options => options.MaxRetainedPerInstance = historyCapacity);
         var channel = builder.AddDataChannel(options =>
         {
-            options.RecentExceptionToKeep = historyCapacity;
             options.InitThreadCount = 1;
         }).UseSetup<DataChannelScenarioSetup>();
         if (managementApi) channel.UseManagementApi();

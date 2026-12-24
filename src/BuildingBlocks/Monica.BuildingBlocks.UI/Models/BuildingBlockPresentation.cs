@@ -15,6 +15,7 @@ internal static class BuildingBlockPresentation
         BuildingBlockKind.RecurringJob => ("app", MoIcons.History, 0, true, true),
         BuildingBlockKind.TriggeredJob => ("app", MoIcons.Clock, 0, true, true),
         BuildingBlockKind.HostedService => ("app", MoIcons.HardHat, 0, true, true),
+        BuildingBlockKind.DataChannelSetup => ("app", MoIcons.Network, 0, false, true),
         BuildingBlockKind.Seeder => ("app", MoIcons.Sprout, 0, false, true),
         BuildingBlockKind.DistributedEventHandler => ("messaging", MoIcons.CalendarCheck, 0, true, true),
         BuildingBlockKind.CommandHandler => ("app", MoIcons.Briefcase, 1, true, true),
@@ -61,7 +62,7 @@ internal static class BuildingBlockPresentation
     {
         BuildingBlockRuntimeStatus.Healthy => "success",
         BuildingBlockRuntimeStatus.Degraded => "warning",
-        BuildingBlockRuntimeStatus.Faulted => "error",
+        BuildingBlockRuntimeStatus.Unhealthy => "error",
         BuildingBlockRuntimeStatus.Shared => "third",
         BuildingBlockRuntimeStatus.HostActive => "primary",
         BuildingBlockRuntimeStatus.Initializing => "info",

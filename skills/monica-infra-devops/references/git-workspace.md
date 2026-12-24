@@ -25,6 +25,7 @@ builder.AddMonica(monica =>
 ```
 
 - **Disposable paths only:** point `localPath` at a dedicated disposable working copy, never an ordinary development checkout.
+- The Git startup worker reports its lifecycle through `HostedServiceRuntimeInfo`. A completed bootstrap may include failed repositories. Check the individual sync results and history before treating a repository as current.
 - **Sync triggers:** default triggers include `Startup`, `Webhook`, and `Manual`; `UseSyncTriggers(...)` replaces the set. Disabling `Manual` sync does not disable local directory deletion.
 
 ## Operational semantics and destructive actions

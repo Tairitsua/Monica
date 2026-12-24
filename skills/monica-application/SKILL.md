@@ -53,7 +53,7 @@ Match filenames to primary types. Give discovered building blocks explicit `[Bui
 | Decision | Read |
 | --- | --- |
 | Add a domain or role, split contracts or hosts, or generate an ApplicationCatalog | [Project layout](references/03-unified-architecture.md#physical-ownership) and [ownership declarations](references/03-unified-architecture.md#ownership-artifact-composition-and-compiled-metadata) |
-| Change topology, isolation or deployment artifacts | [Placement](references/03-unified-architecture.md#deployment-and-active-resources), [startup fault policy](../monica-infra-hosting/references/application-model.md#startup-fault-policy) or `$monica-application-deployment` |
+| Change topology, startup inputs or deployment artifacts | [Placement](references/03-unified-architecture.md#deployment-and-active-resources), [startup validation](../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health) or `$monica-application-deployment` |
 | Change startup inputs or use the Manual profile | [Startup and local execution](references/04-startup-and-local-execution.md) |
 | Change schema ownership or migrate data | [Database migrations](references/05-database-migrations.md) |
 | Interpret rule strength or maintain a project spec | [Specification](references/00-application-specification.md) or [project template](references/02-project-specification-skill.md) |

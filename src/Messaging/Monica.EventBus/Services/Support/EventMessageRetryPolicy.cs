@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Modules;
 
 namespace Monica.EventBus.Services.Support;
@@ -25,7 +24,7 @@ public sealed class EventMessageRetryPolicy(IOptions<ModuleEventBusOption> optio
     /// <summary>
     /// Executes the callback once, then retries any failure up to the configured count. Throws the final
     /// failure when exhausted. Cancellation of <paramref name="cancellationToken"/> stops processing
-    /// without retrying. A quarantined role refuses admission immediately. A callback's independent
+    /// without retrying. A subscription that closed before delivery refuses admission immediately. A callback's independent
     /// cancellation consumes the ordinary retry budget.
     /// </summary>
     public async Task ExecuteAsync(Func<Task> handle, CancellationToken cancellationToken)
@@ -39,7 +38,7 @@ public sealed class EventMessageRetryPolicy(IOptions<ModuleEventBusOption> optio
                 cancellationToken.ThrowIfCancellationRequested();
                 return;
             }
-            catch (Exception error) when (error is not RoleUnavailableException && !cancellationToken.IsCancellationRequested && retry < _retryCount)
+            catch (Exception error) when (error is not EventDeliveryNotAcceptedException && !cancellationToken.IsCancellationRequested && retry < _retryCount)
             {
                 // Each invocation re-enters the receive pipeline after the attempt callback exits.
             }

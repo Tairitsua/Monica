@@ -7,6 +7,7 @@ using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
+using Monica.EventBus.Services.Support;
 using Monica.Modules;
 using Xunit;
 
@@ -48,7 +49,7 @@ public sealed class ManualEventDeliveryTests
         var message = host.Services.GetRequiredService<IEventMessageFactory>()
             .Prepare(typeof(TestNotice), new TestNotice("manual"), EventSubscriptionScope.Distributed);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchAsync(message, token));
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => dispatcher.DispatchAsync(message, token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.DispatchSelectedAsync(message, [selected.Id], token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => registry.ActivateAsync(selected.Id, token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => selected.ActivateAsync());

@@ -32,7 +32,7 @@ public enum TypeActivationKind
     DataChannel
 }
 
-/// <summary>Supplies frozen host placement and current role quarantine decisions to infrastructure consumers.</summary>
+/// <summary>Supplies frozen host placement to infrastructure consumers.</summary>
 /// <remarks>
 /// The application composition installs the same instance before discovery commits and registers it for runtime
 /// guards. Core installs a default policy for standalone hosts using Application:AutonomousWork.
@@ -43,9 +43,6 @@ public interface ITypeActivationPolicy
     /// <summary>Gets this host's selected durable-work namespaces, including roles with no remaining job definitions.</summary>
     /// <remarks>Schedulers publish empty snapshots for selected owners whose last job was removed. Null means no application-owned inventory; an empty collection means the known inventory selects no owners.</remarks>
     IReadOnlyCollection<string>? ActiveWorkloadOwners => null;
-
-    /// <summary>Assigned owners quarantined on this instance. No work or durable manifest reconciliation is admitted for them.</summary>
-    IReadOnlyCollection<string> SuspendedWorkloadOwners => [];
 
     /// <summary>Gets local eligibility and automatic-execution permission for a resource.</summary>
     /// <param name="implementationType">The actual implementation; its initializer attributes are never read from the owner.</param>

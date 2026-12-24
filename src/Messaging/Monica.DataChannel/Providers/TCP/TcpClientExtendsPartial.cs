@@ -45,7 +45,8 @@ internal sealed partial class TcpClientExtends
             catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "TCP client {ConnectionName} disconnected; reconnecting after a delay.", ConnectionName);
+                logger.LogWarning(exception, "TCP client {ConnectionName} disconnected on {ChannelId} {ChannelInstanceId}. Reconnecting after a delay.",
+                    ConnectionName, Pipe?.Id, Pipe?.InstanceId);
             }
             finally
             {

@@ -24,6 +24,7 @@ For a new feature, start with the object that can reject an invalid change. For 
 | React to local, distributed or batched deliveries | `LocalEventHandler` or `DistributedEventHandler` | [Event handler](references/templates/event-handler.md) |
 | Schedule recurring work or trigger a separate run | `IJob` or `IJob<TArgs>` | [Job](references/templates/job.md) |
 | Define a Startup or Managed setting | `Configuration` | [Options](references/templates/configuration.md) |
+| Declare named endpoint and middleware pipelines | `DataChannelSetup` | [Data channel setup](references/templates/data-channel-setup.md) |
 | Own a connection or continuous consumer | `HostedService` | [Hosted service](references/templates/hosted-service.md) |
 
 For [resource operations](references/model/adapters-and-support-types.md#resource-operations), [startup seeders](references/model/adapters-and-support-types.md#startup-seeder) or [Facades, mappers and helpers](references/model/adapters-and-support-types.md#facade-and-other-support-types), go straight to the relevant boundary.

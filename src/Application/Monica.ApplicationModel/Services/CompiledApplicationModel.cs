@@ -1,8 +1,6 @@
 using System.Collections.Frozen;
-using Microsoft.Extensions.Configuration;
 using Monica.Core.ApplicationRoles;
 using System.Reflection;
-using Microsoft.Extensions.Hosting;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
@@ -11,7 +9,7 @@ using Monica.Core.TypeDiscovery.Annotations;
 
 namespace Monica.ApplicationModel.Services;
 
-internal sealed partial class CompiledApplicationModel : IApplicationModel, ITypeActivationPolicy
+internal sealed class CompiledApplicationModel : IApplicationModel, ITypeActivationPolicy, IRolePlacement
 {
     private readonly ApplicationDeployment _deployment;
     private readonly FrozenDictionary<string, ApplicationRoleDefinition> _assemblyRoles;
@@ -21,11 +19,11 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
     private readonly FrozenSet<string> _localAssemblies;
     private readonly bool _autonomousWork;
 
-    public CompiledApplicationModel(IApplicationManifest manifest, ApplicationDeployment deployment, ITypeFinder finder, bool autonomousWork, IConfiguration startup, string? deploymentScope)
+    public CompiledApplicationModel(IApplicationManifest manifest, ApplicationDeployment deployment, ITypeFinder finder, bool autonomousWork, string? deploymentScope)
     {
         _autonomousWork = autonomousWork;
         _deployment = deployment;
-        _deploymentScope = deploymentScope;
+        DeploymentScope = deploymentScope;
         Domains = Unique(manifest.Domains, definition => definition.Id, "domain");
         Roles = Unique(manifest.Roles, definition => definition.Id, "role");
         var localAssemblies = new HashSet<string>(StringComparer.Ordinal);
@@ -60,14 +58,12 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         foreach (var role in Roles.Values)
         {
             ApplicationDeployment.RequireIdentifier(role.AssemblyName, "Role assembly");
-            if (!Enum.IsDefined(role.Criticality))
-                throw new InvalidOperationException($"Role '{role.Id}' declares an unknown startup criticality.");
             if (!Domains.TryGetValue(role.DomainId, out var domain) || !ownedAssemblies.Add(role.AssemblyName))
                 throw new InvalidOperationException($"Role '{role.Id}' does not match a unique compiled domain/assembly declaration.");
             if (localAssemblies.Contains(role.AssemblyName))
             {
                 var declaration = RequireAssembly(role.AssemblyName).GetCustomAttribute<ApplicationRoleAttribute>();
-                if (declaration?.RoleId != role.Id || declaration.DomainId != role.DomainId || declaration.WorkloadOwner != role.WorkloadOwner || declaration.Criticality != role.Criticality)
+                if (declaration?.RoleId != role.Id || declaration.DomainId != role.DomainId || declaration.WorkloadOwner != role.WorkloadOwner)
                     throw new InvalidOperationException($"Role '{role.Id}' does not match its compiled assembly declaration.");
                 if (!localAssemblies.Contains(domain.AssemblyName))
                     throw new InvalidOperationException($"Local role '{role.Id}' requires its domain core '{domain.Id}' in the local inventory.");
@@ -105,7 +101,8 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         _allAssemblyRoles = Roles.Values.ToFrozenDictionary(role => role.AssemblyName, StringComparer.Ordinal);
         _assemblyDomains = Domains.Values.ToFrozenDictionary(domain => domain.AssemblyName, StringComparer.Ordinal);
         _localAssemblies = localAssemblies.ToFrozenSet(StringComparer.Ordinal);
-        InitializeHealth(startup);
+        ActiveWorkloadOwners = Array.AsReadOnly(Roles.Values.Where(role => IsRoleActive(role.Id))
+            .Select(role => role.WorkloadOwner ?? role.Id).Order(StringComparer.Ordinal).ToArray());
         Operations = Unique(manifest.Operations, operation => operation.OperationId, "operation");
         Dependencies = Array.AsReadOnly(manifest.Dependencies.Distinct().ToArray());
         var routes = new HashSet<(string Method, string Path)>();
@@ -154,8 +151,8 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
 
     public string AppId => _deployment.AppId;
     public ApplicationDeployment Deployment => _deployment;
-    public IReadOnlyCollection<string> ActiveWorkloadOwners => _workloadPlacement.ActiveOwners;
-    public IReadOnlyCollection<string> SuspendedWorkloadOwners => _workloadPlacement.SuspendedOwners;
+    internal string? DeploymentScope { get; }
+    public IReadOnlyCollection<string> ActiveWorkloadOwners { get; }
     public IReadOnlyDictionary<string, ApplicationDomainDefinition> Domains { get; }
     public IReadOnlyDictionary<string, ApplicationRoleDefinition> Roles { get; }
     public IReadOnlyDictionary<string, ApplicationOperationDefinition> Operations { get; }
@@ -169,6 +166,25 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         throw new InvalidOperationException($"Role '{roleId}' has no owner in this deployment scope.");
     public ApplicationRoleDefinition? FindRole(Assembly assembly) => _assemblyRoles.GetValueOrDefault(assembly.GetName().Name!);
 
+    public string? GetRoleId(Type implementationType, Type? registrationOwner = null)
+    {
+        var implementation = GetOwnership(implementationType);
+        var declared = registrationOwner is null ? default : GetOwnership(registrationOwner);
+        ValidateOwnership(implementation, declared);
+        return implementation.Role?.Id ?? declared.Role?.Id ?? (declared.Domain ?? implementation.Domain)?.BackgroundRole;
+    }
+
+    public IReadOnlyList<string> GetAssignedRoles(IReadOnlyList<string> requiredByRoles)
+    {
+        if (requiredByRoles.Count == 0)
+            throw new InvalidOperationException("RequiredByRoles must name at least one role when supplied.");
+        var roles = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in requiredByRoles)
+            if (string.IsNullOrWhiteSpace(id) || !Roles.ContainsKey(id) || !roles.Add(id))
+                throw new InvalidOperationException($"RequiredByRoles contains an unknown or duplicate role '{id}'.");
+        return roles.Where(IsRoleActive).Order(StringComparer.Ordinal).ToArray();
+    }
+
     public ActivationMode GetActivation(Type implementationType, TypeActivationKind kind, Type? registrationOwner = null)
     {
         ArgumentNullException.ThrowIfNull(implementationType);
@@ -177,9 +193,6 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         ValidateOwnership(implementation, declared);
         if (!IsIncluded(implementation) || !IsIncluded(declared)) return ActivationMode.Disabled;
         if (kind == TypeActivationKind.Service) return ActivationMode.Automatic;
-        if (kind != TypeActivationKind.Endpoint && GetRoleId(implementationType, registrationOwner) is { } admissionRole
-            && IsRoleFaulted(admissionRole))
-            return ActivationMode.Disabled;
         if (kind is TypeActivationKind.Seeder or TypeActivationKind.HostedService
             && implementationType.IsDefined(typeof(ProcessLocalAttribute), inherit: false))
             return ActivationMode.Automatic;

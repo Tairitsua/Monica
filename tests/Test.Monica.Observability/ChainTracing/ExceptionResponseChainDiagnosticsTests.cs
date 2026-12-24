@@ -46,7 +46,7 @@ public sealed class ExceptionResponseChainDiagnosticsTests
 
         var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var json = JsonSerializer.Serialize(response, jsonOptions);
-        json.Should().Contain("traceId");
+        json.Should().NotContain("traceId");
         if (exposeDiagnostics)
         {
             json.Should().Contain("SELECT 1");

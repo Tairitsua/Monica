@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Abstractions.Pipeline;
@@ -122,6 +121,7 @@ internal abstract class TransientComponentProxyBase(
     internal Type DeclaredComponentType => ComponentType;
     protected readonly IServiceScopeFactory ServiceScopeFactory = serviceScopeFactory;
     protected readonly Type ComponentType = componentType;
+    internal object? DeclaredMetadata => Metadata;
     protected readonly object? Metadata = metadata;
 
     /// <summary>
@@ -160,14 +160,6 @@ internal class TransientPipeEndpointProxy(IServiceScopeFactory serviceScopeFacto
     private volatile bool _initialized;
 
     public ChannelPipeline Pipe { get; set; } = null!;
-    public void CollectException(Exception exception, object? source = null, string? description = null, ILogger? logger = null)
-    {
-        using var scope = ServiceScopeFactory.CreateScope();
-        var instance = CreateInstance<IPipelineEndpoint>(scope.ServiceProvider);
-        instance.Pipe = Pipe;
-        instance.EntranceType = EntranceType;
-        instance.CollectException(exception, source, description, logger);
-    }
 
     public ChannelSide EntranceType { get; set; } = entranceType;
 
@@ -316,10 +308,4 @@ internal class TransientPipeEndpointMiddlewareProxy(
     }
 
     public ChannelPipeline Pipe { get; set; } = null!;
-    public void CollectException(Exception exception, object? source = null, string? description = null, ILogger? logger = null)
-    {
-        using var scope = ServiceScopeFactory.CreateScope();
-        var instance = CreateInstance<IPipelineEndpointMiddleware>(scope.ServiceProvider);
-        instance.CollectException(exception, source, description, logger);
-    }
 }

@@ -1,3 +1,4 @@
+using Monica.Core.ObservableInstance.Models;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -28,7 +29,7 @@ public sealed class TypedChannelTests
 {
     private sealed record Increment(int Value) : IChannelMiddlewareOptions;
     private sealed class Attempt : List<int>;
-    private sealed record Result(IPEndPoint Sender, Attempt Attempt);
+    private sealed record Result(IPEndPoint Sender, Attempt Attempt, string? InstanceId);
     private sealed class Stamp(Increment increment, Attempt attempt) : IChannelMiddleware<UdpDatagram, UdpDatagram>, IAsyncDisposable
     {
         public ValueTask<UdpDatagram> InvokeAsync(UdpDatagram message, ChannelContext context, CancellationToken token)
@@ -41,7 +42,7 @@ public sealed class TypedChannelTests
     private sealed class Receiver(Channel<Result> results, Attempt attempt) : IChannelReceiver<UdpDatagram>
     {
         public ValueTask ReceiveAsync(UdpDatagram message, ChannelContext context, CancellationToken token) =>
-            results.Writer.WriteAsync(new(message.RemoteEndpoint, attempt), token);
+            results.Writer.WriteAsync(new(message.RemoteEndpoint, attempt, context.InstanceId), token);
     }
     private sealed class EmptyFilter : IChannelFilter<UdpDatagram>
     {
@@ -94,6 +95,9 @@ public sealed class TypedChannelTests
         var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
         var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(ct)));
         Assert.NotNull(status.Generation);
+        Assert.Equal(status.RegistrationId, first.InstanceId);
+        Assert.Equal(status.RegistrationId, second.InstanceId);
+        Assert.Equal(1, status.Inbound.Filtered);
         Assert.Null(status.InnerEndpoint.OutputStatus);
         Assert.Equal(1, status.OuterEndpoint.OutputStatus!.CompletedCount);
         Assert.Equal(ChannelWriteState.Completed, status.OuterEndpoint.OutputStatus.LastState);
@@ -103,7 +107,9 @@ public sealed class TypedChannelTests
         Assert.Equal(nameof(UdpDatagram), status.PeerContract?.SourceType);
         Assert.Equal(["to-local#1", "to-local#2", "to-local#3"], status.Middlewares.Select(x => x.SlotKey));
         Assert.Equal(1L, status.Middlewares[0].FilteredMessages);
-        Assert.Equal("null", status.Middlewares[1].RegisteredOptions?.Json);
+        Assert.Null(status.Middlewares[1].RegisteredOptions);
+        var details = ResultAssertions.Success(await facade.GetChannelDetailsAsync(status.Id, status.RegistrationId, ct));
+        Assert.Equal("null", details.Middlewares[1].RegisteredOptions?.Json);
         await host.StopAsync(ct);
         Assert.False(results.Reader.TryRead(out _));
         Assert.Equal(peerAddress, first.Sender);
@@ -135,6 +141,7 @@ public sealed class TypedChannelTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddExceptionMonitor();
             monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
         });
         using var host = builder.Build();
@@ -145,9 +152,9 @@ public sealed class TypedChannelTests
         try
         {
             await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
-            Assert.Contains("Right endpoint is still open.", pipe.CaptureInitializationState().Error);
+            Assert.Contains("Channel cleanup failed", pipe.CaptureInitializationState().Error);
             Assert.True(pipe.IsIngressClosed);
-            Assert.True(pipe.HasExceptions);
+            Assert.Equal(1, host.Services.GetRequiredService<IExceptionMonitor>().Read(pipe.Id, pipe.InstanceId).Total);
             await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
             Assert.Equal(original, pipe.Generation);
             Assert.False(pipe.IsInitialized);
@@ -271,6 +278,47 @@ public sealed class TypedChannelTests
         Assert.NotSame(log.Attempts[0], log.Attempts[1]);
         Assert.All(log.Attempts, item =>
             Assert.Equal(["first invoked", "activation failed", "first disposed", "scope disposed"], item.Events));
+        await host.StopAsync(token);
+    }
+
+    private sealed class RejectAndFailCleanup : IChannelMiddleware<string, string>, IAsyncDisposable
+    {
+        public ValueTask<string> InvokeAsync(string message, ChannelContext context, CancellationToken token) =>
+            throw new InvalidOperationException("Rejected at transform");
+        public ValueTask DisposeAsync() => ValueTask.FromException(new IOException("Transform cleanup failed"));
+    }
+
+    [Fact]
+    public async Task Writer_WhenTransformAndCleanupFail_ShouldRetainOneEventWithBothFailuresAndTheOriginalStage()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
+        {
+            Id = "cleanup", Flow = ChannelFlow.LocalToPeer, Local = new WriterEndpoint<string>(), Peer = new BridgeOptions(),
+            ToPeerMiddleware = [Middleware.Use<RejectAndFailCleanup>()]
+        })));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(discovery => discovery.ExcludeDefault());
+            monica.AddExceptionMonitor();
+            monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(token);
+        var channels = host.Services.GetRequiredService<IDataChannelManager>();
+        var writer = channels.GetWriter<string>("cleanup");
+        var error = await Assert.ThrowsAsync<AggregateException>(() => writer.WriteAsync("value", token).AsTask());
+        Assert.Equal(2, error.InnerExceptions.Count);
+        var pipe = channels.Fetch("cleanup")!.Pipe;
+        var evidence = host.Services.GetRequiredService<IExceptionMonitor>().Read(pipe.Id, pipe.InstanceId, true);
+        Assert.Equal(1, evidence.Total);
+        var entry = Assert.Single(evidence.Entries);
+        Assert.Equal(0, entry.StageIndex);
+        Assert.Equal(nameof(ChannelFlow.LocalToPeer), entry.Direction);
+        Assert.Equal(typeof(RejectAndFailCleanup).FullName, entry.ComponentType);
+        Assert.Contains("Rejected at transform", entry.Details);
+        Assert.Contains("Transform cleanup failed", entry.Details);
         await host.StopAsync(token);
     }
 

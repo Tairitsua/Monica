@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.JobScheduler.Seeder.Models;
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
@@ -15,11 +14,10 @@ internal sealed class SeederBackgroundService(
     IHostApplicationLifetime applicationLifetime,
     SeederScheduler scheduler,
     SeederState seederState,
-    IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<SeederBackgroundService> logger)
-    : MoBackgroundService(observableRegistry, hostedServiceOptions, serviceScopeFactory, logger)
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger)
 {
     public override string ServiceName => nameof(SeederBackgroundService);
 

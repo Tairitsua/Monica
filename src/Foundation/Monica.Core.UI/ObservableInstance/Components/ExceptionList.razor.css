@@ -1,8 +1,0 @@
-.exception-list {
-    display: grid;
-    min-width: 0;
-    gap: .75rem;
-    padding-block: .875rem;
-}
-
-.exception-list p { color: var(--mo-color-text-muted); font-size: .85rem; }

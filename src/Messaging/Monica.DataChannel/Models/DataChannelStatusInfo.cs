@@ -1,3 +1,5 @@
+using Monica.Core.ObservableInstance.Models;
+
 namespace Monica.DataChannel.Models;
 
 /// <summary>
@@ -22,12 +24,22 @@ public class DataChannelStatusInfo
     /// <summary>Gets or sets the exact pipeline group ID; null or empty indicates ungrouped.</summary>
     public string? GroupId { get; set; }
 
-    /// <summary>Gets or sets the UTC time of this channel's tracker capture.</summary>
+    /// <summary>Gets or sets the UTC time of this channel capture.</summary>
     public DateTime CapturedAt { get; set; }
 
-    /// <summary>Gets or sets shared observable retention capacity, including ordinary records.</summary>
-    public int MaxHistorySize { get; set; }
-    
+    /// <summary>Registration identity. Supply this value when reading details or clearing retained evidence.</summary>
+    public required string RegistrationId { get; init; }
+    /// <summary>UTC creation time of this registration.</summary>
+    public DateTime RegisteredAt { get; init; }
+    /// <summary>Accepted attempts from the peer, including completed receiver calls.</summary>
+    public required ChannelDeliveryProgress Inbound { get; init; }
+    /// <summary>Accepted attempts from the local side, independent of transport confirmation.</summary>
+    public required ChannelDeliveryProgress Outbound { get; init; }
+    /// <summary>Null when local exception retention is disabled. Entries are excluded from status reads.</summary>
+    public ExceptionWindow? Exceptions { get; init; }
+    /// <summary>Local exception capacity for this registration.</summary>
+    public int MaxHistorySize => Exceptions?.Capacity ?? 0;
+
     /// <summary>
     /// Detached captures of the configured middleware registrations.
     /// </summary>
@@ -58,21 +70,21 @@ public class DataChannelStatusInfo
     /// </summary>
     public bool IsInitializing { get; set; }
 
-    /// <summary>Gets or sets the latest failed local initialization message, independent of retained history.</summary>
+    /// <summary>Safe reason for an initialization or cleanup failure, independent of exception retention.</summary>
     public string? InitializationError { get; set; }
     
     /// <summary>
     /// Indicates whether the captured history retains any exception records.
     /// </summary>
-    public bool HasExceptions { get; set; }
+    public bool HasExceptions => ExceptionCount > 0;
     
     /// <summary>
     /// Number of retained exception records; this is not an active failure count.
     /// </summary>
-    public int ExceptionCount { get; set; }
+    public int ExceptionCount => Exceptions?.Retained ?? 0;
     
     /// <summary>
     /// Cumulative exception count for the channel.
     /// </summary>
-    public int TotalExceptionCount { get; set; }
+    public long TotalExceptionCount => Exceptions?.Total ?? 0;
 }

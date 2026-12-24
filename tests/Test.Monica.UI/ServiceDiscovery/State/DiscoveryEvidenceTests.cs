@@ -26,7 +26,7 @@ public sealed class DiscoveryEvidenceTests
             source.Diagnostics = new("Peer.Artifact", TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(46),
                 known ? ["caller", "callee"] : ["caller"], []);
         target.Diagnostics = new("Receiver.Artifact", TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(46),
-            ["callee"], [new("callee", RoleHealthStatus.Faulted, at)]);
+            ["callee"], [new("callee", RoleHealthStatus.Unhealthy, 1, 1)]);
         var topology = new ApplicationTopologySnapshot(true, [new("Sender", "caller", "Receiver", "callee", operationId, "Caller")])
         {
             Deployment = ApplicationDeployment.Create(host.AppId, new Dictionary<string, ApplicationPlacement>

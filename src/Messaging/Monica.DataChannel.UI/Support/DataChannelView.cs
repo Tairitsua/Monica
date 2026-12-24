@@ -107,18 +107,18 @@ public sealed class DataChannelView
         value is not null && query is not null && value.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>One channel's local initialization, configured pipeline topology and shared-history evidence.</summary>
+/// <summary>One channel's local initialization, configured pipeline topology and local exception summary.</summary>
 public sealed class ChannelEvidence
 {
-    internal IReadOnlyList<(long Sequence, DateTime Timestamp, string Type, string Message)> RetainedErrors { get; }
+    internal IReadOnlyList<(long Sequence, DateTime Timestamp, string Type, string Message)> RetainedErrors { get; set; } = [];
+    internal DataChannelExceptionSummaryItem Summary { get; }
 
     public ChannelEvidence(DataChannelStatusInfo status, DataChannelExceptionSummaryItem summary, DataChannelSetupSnapshot? setup)
     {
         Status = status;
         Setup = setup;
-        PipelineId = summary.PipelineId;
+        Summary = summary;
         Latest = summary.LatestException;
-        RetainedErrors = summary.RetainedErrors;
         Initialization = DataChannelPresentation.Initialization(status);
         Configuration = status.Middlewares.Where(component => component.Stage == PipelineComponentStage.EndpointConfiguration)
             .OrderBy(component => component.Ordinal).ToArray();
@@ -146,7 +146,7 @@ public sealed class ChannelEvidence
 
     public DataChannelStatusInfo Status { get; }
     public DataChannelSetupSnapshot? Setup { get; }
-    public string PipelineId { get; }
+    public string RegistrationId => Status.RegistrationId;
     public DateTime? Latest { get; }
     public string Initialization { get; }
     public IReadOnlyList<PipelineComponentInfo> Configuration { get; }
@@ -191,10 +191,10 @@ public sealed class ChannelEvidence
     public string? Group => string.IsNullOrEmpty(Status.GroupId) ? null : Status.GroupId;
     public int Retained => Status.ExceptionCount;
     public int Capacity => Status.MaxHistorySize;
-    public int Lifetime => Status.TotalExceptionCount;
-    public int Trimmed => Math.Max(0, Lifetime - Retained);
+    public long Lifetime => Status.TotalExceptionCount;
+    public long Trimmed => Math.Max(0, Lifetime - Retained);
     public bool HistoricalOnly => Retained == 0 && Lifetime > 0;
-    public bool NeedsAttention => Initialization == "Unavailable" || Blocked.Count > 0 || HasCommitRetry || Retained > 0 || HasBackpressure;
+    public bool NeedsAttention => Status.Exceptions?.Incomplete == true || Initialization == "Unavailable" || Blocked.Count > 0 || HasCommitRetry || Retained > 0 || HasBackpressure;
     public int Rank => Initialization == "Unavailable" ? 0 : Blocked.Count > 0 ? 1 : HasCommitRetry ? 2 : Retained > 0 ? 3 :
         HasBackpressure ? 4 : Initialization == "Initializing" ? 5 : HistoricalOnly ? 6 : Initialization == "NotInitialized" ? 7 : 8;
     public bool IsRunningClean => Rank == 8;
@@ -211,7 +211,7 @@ public sealed class ChannelEvidence
     {
         "retained" => Retained > 0,
         "historical" => HistoricalOnly,
-        "clean" => Lifetime == 0,
+        "clean" => Status.Exceptions is { Total: 0, Incomplete: false },
         "none" => Retained == 0,
         _ => true
     };
@@ -220,7 +220,7 @@ public sealed class ChannelEvidence
     {
         if (string.IsNullOrWhiteSpace(query)) return true;
         if (DataChannelView.Contains(Id, query) || DataChannelView.Contains(Group, query)) return true;
-        if (DataChannelView.Contains(PipelineId, query) || DataChannelView.Contains(Status.OuterEndpoint.TypeName, query)) return true;
+        if (DataChannelView.Contains(RegistrationId, query) || DataChannelView.Contains(Status.OuterEndpoint.TypeName, query)) return true;
         if (exceptions) return RetainedErrors.Any(entry => DataChannelView.Contains(entry.Type, query) ||
             DataChannelView.Contains(entry.Message, query));
         return DataChannelView.Contains(Setup?.Id, query) || DataChannelView.Contains(Setup?.Owner, query) ||

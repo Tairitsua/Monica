@@ -46,7 +46,8 @@
       "EventBus": "事件总线",
       "Actor": "Actor",
       "Entity": "实体",
-      "Configuration": "配置"
+      "Configuration": "配置",
+      "DataChannelSetup": "数据通道定义"
     },
     "Counts": {
       "Assembly": {
@@ -443,7 +444,7 @@
       "scopeFinding": "当前视图「{0}」呈现 {1} 个构件与 {2} 条有向依赖。",
       "scopeHub": "核心枢纽为 {0}（{1} 入 / {2} 出）。",
       "scopePosture": "本实例有 {0}。",
-      "scopeRoleCounts": "{0} 熔断 / {1} 降级角色",
+      "scopeRoleCounts": "{0} 不健康 / {1} 降级角色",
       "selectedTitle": "所选构件上下文",
       "selectPromptBody": "点击图谱节点、搜索构件或下方清单任意行，立即查看其项目结构、角色运行态、双向依赖与流向追踪操作。",
       "selectPromptTitle": "选择一个构件节点",
@@ -505,7 +506,7 @@
       "factIsolated": "孤立构件",
       "factIsolatedSub": "0 出度且 0 入度（非运行故障）",
       "factRoleIssues": "异常 / 未启用角色",
-      "factRoleIssuesSub": "熔断 {0} · 降级 {1} · 对端未启用 {2}",
+      "factRoleIssuesSub": "不健康 {0} · 降级 {1} · 对端未启用 {2}",
       "factWorking": "本实例工作中",
       "factWorkingSub": "共 {0}/{1} 个构件在当前宿主生效",
       "filterDimAll": "任意缺失维度",
@@ -553,7 +554,7 @@
     "refresh": "刷新",
     "reset": "重置筛选",
     "retry": "重试",
-    "scopeNote": "当前宿主启动期确定的静态构件目录，并与当前实例的实时角色健康注册表（IRoleHealthStateProvider）联动；刷新仅重新读取投影，不会重新扫描程序集或执行构件。",
+    "scopeNote": "启动时识别构件和归属。刷新仅查询现有实例与角色摘要，不会激活构件。",
     "sheet": {
       "configHint": "展示配置定义元数据与发现的选项访问模式，此处不会读取或暴露实际配置值。",
       "domainCoreRoleNote": "该子域核心构件的后台任务由角色 {0} 执行。",
@@ -641,19 +642,7 @@
       "s4": "05 · 实体与配置"
     },
     "structure": {
-      "criticality": {
-        "Optional": "可选",
-        "Required": "必需"
-      },
       "domainCoreZone": "子域核心（共享被动服务 / 仓储 / 实体）",
-      "faultStage": {
-        "HostedServiceStartup": "托管服务启动",
-        "PipelineSetup": "管道配置",
-        "Runtime": "运行时",
-        "RuntimeResource": "运行时资源",
-        "SeederExecution": "启动播种",
-        "StartupConfiguration": "启动配置"
-      },
       "foundationBand": "共享底座（Platform 共享层 + 宿主装配）",
       "heading": "项目结构与本实例角色运行态",
       "hostLayer": "宿主装配层",
@@ -683,35 +672,38 @@
       "activeOwner": "ActiveOwner",
       "runtimeFilterLabels": {
         "all": "全部运行态",
-        "Degraded": "降级角色",
-        "Faulted": "已熔断角色 (503)",
-        "Healthy": "健康角色",
+        "Degraded": "降级",
+        "Unhealthy": "不健康",
+        "Healthy": "健康",
         "inactive": "未启用 (对端宿主)",
-        "issue": "角色异常 / 降级",
+        "issue": "不健康 / 降级",
         "remoteHttp": "含跨宿主远端 HTTP",
         "activeOwner": "含 ActiveOwner 约束",
         "shared": "共享平台 / 宿主层",
-        "working": "仅本实例工作中"
+        "working": "仅本实例工作中",
+        "Unobserved": "未观测"
       },
       "runtimeLabels": {
         "Degraded": "运行降级",
-        "Faulted": "已熔断 (503)",
+        "Unhealthy": "不健康",
         "Healthy": "运行正常",
         "HostActive": "宿主常驻",
         "Inactive": "未启用 (对端运行)",
         "Initializing": "正在初始化",
         "NotApplicable": "未观测到角色状态",
-        "Shared": "共享常驻"
+        "Shared": "共享常驻",
+        "Unobserved": "未观测"
       },
       "runtimeShort": {
         "Degraded": "降级",
-        "Faulted": "熔断",
+        "Unhealthy": "不健康",
         "Healthy": "正常",
         "HostActive": "宿主",
         "Inactive": "未启用",
         "Initializing": "初始化中",
         "NotApplicable": "未观测",
-        "Shared": "共享"
+        "Shared": "共享",
+        "Unobserved": "未观测"
       },
       "runtimeUnavailable": "当前宿主无角色健康证据",
       "sub": "按 Monica 统一应用模型区分角色层、子域核心层、Platform 共享层与宿主装配层，并联通角色健康页面判断构件是否在当前实例中工作。",
@@ -733,7 +725,8 @@
       "unassignedOwner": "未分配负责人",
       "unassignedOwnerSub": "待认领与分配工作量",
       "untagged": "无 Tag",
-      "untaggedSub": "未声明分类标签的构件"
+      "untaggedSub": "未声明分类标签的构件",
+      "localRoleNote": "本宿主执行所需角色 {0}，构件运行状态为 {1}。"
     },
     "copyHost": "复制宿主标识"
   }

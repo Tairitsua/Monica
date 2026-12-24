@@ -44,10 +44,11 @@ public class AspNetCoreExceptionHandler(IExceptionHandlerService handler) : IExc
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception writeException)
         {
+            var traceId = ResultTraceId.Capture(httpContext);
             var logger = httpContext.RequestServices.GetRequiredService<ILogger<AspNetCoreExceptionHandler>>();
             logger.LogError(
                 "Failed to serialize an exception response: {ExceptionType}; original {OriginalExceptionType}; trace {TraceId}",
-                writeException.GetType().Name, originalException.GetType().Name, ResultTraceId.Capture(httpContext));
+                writeException.GetType().Name, originalException.GetType().Name, traceId);
 
             if (httpContext.Response.HasStarted)
             {
@@ -60,7 +61,9 @@ public class AspNetCoreExceptionHandler(IExceptionHandlerService handler) : IExc
 
             var fallbackResponse = Result.Failure(
                 "An unexpected server error occurred.",
-                ResultStatus.InternalError).SetError(new ResultError(ResultErrorCodes.UnexpectedError, ResultTraceId.Capture(httpContext)));
+                ResultStatus.InternalError)
+                .SetError(new ResultError(ResultErrorCodes.UnexpectedError, traceId))
+                .SetMetadata(ResultMetadataKeys.TraceId, traceId);
 
             var fallback = JsonSerializer.Serialize(fallbackResponse, serializerOptions);
 

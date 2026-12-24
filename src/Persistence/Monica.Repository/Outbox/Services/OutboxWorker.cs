@@ -2,31 +2,29 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.Locker.Leases;
 
 namespace Monica.Repository.Outbox.Services;
 
 internal sealed class OutboxWorker(
-    IObservableInstanceRegistry registry,
     IOptions<ModuleHostedServiceOption> hostedOptions,
     IServiceScopeFactory scopes,
     ILogger<OutboxWorker> logger,
     TimeProvider time,
     IEnumerable<IOutboxStore> stores)
-    : MoBackgroundService(registry, hostedOptions, scopes, logger)
+    : MoBackgroundService(hostedOptions, scopes, logger)
 {
     private readonly IOutboxStore[] _contributions = stores.ToArray();
-    private IOutboxStore[][] _storeGroups = [];
+    private IOutboxStore[] _stores = [];
 
     public override string ServiceName => "MonicaOutbox";
 
     protected override async Task OnStartingAsync(CancellationToken cancellationToken)
     {
-        var selected = new List<IOutboxStore[]>();
+        var selected = new List<IOutboxStore>();
         var identities = new HashSet<OutboxStoreIdentity>();
-        foreach (var group in _contributions.Where(store => !store.Admission.IsQuarantined && store.Storage.Options.SharedStoreKey is not null)
+        foreach (var group in _contributions.Where(store => store.Storage.Options.SharedStoreKey is not null)
                      .GroupBy(store => store.Storage.Options.SharedStoreKey, StringComparer.Ordinal))
         {
             var stores = group.Select(member => member.Storage).Distinct().ToArray();
@@ -41,25 +39,14 @@ internal sealed class OutboxWorker(
             }
             if (!identities.Add(identity))
                 throw new InvalidOperationException("The same physical Outbox is registered under different shared store keys.");
-            selected.Add(group.ToArray());
+            selected.Add(group.First());
         }
-        selected.AddRange(_contributions.Where(store => store.Storage.Options.SharedStoreKey is null)
-            .Select(store => new[] { store }));
-        _storeGroups = selected.ToArray();
+        selected.AddRange(_contributions.Where(store => store.Storage.Options.SharedStoreKey is null));
+        _stores = selected.ToArray();
     }
 
     protected override Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
-        => Task.WhenAll(_storeGroups.Select(group => RunStoreGroupAsync(group, stoppingToken)));
-
-    private async Task RunStoreGroupAsync(IOutboxStore[] group, CancellationToken stoppingToken)
-    {
-        foreach (var store in group)
-        {
-            stoppingToken.ThrowIfCancellationRequested();
-            if (!store.Admission.IsQuarantined) await RunStoreAsync(store, stoppingToken);
-            if (store.Admission.IsQuarantined) await store.Admission.DrainAsync(stoppingToken);
-        }
-    }
+        => Task.WhenAll(_stores.Select(store => RunStoreAsync(store, stoppingToken)));
 
     private async Task RunStoreAsync(IOutboxStore store, CancellationToken stoppingToken)
     {
@@ -71,7 +58,7 @@ internal sealed class OutboxWorker(
             DeliverAsync(store, stoppingToken),
             RunMaintenanceAsync(store, coordinator, store.Storage.Options.CleanupInterval, "cleanup", async (identity, token) =>
             {
-                var cleaned = await store.Storage.CleanupAsync(store.Admission, identity, token);
+                var cleaned = await store.Storage.CleanupAsync(identity, token);
                 if (cleaned != 0)
                     RecordState($"{store.StoreName}: pruned {cleaned} acknowledged outbox messages", logLevel: LogLevel.Debug);
             }, stoppingToken),
@@ -85,20 +72,16 @@ internal sealed class OutboxWorker(
 
     private async Task DeliverAsync(IOutboxStore store, CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested && !store.Admission.IsQuarantined)
+        while (!stoppingToken.IsCancellationRequested)
         {
             var delivered = 0;
             try
             {
-                delivered = await store.Storage.DrainAsync(store.Admission, store.Storage.Options.BatchSize, stoppingToken);
+                delivered = await store.Storage.DrainAsync(store.Storage.Options.BatchSize, stoppingToken);
                 if (delivered != 0)
                     RecordState($"{store.StoreName}: delivered {delivered} outbox messages", logLevel: LogLevel.Debug);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.Admission.IsQuarantined)
             {
                 return;
             }
@@ -109,7 +92,7 @@ internal sealed class OutboxWorker(
             }
 
             if (delivered < store.Storage.Options.BatchSize)
-                await Task.WhenAny(Task.Delay(store.Storage.Options.PollInterval, time, stoppingToken), store.Admission.QuarantineStarted);
+                await Task.Delay(store.Storage.Options.PollInterval, time, stoppingToken);
             else
                 await Task.Yield();
         }
@@ -119,11 +102,10 @@ internal sealed class OutboxWorker(
         Func<LeaseIdentity, CancellationToken, Task> action, CancellationToken stoppingToken)
     {
         var delay = interval;
-        while (!stoppingToken.IsCancellationRequested && !store.Admission.IsQuarantined)
+        while (!stoppingToken.IsCancellationRequested)
         {
             // Maintenance has its own cadence and does not scan the database at host startup.
-            await Task.WhenAny(Task.Delay(delay, time, stoppingToken), store.Admission.QuarantineStarted);
-            if (store.Admission.IsQuarantined || stoppingToken.IsCancellationRequested) return;
+            await Task.Delay(delay, time, stoppingToken);
             LeaseContext? context = null;
             try
             {
@@ -144,10 +126,6 @@ internal sealed class OutboxWorker(
             catch (OperationCanceledException) when (context?.StoppingToken.IsCancellationRequested == true)
             {
                 delay = store.Storage.Options.MaintenanceLease.StandbyInterval;
-            }
-            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.Admission.IsQuarantined)
-            {
-                return;
             }
             catch (Exception exception)
             {

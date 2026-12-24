@@ -16,7 +16,7 @@ public static class ModuleExecutionTimingUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configures the execution-timing UI module.
+        /// Registers the timing page. Select AddExecutionTiming separately to enable recording.
         /// </summary>
         public ModuleRegistration<ModuleExecutionTimingUI, ModuleExecutionTimingUIOption> AddExecutionTimingUI(
             Action<ModuleExecutionTimingUIOption>? action = null)
@@ -34,7 +34,8 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleExecutionTiming>();
+        module.AfterIfPresent<ModuleExecutionTiming>();
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(ExecutionTimingPermissions.Declare);
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option =>
         {
             option.AddResource<ProfilingResource>();
@@ -60,7 +61,8 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
 
     public override void ConfigureServices(ModuleContext<ModuleExecutionTimingUIOption> context)
     {
-        context.Services.AddScoped<ExecutionTimingPageStateFactory>();
+        if (context.Modules.TryGet<ModuleExecutionTiming, ModuleExecutionTimingOption>(out _))
+            context.Services.AddScoped<ExecutionTimingPageStateFactory>();
     }
 }
 

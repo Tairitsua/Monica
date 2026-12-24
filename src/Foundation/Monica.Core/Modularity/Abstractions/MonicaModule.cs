@@ -327,7 +327,7 @@ public abstract class MonicaModule<TOptions> : MonicaModule
         context.ApplicationBuilder.UseEndpoints(endpoints =>
         {
             var monicaEndpoints = endpoints.MapGroup(string.Empty).WithMonicaEndpoint()
-                .WithMetadata(new MonicaEndpointOwner(GetType(), context.RegistrationOwner), new OperationalAccessContract());
+                .WithMetadata(new OperationalAccessContract());
             configure(monicaEndpoints);
             if (endpoints.ServiceProvider.GetService<PermissionStartupValidator>() is null)
                 PermissionStartupValidator.ValidateAnonymousOnly(monicaEndpoints);

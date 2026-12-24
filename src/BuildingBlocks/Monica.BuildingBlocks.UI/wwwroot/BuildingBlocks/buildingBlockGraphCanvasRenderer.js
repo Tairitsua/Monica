@@ -21,7 +21,7 @@ const roleTokens = {
 const roleToken = role => roleTokens[role] ?? secondaryText;
 const mix = (role, ratio, base = surface) => `color-mix(in srgb, ${roleToken(role)} ${ratio}%, ${base})`;
 const grayMix = (ratio, base = surface) => `color-mix(in srgb, ${gray} ${ratio}%, ${base})`;
-const statusRole = { Healthy: "success", Degraded: "warning", Faulted: "error", Inactive: "neutral",
+const statusRole = { Healthy: "success", Degraded: "warning", Unhealthy: "error", Inactive: "neutral",
     Shared: "third", HostActive: "primary", Initializing: "info", NotApplicable: "neutral" };
 const DETAIL_SCALE = 0.42;
 const font = (fonts, size, weight = 500, mono = false) => `${weight} ${size}px ${mono ? fonts.mono : fonts.body}`;
@@ -369,7 +369,7 @@ function postureStyle(node, view, active, far) {
     if (node.isFocus) { fill = mix("primary", 6); stroke = roleToken("primary"); width = 2.2; }
     if (view.displayFields.health) {
         const status = r.runtime.status;
-        if (status === "Faulted" || status === "Degraded") {
+        if (status === "Unhealthy" || status === "Degraded") {
             stroke = roleToken(statusRole[status]);
             width = Math.max(width, 2);
         } else if (status === "Inactive" || r.requiredRole && !r.runtime.isActiveOnCurrentHost) {
@@ -389,7 +389,7 @@ function healthRole(record, view) {
     if (!view.displayFields.health) return null;
     if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) return "primary";
     if (record.isLocallyAvailable === false) return "third";
-    return ["Faulted", "Degraded", "Inactive"].includes(record.runtime.status) || record.requiredRole ? record.runtime.role : null;
+    return ["Unhealthy", "Degraded", "Inactive"].includes(record.runtime.status) || record.requiredRole ? record.runtime.role : null;
 }
 
 function paintCard(p, node, view, data, measurer, fonts, k, focus) {
@@ -487,7 +487,7 @@ function paintOrb(p, node, view, data, measurer, fonts, k, focus) {
     if (fields.health) {
         if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) parts.push(data.copy.routing.remoteActiveOwnerShort(record.runtime.assignedAppId));
         else if (record.isLocallyAvailable === false) parts.push(data.copy.routing.remoteArtifactShort(record.runtime.assignedAppId));
-        else if (["Faulted", "Degraded", "Inactive"].includes(record.runtime.status)) parts.push(data.copy.runtimeShort(record.runtime.status));
+        else if (["Unhealthy", "Degraded", "Inactive"].includes(record.runtime.status)) parts.push(data.copy.runtimeShort(record.runtime.status));
     }
     if (fields.owner) parts.push(record.owner ? "@" + record.owner : data.copy.unassignedCard);
     if (fields.tags && record.tags.length) parts.push("#" + record.tags[0]);

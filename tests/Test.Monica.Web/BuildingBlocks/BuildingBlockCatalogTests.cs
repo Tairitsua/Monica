@@ -21,6 +21,7 @@ using Monica.Configuration.Models;
 using Monica.Core;
 using Monica.Core.Execution;
 using Monica.Core.Results;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.XmlDocumentation.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
@@ -223,6 +224,38 @@ public sealed class BuildingBlockCatalogTests
         Assert.Equal(["ORD-READ"], Assert.Single(detail.Methods, item => item.Name == nameof(ResourceApproval.GetAsync)).RequirementIds);
         Assert.Equal(["ORD-WRITE"], Assert.Single(detail.Methods, item => item.Name == nameof(ResourceApproval.UpdateAsync)).RequirementIds);
     }
+
+    [Fact]
+    public void Posture_WhenOneSetupFails_ShouldPreserveOtherDefinitionsAndInactivePlacement()
+    {
+        var model = Substitute.For<IApplicationModel>();
+        model.Domains.Returns(new Dictionary<string, ApplicationDomainDefinition>());
+        model.Roles.Returns(new Dictionary<string, ApplicationRoleDefinition>());
+        model.RoleApplications.Returns(new Dictionary<string, string> { ["worker"] = "app" });
+        model.Operations.Returns(new Dictionary<string, ApplicationOperationDefinition>());
+        model.IsRoleActive("worker").Returns(true);
+        var source = Substitute.For<IRuntimeResourceSource>();
+        var now = DateTime.UtcNow;
+        var first = new RuntimeResource("one", "generation", "First", typeof(FirstSetup), null, "worker",
+            "Running", RuntimeResourceHealth.Healthy, now, now);
+        source.GetResources().Returns(new[]
+        {
+            first,
+            first with { InstanceId = "two", Health = RuntimeResourceHealth.Unhealthy, Reason = "failed" },
+            first with { InstanceId = "other", ResourceType = typeof(SecondSetup) }
+        });
+        var runtime = new BuildingBlockRuntimeProjection(model, [source]);
+        var ownership = new BuildingBlockStructuralOwnership(BuildingBlockStructuralTier.Role, "assembly", "domain", "worker");
+        var failed = runtime.Posture(typeof(FirstSetup), ownership);
+        Assert.Equal(BuildingBlockRuntimeStatus.Unhealthy, failed.Status);
+        Assert.Equal("failed", failed.FaultSummary);
+        Assert.Equal(BuildingBlockRuntimeStatus.Healthy, runtime.Posture(typeof(SecondSetup), ownership).Status);
+        Assert.Equal(BuildingBlockRuntimeStatus.Unobserved, runtime.Posture(typeof(object), ownership).Status);
+        Assert.Equal(BuildingBlockRuntimeStatus.Inactive, runtime.Posture(typeof(object), ownership with { RoleId = "remote" }).Status);
+    }
+
+    private sealed class FirstSetup;
+    private sealed class SecondSetup;
 
     [Fact]
     public async Task GetDetail_WhenMethodsHaveDifferentRolesAndBindings_ShouldProjectEachOperationIndependently()

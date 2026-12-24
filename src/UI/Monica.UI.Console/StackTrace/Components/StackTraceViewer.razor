@@ -10,6 +10,8 @@
 @inject IStringLocalizer<SharedResource> L
 
 <MoAuthorize Permission="@StackTracePermissions.View" Context="access">
+    <NotAuthorized><p role="status">@L["StackTrace:AccessDenied"]</p></NotAuthorized>
+    <Authorized>
     <div class="stack-trace-viewer @(AllowRawView ? "has-display-modes" : null) @(_wrapLines ? "" : "is-unwrapped")">
         <div class="trace-toolbar">
             @if (AllowRawView)
@@ -50,6 +52,7 @@
             </div>
         }
     </div>
+    </Authorized>
 </MoAuthorize>
 
 @code {

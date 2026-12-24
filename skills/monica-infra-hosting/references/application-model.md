@@ -75,34 +75,23 @@ public sealed class ReportingRegistration : ApplicationRegistration
 
 The concrete `ApplicationRegistration` belongs to the declaring assembly and needs a public parameterless constructor. After `AddMonica` freezes identity, discovery and topology, all included owners run `ConfigurePassive`, then locally active owners run `ConfigureActive` (`context.IsActive` = local placement; `context.IsAutonomous` also requires `Application:AutonomousWork = true`). Callbacks register descriptors/modules only—never resolve services, open connections, start background work or depend on another callback's order. Read frozen Startup options with `context.GetStartupOptions<T>()` from `Monica.Configuration.Bootstrap`. Use `context.IsAutonomous` to guard imperative participation in shared resources, not to hide Manual definitions.
 
-## Startup fault policy
+## Startup validation and role health
 
-Role criticality defaults to `RoleCriticality.Required`; declare isolatable roles with `Criticality = RoleCriticality.Optional` or override via `Application:RoleFaultPolicy:RoleCriticalityOverrides:<roleId>`. `Application:RoleFaultPolicy:Mode` defaults to `Auto`:
+Placement freezes before startup configuration is validated. Use `RequiredByRoles` on [Startup definitions](../../monica-infra-configuration/references/options-and-validation.md) needed only by selected roles. An invalid input required on this host or an unhandled startup hook failure prevents startup. Use Managed configuration for a value that operators may supply online.
 
-| Mode | Startup configuration, hosted-service startup, or channel composition fault |
-| --- | --- |
-| `Auto` | Required fault fails startup; Optional fault isolates the role if another assigned role survives; single assigned role or total loss fails startup. |
-| `FailFast` | Any assigned role fault fails startup. |
-| `IsolateAll` | Host starts for diagnostics with faulted roles isolated; Required isolation or total loss makes readiness `Unhealthy`. |
-
-| Runtime quarantine | Host readiness and shutdown |
-| --- | --- |
-| `Auto` / `IsolateAll`, optional role with healthy sibling | `Degraded` (HTTP 200); siblings keep serving. |
-| Any mode, required role or all assigned roles lost | `Unhealthy` (HTTP 503); multi-role hosts stay up for diagnostics. |
-| `FailFast` (single-role) or `Auto` with `StopHostOnSingleRoleRuntimeFault = true` | `Unhealthy` (HTTP 503) and requests graceful shutdown after participants drain. |
-
-- A quarantined role refuses HTTP and typed operations with `ServiceUnavailable` (503). Local admission can throw `RoleUnavailableException`, a `BusinessException` carrying the same status. Catch the specific type when distinguishing availability from a business rule.
-- Once quarantined, a role stays unavailable until restart. Passive registrations still run on every placement; faulted roles skip `ConfigureActive`. Report critical runtime faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault(...)` and check `IRoleHealthStateProvider.IsRoleFaulted` at admission.
-- See [Startup validation](../../monica-infra-configuration/references/options-and-validation.md) for role-scoped `RequiredByRoles` preflight.
+- `IRolePlacement.GetRoleId(implementationType, registrationOwner)` resolves static ownership, including a domain's `BackgroundRole`. `IsRoleActive(roleId)` checks the frozen placement.
+- `IRoleHealthStateProvider.GetSnapshot()` summarizes current module resources with explicit local ownership. Check `ObservedCount` against `ResourceCount` to see coverage. A role with no known resource health is `Unobserved`. Roles assigned elsewhere are `Inactive` here.
+- Resource failures leave placement intact. Check real prerequisites before claiming work or making a change. Handle recovery at the affected resource. Deploy roles separately when they need independent process lifetimes.
+- Register an explicit [readiness check](../../monica-infra-observability/references/health-checks.md) for a dependency that must be available to receive traffic. Readiness does not suspend background work.
 
 ## Activation boundaries
 
 | Entry | Behavior when implementation is included in this artifact |
 | --- | --- |
-| Ordinary contract operations, repositories, passive services, local events | Available when packaged, subject to authority and health. |
+| Ordinary contract operations, repositories, passive services, local events | Available when packaged, subject to invocation authority and authorization. |
 | Distributed EventBus subscriptions | Active role only; Manual mode holds external participation. |
 | JobScheduler definitions & `IHostedService` | Active role only (grouped by `WorkloadOwner`); Manual isolates jobs in memory and holds hosted services. |
-| Startup seeders | Manual holds until explicit run. `[ProcessLocal]` cannot start held prerequisites. Only `[RoleCriticalResource]` requests quarantine on terminal execution failure. |
+| Startup seeders | Manual holds until explicit run. `[ProcessLocal]` cannot start held prerequisites. `FailFast` cancels remaining work within the owning role for the current batch. |
 | DataChannel setups | Manual holds until explicit start. `DataChannelPartiallyRunning` identifies initialized peers alongside channels that need repair. An endpoint failure leaves the role active. |
 | HTTP receivers and `ActiveOwner` methods | Require active ownership. A typed call can reach a remote owner when its exposure permits. |
 

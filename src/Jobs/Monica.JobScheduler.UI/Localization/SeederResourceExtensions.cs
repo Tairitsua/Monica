@@ -40,7 +40,6 @@ public static class SeederResourceExtensions
     };
 
     internal static string GetReadinessText(this IStringLocalizer<SeederResource> localizer, SeederExecutionSnapshot seeder) =>
-        seeder.IsRoleQuarantined ? localizer["Details:RoleQuarantined"] :
         seeder.ParticipatesInReadiness ? localizer["Details:InReadiness", localizer.GetText(seeder.Criticality)] :
         localizer["Details:OutsideReadiness"];
 

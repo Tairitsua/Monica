@@ -9,7 +9,7 @@ public sealed record DataChannelQuery
 {
     /// <summary>Selected map route within the filtered directory, independent of the exact channel filter.</summary>
     public string? Path { get; init; }
-    /// <summary>Exception timeline selection, identified by channel and tracker sequence.</summary>
+    /// <summary>Exception timeline selection, identified by channel and event sequence.</summary>
     public string? Cursor { get; init; }
     /// <summary>Recent exception window in minutes, or zero for the full retained history.</summary>
     public int Minutes { get; init; }
@@ -27,6 +27,8 @@ public sealed record DataChannelQuery
     public bool Flat { get; init; }
     public bool AllLanes { get; init; }
     public string? Inspect { get; init; }
+    /// <summary>Registration frozen when the inspector opened. Stale links must not silently select a replacement.</summary>
+    public string? Registration { get; init; }
     public string? Tab { get; init; }
     public string? Component { get; init; }
     public long? Sequence { get; init; }
@@ -66,6 +68,7 @@ public sealed record DataChannelQuery
             Flat = Get("view") == "flat",
             AllLanes = Get("horizon") == "all",
             Inspect = Get("inspect"),
+            Registration = Get("registration"),
             Tab = Get("tab") is "pipeline" or "endpoints" or "middleware" or "exceptions" ? Get("tab") : null,
             Component = Get("component"),
             Sequence = long.TryParse(Get("seq"), NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) && sequence > 0 ? sequence : null,
@@ -99,6 +102,7 @@ public sealed record DataChannelQuery
         };
         if (Inspect is not null)
         {
+            values["registration"] = Registration;
             values["tab"] = Tab;
             values["component"] = Component;
             values["seq"] = Sequence?.ToString(CultureInfo.InvariantCulture);
@@ -112,12 +116,12 @@ public sealed record DataChannelQuery
         return QueryHelpers.AddQueryString(route.TrimStart('/'), values);
     }
 
-    public DataChannelQuery Open(string id, string? tab = null, string? component = null, bool debugger = false) =>
-        Close() with { Inspect = id, Tab = tab, Component = component, Debugger = debugger, DebuggerKey = debugger ? component : null };
+    public DataChannelQuery Open(ChannelEvidence channel, string? tab = null, string? component = null, bool debugger = false) =>
+        Close() with { Inspect = channel.Id, Registration = channel.RegistrationId, Tab = tab, Component = component, Debugger = debugger, DebuggerKey = debugger ? component : null };
 
     public DataChannelQuery Close() => this with
     {
-        Inspect = null, Tab = null, Component = null, Sequence = null, Debugger = false, DebuggerKey = null,
+        Inspect = null, Registration = null, Tab = null, Component = null, Sequence = null, Debugger = false, DebuggerKey = null,
         AllRetained = false, RecordSearch = null, Stack = false
     };
 }

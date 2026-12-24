@@ -15,17 +15,17 @@ internal interface IOutboxStorage
 {
     RepositoryOutboxOptions Options { get; }
     Task<OutboxStoreIdentity> GetIdentityAsync(CancellationToken cancellationToken);
-    Task<int> DrainAsync(OutboxRoleAdmission admission, int maximumMessages, CancellationToken cancellationToken);
+    Task<int> DrainAsync(int maximumMessages, CancellationToken cancellationToken);
     LeaseCoordinator CreateMaintenanceCoordinator();
     Task<LeaseResource> GetMaintenanceResourceAsync(CancellationToken cancellationToken);
-    Task<int> CleanupAsync(OutboxRoleAdmission admission, CancellationToken cancellationToken);
-    Task<int> CleanupAsync(OutboxRoleAdmission admission, LeaseIdentity identity, CancellationToken cancellationToken);
+    Task<int> CleanupAsync(CancellationToken cancellationToken);
+    Task<int> CleanupAsync(LeaseIdentity identity, CancellationToken cancellationToken);
     Task<OutboxStoreStatus> GetStatusAsync(CancellationToken cancellationToken);
 }
 
 internal sealed record OutboxStoreStatus(int PendingCount, DateTime? OldestPendingAtUtc, string? LastError);
 
-// One physical store owns claim capacity, table resolution and maintenance. The caller supplies role admission.
+// One physical store owns claim capacity, table resolution and maintenance.
 internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory scopes, TimeProvider time,
     RepositoryOutboxOptions options, ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
     IExclusiveLeaseStore? maintenanceLeaseStore, IMeterFactory? meterFactory,
@@ -118,19 +118,17 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
         }
     }
 
-    public async Task<int> CleanupAsync(OutboxRoleAdmission admission, CancellationToken cancellationToken)
+    public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
-        admission.EnsureAvailable();
         await using var coordinator = CreateMaintenanceCoordinator();
         var context = await coordinator.GetAsync(await GetMaintenanceResourceAsync(cancellationToken), cancellationToken);
         if (context is null) return 0;
         using var term = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, context.StoppingToken);
-        return await CleanupAsync(admission, context.Identity, term.Token);
+        return await CleanupAsync(context.Identity, term.Token);
     }
 
-    public async Task<int> CleanupAsync(OutboxRoleAdmission admission, LeaseIdentity identity, CancellationToken cancellationToken)
+    public async Task<int> CleanupAsync(LeaseIdentity identity, CancellationToken cancellationToken)
     {
-        admission.EnsureAvailable();
         if (identity.Resource != await GetMaintenanceResourceAsync(cancellationToken))
             throw new ArgumentException("The lease must identify this physical outbox table's maintenance role.", nameof(identity));
         await using var scope = scopes.CreateAsyncScope();

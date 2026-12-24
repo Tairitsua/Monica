@@ -26,7 +26,7 @@ public enum HostedServiceState
     Executing,
 
     /// <summary>
-    /// Service is waiting for a dependency checkpoint before it can continue initialization
+    /// Service is waiting for a dependency before it can continue initialization
     /// </summary>
     WaitingDependency,
 

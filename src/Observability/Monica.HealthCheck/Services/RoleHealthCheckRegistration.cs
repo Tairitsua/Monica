@@ -31,29 +31,16 @@ internal static class RoleHealthCheckRegistration
                 {
                     var before = options.Registrations.ToHashSet();
                     contributor.Action?.Invoke(options);
-                    if (provider.GetService<IRoleHealthStateProvider>() is not { } roles) return;
+                    if (provider.GetService<IRolePlacement>() is not { } roles) return;
                     foreach (var check in options.Registrations.Where(item => !before.Contains(item)
                                  && item.Tags.Contains(HealthCheckTags.Ready, StringComparer.OrdinalIgnoreCase)).ToArray())
                     {
                         var implementation = (check.Factory.Target as TypedHealthCheckFactory)?.ImplementationType ?? typeof(IHealthCheck);
                         if (roles.GetRoleId(implementation, owner) is not { } roleId) continue;
-                        var snapshot = roles.GetSnapshot();
-                        var role = snapshot.Roles.First(entry => entry.RoleId == roleId);
-                        options.Registrations.Remove(check);
-                        if (!role.IsActiveOnCurrentHost) continue;
-                        var readyTags = check.Tags.ToHashSet(StringComparer.OrdinalIgnoreCase);
-                        if (readyTags.Remove(HealthCheckTags.Live))
-                        {
-                            // Live probes retain their original implementation and failure semantics.
-                            var liveTags = check.Tags.Where(tag => !tag.Equals(HealthCheckTags.Ready, StringComparison.OrdinalIgnoreCase));
-                            options.Registrations.Add(new HealthCheckRegistration(check.Name + ".live", check.Factory,
-                                check.FailureStatus, liveTags, check.Timeout) { Delay = check.Delay, Period = check.Period });
-                        }
-                        var cap = snapshot.CapOptionalRoleHealthChecksAtDegraded && role.EffectiveCriticality == RoleCriticality.Optional
-                                  && snapshot.Roles.Count(entry => entry.IsActiveOnCurrentHost) > 1;
-                        options.Registrations.Add(new HealthCheckRegistration(check.Name, scope => new RoleScopedHealthCheck(scope,
-                            roles, scope.GetService<IRoleProbeStateSink>(), roleId, check, cap), check.FailureStatus, readyTags)
-                            { Delay = check.Delay, Period = check.Period });
+                        if (roles.IsRoleActive(roleId))
+                            provider.GetRequiredService<ReadinessProbeState>().Register(check.Name, roleId);
+                        else
+                            options.Registrations.Remove(check);
                     }
                 }));
         }

@@ -15,14 +15,14 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Host composition, module graph, or startup order fails | `$monica-infra-hosting` → `references/host-composition.md` |
 | Missing DI service, lifetime mismatch, or decoration issue | `$monica-infra-hosting` → `references/dependency-injection.md` |
 | Building block missing from the catalog or lacking metadata | `$monica-application-building-blocks` → `references/model/building-blocks.md#discovery-is-not-coverage` and `$monica-infra-web` → `references/building-block-catalog.md` |
-| Role activation, quarantine, or startup fault isolation triggers | `$monica-infra-hosting` → `references/application-model.md#startup-fault-policy` |
+| Role activation, startup validation or current resource health | `$monica-infra-hosting` → `references/application-model.md#startup-validation-and-role-health` |
 | JWT signing `Secret` is rejected at startup | `$monica-infra-web` → `references/access-control.md` |
 
 ## Web API and UI
 
 | Symptom | Read |
 | --- | --- |
-| Expected HTTP route is missing or returns 503 on a quarantined role | `$monica-infra-web` → `references/endpoints-and-execution.md#role-owned-endpoint-admission` |
+| Expected HTTP route is missing or belongs to an inactive role | `$monica-infra-web` → `references/endpoints-and-execution.md#role-owned-endpoint-admission` |
 | Route works but is absent from Swagger documents | `$monica-infra-web` → `references/api-documentation-and-visibility.md` |
 | Execution behavior did not run or plan is missing | `$monica-infra-execution` → `references/execution-pipeline.md#diagnose-a-missing-behavior` |
 | HTTP request returns 401/403 or CORS fails | `$monica-infra-web` → `references/access-control.md` |

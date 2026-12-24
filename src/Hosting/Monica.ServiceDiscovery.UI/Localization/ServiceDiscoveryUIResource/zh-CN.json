@@ -47,9 +47,8 @@
     "atlasDecisionUnit": "/ {0} 个部署服务",
     "atlasFilterAll": "全部角色",
     "atlasFilterDegraded": "降级 (Degraded)",
-    "atlasFilterFaulted": "已隔离 (Faulted)",
+    "atlasFilterFaulted": "不健康",
     "atlasFilterRemote": "含跨服远程调用",
-    "atlasFilterRequired": "核心 Required",
     "atlasGroupApp": "按部署服务",
     "atlasGroupDomain": "按子域分组",
     "atlasHighlightRole": "已聚焦角色「{0}」的关联调用",
@@ -63,7 +62,7 @@
     "atlasOpenRoleHealthBoard": "角色健康工作台",
     "atlasPickNotFound": "所选记录未出现在当前快照中",
     "atlasReasonDegraded": "降级 {0}",
-    "atlasReasonFaulted": "已隔离 (503) {0}",
+    "atlasReasonFaulted": "不健康 {0}",
     "atlasReasonHealthy": "健康 {0}",
     "atlasReasonRemote": "跨服远程调用 {0}",
     "atlasRemoteCapableTip": "调用远程激活角色或源制品未包含的操作",
@@ -101,14 +100,6 @@
       "unhosted": "无在线承载",
       "unlisted": "未列入目录"
     },
-    "criticality": {
-      "Optional": "可选",
-      "Required": "必需"
-    },
-    "criticalityShort": {
-      "Optional": "可选",
-      "Required": "必需"
-    },
     "depCallsCount": "{0} 条 API 使用证据",
     "depCatalogNodeTag": "目录子域",
     "depClearFocus": "显示全部",
@@ -129,14 +120,14 @@
     "depFactLocalOrdinarySub": "统一制品内进程内直调",
     "depFactRemote": "真实跨服远程调用",
     "depFactRemoteSub": "涉及 {0} 条跨服关系",
-    "depFactRisk": "异常 / 隔离 / 目录外",
-    "depFactRiskSub": "503 {0} · 离线 {1} · 目录外 {2}",
+    "depFactRisk": "不健康 / 离线 / 目录外",
+    "depFactRiskSub": "不健康 {0} · 离线 {1} · 目录外 {2}",
     "depFactActiveOwner": "需激活角色的操作",
     "depFactActiveOwnerSub": "共涉及 {0} 条关系（含同服）",
     "depFilterShort": {
       "local": "普通本地",
       "remote": "仅真实远程",
-      "risk": "异常/隔离",
+      "risk": "健康异常",
       "activeowner": "需激活角色",
       "remoteartifact": "精简制品"
     },
@@ -159,7 +150,7 @@
     },
     "depLedgerSearch": "搜索子域、角色、AppId 或操作 ID…",
     "depLedgerTitle": "编译期操作调用",
-    "depLegendRiskErr": "目标离线 / 503 隔离",
+    "depLegendRiskErr": "目标离线 / 不健康",
     "depLegendRiskWarn": "目标降级 / 目录外",
     "depMatrixTab": "耦合矩阵",
     "depMatrixTitle": "API 耦合矩阵（源 → 目标）",
@@ -180,7 +171,7 @@
     "depReasonOrdinary": "普通默认本地 {0}",
     "depReasonRemoteArtifact": "精简制品远程 {0}",
     "depReasonRemoteActiveOwner": "所属角色跨服 {0}",
-    "depReasonRisk": "异常/隔离 {0}",
+    "depReasonRisk": "健康异常 {0}",
     "depRoutingAll": "全部关系",
     "depRoutingLabels": {
       "unknown": "待证实路径",
@@ -190,7 +181,7 @@
       "remoteartifact": "精简制品远程",
       "remoteactiveowner": "跨服 HTTP · 需激活角色",
       "targetdegraded": "目标角色降级",
-      "targetfaulted": "目标角色已隔离 (503)",
+      "targetfaulted": "目标角色不健康",
       "targetoffline": "远程目标离线"
     },
     "depSplitView": "并排视图",
@@ -200,7 +191,7 @@
       "localactiveowner": "同服约束",
       "localordinary": "默认本地",
       "targetoffline": "目标离线",
-      "targetfaulted": "503 隔离",
+      "targetfaulted": "不健康",
       "targetdegraded": "目标降级",
       "unlisted": "目录外",
       "unknown": "未知"
@@ -377,14 +368,6 @@
     "expectedOnly": "仅预定义",
     "eyebrow": "Monica / 服务发现",
     "failedStatus": "读取失败",
-    "faultStage": {
-      "HostedServiceStartup": "托管服务启动",
-      "PipelineSetup": "管线配置",
-      "Runtime": "运行时",
-      "RuntimeResource": "运行时资源",
-      "SeederExecution": "播种执行",
-      "StartupConfiguration": "启动配置"
-    },
     "freshHb": "{0} 秒前",
     "hbHealth": {
       "Healthy": "心跳正常",
@@ -555,29 +538,32 @@
     "retry": "重试读取",
     "roleCallsHeading": "角色间操作调用",
     "roleHealthExplanation": {
-      "Heartbeat": "这里显示已注册实例为此角色上报的最高严重等级。请打开目标主机查看完整准入证据。",
-      "Local": "证据来自当前查询进程的角色准入状态。",
+      "Heartbeat": "显示该角色在已注册实例中上报的最差资源健康状态。",
+      "Local": "根据本机当前资源状态汇总。",
       "Offline": "分配到的服务当前无在线注册。",
       "Unknown": "在线实例未上报角色健康。请到目标主机查看该角色。"
     },
-    "roleHealthHeading": "角色健康与隔离",
+    "roleHealthHeading": "角色健康",
     "roleHealthShort": {
       "Degraded": "降级",
-      "Faulted": "隔离",
       "Healthy": "健康",
       "Inactive": "未激活",
       "Initializing": "初始化",
-      "Unavailable": "不可用"
+      "Unavailable": "不可用",
+      "Unhealthy": "不健康",
+      "Unobserved": "未观测",
+      "Unknown": "未知"
     },
     "roleHealthStatuses": {
       "Degraded": "降级",
-      "Faulted": "已隔离",
       "Healthy": "健康",
       "Inactive": "未激活",
       "Initializing": "初始化中",
-      "Unavailable": "不可用"
+      "Unavailable": "不可用",
+      "Unhealthy": "不健康",
+      "Unobserved": "未观测",
+      "Unknown": "未知"
     },
-    "roleTransition": "上次状态变更 {0}",
     "routesVerdict": {
       "unknown": "执行路径待证实",
       "localordinary": "进程内本地调用",
@@ -589,7 +575,7 @@
     "routingRisk": {
       "unlisted": "未列入目录端点",
       "targetdegraded": "目标角色降级",
-      "targetfaulted": "目标角色已隔离 (503)",
+      "targetfaulted": "目标角色不健康",
       "targetoffline": "远程目标离线"
     },
     "scopeChip": "存储 · {0}",
@@ -660,6 +646,7 @@
     "atlasLocalOwnerHint": "所属角色在同一应用激活。拆分部署后，远程调用需要能够访问激活该角色的应用。",
     "atlasOrdinaryHint": "源制品包含实现时，本地优先的操作在进程内执行。",
     "targetInstanceEvidence": "观测到 {0} 个目标实例",
-    "splitImpact": "操作允许远程访问时，拆分部署后通过 HTTP 调用"
+    "splitImpact": "操作允许远程访问时，拆分部署后通过 HTTP 调用",
+    "roleCoverage": "已观测 {0}/{1} 个资源的健康状态"
   }
 }

@@ -287,13 +287,13 @@
         var named = domain?.Catalog?.DisplayName ?? domain?.Id ?? id;
         var catalogued = domain?.Catalog is not null;
         var unhosted = role is not null ? role.Service?.Offline != false : domain?.Hosts.Count == 0;
-        var faulted = role?.Status == RoleHealthStatus.Faulted || !Roles && domain?.Roles.Any(item => item.Status == RoleHealthStatus.Faulted) == true;
+        var faulted = role?.Status == RoleHealthStatus.Unhealthy || !Roles && domain?.Roles.Any(item => item.Status == RoleHealthStatus.Unhealthy) == true;
         var nodeRole = !catalogued ? "warning" : faulted || unhosted ? "error" :
             role is not null ? HealthRole(role.Status) : domain?.Hosts.Count > 1 ? "third" : "success";
         return new(id, role is null ? named : $"{named} · {role.App ?? "—"}",
             role?.App ?? (!catalogued ? T("domUnlistedBadge") : Roles ? T("depDomainCoreCaller") : named != id ? named : T("depCatalogNodeTag")),
-            catalogued, unhosted, faulted, !catalogued ? "?" : faulted ? "503" :
-            role is not null ? T("criticalityShort:" + role.Criticality) : T("depNodeSvcBadge", domain?.Hosts.Count ?? 0),
+            catalogued, unhosted, faulted, !catalogued ? "?" : faulted ? T("roleHealthShort:Unhealthy") :
+            role is not null ? T("roleHealthShort:" + (role.Status?.ToString() ?? "Unknown")) : T("depNodeSvcBadge", domain?.Hosts.Count ?? 0),
             inbound, outbound, inbound + outbound, nodeRole);
     }
 
@@ -419,7 +419,7 @@
         <div class="sv-dock-focus-top">
             @if (role is not null)
             {
-                <div><strong class="mono">@role.Id</strong><code>@display · @T("criticality:" + role.Criticality)</code></div>
+                <div><strong class="mono">@role.Id</strong><code>@display</code></div>
                 <DiscoveryBadge Role="@HealthRole(role.Status)">@T("roleHealthShort:" + (role.Status?.ToString() ?? "Unavailable"))</DiscoveryBadge>
             }
             else

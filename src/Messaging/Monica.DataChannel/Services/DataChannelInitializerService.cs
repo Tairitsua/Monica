@@ -1,9 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 
 namespace Monica.DataChannel.Services;
@@ -15,10 +13,9 @@ public sealed class DataChannelInitializerService : MoHostedService
     private readonly DataChannelInitializationContext _initialization;
 
     internal DataChannelInitializerService(DataChannelRuntime runtime, DataChannelInitializationContext initialization,
-        IObservableInstanceRegistry observableManager,
-        IOptions<ModuleHostedServiceOption> hostedServiceOptions, IServiceScopeFactory serviceScopeFactory,
+        IServiceScopeFactory serviceScopeFactory,
         ILogger<DataChannelInitializerService> logger)
-        : base(observableManager, hostedServiceOptions, serviceScopeFactory, logger)
+        : base(serviceScopeFactory, logger)
     {
         _runtime = runtime;
         _initialization = initialization;

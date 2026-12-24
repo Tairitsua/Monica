@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Identity;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
@@ -24,8 +23,6 @@ internal sealed class ApplicationApiInvoker(
     IOptions<ModuleApiClientOption> apiClientOptions,
     IEnumerable<IApplicationInvocationAuthorityPolicy> authorities,
     IServiceProvider services,
-    IRoleHealthStateProvider? roleHealth = null,
-    IRoleQuarantineRequestMetrics? metrics = null,
     ICircuitPrincipalAccessor? circuit = null) : IApplicationApiInvoker
 {
     private readonly IApplicationInvocationAuthorityPolicy? _authority = authorities.SingleOrDefault();
@@ -49,11 +46,6 @@ internal sealed class ApplicationApiInvoker(
         if (destination is null && operation.Binding is { } binding &&
             (operation.RequiredRole is null || model.IsRoleActive(operation.RoleId)))
         {
-            if (roleHealth?.IsRoleFaulted(operation.RoleId) == true)
-            {
-                metrics?.RecordLocalRejection(operation.RoleId);
-                return TResponse.CreateRemoteFailure(ResultStatus.ServiceUnavailable, RoleUnavailableException.MessageForRole(operation.RoleId));
-            }
             var invocationId = Guid.NewGuid();
             using var routing = authority?.EnterLocalScope?.Invoke(invocationId);
             return await local.InvokeAsync<TResponse>(binding, arguments, cancellationToken, transaction, invocationId);

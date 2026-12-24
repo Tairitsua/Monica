@@ -1,6 +1,9 @@
+@inject Monica.Core.ObservableInstance.Facades.ObservableInstanceFacade Facade
+@using Monica.Core.Results
 @implements IDisposable
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject NavigationManager Navigation
+@inject Monica.UI.Authorization.IPageAccess Access
 @inject MoTimeFormatter Time
 
 <MoSideSheet Open="true" OpenChanged="Close" Width="620px" Compact="true" CloseLabel="@L["Design:Close"]"
@@ -15,9 +18,9 @@
                 @if (_frozen is { } item)
                 {
                     <div class="oi-sheet-flags">
-                        <ObservableStatus Snapshot="item.Snapshot" IncludeLevel="true" />
+                        <ObservableStatus Snapshot="item.Snapshot" IncludeState="true" />
                         <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@(item.Group ?? L["Design:Ungrouped"].Value)</span>
-                        @if (item.Snapshot.InstanceKey is { Length: > 0 } key)
+                        @if (item.Snapshot.Resource.InstanceKey is { Length: > 0 } key)
                         { <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral mo-vl-mono">@key</span> }
                     </div>
                 }
@@ -61,11 +64,27 @@
     /// <summary>Disables maintenance while a command is in progress.</summary>
     [Parameter] public bool Busy { get; set; }
 
-    private TrackerEvidence? _frozen;
+    private ResourceEvidence? _frozen;
     private bool _retired;
-    private bool CanClear => !Busy && Snapshot?.History.Count > 0;
+    private bool CanClear => !Busy && _frozen?.Retained > 0;
     private ElementReference _clearButton;
-    protected override void OnInitialized() => _frozen = Snapshot is { } snapshot ? new TrackerEvidence(snapshot) : null;
+    protected override async Task OnInitializedAsync()
+    {
+        if (Snapshot is null || Query.Registration is { } expected && Snapshot.Identity.RegistrationId != expected) return;
+        var result = await Facade.InspectAsync(Snapshot.Identity);
+        if (!_retired && !result.IsFailure() && result.Data is { } detail)
+        {
+            _frozen = new ResourceEvidence(detail);
+            _canInspectChannel = detail.Resource.Kind == "DataChannel" && await Access.IsRegisteredRouteAuthorizedAsync("/datachannel-manage");
+            _canOpenLogs = await Access.IsRegisteredRouteAuthorizedAsync("/logging-monitor");
+            _canOpenMetrics = await Access.IsRegisteredRouteAuthorizedAsync("/opentelemetry-dashboard");
+        }
+    }
+
+    private bool _canInspectChannel;
+    private bool _canOpenLogs;
+    private bool _canOpenMetrics;
+
     private Task Close(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
     private Task ChangeTab(int tab) => ChangeInspection.InvokeAsync(new(InstanceId, tab == 0 ? "current" : "timeline", tab == 0 ? null : Query.Sequence));
 
@@ -92,23 +111,20 @@
             <LabelContent>
                 <span class="oi-tab-label">@L["Design:SheetTabs:Timeline"]
                     <span class="oi-tab-count">@_frozen!.Retained</span>
-                    @if (_frozen.RetainedExceptions.Length > 0)
-                    {
-                        <span class="oi-tab-count is-error">@_frozen.RetainedExceptions.Length @L["Design:ExShort"]</span>
-                    }
+
                 </span>
             </LabelContent>
             <ChildContent>
                 <div class="oi-sheet-panel">
                     @Actions
-                    <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" ChangeInspection="ChangeInspection" />
+                    <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" />
                 </div>
             </ChildContent>
         </MoTab>
     </text>;
 
     private RenderFragment Actions => @<div class="oi-sheet-actions">
-        @if (_frozen!.RetainedExceptions.Length > 0)
+        @if (_frozen!.Retained > 0)
         {
             <a class="mo-button" data-size="small" data-variant="outlined"
                href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.ExceptionsPath, ("source", InstanceId))">
@@ -130,23 +146,52 @@
         }
         <section class="oi-sheet-sec">
             <h3>@L["Design:SheetValueTitle"]</h3>
-            <ObservableStateValue Value="snapshot.CurrentState" Label="@L["Design:SheetValueTitle"]" />
+            <p class="mo-vl-mono">@snapshot.Resource.State</p>
+            @if (snapshot.Resource.Reason is { } reason) { <p>@reason</p> }
+            <dl class="oi-sheet-meta">
+                @if (snapshot.Resource.RoleId is { } role) { @IdentityRow("Role", role) }
+                @if (snapshot.Resource.LastHeartbeatAt is { } pulse) { @IdentityRow("Heartbeat", Time.Format(pulse)) }
+                @if (snapshot.Resource.LastProgressAt is { } progress) { @IdentityRow("Progress", Time.Format(progress)) }
+                @if (snapshot.Resource.Completed is { } completed) { @IdentityRow("Completed", completed.ToString("N0")) }
+            </dl>
+            @if (_canInspectChannel)
+            {
+                <a class="mo-button" href="@ChannelLink(snapshot)">@L["Design:ChannelDetails"]</a>
+            }
+            @if (_canOpenLogs)
+            {
+                <a class="mo-button" href="@HistoricLogs(snapshot)">@L["Design:LogSearch"]</a>
+            }
+            @if (_canOpenMetrics)
+            {
+                <a class="mo-button" href="@Navigation.ToAbsoluteUri("opentelemetry-dashboard")">@L["Design:Metrics"]</a>
+            }
+            @if (!_canOpenLogs && !_canOpenMetrics) { <p class="oi-dim">@L["Design:NoBackends"]</p> }
         </section>
         <section class="oi-sheet-sec">
             <h3>@L["Design:SheetBufferTitle"]</h3>
+            @if (snapshot.Window is not { } window)
+            {
+                <p>@L["Design:Disabled"]</p>
+            }
+            else
+            {
             <div class="oi-sheet-buf">
                 <div class="oi-sheet-buf-top">
-                    <span><b class="mo-vl-mono">@item.Retained</b> <span class="mo-vl-mono">/ @snapshot.MaxHistorySize</span> @L["Design:SheetMeta:Retention"]</span>
-                    @if (item.EvictedRecords > 0)
-                    { <span class="oi-sheet-evicted mo-vl-mono">@L["Design:EvictedNote", item.EvictedRecords]</span> }
+                    <span><b class="mo-vl-mono">@item.Retained</b> <span class="mo-vl-mono">/ @window.Capacity</span> @L["Design:SheetMeta:Retention"]</span>
+                    @if (item.EvictedExceptions > 0)
+                    { <span class="oi-sheet-evicted mo-vl-mono">@L["Design:EvictedNote", item.EvictedExceptions]</span> }
                 </div>
                 <ObservableBufferBar Snapshot="snapshot" Tall="true" />
                 <div class="oi-sheet-counters">
-                    <div><span>@L["Design:SheetMeta:LifetimeRec"]</span><b class="mo-vl-mono">@snapshot.TotalRecords.ToString("N0")</b></div>
-                    <div><span>@L["Design:Facts:RetainedEx"]</span><b class="mo-vl-mono @(item.RetainedExceptions.Length > 0 ? "is-err" : null)">@item.RetainedExceptions.Length</b></div>
-                    <div><span>@L["Design:SheetMeta:LifetimeEx"]</span><b class="mo-vl-mono @(snapshot.TotalExceptions > 0 ? "is-warn" : null)">@snapshot.TotalExceptions</b></div>
+                    <div><span>@L["Design:SheetMeta:LifetimeRec"]</span><b class="mo-vl-mono">@window.Cleared.ToString("N0")</b></div>
+                    <div><span>@L["Design:Facts:RetainedEx"]</span><b class="mo-vl-mono @(item.Retained > 0 ? "is-err" : null)">@item.Retained</b></div>
+                    <div><span>@L["Design:SheetMeta:LifetimeEx"]</span><b class="mo-vl-mono @(window.Total > 0 ? "is-warn" : null)">@window.Total</b></div>
                 </div>
             </div>
+            @if (window.Partial > 0) { <p>@L["Design:Partial", window.Partial]</p> }
+            @if (window.Incomplete) { <p>@L["Design:Incomplete"]</p> }
+            }
             @if (item.EvictedExceptions > 0)
             {
                 <div class="mo-vl-callout mo-vl-role--warning">
@@ -159,17 +204,23 @@
             <h3>@L["Design:SheetMetaTitle"]</h3>
             <dl class="oi-sheet-meta">
                 @IdentityRow("Id", snapshot.Identity.InstanceId, copy: true)
-                @IdentityRow("Type", snapshot.InstanceTypeName ?? L["Design:NoType"], copy: snapshot.InstanceTypeName is not null)
+                @IdentityRow("Type", snapshot.Resource.ResourceType.FullName ?? L["Design:NoType"], copy: snapshot.Resource.ResourceType.FullName is not null)
                 @IdentityRow("Group", item.Group ?? L["Design:Ungrouped"])
-                @IdentityRow("Key", snapshot.InstanceKey ?? "—")
+                @IdentityRow("Key", snapshot.Resource.InstanceKey ?? "—")
                 @IdentityRow("RegId", snapshot.Identity.RegistrationId, copy: true)
-                @IdentityRow("Registered", Time.Format(snapshot.RegisteredAt))
-                @IdentityRow("LastRecorded", Time.Format(snapshot.TotalRecords == 0 ? (DateTime?)null : snapshot.LastRecordedAt))
+                @IdentityRow("Registered", Time.Format(snapshot.Resource.RegisteredAt))
+                @IdentityRow("LastRecorded", Time.Format(snapshot.Window?.LastAt))
                 @IdentityRow("Captured", Time.Format(snapshot.CapturedAt))
-                <div><dt>@L["Design:SheetMeta:Health"]</dt><dd><ObservableStatus Snapshot="snapshot" IncludeLevel="true" Pill="false" /></dd></div>
+                <div><dt>@L["Design:SheetMeta:Health"]</dt><dd><ObservableStatus Snapshot="snapshot" IncludeState="true" Pill="false" /></dd></div>
             </dl>
         </section>
     </text>;
+
+    private string HistoricLogs(ObservableInstanceSnapshot snapshot) =>
+        Navigation.ToAbsoluteUri($"logging-monitor?q={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&only=1").ToString();
+
+    private string ChannelLink(ObservableInstanceSnapshot snapshot) =>
+        Navigation.ToAbsoluteUri($"datachannel-manage?inspect={Uri.EscapeDataString(snapshot.Identity.InstanceId)}&registration={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&tab=middleware").ToString();
 
     private RenderFragment IdentityRow(string key, string value, bool copy = false) => @<div>
         <dt>@L[$"Design:SheetMeta:{key}"]</dt>

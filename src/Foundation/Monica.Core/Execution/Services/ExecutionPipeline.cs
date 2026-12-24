@@ -1,10 +1,12 @@
+using Monica.Core.Execution.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Monica.Core.Execution.Services;
 
 internal sealed class ExecutionPipeline(
     IServiceProvider serviceProvider,
-    ExecutionBehaviorPlanCache planCache) : IExecutionPipeline
+    ExecutionBehaviorPlanCache planCache,
+    ExecutionMetrics metrics) : IExecutionPipeline
 {
     public Task<TResult> ExecuteAsync<TInput, TResult>(
         ExecutionDescriptor descriptor,
@@ -20,7 +22,7 @@ internal sealed class ExecutionPipeline(
         var plan = planCache.GetPlan(descriptor).BehaviorTypes;
         if (plan.Length == 0)
         {
-            return terminal();
+            return metrics.IsEnabled(descriptor) ? metrics.MeasureAsync(descriptor, terminal) : terminal();
         }
 
         var context = new ExecutionContext<TInput>(descriptor, input, target, cancellationToken, features);
@@ -39,7 +41,7 @@ internal sealed class ExecutionPipeline(
         ArgumentNullException.ThrowIfNull(terminal);
 
         var plan = planCache.GetPlan(descriptor).BehaviorTypes;
-        if (plan.Length == 0)
+        if (plan.Length == 0 && !metrics.IsEnabled(descriptor))
         {
             return terminal();
         }
@@ -62,7 +64,7 @@ internal sealed class ExecutionPipeline(
             next = () => InvokeBehaviorAsync(behaviorType, context, remainingPipeline);
         }
 
-        return next();
+        return metrics.IsEnabled(context.Descriptor) ? metrics.MeasureAsync(context.Descriptor, next) : next();
     }
 
     private async Task ExecuteWithoutResultCore<TInput>(

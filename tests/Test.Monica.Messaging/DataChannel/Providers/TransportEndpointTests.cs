@@ -1,3 +1,4 @@
+using Monica.Core.ObservableInstance.Models;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Extensions;
 using System.IO.Ports;
@@ -171,11 +172,44 @@ public sealed class TransportEndpointTests
         var channel = application.Services.GetRequiredService<IDataChannelManager>().Fetch("udp")!;
         Assert.True(channel.Pipe.IsNotAvailable);
         Assert.False(channel.Pipe.IsInitialized);
-        Assert.True(channel.Pipe.HasExceptions);
+        Assert.Equal(1, application.Services.GetRequiredService<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total);
         occupied.Dispose();
         await channel.ReInitialize(deadline.Token);
         Assert.False(channel.Pipe.IsNotAvailable);
         Assert.True(channel.Pipe.IsInitialized);
+    }
+
+    [Fact]
+    public async Task TcpClient_WhenFirstDeliveryFails_ShouldLogOnceAndContinueReceiving()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var address = (IPEndPoint)listener.LocalEndpoint;
+        var factory = new ChannelFactory(channels => channels.Add("tcp", pipe => pipe
+            .SetOuterEndpoint(new TcpClientOptions
+            {
+                IsClient = true,
+                ClientAddress = new("tcp", new ConnectedExtend
+                {
+                    Address = Tuple.Create("127.0.0.1", address.Port), IsMainConnected = true
+                })
+            }).SetInnerEndpoint<RecordingEndpoint>()));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.Probe.OnReceive = _ => entered.TrySetResult()
+            ? Task.FromException(new InvalidOperationException("Delivery rejected."))
+            : Task.CompletedTask;
+        await using var application = await factory.CreateAsync(cancellationToken: deadline.Token);
+        using var peer = await listener.AcceptTcpClientAsync(deadline.Token);
+        await peer.GetStream().WriteAsync(new byte[] { 1 }, deadline.Token);
+        await entered.Task.WaitAsync(deadline.Token);
+        await peer.GetStream().WriteAsync(new byte[] { 2 }, deadline.Token);
+        var next = await factory.Probe.Messages.Reader.ReadAsync(deadline.Token);
+        Assert.Equal(new byte[] { 2 }, Assert.IsType<byte[]>(next.Data));
+        var pipe = application.Services.GetRequiredService<IDataChannelManager>().Fetch("tcp")!.Pipe;
+        var window = application.Services.GetRequiredService<IExceptionMonitor>().Read(pipe.Id, pipe.InstanceId, true);
+        Assert.Equal("Delivery rejected.", Assert.Single(window.Entries).Message);
+        Assert.Equal(1, window.Total);
     }
 
     [Fact]
@@ -226,7 +260,7 @@ public sealed class TransportEndpointTests
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var channel = application.Services.GetRequiredService<IDataChannelManager>().Fetch("tcp")!;
         await Assert.ThrowsAsync<IOException>(() => channel.SendDataFromInnerAsync(new byte[] { 1 }, TestContext.Current.CancellationToken));
-        Assert.True(channel.Pipe.HasExceptions);
+        Assert.Equal(1, application.Services.GetRequiredService<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total);
     }
 
     [Fact]
@@ -386,7 +420,7 @@ public sealed class TransportEndpointTests
         release.SetResult();
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => delivery);
         Assert.Equal("delivery failed", exception.Message);
-        Assert.True(channel.Pipe.HasExceptions);
+        Assert.Equal(1, application.Services.GetRequiredService<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total);
     }
 
     [Fact]
@@ -424,7 +458,7 @@ public sealed class TransportEndpointTests
             .AddPipeMiddleware(middleware)));
         factory.Probe.OnReceive = async data =>
         {
-            Assert.Equal(deliveryCancellation.Token, data.CancellationToken);
+            Assert.True(data.CancellationToken.CanBeCanceled);
             receiverEntered.SetResult();
             await Task.Delay(Timeout.Infinite, data.CancellationToken);
         };
@@ -596,7 +630,12 @@ public sealed class TransportEndpointTests
             TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");
 
         public ReceiveProbe Probe { get; } = new();
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddDataChannel().UseNetworkTransport().UseSetup<ChannelSetup>();
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddExceptionMonitor();
+            builder.AddDataChannel().UseNetworkTransport().UseSetup<ChannelSetup>();
+        }
+
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);

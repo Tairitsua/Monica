@@ -243,7 +243,7 @@
         Cursor = _window.Selected is { } entry && (minutes == 0 || entry.Timestamp >= _window.End.AddMinutes(-minutes)) ? entry.Key : null
     });
     private Task Open(ChannelEvidence channel, long? sequence = null) =>
-        OnQuery.InvokeAsync(Query.Open(channel.Id, "exceptions") with { Sequence = sequence });
+        OnQuery.InvokeAsync(Query.Open(channel, "exceptions") with { Sequence = sequence });
     private Task Pick(TimelineEntry entry) => OnQuery.InvokeAsync(Query with { Cursor = entry.Key });
 
     private Task Move(string key, TimelineEntry from)

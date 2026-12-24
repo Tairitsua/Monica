@@ -1,6 +1,6 @@
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Core.ApplicationRoles;
+using Monica.Core.ObservableInstance.Models;
 using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Pipeline;
@@ -16,33 +16,24 @@ public sealed class KafkaConsumerTests
     [Theory]
     [InlineData(KafkaFailureAction.LogAndSkip)]
     [InlineData(KafkaFailureAction.DeadLetter)]
-    public async Task Input_WhenRoleQuarantinesDuringProcessing_ShouldPreserveUnsettledOffset(KafkaFailureAction action)
+    public async Task Input_WhenStoppedDuringProcessing_ShouldPreserveUnsettledOffset(KafkaFailureAction action)
     {
         using var deadline = Deadline();
-        var roles = new ChannelRole();
-        var scenario = new KafkaScenario { RoleHealth = roles };
+        var scenario = new KafkaScenario();
         scenario.Options.ProcessingMaxAttempts = 1;
         scenario.Options.ProcessingFailureAction = action;
         if (action == KafkaFailureAction.DeadLetter) scenario.Options.DeadLetterTopic = "failures";
-        var finish = Signal();
-        scenario.Receive = context => finish.Task.WaitAsync(context.CancellationToken);
+        scenario.Receive = context => Task.Delay(Timeout.Infinite, context.CancellationToken);
         await using var application = await StartAsync(scenario, deadline.Token);
-        var channel = Channel(application);
         var consumer = Assert.Single(scenario.Clients.Consumers);
         consumer.Assign(0, 1);
         consumer.Enqueue(KafkaScenario.Record(0, 7));
         await scenario.Signal.UntilAsync(() => !scenario.Deliveries.IsEmpty, deadline.Token);
-        roles.Faulted = true;
-        finish.SetException(new InvalidOperationException("Delivery did not settle."));
-        consumer.Enqueue(KafkaScenario.Record(1, 8));
-        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).BlockedPartitions.Count == 1, deadline.Token);
-        var polling = consumer.Polls;
-        await scenario.Signal.UntilAsync(() => consumer.Polls >= polling + 3, deadline.Token);
+        var lifecycle = application.Services.GetRequiredService<IDataChannelLifecycle>();
+        await lifecycle.StopSetupAsync(lifecycle.GetSetups().Single().Id, deadline.Token).WaitAsync(deadline.Token);
         Assert.Single(scenario.Deliveries);
         Assert.Empty(consumer.Commits);
         Assert.All(scenario.Clients.Producers, producer => Assert.Empty(producer.Records));
-        Assert.Equal(0, KafkaScenario.Snapshot(channel).DeadLetteredMessages);
-        Assert.Equal(0, KafkaScenario.Snapshot(channel).SkippedMessages);
     }
 
     [Fact]
@@ -81,14 +72,6 @@ public sealed class KafkaConsumerTests
     {
         public ValueTask<FilterResult> EvaluateAsync(KafkaInboundMessage message, ChannelContext context, CancellationToken token) =>
             ValueTask.FromResult(message.Value is { IsEmpty: true } ? FilterResult.Filtered("empty") : FilterResult.Continue);
-    }
-
-    private sealed class ChannelRole : IRoleHealthStateProvider
-    {
-        internal volatile bool Faulted;
-        public bool IsRoleFaulted(string roleId) => Faulted;
-        public string? GetRoleId(Type implementationType, Type? registrationOwner = null) => "connector";
-        public RoleHealthSnapshot GetSnapshot(bool includeCandidateValidation = false) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -232,20 +215,23 @@ public sealed class KafkaConsumerTests
     }
 
     [Fact]
-    public async Task Quarantine_WhenBusinessDeliverySucceeded_ShouldDrainItsOutstandingCommit()
+    public async Task StopTypedSetup_WhenBusinessDeliverySucceeded_ShouldDrainItsOutstandingCommit()
     {
         using var deadline = Deadline();
-        var roles = new ChannelRole();
-        var scenario = new KafkaScenario { RoleHealth = roles };
+        var scenario = new KafkaScenario();
+        scenario.RegisterTyped = registrar => registrar.Add(new ChannelOptions
+        {
+            Id = KafkaScenario.CHANNEL_ID, Local = new ApplicationEndpoint<TypedReceiver>(), Peer = scenario.Options,
+            Flow = ChannelFlow.PeerToLocal
+        });
         await using var application = await StartAsync(scenario, deadline.Token);
         var consumer = Assert.Single(scenario.Clients.Consumers);
         consumer.CommitFailuresRemaining = int.MaxValue;
         consumer.Assign(0);
         consumer.Enqueue(KafkaScenario.Record(0, 7));
         await scenario.Signal.UntilAsync(() => !consumer.CommitAttempts.IsEmpty, deadline.Token);
-        roles.Faulted = true;
-        var drain = Task.WhenAll(application.Services.GetServices<IRoleLifecycleParticipant>()
-            .Select(participant => participant.OnRoleQuarantinedAsync("connector", deadline.Token)));
+        var lifecycle = application.Services.GetRequiredService<IDataChannelLifecycle>();
+        var drain = lifecycle.StopSetupAsync(lifecycle.GetSetups().Single().Id, deadline.Token);
         try
         {
             var attempts = consumer.CommitAttempts.Count;
@@ -256,7 +242,6 @@ public sealed class KafkaConsumerTests
         finally { Interlocked.Exchange(ref consumer.CommitFailuresRemaining, 0); }
         await drain.WaitAsync(deadline.Token);
         Assert.Equal([8L], Positions(consumer, 0));
-        Assert.Single(scenario.Deliveries);
     }
 
     [Fact]
@@ -539,7 +524,7 @@ public sealed class KafkaConsumerTests
         consumer.Assign(0);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).IsAvailable, deadline.Token);
         consumer.ReportError(ErrorCode.Local_Transport, consume, new ConsumeResult<byte[], byte[]>());
-        await scenario.Signal.UntilAsync(() => channel.Pipe.HasExceptions, deadline.Token);
+        await scenario.Signal.UntilAsync(() => app.Services.GetRequiredService<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total > 0, deadline.Token);
         Assert.True(KafkaScenario.Snapshot(channel).IsAvailable);
         Assert.False(channel.Pipe.IsNotAvailable);
         consumer.Lose(0);

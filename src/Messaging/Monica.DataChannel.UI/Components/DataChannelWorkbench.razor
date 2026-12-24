@@ -12,6 +12,7 @@
     var posture = Posture(view, loading);
     var title = L[Exceptions ? "Pages:DataChannelExceptions:Title" : "Pages:DataChannelManage:Title"].Value;
     var sheetChannel = Query.Inspect is { } identity ? view?.ById.GetValueOrDefault(identity) : null;
+    if (Query.Registration is { } registration && sheetChannel?.RegistrationId != registration) sheetChannel = null;
 }
 <PageTitle>@title</PageTitle>
 <div class="dc-page mo-page-shell mo-page-shell--full-width" aria-busy="@(State.IsRefreshing ? "true" : "false")">
@@ -74,7 +75,23 @@
     }
     else
     {
-        @if (Exceptions)
+        @if (view.Total > 0 && view.Channels[0].Status.Exceptions is null)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Info">@L["Retention:Disabled"]</MoSemanticCallout>
+        }
+        else if (view.Channels.Any(channel => channel.Status.Exceptions?.Incomplete == true))
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning">@L["Retention:Incomplete"]</MoSemanticCallout>
+        }
+        else if (view.Total > 0 && view.TotalLifetime == 0)
+        {
+            <p class="dc-scope-note">@L["Design:Sheet:ExEmptyClean"]</p>
+        }
+        @if (Exceptions && view.Total > 0 && view.Channels[0].Status.Exceptions is null)
+        {
+            <a href="@ScopeUrl(false)">@L["Design:ExBackToDir"]</a>
+        }
+        else if (Exceptions)
         {
             <ChannelExceptionDirectory View="view" Query="Query" OnQuery="ChangeFilter" OnClear="ClearHistoryAsync" IsBusy="IsChannelBusy" />
         }
@@ -90,7 +107,7 @@
 
 @if (Query.Inspect is not null && (!Query.Debugger || sheetChannel is null))
 {
-    <DataChannelEvidenceSheet @key="Query.Inspect" Query="Query" Channel="sheetChannel" ExceptionsRoute="Exceptions"
+    <DataChannelEvidenceSheet @key="Query.Inspect" Query="Query" Selection="sheetChannel" ExceptionsRoute="Exceptions"
                               IsLoading="loading" IsBusy="@(sheetChannel is not null && IsChannelBusy(sheetChannel.Id))"
                               OnQuery="ChangeFilter" OnClose="CloseSheet" OnClear="ClearHistoryAsync" />
 }

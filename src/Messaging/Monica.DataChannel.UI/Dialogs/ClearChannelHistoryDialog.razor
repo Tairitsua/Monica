@@ -16,6 +16,10 @@
                 <span>@L["Exceptions:Columns:ChannelId"]</span>
                 <code>@ChannelId</code>
             </div>
+            <div class="history-confirmation__identity">
+                <span>@L["Design:ExCols:PipelineId"]</span>
+                <code>@RegistrationId</code>
+            </div>
             <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ClearHistory:Scope"]</div></div>
             <p class="history-confirmation__help">@L["ClearHistory:LifetimeHelp"]</p>
         </div>
@@ -33,6 +37,9 @@
     /// <summary>Gets or sets the exact channel identity being confirmed; this dialog does not mutate host history.</summary>
     [Parameter, EditorRequired]
     public string ChannelId { get; set; } = string.Empty;
+
+    /// <summary>The materialized registration whose retained records will be cleared.</summary>
+    [Parameter, EditorRequired] public string RegistrationId { get; set; } = string.Empty;
 
     private void Cancel() => Dialog.Cancel();
     private void Confirm() => Dialog.Accept(true);

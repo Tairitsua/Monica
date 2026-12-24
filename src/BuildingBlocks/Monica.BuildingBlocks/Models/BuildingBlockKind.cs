@@ -80,5 +80,7 @@ public enum BuildingBlockKind
     /// <summary>One read operation, with or without a typed API.</summary>
     QueryHandler = 23,
     /// <summary>HTTP operations for one resource.</summary>
-    ResourceService = 24
+    ResourceService = 24,
+    /// <summary>One declaration contributing zero or more data channel pipelines.</summary>
+    DataChannelSetup = 25
 }

@@ -1,3 +1,5 @@
+@inject DataChannelFacade Facade
+@implements IDisposable
 @using Monica.Modules
 @using Monica.UI.Authorization
 @using Monica.UI.Shared.Services
@@ -40,10 +42,14 @@
         @if (Channel is { } channel)
         {
             <div class="dc-sheet-tools">
+                @if (_readFailed)
+                {
+                    <p role="alert">@L["Retention:Refresh"]</p>
+                }
                 <p class="dc-sheet-frozen">@L["Design:Sheet:FrozenNote", UiTime.FormatTime(channel.Status.CapturedAt)]</p>
                 <div class="dc-sheet-actions">
                     <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
-                        <button type="button" class="btn btn-outline btn-sm" disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(channel.Id)">
+                        <button type="button" class="btn btn-outline btn-sm" disabled="@(IsBusy || channel.Retained == 0)" @onclick="() => OnClear.InvokeAsync(channel)">
                             <MoIcon Icon="@MoIcons.ClearList" Size="14px" />@L["Design:ClearHistoryBtn"]
                         </button>
                     </MoAuthorize>
@@ -75,7 +81,37 @@
     /// <summary>Gets or sets URL-held sheet selection, including its active tab.</summary>
     [Parameter, EditorRequired] public DataChannelQuery Query { get; set; } = new();
     /// <summary>Gets or sets selected detached channel evidence, or null for an unresolved identity.</summary>
-    [Parameter] public ChannelEvidence? Channel { get; set; }
+    [Parameter] public ChannelEvidence? Selection { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private ChannelEvidence? _requested;
+    private ChannelEvidence? _details;
+    private ChannelEvidence? Channel => Selection == _requested ? _details ?? Selection : Selection;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Selection is null || Selection == _requested || ActiveTab is not (1 or 2)) return;
+        var selected = _requested = Selection;
+        _details = null;
+        _readFailed = false;
+        var token = _lifetime.Token;
+        try
+        {
+            var result = await Facade.GetChannelDetailsAsync(selected.Id, selected.RegistrationId, token);
+            if (token.IsCancellationRequested || selected != _requested) return;
+            if (result.IsSuccess() && result.Data is { } status)
+                _details = new ChannelEvidence(status, selected.Summary, selected.Setup);
+            else _readFailed = true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private bool _readFailed;
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
     /// <summary>Gets or sets which workbench route opened the sheet.</summary>
     [Parameter] public bool ExceptionsRoute { get; set; }
     /// <summary>Gets or sets whether the initial management capture is still loading.</summary>
@@ -86,8 +122,8 @@
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
     /// <summary>Dismisses the sheet and removes its selection from the URL.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
-    /// <summary>Requests confirmation to clear the channel's shared history.</summary>
-    [Parameter] public EventCallback<string> OnClear { get; set; }
+    /// <summary>Requests confirmation to clear the channel's retained exceptions.</summary>
+    [Parameter] public EventCallback<ChannelEvidence> OnClear { get; set; }
 
     private int ActiveTab => Query.Tab switch
     {
@@ -108,19 +144,39 @@
     private RenderFragment Tabs(ChannelEvidence channel) => @<text>
         <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">
             <div class="dc-sheet-body">
+                <section class="dc-panel">
+                    <p class="dc-sheet-frozen">@L["Retention:Since", UiTime.Format(channel.Status.RegisteredAt)]</p>
+                    @foreach (var progress in new[] { channel.Status.Inbound, channel.Status.Outbound })
+                    {
+                        if (channel.Status.Flow is { } flow && flow != ChannelFlow.Duplex && flow != progress.Direction) continue;
+                        <strong>@L[DataChannelVisual.TrackNameKey(progress.Direction)]</strong>
+                        <p>@L["Retention:Progress", progress.Received, progress.Completed, progress.Failed, progress.Filtered, progress.Cancelled]</p>
+                        <p>@(progress.LastReceivedAt is { } received ? L["Retention:LastInput", UiTime.Format(received)] : L["Retention:NoInput"])
+                            · @(progress.LastCompletedAt is { } completed ? L["Retention:LastCompleted", UiTime.Format(completed)] : L["Retention:NoCompleted"])</p>
+                    }
+                    <p class="dc-sheet-frozen">@L["Retention:DeliveryScope"]</p>
+                </section>
                 <DataChannelPipelineSpine Channel="channel" OnOpenEndpoints="() => SetTab(1)"
                                           OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" />
             </div>
         </MoTab>
         <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]">
             <LabelContent><span>@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></LabelContent>
-            <ChildContent><div class="dc-sheet-body"><DataChannelEndpointEvidence Channel="channel" /></div></ChildContent>
+            <ChildContent>
+                @if (_details is not null && Selection == _requested)
+                {
+                    <div class="dc-sheet-body"><DataChannelEndpointEvidence Channel="channel" /></div>
+                }
+            </ChildContent>
         </MoTab>
         <MoTab Label="@L["Design:Sheet:Tabs:Middleware"]">
             <LabelContent><span>@L["Design:Sheet:Tabs:Middleware"]</span><span class="dc-tab-count mono">@channel.Status.Middlewares.Count</span></LabelContent>
             <ChildContent>
-                <div class="dc-sheet-body"><DataChannelMiddlewareEvidence Channel="channel" SelectedKey="@Query.Component"
-                    OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" /></div>
+                @if (_details is not null && Selection == _requested)
+                {
+                    <div class="dc-sheet-body"><DataChannelMiddlewareEvidence Channel="channel" SelectedKey="@Query.Component"
+                        OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" /></div>
+                }
             </ChildContent>
         </MoTab>
         <MoTab Label="@L["Design:Sheet:Tabs:Exceptions"]">
@@ -128,7 +184,10 @@
                 <span class="dc-tab-count mono @(channel.Retained > 0 ? "mo-vl-role--error is-hot" : null)">@channel.Retained</span>
             </LabelContent>
             <ChildContent>
-                <div class="dc-sheet-body"><DataChannelRetainedEvidence Channel="channel" Query="Query" OnQuery="OnQuery" /></div>
+                @if (ActiveTab == 3)
+                {
+                    <div class="dc-sheet-body"><DataChannelRetainedEvidence Channel="channel" Query="Query" OnQuery="OnQuery" /></div>
+                }
             </ChildContent>
         </MoTab>
     </text>;

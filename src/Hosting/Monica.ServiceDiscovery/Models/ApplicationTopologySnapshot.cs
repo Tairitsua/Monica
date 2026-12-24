@@ -13,7 +13,7 @@ public sealed record ApplicationTopologySnapshot(bool IsAvailable, IReadOnlyList
     public IReadOnlyDictionary<string, ApplicationRoleDefinition> Roles { get; init; } =
         new Dictionary<string, ApplicationRoleDefinition>(StringComparer.Ordinal);
 
-    /// <summary>Gets process-local admission evidence, or null if the host has no role health provider.</summary>
+    /// <summary>Gets process-local resource health, or null if the host has no role health provider.</summary>
     public RoleHealthSnapshot? LocalRoleHealth { get; init; }
 }
 

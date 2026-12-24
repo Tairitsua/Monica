@@ -1,13 +1,9 @@
-using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
@@ -24,18 +20,14 @@ internal sealed class JobSchedulingHostedService(
     JobSchedulerRuntimeState runtimeState,
     TimeProvider timeProvider,
     IOptions<ModuleJobSchedulerOption> schedulerOptions,
-    IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<JobSchedulingHostedService> logger,
-    ITypeActivationPolicy? activation = null,
     HistoryCleanupLeaseStore? historyCleanupLeases = null,
-    IMeterFactory? meterFactory = null,
-    IRoleHealthStateProvider? roleHealth = null)
-    : MoBackgroundService(observableRegistry, hostedServiceOptions, serviceScopeFactory, logger), IRoleLifecycleParticipant
+    IMeterFactory? meterFactory = null)
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger)
 {
     private readonly ModuleJobSchedulerOption _options = schedulerOptions.Value;
-    private readonly ConcurrentDictionary<string, RoleWorkAdmission> _ownerAdmissions = new(StringComparer.Ordinal);
     private readonly LeaseCoordinator _coordinators = new(store.CoordinatorLeases,
         schedulerOptions.Value.WorkerInstanceId, timeProvider, logger, CoordinatorOptions(schedulerOptions.Value), meterFactory);
     private readonly HashSet<string> _published = new(StringComparer.Ordinal);
@@ -157,11 +149,8 @@ internal sealed class JobSchedulingHostedService(
         foreach (var snapshot in snapshots)
         {
             var owner = snapshot.OwnerKey;
-            if (IsSuspended(owner)) continue;
             if (!_published.Contains(owner))
             {
-                using var admission = AdmitOwner(owner);
-                if (admission is null) continue;
                 try
                 {
                     var result = await store.SyncOwnerSnapshotAsync(snapshot, cancellationToken);
@@ -176,7 +165,7 @@ internal sealed class JobSchedulingHostedService(
                     continue;
                 }
             }
-            if (snapshot.HasRecurringJobs && !IsSuspended(owner)) owners.Add(owner);
+            if (snapshot.HasRecurringJobs) owners.Add(owner);
         }
 
         if (!_options.AutonomousWork)
@@ -194,8 +183,6 @@ internal sealed class JobSchedulingHostedService(
             foreach (var occurrence in window.Due)
             {
                 var owner = occurrence.CursorKey.OwnerKey;
-                using var admission = AdmitOwner(owner);
-                if (admission is null) continue;
                 try
                 {
                     var result = await store.TryMaterializeRecurringOccurrenceAsync(occurrence, cancellationToken);
@@ -246,27 +233,6 @@ internal sealed class JobSchedulingHostedService(
         }, cancellationToken);
         if (recovered.Count > 0) runtimeState.WakeWorker();
         runtimeState.RecordLeaseRecoveryWork(timeProvider.GetUtcNow());
-    }
-
-    private bool IsSuspended(string ownerKey) => activation?.SuspendedWorkloadOwners.Contains(ownerKey) == true;
-
-    private RoleWorkAdmission.Lease? AdmitOwner(string ownerKey)
-    {
-        var lease = _ownerAdmissions.GetOrAdd(ownerKey, static _ => new()).TryEnter();
-        if (!IsSuspended(ownerKey)) return lease;
-        lease?.Dispose();
-        return null;
-    }
-
-    public Task OnRoleQuarantinedAsync(string roleId, CancellationToken cancellationToken)
-    {
-        var owner = roleHealth?.GetSnapshot().Roles.Single(role => role.RoleId == roleId).WorkloadOwner;
-        return owner is null ? Task.CompletedTask : RetireOwnerAsync(owner, cancellationToken);
-    }
-
-    private async Task RetireOwnerAsync(string owner, CancellationToken cancellationToken)
-    {
-        await _ownerAdmissions.GetOrAdd(owner, static _ => new()).CloseAndDrainAsync().WaitAsync(cancellationToken);
     }
 
     private Task<LeaseContext?> GetCoordinatorAsync(string partition, CancellationToken cancellationToken) =>

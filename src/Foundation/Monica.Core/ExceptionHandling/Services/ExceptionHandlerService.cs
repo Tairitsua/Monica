@@ -65,7 +65,14 @@ internal class ExceptionHandlerService(
         // All mappers pass through the same reserved-metadata policy. Outer context cannot replace an error.
         foreach (var entry in metadata.Where(entry => entry.Key != "error"))
             result.SetMetadata(entry.Key, entry.Value);
-        result.PrepareForPresentation(serializer.SerializerOptions, messages, ResultTraceId.Capture(httpContext),
+        // Mappers and post-commit failures can already own a worker identifier. Preserve it without
+        // inventing a second correlation for the same failure when no request or activity exists.
+        var traceId = httpContext is null && System.Diagnostics.Activity.Current is null
+            && result.TryGetError(serializer.SerializerOptions, out var mappedError)
+            ? mappedError.TraceId
+            : ResultTraceId.Capture(httpContext);
+        result.SetMetadata(ResultMetadataKeys.TraceId, traceId);
+        result.PrepareForPresentation(serializer.SerializerOptions, messages, traceId,
             exposeReservedDiagnostics: exposeDiagnostics);
         if (exposeDiagnostics)
         {

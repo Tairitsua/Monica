@@ -19,6 +19,7 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string ENTITY = "Monica.Repository.Entity.Abstractions.IEntity";
     private const string EXCLUDE_FROM_BUSINESS_TYPE_DISCOVERY_ATTRIBUTE =
         "Monica.Core.Modularity.Annotations.ExcludeFromBusinessTypeDiscoveryAttribute";
+    private const string DATA_CHANNEL_SETUP = "Monica.DataChannel.Abstractions.IDataChannelSetup";
     private const string HOSTED_SERVICE = "Microsoft.Extensions.Hosting.IHostedService";
     private const string HOSTED_SERVICE_START_EXECUTION_POINT = "hosted-service.start";
     private const string HOSTED_SERVICE_STOP_EXECUTION_POINT = "hosted-service.stop";
@@ -230,6 +231,11 @@ internal sealed class BuildingBlockSymbolClassifier
                 SourceBuildingBlockKind.Seeder,
                 [SEEDER_RUN_EXECUTION_POINT],
                 AnalyzeConstructorDependencies: true);
+        }
+
+        if (symbol.FindInterface(DATA_CHANNEL_SETUP) is not null)
+        {
+            return new(SourceBuildingBlockKind.DataChannelSetup, [], AnalyzeConstructorDependencies: true);
         }
 
         if (symbol.FindInterface(HOSTED_SERVICE) is not null)

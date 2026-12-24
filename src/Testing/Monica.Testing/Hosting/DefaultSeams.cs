@@ -34,7 +34,8 @@ public static class DefaultSeams
         services.AddSingleton<IEventHandlerInvoker, EventHandlerInvoker>();
 
         services.RemoveAll<IEventSubscriptionRegistry>();
-        services.AddSingleton<IEventSubscriptionRegistry, EventSubscriptionRegistry>();
+        services.TryAddSingleton<EventSubscriptionRegistry>();
+        services.AddSingleton<IEventSubscriptionRegistry>(sp => sp.GetRequiredService<EventSubscriptionRegistry>());
 
         services.RemoveAll<IDistributedStateStore>();
         services.AddSingleton<IDistributedStateStore, InMemoryDistributedStateStore>();

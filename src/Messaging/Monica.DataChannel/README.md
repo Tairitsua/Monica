@@ -54,9 +54,9 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddMonica(monica =>
 {
+    monica.AddExceptionMonitor(options => options.MaxRetainedPerInstance = 20);
     monica.AddDataChannel(options =>
         {
-            options.RecentExceptionToKeep = 20;
             options.InitThreadCount = 4;
         })
         .UseSetup<OrderingChannelSetup>();
@@ -132,7 +132,7 @@ Install `Monica.DataChannel.UI` and call `monica.AddDataChannelUI()` to register
 
 - Channel declarations, materialized pipelines, TCP state, and diagnostics are host-owned.
 - Channels initialize with bounded concurrency (`InitThreadCount`, default `10`).
-- Each channel retains a bounded recent exception history (`RecentExceptionToKeep`, default `10`).
+- Optional exception monitoring keeps the latest 10 qualifying exception logs per registration by default. Clearing retention preserves counts and channel state.
 - Pipeline endpoints are disposed during graceful host shutdown.
 - In-process and provider-local state is not a substitute for durable delivery or distributed coordination.
 

@@ -19,11 +19,10 @@ Implement `MonitorCycle` as `IHostedServiceWorkItem` with `Task ExecuteAsync(Can
 
 ```csharp
 public sealed class BackgroundServiceMonitor(
-    IObservableInstanceRegistry registry,
     IOptions<ModuleHostedServiceOption> options,
     IServiceScopeFactory scopes,
     ILogger<BackgroundServiceMonitor> logger)
-    : MoBackgroundService(registry, options, scopes, logger)
+    : MoBackgroundService(options, scopes, logger)
 {
     protected override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
     {
@@ -39,15 +38,15 @@ public sealed class BackgroundServiceMonitor(
 
 Each `ExecuteWorkItemAsync` call resolves the work item and execution pipeline in a fresh async scope and disposes it before returning. Keep queue waits and delays outside that scope. Use the typed input/result overload for `IHostedServiceWorkItem<TInput,TResult>`. You can resolve a registered interface. Place attributes such as `ExecutionTransaction` on the concrete execution method.
 
-Let unexpected failures and cancellation reach the base class. It records runtime faults and notifies the owning role. Shutdown cancellation ends quietly. See `$monica-infra-hosting` → `references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics` for policy and transaction defaults.
+Let unexpected failures and cancellation reach the base class. It records runtime faults on this instance. Unhandled startup failures abort startup. Shutdown cancellation ends quietly. See `$monica-infra-hosting` → `references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics` for policy and transaction defaults.
 
 ### State and lifecycle
 
 - Override `OnStartingAsync` and `OnStartedAsync` for startup. The host schedules the loop before `OnStartedAsync`. Await an explicit readiness signal there if startup depends on the loop.
-- Use `RecordState` to update the tracker and log together. Include the exception when diagnostics need it. Record a final state before a finite loop returns. A normal return preserves that state.
-- `ServiceName` defaults to the concrete type name. Override it, `ServiceKey` or `ServiceGroupId` to distinguish related workers. Customize `ConfigureStateLogLevels` for state severity and `OnHeartbeatAsync` for periodic health work.
+- Use `RecordState` to report a lifecycle change and write one structured log. Include the exception when diagnostics need it. Record a final state before a finite loop returns. A normal return preserves that state.
+- `ServiceName` defaults to the concrete type name. Override it, `ServiceKey` or `ServiceGroupId` to distinguish related workers. Customize `OnHeartbeatAsync` for periodic health work.
 - Use `OnStoppingAsync` and `OnStoppedAsync` for teardown. Honor cancellation in loops and heartbeat work. Await `StopAsync` before disposal.
-- Host internals can query trackers through `IObservableInstanceRegistry`. UI and operator callers use the scoped `ObservableInstanceFacade`.
+- Host internals can read `RuntimeInfo` on the registered worker. Use `{InstanceId}` with `RuntimeInfo.InstanceId` when logging a handled exception. UI and operator callers use the scoped `ObservableInstanceFacade`.
 
 ## `CoordinatedLeaderService`
 

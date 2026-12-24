@@ -12,7 +12,7 @@ internal sealed class BuildingBlocksSnapshotIndex(BuildingBlockDashboardSnapshot
     internal ILookup<string, BuildingBlockSummary> Incoming { get; } = snapshot.Blocks
         .SelectMany(block => block.Dependencies.Select(edge => (edge.Key, Block: block)))
         .ToLookup(item => item.Key, item => item.Block, StringComparer.Ordinal);
-    internal int Faulted { get; } = snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Faulted);
+    internal int Unhealthy { get; } = snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Unhealthy);
     internal int Degraded { get; } = snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Degraded);
     internal int Inactive { get; } = snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Inactive);
     internal int Working { get; } = snapshot.Blocks.Count(block => block.Runtime?.IsWorkingInCurrentHost == true);

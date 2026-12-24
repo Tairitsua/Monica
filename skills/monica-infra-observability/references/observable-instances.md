@@ -1,39 +1,36 @@
-# Observable instance evidence
+# Runtime instances and local exceptions
 
-Grant `ObservableInstance.View` for monitor pages and instance, history, exception and statistics reads. Clearing history requires `ObservableInstance.ClearHistory`. The scoped `ObservableInstanceFacade` checks each operation in process. Publishing observations through the runtime service needs no operator grant. Inventory and history return detached `ObservableInstanceSummary` and `ObservableStateEntrySnapshot` records. Keep live trackers in the registry.
-
-Register `monica.AddObservableInstance()` inside `builder.AddMonica(...)` when an application object needs a host-owned state tracker and bounded diagnostic history (`DefaultMaxHistorySize` defaults to `100`).
-
-## Register trackers and capture snapshots
+Resource owners report current lifecycle state, role, progress and health independently of logging. Add the owning modules normally. Register only the readers and collection needed on this host.
 
 ```csharp
-var registry = host.Services.GetRequiredService<IObservableInstanceRegistry>();
-var tracker = registry.Register("import/customer-feed", registration =>
-{
-    registration.InstanceName = "Customer feed import";
-    registration.GroupId = "Imports";
-    registration.MaxHistorySize = 200;
-    registration.DefaultLogLevel = LogLevel.Information;
-});
-tracker.RecordState("Import checkpoint reached", new { Batch = 42, Accepted = 120 });
-var captured = tracker.CaptureSnapshot(cancellationToken);
+monica.AddHostedService();
+monica.AddExceptionMonitor();
+monica.AddObservableInstanceUI();
 ```
 
-- **Strong retention:** the registry strongly retains registered trackers (they are not GC-collected automatically). Choose unique IDs and map enum states with `SetInformationStates` / `SetWarningStates` / etc.
-- **Counter semantics:** `RecordState` records both state changes and message/exception entries, so `TotalStateChanges` counts all lifetime recorded entries and `StateChangedAt` is the last record timestamp.
-- **Detached snapshots & clearing:** `CaptureSnapshot` and `ObservableInstanceFacade.CaptureAsync` serialize state and exceptions into detached text (reporting serializer faults via `CaptureError`). Pass `ObservableInstanceSnapshot.Identity` (which includes registration generation) to `ClearInstanceHistoryAsync` to reject stale commands against a replaced registration. Clearing or eviction removes retained history only, preserving current state and lifetime counters.
+`AddObservableInstanceUI()` includes `AddObservableInstance()` for the scoped `ObservableInstanceFacade`. Use the latter alone for a headless reader. Neither enables retention. `AddExceptionMonitor()` installs a process-local `ILoggerProvider` and `IExceptionMonitor`. It works without a console, Serilog, a trace listener or an external backend.
 
-## Observable instance workbench
+## Write one native exception log
 
-`monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) on Console. `AddUIShell()` is optional. The page checks the configured permissions with either layout (`$monica-infra-ui`, `references/shell-and-access.md`).
+Let unexpected failures reach the existing delivery, execution or lifecycle boundary. When handling and continuing, pass the exception itself and use stable structured names with the live identity. Never add a scope to every message just to associate errors.
 
-- `/observable-instance-monitor/instances` and `/observable-instance-monitor/groups` open the registry (`section=registry`, plus `grouping=group` for groups) under the application base path.
-- Exception ranges use Unix milliseconds in `from` and `to`. Registration filters use deployment time.
-- `ObservableInstanceViewModel.IsUnhealthy` derives from `CurrentLogLevel` (state mapping or default). `Warning`/`Error`/`Critical` mean unhealthy. Missing or `None` levels mean unknown. An explicit entry level affects only that record. Recovered trackers can retain exceptions.
-- For diagnostics only. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).
+```csharp
+logger.LogWarning(ex, "Rejected frame on {ChannelId} ({ChannelInstanceId}), {ByteCount} bytes",
+    Pipe.Id, Pipe.InstanceId, bytes.Length);
+logger.LogError(ex, "Refresh failed for {InstanceId}", RuntimeInfo.InstanceId);
+```
 
-## Embedding observable diagnostics
+These are separate channel and hosted worker examples. Use the matching one. `ChannelId` is the logical pipeline key and `ChannelInstanceId` is the pipeline registration. A reconnect preserves the registration. A replacement receives a new one. The worker uses its own `InstanceId`. Keep identifiers in the original structured state. A logger category, formatted message or ambient scope does not identify an instance. Missing, conflicting or repeated identity fields cannot grant access. Short-lived operations use `OperationId`, `InvocationId`, `MessageId` or `ExecutionId` for correlation. They never create instance windows. Avoid raw payloads, credentials and personal data in templates, exceptions and current reasons.
 
-- `ObservableInstanceFilterPanel.OnFilterChanged` fires after each edit or reset. Pass filtered rows to `ObservableInstanceTable`. `OnRowClick` requests inspection. `OnClearHistory` delegates confirmation and authorization to the caller.
-- Use `MoDialogs.Open` with `ObservableInstanceDetailDialog` for live history (latest 100) or `ObservableSnapshotDialog` for detached evidence. Set `InitialSection` and `SelectedSequence` to reveal a retained record.
-- `ObservableInstanceDisplayMapping.GetHealthStateRole` and `GetLogLevelRole` return `MoVisualRole`. Use `ToCssClass()` for Console styling.
+## Inspect and clear
+
+- Use `ObservableInstance.View` to call `CaptureAsync` for passive summaries and `InspectAsync` with the returned `Identity` for details. Request `includeDetails: true` only for a cross-instance search. A stale registration requires a fresh list. A null `Window` means retention is off.
+- `ObservableInstance.ViewUnassigned` protects `GetUnassignedExceptionsAsync` separately. Data channel readers use `DataChannel.View` through the channel facade. Resource IDs are correlation fields, never authorization. The diagnostic stack viewer additionally requires `StackTrace.View`.
+- Agent tools use the same authorized read methods as operators. Clearing is a separate operator operation. `ClearInstanceHistoryAsync` requires `ObservableInstance.ClearHistory` and the inspected registration. The channel workbench uses `DataChannel.Manage` for its clear operation. Both remove the same local evidence. Current state, progress, retries and external logs are unaffected.
+- A singleton `IRuntimeResourceSource` may project already materialized resources. Return a safe synchronous snapshot from memory. Do not probe, activate, run diagnostics or query log history. Use stable unique keys and rotate registration IDs on replacement. Keep last completed work separate from heartbeats and accepted deliveries.
+
+## Coverage and limits
+
+Only accepted Warning, Error and Critical logs with an exception count. Host filters apply before capture. The monitor keeps a bounded template, identifiers, exception text and stack details without holding raw state, scope or exception objects. A process restart discards all windows. The defaults are 10 entries per registration, 256 registration windows plus one unassigned window and 20 detail extractions per second per window. Configure `MaxRetainedPerInstance`, `MaxInstances` and `MaxDetailsPerSecond` in `AddExceptionMonitor`. A full registration budget reports incomplete coverage for new windows. Partial events remain counted and indicate unavailable, truncated or rate-limited detail.
+
+For 5,194 accepted events, capacity 10 and no previous clear, expect 10 retained and 5,184 capacity evictions. After clearing, expect 0 retained, 10 cleared and 5,194 total. Partial details overlap the total. A zero count covers only observed logs. For recovery, compare current state with the last successful business progress and the actual ready probe. Use the configured log backend for longer history.

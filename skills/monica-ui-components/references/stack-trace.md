@@ -1,6 +1,6 @@
 # Embedded diagnostic text
 
-Use `StackTraceViewer` inside an existing interactive page or dialog. The host supplies an authentication state provider. Grant `StackTrace.View` to readers and authorize the captured data in the owning facade before rendering it.
+Use `StackTraceViewer` inside an existing interactive page or dialog. The host supplies an authentication state provider. Grant `StackTrace.View` to readers and authorize the captured data in the owning facade before rendering it. A denied viewer shows a localized access notice and renders neither the trace nor the copy action.
 
 ```csharp
 builder.AddMonica(monica =>

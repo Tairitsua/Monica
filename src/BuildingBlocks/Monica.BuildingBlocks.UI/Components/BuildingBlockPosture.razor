@@ -61,7 +61,7 @@
                 return ("primary", RouteText("remoteActiveOwnerShort", app), RouteText("remoteActiveOwnerFull", requiredRole, app), false);
 
             var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
-            var hasRisk = runtime.Status is BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Faulted;
+            var hasRisk = runtime.Status is BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Unhealthy;
             return (hasRisk ? RuntimeRole(runtime.Status) : "info",
                 hasRisk ? RouteText("localActiveOwnerShort", status) : L["Workbench:structure:activeOwner"].Value,
                 RouteText("localActiveOwnerFull", requiredRole, status), false);

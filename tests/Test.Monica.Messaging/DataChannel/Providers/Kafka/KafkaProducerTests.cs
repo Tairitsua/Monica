@@ -1,3 +1,4 @@
+using Monica.Core.ObservableInstance.Models;
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
@@ -121,7 +122,8 @@ public sealed class KafkaProducerTests
         var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
         await Assert.ThrowsAsync<IOException>(() => Channel(application).Pipe.SendDataAsync(data));
         Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Indeterminate, data.WriteState);
-        Assert.True(Channel(application).Pipe.HasExceptions);
+        var pipe = Channel(application).Pipe;
+        Assert.Equal(1, application.Services.GetRequiredService<IExceptionMonitor>().Read(pipe.Id, pipe.InstanceId).Total);
         Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
     }
 
@@ -256,23 +258,29 @@ public sealed class KafkaProducerTests
         var scenario = OutputScenario();
         var entered = Signal();
         var release = Signal();
+        var cancelled = Signal();
         scenario.Clients.Produce = async (record, token) =>
         {
+            // A native send may still settle after the delivery token is cancelled.
+            using var registration = token.Register(() => cancelled.TrySetResult());
             entered.TrySetResult();
-            await release.Task.WaitAsync(token);
+            await release.Task.WaitAsync(deadline.Token);
             return new DeliveryResult<byte[], byte[]> { Message = record.Message, Status = PersistenceStatus.Persisted };
         };
         var application = await StartAsync(scenario, deadline.Token);
         try
         {
             var producer = Assert.Single(scenario.Clients.Producers);
-            var send = Channel(application).SendDataFromInnerAsync("payload", deadline.Token);
+            var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
+            var send = Channel(application).Pipe.SendDataAsync(data);
             await entered.Task.WaitAsync(deadline.Token);
             var stop = application.DisposeAsync().AsTask();
+            await cancelled.Task.WaitAsync(deadline.Token);
             Assert.False(stop.IsCompleted);
             Assert.Equal(0, producer.DisposeCalls);
             release.TrySetResult();
-            await send.WaitAsync(deadline.Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.WaitAsync(deadline.Token));
+            Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Completed, data.WriteState);
             await stop.WaitAsync(deadline.Token);
             Assert.Equal(1, producer.DisposeCalls);
         }

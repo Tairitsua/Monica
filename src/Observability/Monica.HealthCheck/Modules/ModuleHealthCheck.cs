@@ -91,15 +91,15 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
                 static () => HealthCheckResult.Healthy("The Monica host process is responsive."),
                 tags: [HealthCheckTags.Live, HealthCheckTags.Ready, HealthCheckTags.Monica]);
 
+        context.Services.TryAddSingleton<ReadinessProbeState>();
         context.Services.TryAddScoped<RoleHealthFacade>(provider => new RoleHealthFacade(
             provider.GetRequiredService<IPermissionAuthorizer>(),
-            provider.GetRequiredService<MonicaApplication>(), provider.GetService<IRoleHealthStateProvider>()));
+            provider.GetRequiredService<MonicaApplication>(), provider.GetService<IRoleHealthStateProvider>(),
+            provider.GetService<IRolePlacement>(), provider.GetRequiredService<ReadinessProbeState>()));
         context.Application.Composition.OnServicesFinalized(services =>
         {
-            if (!services.Any(descriptor => descriptor.ServiceType == typeof(IRoleHealthStateProvider))) return;
+            if (!services.Any(descriptor => descriptor.ServiceType == typeof(IRolePlacement))) return;
             RoleHealthCheckRegistration.Attach(context.Application, services);
-            services.AddHealthChecks().AddCheck<ApplicationRolesHealthCheck>(ApplicationRolesHealthCheck.Name,
-                tags: [HealthCheckTags.Monica, HealthCheckTags.Ready, "roles"]);
         });
 
         context.Services.TryAddSingleton<HealthCheckSnapshotService>(static provider =>
@@ -149,12 +149,14 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
                 [HealthStatus.Degraded] = StatusCodes.Status200OK,
                 [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable
             },
-            ResponseWriter = WriteProbeResponseAsync
+            ResponseWriter = (context, report) => WriteProbeResponseAsync(context, report, requiredTag)
         };
     }
 
-    private static Task WriteProbeResponseAsync(HttpContext context, HealthReport report)
+    private static Task WriteProbeResponseAsync(HttpContext context, HealthReport report, string tag)
     {
+        if (tag == HealthCheckTags.Ready)
+            context.RequestServices.GetRequiredService<ReadinessProbeState>().Record(report);
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync(report.Status.ToString(), context.RequestAborted);
     }

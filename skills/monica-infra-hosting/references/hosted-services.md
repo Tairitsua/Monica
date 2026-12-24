@@ -1,6 +1,6 @@
 # Hosted services
 
-Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background workers need Monica lifecycle observation, checkpoints, health history, and metrics. For application Building Block naming, queue ownership, and templates, see `$monica-application-building-blocks` (`references/templates/hosted-service.md`).
+Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background workers need Monica lifecycle observation, heartbeats and metrics. For application Building Block naming, queue ownership, and templates, see `$monica-application-building-blocks` (`references/templates/hosted-service.md`).
 
 ## Registration and activation ownership
 
@@ -11,8 +11,8 @@ Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background 
 
 ## Fault handling, transactions, and shutdown diagnostics
 
-- **Defaults:** `DefaultMaxHistorySize` is `100`, heartbeat interval is `1 min`, and `FailFastOnStartupError` defaults to `false` for unowned services (role-owned workers follow the role startup fault policy).
+- The heartbeat interval defaults to one minute. Unhandled startup hook exceptions prevent startup. A hook can explicitly report degraded or faulted state without throwing. Current state survives log filtering and clearing.
 - **Runtime faults** in `ExecuteBackgroundAsync` record `Faulted` and stop the heartbeat. This includes an unhandled `OperationCanceledException` before shutdown. Cancellation during shutdown, including while a stopping hook runs, ends quietly.
-- **Role ownership** determines the wider impact. A worker without a role leaves the host running. A role-owned worker degrades its role by default. Add `[RoleCriticalResource]` (`Monica.Core.ApplicationRoles`) if losing that loop must quarantine the role.
+- Ownership controls deployment. Failures stay with the worker. Protect unsafe operations at their execution boundary. Register a ready check for an actual traffic dependency. For handled errors log the exception once with `{InstanceId}` from `RuntimeInfo.InstanceId`. For optional evidence see `$monica-infra-observability` → `references/observable-instances.md`.
 - Scoped work items (`ExecuteWorkItemAsync`) default to `Automatic`. Override [transaction participation](../../monica-infra-persistence/references/transactions.md) with `[ExecutionTransaction]` on the concrete work method. Start and stop hooks default to `Inherit`.
 - **Stuck workers / shutdown:** query `IMoHostedServiceRegistry.GetServices<T>()` and `GetUnhealthyServices()`. A worker stuck in `Stopping` indicates its stopping hook or `ExecuteBackgroundAsync` is not honoring cancellation. Always await `StopAsync` before disposal.

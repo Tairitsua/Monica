@@ -21,7 +21,7 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
     internal IReadOnlyList<BuildingBlockKindStatistics> Kinds => Snapshot.Kinds;
     internal IReadOnlyDictionary<string, BuildingBlockSummary> ByKey => index.ByKey;
     internal ILookup<string, BuildingBlockSummary> Incoming => index.Incoming;
-    internal int Faulted => index.Faulted;
+    internal int Unhealthy => index.Unhealthy;
     internal int Degraded => index.Degraded;
     internal int Inactive => index.Inactive;
     internal int Working => index.Working;
@@ -140,7 +140,7 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
             "activeOwner" => runtime?.RequiredRole is not null || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.RequiredRole is not null)),
             "remoteHttp" => runtime?.IsLocallyAvailable == false || runtime is { RequiredRole: not null, Status: BuildingBlockRuntimeStatus.Inactive }
                 || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.Route is BuildingBlockInvocationRoute.RemoteActiveOwner or BuildingBlockInvocationRoute.RemoteArtifact)),
-            "issue" => runtime?.Status is BuildingBlockRuntimeStatus.Faulted or BuildingBlockRuntimeStatus.Degraded,
+            "issue" => runtime?.Status is BuildingBlockRuntimeStatus.Unhealthy or BuildingBlockRuntimeStatus.Degraded,
             "shared" => runtime?.Status is BuildingBlockRuntimeStatus.Shared or BuildingBlockRuntimeStatus.HostActive,
             var status => string.Equals(runtime?.Status.ToString(), status, StringComparison.OrdinalIgnoreCase)
         };

@@ -1,5 +1,3 @@
-using Monica.Core.ApplicationRoles;
-
 namespace Monica.DataChannel.Pipeline;
 
 /// <summary>Fences a typed generation until both endpoints are ready and during two-sided shutdown.</summary>
@@ -7,8 +5,11 @@ internal sealed class ChannelGeneration : IDisposable
 {
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _deadline = new();
-    private readonly RoleWorkAdmission _admission = new();
+    private readonly Lock _gate = new();
+    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _inFlight;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(ChannelFlow, int), ChannelStageState> _stages = new();
+    internal ChannelStageState? FindStage(ChannelFlow direction, int index) => _stages.GetValueOrDefault((direction, index));
     internal ChannelStageState GetStage(ChannelFlow direction, int index, ChannelPipeline pipeline) =>
         _stages.GetOrAdd((direction, index), static (_, owner) => new(owner), pipeline);
 
@@ -18,16 +19,33 @@ internal sealed class ChannelGeneration : IDisposable
     private bool _closing;
     internal Task Ready => _ready.Task;
     internal void Open() => _ready.TrySetResult();
-    internal RoleWorkAdmission.Lease Enter() => _admission.TryEnter()
-        ?? throw new OperationCanceledException("The channel generation has closed admission.");
+    internal void Enter()
+    {
+        lock (_gate)
+        {
+            if (_closing) throw new OperationCanceledException("The channel generation has closed admission.");
+            _inFlight++;
+        }
+    }
+
+    internal void Leave()
+    {
+        lock (_gate)
+        {
+            if (--_inFlight == 0 && _closing) _drained.TrySetResult();
+        }
+    }
 
     internal Task Close(TimeSpan timeout)
     {
-        Volatile.Write(ref _closing, true);
-        var drained = _admission.CloseAndDrainAsync();
+        lock (_gate)
+        {
+            Volatile.Write(ref _closing, true);
+            if (_inFlight == 0) _drained.TrySetResult();
+        }
         _ready.TrySetCanceled();
         _deadline.CancelAfter(timeout);
-        return drained;
+        return _drained.Task;
     }
 
     public void Dispose() => _deadline.Dispose();

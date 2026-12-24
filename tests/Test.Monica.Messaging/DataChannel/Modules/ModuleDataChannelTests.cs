@@ -146,7 +146,9 @@ public sealed class ModuleDataChannelTests
         channel.GetProperty("id").GetString().Should().Be(scenario.Primary.Id);
         channel.GetProperty("groupId").GetString().Should().Be(scenario.Primary.GroupId);
         channel.GetProperty("isInitialized").GetBoolean().Should().BeTrue();
-        channel.GetProperty("outerEndpoint").GetProperty("metadata").GetProperty("json").GetString().Should().NotBeNullOrEmpty();
+        channel.GetProperty("registrationId").GetString().Should().NotBeNullOrEmpty();
+        var metadata = channel.GetProperty("outerEndpoint").GetProperty("metadata");
+        Assert.True(!metadata.TryGetProperty("json", out var json) || json.ValueKind == JsonValueKind.Null);
     }
 
     private sealed class SetupCompositionScenario

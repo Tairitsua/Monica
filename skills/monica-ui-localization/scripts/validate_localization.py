@@ -315,6 +315,8 @@ class LocalizationValidator:
             value = access.group('value')
 
             declaration = declarations.get(variable)
+            if declaration is None and variable == 'StartupConfiguration' and source_file.suffix == '.cs':
+                continue
             if declaration is not None:
                 resource_type, resource_path = declaration
                 if resource_path is None:
@@ -366,7 +368,7 @@ class LocalizationValidator:
             configuration_source=(
                 source_file.suffix == '.cs'
                 and not declarations and inferred_resource is None
-                and re.search(r'\.GetSection\s*\(', masked_content) is not None
+                and re.search(r'\.(?:GetSection\s*\(|StartupConfiguration\b)', masked_content) is not None
             ),
         )
 

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 using Monica.EventBus.Models.Internal;
@@ -24,12 +23,11 @@ public abstract class EventBusSubscriptionHostedServiceBase(
     IEventSubscriptionRegistry subscriptionManager,
     IEventReceiveDispatcher dispatcher,
     ITopicSubscriptionStatusStore topicStatusStore,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger logger,
     string? serviceKey)
-    : MoBackgroundService(observableManager, hostedServiceOptions, serviceScopeFactory, logger), IObserver<EventSubscriptionChange>
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger), IObserver<EventSubscriptionChange>
 {
     protected readonly IEventSubscriptionRegistry SubscriptionManager = subscriptionManager;
     protected readonly IEventReceiveDispatcher Dispatcher = dispatcher;
@@ -68,8 +66,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         public required Type EventType { get; init; }
         public required HashSet<EventSubscriptionId> SubscriptionIds { get; init; }
         public bool RequiresBatchReceiving { get; set; }
-        public string? StateMessage { get; set; }
-        public TopicSubscriptionRuntimeState RuntimeState { get; set; } = TopicSubscriptionRuntimeState.Subscribing;
+        internal EventSubscription.TransportStatus? Transport { get; set; }
     }
 
     /// <summary>
@@ -140,6 +137,8 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         RecordState($"Disposing {_topicSubscriptions.Count} tracked topics", HostedServiceState.Stopping);
         await DisposeExternalSubscriptionsAsync(cancellationToken);
 
+        foreach (var subscription in SubscriptionManager.GetAll().OfType<EventSubscription>().Where(ShouldHandleSubscription))
+            subscription.Transport = null;
         var removedTopics = _topicSubscriptions.Keys.Select(group => group.TopicName).Distinct().ToArray();
         _topicSubscriptions.Clear();
         foreach (var topicName in removedTopics)
@@ -178,7 +177,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
 
                 case EventSubscriptionChangeType.Removed:
                 case EventSubscriptionChangeType.Deactivated:
-                    HandleSubscriptionRemovedAsync(change.Subscription.Id, change.Subscription is EventSubscription { IsQuarantined: true }, CancellationToken.None)
+                    HandleSubscriptionRemovedAsync(change.Subscription.Id, CancellationToken.None)
                         .GetAwaiter().GetResult();
                     break;
             }
@@ -187,12 +186,6 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         {
             RecordState($"Error handling subscription change {change.ChangeType} for {change.Subscription.Id}",
                 HostedServiceState.Degraded, ex);
-
-            Logger.LogError(ex,
-                "Error handling subscription change {ChangeType} for {EventSubscriptionId}",
-                change.ChangeType, change.Subscription.Id);
-            if (change.ChangeType == EventSubscriptionChangeType.Deactivated
-                && change.Subscription is EventSubscription { IsQuarantined: true }) throw;
         }
     }
 
@@ -221,7 +214,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
                     }
 
                     if (subscription is EventSubscription added)
-                        added.SetTransportReady(topicInfo.RuntimeState == TopicSubscriptionRuntimeState.Healthy);
+                        added.Transport = topicInfo.Transport;
                     // Add to existing topic's reference set
                     topicInfo.RequiresBatchReceiving |= subscription.IsBatch;
                     if (!topicInfo.SubscriptionIds.Add(subscription.Id))
@@ -303,7 +296,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         }
     }
 
-    private async Task HandleSubscriptionRemovedAsync(EventSubscriptionId subscriptionId, bool quarantined, CancellationToken cancellationToken)
+    private async Task HandleSubscriptionRemovedAsync(EventSubscriptionId subscriptionId, CancellationToken cancellationToken)
     {
         // Find which topic this subscription belongs to
         SubscriptionGroup? groupToRemove = null;
@@ -339,8 +332,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
             if (groupToRemove is { } groupToStop)
             {
                 RecordState($"Removing external subscription for topic {groupToStop.TopicName}", HostedServiceState.Running);
-                if (quarantined) await DrainExternalSubscriptionForTopicAsync(groupToStop, cancellationToken);
-                else await RemoveExternalSubscriptionForTopicAsync(groupToStop, cancellationToken);
+                await RemoveExternalSubscriptionForTopicAsync(groupToStop, cancellationToken);
                 ReportRemainingTopicState(groupToStop.TopicName);
                 RecordState($"Successfully removed external subscription for topic {groupToStop.TopicName}", HostedServiceState.Running);
             }
@@ -355,7 +347,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
 
     public void OnError(Exception error)
     {
-        Logger.LogError(error, "Error in EventSubscriptionChange observable");
+        Logger.LogError(error, "Error in EventSubscriptionChange observable for {InstanceId}", RuntimeInfo.InstanceId);
     }
 
     public void OnCompleted()
@@ -396,13 +388,14 @@ public abstract class EventBusSubscriptionHostedServiceBase(
                 return;
             }
 
-            subscription.RuntimeState = state;
-            subscription.StateMessage = $"Owner '{group.WorkloadOwner ?? "<unowned>"}' reported {message}";
+            var status = new EventSubscription.TransportStatus(state,
+                $"Owner '{group.WorkloadOwner ?? "<unowned>"}' reported {message}", DateTime.UtcNow);
+            subscription.Transport = status;
             foreach (var id in subscription.SubscriptionIds)
                 if (SubscriptionManager.GetById(id) is EventSubscription entry)
-                    entry.SetTransportReady(state == TopicSubscriptionRuntimeState.Healthy);
+                    entry.Transport = status;
             if (exception is not null)
-                TopicStatusStore.ReportError(ServiceKey, group.TopicName, subscription.StateMessage, exception);
+                TopicStatusStore.ReportError(ServiceKey, group.TopicName, status.Message, exception);
             ReportTopicState(group.TopicName);
         }
     }
@@ -415,14 +408,23 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         }
     }
 
+    /// <summary>Returns a provider cleanup failure that still prevents reuse after the last registration was removed.</summary>
+    protected virtual string? GetTopicRestartReason(string topicName) => null;
+
     private void ReportTopicState(string topicName)
     {
+        if (GetTopicRestartReason(topicName) is { } restartReason)
+        {
+            TopicStatusStore.ReportState(ServiceKey, topicName, ProviderKind, TopicSubscriptionRuntimeState.Failed, restartReason);
+            return;
+        }
         var worst = _topicSubscriptions
             .Where(entry => entry.Key.TopicName == topicName)
-            .Select(entry => entry.Value)
-            .MaxBy(subscription => StateSeverity(subscription.RuntimeState));
+            .Select(entry => entry.Value.Transport)
+            .OfType<EventSubscription.TransportStatus>()
+            .MaxBy(subscription => StateSeverity(subscription.State));
         TopicStatusStore.ReportState(ServiceKey, topicName, ProviderKind,
-            worst?.RuntimeState ?? TopicSubscriptionRuntimeState.Stopped, worst?.StateMessage);
+            worst?.State ?? TopicSubscriptionRuntimeState.Stopped, worst?.Message);
     }
 
     private static int StateSeverity(TopicSubscriptionRuntimeState state) => state switch
@@ -508,11 +510,6 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         SubscriptionGroup group,
         CancellationToken cancellationToken);
 
-    /// <summary>Closes a quarantined group's transport after any accepted broker acknowledgments settle.</summary>
-    /// <remarks>Override when acknowledgment is owned by the transport beyond the handler's lifetime.</remarks>
-    protected virtual Task DrainExternalSubscriptionForTopicAsync(SubscriptionGroup group, CancellationToken cancellationToken) =>
-        RemoveExternalSubscriptionForTopicAsync(group, cancellationToken);
-
     /// <summary>
     /// Handles an external message received from the messaging system.
     /// Triggers all registered handlers for the prepared received message.
@@ -532,11 +529,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         // Get topic information
         if (!_topicSubscriptions.ContainsKey(group))
         {
-            foreach (var subscription in SubscriptionManager.GetByTopicName(topicName).Where(s =>
-                         s.Scope == EventSubscriptionScope.Distributed && s.ServiceKey == ServiceKey
-                         && GetSubscriptionGroup(s) == group))
-                EventSubscription.EnsureRoleAvailable(subscription);
-            throw new InvalidOperationException(
+            throw new EventDeliveryNotAcceptedException(
                 $"Received message for inactive topic '{topicName}' and owner '{workloadOwner ?? "<unowned>"}'.");
         }
 
@@ -559,10 +552,6 @@ public abstract class EventBusSubscriptionHostedServiceBase(
         {
             RecordState($"Error handling external message for topic {topicName}",
                 HostedServiceState.Degraded, ex);
-
-            Logger.LogError(ex,
-                "Error handling external message for topic {Topic}",
-                topicName);
             throw;
         }
     }

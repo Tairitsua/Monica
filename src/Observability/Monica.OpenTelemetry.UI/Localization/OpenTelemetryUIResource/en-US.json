@@ -329,8 +329,8 @@
     "Stale": "Stale snapshot",
     "StaleBody": "Showing the last successful snapshot, built at {0} and read at {1}.",
     "StaleTitle": "Refresh failed · retained snapshot",
-    "UnavailableBody": "The in-process metrics collector is unavailable on this host.",
-    "UnavailableTitle": "Telemetry unavailable",
+    "UnavailableBody": "Enable the in-process collector with UseInProcessCollector() on this host.",
+    "UnavailableTitle": "Local metrics collection is not enabled",
     "ViewRead": "View read"
   }
 }

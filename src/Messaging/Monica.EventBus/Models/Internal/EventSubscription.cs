@@ -1,5 +1,5 @@
-using Monica.Core.ApplicationRoles;
 using Monica.EventBus.Abstractions;
+using Monica.Core.ObservableInstance.Models;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.Core.TypeDiscovery.Abstractions;
 
@@ -9,7 +9,7 @@ namespace Monica.EventBus.Models.Internal;
 /// Concrete subscription implementation with lifecycle management.
 /// </summary>
 internal class EventSubscription(EventSubscriptionDescriptor descriptor, ActivationMode activation = ActivationMode.Automatic,
-    string? roleId = null, IRoleHealthStateProvider? health = null, Guid? receiverInstanceId = null) : IEventSubscription
+    Guid? receiverInstanceId = null, string? roleId = null) : IEventSubscription
 {
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private volatile EventSubscriptionState _state = activation switch
@@ -19,40 +19,41 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
         _ => EventSubscriptionState.Pending
     };
 
-    internal string? RoleId { get; } = roleId;
-    private readonly RoleWorkAdmission? _deliveryAdmission = roleId is null ? null : new();
-    internal bool IsQuarantined => RoleId is not null && health?.IsRoleFaulted(RoleId) == true;
-    public ActivationMode Activation => IsQuarantined ? ActivationMode.Disabled : activation;
+    public ActivationMode Activation => activation;
 
-    // The registered lifecycle state also governs admitted handlers while new work is being refused.
     internal static bool HasDeliveryState(IEventSubscription subscription, bool allowHeld)
     {
-        var state = subscription is EventSubscription owned ? owned._state : subscription.State;
+        var state = subscription.State;
         return state == EventSubscriptionState.Active || allowHeld && state == EventSubscriptionState.Held;
     }
-
-    internal static void EnsureRoleAvailable(IEventSubscription subscription)
-    {
-        if (subscription is EventSubscription { IsQuarantined: true } owned)
-            throw new RoleUnavailableException(owned.RoleId!);
-    }
-
-    internal IDisposable? AdmitDelivery()
-    {
-        if (_deliveryAdmission is null) return null;
-        if (!IsQuarantined && _deliveryAdmission.TryEnter() is { } lease) return lease;
-        throw new RoleUnavailableException(RoleId!);
-    }
-
-    internal Task DrainDeliveriesAsync() => _deliveryAdmission?.CloseAndDrainAsync() ?? Task.CompletedTask;
 
     #region Identity
 
     public EventSubscriptionId Id { get; } = EventSubscriptionId.NewId();
     public string? ServiceKey { get; } = descriptor.ServiceKey;
-    private volatile bool _transportReady;
-    public bool IsTransportReady => State == EventSubscriptionState.Active && _transportReady;
-    internal void SetTransportReady(bool ready) => _transportReady = ready;
+    internal volatile TransportStatus? Transport;
+    public bool IsTransportReady => State == EventSubscriptionState.Active && Transport?.State == TopicSubscriptionRuntimeState.Healthy;
+    internal sealed record TransportStatus(TopicSubscriptionRuntimeState State, string Message, DateTime ChangedAt);
+
+    internal RuntimeResource Capture()
+    {
+        var state = State;
+        var transport = state == EventSubscriptionState.Active ? Transport : null;
+        var health = transport?.State switch
+        {
+            TopicSubscriptionRuntimeState.Healthy => RuntimeResourceHealth.Healthy,
+            TopicSubscriptionRuntimeState.Subscribing => RuntimeResourceHealth.Initializing,
+            TopicSubscriptionRuntimeState.Recovering => RuntimeResourceHealth.Degraded,
+            TopicSubscriptionRuntimeState.Failed or TopicSubscriptionRuntimeState.Blocked => RuntimeResourceHealth.Unhealthy,
+            _ => RuntimeResourceHealth.Unknown
+        };
+        var id = Id.ToString();
+        var type = HandlerType ?? EventType;
+        var changed = transport?.ChangedAt ?? (state == EventSubscriptionState.Active ? ActivatedAt : DeactivatedAt) ?? CreatedAt;
+        return new RuntimeResource(id, id, $"{TopicName} · {type.Name}", type, "EventBus", roleId,
+            transport?.State.ToString() ?? state.ToString(), health, CreatedAt, changed,
+            transport?.Message, ServiceKey) { Kind = "EventSubscription" };
+    }
 
     public Guid? ReceiverInstanceId { get; } = receiverInstanceId;
     public string? WorkloadOwner { get; } = descriptor.WorkloadOwner;
@@ -63,7 +64,7 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
 
     #region Handler Information
 
-    public Type? HandlerType => descriptor.HandlerFactory.GetHandlerType();
+    public Type? HandlerType { get; } = descriptor.HandlerFactory.GetHandlerType();
     public IEventHandlerFactory HandlerFactory { get; } = descriptor.HandlerFactory;
 
     #endregion
@@ -76,8 +77,7 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
 
     #region Lifecycle
 
-    public EventSubscriptionState State => _state != EventSubscriptionState.Disposed && IsQuarantined
-        ? EventSubscriptionState.Disabled : _state;
+    public EventSubscriptionState State => _state;
     public DateTime CreatedAt { get; } = DateTime.UtcNow;
     public DateTime? ActivatedAt { get; private set; }
     public DateTime? DeactivatedAt { get; private set; }
@@ -105,16 +105,11 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
 
     internal async Task ActivateAsync(
         Action<EventSubscription> onCommitted,
-        CancellationToken cancellationToken, bool creating = false)
+        CancellationToken cancellationToken)
     {
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (creating && IsQuarantined)
-            {
-                onCommitted(this);
-                return;
-            }
             if (Activation != ActivationMode.Automatic)
                 throw new InvalidOperationException("Held or disabled subscriptions cannot attach to a transport. Use explicit test delivery for eligible held subscriptions.");
             if (_state != EventSubscriptionState.Pending && _state != EventSubscriptionState.Inactive)
@@ -122,8 +117,9 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
                 throw new InvalidOperationException($"Cannot activate subscription in state {_state}");
             }
 
-            _state = EventSubscriptionState.Active;
+            Transport = null;
             ActivatedAt = DateTime.UtcNow;
+            _state = EventSubscriptionState.Active;
             onCommitted(this);
         }
         finally
@@ -147,8 +143,8 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
                 throw new InvalidOperationException($"Cannot deactivate subscription in state {_state}");
             }
 
-            _state = EventSubscriptionState.Inactive;
             DeactivatedAt = DateTime.UtcNow;
+            _state = EventSubscriptionState.Inactive;
             onCommitted(this);
         }
         finally

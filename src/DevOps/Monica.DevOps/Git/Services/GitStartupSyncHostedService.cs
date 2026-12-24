@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
@@ -15,11 +14,10 @@ namespace Monica.DevOps.Git.Services;
 /// </summary>
 public sealed class GitStartupSyncHostedService(
     IGitRepositoryService repositoryService,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<GitStartupSyncHostedService> logger)
-    : MoBackgroundService(observableManager, hostedServiceOptions, serviceScopeFactory, logger)
+    : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger)
 {
     /// <inheritdoc />
     public override string ServiceName => "GitStartupSyncHostedService";

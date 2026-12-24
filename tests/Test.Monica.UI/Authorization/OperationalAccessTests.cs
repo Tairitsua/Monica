@@ -112,8 +112,8 @@ public sealed class OperationalAccessTests
         }
         Assert.Equal(read, (await scope.Resolve<ExecutionPipelineCatalogFacade>().GetSnapshotAsync()).Status);
         var instances = scope.Resolve<ObservableInstanceFacade>();
-        Assert.Equal(read, (await instances.GetAllInstancesAsync()).Status);
-        Assert.Equal(ResultStatus.Unauthorized, (await instances.ClearInstanceHistoryAsync("missing")).Status);
+        Assert.Equal(read, (await instances.CaptureAsync(TestContext.Current.CancellationToken)).Status);
+        Assert.Equal(ResultStatus.Unauthorized, (await instances.ClearInstanceHistoryAsync(new("missing", "old"), TestContext.Current.CancellationToken)).Status);
     }
 
     [Theory]

@@ -9,7 +9,7 @@
                 <strong class="mo-vl-display__value">@_matches.Length.ToString("N0")</strong>
                 <span class="mo-vl-display__unit">@L["Design:ExUnit"]</span>
             </div>
-            <p class="oi-reg-sub">@L["Design:ExSub", Evidence.Capture.LifetimeExceptions.ToString("N0"), Evidence.EvictedExceptions.ToString("N0"), Evidence.SourceCount]</p>
+            <p class="oi-reg-sub">@L["Design:ExSub", Evidence.Capture.LifetimeExceptions.ToString("N0"), Evidence.EvictedExceptions.ToString("N0"), Evidence.SourceCount, Evidence.Resources.Sum(item => item.Snapshot.Window?.Cleared ?? 0).ToString("N0")]</p>
         </div>
         <p class="mo-vl-lede">@Finding()</p>
     </div>
@@ -130,7 +130,7 @@
                     var item = Evidence.Evicted[index];
                     if (index != 0) { <text>, </text> }
                     <button type="button" class="mo-vl-mark mo-vl-role--warning"
-                            @onclick='() => Inspect.InvokeAsync(new(item.Id, "exceptions"))'>@item.Name (@item.RetainedExceptions.Length / @item.Snapshot.TotalExceptions)</button>
+                            @onclick='() => Inspect.InvokeAsync(new(item.Id, "exceptions"))'>@item.Name (@item.Retained / @(item.Snapshot.Window?.Total))</button>
                 }
             </p>
         </div>
@@ -159,7 +159,7 @@
             @foreach (var level in VisibleLevels())
             {
                 var total = _levelBase.Count(item => item.Level == level);
-                var role = Enum.TryParse<LogLevel>(level, out var value) ? TrackerEvidence.LevelRole(value) : MoVisualRole.Neutral;
+                var role = Enum.TryParse<LogLevel>(level, out var value) ? ResourceEvidence.LevelRole(value) : MoVisualRole.Neutral;
                 <MoFilterChip Label="@L[$"Design:Levels:{level}"]" Count="@total" Role="role" Pill="true" ShowDot="true"
                               Class="mo-vl-chip--instrument" Selected="@(Query["level"] == level)"
                               data-mo-query-key="level" value="@level" data-mo-toggle data-mo-reset-keys="section" data-mo-replace />
@@ -179,16 +179,16 @@
                 <select class="mo-input mo-select-compact" aria-label="@L["Design:AllSources"]" value="@(Query["source"] ?? "")"
                         data-mo-query-key="source" data-mo-reset-keys="section" data-mo-replace>
                     <option value="@string.Empty">@L["Design:AllSources"]</option>
-                    @foreach (var tracker in Evidence.Trackers.Where(item => item.RetainedExceptions.Length > 0))
-                    { <option value="@tracker.Id">@tracker.Name (@tracker.RetainedExceptions.Length)</option> }
+                    @foreach (var resource in Evidence.Resources.Where(item => item.Retained > 0))
+                    { <option value="@resource.Id">@resource.Name (@resource.Retained)</option> }
                 </select>
             </div>
             <div class="oi-select">
                 <select class="mo-input mo-select-compact" aria-label="@L["Design:AllGroups"]" value="@(Query["group"] ?? "")"
                         data-mo-query-key="group" data-mo-reset-keys="section" data-mo-replace>
                     <option value="@string.Empty">@L["Design:AllGroups"]</option>
-                    @foreach (var group in Evidence.Groups.Where(group => group.Any(item => item.RetainedExceptions.Length > 0)))
-                    { <option value="@group.Key">@GroupName(group.First()) (@group.Sum(item => item.RetainedExceptions.Length))</option> }
+                    @foreach (var group in Evidence.Groups.Where(group => group.Any(item => item.Retained > 0)))
+                    { <option value="@group.Key">@GroupName(group.First()) (@group.Sum(item => item.Retained))</option> }
                 </select>
             </div>
         </div>
@@ -213,26 +213,26 @@
         <ol class="oi-ex-ledger">
             @foreach (var row in _matches.Skip(Page * PageSize).Take(PageSize))
             {
-                <li class="oi-ex-item" @key="(row.Tracker.Id, row.Entry.Sequence)">
+                <li class="oi-ex-item" @key="(row.Source.Id, row.Entry.Sequence)">
                     <div class="oi-ex-seqcol">
                         <span class="oi-ex-seqnum mo-vl-mono">#@row.Entry.Sequence</span>
                         <time class="mo-vl-mono" datetime="@row.Entry.Timestamp.ToString("O")">@Time.Format(row.Entry.Timestamp)</time>
-                        <span class="mo-vl-capsule @TrackerEvidence.LevelRole(row.Entry.LogLevel).ToCssClass()">@L[$"Design:Levels:{row.Level}"]</span>
+                        <span class="mo-vl-capsule @ResourceEvidence.LevelRole(row.Entry.Level).ToCssClass()">@L[$"Design:Levels:{row.Level}"]</span>
                     </div>
                     <div class="oi-ex-body">
                         <div class="oi-ex-type mo-vl-mono">@ObservableMarkup.Breakable(row.Type)</div>
                         <p class="oi-ex-msg">@row.Exception.Message</p>
-                        <p class="oi-ex-ctx">@row.Entry.Message</p>
+                        <p class="oi-ex-ctx">@row.Entry.Category · @row.Entry.Template</p>
                         <div class="oi-ex-src">
-                            <strong>@row.Tracker.Name</strong>
-                            <ObservableStatus Snapshot="row.Tracker.Snapshot" />
-                            <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@GroupName(row.Tracker)</span>
-                            <code class="mo-vl-mono">@ObservableMarkup.Breakable(row.Tracker.Id)</code>
+                            <strong>@row.Source.Name</strong>
+                            <ObservableStatus Snapshot="row.Source.Snapshot" />
+                            <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@GroupName(row.Source)</span>
+                            <code class="mo-vl-mono">@ObservableMarkup.Breakable(row.Source.Id)</code>
                         </div>
                     </div>
                     <div class="oi-ex-act">
                         <button type="button" class="mo-button" data-size="small" data-variant="outlined"
-                                @onclick='() => Inspect.InvokeAsync(new(row.Tracker.Id, "exceptions", row.Entry.Sequence))'>
+                                @onclick='() => Inspect.InvokeAsync(new(row.Source.Id, "exceptions", row.Entry.Sequence))'>
                             @L["Design:InspectSeq", row.Entry.Sequence] <MoIcon Icon="@MoIcons.ArrowUpRight" />
                         </button>
                     </div>

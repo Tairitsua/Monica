@@ -15,6 +15,12 @@ public static class DataChannelMetricNames
     /// </summary>
     public const string Messages = "monica.datachannel.messages";
 
+    /// <summary>Accepted pipeline deliveries by direction and outcome.</summary>
+    public const string Deliveries = "monica.datachannel.deliveries";
+
+    /// <summary>Elapsed pipeline delivery time including cleanup, in seconds.</summary>
+    public const string DeliveryDuration = "monica.datachannel.delivery.duration";
+
     /// <summary>Endpoint attempts by direction and write state.</summary>
     public const string Writes = "monica.datachannel.writes";
 

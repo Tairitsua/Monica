@@ -36,7 +36,7 @@ Identify targets by `EventSubscriptionId` (not display names), and read registra
 | No topic snapshot | Normal for local buses; for distributed buses it means unreported, **not** healthy. |
 | `ProcessedMessages` / last errors | Process-local sampled counters (last 10 errors survive recovery to `Healthy` and do not prove current failure). |
 
-Groups gate readiness independently. Topics show the least healthy owner's `StateMessage`. Recovery counts track transitions into `Recovering` (automatic retry). For `Blocked`, inspect the partition and offset, repair and restart the consumer. Other partitions can continue.
+Groups gate readiness independently. Each distributed subscription contributes its own current transport state to the passive resource view. A shared topic can have a healthy owner and a failed owner at the same time. Match handler errors by `InstanceId` to the subscription ID. Removing a subscription removes its resource. Topics show the least healthy owner's `StateMessage`. Recovery counts track transitions into `Recovering` (automatic retry). For `Blocked`, inspect the partition and offset, repair and restart the consumer. Other partitions can continue. A Kafka consumer cleanup failure prevents reuse of that topic, owner and receiver group until the host restarts. The topic retains the restart reason even if the affected registration is removed. Other groups remain independent.
 
 Kafka awaits assignment. One connection warning need not invalidate membership. After total disconnection, reassignment, owned records, confirmed commits or bounded idle reads of committed offsets can restore readiness. Empty polls cannot. Blocked partitions and unconfirmed commit failures prevent readiness.
 

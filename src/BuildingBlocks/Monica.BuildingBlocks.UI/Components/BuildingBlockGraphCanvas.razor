@@ -326,7 +326,7 @@
 
     private static int Severity(string? status) => status switch
     {
-        "Faulted" => 5, "Degraded" => 4, "Initializing" => 3, "Inactive" => 2, "Healthy" => 1, _ => 0
+        "Unhealthy" => 5, "Degraded" => 4, "Initializing" => 3, "Inactive" => 2, "Healthy" => 1, _ => 0
     };
 
     public ValueTask DisposeAsync()

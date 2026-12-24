@@ -1,7 +1,5 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Monica.Core.ApplicationRoles;
-using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Core.ObservableInstance.Models;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Abstractions.Pipeline;
@@ -14,7 +12,7 @@ namespace Monica.DataChannel.Pipeline;
 /// Acts as the core component of a data channel and is responsible for data transport, transformation, and processing.
 /// Manages how endpoints and middleware are connected and coordinated.
 /// </summary>
-public class ChannelPipeline : IObservableInstance
+public class ChannelPipeline
 {
     private readonly object _initializationGate = new();
     private readonly object _registrationGate = new();
@@ -29,17 +27,23 @@ public class ChannelPipeline : IObservableInstance
     private string? _initializationError;
     private bool _isDisposed;
     private Task? _disposalTask;
-    private IRoleHealthStateProvider? _roleHealth;
-    private string? _roleId;
-    private RoleWorkAdmission? _admission;
-    private CancellationToken _hostStopping;
+    private static readonly ActivitySource ActivitySource = new(Metrics.DataChannelMetricNames.MeterName);
+    private DateTime _updatedAt = DateTime.UtcNow;
+    internal ILogger<ChannelPipeline> Logger { get; }
+    internal DateTime RegisteredAt { get; } = DateTime.UtcNow;
+    internal ChannelProgress Inbound { get; } = new(ChannelFlow.PeerToLocal);
+    internal ChannelProgress Outbound { get; } = new(ChannelFlow.LocalToPeer);
+    private Metrics.MessageMetrics? _metrics;
     private IServiceProvider? _services;
     internal TypedChannelPlan? TypedPlan { get; private set; }
     private volatile ChannelGeneration? _generation;
     internal ChannelGeneration? CurrentGeneration => _generation;
     internal Guid Generation => _generation?.Id ?? Guid.Empty;
-    /// <summary>Whether a typed channel is draining. Source adapters retain ownership until admitted work is settled.</summary>
-    public bool IsIngressClosed => _generation?.Closing == true;
+    /// <summary>Whether the channel has closed admission. Source adapters retain unsettled input for redelivery.</summary>
+    public bool IsIngressClosed
+    {
+        get { lock (_initializationGate) return !_acceptingDeliveries || _generation?.Closing == true; }
+    }
     /// <summary>Whether providers should emit their typed transport envelopes.</summary>
     public bool UsesTypedMessages => TypedPlan is not null;
     internal void SetTypedPlan(TypedChannelPlan plan, IServiceProvider services) => (TypedPlan, _services) = (plan, services);
@@ -51,6 +55,7 @@ public class ChannelPipeline : IObservableInstance
 
     internal void ConfigureOutputs(Metrics.MessageMetrics? metrics, bool inner, bool outer)
     {
+        _metrics = metrics;
         ChannelOutputTracker Create() => new(metrics, TimeProvider.System);
         if (inner) _createInnerOutput = Create;
         if (outer) _createOuterOutput = Create;
@@ -73,15 +78,9 @@ public class ChannelPipeline : IObservableInstance
         return output is null ? destination.ReceiveDataAsync(data) : output.DispatchAsync(destination, data);
     }
 
-    internal void BindRole(string roleId, IRoleHealthStateProvider health, CancellationToken hostStopping) =>
-        (_roleId, _roleHealth, _hostStopping, _admission) = (roleId, health, hostStopping, new RoleWorkAdmission());
+    /// <summary>Host shutdown token for ordinary deliveries. Typed deliveries follow their generation drain deadline.</summary>
+    public CancellationToken HostStopping { get; }
 
-    /// <summary>Whether the owning role has stopped admitting pipeline work.</summary>
-    public bool IsRoleQuarantined => _roleId is not null && _roleHealth!.IsRoleFaulted(_roleId);
-    /// <summary>Host shutdown token used to interrupt a graceful role drain.</summary>
-    public CancellationToken HostStopping => _hostStopping;
-
-    internal Task DrainRoleDeliveriesAsync() => _admission?.CloseAndDrainAsync() ?? Task.CompletedTask;
     /// <summary>
     /// Gets or sets the inner endpoint.
     /// Handles data flowing from the outer side into the inner side.
@@ -97,9 +96,12 @@ public class ChannelPipeline : IObservableInstance
     public IPipelineEndpoint OuterEndpoint { get; set; }
 
     /// <summary>
-    /// Gets or sets the unique pipeline identifier.
+    /// Gets the unique pipeline identifier.
     /// </summary>
-    public string Id { get; set; }
+    public string Id { get; }
+
+    /// <summary>Unique registration identifier retained across reconnects and setup restarts.</summary>
+    public string InstanceId { get; } = Guid.NewGuid().ToString("N");
 
     /// <summary>
     /// Gets or sets the pipeline group identifier.
@@ -129,56 +131,24 @@ public class ChannelPipeline : IObservableInstance
         {
             lock (_initializationGate)
             {
-                if (_acceptingDeliveries) _isNotAvailable = value;
+                if (!_acceptingDeliveries || _isNotAvailable == value) return;
+                _isNotAvailable = value;
+                _updatedAt = DateTime.UtcNow;
             }
         }
     }
 
-    /// <summary>
-    /// Gets or sets the observable tracker used to record runtime state and exceptions.
-    /// </summary>
-    public ObservableInstanceTracker ObservableTracker { get; set; } = null!;
-
-    /// <summary>
-    /// Gets a value indicating whether the pipeline has recorded exceptions.
-    /// </summary>
-    public bool HasExceptions => ObservableTracker?.HasExceptions ?? false;
-
-    /// <summary>
-    /// Initializes a new instance of <see cref="ChannelPipeline"/>.
-    /// </summary>
-    /// <param name="innerEndpoint">The inner endpoint.</param>
-    /// <param name="outerEndpoint">The outer endpoint.</param>
-    /// <param name="id">The pipeline identifier.</param>
-    /// <param name="observableManager">The observable instance registry.</param>
-    /// <param name="logger">The host-owned pipeline logger.</param>
-    /// <param name="maxHistorySize">The maximum observable history size.</param>
-    /// <param name="groupId">An optional pipeline group identifier.</param>
-    internal ChannelPipeline(
-        IPipelineEndpoint innerEndpoint,
-        IPipelineEndpoint outerEndpoint,
-        string id,
-        IObservableInstanceRegistry observableManager,
-        ILogger<ChannelPipeline> logger,
-        int maxHistorySize,
-        string? groupId = null)
+    internal ChannelPipeline(IPipelineEndpoint innerEndpoint, IPipelineEndpoint outerEndpoint, string id,
+        ILogger<ChannelPipeline> logger, CancellationToken hostStopping, string? groupId)
     {
+        Logger = logger;
+        HostStopping = hostStopping;
         InnerEndpoint = innerEndpoint;
         OuterEndpoint = outerEndpoint;
         Id = id;
         GroupId = groupId;
         RegisterComponent(innerEndpoint, PipelineComponentStage.InnerEndpoint, 0);
         RegisterComponent(outerEndpoint, PipelineComponentStage.OuterEndpoint, 0);
-
-        // Register the pipeline with the observable tracker.
-        ObservableTracker = observableManager.Register(id, opt =>
-        {
-            opt.MaxHistorySize = maxHistorySize;
-            opt.InstanceName = id;
-            opt.InstanceType = typeof(ChannelPipeline);
-            opt.GroupId = groupId;
-            opt.Logger = logger;
-        });
     }
 
     /// <summary>
@@ -303,7 +273,7 @@ public class ChannelPipeline : IObservableInstance
         return state;
     }
 
-    internal IEnumerable<(PipelineComponentInfo Info, object? State)> TypedStages(ChannelGeneration? generation)
+    internal IEnumerable<PipelineComponentInfo> TypedStages(ChannelGeneration? generation, bool includeDetails)
     {
         if (TypedPlan is not { } plan) yield break;
         foreach (var direction in new[] { plan.ToLocal, plan.ToPeer }.OfType<ChannelDeliveryPlan>())
@@ -311,9 +281,9 @@ public class ChannelPipeline : IObservableInstance
             for (var i = 0; i < direction.MiddlewareCount; i++)
             {
                 var step = direction.Steps[i];
-                var state = GetTypedStageState(generation, direction, i);
+                var state = generation?.FindStage(direction.Direction, i);
                 var key = $"{generation?.Id:N}/{direction.Direction}/{i}";
-                yield return (new PipelineComponentInfo(step, direction.Direction, i, key, state), state?.Value);
+                yield return new PipelineComponentInfo(step, direction.Direction, i, key, state, includeDetails);
             }
         }
     }
@@ -350,63 +320,15 @@ public class ChannelPipeline : IObservableInstance
         }
     }
 
-    internal (bool IsInitialized, bool IsInitializing, bool IsNotAvailable, string? Error) CaptureInitializationState()
+    internal (bool IsInitialized, bool IsInitializing, bool IsNotAvailable, string? Error, DateTime UpdatedAt) CaptureInitializationState()
     {
-        lock (_initializationGate) return (_isInitialized, _isInitializing, _isNotAvailable, _initializationError);
-    }
-
-    /// <summary>
-    /// Records exception details in the observable tracker.
-    /// </summary>
-    /// <param name="exception">The exception that occurred.</param>
-    /// <param name="source">The source object that caused the exception.</param>
-    /// <param name="description">An optional description of the exception.</param>
-    public void CollectException(Exception exception, object source, string? description = null)
-    {
-        var message = description ?? exception.Message;
-        ObservableTracker.RecordState(message, PipelineState.Error, exception);
-    }
-
-    /// <summary>
-    /// Records a pipeline state transition.
-    /// </summary>
-    /// <param name="state">The new state.</param>
-    /// <param name="message">The state description.</param>
-    public void RecordState(PipelineState state, string message)
-    {
-        ObservableTracker.RecordState(message, state);
-    }
-
-    /// <summary>
-    /// Records an exception and switches the pipeline to the error state.
-    /// </summary>
-    /// <param name="exception">The exception instance.</param>
-    /// <param name="message">The exception description.</param>
-    public void RecordException(Exception exception, string message)
-    {
-        ObservableTracker.RecordState(message, PipelineState.Error, exception);
-    }
-
-    /// <summary>
-    /// Gets all recorded exceptions.
-    /// </summary>
-    public IReadOnlyList<ObservableStateEntry> GetExceptions()
-    {
-        return ObservableTracker.GetExceptions();
-    }
-
-    /// <summary>
-    /// Gets the most recent exception records.
-    /// </summary>
-    public IReadOnlyList<ObservableStateEntry> GetRecentExceptions(int count)
-    {
-        return ObservableTracker.GetRecentExceptions(count);
+        lock (_initializationGate) return (_isInitialized, _isInitializing, _isNotAvailable, _initializationError, _updatedAt);
     }
 
     /// <summary>
     /// Sends data through the pipeline.
     /// The data is processed by transform middleware and then dispatched to the opposite endpoint based on its source side.
-    /// Caller cancellation follows the entire delivery, including replacement contexts. Host shutdown also cancels role-owned deliveries.
+    /// Caller cancellation follows the entire delivery, including replacement contexts. Host shutdown cancels ordinary deliveries. Typed generations drain before cancellation.
     /// </summary>
     /// <param name="data">The data context to send.</param>
     /// <returns>A task that represents the asynchronous send operation.</returns>
@@ -414,8 +336,6 @@ public class ChannelPipeline : IObservableInstance
     {
         var cancellationToken = data.CancellationToken;
         cancellationToken.ThrowIfCancellationRequested();
-        using var delivery = _admission?.TryEnter();
-        if (_roleId is not null && (delivery is null || IsRoleQuarantined)) throw new RoleUnavailableException(_roleId);
         ChannelGeneration? generation;
         lock (_initializationGate)
         {
@@ -427,79 +347,110 @@ public class ChannelPipeline : IObservableInstance
         }
         if (generation is not null)
         {
-            using var admitted = generation.Enter();
-            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, generation.Cancellation);
-            data.CancellationToken = cancellation.Token;
+            generation.Enter();
             try
             {
+                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, generation.Cancellation);
+                data.CancellationToken = cancellation.Token;
                 await generation.Ready.WaitAsync(cancellation.Token);
                 await DeliverAsync(data, cancellation.Token);
             }
-            finally { data.CancellationToken = cancellationToken; }
+            finally
+            {
+                data.CancellationToken = cancellationToken;
+                generation.Leave();
+            }
             return;
         }
-        if (!_hostStopping.CanBeCanceled)
+        if (!HostStopping.CanBeCanceled)
         {
             await DeliverAsync(data, cancellationToken);
             return;
         }
 
         using var linked = cancellationToken.CanBeCanceled
-            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _hostStopping) : null;
-        data.CancellationToken = linked?.Token ?? _hostStopping;
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, HostStopping) : null;
+        data.CancellationToken = linked?.Token ?? HostStopping;
         try { await DeliverAsync(data, data.CancellationToken); }
         finally { data.CancellationToken = cancellationToken; }
     }
 
     private async Task DeliverAsync(ChannelDataContext data, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (TypedPlan is { } typed)
-        {
-            var toLocal = data.Source == ChannelSide.Outer;
-            var direction = (toLocal ? typed.ToLocal : typed.ToPeer)
-                ?? throw new InvalidOperationException($"Delivery direction from {data.Source} is disabled on '{Id}'.");
-            await direction.DeliverAsync(_services!, data, this, toLocal ? InnerEndpoint : OuterEndpoint, cancellationToken);
-            return;
-        }
-        // Run transform middleware.
-        foreach (var middleware in TransformMiddlewares)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                data = await middleware.PassAsync(data);
-                data.CancellationToken = cancellationToken;
-            }
-            catch (Exception ex)
-            {
-                CollectException(ex, middleware);
-                throw;
-            }
-        }
-
-
-        cancellationToken.ThrowIfCancellationRequested();
-        // Dispatch to the target endpoint.
+        var source = data.Source;
+        var toLocal = source == ChannelSide.Outer;
+        var progress = toLocal ? Inbound : Outbound;
+        var direction = toLocal ? nameof(ChannelFlow.PeerToLocal) : nameof(ChannelFlow.LocalToPeer);
+        var started = Stopwatch.GetTimestamp();
+        using var activity = ActivitySource.StartActivity("channel.deliver");
+        activity?.SetTag("channel.id", Id);
+        activity?.SetTag("channel.instance.id", InstanceId);
+        activity?.SetTag("channel.direction", direction);
+        progress.Receive();
+        var result = "failed";
+        var stage = 0;
+        var destination = toLocal ? InnerEndpoint : OuterEndpoint;
+        var plan = toLocal ? TypedPlan?.ToLocal : TypedPlan?.ToPeer;
         try
         {
-            if (data.Source == ChannelSide.Outer)
-            {
-                await DispatchAsync(InnerEndpoint, data);
-            }
-            else if(data.Source == ChannelSide.Inner)
-            {
-                await DispatchAsync(OuterEndpoint, data);
-            }
             cancellationToken.ThrowIfCancellationRequested();
+            if (TypedPlan is not null)
+            {
+                if (plan is null) throw new InvalidOperationException($"Delivery direction from {source} is disabled on '{Id}'.");
+                await plan.DeliverAsync(_services!, data, this, destination, cancellationToken);
+                if (data.FilterReason is { } reason)
+                {
+                    activity?.SetTag("channel.filter.reason", reason);
+                    progress.Filter();
+                    result = "filtered";
+                    return;
+                }
+            }
+            else
+            {
+                foreach (var middleware in TransformMiddlewares)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    data = await middleware.PassAsync(data);
+                    data.CancellationToken = cancellationToken;
+                    stage++;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                destination = data.Source == ChannelSide.Outer ? InnerEndpoint : OuterEndpoint;
+                await DispatchAsync(destination, data);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            progress.Complete();
+            result = "completed";
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            var targetEndpoint = data.Source == ChannelSide.Outer ? InnerEndpoint : OuterEndpoint;
-            CollectException(ex, targetEndpoint);
-            throw; // Rethrow to preserve the existing behavior.
+            progress.Cancel();
+            result = "cancelled";
+            throw;
+        }
+        catch (Exception error)
+        {
+            progress.Fail();
+            activity?.SetStatus(ActivityStatusCode.Error);
+            if (plan is not null) stage = data.FailureStage;
+            var component = plan is not null && (uint)stage < (uint)plan.Steps.Length ? plan.Steps[stage].ComponentType
+                : TypedPlan is null && stage < TransformMiddlewares.Count ? DeclaredType(TransformMiddlewares[stage])
+                : stage < 0 ? typeof(IServiceProvider) : DeclaredType(destination);
+            Logger.LogError(error,
+                "Delivery failed on {ChannelId} {ChannelInstanceId}, {Direction}, stage {StageIndex} ({ComponentType}).",
+                Id, InstanceId, direction, stage, component.FullName);
+            throw;
+        }
+        finally
+        {
+            activity?.SetTag("channel.result", result);
+            _metrics?.RecordDelivery(source, result, started);
         }
     }
+
+    private static Type DeclaredType(object component) =>
+        component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType();
 
     /// <summary>
     /// Initializes the pipeline and its components.
@@ -518,6 +469,7 @@ public class ChannelPipeline : IObservableInstance
             if (_isInitializing)
                 throw new InvalidOperationException($"Data channel '{Id}' is already initializing.");
             _isInitializing = true;
+            _updatedAt = DateTime.UtcNow;
             _isInitialized = false;
             _acceptingDeliveries = false;
             _initializationError = null;
@@ -535,6 +487,7 @@ public class ChannelPipeline : IObservableInstance
             if (_ownedEndpoints is { Count: > 0 }) await ReleaseEndpointsAsync();
             cancellationToken.ThrowIfCancellationRequested();
             _ownedEndpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToList();
+            var initializing = typeof(ChannelPipeline);
             try
             {
                 if (TypedPlan is not null) _generation = new ChannelGeneration();
@@ -553,13 +506,8 @@ public class ChannelPipeline : IObservableInstance
                 }
                 foreach (var endpoint in _ownedEndpoints)
                 {
-                    try { await endpoint.InitAsync(cancellationToken); }
-                    catch (Exception exception)
-                    {
-                        CollectException(exception, endpoint,
-                            $"Data channel '{Id}' failed to initialize communication endpoint {endpoint.GetType().Name}.");
-                        throw;
-                    }
+                    initializing = DeclaredType(endpoint);
+                    await endpoint.InitAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 _generation?.Open();
@@ -567,20 +515,24 @@ public class ChannelPipeline : IObservableInstance
             }
             catch (Exception failure)
             {
+                var cancelled = failure is OperationCanceledException && cancellationToken.IsCancellationRequested;
+                if (!cancelled)
+                    Logger.LogError(failure, "Failed to initialize {ComponentType} on {ChannelId} {ChannelInstanceId}.",
+                        initializing.FullName, Id, InstanceId);
                 try { await ReleaseEndpointsAsync(); }
                 catch (Exception cleanup)
                 {
-                    var combined = new AggregateException(failure, cleanup);
-                    if (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-                        throw combined;
-                    initializationError = combined.Message;
+                    // Release reports the cleanup failure. Preserve caller cancellation if it initiated rollback.
+                    if (!cancelled) throw new AggregateException(failure, cleanup);
                 }
                 throw;
             }
         }
         catch (Exception exception)
         {
-            initializationError ??= exception.Message;
+            initializationError = exception is OperationCanceledException && cancellationToken.IsCancellationRequested
+                ? "Channel initialization was cancelled."
+                : $"Channel initialization failed ({exception.GetType().Name}).";
             throw;
         }
         finally
@@ -590,7 +542,8 @@ public class ChannelPipeline : IObservableInstance
                 _isInitialized = completed;
                 if (!completed) _isNotAvailable = true;
                 _isInitializing = false;
-                _initializationError = initializationError;
+                _updatedAt = DateTime.UtcNow;
+                _initializationError ??= initializationError;
             }
             if (lifecycleEntered) _lifecycleLock.Release();
         }
@@ -607,7 +560,7 @@ public class ChannelPipeline : IObservableInstance
             return _disposalTask ??= DisposeCoreAsync();
     }
 
-    /// <summary>Stops endpoints without retiring definitions or observable history. Cleanup cannot be abandoned.</summary>
+    /// <summary>Stops endpoints without retiring the registration. Cleanup cannot be abandoned.</summary>
     internal async Task StopAsync()
     {
         await _lifecycleLock.WaitAsync();
@@ -642,7 +595,7 @@ public class ChannelPipeline : IObservableInstance
             catch (Exception error)
             {
                 var failure = (Exception?)settlement.Exception ?? error;
-                CollectException(failure, this);
+                Logger.LogError(failure, "Ingress drain failed on {ChannelId} {ChannelInstanceId}.", Id, InstanceId);
                 (failures ??= []).Add(failure);
             }
         }
@@ -656,7 +609,8 @@ public class ChannelPipeline : IObservableInstance
             }
             catch (Exception error)
             {
-                CollectException(error, endpoints[i]);
+                Logger.LogError(error, "Failed to release {ComponentType} on {ChannelId} {ChannelInstanceId}.",
+                    DeclaredType(endpoints[i]).FullName, Id, InstanceId);
                 (failures ??= []).Add(error);
             }
         }
@@ -668,7 +622,10 @@ public class ChannelPipeline : IObservableInstance
         if (failures is not null)
         {
             var failure = new AggregateException($"Data channel '{Id}' cleanup failed.", failures);
-            lock (_initializationGate) _initializationError = failure.Message;
+            lock (_initializationGate)
+                _initializationError = endpoints.Count == 0
+                    ? "Channel ingress drain failed. Reinitialize before resuming delivery."
+                    : "Channel cleanup failed. Retry cleanup before reopening. Restart the host if release cannot be confirmed.";
             throw failure;
         }
     }
@@ -686,8 +643,7 @@ public class ChannelPipeline : IObservableInstance
                 _acceptingDeliveries = false;
             }
 
-            try { await ReleaseEndpointsAsync(); }
-            finally { ObservableTracker?.Dispose(); }
+            await ReleaseEndpointsAsync();
         }
         finally { _lifecycleLock.Release(); }
     }

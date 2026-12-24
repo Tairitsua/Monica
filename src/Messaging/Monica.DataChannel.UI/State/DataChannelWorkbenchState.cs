@@ -43,7 +43,7 @@ public sealed class DataChannelWorkbenchState(DataChannelFacade facade,
             HasAttemptedCapture = true;
             try
             {
-                // The detached facade reads synchronous provider metadata. Keep it off the circuit renderer.
+                // Large directories can require synchronous snapshot work. Keep it off the circuit renderer.
                 var result = await Task.Run(() => facade.GetManagementSnapshotAsync(cancellationToken), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (result.IsFailure())
@@ -71,18 +71,19 @@ public sealed class DataChannelWorkbenchState(DataChannelFacade facade,
         }
     }
 
-    /// <summary>Clears all retained observable history for one channel while preserving lifetime counters.</summary>
+    /// <summary>Clears retained exception evidence for one channel while preserving lifetime counters.</summary>
     /// <param name="channelId">The exact identifier frozen before confirmation.</param>
+    /// <param name="registrationId">The registration seen before confirmation.</param>
     /// <param name="cancellationToken">Cancels admission and suppresses adoption after retirement.</param>
     /// <returns>The actual clear outcome; clearing does not recover a pipeline or acknowledge a fault.</returns>
-    /// <remarks>The underlying synchronous tracker clear cannot be interrupted once admitted.</remarks>
-    public async Task<Result> ClearHistoryAsync(string channelId, CancellationToken cancellationToken)
+    /// <remarks>The underlying synchronous monitor clear cannot be interrupted once admitted.</remarks>
+    public async Task<Result> ClearHistoryAsync(string channelId, string registrationId, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await facade.ClearChannelExceptionsAsync(channelId);
+            var result = await facade.ClearChannelExceptionsAsync(channelId, registrationId);
             cancellationToken.ThrowIfCancellationRequested();
             return result;
         }

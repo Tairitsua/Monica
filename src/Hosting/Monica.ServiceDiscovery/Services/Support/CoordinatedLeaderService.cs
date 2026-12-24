@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Extensions;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Locker.Leases;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
@@ -25,11 +24,10 @@ public abstract class CoordinatedLeaderService(
     ILeaderElectionService leaderService,
     IOptions<ModuleServiceDiscoveryOption> options,
     IServiceRegistrationCoordinator coordinator,
-    IObservableInstanceRegistry observableManager,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
     ILogger logger,
-    TimeProvider? timeProvider = null) : MoBackgroundService(observableManager, hostedServiceOptions, serviceScopeFactory, logger)
+    TimeProvider? timeProvider = null) : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger)
 {
     /// <summary>Host-owned discovery configuration.</summary>
     protected readonly ModuleServiceDiscoveryOption Options = options.Value;
@@ -50,9 +48,8 @@ public abstract class CoordinatedLeaderService(
     public bool IsCurrentlyLeader => LeaderService.IsLeader;
     /// <inheritdoc />
     public override string? ServiceGroupId => nameof(ModuleServiceDiscovery);
-    /// <summary>The most recent lifecycle failure, if any.</summary>
-    public string? InitializationError => RuntimeInfo.StateHistory.Where(item => item.Exception is not null)
-        .OrderByDescending(item => item.Timestamp).FirstOrDefault()?.Exception?.GetMessageRecursively();
+    /// <summary>Current initialization or leadership fault, cleared on recovery.</summary>
+    public string? InitializationError => RuntimeInfo.CurrentFailure;
 
     /// <inheritdoc />
     protected sealed override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)

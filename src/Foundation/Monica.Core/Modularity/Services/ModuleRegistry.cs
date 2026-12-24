@@ -534,7 +534,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         var authority = (IApplicationCompositionModule)registration.ModuleSingleton;
         application.PrepareApplication(() => authority.PrepareApplication(monica, builder));
         application.FreezeApplicationInputs();
-        if (application.TypeActivation is Monica.Core.ApplicationRoles.IRoleStartupFaultPolicy policy)
+        if (application.TypeActivation is Monica.Core.ApplicationRoles.IRolePlacement policy)
         {
             foreach (var preflight in Registrations.Values.Where(item => item.DisabledReason is null)
                          .Select(item => item.ModuleSingleton).OfType<Monica.Core.ApplicationRoles.IRoleStartupPreflight>())

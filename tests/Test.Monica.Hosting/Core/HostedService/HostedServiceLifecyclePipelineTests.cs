@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Execution;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
-using Monica.Core.ObservableInstance.Services;
 using Monica.Modules;
 using Xunit;
 
@@ -23,7 +22,6 @@ public sealed class HostedServiceLifecyclePipelineTests
         await using var provider = CreateProvider(steps);
         using var service = new TestBackgroundService(
             steps,
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
             Options.Create(new ModuleHostedServiceOption()),
             provider.GetRequiredService<IServiceScopeFactory>());
 
@@ -32,7 +30,7 @@ public sealed class HostedServiceLifecyclePipelineTests
         await service.StopAsync(CancellationToken.None)
             .WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
 
-        service.RuntimeInfo.StateHistory.Should().NotContain(step => step.CurrentState == HostedServiceState.Faulted);
+        service.RuntimeInfo.IsFaulted.Should().BeFalse();
         steps.Should().Equal(
             "Start:pipeline-before",
             "start:starting",
@@ -53,8 +51,6 @@ public sealed class HostedServiceLifecyclePipelineTests
         await using var provider = CreateProvider(steps);
         var service = new TestHostedService(
             steps,
-            new ObservableInstanceRegistry(Options.Create(new ModuleObservableInstanceOption())),
-            Options.Create(new ModuleHostedServiceOption()),
             provider.GetRequiredService<IServiceScopeFactory>());
 
         await service.StartAsync(CancellationToken.None)
@@ -101,11 +97,9 @@ public sealed class HostedServiceLifecyclePipelineTests
 
     private sealed class TestBackgroundService(
         ConcurrentQueue<string> steps,
-        ObservableInstanceRegistry observableInstanceRegistry,
         IOptions<ModuleHostedServiceOption> options,
         IServiceScopeFactory serviceScopeFactory)
         : MoBackgroundService(
-            observableInstanceRegistry,
             options,
             serviceScopeFactory,
             NullLogger<TestBackgroundService>.Instance)
@@ -155,12 +149,8 @@ public sealed class HostedServiceLifecyclePipelineTests
 
     private sealed class TestHostedService(
         ConcurrentQueue<string> steps,
-        ObservableInstanceRegistry observableInstanceRegistry,
-        IOptions<ModuleHostedServiceOption> options,
         IServiceScopeFactory serviceScopeFactory)
         : MoHostedService(
-            observableInstanceRegistry,
-            options,
             serviceScopeFactory,
             NullLogger<TestHostedService>.Instance)
     {

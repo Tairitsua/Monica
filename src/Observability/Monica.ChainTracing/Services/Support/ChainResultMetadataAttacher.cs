@@ -1,6 +1,5 @@
 using System.Dynamic;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http;
 using Monica.Core;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Models;
@@ -13,9 +12,7 @@ using Monica.ChainTracing.Models;
 namespace Monica.ChainTracing.Services.Support;
 
 /// <summary>
-/// Attaches completed chain-trace metadata to a result envelope at the owning HTTP boundary. Shared by
-/// application endpoint tracing and the exception-response diagnostics hook so normal and exception paths expose
-/// the same correlation members.
+/// Attaches completed diagnostic chains to response envelopes. Public correlation belongs to result presentation.
 /// </summary>
 public sealed class ChainResultMetadataAttacher(
     IMonicaApplicationOptions applicationOptions,
@@ -25,24 +22,16 @@ public sealed class ChainResultMetadataAttacher(
     private readonly JsonSerializerOptions _json = serializer?.SerializerOptions ?? new(JsonSerializerDefaults.Web);
 
     /// <summary>
-    /// Marks the chain complete and attaches correlation metadata. The trace identifier is always public;
-    /// the chain itself (SQL text, parameter values, exception diagnostics) is reserved for hosts
-    /// that expose diagnostic details.
+    /// Marks the chain complete and attaches detailed diagnostics only on a debug host.
     /// </summary>
     /// <param name="chain">The active chain, if any.</param>
-    /// <param name="httpContext">The owning request context, when available.</param>
     /// <param name="response">The response envelope to enrich.</param>
-    public void Attach(ChainTraceContext? chain, HttpContext? httpContext, IResultEnvelope response)
+    public void Attach(ChainTraceContext? chain, IResultEnvelope response)
     {
         if (chain is null) return;
 
         chain.MarkComplete();
-        var traceId = ResultTraceId.Capture(httpContext);
-        if (!applicationOptions.DebugMode || chain.Root is null)
-        {
-            response.SetMetadata(ResultMetadataKeys.TraceId, traceId);
-            return;
-        }
+        if (!applicationOptions.DebugMode || chain.Root is null) return;
 
         response.Metadata ??= new ExpandoObject();
         var metadata = (IDictionary<string, object?>)response.Metadata;
@@ -59,7 +48,6 @@ public sealed class ChainResultMetadataAttacher(
 
         // Each host owns one top-level chain and one exception table. Forwarded tables live with their
         // remote call, preventing duplicate chains and ambiguous identifiers across service boundaries.
-        response.SetMetadata(ResultMetadataKeys.TraceId, traceId);
         metadata[ChainTraceContext.CHAIN_KEY] = chain.Root;
         if (chain.IsolatedNodes is not null)
         {

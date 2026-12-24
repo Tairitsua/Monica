@@ -18,6 +18,7 @@ public sealed class ChainTracingGenericHostTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.ConfigureApplication(options => options.DebugMode = true);
             monica.AddChainTracing();
         });
 

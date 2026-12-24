@@ -8,6 +8,7 @@ namespace Monica.DataChannel.Providers.TCP;
 
 internal sealed partial class TcpClientExtends : IAsyncDisposable
 {
+    internal ChannelPipeline? Pipe { get; init; }
     private readonly TcpConnectionRuntime _runtime;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 

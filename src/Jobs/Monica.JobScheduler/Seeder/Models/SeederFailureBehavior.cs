@@ -17,7 +17,6 @@ public enum SeederFailureBehavior
 
     /// <summary>
     /// Cancels remaining work in the owning role for this batch, or the entire batch for an unowned seeder.
-    /// Only an explicit RoleCriticalResource declaration requests role quarantine.
     /// </summary>
     FailFast
 }

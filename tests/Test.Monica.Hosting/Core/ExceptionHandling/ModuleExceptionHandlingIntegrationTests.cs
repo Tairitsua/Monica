@@ -253,6 +253,25 @@ public sealed class ModuleExceptionHandlingIntegrationTests
         diagnostics.Calls[0].HttpContext.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData("/success")]
+    [InlineData("/throw")]
+    [InlineData("/empty-rejection/413")]
+    [InlineData("/empty-rejection/415")]
+    public async Task HttpEnvelope_WithoutDiagnosticModules_ShouldPublishCorrelation(string path)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var application = await StartApplicationAsync(() => { });
+        using var response = await application.GetTestClient().GetAsync(path, token);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var metadata = document.RootElement.GetProperty("metadata");
+        var traceId = metadata.GetProperty("traceId").GetString();
+        Assert.Equal(32, traceId?.Length);
+        Assert.False(metadata.TryGetProperty("chain", out _));
+        if (!response.IsSuccessStatusCode)
+            Assert.Equal(traceId, metadata.GetProperty("error").GetProperty("traceId").GetString());
+    }
+
     private static async Task<WebApplication> StartApplicationAsync(Action onEndpointInvoked,
         bool includeExceptionDetails = false, CapturingLoggerProvider? loggerProvider = null,
         RecordingDiagnostics? diagnostics = null)
@@ -275,6 +294,7 @@ public sealed class ModuleExceptionHandlingIntegrationTests
 
         var application = builder.Build();
         application.UseMonica();
+        application.MapGet("/success", () => Result.Success().GetResponse()).WithMonicaEndpoint();
         application.MapPost("/required-json", (RequiredJsonRequest _) =>
         {
             onEndpointInvoked();
