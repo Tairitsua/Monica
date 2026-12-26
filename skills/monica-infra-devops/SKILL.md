@@ -1,9 +1,9 @@
 ---
 name: monica-infra-devops
-description: Register and operate Monica independent DevOps workbenches and host utilities, including Git working copies, FileOps, Terminal, Kubernetes, connectivity and text utilities, text comparison, and controlled OpenAPI workbench.
+description: Register and operate Monica workbenches for Git working copies, FileOps, Terminal, Kubernetes and OpenAPI.
 ---
 
-# Monica DevOps and host utilities
+# Monica DevOps and API explorer
 
 Register only the independent operational workbenches required by this host. Check each page and API boundary separately. See $monica-infra-ui (`references/shell-and-access.md`).
 
@@ -15,13 +15,6 @@ Register only the independent operational workbenches required by this host. Che
 | Browse and manage scoped host files | [FileOps workspace](references/fileops-workspace.md) |
 | Execute host commands or inspect terminal sessions and cancellation | [Terminal workspace](references/terminal-workspace.md) |
 | Inspect Kubernetes resources, operate Services, or publish NodePorts | [K8S operations](references/k8s-workspace.md) |
-
-## Host utilities and API explorer
-
-| Task | Read |
-| --- | --- |
-| Run host connectivity probes (ICMP/TCP/HTTP) or JSON/text transforms | [Utilities](references/utilities.md) |
-| Compare text in the workbench | [Diff workbench](references/diff-workbench.md) |
 | Browse OpenAPI contracts, configure workbench access or add toolbar links | [Swagger workbench](references/swagger-ui.md) |
 
 For embedded viewers, use `$monica-ui-components` → `references/diff.md`.

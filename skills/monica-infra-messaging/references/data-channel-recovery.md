@@ -10,7 +10,7 @@ For durable work, call `WriteWithOutcomeAsync` once in place of `WriteAsync`. In
 | `Indeterminate` | A target may have accepted some or all data. Reconcile before replay unless the protocol tolerates duplicates. |
 | `Completed` | All selected sends completed. A later pipeline error does not undo them. |
 
-TCP and UDP report local writes, serial includes flush, OpenWire awaits producer send, and Kafka requires `Persisted`. None proves remote processing. A partially successful TCP broadcast is indeterminate. Inspect `LastBroadcastFailure` for the affected connections.
+TCP and UDP report local writes. Kafka requires `Persisted`. None proves remote processing. A partially successful TCP broadcast is indeterminate. Inspect `LastBroadcastFailure` for the affected connections.
 
 For example, claim one durable queue head per ordered stream, commit that claim, then send outside the database transaction. The following application code uses a store whose updates check the attempt identity.
 

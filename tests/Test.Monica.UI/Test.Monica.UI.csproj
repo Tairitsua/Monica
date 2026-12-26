@@ -35,7 +35,6 @@
     <ProjectReference Include="../../src/UI/Monica.UI.Console/Monica.UI.Console.csproj" />
     <ProjectReference Include="../../src/UI/Monica.UI.Content/Monica.UI.Content.csproj" />
     <ProjectReference Include="../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
-    <ProjectReference Include="../../src/DevOps/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
     <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <ProjectReference Include="../Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />

@@ -1,6 +1,6 @@
 # Text comparison and embedded Diff viewers
 
-Reference `Monica.UI.Console` and register `monica.AddUIConsole()` inside `builder.AddMonica(...)`. A Console workbench already includes it. The service compares the text supplied by the caller in process. Authorize and redact the source documents before passing them to the comparison. Only the standalone workbench (`$monica-infra-devops` → `references/diff-workbench.md`) requires `DiffHighlight.View`.
+Reference `Monica.UI.Console` and register `monica.AddUIConsole()` inside `builder.AddMonica(...)`. A Console workbench already includes it. The service compares the text supplied by the caller in process. Authorize and redact the source documents before passing them to the comparison.
 
 ## Compare documents
 

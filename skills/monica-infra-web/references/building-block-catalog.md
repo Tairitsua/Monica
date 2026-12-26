@@ -11,6 +11,8 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
 | What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
 
+Applications declaring `IDataChannelSetup` reference the Labs package `Monica.DataChannel` directly. The catalog recognizes the implemented interface from discovery metadata without constructing the setup or activating its channels.
+
 For a job missing from the expected category, check the execution contract. The catalog recognizes `IJob` with `JobConfig.CronSchedule` as recurring. A parameterless `IJob` without a schedule and a typed `IJob<TArgs>` are triggered jobs. Only the typed form has a payload type. See `$monica-infra-jobs` → `references/scheduler.md#declare-recurring-and-triggered-jobs`.
 
 ## Read and share enum reference entries

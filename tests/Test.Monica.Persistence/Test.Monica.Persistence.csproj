@@ -12,8 +12,6 @@
     <ProjectReference Include="../../src/Observability/Monica.ChainTracing/Monica.ChainTracing.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
     <ProjectReference Include="../../src/Jobs/Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
-    <ProjectReference Include="../../src/Persistence/Monica.BlobStorage.Minio/Monica.BlobStorage.Minio.csproj" />
-    <ProjectReference Include="../../src/Persistence/Monica.BlobStorage/Monica.BlobStorage.csproj" />
     <ProjectReference Include="../../src/Persistence/Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
     <Using Include="Monica.Testing.Persistence" />

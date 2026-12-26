@@ -273,14 +273,6 @@
       "ReaderCount": "Active readers",
       "OpenReaders": "{0} active readers"
     },
-    "ActiveMq": {
-      "Title": "ActiveMQ session contract",
-      "Acknowledgement": "Acknowledgement",
-      "Session": "Duplex sessions",
-      "DuplexSessions": "Separate input and output sessions",
-      "DeliveryFailure": "Delivery failure",
-      "ListenerFailure": "The listener awaits delivery. On failure, NMS applies its redelivery policy."
-    },
     "Debugger": {
       "Title": "Stage message capture",
       "SamplingPoints": "Sampling points",

@@ -22,6 +22,7 @@
     <ProjectReference Include="../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../../src/Application/Monica.Authority/Monica.Authority.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel/Monica.DataChannel.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
     <ProjectReference Include="../../src/Application/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />

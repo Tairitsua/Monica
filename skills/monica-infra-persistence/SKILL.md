@@ -1,6 +1,6 @@
 ---
 name: monica-infra-persistence
-description: Use when integrating Monica repositories, transactions, object storage, transactional domain events, outbox, or inbox in an application, diagnosing save and commit behavior, or inspecting DbContext connections, activity, and migrations.
+description: Use when integrating Monica repositories, transactions, transactional domain events, outbox, or inbox in an application, diagnosing save and commit behavior, or inspecting DbContext connections, activity, and migrations.
 ---
 
 # Monica persistence
@@ -15,7 +15,6 @@ Repositories and UnitOfWork cover a local database operation; use transactional-
 | Place migration projects, consolidate databases, or define schema/history ownership | `$monica-application` (`references/05-database-migrations.md`) |
 | Inspect registered contexts, provider sessions, migration history, or migration updates | [Repository diagnostics](references/repository-diagnostics.md) |
 | Choose explicit rollback for business failures, Shared/Independent boundaries, or database participants | [Transactions](references/transactions.md) |
-| Store binary objects or select a Minio provider | [Blob storage](references/blob-storage.md) |
 | Choose before-commit effects or committed delivery; configure outbox, batch inbox, and projections | [Transactional events](references/transactional-events.md) |
 | Diagnose a failed or slow save, transaction, or delivery | [Troubleshooting](references/troubleshooting.md) |
 

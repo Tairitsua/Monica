@@ -126,23 +126,6 @@
                 </dl>
             </section>
         }
-        @if (DataChannelVisual.Transport(endpoint) == "ActiveMQ")
-        {
-            <section class="dc-kafka-box">
-                <h4>@L["Typed:ActiveMq:Title"]</h4>
-                <dl class="dc-key-values">
-                    <div><dt>@L["Typed:ActiveMq:Acknowledgement"]</dt><dd><code>AutoAcknowledge</code></dd></div>
-                    @if (endpoint.EndpointDirection == ConnectionDirection.InputAndOutput)
-                    {
-                        <div><dt>@L["Typed:ActiveMq:Session"]</dt><dd>@L["Typed:ActiveMq:DuplexSessions"]</dd></div>
-                    }
-                    @if (endpoint.EndpointDirection is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
-                    {
-                        <div><dt>@L["Typed:ActiveMq:DeliveryFailure"]</dt><dd>@L["Typed:ActiveMq:ListenerFailure"]</dd></div>
-                    }
-                </dl>
-            </section>
-        }
         @if (contract?.IsApplication != true)
         {
             <div class="dc-ep-meta">

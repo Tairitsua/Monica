@@ -15,7 +15,6 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 | Configure shared domain identities and display metadata for framework consumers | [Domain catalog](references/domain-catalog.md) |
 | Register services, inspect the container, or decorate an interface | [Service registration and inspection](references/dependency-injection.md) |
 | Register workers or diagnose their startup, state, and shutdown | [Hosted services](references/hosted-services.md) |
-| Register named or typed Polly resilience pipelines and telemetry enrichment | [Resilience pipelines](references/resilience.md) |
 | Inspect host identity, startup timing or opt-in self-restart | [System information](references/system-information.md) |
 | Inspect module discovery, activation and startup timing | [Module System workbench](references/host-composition.md#module-system-workbench) |
 | Configure unified debug disclosure, distinguish access/reveal policies, or inspect restart state | [Debug mode](references/debug-mode.md) |

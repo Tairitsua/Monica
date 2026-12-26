@@ -15,7 +15,6 @@
         "Monica.Application",
         "Monica.ApplicationModel",
         "Monica.Authority",
-        "Monica.BlobStorage",
         "Monica.BuildingBlocks",
         "Monica.BuildingBlocks.UI",
         "Monica.ChainTracing",
@@ -43,7 +42,6 @@
         "Monica.OpenTelemetry.UI",
         "Monica.Repository",
         "Monica.Repository.UI",
-        "Monica.Resilience",
         "Monica.ServiceDiscovery",
         "Monica.ServiceDiscovery.UI",
         "Monica.StateStore",
@@ -55,7 +53,6 @@
         "Monica.UI.Content",
         "Monica.UI.Host",
         "Monica.UI.Primitives",
-        "Monica.Utilities.UI",
         "Monica.WebApi",
         "Monica.WebApi.UI"
       ]
@@ -65,7 +62,6 @@
       "name": "Integrations",
       "promise": "Versioned adapters around external systems and provider boundaries.",
       "packages": [
-        "Monica.BlobStorage.Minio",
         "Monica.Configuration.EfCore",
         "Monica.Configuration.EventBus",
         "Monica.EventBus.Kafka",
@@ -87,9 +83,7 @@
         "Monica.AI",
         "Monica.AI.UI",
         "Monica.DataChannel",
-        "Monica.DataChannel.ActiveMQ",
         "Monica.DataChannel.Kafka",
-        "Monica.DataChannel.Serial",
         "Monica.DataChannel.UI",
         "Monica.DevOps",
         "Monica.DevOps.UI",

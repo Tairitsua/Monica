@@ -31,7 +31,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | A Console page or alias denies entry, or a visible action is forbidden | `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries` |
 | UI navigation works, but direct access or refresh returns 404 | `$monica-infra-ui` → `references/troubleshooting/routing-and-refresh.md` |
 | Markdown local images, Mermaid diagrams, or shared UI widgets misbehave | `$monica-ui-components` reference for that component |
-| Git, FileOps, Terminal, K8S, Utilities, or Swagger workbench fails | `$monica-infra-devops` reference for that workbench |
+| Git, FileOps, Terminal, K8S, or Swagger workbench fails | `$monica-infra-devops` reference for that workbench |
 
 ## Data, messaging, jobs, configuration, observability, and AI
 

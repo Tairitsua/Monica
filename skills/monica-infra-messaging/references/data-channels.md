@@ -2,7 +2,7 @@
 
 Use DataChannel (Labs) for a named bidirectional pipeline whose endpoints and middleware are owned by one running .NET host.
 
-A Generic Host declares and starts automatic channels through hosted services. In a web host, call `app.UseMonica()` and `app.MapMonica()` for HTTP components and management endpoints. `Monica.DataChannel` includes built-in UDP and TCP support; install `Monica.DataChannel.Serial` for serial ports, `Monica.DataChannel.ActiveMQ` for OpenWire, or `Monica.DataChannel.Kafka` for Kafka. TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host-owned connection registry. Install `Monica.DataChannel.UI` for the operator workbench.
+A Generic Host declares and starts automatic channels through hosted services. In a web host, call `app.UseMonica()` and `app.MapMonica()` for HTTP components and management endpoints. `Monica.DataChannel` includes built-in UDP and TCP support. Install `Monica.DataChannel.Kafka` for Kafka. TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host-owned connection registry. Install `Monica.DataChannel.UI` for the operator workbench.
 
 ## Register setups and send messages
 
@@ -33,10 +33,10 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 - `PeerToLocal` runs `ToLocalMiddleware` top to bottom before calling the local receiver. `LocalToPeer` runs `ToPeerMiddleware` top to bottom before sending to the peer. `Duplex` enables both directions on the same connection. The framework derives the provider direction from the flow. `ApplicationEndpoint<TReceiver, TWrite>` accepts an independent receiver and writer type. A disabled receiver stays inactive.
 - Use `Middleware.Use<TStep>(options)` for one registration-local configuration. `IChannelMiddleware<TIn,TOut>` returns the next value. Its other dependencies and the `IChannelReceiver<T>` share one async DI scope per delivery attempt. Each registration has its own instance and the framework releases them in reverse order before reporting completion. A direct provider-to-provider delivery omits the business scope. A typed Kafka filter may return `FilterResult.Filtered(reasonCode)` only on the path to Local. Broker-confirmed filtered records have their own counter.
 - `DataChannelRegistrationValidator.Validate(definitions)` reports duplicate IDs, incompatible message types and invalid local options before a connection opens. The host also checks available DI registrations. Treat local option objects as immutable. Observe typed stages by direction and ordinal. Register a capture point with `Middleware.Use<MessageDebugger<T>>(new CaptureOptions())`. Capture starts paused. While active, the stage freezes the full runtime message as JSON before the next step and retains the latest `MaxMessages` (default 32). Choose the count for the actual payload size and authorize operators for the full content. Closing the dialog does not stop capture.
-- Typed Kafka input is `KafkaInboundMessage`; a null value represents a tombstone and an empty value represents a zero-length record. `KafkaOutboundMessage` carries the raw value, optional key and ordered headers. Typed UDP input is a `UdpDatagram` with its sender, TCP emits `TcpChunk` and accepts `TcpWrite`, serial uses `ReadOnlyMemory<byte>`, and OpenWire text channels use `string`. TCP and serial framing factories create a decoder per socket epoch or port opening. UDP frames each datagram independently unless consecutive datagrams from the same sender are explicitly enabled.
+- Typed Kafka input is `KafkaInboundMessage`; a null value represents a tombstone and an empty value represents a zero-length record. `KafkaOutboundMessage` carries the raw value, optional key and ordered headers. Typed UDP input is a `UdpDatagram` with its sender. TCP emits `TcpChunk` and accepts `TcpWrite`. A TCP framing factory creates a decoder per socket epoch. UDP frames each datagram independently unless consecutive datagrams from the same sender are explicitly enabled.
 - On shutdown a typed channel closes admission in both directions, keeps targets available for admitted sends and permits source acknowledgement. `DrainTimeout` defaults to 30 seconds and requests cooperative cancellation when it expires. A target can have accepted a send whose source offset later replays.
 - Existing builder setups still use `SetOuterEndpoint`, `SetInnerEndpoint`, `ChannelDataContext` and the same registered transforms in both directions. Existing byte/string and metadata conventions below apply to that API.
-- With `Application:AutonomousWork = false`, setups stay `Held` until explicitly started in the host. Use `IDataChannelLifecycle.StartSetupAsync(setupId, stoppingToken)` with an ID from `GetSetups()`. Components that map HTTP middleware or routes during startup require Automatic startup. TCP, UDP, serial and Kafka support manual start.
+- With `Application:AutonomousWork = false`, setups stay `Held` until explicitly started in the host. Use `IDataChannelLifecycle.StartSetupAsync(setupId, stoppingToken)` with an ID from `GetSetups()`. Components that map HTTP middleware or routes during startup require Automatic startup. TCP, UDP and Kafka support manual start.
 - Declaration and materialization failures abort startup. Both role-owned and host-owned untyped channels pass host shutdown cancellation to deliveries. Typed generations drain independently.
 - Endpoint initialization failures affect individual channels. Mixed results yield `PartiallyRunning`, all failures yield `Failed`, and empty setups are `Running`. Explicit Start reports failure but keeps successful peers. Cancellation undoes only new starts.
 - No automatic retry follows partial startup. After repair, `StartSetupAsync` retries missing channels. `ReInitializeChannelAsync` replaces one. Stop and Restart affect the whole setup.
@@ -47,12 +47,6 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 Use `WriteAsync` for ordinary sends. It propagates failures and cancellation. TCP client and server `WriteTimeout` defaults to 30 seconds per target, including the lock wait. A shorter caller deadline wins. Cancellation before I/O leaves the connection alone. Interrupted writes retire that socket to protect the next frame, which also interrupts reads on a duplex connection. Reconnecting never replays a message.
 
 For persistent queues, uncertain writes or a custom writer, see [recover outbound writes](data-channel-recovery.md).
-
-## ActiveMQ OpenWire
-
-Queue input and output use `QueueName` and can omit `ClientId`. Duplex channels use separate sessions on one connection.
-
-Input with `TopicName` creates a durable subscription. Supply a stable `ClientId` per replica and a nonblank `SubscriptionName` (default `ActiveMqOptions`). Missing identity fails before connection. Reuse both across restarts. Closing the connection preserves the subscription and its offline messages. Changing either value creates a separate subscription.
 
 ## Native Kafka delivery
 
@@ -74,16 +68,15 @@ Declare Kafka DataChannel topics, including dead-letter topics, or provision the
 
 - Rebalances and crashes can replay uncommitted records; keep business writes idempotent. Replace only the network boundary in tests through `IKafkaDataChannelClientFactory`.
 
-## Raw transport pipelines (TCP, UDP, Serial)
+## Raw transport pipelines (TCP, UDP)
 
-For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>`, or UTF-8 `string`. Typed channels use the provider contracts above. A protocol that spans reads supplies `ChannelFraming` on its transport. Network and serial transports do not provide a durable queue or receipt protocol.
+For legacy pipelines, TCP and UDP endpoints accept `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>`, or UTF-8 `string`. Typed channels use the provider contracts above. A protocol that spans reads supplies `ChannelFraming` on its transport. TCP and UDP do not provide a durable queue or receipt protocol.
 
 | Options | Key configuration and behavior |
 | --- | --- |
 | `TcpClientOptions` | `IsClient = true`, unique `ClientAddress.Key`, `ConnectedExtend.Address` (`host:port`), and `IsMainConnected = true` to receive input on this outbound connection. Reconnects every 2 s. Check `ConnectionEpoch` metadata to reset partial stream frames on reconnect. |
 | `TcpServerOptions` | Set `IsServer = true` with a unique `ServerAddress.Key`. Every accepted peer delivers input independently, even on the same subnet. Each connection has its own decoder. For redundant feeds, use application message identities to deduplicate. Bind failures fail initialization. A socket error while accepting a connection logs a warning and retries on the same listener after 2 s. Stopping cancels the wait. Optional `ConnectionName` metadata targets one accepted connection. |
 | `UdpOptions` | Local bind `Address` and `Port`; output also requires `RemoteAddress` and `RemotePort`. |
-| `SerialPortOptions` | Requires `PortName`. Defaults to 9600-8-N-1, no handshake, DTR/RTS off. A read failure or EOF stops reception and marks the channel unavailable. Reinitialize after restoring the port. |
 
 Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints must override `Task ReceiveDataAsync(ChannelDataContext data)` (never `async void`) and honor `data.CancellationToken`. Implement `ITransientChannelComponent` when a stateless inner endpoint needs a per-delivery DI scope.
 

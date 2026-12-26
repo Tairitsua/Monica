@@ -301,17 +301,14 @@ internal static partial class DataChannelVisual
             ? endpoint.Name[..^"Endpoint".Length] : endpoint.Name;
     public static string Transport(PipelineComponentInfo endpoint) => endpoint.Transport?.Name ?? (endpoint.Name switch
     {
-        "ActiveMqEndpoint" => "ActiveMQ",
         "TcpServerEndpoint" or "TcpClientEndpoint" => "TCP",
         "UdpEndpoint" => "UDP",
-        "SerialPortEndpoint" => "Serial",
         _ => EndpointName(endpoint)
     });
     public static string TransportIcon(PipelineComponentInfo endpoint) => Transport(endpoint) switch
     {
         "Kafka" => MoIcons.Layers,
-        "ActiveMQ" => MoIcons.Inbox,
-        "TCP" or "Serial" => MoIcons.Cable,
+        "TCP" => MoIcons.Cable,
         "UDP" => MoIcons.Radio,
         _ => MoIcons.Globe
     };

@@ -242,7 +242,6 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Foundation/Monica.Core.UI/ModuleSystem/",
                 "src/Foundation/Monica.Core.UI/DependencyInjection/",
                 "src/Application/Monica.ApplicationModel/Annotations/ApplicationRoleAttribute.cs",
-                "src/Hosting/Monica.Resilience/",
             ],
             "monica-infra-coordination": [
                 "src/Hosting/Monica.Locker/", "src/Hosting/Monica.StateStore/",
@@ -269,8 +268,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/BuildingBlocks/Monica.BuildingBlocks/", "src/BuildingBlocks/Monica.BuildingBlocks.UI/",
             ],
             "monica-infra-devops": [
-                "src/DevOps/Monica.Utilities.UI/Diff/",
-                "src/DevOps/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
+                "src/DevOps/Monica.DevOps/Git/",
+                "src/DevOps/Monica.DevOps.UI/Modules/ModuleFileOpsUI.cs",
             ],
             "monica-ui-components": [
                 "src/UI/Monica.UI.Console/Diff/",

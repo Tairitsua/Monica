@@ -1,6 +1,4 @@
-using System.Net;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +9,6 @@ using Monica.Testing.Hosting;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Support;
 using Monica.UI.Diff;
-using Monica.Utilities.UI.Pages;
 using ShellOnly.UI;
 using Xunit;
 
@@ -54,22 +51,6 @@ public sealed class WorkbenchCompositionTests
         }).CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);
         Assert.Equal(SystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
-    }
-
-    [Fact]
-    public async Task AddDiffHighlightUI_WhenEnabled_ShouldServeOnlyThePage()
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var host = await new Factory(builder =>
-        {
-            builder.AddAuthorization(auth => auth.For(DiffHighlightPermissions.View).AllowAnonymous());
-            builder.AddDiffHighlightUI();
-        })
-            .CreateAsync(cancellationToken: token);
-        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
-        using var page = await client.GetAsync(DiffHighlightPage.DIFF_HIGHLIGHT_URL, token);
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        AssertNoDiffEndpoints(host.Services);
     }
 
     private static void AssertNoDiffEndpoints(IServiceProvider services) =>

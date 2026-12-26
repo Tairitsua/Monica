@@ -34,7 +34,7 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
 {
     /// <summary>
     /// Resilience pipeline key used by <see cref="ServiceDiscoveryClientHostedService"/> for heartbeat retries.
-    /// Hosts can override this pipeline through <c>AddResilience().AddResiliencePipeline(ModuleServiceDiscovery.ResiliencePipelineName, ...)</c>.
+    /// The module registers five retries with exponential backoff and jitter, starting at two seconds.
     /// </summary>
     public const string ResiliencePipelineName = "service-discovery";
 
@@ -107,15 +107,6 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static localization => localization.AddResource<ServiceDiscoveryResource>());
         module.Require<ModuleHostedService>();
-        module.Require<ModuleResilience, ModuleResilienceOption>(resilience =>
-            resilience.ConfigurePipeline(ResiliencePipelineName, builder =>
-                builder.AddRetry(new RetryStrategyOptions
-                {
-                    MaxRetryAttempts = 5,
-                    Delay = TimeSpan.FromSeconds(2),
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true
-                })));
     }
 
     /// <inheritdoc />
@@ -147,6 +138,16 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
     {
         var services = context.Services;
         services.TryAddSingleton(TimeProvider.System);
+        services.AddResilienceEnricher();
+        services.AddResiliencePipeline(ResiliencePipelineName, static pipeline =>
+            pipeline.AddRetry(new RetryStrategyOptions
+            {
+                MaxRetryAttempts = 5,
+                Delay = TimeSpan.FromSeconds(2),
+                BackoffType = DelayBackoffType.Exponential,
+                UseJitter = true
+            }));
+
         if (Option.LeaderLeaseStore is { } leaseSelection)
         {
             if (leaseSelection.ServiceKey != nameof(ModuleServiceDiscovery))

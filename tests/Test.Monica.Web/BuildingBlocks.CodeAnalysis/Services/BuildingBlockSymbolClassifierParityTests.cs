@@ -97,6 +97,8 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             [SeederExecutionPoints.Run.Value]));
         sourceUnits["Samples.SampleChannelSetup"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.DataChannelSetup, []));
+        runtimeCatalog.GetAll<DataChannelSetupBuildingBlock>().Single().Methods
+            .Should().ContainSingle(method => method.MethodName == nameof(IDataChannelSetup.Setup));
         sourceUnits["Samples.SamplePlainHostedService"].ExecutionPoints.Should().BeEmpty();
         sourceUnits["Samples.SampleEvent"].Kind.Should().Be(SourceBuildingBlockKind.DomainEvent);
         sourceUnits["Samples.RepositorySampleEntity"].Kind.Should().Be(SourceBuildingBlockKind.Repository);

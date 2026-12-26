@@ -273,14 +273,6 @@
       "ReaderCount": "活跃读流",
       "OpenReaders": "{0} 个活跃读流"
     },
-    "ActiveMq": {
-      "Title": "ActiveMQ 会话契约",
-      "Acknowledgement": "确认方式",
-      "Session": "双工会话",
-      "DuplexSessions": "接收与发送使用独立会话",
-      "DeliveryFailure": "交付失败",
-      "ListenerFailure": "监听器等待交付完成。交付失败后由 NMS 按重投策略处理。"
-    },
     "Debugger": {
       "Title": "阶段消息采样器",
       "SamplingPoints": "切换通道内采样点",
