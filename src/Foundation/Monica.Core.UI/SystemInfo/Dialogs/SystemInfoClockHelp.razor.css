@@ -1,0 +1,4 @@
+.clock-help p { margin: 3px 0; font-size: 14px; line-height: 1.65; color: var(--mo-color-text-muted); }
+h3 { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 18px 0 0; }
+h3::before { content: ""; width: 9px; height: 9px; background: var(--mo-color-info); transform: rotate(45deg); }
+.estimate::before { border-radius: 50%; background: var(--mo-color-accent); }

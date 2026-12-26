@@ -7,8 +7,6 @@
   "Page": {
     "Shortcuts": "Workbench shortcuts",
     "Roles": {
-      "Title": "Application model and role hosting",
-      "Description": "Catalog placement and role availability on this instance.",
       "AppId": "Application ID",
       "Scope": "Deployment scope",
       "Topology": "Topology",
@@ -16,14 +14,13 @@
       "Assigned": "Assigned roles",
       "Peers": "Peer applications",
       "Inactive": "View inactive roles",
-      "Open": "View role health",
-      "Badge": "{0}/{1} roles",
-      "Attention": "· {0} requiring attention",
-      "Summary": "{0}/{1} observed"
+      "Summary": "{0} of {1} roles reporting",
+      "Local": "Local roles",
+      "Unhealthy": "Unhealthy",
+      "Degraded": "Degraded",
+      "All": "All roles"
     },
     "Policies": {
-      "Title": "Monica host and policies",
-      "Description": "Framework composition and frozen policies on this process.",
       "Framework": "Framework",
       "Modules": "{0} modules · {1} errors",
       "Architecture": "Hosting model",
@@ -39,29 +36,20 @@
       "Interrupted": "Restart interrupts all {0} roles assigned to this instance."
     },
     "Title": "System information",
-    "Eyebrow": "Host profile",
     "Summary": "Application identity and runtime evidence for this host.",
     "Actions": {
-      "Refresh": "Refresh evidence",
-      "Restart": "Restart service",
+      "Refresh": "Refresh",
+      "Restart": "Restart host",
       "Retry": "Try again"
     },
     "Status": {
-      "Running": "Running",
-      "Snapshot": "Snapshot",
       "Bound": "Bound",
-      "JustNow": "just now",
-      "SecondsAgo": "{0}s ago",
-      "Live": "Live",
       "Stopping": "Shutdown requested"
     },
     "ServiceIdentity": {
       "ProcessStarted": "Process started"
     },
     "Startup": {
-      "AriaLabel": "Application startup timing",
-      "Title": "Application startup",
-      "ReadyAt": "Host started at",
       "DurationValue": "{0:N1} ms",
       "DurationLabel": "Application startup"
     },
@@ -69,20 +57,15 @@
       "AriaLabel": "Service evidence summary",
       "ProcessUptime": "Process uptime",
       "WorkingSet": "Working set",
-      "ProcessId": "Process ID",
-      "EvidenceAge": "Evidence age",
-      "CapturedAt": "Captured at"
+      "ProcessId": "Process ID"
     },
     "Sections": {
       "Runtime": {
-        "Title": "Runtime",
-        "Description": "Process and managed runtime evidence.",
         "DotNetRuntime": ".NET runtime",
         "ProcessArchitecture": "Process architecture",
         "Privilege": "Privilege",
         "SystemPageSize": "System page size",
         "UserInteractive": "User interactive",
-        "WorkingSetAtCapture": "Exact process working set at capture",
         "Values": {
           "Process64Bit": "64-bit process",
           "Process32Bit": "32-bit process",
@@ -93,8 +76,6 @@
         }
       },
       "Environment": {
-        "Title": "Host environment",
-        "Description": "Host identity and execution context.",
         "Machine": "Machine",
         "ProcessUser": "Process user",
         "OperatingSystem": "Operating system",
@@ -116,8 +97,6 @@
         "EmptyDescription": "The current host snapshot did not report any bound addresses."
       },
       "Artifact": {
-        "Title": "Executable artifact",
-        "Description": "Product and artifact metadata.",
         "Product": "Product",
         "ProductVersion": "Product version",
         "FileVersion": "File version",
@@ -159,34 +138,58 @@
     "Copy": {
       "Action": "Copy {0}",
       "Succeeded": "Copied to clipboard.",
-      "Failed": "Could not copy. Try again."
+      "Failed": "Could not copy. Try again.",
+      "Summary": "Copy host summary"
     },
-    "Units": {
-      "Day": "d",
-      "Hour": "h",
-      "Minute": "m",
-      "Second": "s"
+    "Time": {
+      "Day": "{0:N0} day",
+      "Days": "{0:N0} days",
+      "Units": "Hours · minutes · seconds",
+      "Seconds": "{0} s",
+      "SecondUnit": "s",
+      "FrozenLabel": "Uptime at capture {0}",
+      "EstimateLabel": "Estimated uptime {0}. Uptime at capture {1}.",
+      "Reference": "Time reference",
+      "Captured": "At capture",
+      "Estimated": "Estimated now",
+      "Resume": "Resume",
+      "Frozen": "Pinned to capture time",
+      "Age": "{0} since capture",
+      "Help": "Reading this clock",
+      "HelpIntro": "One rotation is 60 seconds. The count below the time increases after each full 24 hours of uptime.",
+      "HelpCaptured": "The diamond marks the captured second. Select At capture to pause the display.",
+      "HelpEstimate": "The dot advances with elapsed time since capture. Refresh the snapshot to verify that the process is still running.",
+      "Runtime": "Runtime",
+      "Events": "Startup events",
+      "Absolute": "Host time",
+      "Relative": "Offsets",
+      "Event": "Event",
+      "Origin": "From process start",
+      "Process": "Process started",
+      "Sample": "Snapshot captured",
+      "Written": "Artifact last written",
+      "Begin": "Application timer started",
+      "Ready": "Host ready",
+      "Compare": "Compare timestamps",
+      "From": "From",
+      "To": "To",
+      "Delta": "Clock difference",
+      "Point": "Inspect interval",
+      "AfterCapture": "This point is after the snapshot. Process state is unverified.",
+      "CompareHint": "Drag or use the arrow keys to inspect a point in the interval. A separate timer measures application startup.",
+      "Lead": "Timer starts {0} from process start",
+      "Monotonic": "Measured on a monotonic clock from the application marker to ApplicationStarted.",
+      "NoStartup": "Startup timing was disabled or the host has not yet reported readiness."
     },
-    "Finding": {
-      "Running": "The process on {0} has run for {1}.",
-      "Uptime": "The process has been running for {0}.",
-      "Startup": "Host startup completed in {0}.",
-      "Snapshot": "Evidence captured {0}; working set and process facts are a snapshot."
-    },
-    "Lifeline": {
-      "Title": "Process lifeline",
-      "Artifact": "Artifact written",
-      "Observed": "Running (captured)",
-      "Unobserved": "Since capture (unobserved)",
-      "Startup": "Startup",
-      "SecondsScale": "seconds scale",
-      "Running": "Running",
-      "ClockScale": "clock scale",
-      "RunningAria": "Running: {0} to {1}",
-      "Now": "Now",
-      "Capture": "Capture",
-      "Hint": "Hover or use arrow keys to inspect",
-      "Untracked": "Startup timing is not enabled"
+    "Facts": {
+      "Heading": "Snapshot evidence",
+      "Host": "Host",
+      "Runtime": "Process",
+      "Artifact": "Entry assembly",
+      "Model": "Application model",
+      "Name": "Application name",
+      "Environment": "Environment",
+      "Version": "Application version"
     }
   },
   "CustomLinks": {

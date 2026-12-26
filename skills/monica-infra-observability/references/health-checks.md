@@ -17,4 +17,8 @@ Only checks tagged `ready` determine readiness. With `AddApplicationModel()`, Mo
 - **Current health** summarizes the resources each local role owns. Compare the number reporting health with the total in the module snapshots. See [role placement and coverage](../../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health).
 - **Last readiness probe** shows the last actual readiness endpoint response, its time and named check results. An instance with no response shows “Not probed”. The page marks results older than five minutes stale. An old result says nothing about the current freshness of a dependency.
 
+The host page projects enabled endpoint responses from one run. Select a failing check to preview each response if only that check recovered. Durations can overlap. An exact check name in a recent readiness response can link to its role.
+
+Open `/health-checks/roles?role=flight` to inspect a role and follow authorized links to [its local runtime instances](observable-instances.md#console-links).
+
 Use the host page to run a fresh check. A liveness request or programmatic check leaves the last readiness response unchanged. Without an application model, use the host page directly.

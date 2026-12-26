@@ -1,0 +1,15 @@
+@inject IStringLocalizer<HealthCheckResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
+
+@if (Probe is not null && Probe.Entries.FirstOrDefault(item => item.Name == Entry.Name)?.RoleId is { } role)
+{
+    <div class="hc-owner">
+        <span>@L["Gates:Owner"] <time datetime="@Probe.CheckedAt.ToString("O")" title="@Time.Format(Probe.CheckedAt)">@Time.FormatTime(Probe.CheckedAt)</time></span>
+        <a href="@($"health-checks/roles?role={Uri.EscapeDataString(role)}")">@role <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public HealthCheckEntrySnapshot Entry { get; set; } = default!;
+    [Parameter] public ReadinessProbeSnapshot? Probe { get; set; }
+}

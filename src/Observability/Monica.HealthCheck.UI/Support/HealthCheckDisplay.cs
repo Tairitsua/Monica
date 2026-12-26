@@ -41,33 +41,32 @@ public static class HealthCheckDisplay
     internal static (MoVisualRole Role, string Label) Impact(HealthCheckEntrySnapshot entry,
         ModuleHealthCheckOption options, IStringLocalizer<HealthCheckResource> localizer)
     {
-        var ready = options.EnableReadinessEndpoint && entry.Tags.Contains("ready", StringComparer.OrdinalIgnoreCase);
-        var live = options.EnableLivenessEndpoint && entry.Tags.Contains("live", StringComparer.OrdinalIgnoreCase);
-        if (!ready && !live)
-            return (MoVisualRole.Neutral, localizer["Design:AuxiliaryLabel"]);
+        var ready = entry.Tags.Contains("ready", StringComparer.OrdinalIgnoreCase);
+        var live = entry.Tags.Contains("live", StringComparer.OrdinalIgnoreCase);
+        if (!ready && !live) return (MoVisualRole.Neutral, localizer["Design:AuxiliaryLabel"]);
+        ready &= options.EnableReadinessEndpoint;
+        live &= options.EnableLivenessEndpoint;
+        if (!ready && !live) return (MoVisualRole.Neutral, localizer["Design:EndpointDisabled"]);
 
-        var gate = (ready, live) switch
-        {
-            (true, true) => localizer["Gates:Both", options.ReadinessPath, options.LivenessPath].Value,
-            (true, false) => options.ReadinessPath,
-            _ => options.LivenessPath
-        };
-
+        var gate = ready && live ? localizer["Gates:BothProbes"] :
+            localizer[ready ? "Design:ReadinessLabel" : "Design:LivenessLabel"];
         return entry.Status switch
         {
             HealthCheckState.Unhealthy => (MoVisualRole.Error, localizer["Gates:Blocks", gate]),
             HealthCheckState.Degraded => (MoVisualRole.Warning, localizer["Gates:Degrades", gate]),
-            _ when ready && live => (MoVisualRole.Primary, localizer["Gates:BothProbes"]),
-            _ when ready => (MoVisualRole.Primary, $"{localizer["Design:ReadinessLabel"]} ({gate})"),
-            _ => (MoVisualRole.Info, $"{localizer["Design:LivenessLabel"]} ({gate})")
+            _ => (ready ? MoVisualRole.Primary : MoVisualRole.Info, gate)
         };
     }
 
+    internal static string ProbeLabel(string id) => id switch
+    {
+        "ready" => "Design:ReadinessLabel",
+        "live" => "Design:LivenessLabel",
+        _ => "Design:AuxiliaryLabel"
+    };
+
     internal static double Share(TimeSpan check, TimeSpan wall) => wall > TimeSpan.Zero
         ? Math.Clamp(check / wall, 0, 1) : 0;
-
-    internal static TimeSpan Wall(HealthCheckSnapshot snapshot) =>
-        snapshot.Entries.Select(entry => entry.Duration).Append(snapshot.Duration).Max();
 
     internal static string ShareText(TimeSpan check, TimeSpan wall, IStringLocalizer<HealthCheckResource> localizer)
     {
@@ -79,6 +78,7 @@ public static class HealthCheckDisplay
     internal static string Duration(TimeSpan time, IStringLocalizer<HealthCheckResource> localizer)
     {
         var ms = time.TotalMilliseconds;
+        if (ms is > 0 and < .01) return localizer["Common:DurationMilliseconds", $"<{.01:N2}"];
         return ms >= 1000 ? localizer["Common:DurationSeconds", time.TotalSeconds].Value :
             localizer["Common:DurationMilliseconds", ms.ToString(ms < 10 ? "N2" : ms < 100 ? "N1" : "N0")].Value;
     }

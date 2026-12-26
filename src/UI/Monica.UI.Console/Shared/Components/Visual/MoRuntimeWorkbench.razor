@@ -1,0 +1,10 @@
+<div class="mo-workbench-container">
+    <div class="runtime-workbench">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>Diagnostics heading, authorized navigation, snapshot and its directory.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}

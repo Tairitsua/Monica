@@ -1,109 +1,118 @@
-@using Microsoft.Extensions.Options
-@using Monica.Modules
+@using Monica.Core.Authorization
+@using Monica.Core.ObservableInstance.Facades
 @using Monica.UI.Hosting
 @implements IAsyncDisposable
-@inject ObservableWorkspaceState Workspace
-@inject Monica.Core.ObservableInstance.Facades.ObservableInstanceFacade MonitorService
+@inject ObservableInstanceFacade MonitorService
 @inject NavigationManager Navigation
+@inject IPageAccess Access
+@inject Microsoft.Extensions.DependencyInjection.IServiceProviderIsService Services
+@inject IPermissionAuthorizer Authorizer
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject MoDialogs Dialogs
 @inject MoNotifications Notifications
 
-@{ var pageTitle = L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]; }
-<PageTitle>@pageTitle</PageTitle>
-@if (HasResources)
-{
-    <MoPageModule Asset="@CHART_ASSET" />
+@{
+    var pageTitle = L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"];
+    var path = IsExceptions ? ObservableViewQuery.ExceptionsPath : ObservableViewQuery.MonitorPath;
 }
-<mo-observable-workspace class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page"
-                         data-registry="@(RevealRegistry ? "" : null)">
-    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Error : MoIcons.Pulse)" Title="@pageTitle" Crumb="@L["Design:Eyebrow"]">
+<PageTitle>@pageTitle</PageTitle>
+<MoPageModule Asset="@CHART_ASSET" />
+<MoRuntimeWorkbench>
+    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Bug : MoIcons.Pulse)" Title="@pageTitle">
         <Meta>
-            <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()">
-                <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[StatusKey]
-            </span>
-            <MoCopyButton Value="@Environment.MachineName" Label="@L["Design:CopyHost", Environment.MachineName]">
-                <MoIcon Icon="@MoIcons.Server" Size="13px" />
-                <span>@L["Design:ScopeChip", ApplicationIdentity.ResolveAppName(fallback: nameof(Monica))]</span>
-            </MoCopyButton>
-            <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral" title="@Time.TimeZone.Id">
-                @L["Design:TzChip", Time.FormatZoneLabel(Workspace.Evidence?.ReadAt)]
-            </span>
+            @if (_evidence is not null)
+            {
+                <MoCopyButton Value="@Environment.MachineName" Label="@L["Design:CopyHost", Environment.MachineName]">
+                    <MoIcon Icon="@MoIcons.Server" Size="14px" />
+                    <span class="oi-host">@ApplicationIdentity.ResolveAppName(fallback: nameof(Monica)) · @Environment.MachineName</span>
+                </MoCopyButton>
+            }
         </Meta>
         <Actions>
-            <div class="oi-stamp">
-                <span>@L["Design:Captured"]</span>
-                @if (Workspace.Evidence is { } read)
-                {
-                    <time datetime="@read.ReadAt.ToString("O")" title="@Time.Format(read.ReadAt)">@Time.FormatTime(read.ReadAt)</time>
-                }
-                else
-                {
-                    <b>@L["Design:NotCaptured"]</b>
-                }
-            </div>
-            <button type="button" class="mo-button oi-refresh" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@_busy" @onclick="RefreshAsync">
-                <MoIcon Icon="@MoIcons.Refresh" /> @L["Design:Refresh"]
+            @if (_evidence is { } read)
+            {
+                <MoCaptureStamp At="@read.ReadAt" Stale="@(_readError is not null)" />
+            }
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="RefreshAsync">
+                <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L["Design:Refresh"]
             </button>
         </Actions>
     </MoPageMasthead>
+    <MoRuntimeNavigation Current="@path" Role="@_query.Role" />
 
-    <MoWorkbenchNavigation Label="@L["Design:NavLabel"]" Class="oi-nav" Compact="true">
-        <a href="@Link(ObservableViewQuery.MonitorPath)" aria-current="@(!IsExceptions ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Pulse" />
-            @L["Design:MonitorTitle"]
-            @if (Workspace.Evidence is { } counts)
-            {
-                <span class="oi-nav-count @ReviewRole(counts).ToCssClass()">@(counts.ReviewCount == 0 ? counts.Resources.Length.ToString() : $"{counts.ReviewCount}/{counts.Resources.Length}")</span>
-            }
-        </a>
-        <a href="@Link(ObservableViewQuery.ExceptionsPath)" aria-current="@(IsExceptions ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Error" />
-            @L["Design:ExceptionsTitle"]
-            @if (Workspace.Evidence is { } exceptionCounts)
-            {
-                <span class="oi-nav-count @((exceptionCounts.Capture.RetainedExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral).ToCssClass())">@exceptionCounts.Capture.RetainedExceptions</span>
-            }
-        </a>
-    </MoWorkbenchNavigation>
-
-    @if (Workspace.Evidence?.Resources.FirstOrDefault()?.Snapshot.Window is null && HasResources)
+    @if (IsExceptions && !_retentionDisabled)
     {
-        <p class="mo-vl-callout mo-vl-role--neutral" role="status">@L["Design:Disabled"]</p>
-    }
-    else if (Workspace.Evidence?.Resources.Any(item => item.Snapshot.Window?.Incomplete == true) == true)
-    {
-        <p class="mo-vl-callout mo-vl-role--warning" role="status">@L["Design:Incomplete"]</p>
-    }
-
-    @if (Workspace.ReadError is { } error && Workspace.Evidence is { } prior)
-    {
-        <div class="mo-vl-callout mo-vl-role--warning oi-stale" role="status">
-            <span class="mo-vl-callout-mark"><MoIcon Icon="@MoIcons.Warning" Size="16px" /></span>
-            <div class="mo-vl-callout-content">
-                <h2 class="mo-vl-callout-title">@L["Design:StaleTitle"]</h2>
-                <p class="mo-vl-callout-body">@L["Design:StaleBody", Time.Format(prior.ReadAt)] <code class="mo-vl-mono">@error</code></p>
+        <MoAuthorize Permission="@ObservableInstancePermissions.ViewUnassigned">
+            <div class="oi-scopes">
+                <div class="rt-segment" role="group" aria-label="@L["Design:Scope"]">
+                    <button type="button" aria-pressed="@(!_query.Unassigned ? "true" : "false")"
+                            @onclick="@(() => Navigation.NavigateTo(path.TrimStart('/')))">@L["Design:Assigned"]</button>
+                    <button type="button" aria-pressed="@(_query.Unassigned ? "true" : "false")"
+                            @onclick="@(() => Navigation.NavigateTo($"{path.TrimStart('/')}?scope=unassigned"))">@L["Design:Unassigned"]</button>
+                </div>
+                @if (_query.Unassigned) { <span class="rt-sub">@L["Design:UnassignedNote"]</span> }
             </div>
+        </MoAuthorize>
+    }
+    @if (_query.Role is { } role && _evidence is { } scoped)
+    {
+        <div class="oi-context">
+            <div class="rt-line">
+                <MoIcon Icon="@MoIcons.ShieldCheck" Size="17px" /> @L["Design:SheetMeta:Role"]
+                @if (_canViewRoles)
+                {
+                    <a class="rt-link" href="@($"health-checks/roles?role={Uri.EscapeDataString(role)}")">@role</a>
+                }
+                else { <strong>@role</strong> }
+                <span class="rt-sub">@L["Design:ScopedCount", scoped.Resources.Length]</span>
+            </div>
+            <button type="button" class="rt-link" data-mo-reset-keys="role focus record inspect registration tab seq section">
+                @L["Design:AllRoles"] <MoIcon Icon="@MoIcons.Close" Size="14px" />
+            </button>
         </div>
     }
 
-    @if (Workspace.Evidence is not { } evidence || evidence.Resources.Length == 0)
+    @if (_readError is not null && _evidence is { } prior)
     {
-        var initial = Workspace.Evidence is null;
-        var loading = initial && _busy;
-        var failed = initial && Workspace.ReadError is not null;
-        <section class="mo-vl-surface oi-state">
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:StaleTitle"]">
+            @L["Design:StaleBody", Time.Format(prior.ReadAt)] <code>@_readError</code>
+        </MoSemanticCallout>
+    }
+
+    @if (_denied)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:Denied"]">
+            @if (_query.Unassigned)
+            {
+                <a class="rt-link" href="@path.TrimStart('/')">@L["Design:Assigned"]</a>
+            }
+        </MoSemanticCallout>
+    }
+    else if (_retentionDisabled)
+    {
+        <section class="rt-panel">
+            <MoContentState>
+                <MoIcon Icon="@MoIcons.Archive" Size="24px" />
+                <h2>@L["Design:Disabled"]</h2>
+                <a href="@ObservableViewQuery.MonitorPath.TrimStart('/')" class="mo-button" data-variant="outlined">
+                    @L["Design:MonitorTitle"]
+                </a>
+            </MoContentState>
+        </section>
+    }
+    else if (_evidence is not { } evidence || !_query.Unassigned && evidence.Resources.Length == 0)
+    {
+        var loading = _evidence is null && _busy;
+        var failed = _evidence is null && _readError is not null;
+        <section class="rt-panel">
             <MoContentState Loading="@loading">
-                <div class="mo-vl-tile @StatusRole.ToCssClass()"><MoIcon Icon="@(loading ? MoIcons.Refresh : failed ? MoIcons.Error : MoIcons.Package)" Size="18px" /></div>
-                <h2>@L[loading ? "Design:LoadingTitle" : failed ? "Design:LoadFailedTitle" : "Design:EmptyTitle"]</h2>
+                <h2>@L[loading ? "Design:LoadingTitle" : failed ? "Design:LoadFailedTitle" : _query.Role is null ? "Design:EmptyTitle" : "Design:NoRoleInstances"]</h2>
                 <p>@L[loading ? "Design:LoadingBody" : failed ? "Design:LoadFailedBody" : "Design:EmptyBody"]</p>
                 @if (!loading)
                 {
-                    <button type="button" class="mo-button" data-tone="primary" data-variant="@(failed ? "filled" : "outlined")" data-size="small"
-                            disabled="@_busy" @onclick="RefreshAsync">
+                    <button type="button" class="mo-button" data-variant="outlined" disabled="@_busy" @onclick="RefreshAsync">
                         <MoIcon Icon="@MoIcons.Refresh" /> @L[failed ? "Design:Retry" : "Design:Refresh"]
                     </button>
                 }
@@ -112,26 +121,33 @@
     }
     else
     {
-        @if (IsExceptions)
+        @if (evidence.Resources is [{ Snapshot.Window: null }, ..])
         {
-            <ObservableExceptions Evidence="evidence" Query="_query" Inspect="OpenInspection" />
-            @ScopeFooter
+            <p class="mo-vl-callout mo-vl-role--neutral" role="status">@L["Design:Disabled"]</p>
         }
-        else
+        @if (evidence.Incomplete)
         {
-            <ObservableRegistry Evidence="evidence" Query="_query" ChangeFilters="SetFilters" Inspect="OpenInspection" Clear="ClearHistoryAsync" Busy="_busy">
-                @ScopeFooter
-            </ObservableRegistry>
+            <p class="mo-vl-callout mo-vl-role--warning" role="status">@L["Design:Incomplete"]</p>
         }
+        <mo-observable-workspace data-registry="@(RevealRegistry ? "" : null)">
+            @if (IsExceptions)
+            {
+                <ObservableExceptions Evidence="evidence" Query="_query" CanViewStacks="_canViewStacks" ChangeFilters="SetFilters" />
+            }
+            else
+            {
+                <ObservableFocus Evidence="evidence" Query="_query" />
+                <ObservableRegistry Evidence="evidence" Query="_query" ChangeFilters="SetFilters" />
+            }
+        </mo-observable-workspace>
+        <footer class="oi-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" /><span>@L["Design:ScopeFooter"]</span></footer>
     }
 
-    @if (_query.Inspector is { } id && Workspace.Evidence is { } capture)
+    @if (!_query.Unassigned && _query.Inspector is { } id && _evidence is { } capture)
     {
-        <ObservableSnapshotSheet @key="(id, capture.ReadAt, _query.Registration)" InstanceId="@id" Snapshot="@(capture.ById.GetValueOrDefault(id)?.Snapshot)"
-                                 Query="_query" ChangeInspection="OpenInspection" Closed="CloseInspection" Clear="ClearHistoryAsync" Busy="_busy" />
+        var snapshot = capture.ById.GetValueOrDefault(id)?.Snapshot;
+        <ObservableSnapshotSheet @key="(id, _query.Registration ?? snapshot?.Identity.RegistrationId, _query.Role)" InstanceId="@id"
+                                 Snapshot="snapshot" Query="_query" ChangeInspection="OpenInspection" Closed="CloseInspection"
+                                 Clear="ClearHistoryAsync" Busy="_busy" />
     }
-</mo-observable-workspace>
-
-@code {
-    private RenderFragment ScopeFooter => @<footer class="oi-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" /><span>@L["Design:ScopeFooter"]</span></footer>;
-}
+</MoRuntimeWorkbench>

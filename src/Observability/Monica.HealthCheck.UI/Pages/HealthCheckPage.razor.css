@@ -1,14 +1,1 @@
-.health-workspace, .health-page-content { display: grid; gap: 22px; min-width: 0; }
-.health-last-check { display: grid; text-align: end; margin-inline-end: 10px; font-size: 11.5px; line-height: 1.35; color: var(--mo-color-text-muted); }
-.health-last-check time { color: var(--mo-color-text); font: 500 13px var(--mo-font-family-mono); }
 .health-page-state { display: grid; min-height: 18rem; align-content: center; justify-items: center; gap: .7rem; text-align: center; }
-.health-host { min-width: 0; font: 500 11.5px var(--mo-font-family-mono); }
-.health-host > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.health-host ::deep .mo-icon { flex: none; }
-.health-workspace .mo-vl-actions > .mo-button { --mo-icon-size: 15px; min-height: 34px; padding: 0 13px; border-radius: 6px; font-size: 13px; }
-.health-workspace .mo-vl-actions > .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); border-color: var(--mo-color-input-border); }
-@container page (max-width: 720px) {
-    .health-workspace, .health-page-content { gap: 18px; }
-    .health-workspace .hc-pause-button { min-width: 34px; padding: 0; }
-    .health-workspace .hc-pause-button > span { display: none; }
-}

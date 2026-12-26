@@ -1,4 +1,4 @@
-@using Monica.UI.StackTrace.Components
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
@@ -14,9 +14,9 @@
     {
         <p class="oi-empty-inline">@L["Design:Incomplete"]</p>
     }
-    @if (Query.Sequence is { } selected && !_matches.Any(entry => entry.Sequence == selected))
+    @if (Query.Sequence is { } requested && !_matches.Any(entry => entry.Sequence == requested))
     {
-        <p class="oi-sheet-scope" role="status">@L["Design:SequenceUnavailable", selected]</p>
+        <p class="oi-sheet-scope" role="status">@L["Design:SequenceUnavailable", requested]</p>
     }
     @if (Snapshot.Window is { Incomplete: false } && _matches.Length == 0)
     {
@@ -28,54 +28,34 @@
             @foreach (var entry in _matches.Skip(Page * PageSize).Take(PageSize))
             {
                 var pinned = entry.Sequence == Query.Sequence;
+                var selected = pinned || Query.Sequence is null && entry == _matches[Page * PageSize];
                 var role = ResourceEvidence.LevelRole(entry.Level);
                 <li class="oi-entry-card is-exception @(pinned ? "is-pinned" : null)" @key="entry.Sequence"
                     tabindex="@(pinned ? "-1" : null)" data-pinned="@(pinned ? "true" : null)">
-                    <header class="oi-entry-head">
-                        <span class="oi-entry-seq mo-vl-mono">#@entry.Sequence</span>
-                        <time class="mo-vl-mono" datetime="@entry.Timestamp.ToString("O")">@Time.Format(entry.Timestamp)</time>
-                        <span class="mo-vl-capsule @role.ToCssClass()">@L[$"Design:Levels:{entry.Level}"]</span>
-                        <span class="oi-entry-kind">@entry.EventId</span>
-                    </header>
-                    <p class="oi-entry-msg">@entry.Category</p>
-                    @if (entry.Template is { } template) { <p>@template</p> }
-                    @if (entry.ComponentType is not null || entry.Direction is not null || entry.StageIndex is not null)
+                    <button type="button" class="oi-entry-head @role.ToCssClass()" data-mo-query-key="seq" value="@entry.Sequence"
+                            data-mo-replace aria-expanded="@(selected ? "true" : "false")">
+                        <MoIcon Icon="@ObservableExceptions.LevelIcon(entry.Level)" Size="15px" Label="@L[$"Design:Levels:{entry.Level}"]" />
+                        <strong>@ObservableText.ShortType(entry.TypeName)</strong>
+                        <span>#@entry.Sequence</span>
+                        <time datetime="@entry.Timestamp.ToString("O")">@Time.FormatTime(entry.Timestamp)</time>
+                        <MoIcon Icon="@(selected ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" />
+                    </button>
+                    @if (selected)
                     {
-                        <p class="mo-vl-mono">@entry.Direction · @entry.StageIndex · @entry.ComponentType</p>
+                        <ObservableExceptionDetails @key="entry.Sequence" Source="@Snapshot" Entry="@entry" CanViewStacks="@CanViewStacks" />
                     }
-                    @if (entry.TraceId is not null) { <p class="mo-vl-mono">TraceId @entry.TraceId @entry.SpanId</p> }
-                    @if (entry.MessageId is { } messageId) { <p class="mo-vl-mono">MessageId @messageId</p> }
-                    @if (entry.ExecutionId is { } executionId) { <p class="mo-vl-mono">ExecutionId @executionId</p> }
-                    @if (entry.OperationId is not null || entry.InvocationId is not null)
-                    {
-                        <p class="mo-vl-mono">@entry.OperationId @entry.InvocationId</p>
-                    }
-                    <div class="oi-ex-inline">
-                        <div class="oi-ex-head">
-                            <strong class="mo-vl-mono">@ObservableMarkup.Breakable(entry.TypeName)</strong>
-                            <p>@entry.Message</p>
-                            @if (entry.CaptureError is not null)
-                            {
-                                <p class="mo-vl-callout mo-vl-role--warning">@L["Design:MissingDetails"]</p>
-                            }
-                        </div>
-                        @if (entry.Details.Length > 0)
-                        {
-                            <details class="oi-disclosure" open="@(pinned || Query.Sequence is null && entry == _matches[Page * PageSize])">
-                                <summary>@L["Design:StackTraceDetails"]</summary>
-                                <StackTraceViewer Message="@entry.Details" AllowRawView="true" />
-                            </details>
-                        }
-                    </div>
                 </li>
             }
         </ol>
-        <MoCompactPager PageSize="@PageSize" Total="@_matches.Length" Page="@(Page + 1)" PageChanged="page => _page = page - 1" />
+        <MoCompactPager PageSize="@PageSize" Total="@_matches.Length" Page="@(Page + 1)" PageChanged="SelectPage" />
     }
 </div>
 
 @code {
-    private const int PageSize = 12;
+    /// <summary>Whether the host authorized the stack for this frozen inspection.</summary>
+    [Parameter] public bool CanViewStacks { get; set; }
+
+    private const int PageSize = 7;
     private ExceptionEvidence[] _matches = [];
     private ElementReference _root;
     private MoElementModule? _browser;
@@ -89,6 +69,9 @@
     [Parameter, EditorRequired] public ObservableInstanceSnapshot Snapshot { get; set; } = default!;
     /// <summary>Gets the timeline filter and pinned sequence from the URL.</summary>
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
+
+    private void SelectPage(int page) => Navigation.NavigateTo(
+        Navigation.GetUriWithQueryParameter("seq", _matches[(page - 1) * PageSize].Sequence), replace: true);
 
     private int Page => Math.Min(_page, Math.Max(0, (_matches.Length - 1) / PageSize));
 

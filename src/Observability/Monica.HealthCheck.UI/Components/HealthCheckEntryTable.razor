@@ -7,100 +7,85 @@
 @{
     var entries = Session.FilteredEntries;
     var total = Session.Snapshot?.Entries.Count ?? 0;
-    var shown = L["Filters:Results", entries.Count, total];
-    var wall = Session.Snapshot is { } snapshot ? HealthCheckDisplay.Wall(snapshot) : TimeSpan.Zero;
+    var wall = Session.Snapshot?.Duration ?? TimeSpan.Zero;
 }
-<section class="hc-registry mo-vl-surface" aria-label="@L["Design:RegistryTitle"]">
-    <header class="mo-vl-surface-heading">
-        <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.ListChecks" Size="16px" /></span>
-        <div><h2>@L["Design:RegistryTitle"]</h2><p>@L["Design:RegistryDesc"]</p></div>
-        <span class="hc-reg-total mo-vl-mono">@total</span>
-        <span class="hc-reg-count" aria-live="polite">@shown</span>
+<section class="rt-panel" aria-label="@L["Design:RegistryTitle"]">
+    <header class="rt-head">
+        <h2>
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.ListChecks" Size="16px" /></span>
+            @L["Design:RegistryTitle"]
+            <small aria-live="polite">@L["Filters:Results", entries.Count, total]</small>
+        </h2>
+        <div class="rt-select">
+            <select aria-label="@L["Design:SortLabel"]" value="@(Session.Sort ?? "severity")"
+                    data-mo-query-key="sort" data-mo-default="severity">
+                <option value="severity">@L["Design:Sorts:Severity"]</option>
+                <option value="duration">@L["Design:Sorts:Duration"]</option>
+                <option value="name">@L["Design:Sorts:Name"]</option>
+            </select>
+            <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+        </div>
     </header>
     <HealthCheckFilters Session="@Session" />
     @if (entries.Count == 0)
     {
         <MoContentState>
-            <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Search" Size="18px" /></span>
             <h3>@L["Design:NoMatchTitle"]</h3><p>@L["Design:NoMatchDesc"]</p>
             <a href="@HealthCheckFilters.Clear(Nav)" class="mo-button" data-variant="outlined">@L["Actions:ClearFilters"]</a>
         </MoContentState>
     }
     else
     {
-        <div class="hc-table-wrap">
-            <table class="hc-table" aria-label="@L["Design:RegistryTitle"]">
-                <thead><tr>
-                    <th scope="col">@L["Design:Cols:Name"]</th><th scope="col">@L["Design:Cols:Probe"]</th>
-                    <th scope="col">@L["Design:Cols:Status"]</th><th class="is-num" scope="col">@L["Design:Cols:Duration"]</th>
-                    <th class="hc-col-act" scope="col"><span class="hc-visually-hidden">@L["Design:Cols:Actions"]</span></th>
-                </tr></thead>
-                <tbody>
+        <table class="rt-table hc-table" aria-label="@L["Design:RegistryTitle"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Design:Cols:Name"]</th>
+                    <th scope="col">@L["Design:Cols:Status"]</th>
+                    <th scope="col">@L["Design:Cols:Probe"]</th>
+                    <th scope="col">@L["Design:Cols:Duration"]</th>
+                    <th scope="col">@L["Design:Cols:Actions"]</th>
+                </tr>
+            </thead>
+            <tbody>
                 @foreach (var entry in entries)
                 {
                     var url = Nav.GetUriWithQueryParameter("entry", entry.Name);
                     var share = HealthCheckDisplay.Share(entry.Duration, wall);
-                    var shareText = HealthCheckDisplay.ShareText(entry.Duration, wall, L);
                     var role = HealthCheckDisplay.Role(entry.Status);
                     var impact = HealthCheckDisplay.Impact(entry, Options.Value, L);
-                    var redacted = HealthCheckDisplay.RedactedCount(entry);
                     var selected = string.Equals(EntryName, entry.Name, StringComparison.OrdinalIgnoreCase);
-                    <tr @key="entry.Name" class="@(selected ? "is-selected" : null) @(entry.Status == HealthCheckState.Unhealthy ? "is-unhealthy-row" : null)">
-                        <td class="hc-cell-id">
-                            <div class="hc-row-id">
-                                <div class="hc-row-head">
-                                    <a class="hc-row-name" aria-haspopup="dialog" href="@url">@entry.Name</a>
-                                    @if (entry.Error is not null)
-                                    {
-                                        <span class="hc-err-chip mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="12px" />@L["Design:ErrorBadge"]</span>
-                                    }
-                                </div>
-                                <p class="hc-row-desc @(entry.Description is null ? "is-empty" : null)">@(entry.Description ?? L["Details:NoDescription"].Value)</p>
-                                <div class="hc-row-meta">
-                                    @if (entry.Tags.Count == 0) { <span class="hc-tag-empty">@L["Design:NoTags"]</span> }
-                                    @foreach (var tag in entry.Tags)
-                                    {
-                                        var active = string.Equals(Session.TagFilter, tag, StringComparison.OrdinalIgnoreCase);
-                                        <button type="button" class="hc-tag-pill @HealthCheckDisplay.TagRole(tag).ToCssClass() @(active ? "is-active" : null)"
-                                                aria-pressed="@(active ? "true" : "false")" @onclick="@(() => ToggleTag(active ? null : tag))">@tag</button>
-                                    }
-                                    @if (entry.Data.Count > 0)
-                                    {
-                                        <i class="hc-meta-sep" aria-hidden="true"></i><span class="hc-meta-fact">@L["Design:DataCountBadge", entry.Data.Count]</span>
-                                    }
-                                    @if (redacted > 0)
-                                    {
-                                        <span class="hc-meta-fact is-redacted"><MoIcon Icon="@MoIcons.Lock" Size="11px" />@L["Design:RedactedBadge", redacted]</span>
-                                    }
-                                </div>
-                            </div>
+                    <tr @key="entry.Name" class="@(selected ? "is-current" : null)">
+                        <td>
+                            <a class="rt-name" aria-haspopup="dialog" href="@url" data-mo-preserve-query="q status tag probe sort focus view">@entry.Name</a>
+                            <span class="rt-subline">@(entry.Description ?? entry.Error?.Message ?? L["Details:NoDescription"].Value)</span>
                         </td>
-                        <td class="hc-cell-probe" data-label="@L["Design:Cols:Probe"]"><span class="hc-impact-pill @impact.Role.ToCssClass()">@impact.Label</span></td>
-                        <td class="hc-cell-status" data-label="@L["Design:Cols:Status"]">
-                            <span class="hc-state-pill @role.ToCssClass()"><MoIcon Icon="@HealthCheckDisplay.Icon(entry.Status)" Size="13px" />@L.GetStatusText(entry.Status)</span>
-                        </td>
-                        <td class="is-num hc-cell-dur" data-label="@L["Design:Cols:Duration"]">
-                            <span class="hc-dur-stack">
-                                <span class="hc-dur-val">@HealthCheckDisplay.Duration(entry.Duration, L)</span>
-                                <span class="hc-dur-bar" aria-hidden="true"><i class="@role.ToCssClass()" style="@HealthCheckDisplay.BarWidth(share, 2)"></i></span>
-                                <span class="hc-dur-share">@L["Design:WallShareSub", shareText]</span>
+                        <td data-label="@L["Design:Cols:Status"]">
+                            <span class="rt-state @role.ToCssClass()">
+                                <MoIcon Icon="@HealthCheckDisplay.Icon(entry.Status)" Size="14px" />@L.GetStatusText(entry.Status)
                             </span>
                         </td>
-                        <td class="hc-cell-act" data-label="@L["Design:Cols:Actions"]">
-                            <a class="hc-action-link" href="@url" aria-label="@L["Actions:DetailsFor", entry.Name]" aria-haspopup="dialog" aria-expanded="@(selected ? "true" : "false")"><MoIcon Icon="@MoIcons.ChevronRight" Size="16px" /></a>
+                        <td data-label="@L["Design:Cols:Probe"]"><span class="hc-impact @impact.Role.ToCssClass()">@impact.Label</span></td>
+                        <td data-label="@L["Design:Cols:Duration"]">
+                            <span class="hc-share @role.ToCssClass()" title="@L["Design:WallShareSub", HealthCheckDisplay.ShareText(entry.Duration, wall, L)]">
+                                <i aria-hidden="true"><b style="@HealthCheckDisplay.BarWidth(share, 1)"></b></i>
+                                <span>@HealthCheckDisplay.Duration(entry.Duration, L)</span>
+                            </span>
+                        </td>
+                        <td>
+                            <a class="hc-action" href="@url" data-mo-preserve-query="q status tag probe sort focus view" aria-label="@L["Actions:DetailsFor", entry.Name]" aria-haspopup="dialog" aria-expanded="@(selected ? "true" : "false")">
+                                <MoIcon Icon="@MoIcons.ChevronRight" Size="16px" />
+                            </a>
                         </td>
                     </tr>
                 }
-                </tbody>
-            </table>
-        </div>
+            </tbody>
+        </table>
     }
-    <footer class="hc-reg-foot"><span class="hc-reg-foot-left"><MoIcon Icon="@MoIcons.Clock" Size="13px" />@L[Session.Paused ? "Design:FooterAutoPaused" : "Design:FooterAutoActive"]</span><span class="hc-reg-foot-right">@shown</span></footer>
 </section>
 
 @code {
     [Parameter, EditorRequired] public HealthCheckPageSession Session { get; set; } = default!;
     [Parameter] public string? EntryName { get; set; }
-    internal static readonly (string Id, string Label)[] Probes = [("ready", "Design:ReadinessLabel"), ("live", "Design:LivenessLabel"), ("other", "Design:AuxiliaryLabel")];
-    private void ToggleTag(string? tag) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("tag", tag), replace: true);
+    internal static readonly (string Id, string Label)[] Probes =
+        [("ready", "Design:ReadinessLabel"), ("live", "Design:LivenessLabel"), ("other", "Design:AuxiliaryLabel")];
 }

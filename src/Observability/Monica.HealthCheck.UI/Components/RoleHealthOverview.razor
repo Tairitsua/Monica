@@ -1,47 +1,118 @@
 @using Microsoft.Extensions.Diagnostics.HealthChecks
 @inject IStringLocalizer<HealthCheckResource> L
+@inject NavigationManager Nav
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
 
 @{
-    var active = Snapshot.Host.Roles.Where(role => role.IsActiveOnCurrentHost).ToArray();
-    var attention = active.Count(role => role.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy);
+    var local = Snapshot.Host.Roles.Where(role => role.IsActiveOnCurrentHost)
+        .OrderBy(RoleHealthDisplay.Severity).ThenBy(role => role.RoleId, StringComparer.Ordinal).ToArray();
     var probe = Snapshot.LastReadinessProbe;
-    var tone = attention > 0 ? MoVisualRole.Warning : MoVisualRole.Info;
 }
-<section class="rh-signature mo-vl-surface @tone.ToCssClass()" aria-label="@L["Roles:Attention"]">
-    <div class="rh-decision">
-        <div>
-            <div class="rh-kicker">@L["Roles:Attention"]</div>
-            <div class="rh-display-row"><i class="rh-verdict-bar" aria-hidden="true"></i><strong>@attention</strong><small>@L["Roles:ActiveTotal", active.Length]</small></div>
-            <p class="rh-pop">@L["Roles:Observed", active.Sum(role => role.ObservedCount), active.Sum(role => role.ResourceCount)]</p>
-        </div>
-        <div class="rh-finding">
-            <strong>@L["Roles:Probe"]</strong>
-            @if (probe is null) { <span>@L["Roles:NotProbed"]</span> }
-            else
-            {
-                var stale = Snapshot.CheckedAt - probe.CheckedAt > TimeSpan.FromMinutes(5);
-                var status = stale ? MoVisualRole.Neutral : probe.Status switch
-                {
-                    HealthStatus.Healthy => MoVisualRole.Success,
-                    HealthStatus.Unhealthy => MoVisualRole.Error,
-                    _ => MoVisualRole.Warning
-                };
-                <span class="mo-vl-capsule @status.ToCssClass()">@L[$"Status:{probe.Status}"]</span>
-                <time datetime="@probe.CheckedAt.ToString("O")">@Time.Format(probe.CheckedAt)</time>
-                @if (stale) { <small>@L["Roles:Expired"]</small> }
-                <details>
-                    <summary>@L["Roles:Checks", probe.Entries.Count]</summary>
-                    @foreach (var entry in probe.Entries)
+<div class="hr-overview rt-panel">
+    <section class="hr-current">
+        <header>
+            <h2 class="rt-section-title">@L["Roles:Local"]</h2>
+            <span class="rt-sub">@L["Roles:Observed", local.Sum(role => role.ObservedCount), local.Sum(role => role.ResourceCount)]</span>
+        </header>
+        @if (local.Length == 0)
+        {
+            <MoContentState><h3>@L["Roles:NoneLocal"]</h3></MoContentState>
+        }
+        else
+        {
+            <div class="hr-instrument">
+                <RoleHealthRing Local="@local" />
+                <div class="hr-legend" role="group" aria-label="@L["Roles:FilterLocal"]">
+                    @foreach (var state in RoleHealthDisplay.LocalStates)
                     {
-                        <div><code>@entry.Name</code> · @L[$"Status:{entry.Status}"]</div>
+                        var active = string.Equals(Status, state.ToString(), StringComparison.OrdinalIgnoreCase);
+                        <button type="button" class="@RoleHealthDisplay.Color(state).ToCssClass()"
+                                aria-pressed="@(active ? "true" : "false")" @onclick="@(() => Filter(active ? null : state.ToString()))">
+                            <MoIcon Icon="@RoleHealthDisplay.Icon(state)" Size="15px" />
+                            <span>@L[$"Roles:States:{state}"]</span>
+                            <b>@local.Count(role => role.Status == state)</b>
+                            <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                        </button>
                     }
-                </details>
+                </div>
+            </div>
+        }
+    </section>
+    <section class="hr-probe">
+        <header>
+            <h2 class="rt-section-title"><MoIcon Icon="@MoIcons.Radio" Size="18px" />@L["Roles:Probe"]</h2>
+            @if (probe is not null)
+            {
+                <time class="rt-sub" datetime="@probe.CheckedAt.ToString("O")">@Time.Format(probe.CheckedAt)</time>
             }
-        </div>
-    </div>
-</section>
+        </header>
+        @if (probe is null)
+        {
+            <div><h3>@L["Roles:NotProbed"]</h3><p>@L["Roles:ProbeHint"]</p></div>
+        }
+        else
+        {
+            var expired = RoleHealthDisplay.Expired(Snapshot);
+            var blocked = probe.Status == HealthStatus.Unhealthy;
+            var faults = probe.Entries.Where(entry => entry.Status != HealthStatus.Healthy).ToArray();
+            <div class="hr-http @RoleHealthDisplay.Color(probe.Status, expired).ToCssClass()">
+                <span><MoIcon Icon="@(expired ? MoIcons.Clock : RoleHealthDisplay.Icon(probe.Status))" Size="19px" />
+                    @L[blocked ? "Roles:Unready" : "Roles:Ready"]</span>
+                <code>HTTP @(blocked ? 503 : 200)</code>
+                @if (expired) { <span>@L["Roles:Expired"]</span> }
+                <button type="button" class="rt-link" aria-expanded="@(_all ? "true" : "false")" @onclick="@(() => _all = !_all)">
+                    @(_all ? L["Roles:Fewer"] : L["Roles:Checks", probe.Entries.Count])
+                    <MoIcon Icon="@(_all ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" />
+                </button>
+            </div>
+            @if (!_all && faults.Length == 0) { <p>@L["Roles:Passed"]</p> }
+            <div class="hr-checks">
+                @foreach (var entry in _all ? probe.Entries : faults)
+                {
+                    <div class="hr-check">
+                        <code>@entry.Name</code>
+                        @if (entry.RoleId is { } id)
+                        {
+                            <a class="rt-link" href="@Nav.GetUriWithQueryParameter("role", id)" aria-haspopup="dialog">
+                                @id <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" />
+                            </a>
+                        }
+                        else { <small>@L["Roles:HostLevel"]</small> }
+                        <span class="rt-state is-plain @RoleHealthDisplay.Color(entry.Status, expired).ToCssClass()">
+                            <MoIcon Icon="@RoleHealthDisplay.Icon(entry.Status)" Size="14px" /> @L[$"Status:{entry.Status}"]
+                        </span>
+                    </div>
+                }
+            </div>
+            @if (!_all && !expired)
+            {
+                var different = local.FirstOrDefault(role => role.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy
+                    && probe.Entries.Any(entry => entry.RoleId == role.RoleId) && !faults.Any(entry => entry.RoleId == role.RoleId));
+                @if (different is not null)
+                {
+                    <a class="hr-finding" href="@Nav.GetUriWithQueryParameter("role", different.RoleId)" aria-haspopup="dialog">
+                        <MoIcon Icon="@MoIcons.ArrowLeftRight" Size="15px" />
+                        <span>@L["Roles:Different", different.RoleId, L[$"Roles:States:{different.Status}"]]</span>
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                    </a>
+                }
+                else if (blocked && local.Any(role => role.Status == RoleHealthStatus.Healthy)
+                    && !local.Any(role => role.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded))
+                {
+                    <p>@L["Roles:ProbeOnly"]</p>
+                }
+            }
+        }
+    </section>
+</div>
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
+    [SupplyParameterFromQuery] public string? Status { get; set; }
+    private bool _all;
+
+    private void Filter(string? status) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["status"] = status, ["q"] = null, ["domain"] = null, ["inactive"] = null
+    }));
 }

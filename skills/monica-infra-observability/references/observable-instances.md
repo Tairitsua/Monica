@@ -22,6 +22,13 @@ logger.LogError(ex, "Refresh failed for {InstanceId}", RuntimeInfo.InstanceId);
 
 These are separate channel and hosted worker examples. Use the matching one. `ChannelId` is the logical pipeline key and `ChannelInstanceId` is the pipeline registration. A reconnect preserves the registration. A replacement receives a new one. The worker uses its own `InstanceId`. Keep identifiers in the original structured state. A logger category, formatted message or ambient scope does not identify an instance. Missing, conflicting or repeated identity fields cannot grant access. Short-lived operations use `OperationId`, `InvocationId`, `MessageId` or `ExecutionId` for correlation. They never create instance windows. Avoid raw payloads, credentials and personal data in templates, exceptions and current reasons.
 
+## Console links
+
+Both routes require `ObservableInstance.View`. Append `?role=flight` to select an exact role.
+
+- `/observable-instance-monitor` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Filters leave the attention queue unchanged. Pair `inspect` (instance ID) with `registration` to reject stale links.
+- `/observable-instance-monitor/exceptions` searches retained entries. Unix milliseconds `from` (inclusive) and `to` (exclusive) filter records while totals cover the scope. `?scope=unassigned` opens the separate window.
+
 ## Inspect and clear
 
 - Use `ObservableInstance.View` to call `CaptureAsync` for passive summaries and `InspectAsync` with the returned `Identity` for details. Request `includeDetails: true` only for a cross-instance search. A stale registration requires a fresh list. A null `Window` means retention is off.

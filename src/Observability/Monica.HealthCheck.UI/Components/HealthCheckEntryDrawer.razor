@@ -1,11 +1,8 @@
 @using Microsoft.Extensions.Options
-@using Microsoft.JSInterop
 @using System.Text.Json
 @using Monica.Modules
 @using Monica.UI.Shared.Components.Dialogs
 @inject NavigationManager Nav
-@inject IJSRuntime JS
-@inject MoNotifications Notifications
 @inject IOptions<ModuleHealthCheckOption> Options
 @inject IStringLocalizer<HealthCheckResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
@@ -49,11 +46,12 @@
                 }
                 else
                 {
-                    var wall = HealthCheckDisplay.Wall(snapshot);
+                    var wall = snapshot.Duration;
                     var share = HealthCheckDisplay.Share(entry.Duration, wall);
                     var shareText = HealthCheckDisplay.ShareText(entry.Duration, wall, L);
                     var match = HealthCheckEntryTable.Probes.Where(probe => HealthCheckPageSession.MatchesProbe(entry, probe.Id)).ToArray();
                     var redacted = HealthCheckDisplay.RedactedCount(entry);
+                    <HealthCheckAttribution Entry="@entry" Probe="@Probe" />
                     @if (entry.Error is { } error)
                     {
                         <section class="hc-err-card mo-vl-role--error" role="alert">
@@ -135,7 +133,7 @@
             {
                 var gate = HealthCheckEntryTable.Probes.First(probe => HealthCheckPageSession.MatchesProbe(entry, probe.Id));
                 <div class="hc-sheet-actions">
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => CopySnapshotAsync(snapshot, entry))"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyJson"]</button>
+                    <MoCopyButton AsCommand="true" Value="@SnapshotJson(snapshot, entry)" Label="@L["Design:CopyJson"]" />
                         <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => NavigateFilter("probe", gate.Id))"><MoIcon Icon="@MoIcons.Filter" />
                         @L["Design:Inspector:FilterByGate", L[gate.Label]]
                         </button>
@@ -147,23 +145,19 @@
 
 @code {
     [Parameter, EditorRequired] public HealthCheckPageSession Session { get; set; } = default!;
+    [Parameter] public ReadinessProbeSnapshot? Probe { get; set; }
     [Parameter] public string? EntryName { get; set; }
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Web) { WriteIndented = true };
     private void Close(bool open) { if (!open) Nav.NavigateTo(Nav.GetUriWithQueryParameter("entry", (string?)null)); }
     private void NavigateFilter(string name, string value) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["entry"] = null, [name] = value }));
     private string Duration(TimeSpan time) => HealthCheckDisplay.Duration(time, L);
-    private Task CopySnapshotAsync(HealthCheckSnapshot snapshot, HealthCheckEntrySnapshot entry) => CopyAsync(JsonSerializer.Serialize(new
+    private string SnapshotJson(HealthCheckSnapshot snapshot, HealthCheckEntrySnapshot entry) => JsonSerializer.Serialize(new
     {
         host = Session.HostName,
         checkedAtUtc = snapshot.CheckedAt,
         snapshotDurationMs = snapshot.Duration.TotalMilliseconds,
         entry = new { entry.Name, status = entry.Status.ToString(), entry.Description, durationMs = entry.Duration.TotalMilliseconds, entry.Tags, entry.Data, entry.Error }
-    }, JsonOptions));
-    private RenderFragment CopyControl(string value, string label) =>
-        @<button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(value))" aria-label="@label"><MoIcon Icon="@MoIcons.Copy" /></button>;
-    private async Task CopyAsync(string value)
-    {
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", value);
-        Notifications.Publish(L["Design:Copied"], MoNoticeKind.Success);
-    }
+    }, JsonOptions);
+
+    private RenderFragment CopyControl(string value, string label) => @<MoCopyButton Value="@value" Label="@label" />;
 }

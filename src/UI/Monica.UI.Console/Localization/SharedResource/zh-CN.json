@@ -308,5 +308,20 @@
       "Unavailable": "不可用",
       "Unsupported": "不支持"
     }
+  },
+  "Runtime": {
+    "Navigation": "运行诊断",
+    "System": "系统信息",
+    "ShortSystem": "系统",
+    "Health": "主机健康检查",
+    "ShortHealth": "主机",
+    "Roles": "角色健康",
+    "ShortRoles": "角色",
+    "Instances": "运行实例",
+    "ShortInstances": "实例",
+    "Exceptions": "留存异常",
+    "ShortExceptions": "异常",
+    "LastCapture": "上次采集",
+    "Captured": "采集于"
   }
 }

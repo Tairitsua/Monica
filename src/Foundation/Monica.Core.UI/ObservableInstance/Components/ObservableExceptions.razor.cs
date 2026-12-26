@@ -1,145 +1,180 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Localization;
 using Monica.Core.UI.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Support;
+using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.ObservableInstance.Components;
 
 public partial class ObservableExceptions
 {
-    private const int PageSize = 12;
-    private static readonly string[] FilterKeys = ["exType", "source", "group", "level", "q", "from", "to"];
-    private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
-    private static readonly string[] MainLevels = ["Critical", "Error", "Warning", "Information"];
+    private const int PageSize = 7;
+    private const string ResetKeys = "exType source group level q from to range record section";
+    private static readonly string[] FilterKeys = ["exType", "source", "group", "level", "q", "from", "to", "range"];
+    private static readonly LogLevel[] MainLevels = [LogLevel.Critical, LogLevel.Error, LogLevel.Warning];
+    private ObservableEvidence? _previous;
+    private string?[] _filters = [];
     private ExceptionRow[] _levelBase = [], _matches = [];
-    private Bucket[] _buckets = [];
+    private ExceptionRow? _selected;
     private Lane[] _lanes = [];
-    private string?[] _filterValues = [];
-    private DateTime? _from, _to;
     private int _page;
-    private bool _table;
+    private int _columns = 16;
+    private int? _selectedColumn;
+    private bool _byInstance;
+    private bool _custom;
+    private bool _invalidWallTime;
+    private long _start, _end;
+    private DateTime? _from, _to;
 
-    /// <summary>Gets the shared capture at the individual retained exception grain.</summary>
+    /// <summary>Current authorized capture, scoped before directory filtering.</summary>
     [Parameter, EditorRequired] public ObservableEvidence Evidence { get; set; } = default!;
-    /// <summary>Gets the route's exception filters and evidence selection.</summary>
+    /// <summary>URL filters and registration-qualified selection.</summary>
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
-    /// <summary>Opens evidence at the sequence within its original registration.</summary>
-    [Parameter] public EventCallback<ObservableInspection> Inspect { get; set; }
+    /// <summary>Whether the capture includes authorized stack text.</summary>
+    [Parameter] public bool CanViewStacks { get; set; }
+    /// <summary>Publishes time bounds and selection using the workspace's query owner.</summary>
+    [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> ChangeFilters { get; set; }
 
-    private bool ByInstance => Query["lane"] == "instance";
-    private string LaneKey => ByInstance ? "source" : "exType";
     private bool HasFilters => FilterKeys.Any(key => Query[key] is not null);
-    private int Page => Math.Min(_page, Math.Max(0, (_matches.Length - 1) / PageSize));
+    private bool CustomBounds => Query["from"] is not null || Query["to"] is not null;
+    private bool InvalidInterval => _from >= _to || Query["from"] is not null && _from is null || Query["to"] is not null && _to is null;
+    private string? Range => !CustomBounds && Query["range"] is "5" or "15" ? Query["range"] : null;
+    private IEnumerable<LogLevel> Levels => MainLevels.Concat(Evidence.Exceptions.Select(item => item.Entry.Level)
+        .Where(level => !MainLevels.Contains(level)).Distinct().OrderDescending());
 
     protected override void OnParametersSet()
     {
-        var values = FilterKeys.Select(key => Query[key]).ToArray();
-        if (!_filterValues.SequenceEqual(values)) _page = 0;
-        _filterValues = values;
-        _from = Query.Bound("from");
-        _to = Query.Bound("to");
-        _levelBase = Evidence.Exceptions.Where(MatchOtherFacets).ToArray();
-        _matches = _levelBase.Where(item => Query["level"] is not { } level || item.Level == level).ToArray();
-        Plot();
+        var filters = FilterKeys.Select(key => Query[key]).ToArray();
+        var changed = _previous != Evidence || !_filters.SequenceEqual(filters);
+        if (changed)
+        {
+            _previous = Evidence;
+            _filters = filters;
+            _invalidWallTime = false;
+            _from = Query.Bound("from") ?? (Range is { } range ? Evidence.ReadAt.AddMinutes(range == "5" ? -5 : -15) : null);
+            _to = Query.Bound("to");
+            _levelBase = InvalidInterval ? [] : Evidence.Exceptions.Where(Matches).ToArray();
+            _matches = _levelBase.Where(row => Query["level"] is not { } level || row.Level == level).ToArray();
+        }
+
+        var byInstance = !Query.Unassigned && Query["lane"] == "instance";
+        if (changed || _byInstance != byInstance)
+        {
+            _byInstance = byInstance;
+            Plot();
+        }
+
+        var index = Query.Record is { } key ? Array.FindIndex(_matches, row => row.Key == key) : 0;
+        _selected = index >= 0 && index < _matches.Length ? _matches[index] : null;
+        _page = Math.Max(0, index) / PageSize;
+        _selectedColumn = _selected is null ? null : Column(_selected);
     }
 
-    private bool MatchOtherFacets(ExceptionRow item)
+    private bool Matches(ExceptionRow item)
     {
         if (Query["exType"] is { } type && item.Type != type ||
-            Query["source"] is { } source && item.Source.Id != source ||
-            Query["group"] is { } group && item.Source.GroupKey != group ||
-            _from is { } from && item.Entry.Timestamp < from ||
-            _to is { } to && item.Entry.Timestamp >= to)
+            Query["source"] is { } source && item.Source?.Id != source ||
+            Query["group"] is { } group && item.Source?.GroupKey != group ||
+            item.Entry.Timestamp < _from || item.Entry.Timestamp >= _to)
             return false;
 
-        return Query.Search.Length == 0 || ObservableText.Contains(Query.Search, item.Source.Id, item.Source.Name, item.Source.Group,
-            item.Type, item.Entry.Template, item.Entry.Category, item.Entry.TraceId, item.Entry.OperationId, item.Entry.InvocationId,
-            item.Entry.MessageId, item.Entry.ExecutionId, item.Entry.ComponentType, item.Exception.Message, item.Exception.Details, $"#{item.Entry.Sequence}");
+        var entry = item.Entry;
+        return Query.Search.Length == 0 || ObservableText.Contains(Query.Search, item.Source?.Id, item.Source?.Name,
+            item.Source?.Group, item.Type, entry.Template, entry.Category, entry.TraceId, entry.SpanId,
+            entry.OperationId, entry.InvocationId, entry.MessageId, entry.ExecutionId, entry.ComponentType,
+            entry.Message, entry.Details, $"#{entry.Sequence}");
     }
-
-    private IEnumerable<string> VisibleLevels() => MainLevels.Concat(Evidence.Exceptions.Select(item => item.Level)
-        .Where(level => !MainLevels.Contains(level)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
 
     private void Plot()
     {
         _lanes = [];
-        _buckets = [];
         if (_matches.Length == 0) return;
 
-        var first = Evidence.StartAt;
-        var last = Evidence.ReadAt;
-        var start = _from is { } from && from > first ? from : first;
-        var end = _to is { } to && to < last ? to : last;
-        var span = (end - start).TotalMinutes;
-        var minutes = span <= 20 ? 1 : span <= 90 ? 5 : span <= 360 ? 10 : Math.Max(30, 30 * Math.Ceiling(span / (30 * 48)));
-        var step = TimeSpan.FromMinutes(minutes);
-        // Align to the deployment clock at the first observation while preserving real elapsed time.
-        var offset = Time.ToDisplayTime(new DateTimeOffset(start)).Offset.Ticks;
-        var remainder = ((start.Ticks + offset) % step.Ticks + step.Ticks) % step.Ticks;
-        var aligned = start.AddTicks(-remainder);
-        var count = Math.Max(4, (int)Math.Ceiling((end - aligned) / step));
-        _buckets = Enumerable.Range(0, count).Select(index =>
-            new Bucket(aligned.AddTicks(index * step.Ticks), aligned.AddTicks((index + 1) * step.Ticks))).ToArray();
-
-        var lanes = _matches.GroupBy(item => ByInstance ? item.Source.Id : item.Type).ToArray();
-        foreach (var item in _matches)
-        {
-            var index = Math.Clamp((int)((item.Entry.Timestamp - aligned) / step), 0, count - 1);
-            var bucket = _buckets[index];
-            var key = ByInstance ? item.Source.Id : item.Type;
-            bucket.Counts[key] = bucket.Counts.GetValueOrDefault(key) + 1;
-            bucket.Total++;
-        }
-
-        _lanes = lanes.Select(group => new Lane(group.Key, ByInstance ? group.First().Source.Name : group.First().ShortType,
-                group.Count(), _buckets.Max(bucket => bucket.Counts.GetValueOrDefault(group.Key))))
+        var first = _matches[^1].Entry.Timestamp;
+        _start = Epoch(_from ?? first.AddTicks(-(first.Ticks % TimeSpan.TicksPerMinute)));
+        _end = _to.HasValue ? Epoch(_to.Value) : Epoch(Evidence.ReadAt) + 1;
+        _end = Math.Max(_end, Epoch(_matches[0].Entry.Timestamp) + 1);
+        _lanes = _matches.GroupBy(row => _byInstance ? row.Source!.Id : row.Type)
+            .Select(group => new Lane(group.Key, _byInstance ? group.First().Source!.Name : group.First().ShortType,
+                group.Count(), group.GroupBy(Column).OrderBy(bucket => bucket.Key)
+                    .Select(bucket => new Cell(bucket.Key, bucket.ToArray(), bucket.Max(row => row.Entry.Level))).ToArray()))
             .OrderByDescending(lane => lane.Total).ThenBy(lane => lane.Label, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private string BarStyle(int index, int count, int peak) => FormattableString.Invariant(
-        $"--oi-slot:{100d / _buckets.Length:F4}%;--oi-center:{100d * (index + .5) / _buckets.Length:F4}%;height:{Math.Round(24d * count / peak)}px");
-
-    private string BucketLabel(Bucket bucket) => L["Design:BucketReadout", Time.FormatTime(bucket.From), Time.FormatTime(bucket.To), bucket.Total];
-    private string GroupName(ResourceEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
-    private static string On(bool value) => value ? "true" : "false";
-
-    private RenderFragment Finding() => builder =>
+    private void Resize(ChangeEventArgs args)
     {
-        void Add(LocalizedString message, params RenderFragment[] values)
-        {
-            builder.AddContent(0, MoRichFinding.Compose(message.Value, values));
-            builder.AddContent(1, " ");
-        }
+        if (!int.TryParse(args.Value?.ToString(), out var count) || count is < 4 or > 42 || _columns == count) return;
+        _columns = count;
+        Plot();
+        _selectedColumn = _selected is null ? null : Column(_selected);
+    }
 
-        if (_matches.Length == 0)
-        {
-            if (Evidence.Exceptions.Length > 0) Add(L["Design:ExLedeFiltered"], ObservableMarkup.Mark(Evidence.Exceptions.Length, MoVisualRole.Error));
-            else if (Evidence.EvictedExceptions > 0)
-                Add(L["Design:ExLedeEvictedOnly"], ObservableMarkup.Mark(Evidence.EvictedExceptions, MoVisualRole.Warning),
-                    ObservableMarkup.Mark(Evidence.Capture.LifetimeExceptions, MoVisualRole.Warning));
-            else if (Evidence.Resources.Any(item => item.Snapshot.Window is { Incomplete: false }))
-                Add(L[Evidence.Capture.LifetimeExceptions > 0 ? "Design:ExCleared" : "Design:ExLedeCalm"]);
-            return;
-        }
+    private static long Epoch(DateTime instant) => new DateTimeOffset(instant).ToUnixTimeMilliseconds();
+    private int Column(ExceptionRow row) => (int)((Epoch(row.Entry.Timestamp) - _start) * _columns / (_end - _start));
+    private int TickCount => _columns < 11 ? 1 : _columns < 19 ? 2 : 4;
+    private string Cursor(int column) => FormattableString.Invariant($"left:{(column + .5) * 100 / _columns:0.####}%");
+    private string Label(ExceptionRow row) =>
+        $"{Time.FormatTime(row.Entry.Timestamp)}  {row.Source?.Name ?? L["Design:Unassigned"].Value} · {row.ShortType} #{row.Entry.Sequence}";
 
-        Add(L["Design:ExLedeShown"], ObservableMarkup.Mark(_matches.Length, MoVisualRole.Error),
-            ObservableMarkup.Mark(_matches.DistinctBy(item => item.Source.Id).Count(), MoVisualRole.Neutral));
-        var type = _matches.GroupBy(item => item.Type).MaxBy(group => group.Count())!;
-        Add(L["Design:ExLedeType"], TypeFilter(type.Key, type.First().ShortType), ObservableMarkup.Mark(type.Count(), MoVisualRole.Error));
-        if (Evidence.Bursts.FirstOrDefault(burst => burst.Entries.Count(_matches.Contains) >= 2) is { } burst)
-            Add(L["Design:ExLedeBurst"], ObservableMarkup.Mark(Time.FormatTime(burst.Start), MoVisualRole.Error), ObservableMarkup.Mark(burst.Entries.Length, MoVisualRole.Error));
-        if (Evidence.Evicted.FirstOrDefault() is { } evicted)
-            Add(L["Design:ExLedeEvicted"], ObservableMarkup.Mark(evicted.Name, MoVisualRole.Warning,
-                EventCallback.Factory.Create(this, () => Inspect.InvokeAsync(new(evicted.Id, "exceptions")))),
-                ObservableMarkup.Mark(evicted.EvictedExceptions, MoVisualRole.Warning));
+    private Task ChangePage(int page) => ChangeFilters.InvokeAsync(new Dictionary<string, string?>
+    {
+        ["record"] = _matches[(page - 1) * PageSize].Key
+    });
+
+    private void HideCustom()
+    {
+        _custom = false;
+        _invalidWallTime = false;
+    }
+
+    private Task ToggleCustom()
+    {
+        if (!CustomBounds)
+        {
+            _custom = !_custom;
+            return Task.CompletedTask;
+        }
+        HideCustom();
+        return ChangeFilters.InvokeAsync(new Dictionary<string, string?>
+        {
+            ["from"] = null, ["to"] = null, ["range"] = null, ["record"] = null
+        });
+    }
+
+    private string? InputTime(string key) => Query.Bound(key) is { } at
+        ? Time.ToDisplayTime(at).ToString("yyyy-MM-ddTHH:mm:ss.fff", CultureInfo.InvariantCulture) : null;
+
+    private Task ChangeTime(string key, ChangeEventArgs args)
+    {
+        var text = args.Value?.ToString();
+        string? value = null;
+        _invalidWallTime = false;
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            if (!DateTime.TryParseExact(text, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ss.FFF"],
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var wall) || Time.TimeZone.IsInvalidTime(wall))
+            {
+                _invalidWallTime = true;
+                return Task.CompletedTask;
+            }
+            value = ObservableViewQuery.Epoch(TimeZoneInfo.ConvertTimeToUtc(wall, Time.TimeZone));
+        }
+        _custom = true;
+        return ChangeFilters.InvokeAsync(new Dictionary<string, string?> { [key] = value, ["range"] = null, ["record"] = null });
+    }
+
+    internal static string LevelIcon(LogLevel level) => level switch
+    {
+        LogLevel.Critical => MoIcons.Zap,
+        LogLevel.Error => MoIcons.Error,
+        LogLevel.Warning => MoIcons.Warning,
+        _ => MoIcons.Info
     };
 
-    private sealed record Lane(string Key, string Label, int Total, int Peak);
-    private sealed record Bucket(DateTime From, DateTime To)
-    {
-        internal int Total { get; set; }
-        internal Dictionary<string, int> Counts { get; } = new(StringComparer.Ordinal);
-    }
+    private static string Pressed(bool active) => active ? "true" : "false";
+    private static string Tone(LogLevel level) => ResourceEvidence.LevelRole(level).ToCssClass();
+    private sealed record Lane(string Key, string Label, int Total, Cell[] Cells);
+    private sealed record Cell(int Index, ExceptionRow[] Items, LogLevel Level);
 }

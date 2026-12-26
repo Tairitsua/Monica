@@ -4,185 +4,167 @@
 @inject IStringLocalizer<HealthCheckResource> L
 @inject NavigationManager Nav
 
-@if (Session.Snapshot is { } snapshot)
+@if (_map is { } map && Committed is { } committed)
 {
-    var ready = GateEntries("ready");
-    var live = GateEntries("live");
-    var other = GateEntries("other");
-    var readyRole = Role(ready);
-    var overlap = ready.Where(entry => HealthCheckPageSession.MatchesProbe(entry, "live")).ToArray();
-    var slowest = snapshot.Entries.MaxBy(entry => entry.Duration);
-    var wall = HealthCheckDisplay.Wall(snapshot);
-    <section class="hc-sig mo-vl-surface @readyRole.ToCssClass() @(ready.Length == 0 ? "is-unconfigured" : null)" aria-label="@L["Design:ReadinessLabel"]">
-        <div class="hc-decision">
-            <div class="hc-decision-main">
-                <div class="display-label">
-                    <span>@L["Design:ReadinessLabel"]</span>
-                    @if (PathFor("ready") is { } path) { <code class="hc-path-tag">@path · ready</code> }
-                    <span class="hc-http-stamp @(ready.Length == 0 ? "is-unconfigured" : null)">@Http(ready, "ready")</span>
-                </div>
-                <div class="hc-verdict">
-                    <i class="hc-verdict-mark @(ready.Length == 0 ? "is-hatch" : null)" aria-hidden="true"></i><span>@Verdict(ready, "ready")</span>
-                </div>
-                <p class="hc-pop-caption">@L["Gates:Population", ready.Count(IsHealthy), ready.Length, snapshot.Entries.Count]</p>
-            </div>
-            <p class="hc-finding">
-                @if (ready.Length == 0)
-                {
-                    @L["Overview:CoverageMissingDescription"]
-                }
-                else if (PathFor("ready") is not null && ready.FirstOrDefault(IsUnhealthy) is { } blocker)
-                {
-                    <MoRichFinding Template="@L["Overview:BlockingFinding"].Value" Values="@([Check(blocker), Mark(Duration(blocker.Duration), MoVisualRole.Error),
-                         Mark(HealthCheckDisplay.ShareText(blocker.Duration, wall, L), MoVisualRole.Info)])" />
-                }
-                else if (PathFor("live") is not null && live.FirstOrDefault(IsUnhealthy) is { } livenessBlocker)
-                {
-                    <MoRichFinding Template="@L["Overview:LivenessFinding"].Value" Values="@([Mark(PathFor("live")!, MoVisualRole.Info), Check(livenessBlocker),
-                         Mark(Duration(livenessBlocker.Duration), MoVisualRole.Error), Mark(Verdict(ready, "ready"), readyRole)])" />
-                }
-                else if (ready.Any(entry => entry.Status == HealthCheckState.Degraded))
-                {
-                    @L["Overview:ReadyDegraded"]
-                }
-                else if (ready.All(IsHealthy) && live.All(IsHealthy) && slowest is not null)
-                {
-                    <MoRichFinding Template="@L["Overview:CalmFinding"].Value" Values="@([Mark(ready.Length, MoVisualRole.Success), Mark(live.Length, MoVisualRole.Success),
-                         Mark(Duration(snapshot.Duration), MoVisualRole.Info), Check(slowest, MoVisualRole.Info), Mark(Duration(slowest.Duration), MoVisualRole.Info)])" />
-                }
-                else
-                {
-                    @L[ready.Any(IsUnhealthy) ? "Overview:NotReady" : "Overview:Ready"]
-                }
-                @if (ready.Where(IsDegraded).ToArray() is { Length: > 0 } degraded)
-                {
-                    @(" ")<MoRichFinding Template="@L["Overview:DegradesFinding"].Value" Values="@([Checks(degraded)])" />
-                }
-                @if (live.Length > 0 && live.All(IsHealthy) && !ready.All(IsHealthy))
-                {
-                    @(" ")<MoRichFinding Template="@L["Overview:LivenessPassFinding"].Value" Values="@([Mark(live.Length, MoVisualRole.Success)])" />
-                }
-                @if (other.Where(entry => !IsHealthy(entry)).ToArray() is { Length: > 0 } attention)
-                {
-                    @(" ")<MoRichFinding Template="@L["Overview:AuxFinding"].Value" Values="@([Checks(attention)])" />
-                }
-            </p>
-        </div>
-        <div class="hc-gates-wrap">
-            <div class="hc-gates" role="group" aria-label="@L["Design:ReadinessLabel"]">
-                @Gate("ready", "Design:ReadinessLabel", ready, MoVisualRole.Primary)
-                @Gate("live", "Design:LivenessLabel", live, MoVisualRole.Info)
-                @Gate("other", "Design:AuxiliaryLabel", other, MoVisualRole.Neutral)
-                <div class="hc-gate hc-gate-wall">
-                    <span class="hc-gate-top">
-                        <span class="hc-gate-head"><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--info" aria-hidden="true"></i><strong>@L["Design:EnvelopeLabel"]</strong></span>
-                        <span class="hc-gate-badge mo-vl-role--info">@L["Design:AllParallelCaption", snapshot.Entries.Count]</span>
+    var selected = _preview is null ? committed : map.ByDuration.FirstOrDefault(row => row.Name == _preview) ?? committed;
+    var verdict = map.Verdict;
+    var tone = verdict.State is { } state ? HealthCheckDisplay.Role(state) : MoVisualRole.Neutral;
+    var icon = verdict.State is { } status ? HealthCheckDisplay.Icon(status) : MoIcons.Help;
+    var impact = HealthCheckDisplay.Impact(selected, Options.Value, L);
+    <div class="hc-overview rt-panel">
+        <section class="hc-conclusion">
+            <h2 class="@tone.ToCssClass()"><MoIcon Icon="@icon" Size="24px" />@L[verdict.Key]</h2>
+            <p class="rt-sub">@(map.Attention > 0 ? L["Gates:Attention", map.ByDuration.Length, map.Attention] : L["Gates:AllPassed"])</p>
+            <div class="hc-finding">
+                <div class="rt-line">
+                    <span class="rt-state @HealthCheckDisplay.Role(selected.Status).ToCssClass()">
+                        <MoIcon Icon="@HealthCheckDisplay.Icon(selected.Status)" Size="14px" />@impact.Label
                     </span>
-                    <span class="hc-wall-value">@Duration(snapshot.Duration)</span>
-                    <span class="hc-wall-meta">
-                        @if (slowest is not null)
-                        {
-                            var text = L["Design:SlowestCaption", slowest.Name, Duration(slowest.Duration)];
-                            <span class="hc-wall-slowest" title="@text">@text</span>
-                        }
-                        <span class="hc-wall-pit">@L["Design:PointInTime"]</span>
-                    </span>
+                    <span class="rt-sub">@HealthCheckDisplay.Duration(selected.Duration, L)</span>
                 </div>
+                <a class="rt-name" href="@Nav.GetUriWithQueryParameter("entry", selected.Name)" aria-haspopup="dialog">
+                    @selected.Name <MoIcon Icon="@MoIcons.ArrowUpRight" Size="16px" />
+                </a>
+                <p>@(selected.Description ?? selected.Error?.Message)</p>
+                <HealthCheckAttribution Entry="@selected" Probe="@Probe" />
+                @if (Timing)
+                {
+                    <div class="hc-wall">
+                        <div class="rt-sub">@L["Gates:Share"]</div>
+                        <strong>@HealthCheckDisplay.ShareText(selected.Duration, map.Wall, L)</strong>
+                        <div class="rt-sub">@L["Gates:Elapsed"] · @HealthCheckDisplay.Duration(map.Wall, L)</div>
+                    </div>
+                }
             </div>
-            @if (overlap.Length != 0)
+            @if (selected.Status != HealthCheckState.Healthy)
             {
-                <p class="hc-overlap-note"><MoIcon Icon="@MoIcons.Info" Size="13px" /><span>@L["Gates:Overlap", string.Join(", ", overlap.Select(entry => entry.Name)), snapshot.Entries.Count]</span></p>
+                var affected = map.Lanes.Where(lane => lane.Code.HasValue && lane.Entries.Contains(selected)).ToArray();
+                @if (affected.Length > 0)
+                {
+                    <div class="hc-recovery">
+                        <span>@L["Gates:Recovery"]</span>
+                        @foreach (var lane in affected)
+                        {
+                            var next = lane.Recovered(selected);
+                            var color = HealthCheckDisplay.Role(next).ToCssClass();
+                            <div>
+                                <code>@lane.Path</code><b>@lane.Code</b><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                                <b class="@color">@HealthProbeLane.ResponseCode(next)</b>
+                                <span class="rt-state is-plain @color">
+                                    <MoIcon Icon="@HealthCheckDisplay.Icon(next)" Size="14px" />@L.GetStatusText(next)
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
             }
-        </div>
-
-        <HealthCheckEnvelope Snapshot="@snapshot" EntryName="@EntryName" Stale="@(Session.RefreshError is not null)" />
-    </section>
+        </section>
+        <section class="hc-map">
+            <header>
+                <h2>@L[Timing ? "Gates:Durations" : "Gates:Expected"]</h2>
+                <div class="rt-segment" role="group" aria-label="@L["Gates:Mode"]">
+                    <button type="button" aria-pressed="@(!Timing ? "true" : "false")" @onclick="@(() => Set("view", null))">
+                        <MoIcon Icon="@MoIcons.Route" Size="15px" />@L["Gates:Mapped"]
+                    </button>
+                    <button type="button" aria-pressed="@(Timing ? "true" : "false")" @onclick="@(() => Set("view", "time"))">
+                        <MoIcon Icon="@MoIcons.Timer" Size="15px" />@L["Gates:Timing"]
+                    </button>
+                </div>
+            </header>
+            @if (Timing)
+            {
+                <div id="health-timings" class="hc-timings" role="group" aria-label="@L["Gates:Durations"]">
+                    <div class="rt-sub">@L["Gates:Compare"]</div>
+                    @foreach (var row in map.ByDuration)
+                    {
+                        var share = HealthCheckDisplay.Share(row.Duration, map.Wall);
+                        <button type="button" @key="row.Name" data-health-item="@row.Name" tabindex="@(row == map.ByDuration[0] ? 0 : -1)"
+                                aria-pressed="@(row == committed ? "true" : "false")" class="@HealthCheckDisplay.Role(row.Status).ToCssClass()"
+                                @onclick="@(() => Set("focus", row.Name))" @onfocus="@(() => _preview = row.Name)" @onblur="ClearPreview"
+                                @onmouseenter="@(() => _preview = row.Name)" @onmouseleave="ClearPreview">
+                            <span>@row.Name</span>
+                            <span class="hc-meter" aria-hidden="true"><i style="@HealthCheckDisplay.BarWidth(share, .7)"></i></span>
+                            <time>@HealthCheckDisplay.Duration(row.Duration, L)</time>
+                        </button>
+                    }
+                </div>
+                <HealthListKeyPolicy ElementId="health-timings" />
+            }
+            else
+            {
+                <div class="hc-tracks">
+                    @foreach (var lane in map.Lanes)
+                    {
+                        var laneTone = lane.Status is { } health ? HealthCheckDisplay.Role(health) : MoVisualRole.Neutral;
+                        var label = L[HealthCheckDisplay.ProbeLabel(lane.Id)];
+                        var active = Session.Probe == lane.Id;
+                        var id = $"health-track-{lane.Id}";
+                        <div class="hc-track @laneTone.ToCssClass()" @key="lane.Id">
+                            <button type="button" class="hc-gate" aria-pressed="@(active ? "true" : "false")"
+                                    @onclick="@(() => Set("probe", active ? null : lane.Id))">
+                                <b>@label <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" /></b>
+                                <code>@(lane.Path ?? L[lane.Entries.Length == 1 ? "Gates:One" : "Gates:Count", lane.Entries.Length].Value)</code>
+                            </button>
+                            <div id="@id" class="hc-route" role="group" aria-label="@label">
+                                @foreach (var row in lane.Entries)
+                                {
+                                    var hint = $"{row.Name} · {L.GetStatusText(row.Status)} · {HealthCheckDisplay.Duration(row.Duration, L)}";
+                                    <button type="button" @key="row.Name" data-health-item="@row.Name" tabindex="@(row == lane.Entries[0] ? 0 : -1)"
+                                            title="@hint" aria-label="@hint" aria-pressed="@(row == committed ? "true" : "false")"
+                                            class="@HealthCheckDisplay.Role(row.Status).ToCssClass()" @onclick="@(() => Set("focus", row.Name))"
+                                            @onfocus="@(() => _preview = row.Name)" @onblur="ClearPreview"
+                                            @onmouseenter="@(() => _preview = row.Name)" @onmouseleave="ClearPreview">
+                                        <span><MoIcon Icon="@(row.Status == HealthCheckState.Healthy ? MoIcons.Check : HealthCheckDisplay.Icon(row.Status))" Size="15px" /></span>
+                                    </button>
+                                }
+                            </div>
+                            <HealthListKeyPolicy ElementId="@id" />
+                            <div class="hc-outcome">
+                                @if (lane.Code is { } code) { <span>HTTP @(code)</span> }
+                                else { @L[lane.Id == "other" ? "Gates:Outside" : lane.Path is null ? "Design:EndpointDisabled" : "Design:UnconfiguredShort"] }
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="hc-map-note">
+                    <span>@(map.Overlap > 0 ? L["Gates:Shared", map.Overlap] : L["Gates:Counted"])</span>
+                    <span>@L["Gates:Elapsed"] <b>@HealthCheckDisplay.Duration(map.Wall, L)</b></span>
+                </div>
+            }
+        </section>
+    </div>
+}
+else
+{
+    <MoContentState><h3>@L["Gates:Empty"]</h3><p>@L["Gates:EmptyHint"]</p></MoContentState>
 }
 
 @code {
     [Parameter, EditorRequired] public HealthCheckPageSession Session { get; set; } = default!;
-    [Parameter] public string? EntryName { get; set; }
+    [Parameter] public ReadinessProbeSnapshot? Probe { get; set; }
+    [SupplyParameterFromQuery] public string? Focus { get; set; }
+    [SupplyParameterFromQuery] public string? View { get; set; }
 
-    private HealthCheckEntrySnapshot[] GateEntries(string gate) => Session.Snapshot!.Entries
-        .Where(entry => HealthCheckPageSession.MatchesProbe(entry, gate)).OrderByDescending(entry => entry.Status)
-        .ThenByDescending(entry => entry.Duration).ToArray();
-    private static bool IsHealthy(HealthCheckEntrySnapshot entry) => entry.Status == HealthCheckState.Healthy;
-    private static bool IsUnhealthy(HealthCheckEntrySnapshot entry) => entry.Status == HealthCheckState.Unhealthy;
-    private static bool IsDegraded(HealthCheckEntrySnapshot entry) => entry.Status == HealthCheckState.Degraded;
-    private static MoVisualRole Role(HealthCheckEntrySnapshot[] entries) =>
-        entries.Length == 0 ? MoVisualRole.Neutral : HealthCheckDisplay.Role(entries.Max(entry => entry.Status));
+    private HealthCheckSnapshot? _snapshot;
+    private HealthProbeMap? _map;
+    private string? _preview;
+    private bool Timing => View == "time";
+    private HealthCheckEntrySnapshot? Committed => _map?.ByDuration.FirstOrDefault(entry =>
+        string.Equals(entry.Name, Focus, StringComparison.OrdinalIgnoreCase)) ?? _map?.Default;
 
-    private RenderFragment Gate(string key, string title, HealthCheckEntrySnapshot[] entries, MoVisualRole category)
+    protected override void OnParametersSet()
     {
-        var selected = Session.Probe == key;
-        var role = Role(entries);
-        var unconfigured = entries.Length == 0;
-        var sub = key == "other" ? L["Design:AuxiliaryNote"].Value : PathFor(key) is { } path ? $"{path} · {key}" : L["Design:EndpointDisabled"].Value;
-        return @<button type="button" class="hc-gate @category.ToCssClass() @(selected ? "is-selected" : null) @(unconfigured ? "is-unconfigured" : null)"
-                        aria-pressed="@(selected ? "true" : "false")" @onclick="@(() => Filter(key))">
-            <span class="hc-gate-top">
-                <span class="hc-gate-head"><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument @(unconfigured ? "is-hatch" : null) @category.ToCssClass()" aria-hidden="true"></i><strong>@L[title]</strong></span>
-                <span class="hc-gate-badge @role.ToCssClass() @(unconfigured ? "is-unconfigured" : null)">@Http(entries, key)</span>
-            </span>
-            <span class="hc-gate-mid"><span class="hc-gate-verdict @role.ToCssClass()">@Verdict(entries, key)</span><code class="hc-gate-sub" title="@sub">@sub</code></span>
-            <span class="hc-marks" aria-hidden="true">
-                @if (unconfigured) { <i class="hc-mark-hatch"></i> }
-                else
-                {
-                    @foreach (var entry in entries)
-                    {
-                        <i class="hc-mark @HealthCheckDisplay.Role(entry.Status).ToCssClass() @(IsDegraded(entry) ? "is-degraded" : IsUnhealthy(entry) ? "is-unhealthy" : null)"></i>
-                    }
-                }
-            </span>
-            <span class="hc-gate-tally">
-                @foreach (var status in Enum.GetValues<HealthCheckState>().Reverse())
-                {
-                    var count = entries.Count(entry => entry.Status == status);
-                    <span class="hc-gate-count @(count == 0 ? "is-zero" : null)">
-                        <i class="mo-vl-swatch mo-vl-swatch--label @(status == HealthCheckState.Degraded ? "mo-vl-swatch--diamond" : null) @(count == 0 ? "mo-vl-swatch--empty" : null) @HealthCheckDisplay.Role(status).ToCssClass()" aria-hidden="true"></i>
-                        <b class="mo-vl-mono">@count</b><span>@L.GetStatusText(status)</span>
-                    </span>
-                }
-            </span>
-        </button>;
+        if (Session.Snapshot is not { } snapshot || ReferenceEquals(snapshot, _snapshot)) return;
+        _snapshot = snapshot;
+        _map = new HealthProbeMap(snapshot, Options.Value);
+        if (_preview is not null && !snapshot.Entries.Any(entry => entry.Name == _preview)) _preview = null;
     }
 
-    private string Verdict(HealthCheckEntrySnapshot[] entries, string key)
+    private void ClearPreview() => _preview = null;
+
+    private void Set(string name, string? value)
     {
-        if (entries.Length == 0) return L["Design:UnconfiguredShort"];
-        if (key == "other") return L["Gates:Summary", entries.Count(IsHealthy), entries.Length];
-        return L[(key, entries.Max(entry => entry.Status)) switch
-        {
-            ("live", HealthCheckState.Healthy) => "Design:LivenessHeadlines:Healthy",
-            ("live", HealthCheckState.Degraded) => "Design:LivenessHeadlines:Degraded",
-            ("live", _) => "Design:LivenessHeadlines:Unhealthy",
-            (_, HealthCheckState.Healthy) => "Design:Headlines:Healthy",
-            (_, HealthCheckState.Degraded) => "Design:Headlines:Degraded",
-            _ => "Design:Headlines:Unhealthy"
-        }];
+        _preview = null;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter(name, value), replace: name == "focus");
     }
-
-    private string? PathFor(string key) => key switch
-    {
-        "ready" when Options.Value.EnableReadinessEndpoint => Options.Value.ReadinessPath,
-        "live" when Options.Value.EnableLivenessEndpoint => Options.Value.LivenessPath,
-        _ => null
-    };
-
-    private string Http(HealthCheckEntrySnapshot[] entries, string key) => key == "other" ? L["Design:ObservedOnly"].Value
-        : entries.Length == 0 || PathFor(key) is null ? "HTTP —"
-        : entries.Any(IsUnhealthy) ? "HTTP 503" : "HTTP 200";
-
-    private string Duration(TimeSpan duration) => HealthCheckDisplay.Duration(duration, L);
-    private static RenderFragment Mark(object value, MoVisualRole role) => @<MoValueMark Role="@role">@value</MoValueMark>;
-    private RenderFragment Check(HealthCheckEntrySnapshot entry, MoVisualRole? role = null) =>
-        @<MoValueMark Role="@(role ?? HealthCheckDisplay.Role(entry.Status))" Href="@Nav.GetUriWithQueryParameter("entry", entry.Name)"><code>@entry.Name</code></MoValueMark>;
-    private RenderFragment Checks(HealthCheckEntrySnapshot[] entries) =>
-        @<text>@for (var index = 0; index < entries.Length; index++)
-        {
-            if (index > 0) { @L["Common:ListSeparator"] }
-            @Check(entries[index])
-        }</text>;
-    private void Filter(string id) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("probe", Session.Probe == id ? null : id), replace: true);
 }

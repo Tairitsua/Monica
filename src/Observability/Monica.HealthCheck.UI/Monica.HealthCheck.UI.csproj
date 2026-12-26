@@ -12,6 +12,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="HealthListKeyPolicyModule"
+                                     Pattern="Components/HealthListKeyPolicy.razor.js"
+                                     Expression="#[.{fingerprint}]" />
   </ItemGroup>
 
 </Project>

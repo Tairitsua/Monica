@@ -1,0 +1,15 @@
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
+@inject IStringLocalizer<SharedResource> L
+
+<div class="capture" title="@Time.TimeZone.Id">
+    <span>@(Stale ? L["Runtime:LastCapture"] : L["Runtime:Captured"]) · @Time.FormatZoneLabel(At)</span>
+    <time datetime="@At.ToString("O")">@Time.Format(At)</time>
+</div>
+
+@code {
+    /// <summary>Instant of the most recent successful capture in the displayed view.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset At { get; set; }
+
+    /// <summary>Indicates that a later refresh failed while this capture remains visible.</summary>
+    [Parameter] public bool Stale { get; set; }
+}

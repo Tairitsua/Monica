@@ -14,7 +14,7 @@ To make the workbench the landing page, import `Monica.Core.UI.Pages` and call `
 
 ## Interpreting snapshot and role evidence
 
-- **Manual snapshot vs live uptime:** the page captures immutable host-local evidence (identity, runtime/process, environment, listening addresses, executable artifact metadata) on load and manual Refresh. The 1-second clock advances uptime and evidence age only; it does not resample working-set memory.
-- **Startup timing vs readiness:** optional startup timing measures time to `ApplicationStarted`, not dependency health; use [health checks](../../monica-infra-observability/references/health-checks.md) for readiness. Artifact timestamps reflect file last-write time, not verified build time.
-- **Timestamps:** displayed using the host Clock policy (`$monica-ui-components`, `references/time-display.md`), not the OS local timezone.
-- **Role restoration preview:** `/system-info?restore=<roleId>` previews restart impact for an isolated local role (distinguishing frozen Startup config faults from runtime faults). Note that Kubernetes `subPath` volume mounts can keep exposing stale config files across restarts until the pod is recreated.
+- Opening the page or refreshing captures a host snapshot. The clock estimates uptime between captures and leaves the working set and other readings unchanged. Select the capture time to see uptime at that instant. Both readings show `HH:mm:ss` and add a day count below the time after each complete 24 hours.
+- Startup timing measures the interval from the optional Monica startup marker to `ApplicationStarted`. Use [health checks](../../monica-infra-observability/references/health-checks.md) for readiness. The artifact timestamp records the last file write.
+- The host Clock policy controls displayed timestamps. See `$monica-ui-components` → `references/time-display.md`.
+- With an application model and sensitive access, inspect local assignments and follow authorized links to role health. A confirmed graceful shutdown affects all roles on this process. The external supervisor determines whether it starts again.

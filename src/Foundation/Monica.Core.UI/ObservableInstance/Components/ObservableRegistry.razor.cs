@@ -1,7 +1,5 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Localization;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Support;
@@ -11,18 +9,23 @@ namespace Monica.Core.UI.ObservableInstance.Components;
 
 public partial class ObservableRegistry
 {
-    private const int PageSize = 15;
+    // Small inventories stay together when grouped. Bound the work for larger deployments.
+    private int PageSize => Grouped ? 60 : 15;
     private static readonly string[] FilterKeys = ["health", "group", "type", "evidence", "q", "from", "to"];
     private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
+    private static readonly string Preserved = ResetKeys + " sort grouping role focus span";
     private static readonly string[] EvidenceOptions = ["retainedEx", "evictedEx", "full"];
     private static readonly string[] SortOptions = ["attention", "lastRecorded", "retainedEx", "churn", "name"];
-    private static readonly (string Name, MoVisualRole Role)[] HealthFacets =
-        [("Unhealthy", MoVisualRole.Error), ("Degraded", MoVisualRole.Warning), ("Healthy", MoVisualRole.Success),
-         ("Initializing", MoVisualRole.Info), ("Unknown", MoVisualRole.Neutral)];
+    private static readonly (RuntimeResourceHealth State, MoVisualRole Role)[] HealthFacets =
+    [
+        (RuntimeResourceHealth.Unhealthy, MoVisualRole.Error), (RuntimeResourceHealth.Degraded, MoVisualRole.Warning),
+        (RuntimeResourceHealth.Initializing, MoVisualRole.Info), (RuntimeResourceHealth.Healthy, MoVisualRole.Success),
+        (RuntimeResourceHealth.Unknown, MoVisualRole.Neutral)
+    ];
     private ResourceEvidence[] _matches = [], _healthBase = [];
     private DateTime? _from, _to;
     private int _page;
-    private bool _matrix;
+    private bool? _expanded;
     private string?[] _filterValues = [];
 
     /// <summary>Gets the shared capture projection.</summary>
@@ -31,28 +34,21 @@ public partial class ObservableRegistry
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
     /// <summary>Publishes parsed registration time bounds to the workspace URL owner.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> ChangeFilters { get; set; }
-    /// <summary>Opens the requested frozen resource evidence.</summary>
-    [Parameter] public EventCallback<ObservableInspection> Inspect { get; set; }
-    /// <summary>Requests source-qualified history clearing after confirmation.</summary>
-    [Parameter] public EventCallback<ObservableInstanceSnapshot> Clear { get; set; }
-    /// <summary>Disables maintenance while a command is in progress.</summary>
-    [Parameter] public bool Busy { get; set; }
-
-    /// <summary>Gets the scope note that follows the registration inventory.</summary>
-    [Parameter] public RenderFragment? ChildContent { get; set; }
-
     private bool HasFilters => FilterKeys.Any(key => Query[key] is not null);
     private bool Grouped => Query["grouping"] == "group";
+    private bool InvalidInterval => _from > _to || Query["from"] is not null && _from is null || Query["to"] is not null && _to is null;
+    private bool Advanced => _expanded ?? (Query["group"] is not null || Query["type"] is not null
+        || Query["evidence"] is not null || _from is not null || _to is not null);
     private int Page => Math.Min(_page, Math.Max(0, (_matches.Length - 1) / PageSize));
 
     protected override void OnParametersSet()
     {
-        var filterValues = FilterKeys.Append("sort").Append("grouping").Select(key => Query[key]).ToArray();
+        var filterValues = FilterKeys.Append("role").Append("sort").Append("grouping").Select(key => Query[key]).ToArray();
         if (!_filterValues.SequenceEqual(filterValues)) _page = 0;
         _filterValues = filterValues;
         _from = ReadWallTime("from");
         _to = ReadWallTime("to");
-        _healthBase = Evidence.Resources.Where(MatchesOtherFacets).ToArray();
+        _healthBase = InvalidInterval ? [] : Evidence.Resources.Where(MatchesOtherFacets).ToArray();
         var filtered = _healthBase.Where(item => Query["health"] is not { } health || item.Health.ToString() == health);
         _matches = (Query["sort"] switch
         {
@@ -94,57 +90,21 @@ public partial class ObservableRegistry
         [key] = value?.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)
     });
 
-    private Task Open(ResourceEvidence item, string? tab = null, long? seq = null) => Inspect.InvokeAsync(new ObservableInspection(item.Id, tab, seq));
     private string GroupLabel(ResourceEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
-    private string MatrixLabel(ResourceEvidence item) => $"{item.Name} · {GroupLabel(item)} · {L[$"Design:Standings:{Capitalize(item.Standing)}"]}";
     private static string Pressed(bool value) => value ? "true" : "false";
     private static string Capitalize(string key) => char.ToUpperInvariant(key[0]) + key[1..];
 
-    private IEnumerable<(string Key, int Count, MoVisualRole Role)> Reasons()
+    private IEnumerable<ResourceEvidence[]> Batches()
     {
-        yield return ("Unhealthy", Evidence.Unhealthy.Length, MoVisualRole.Error);
-        yield return ("WithEvidence", Evidence.WithEvidence.Length, MoVisualRole.Error);
-        yield return ("Evicted", Evidence.Evicted.Length, MoVisualRole.Warning);
-        yield return ("Unknown", Evidence.Capture.UnknownCount, MoVisualRole.Neutral);
-    }
-
-    private IEnumerable<(string Key, long Count, MoVisualRole Role, string Detail)> Facts()
-    {
-        var capture = Evidence.Capture;
-        yield return ("RetainedRec", Evidence.SourceCount, MoVisualRole.Info, L["Design:SourceSummary"]);
-        yield return ("RetainedEx", capture.RetainedExceptions, capture.RetainedExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral,
-            capture.RetainedExceptions > 0 ? L["Design:FactRetainedExceptions", Evidence.SourceCount] : L["Design:FactRetainedExceptionsCalm"]);
-        yield return ("LifetimeRec", Evidence.Resources.Sum(item => item.Snapshot.Window?.Cleared ?? 0), MoVisualRole.Neutral,
-            L["Design:ClearedSummary"]);
-        yield return ("LifetimeEx", capture.LifetimeExceptions, Evidence.EvictedExceptions > 0 ? MoVisualRole.Warning :
-            capture.LifetimeExceptions > 0 ? MoVisualRole.Error : MoVisualRole.Neutral,
-            Evidence.EvictedExceptions > 0 ? L["Design:FactLifetimeExceptions", Evidence.EvictedExceptions] : L["Design:FactLifetimeExceptionsCalm"]);
-    }
-
-    private RenderFragment Finding() => builder =>
-    {
-        void Add(LocalizedString message, params RenderFragment[] values)
+        if (!Grouped)
         {
-            builder.AddContent(0, MoRichFinding.Compose(message.Value, values));
-            builder.AddContent(1, " ");
+            yield return _matches.Skip(Page * PageSize).Take(PageSize).ToArray();
+            yield break;
         }
-        RenderFragment Link(ResourceEvidence item, MoVisualRole role) => ObservableMarkup.Mark(item.Name, role,
-            EventCallback.Factory.Create(this, () => Open(item, item.LatestException is null ? null : "exceptions", item.LatestException)));
 
-        if (Evidence.ReviewCount == 0)
-            Add(L["Design:LedeCalm"], ObservableMarkup.Mark(Evidence.Resources.Length, MoVisualRole.Success),
-                ObservableMarkup.Mark(Evidence.Capture.RetainedExceptions.ToString("N0"), MoVisualRole.Info));
-        if (Evidence.Unhealthy.FirstOrDefault() is { } worst)
-            Add(L["Design:LedeUnhealthy"], ObservableMarkup.Mark(Evidence.Unhealthy.Length, worst.StandingRole), Link(worst, worst.StandingRole),
-                ObservableMarkup.Mark(worst.Snapshot.Resource.State, worst.StandingRole));
-        if (Evidence.Bursts.FirstOrDefault() is { } burst)
-            Add(L["Design:LedeBurst"], ObservableMarkup.Mark(Time.FormatTime(burst.Start), MoVisualRole.Error), ObservableMarkup.Mark(burst.Resources.Length, MoVisualRole.Error));
-        if (Evidence.WithEvidence.Length > 0)
-            Add(L["Design:LedeWithEvidence"], ObservableMarkup.Mark(Evidence.WithEvidence.Length, MoVisualRole.Error),
-                ObservableMarkup.Mark(Evidence.WithEvidence.Sum(item => item.Retained), MoVisualRole.Error));
-        if (Evidence.Evicted.FirstOrDefault() is { } evicted)
-            Add(L["Design:LedeEvicted"], Link(evicted, MoVisualRole.Warning), ObservableMarkup.Mark(evicted.EvictedExceptions, MoVisualRole.Warning));
-        if (Evidence.Resources.FirstOrDefault(item => item.Snapshot.Window?.Incomplete == true) is { } failed)
-            Add(L["Design:LedeCaptureError"], Link(failed, MoVisualRole.Warning));
-    };
+        var visible = _matches.GroupBy(item => item.GroupKey).SelectMany(group => group)
+            .Skip(Page * PageSize).Take(PageSize);
+        foreach (var batch in visible.GroupBy(item => item.GroupKey))
+            yield return batch.ToArray();
+    }
 }

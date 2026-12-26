@@ -1,0 +1,28 @@
+.hr-dial { position:relative; width:min(100%,206px); justify-self:center; }
+.hr-dial > svg { width:100%; overflow:visible; }
+.hr-wedge { stroke:color-mix(in srgb,var(--mo-vl-role) 16%,var(--rt-surface)); transition:stroke .15s; }
+.hr-trim { stroke:var(--rt-mark); }
+.hr-sector { cursor:pointer; outline:none; }
+.hr-sector:is(:hover,:focus) .hr-wedge { stroke:color-mix(in srgb,var(--mo-vl-role) 30%,var(--rt-surface)); }
+.hr-pick { stroke:transparent; }
+.hr-sector:is(:hover,:focus-visible) .hr-pick { stroke:var(--rt-ink); }
+.hr-mark { color:var(--rt-color); pointer-events:none; }
+.hr-hair { stroke:var(--rt-line); stroke-width:1; }
+.hr-center { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; position:absolute; inset:20%; pointer-events:none; text-align:center; }
+.hr-center > div { font-size:18px; color:var(--rt-sub); font-variant-numeric:tabular-nums; line-height:1; }
+.hr-center strong { font-size:clamp(42px,5cqi,62px); font-weight:370; color:var(--rt-text); letter-spacing:-.065em; }
+.hr-center small { font-size:13px; color:var(--rt-sub); }
+.hr-center b { max-width:100%; overflow-wrap:anywhere; font-size:15px; }
+@container page (max-width:520px) {
+    .hr-center strong { font-size:37px; }
+    .hr-center > div { font-size:14px; }
+    .hr-center small,.hr-center b { font-size:12px; }
+}
+@container page (max-width:354px) {
+    .hr-dial { width:165px; }
+}
+
+.hr-center[hidden], .hr-center:not([hidden]) + .hr-center { display: none; }
+.hr-center b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.2; }
+.hr-dial > svg { display: block; }
+@media (prefers-reduced-motion: reduce) { .hr-wedge { transition: none; } }

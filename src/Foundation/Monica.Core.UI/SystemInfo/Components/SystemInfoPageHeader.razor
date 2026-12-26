@@ -1,72 +1,46 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using System.Globalization
-@using Microsoft.Extensions.Localization
-@using Monica.Core.UI.Localization
 @using Monica.Core.UI.SystemInfo.Models
 @inject IStringLocalizer<SystemInfoResource> L
 
-<header class="system-info-masthead">
-    <div class="system-info-masthead__identity">
-        @if (Snapshot is { } identity)
+<MoPageMasthead Icon="@MoIcons.Server" Title="@L["Page:Title"]">
+    <Meta>
+        @if (Snapshot is { Application: var app })
         {
-            <span class="system-info-seal" aria-hidden="true">@Monogram</span>
-            <div class="system-info-masthead__copy">
-                <p class="system-info-eyebrow">@L["Page:Title"] · @L["Page:Eyebrow"]</p>
-                <h1>@identity.Application.Name</h1>
-                <div class="system-info-meta">
-                    <span class="system-info-status @(RestartRequested ? "is-stopping" : null)"><i></i>@L[RestartRequested ? "Page:Status:Stopping" : "Page:Status:Running"]</span>
-                    <span class="system-info-environment">@identity.Application.EnvironmentName</span>
-                    <span class="system-info-version" title="@identity.Application.Version">@identity.Application.Version.Split('+')[0]</span>
-                    <SystemInfoCopyValue Value="@identity.Application.Id" />
-                    @if (identity.ApplicationModel is { } deployment)
-                    {
-                        <a href="@RoleHealthUrl" title="@(RoleHealthUrl is null ? null : L["Page:Roles:Open"].Value)"
-                           class="system-info-role-badge @(deployment.AttentionCount > 0 ? "needs-attention" : null)">
-                            <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />
-                            @L["Page:Roles:Badge", deployment.Local.Count(), deployment.Roles.Length]
-                            @if (deployment.AttentionCount > 0) { <b>@L["Page:Roles:Attention", deployment.AttentionCount]</b> }
-                        </a>
-                    }
-                </div>
-            </div>
+            <SystemInfoCopyValue Value="@app.Id" />
+            <span title="@app.Version">@app.Version.Split('+')[0]</span>
+            <span>@app.EnvironmentName</span>
+            @if (app.Name != app.Id) { <span>@app.Name</span> }
         }
-        else
-        {
-            <div class="system-info-masthead__copy"><p class="system-info-eyebrow">@L["Page:Eyebrow"]</p><h1>@L["Page:Title"]</h1></div>
-        }
-    </div>
-    <div class="system-info-masthead__actions">
+    </Meta>
+    <Actions>
         @if (Snapshot is { } snapshot)
         {
-            <div class="system-info-capture">
-                <span>@L["Page:Pulse:CapturedAt"]</span>
-                <time datetime="@snapshot.CapturedAtUtc.ToString("O")" title="@UiTime.Format(snapshot.CapturedAtUtc)">@UiTime.FormatTime(snapshot.CapturedAtUtc)</time>
-            </div>
+            <MoCaptureStamp At="@snapshot.CapturedAtUtc" Stale="@Stale" />
+            <MoCopyButton Value="@Summary(snapshot)" Label="@L["Page:Copy:Summary"]" AsCommand="true">
+                <span class="si-copy-label">@L["Page:Copy:Summary"]</span>
+            </MoCopyButton>
         }
-        @if (EnableRestart)
-        {
-            <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
-                <button type="button" class="mo-button system-info-action" data-variant="outlined"
-                        disabled="@RestartRequested" @onclick="RestartRequestedCallback">
-                    <MoIcon Icon="@MoIcons.Power" Size="15px" /> @L["Page:Actions:Restart"]
-                </button>
-            </MoAuthorize>
-        }
-        <button type="button" class="mo-button system-info-action" data-variant="filled" data-tone="primary"
-                disabled="@IsRefreshing" @onclick="RefreshRequested">
+        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@IsRefreshing" @onclick="RefreshRequested">
             <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L["Page:Actions:Refresh"]
         </button>
-    </div>
-</header>
+    </Actions>
+</MoPageMasthead>
 
 @code {
     [Parameter] public SystemInfoSnapshot? Snapshot { get; set; }
-    [Parameter] public string? RoleHealthUrl { get; set; }
-    [Parameter] public bool EnableRestart { get; set; }
+    [Parameter] public bool Stale { get; set; }
     [Parameter] public bool IsRefreshing { get; set; }
-    [Parameter] public bool RestartRequested { get; set; }
     [Parameter] public EventCallback RefreshRequested { get; set; }
-    [Parameter] public EventCallback RestartRequestedCallback { get; set; }
 
-    private string Monogram => string.IsNullOrWhiteSpace(Snapshot?.Application.Name) ? "M" : StringInfo.GetNextTextElement(Snapshot.Application.Name);
+    private static string Summary(SystemInfoSnapshot snapshot)
+    {
+        var app = snapshot.Application;
+        var process = snapshot.Process;
+        string?[] environment = [snapshot.Host.MachineName, process.ProcessId is { } pid ? $"PID {pid}" : null,
+            $"{process.RuntimeVersion} {process.Architecture}"];
+        return string.Join(Environment.NewLine,
+            $"{app.Id} {app.Version} ({app.EnvironmentName})",
+            string.Join(" / ", environment.Where(s => !string.IsNullOrEmpty(s))),
+            $"Process.StartedAtUtc = {process.StartedAtUtc:O}",
+            $"CapturedAtUtc = {snapshot.CapturedAtUtc:O}");
+    }
 }

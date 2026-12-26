@@ -2,6 +2,7 @@
 @using Monica.Core.UI.Localization
 @using Monica.Core.UI.SystemInfo.Models
 @using Monica.Core.UI.SystemInfo.Components
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
 @inject IStringLocalizer<SystemInfoResource> L
 
 <MoDialog FocusSelector=".system-info-restart-cancel">
@@ -11,7 +12,11 @@
     <ChildContent>
         <div class="system-info-restart-dialog">
             <p>@L["Page:Dialogs:Restart:Summary"]</p>
-            @if (Deployment is { } deployment)
+            @if (Snapshot is { } snap)
+            {
+                <p><strong>@snap.Application.Id</strong> · @Time.Format(snap.CapturedAtUtc) · @Time.FormatZoneLabel(snap.CapturedAtUtc)</p>
+            }
+            @if (Snapshot?.ApplicationModel is { } deployment)
             {
                 <section class="system-info-dialog-impact"><h3>@L["Page:Recovery:Impact"]</h3>
                     <p>@L["Page:Recovery:Interrupted", deployment.Local.Count()]</p>
@@ -42,5 +47,5 @@
 @code {
     [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
     [Parameter] public double DelaySeconds { get; set; }
-    [Parameter] public SystemInfoRoleDeployment? Deployment { get; set; }
+    [Parameter] public SystemInfoSnapshot? Snapshot { get; set; }
 }

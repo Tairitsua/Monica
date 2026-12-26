@@ -308,5 +308,20 @@
       "Unavailable": "Unavailable",
       "Unsupported": "Unsupported"
     }
+  },
+  "Runtime": {
+    "Navigation": "Runtime diagnostics",
+    "System": "System information",
+    "ShortSystem": "System",
+    "Health": "Host health",
+    "ShortHealth": "Host",
+    "Roles": "Role health",
+    "ShortRoles": "Roles",
+    "Instances": "Runtime instances",
+    "ShortInstances": "Instances",
+    "Exceptions": "Retained exceptions",
+    "ShortExceptions": "Exceptions",
+    "LastCapture": "Last capture",
+    "Captured": "Captured"
   }
 }

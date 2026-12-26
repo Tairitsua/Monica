@@ -1,13 +1,10 @@
 @using System.Text.Json
 @using System.Text.Json.Serialization
-@using Microsoft.JSInterop
 @using Monica.Core.TypeDiscovery.Abstractions
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<HealthCheckResource> L
 @inject NavigationManager Nav
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
-@inject IJSRuntime JS
-@inject MoNotifications Notifications
 
 @if (!string.IsNullOrWhiteSpace(RoleId))
 {
@@ -16,7 +13,7 @@
         <TitleContent>
             <div class="rh-sheet-head"><span class="mo-vl-tile @(role is null ? "mo-vl-role--neutral" : RoleHealthDisplay.Color(role.Status).ToCssClass())"><MoIcon Icon="@(role?.Status switch { RoleHealthStatus.Unhealthy => MoIcons.Error, RoleHealthStatus.Degraded => MoIcons.Warning, RoleHealthStatus.Healthy => MoIcons.Success, _ => MoIcons.Shield })" Size="18px" /></span>
                 <div><small>@L["Roles:Inspector"] · @Time.FormatTime(Snapshot.CheckedAt)</small>
-                    <div class="rh-sheet-name"><h2>@(role?.RoleId ?? RoleId)</h2>@if (role is not null) { <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyValueAsync(role.RoleId))" aria-label="@L["Details:CopyValue"]"><MoIcon Icon="@MoIcons.Copy" /></button> }</div>
+                    <div class="rh-sheet-name"><h2>@(role?.RoleId ?? RoleId)</h2>@if (role is not null) { <MoCopyButton Value="@role.RoleId" Label="@L["Details:CopyValue"]" /> }</div>
                 @if (role is not null) { <span class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(role.Status).ToCssClass()"><i class="mo-vl-status-dot"></i>@L[$"Roles:States:{role.Status}"]</span> }
                 </div>
             </div>
@@ -36,6 +33,25 @@
                     <div><dt>@L["Roles:Workload"]</dt><dd>@role.WorkloadOwner</dd></div>
                     <div><dt>@L["Roles:Coverage"]</dt><dd>@L["Roles:Observed", role.ObservedCount, role.ResourceCount]</dd></div>
                 </dl></section>
+                @if (role.IsActiveOnCurrentHost)
+                {
+                    <section>
+                        <h3>@L["Roles:Probe"]</h3>
+                        @if (Snapshot.LastReadinessProbe is { } probe)
+                        {
+                            var expired = RoleHealthDisplay.Expired(Snapshot);
+                            <p>@Time.Format(probe.CheckedAt) @(expired ? L["Roles:Expired"].Value : "")</p>
+                            @if (!probe.Entries.Any(check => check.RoleId == role.RoleId)) { <p>@L["Roles:NoChecks"]</p> }
+                            <dl>
+                                @foreach (var entry in probe.Entries.Where(check => check.RoleId == role.RoleId))
+                                {
+                                    <div><dt>@entry.Name</dt><dd>@L[$"Status:{entry.Status}"]</dd></div>
+                                }
+                            </dl>
+                        }
+                        else { <p>@L["Roles:NotProbed"]</p> }
+                    </section>
+                }
                 <section><div class="rh-section-head"><h3>@L["Roles:Resources"]</h3><small>@(Snapshot.Resources.GetValueOrDefault(role.RoleId)?.Count ?? 0)</small></div>
                     @if (Snapshot.Resources.TryGetValue(role.RoleId, out var resources))
                     {
@@ -52,7 +68,14 @@
         </ChildContent>
         <FooterContent>
             <div class="rh-footer">
-                @if (role is not null) { <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => CopyAsync(role))"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyJson"]</button> }
+                @if (role is not null)
+                {
+                    <MoCopyButton AsCommand="true" Value="@ToJson(role)" Label="@L["Design:CopyJson"]" />
+                    @if (RoleHealthDisplay.InstanceLink(role, CanViewInstances) is { } instances)
+                    {
+                        <a href="@instances" class="mo-button" data-variant="text" data-size="small">@L["Roles:Instances"] <MoIcon Icon="@MoIcons.ArrowRight" /></a>
+                    }
+                }
                 <a href="health-checks" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.HeartPulse" />@L["Roles:HostHealth"]</a>
             </div>
         </FooterContent>
@@ -61,20 +84,16 @@
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool CanViewInstances { get; set; }
     [Parameter] public string? RoleId { get; set; }
     private void Close(bool open) { if (!open) Nav.NavigateTo(Nav.GetUriWithQueryParameter("role", (string?)null)); }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
-    private async Task CopyAsync(RoleHealthEntrySnapshot role)
+    private string ToJson(RoleHealthEntrySnapshot role) => JsonSerializer.Serialize(new
     {
-        var json = JsonSerializer.Serialize(new { Snapshot.CheckedAt, Snapshot.Host.AppId, Role = role, Resources = Snapshot.Resources.GetValueOrDefault(role.RoleId) }, JsonOptions);
-        await CopyValueAsync(json);
-    }
-
-    private async Task CopyValueAsync(string value)
-    {
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", value);
-        Notifications.Publish(L["Design:Copied"], MoNoticeKind.Success);
-    }
+        Snapshot.CheckedAt, Snapshot.Host.AppId, Role = role,
+        Resources = Snapshot.Resources.GetValueOrDefault(role.RoleId),
+        Checks = Snapshot.LastReadinessProbe?.Entries.Where(entry => entry.RoleId == role.RoleId)
+    }, JsonOptions);
 }

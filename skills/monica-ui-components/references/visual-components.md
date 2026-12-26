@@ -12,6 +12,7 @@ Import `Monica.UI.Shared.Components.Visual` for the following instruments. Keep 
 | Wrap long identifiers | `<code>@MoIdentifier.Wrap(key)</code>` adds break opportunities. Copy and look up the original `key`. |
 | Feature one value | `MoDisplayValue` takes formatted `Value`, optional `Unit` and a complete `AccessibleLabel`. `Compact` mutes the unit. |
 | Identify a page | `MoPageMasthead` takes `Title` and optional `Icon`, `SealAccent`, `Crumb`, `Meta` and `Actions`. |
+| Show a snapshot time | Give `MoCaptureStamp` the last successful `DateTimeOffset` in `At`. Set `Stale` after a refresh failure. It uses the [configured display zone](time-display.md). |
 | Group facts | Give `MoFactGrid` localized `MoFact` labels and formatted values. Use `mo-vl-facts--sheet` for inspectors or `mo-vl-facts--strip` for strips. |
 | Explain a state | Give `MoSemanticCallout` a `Severity`, optional `Title` and `ChildContent`. `Compact` fits drawers. |
 | Copy evidence | `MoCopyButton` takes `Value` (empty disables) and localized `Label`. `AsCommand` shows text. For a primary command set `CommandVariant="filled"` and `CommandTone="primary"`. |
@@ -19,6 +20,8 @@ Import `Monica.UI.Shared.Components.Visual` for the following instruments. Keep 
 | Compare contributions | Give `MoTwoRoleMeter` both values, one `ScaleMaximum`, roles and an `AccessibleDescription`. |
 
 For peer routes, `Monica.UI.Shared.Components.Navigation.MoWorkbenchNavigation` takes a localized `Label` and native anchors with `aria-current="page"` on the active route. The host owns routing and access.
+
+For the built-in runtime diagnostics, `MoRuntimeWorkbench` wraps the masthead, `MoRuntimeNavigation` and content. Give the navigation component the current route in `Current` without its query. Set `Role` to preserve exact ownership between instances and exceptions. Authorize any custom `Actions` separately.
 
 For abbreviated values, supply a complete localized reading once in `<span class="mo-visually-hidden">…</span>`. Hide only the duplicate visual text with `aria-hidden="true"`. Assistive technology can ignore `aria-label` on a generic span.
 

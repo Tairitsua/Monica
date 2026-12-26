@@ -1,12 +1,10 @@
 {
   "Navigation": {
-    "Title": "宿主健康",
+    "Title": "主机健康检查",
     "Category": "健康检查"
   },
   "Page": {
-    "Title": "健康检查",
-    "LastChecked": "最近更新",
-    "StaleChecked": "上次采集（已过时）"
+    "Title": "健康检查"
   },
   "Access": {
     "Checking": "正在检查看板访问权限…",
@@ -18,7 +16,9 @@
     "Retry": "重试",
     "DetailsFor": "查看 {0} 的详情",
     "Close": "关闭详情",
-    "ClearFilters": "清除筛选"
+    "ClearFilters": "清除筛选",
+    "Recheck": "更新检查",
+    "Every": "每 {0} 秒"
   },
   "State": {
     "Loading": "正在执行健康检查",
@@ -26,36 +26,23 @@
     "LoadFailed": "无法加载健康检查",
     "RefreshFailed": "最新刷新失败，仍显示上一次快照：{0}"
   },
-  "Overview": {
-    "Ready": "必要检查已通过，主机可以接收流量。",
-    "ReadyDegraded": "主机可以接收流量，但部分必要检查处于降级状态。",
-    "NotReady": "必要检查通过前，主机暂时无法接收流量。",
-    "AutoRefresh": "每 {0} 秒更新 · {1}s",
-    "CoverageMissingDescription": "当前没有已注册的就绪检查，无法根据这份快照判断主机是否可以接收流量。",
-    "BlockingFinding": "就绪探针被 {0} 阻断（不健康，用时 {1}，占并行总耗时的 {2}）。",
-    "LivenessFinding": "存活探针 {0} 返回 HTTP 503。{1} 不健康（{2}）。就绪状态为 {3}。",
-    "CalmFinding": "{0} 项就绪检查和 {1} 项存活检查均通过，总耗时 {2}（最慢为 {3}，耗时 {4}）。",
-    "DegradesFinding": "就绪检查降级：{0}。",
-    "LivenessPassFinding": "存活探针通过（{0} 项健康）。",
-    "AuxFinding": "探针范围外的 {0} 需要关注。"
-  },
   "Status": {
     "Healthy": "健康",
     "Degraded": "降级",
     "Unhealthy": "不健康"
   },
   "Filters": {
-    "AnyStatus": "全部检查",
+    "AnyStatus": "全部",
     "TagLabel": "标签",
-    "Results": "显示 {0} / {1} 项",
+    "Results": "{0} / {1} 项",
     "AllTags": "全部标签",
-    "Probe": "探针：{0}",
-    "ClearSearch": "清除搜索"
+    "ClearSearch": "清除搜索",
+    "Scope": "探针范围",
+    "AllScopes": "全部范围"
   },
   "Common": {
     "DurationMilliseconds": "{0} 毫秒",
     "DurationSeconds": "{0:0.00} 秒",
-    "ListSeparator": "、",
     "LessThanOnePercent": "<1%"
   },
   "Details": {
@@ -73,40 +60,48 @@
     "CopyValue": "复制值"
   },
   "Gates": {
-    "Population": "{0} / {1} 个就绪检查健康 · 共注册 {2} 项",
-    "Overlap": "注：{0} 同时带有 ready 和 live 标签，在两个探针中各计一次。去重后共 {1} 项。",
-    "Both": "{0} 与 {1}",
     "BothProbes": "就绪和存活",
-    "Blocks": "阻断 {0}",
-    "Degrades": "降级 {0}",
-    "Summary": "{0} / {1} 项健康"
+    "Blocks": "阻止{0}",
+    "Degrades": "{0}降级",
+    "Lost": "存活检查未通过",
+    "Failed": "就绪检查未通过",
+    "Disabled": "就绪端点已禁用",
+    "Missing": "未配置就绪检查",
+    "Degraded": "已就绪，部分检查降级",
+    "LiveSlow": "存活检查降级",
+    "Ready": "已就绪",
+    "Healthy": "已就绪，存活正常",
+    "Attention": "{0} 项检查中有 {1} 项需关注",
+    "AllPassed": "全部检查已通过",
+    "Share": "占并行总耗时",
+    "Elapsed": "并行总耗时",
+    "Recovery": "若只有此项恢复",
+    "Owner": "上次探针归属",
+    "Durations": "检查耗时",
+    "Expected": "按标签推算的响应",
+    "Mode": "检查视图",
+    "Mapped": "检查归属",
+    "Timing": "耗时对比",
+    "Compare": "各项检查可并行运行。横条表示该项耗时占本次总耗时的比例。",
+    "Count": "共 {0} 项",
+    "Outside": "不影响探针",
+    "Shared": "有 {0} 项检查同时参与就绪和存活。",
+    "Counted": "每项检查在清单中只计一次。",
+    "Empty": "尚无检查",
+    "EmptyHint": "主机注册检查后即可查看响应推算。",
+    "One": "共 {0} 项"
   },
   "Design": {
-    "AllParallelCaption": "{0} 项并行",
-    "AutoRefreshPaused": "自动更新已暂停",
-    "AutoRefreshStale": "更新受阻 · 保留旧快照",
-    "AuxiliaryLabel": "非探针辅助检查",
-    "AuxiliaryNote": "不阻塞流量或重启",
+    "AutoRefreshPaused": "已暂停",
+    "AuxiliaryLabel": "仅观测",
     "Cols": {
-      "Duration": "耗时",
+      "Duration": "检查耗时",
       "Name": "检查项",
-      "Probe": "探针归属",
+      "Probe": "关联探针",
       "Status": "状态",
-      "Actions": "操作"
+      "Actions": "查看"
     },
     "CopyJson": "复制脱敏 JSON",
-    "DataCountBadge": "{0} 项数据",
-    "EnvelopeAxisLeft": "检查项与探针影响",
-    "EnvelopeAxisRight": "耗时",
-    "EnvelopeDescAttention": "共 {0} 项非健康检查，按对探针影响与耗时排列在同一次并行快照时间轴上",
-    "EnvelopeDescCalm": "无不健康或降级检查；展示本次并行快照耗时最高的 {0} / {1} 项",
-    "EnvelopeKeyboardHint": "↑ ↓ 选择检查项 · Enter 查看证据",
-    "EnvelopeLabel": "并行快照耗时",
-    "EnvelopeTitleAttention": "探针影响与并行耗时包络",
-    "EnvelopeTitleCalm": "并行快照耗时分布（全部健康）",
-    "Eyebrow": "运维 / 健康检查",
-    "FooterAutoActive": "每 10 秒自动更新 · 即时快照，不保存历史",
-    "FooterAutoPaused": "自动更新已暂停 · 可随时手动刷新",
     "Inspector": {
       "FilterByGate": "在注册表中筛选「{0}」",
       "MissingDesc": "注册名 \"{0}\" 未出现在当前主机的健康快照中，可能已移除或尚未注册。",
@@ -125,61 +120,36 @@
       "DataRedactedCount": "{0} 个键（{1} 个已脱敏）",
       "RedactedHint": "宿主已将此敏感值替换为 [redacted]。"
     },
-    "LivenessLabel": "存活探针",
+    "LivenessLabel": "存活",
     "NoMatchDesc": "尝试调整搜索关键词、状态芯片、标签或探针范围筛选；上方汇总始终反映当前完整主机快照。",
     "NoMatchTitle": "没有符合当前筛选条件的检查项",
-    "ObservedOnly": "仅观测",
-    "PauseAuto": "暂停自动更新",
-    "ReadinessLabel": "就绪探针",
-    "RedactedBadge": "{0} 项已脱敏",
-    "RegistryDesc": "该视图仅展示当前主机的即时快照，不保存历史记录或可用率趋势。",
-    "RegistryTitle": "检查项注册表",
-    "ResumeAuto": "恢复 10s 更新",
+    "PauseAuto": "暂停自动刷新",
+    "ReadinessLabel": "就绪",
+    "RegistryTitle": "检查清单",
+    "ResumeAuto": "恢复自动刷新",
     "SearchLabel": "搜索名称、描述、标签或错误",
-    "SearchPlaceholder": "搜索检查项名称、描述、标签或错误…",
-    "SlowestCaption": "瓶颈：{0} ({1})",
+    "SearchPlaceholder": "搜索检查名称、说明、标签或错误",
     "SortLabel": "排序",
     "Sorts": {
-      "Duration": "按耗时（最慢优先）",
-      "Name": "按名称（A–Z）",
+      "Duration": "按耗时",
+      "Name": "按名称",
       "Severity": "按严重程度"
     },
-    "Title": "主机健康状态",
+    "Title": "主机健康检查",
     "UnconfiguredShort": "未配置",
     "WallShareSub": "占快照 {0}",
-    "Headlines": {
-      "Degraded": "已就绪，存在降级",
-      "Healthy": "已就绪",
-      "Unhealthy": "尚未就绪"
-    },
-    "LivenessHeadlines": {
-      "Degraded": "存活降级",
-      "Healthy": "存活正常",
-      "Unhealthy": "存活异常"
-    },
-    "PointInTime": "即时快照 · 不保留历史",
-    "EnvelopeCalmPill": "{0} 项均健康 · 无阻断",
-    "EnvelopeWallFlag": "快照 {0}",
-    "EnvelopeReadout": "{0} · {1} · {2}（占并行总耗时的 {3}）",
     "EndpointDisabled": "端点已禁用",
     "CopyHost": "复制宿主名称 {0}",
-    "ErrorBadge": "错误",
-    "NoTags": "无标签",
-    "Copied": "已复制到剪贴板"
+    "NoTags": "无标签"
   },
   "Roles": {
     "Title": "角色健康",
-    "HostHealth": "宿主健康",
-    "Auto": "实时 · 每 10 秒",
+    "HostHealth": "主机健康检查",
     "Stale": "刷新失败，当前显示上次采集的快照。",
     "NoModelTitle": "当前宿主未注册应用模型",
-    "Attention": "待关注角色",
-    "ActiveTotal": "/ {0} 个本机角色",
-    "ShowRemote": "显示远端角色",
+    "ShowRemote": "包含其他应用",
     "Registry": "角色清单",
-    "All": "全部",
     "Role": "角色",
-    "RemoteUnknown": "远端健康状态未观测",
     "Inspector": "角色诊断依据",
     "Missing": "未找到角色",
     "MissingDesc": "当前宿主目录中没有名为 {0} 的角色。",
@@ -190,18 +160,19 @@
     "States": {
       "Healthy": "健康",
       "Degraded": "降级",
-      "Inactive": "未启用",
+      "Inactive": "非本机",
       "Initializing": "初始化中",
       "Unhealthy": "不健康",
       "Unobserved": "未观测"
     },
     "Sorts": {
-      "domain": "按领域排序",
-      "severity": "按严重性排序"
+      "domain": "按领域",
+      "severity": "按严重程度"
     },
     "Select": {
       "domain": "领域",
-      "sort": "排序"
+      "sort": "排序",
+      "status": "当前健康"
     },
     "Kinds": {
       "Job": "调度作业",
@@ -220,15 +191,36 @@
     },
     "NoModel": "注册 AddApplicationModel() 可查看部署角色与本机资源健康。",
     "PageTitle": "角色健康",
-    "RegistryDesc": "当前健康仅汇总已报告明确状态的资源。就绪只由显式就绪检查决定。",
-    "Search": "查找角色、领域或应用",
+    "Search": "搜索角色、领域、应用或工作负载",
     "Coverage": "资源覆盖",
-    "Observed": "已观测 {0}/{1} 个资源的健康状态",
-    "Probe": "最近一次就绪探测",
+    "Observed": "{1} 个资源中，{0} 个已报告健康状态。",
+    "Probe": "上次就绪探针",
     "NotProbed": "未探测",
     "NoChecks": "无角色检查",
     "Expired": "已过期 · 超过 5 分钟",
-    "Checks": "{0} 项检查结果",
-    "Placement": "部署归属"
+    "Checks": "查看全部 {0} 项",
+    "Placement": "部署归属",
+    "AllDomains": "全部领域",
+    "Local": "本机角色",
+    "NoneLocal": "本机没有分配角色",
+    "RingHint": "每段代表一个本机角色。用方向键或 Home 和 End 选择，按回车查看详情。",
+    "Needs": "需关注",
+    "Reporting": "已报告",
+    "FilterLocal": "按本机角色状态筛选",
+    "ProbeHint": "主机收到就绪探针请求后，这里会显示实际响应。刷新角色只读取已有结果。",
+    "Unready": "未就绪",
+    "Ready": "已就绪",
+    "Fewer": "收起",
+    "Passed": "上次就绪检查全部通过。",
+    "HostLevel": "主机级",
+    "Different": "{0} 的上次检查通过，当前资源状态为{1}。",
+    "ProbeOnly": "上次就绪探针未通过。目前本机角色没有报告降级或不健康。",
+    "Current": "当前健康",
+    "Reported": "已报告 / 资源数",
+    "LastChecks": "上次就绪检查",
+    "NoneHere": "尚无实例",
+    "Past": "过期",
+    "Instances": "查看实例",
+    "Details": "详情"
   }
 }

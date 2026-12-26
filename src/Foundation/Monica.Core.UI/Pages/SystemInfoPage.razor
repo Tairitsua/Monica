@@ -26,24 +26,28 @@
 <PageTitle>@L["Page:Title"]</PageTitle>
 
 <div class="system-info-page">
-    <SystemInfoPageHeader Snapshot="@_session?.Snapshot" EnableRestart="@SystemInfoUIOptions.Value.EnableSelfRestartAction"
-                          RoleHealthUrl="@_roleHealthUrl"
+<MoRuntimeWorkbench>
+    <SystemInfoPageHeader Snapshot="@_session?.Snapshot"
                           IsRefreshing="@(_session?.IsRefreshing == true)"
-                          RestartRequested="@(_session?.RestartRequested == true)"
-                          RefreshRequested="RefreshAsync"
-                          RestartRequestedCallback="RequestSelfRestartAsync" />
+                          Stale="@(_session?.RefreshError is not null)"
+                          RefreshRequested="RefreshAsync" />
 
-    @if (_shortcuts.Count > 0)
+    @if (_session?.Snapshot is not null)
     {
-        <MoWorkbenchNavigation Label="@L["Page:Shortcuts"]" Compact="true">
-            @foreach (var item in _shortcuts)
-            {
-                <a href="@item.Route" title="@item.ResolveDescription(Localization)">
-                    @if (item.Icon is { Length: > 0 } icon) { <MoIcon Icon="@icon" Size="15px" /> }
-                    @item.ResolveText(Localization)
-                </a>
-            }
-        </MoWorkbenchNavigation>
+        <MoRuntimeNavigation Current="@PAGE_URL">
+            <Actions>
+                @if (SystemInfoUIOptions.Value.EnableSelfRestartAction)
+                {
+                    <MoAuthorize Permission="@SystemInfoPermissions.Restart">
+                        <button type="button" class="si-restart" disabled="@_session.RestartRequested"
+                                @onclick="RequestSelfRestartAsync">
+                            <MoIcon Icon="@MoIcons.Power" Size="15px" />
+                            @L[_session.RestartRequested ? "Page:Status:Stopping" : "Page:Actions:Restart"]
+                        </button>
+                    </MoAuthorize>
+                }
+            </Actions>
+        </MoRuntimeNavigation>
     }
 
     @if (_session is null || (_session.Snapshot is null && _session.LoadState == SystemInfoPageLoadState.InitialLoading))
@@ -58,18 +62,38 @@
     {
         var snapshot = _session.Snapshot;
 
-        <SystemInfoServiceHero Snapshot="@snapshot" NowUtc="@_session.NowUtc" />
+        @if (_session.RefreshError is { } failure)
+        {
+            <div class="mo-alert" data-tone="warning" role="alert">
+                <MoIcon Icon="@MoIcons.Warning" /> @L["Page:Messages:RefreshFailed", failure]
+            </div>
+        }
+        <SystemInfoServiceHero Snapshot="@snapshot" Session="@_session" RoleHealthUrl="@_roleHealthUrl" />
 
         <div class="system-info-lower">
             <SystemInfoDossier Snapshot="@snapshot" RoleHealthUrl="@_roleHealthUrl" />
-            <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
-                <div class="system-info-side">
-                    <SystemInfoCustomLinkPanel Links="@CustomLinks" />
+            <aside class="system-info-side">
+                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
                     <SystemInfoEndpoints Snapshot="@snapshot" />
-                </div>
-            </MoAuthorize>
+                    <SystemInfoCustomLinkPanel Links="@CustomLinks" />
+                </MoAuthorize>
+                @if (_shortcuts.Count > 0)
+                {
+                    <nav class="si-shortcuts" aria-label="@L["Page:Shortcuts"]">
+                        <h2><MoIcon Icon="@MoIcons.ArrowUpRight" Size="17px" />@L["Page:Shortcuts"]</h2>
+                        @foreach (var item in _shortcuts)
+                        {
+                            <a href="@item.Route" title="@item.ResolveDescription(Localization)">
+                                @if (item.Icon is { Length: > 0 } icon) { <MoIcon Icon="@icon" Size="15px" /> }
+                                @item.ResolveText(Localization)
+                            </a>
+                        }
+                    </nav>
+                }
+            </aside>
         </div>
     }
+</MoRuntimeWorkbench>
 </div>
 
 @code {
@@ -95,14 +119,9 @@
     {
         var session = SessionFactory.Create();
         _session = session;
-        session.Changed += HandleSessionChanged;
         await session.InitializeAsync();
         await UpdateLinksAsync(session);
     }
-
-    private Task HandleSessionChanged() => IsDisposed
-        ? Task.CompletedTask
-        : InvokeAsync(StateHasChanged);
 
     private async Task RefreshAsync()
     {
@@ -166,7 +185,7 @@
             new Dictionary<string, object?>
             {
                 [nameof(SystemInfoRestartConfirmDialog.DelaySeconds)] = Math.Max(0d, SystemInfoUIOptions.Value.SelfRestartDelay.TotalSeconds),
-                [nameof(SystemInfoRestartConfirmDialog.Deployment)] = session.Snapshot?.ApplicationModel
+                [nameof(SystemInfoRestartConfirmDialog.Snapshot)] = session.Snapshot
             },
             new MoDialogOptions { Width = "30rem" });
 
@@ -200,7 +219,6 @@
         _restartConfirmation?.Cancel();
         if (session is not null)
         {
-            session.Changed -= HandleSessionChanged;
             await session.DisposeAsync();
         }
     }

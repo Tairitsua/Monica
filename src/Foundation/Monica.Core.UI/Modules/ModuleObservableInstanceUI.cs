@@ -1,13 +1,9 @@
-using Monica.Core.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
 using Monica.UI.Routing;
-using Monica.Core.UI.ObservableInstance.Support;
 using Monica.UI.Icons;
 
 // ReSharper disable once CheckNamespace
@@ -52,30 +48,15 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:MonitorTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],
-                    Navigation = [new(category, MoIcons.Package, 50)]
-                });
-                registry.AddPage<ObservableInstanceRegistryPage>(new()
-                {
-                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:InstancesTitle"),
-                    RequiredPermissions = [ObservableInstancePermissions.View]
-                });
-                registry.AddPage<ObservableInstanceGroupsPage>(new()
-                {
-                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:GroupsTitle"),
-                    RequiredPermissions = [ObservableInstancePermissions.View]
+                    Navigation = [new(category, MoIcons.Pulse, 50)]
                 });
                 registry.AddPage<ObservableInstanceExceptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:ExceptionsTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],
-                    Navigation = [new(category, MoIcons.Error, 53)]
+                    Navigation = [new(category, MoIcons.Bug, 53)]
                 });
             }));
-    }
-
-    public override void ConfigureServices(ModuleContext<ModuleObservableInstanceUIOption> context)
-    {
-        context.Services.AddScoped<ObservableWorkspaceState>();
     }
 }
 

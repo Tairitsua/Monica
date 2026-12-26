@@ -38,164 +38,173 @@ function navigate(changes, replaceHistoryEntry) {
 }
 
 function initialize(root, signal) {
-    const interaction = { plot: null, bucket: 0, drag: null };
-    const targetOf = event => event.target instanceof Element ? event.target : null;
-    const chartBuckets = plot => [...plot.querySelectorAll("[data-oi-bucket]")];
-    const clamp = (number, low, high) => Math.max(low, Math.min(number, high));
-
-    function readout(chart, text) {
-        const status = chart?.querySelector("[data-oi-status]");
-        if (!status) return;
-        const next = text || status.dataset.default;
-        if (status.textContent !== next) status.textContent = next;
-        status.closest(".oi-caption")?.classList.toggle("is-active", Boolean(text));
-    }
-
-    function plotPosition(event, plot) {
-        const rect = plot.getBoundingClientRect();
-        const pixel = clamp(event.clientX - rect.left, 0, rect.width);
-        return { pixel, index: Math.min(chartBuckets(plot).length - 1, Math.floor(pixel / Math.max(1, rect.width) * chartBuckets(plot).length)) };
-    }
-
-    function showBuckets(plot, first, last = first, brushing = false) {
-        const buckets = chartBuckets(plot);
-        const scale = 100 / buckets.length;
-        plot.style.setProperty("--oi-brush-start", first * scale + "%");
-        plot.style.setProperty("--oi-brush-width", (last - first + 1) * scale + "%");
-        plot.classList.add("oi-plot-active");
-        plot.classList.toggle("oi-plot-brushing", brushing);
-        plot.setAttribute("aria-valuenow", String(last + 1));
-        plot.setAttribute("aria-valuetext", buckets[last].dataset.hint);
-        readout(plot.closest("[data-oi-exceptions]"), buckets[last].dataset.hint);
-    }
-
-    function clearPlot(plot) {
-        plot.classList.remove("oi-plot-active", "oi-plot-brushing");
-        readout(plot.closest("[data-oi-exceptions]"));
-    }
-
-    function zoom(plot, first, last) {
-        const buckets = chartBuckets(plot);
-        if (first < 0 || last >= buckets.length) return;
-        navigate({ from: buckets[first].dataset.from, to: buckets[last].dataset.to, section: null }, true);
-        clearPlot(plot);
-    }
-
-    function plotKey(event, plot) {
-        if (interaction.plot !== plot) {
-            interaction.plot = plot;
-            interaction.bucket = 0;
+    let pending;
+    root.addEventListener("click", event => {
+        const split = event.target.closest("[data-oi-split]");
+        if (!split) return;
+        const list = split.querySelector("[data-oi-list]");
+        if (event.target.closest("[data-oi-back]")) {
+            pending = null;
+            reveal(list, "[aria-current=true]", "nearest", true);
+            return;
         }
-        const end = chartBuckets(plot).length - 1;
-        switch (event.key) {
-            case "ArrowLeft": case "ArrowDown": interaction.bucket = Math.max(0, interaction.bucket - 1); break;
-            case "ArrowRight": case "ArrowUp": interaction.bucket = Math.min(end, interaction.bucket + 1); break;
-            case "Home": interaction.bucket = 0; break;
-            case "End": interaction.bucket = end; break;
-            case "Enter": case " ":
-                zoom(plot, interaction.bucket, interaction.bucket);
-                event.preventDefault();
-                return;
-            case "Escape":
-                navigate({ from: null, to: null, section: null }, true);
-                clearPlot(plot);
-                event.preventDefault();
-                return;
-            default: return;
+        const selected = event.target.closest("[data-oi-open]");
+        if (!selected || list.clientWidth < split.clientWidth - 1) return;
+        const detail = split.querySelector("[data-oi-detail]");
+        pending = selected.value;
+        if (detail.dataset.selected === pending) {
+            pending = null;
+            reveal(split, "[data-oi-detail]", "start", true);
         }
-        showBuckets(plot, interaction.bucket);
-        event.preventDefault();
-    }
+    }, { signal });
 
-    function matrixKey(event, mark) {
-        const matrix = mark.closest("[data-oi-matrix]");
-        const marks = [...matrix.querySelectorAll("[data-oi-mark]")];
-        let next;
-        switch (event.key) {
-            case "Home": next = marks[0]; break;
-            case "End": next = marks.at(-1); break;
-            case "ArrowLeft": next = marks[marks.indexOf(mark) - 1]; break;
-            case "ArrowRight": next = marks[marks.indexOf(mark) + 1]; break;
-            case "ArrowUp": case "ArrowDown": {
-                const row = mark.closest("tr");
-                const neighbor = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
-                const column = mark.closest("td").cellIndex;
-                const choices = [...(neighbor?.querySelectorAll("[data-oi-mark]") ?? [])];
-                next = choices.reduce((best, item) => !best || Math.abs(item.closest("td").cellIndex - column) <
-                    Math.abs(best.closest("td").cellIndex - column) ? item : best, null);
-                break;
-            }
-            default: return;
+    const changed = new MutationObserver(records => {
+        for (const { target } of records) {
+            if (!pending || target.dataset.selected !== pending) continue;
+            pending = null;
+            reveal(root, "[data-oi-detail]", "start", true);
         }
-        event.preventDefault();
-        if (!next) return;
-        mark.tabIndex = -1;
-        next.tabIndex = 0;
-        next.focus();
-    }
+    });
+    changed.observe(root, { subtree: true, attributeFilter: ["data-selected"] });
+    signal.addEventListener("abort", () => changed.disconnect(), { once: true });
 
     root.addEventListener("keydown", event => {
-        const element = targetOf(event);
-        if (element?.hasAttribute("data-oi-plot")) plotKey(event, element);
-        else if (element?.hasAttribute("data-oi-mark")) matrixKey(event, element);
-    }, { signal });
-
-    root.addEventListener("focusin", event => {
-        const element = targetOf(event);
-        if (element?.hasAttribute("data-oi-plot")) {
-            interaction.plot = element;
-            interaction.bucket = 0;
-            showBuckets(element, 0);
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const pick = event.target.closest("[data-oi-queue] button");
+        if (!pick) return;
+        const items = [...pick.parentElement.querySelectorAll("button")];
+        const index = items.indexOf(pick);
+        let next;
+        switch (event.key) {
+            case "ArrowLeft":
+            case "ArrowUp": next = (index + items.length - 1) % items.length; break;
+            case "ArrowRight":
+            case "ArrowDown": next = (index + 1) % items.length; break;
+            case "Home": next = 0; break;
+            case "End": next = items.length - 1; break;
+            default: return;
         }
-    }, { signal });
-
-    root.addEventListener("focusout", event => {
-        const element = targetOf(event);
-        if (element?.hasAttribute("data-oi-plot") && !interaction.drag) clearPlot(element);
-    }, { signal });
-
-    root.addEventListener("pointermove", event => {
-        const element = targetOf(event);
-        const plot = element?.closest("[data-oi-plot]");
-        if (plot) {
-            const position = plotPosition(event, plot);
-            const start = interaction.drag?.start;
-            interaction.plot = plot;
-            interaction.bucket = position.index;
-            if (start && Math.abs(start.pixel - position.pixel) > 6)
-                showBuckets(plot, Math.min(start.index, position.index), Math.max(start.index, position.index), true);
-            else showBuckets(plot, position.index);
-        }
-    }, { signal });
-
-    root.addEventListener("pointerout", event => {
-        const element = targetOf(event);
-        const related = event.relatedTarget;
-        const plot = element?.closest("[data-oi-plot]");
-        if (plot && !plot.contains(related) && !interaction.drag && document.activeElement !== plot) clearPlot(plot);
-    }, { signal });
-
-    root.addEventListener("pointerdown", event => {
-        const plot = targetOf(event)?.closest("[data-oi-plot]");
-        if (!plot || event.button !== 0) return;
-        plot.focus({ preventScroll: true });
-        plot.setPointerCapture(event.pointerId);
-        interaction.drag = { id: event.pointerId, start: plotPosition(event, plot) };
-    }, { signal });
-
-    root.addEventListener("pointerup", event => {
-        const plot = targetOf(event)?.closest("[data-oi-plot]");
-        if (!plot || interaction.drag?.id !== event.pointerId) return;
-        const start = interaction.drag.start;
-        const end = plotPosition(event, plot);
-        interaction.drag = null;
-        zoom(plot, Math.min(start.index, end.index), Math.max(start.index, end.index));
-    }, { signal });
-
-    root.addEventListener("lostpointercapture", event => {
-        if (interaction.drag?.id !== event.pointerId) return;
-        interaction.drag = null;
-        const plot = targetOf(event)?.closest("[data-oi-plot]");
-        if (plot) clearPlot(plot);
+        event.preventDefault();
+        items[next].focus({ preventScroll: true });
+        items[next].scrollIntoView({ block: "nearest" });
+        items[next].click();
     }, { signal });
 }
+
+// The browser reports only changes in drawing capacity. Filtering and bucket membership
+// stay on the server with the authorized, fixed capture.
+customElements.define("mo-exception-plot", class extends HTMLElement {
+    static observedAttributes = ["data-active"];
+    #resize;
+    #scope;
+
+    connectedCallback() {
+        this.#scope = new AbortController();
+        const { signal } = this.#scope;
+        let drag;
+        const brush = () => this.querySelector(".oi-brush");
+        const range = event => {
+            const { left, width } = this.getBoundingClientRect();
+            const index = Math.floor((event.clientX - left) * this.columns / Math.max(1, width));
+            return Math.max(0, Math.min(this.columns - 1, index));
+        };
+        const cancel = () => {
+            drag = null;
+            brush().hidden = true;
+        };
+        const preview = target => {
+            const output = this.closest(".oi-distribution").querySelector("[data-oi-preview]");
+            output.textContent = target?.closest?.("[data-oi-cell]")?.dataset.hint ?? "";
+        };
+
+        // A cell can cycle through several records without losing hover or focus.
+        // Let the selected record supply its updated caption after activation.
+        this.addEventListener("click", () => preview(null), { signal });
+        this.addEventListener("focusin", event => preview(event.target), { signal });
+        this.addEventListener("focusout", () => preview(null), { signal });
+        this.addEventListener("pointerover", event => preview(event.target), { signal });
+        this.addEventListener("pointerleave", () => preview(this.querySelector(":focus")), { signal });
+        this.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                cancel();
+                preview(null);
+                return;
+            }
+            if (event.altKey || event.metaKey || event.shiftKey || event.ctrlKey || event.isComposing) return;
+            const current = event.target.closest("[data-oi-cell]");
+            if (!current) return;
+            const cells = lane => [...lane.querySelectorAll("[data-oi-cell]")];
+            const lane = current.closest("[data-oi-lane]");
+            const options = cells(lane);
+            let next;
+            switch (event.key) {
+                case "Home": next = options[0]; break;
+                case "End": next = options.at(-1); break;
+                case "ArrowLeft": next = options[options.indexOf(current) - 1]; break;
+                case "ArrowRight": next = options[options.indexOf(current) + 1]; break;
+                case "ArrowUp": case "ArrowDown": {
+                    const neighbor = event.key === "ArrowUp" ? lane.previousElementSibling : lane.nextElementSibling;
+                    if (neighbor?.matches("[data-oi-lane]")) {
+                        const distance = node => Math.abs(Number(node.dataset.oiCell) - Number(current.dataset.oiCell));
+                        next = cells(neighbor).reduce((a, b) => distance(b) < distance(a) ? b : a);
+                    }
+                    break;
+                }
+                default: return;
+            }
+            event.preventDefault();
+            next?.focus({ preventScroll: true });
+            next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }, { signal });
+
+        this.addEventListener("pointerdown", event => {
+            if (event.button !== 0 || event.pointerType === "touch" || event.target.closest("button")) return;
+            drag = { id: event.pointerId, start: range(event) };
+            this.setPointerCapture(event.pointerId);
+        }, { signal });
+        this.addEventListener("pointermove", event => {
+            if (drag?.id !== event.pointerId) return;
+            const end = range(event);
+            const shade = brush();
+            shade.hidden = false;
+            shade.style.left = Math.min(drag.start, end) * 100 / this.columns + "%";
+            shade.style.width = (Math.abs(drag.start - end) + 1) * 100 / this.columns + "%";
+        }, { signal });
+        this.addEventListener("pointerup", event => {
+            if (drag?.id !== event.pointerId) return;
+            const a = drag.start, b = range(event);
+            cancel();
+            if (a === b) return;
+            const start = Number(this.dataset.from), end = Number(this.dataset.to);
+            const boundary = i => start + Math.ceil(i * (end - start) / this.columns);
+            navigate({ from: boundary(Math.min(a, b)), to: boundary(Math.max(a, b) + 1), range: null, record: null }, false);
+        }, { signal });
+        this.addEventListener("lostpointercapture", cancel, { signal });
+        this.#observe();
+    }
+
+    get columns() { return Number(this.dataset.cols); }
+
+    attributeChangedCallback() { this.#observe(); }
+
+    #observe() {
+        if (!this.isConnected || !this.hasAttribute("data-active") || this.#resize) return;
+        let previous;
+        this.#resize = new ResizeObserver(([entry]) => {
+            const count = Math.min(42, Math.max(4, Math.floor(entry.contentRect.width / 26)));
+            if (!this.isConnected || count === previous) return;
+            previous = count;
+            if (count === this.columns) return;
+            const field = this.querySelector("[data-oi-columns]");
+            field.value = String(count);
+            field.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        this.#resize.observe(this);
+    }
+
+    disconnectedCallback() {
+        this.#scope.abort();
+        this.#resize?.disconnect();
+        this.#resize = null;
+    }
+});

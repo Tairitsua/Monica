@@ -1,0 +1,22 @@
+@using Monica.Core.UI.SystemInfo.Components
+@inject IStringLocalizer<SystemInfoResource> L
+<MoDialog FocusSelector=".si-close">
+    <TitleContent>
+        <SystemInfoDialogHeading Text="@L["Page:Time:Help"]" Icon="@MoIcons.Timer" Tone="MoVisualRole.Info" />
+    </TitleContent>
+    <ChildContent>
+        <div class="clock-help">
+            <p>@L["Page:Time:HelpIntro"]</p>
+            <h3>@L["Page:Time:Captured"]</h3>
+            <p>@L["Page:Time:HelpCaptured"]</p>
+            <h3 class="estimate">@L["Page:Time:Estimated"]</h3>
+            <p>@L["Page:Time:HelpEstimate"]</p>
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button si-close" data-variant="outlined" @onclick="Session.Cancel">@L["Page:Dialogs:Endpoint:Close"]</button>
+    </FooterContent>
+</MoDialog>
+@code {
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+}

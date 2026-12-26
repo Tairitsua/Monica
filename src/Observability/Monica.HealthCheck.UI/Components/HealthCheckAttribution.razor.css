@@ -1,0 +1,5 @@
+.hc-owner, .hc-owner a { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.hc-owner { font-size: 12px; color: var(--mo-color-text-muted); margin-top: 9px; }
+time { font-family: var(--mo-font-family-mono); }
+.hc-owner a { font-weight: 550; color: var(--mo-color-accent); gap: 4px; overflow-wrap: anywhere; text-decoration: none; }
+.hc-owner a:hover { text-decoration: underline; }

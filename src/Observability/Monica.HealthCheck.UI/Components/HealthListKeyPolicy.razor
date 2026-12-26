@@ -11,11 +11,8 @@
 }
 
 @code {
-    /// <summary>Id of the adjacent listbox. Render a keyed button per option and a sibling live readout.</summary>
+    /// <summary>Id of a group whose marked items share a single keyboard entry point.</summary>
     [Parameter, EditorRequired] public string ElementId { get; set; } = default!;
-
-    /// <summary>Also accept Left and Right for a board of cells. Vertical lists leave them to the browser.</summary>
-    [Parameter] public bool Horizontal { get; set; }
 
     private string Script => Assets["_content/Monica.HealthCheck.UI/Components/HealthListKeyPolicy.razor.js"];
     private MoElementModule? _module;
@@ -24,7 +21,7 @@
     {
         if (!firstRender) return Task.CompletedTask;
         _module = new MoElementModule(JS, $"./{Script}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
-        return _module.InvokeVoidAsync("attach", ElementId, Horizontal);
+        return _module.InvokeVoidAsync("attach", ElementId);
     }
 
     /// <summary>Retires the module handle. The browser releases the observer with its list.</summary>

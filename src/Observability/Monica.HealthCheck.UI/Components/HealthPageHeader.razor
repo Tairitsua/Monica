@@ -1,0 +1,39 @@
+@inject IStringLocalizer<HealthCheckResource> L
+
+<MoPageMasthead Icon="@(Roles ? MoIcons.ShieldCheck : MoIcons.HeartPulse)" Title="@L[Roles ? "Roles:PageTitle" : "Design:Title"]">
+    <Meta>
+        @if (At is not null)
+        {
+            <MoCopyButton Value="@Host" Label="@L["Design:CopyHost", Host]">
+                <MoIcon Icon="@MoIcons.Server" Size="14px" /><span class="health-host">@Host</span>
+            </MoCopyButton>
+        }
+    </Meta>
+    <Actions>
+        @if (At is { } at)
+        {
+            var label = L[Paused ? "Design:ResumeAuto" : "Design:PauseAuto"];
+            <MoCaptureStamp At="@at" Stale="@Stale" />
+            <button type="button" class="mo-button rt-pause" data-variant="outlined" @onclick="TogglePause"
+                    aria-label="@label" title="@label" aria-pressed="@(Paused ? "true" : "false")">
+                <MoIcon Icon="@(Paused ? MoIcons.Play : MoIcons.Pause)" Size="15px" />
+                <span>@(Paused ? L["Design:AutoRefreshPaused"] : L["Actions:Every", Interval])</span>
+            </button>
+        }
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@Busy" @onclick="Refresh">
+            <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L[Roles ? "Actions:Refresh" : "Actions:Recheck"]
+        </button>
+    </Actions>
+</MoPageMasthead>
+
+@code {
+    [Parameter] public bool Roles { get; set; }
+    [Parameter, EditorRequired] public string Host { get; set; } = string.Empty;
+    [Parameter] public DateTimeOffset? At { get; set; }
+    [Parameter] public bool Stale { get; set; }
+    [Parameter] public bool Paused { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter, EditorRequired] public int Interval { get; set; }
+    [Parameter, EditorRequired] public EventCallback TogglePause { get; set; }
+    [Parameter, EditorRequired] public EventCallback Refresh { get; set; }
+}

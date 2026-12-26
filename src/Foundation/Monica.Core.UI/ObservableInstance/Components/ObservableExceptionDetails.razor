@@ -1,0 +1,72 @@
+@inject IStringLocalizer<ObservableInstanceResource> L
+@inject MoTimeFormatter Time
+
+<section class="oi-event">
+    <header>
+        <span class="oi-severity @ResourceEvidence.LevelRole(Entry.Level).ToCssClass()">
+            <MoIcon Icon="@ObservableExceptions.LevelIcon(Entry.Level)" Size="14px" /> @L[$"Design:Levels:{Entry.Level}"]
+        </span>
+        <time datetime="@Entry.Timestamp.ToString("O")" title="@Time.FormatZoneLabel(Entry.Timestamp)">@Time.Format(Entry.Timestamp, "yyyy-MM-dd HH:mm:ss.fff")</time>
+        <span>#@Entry.Sequence</span>
+        @Heading
+    </header>
+    <h3>@MoIdentifier.Wrap(Entry.TypeName) <MoCopyButton Value="@Entry.TypeName" Label="@L["Design:CopyField", L["Design:Events:Type"]]" /></h3>
+    <p>@Entry.Message</p>
+    @Origin
+    @if (!CanViewStacks)
+    {
+        <p class="oi-note" role="status"><MoIcon Icon="@MoIcons.Lock" Size="15px" /> @L["Design:Events:Hidden"]</p>
+    }
+    else
+    {
+        @if (Entry.CaptureError is not null || string.IsNullOrWhiteSpace(Entry.Details))
+        {
+            <p class="oi-note" role="status"><MoIcon Icon="@MoIcons.Warning" Size="15px" /> @L["Design:MissingDetails"] @Entry.CaptureError</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Entry.Details))
+        {
+            <h4>@L["Design:StackTraceDetails"]</h4>
+            <StackTraceViewer Message="@Entry.Details" AllowRawView="true" />
+        }
+    }
+    <details>
+        <summary>@L["Design:Events:Fields"]</summary>
+        <dl>
+            @if (Source is not null)
+            {
+                @Fact(L["Design:SheetMeta:Id"], Source.Identity.InstanceId)
+                @Fact(L["Design:SheetMeta:RegId"], Source.Identity.RegistrationId)
+            }
+            @Fact(L["Design:Events:Category"], Entry.Category)
+            @Fact("EventId", Entry.EventId.Name is { } name ? $"{name} · {Entry.EventId.Id}" : Entry.EventId.Id.ToString(CultureInfo.InvariantCulture))
+            @Fact(L["Design:Events:Template"], Entry.Template)
+            @Fact("OperationId", Entry.OperationId)
+            @Fact("InvocationId", Entry.InvocationId)
+            @Fact("MessageId", Entry.MessageId)
+            @Fact("ExecutionId", Entry.ExecutionId)
+            @Fact("TraceId", Entry.TraceId)
+            @Fact("SpanId", Entry.SpanId)
+            @Fact("ComponentType", Entry.ComponentType)
+            @Fact("Direction", Entry.Direction?.ToString())
+            @Fact("StageIndex", Entry.StageIndex?.ToString())
+        </dl>
+    </details>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ExceptionEvidence Entry { get; set; } = default!;
+    [Parameter] public ObservableInstanceSnapshot? Source { get; set; }
+    [Parameter] public bool CanViewStacks { get; set; }
+    [Parameter] public RenderFragment? Heading { get; set; }
+    [Parameter] public RenderFragment? Origin { get; set; }
+
+    private RenderFragment Fact(string label, string? value) => @<text>
+        @if (!string.IsNullOrEmpty(value))
+        {
+            <div>
+                <dt>@label</dt>
+                <dd><code>@MoIdentifier.Wrap(value)</code> <MoCopyButton Value="@value" Label="@L["Design:CopyField", label]" /></dd>
+            </div>
+        }
+    </text>;
+}

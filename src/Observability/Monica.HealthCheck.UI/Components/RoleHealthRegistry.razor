@@ -1,40 +1,32 @@
 @inject IStringLocalizer<HealthCheckResource> L
 @inject NavigationManager Nav
-@inject Monica.UI.Shared.Services.MoTimeFormatter Time
 
-<section class="rh-registry mo-vl-surface" aria-label="@L["Roles:Registry"]">
-    <header class="mo-vl-surface-heading"><span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Layers" Size="16px" /></span>
-        <div><h2>@L["Roles:Registry"]</h2><p>@L["Roles:RegistryDesc"]</p></div>
-        <small aria-live="polite">@L["Filters:Results", _rows.Length, Snapshot.Host.Roles.Count(r => r.IsActiveOnCurrentHost || IncludesRemote)]</small>
+@{
+    var expired = RoleHealthDisplay.Expired(Snapshot);
+    var probe = Snapshot.LastReadinessProbe;
+    var attributed = probe?.Entries.Where(entry => entry.RoleId is not null).ToLookup(entry => entry.RoleId!, StringComparer.Ordinal);
+}
+<section class="rt-panel" aria-label="@L["Roles:Registry"]">
+    <header class="rt-head">
+        <h2>
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Layers" Size="16px" /></span>
+            @L["Roles:Registry"]
+            <small aria-live="polite">@L["Filters:Results", _rows.Length, _population.Length]</small>
+        </h2>
+        @if (Snapshot.Host.Roles.Any(role => !role.IsActiveOnCurrentHost))
+        {
+            <label class="rt-toggle"><input type="checkbox" checked="@IncludesRemote" @onchange="ToggleRemote" />@L["Roles:ShowRemote"]</label>
+        }
     </header>
-    <div class="rh-toolbar">
-        <div class="rh-inputs">
-            <div class="rh-search mo-vl-search-clearable"><MoIcon Icon="@MoIcons.Search" Size="15px" /><input type="search" spellcheck="false" autocomplete="off" aria-label="@L["Roles:Search"]" placeholder="@L["Roles:Search"]" value="@Search" @oninput="@(e => Set("q", e.Value?.ToString()))" />
-                @if (!string.IsNullOrEmpty(Search))
-                {
-                    <button type="button" class="mo-vl-search-clear" aria-label="@L["Filters:ClearSearch"]" @onclick="@(() => Set("q", null))"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
-                }
-            </div>
-            @Select("domain", Domain, Snapshot.Host.Roles.Select(r => r.DomainId).Distinct().Order(), v => v)
-            @Select("sort", Sort ?? "severity", ["severity", "domain"], v => L[$"Roles:Sorts:{v}"].Value)
-        </div>
-        <div class="rh-filters" role="group" aria-label="@L["Design:Cols:Status"]">
-            <MoFilterChip Label="@L["Roles:All"]" Role="MoVisualRole.Primary" Selected="@(Status is null)" Count="@_statusFacet.Length" Class="mo-vl-chip--instrument" Pill="true" SelectedChanged="@(() => Set("status", null))" />
-            @foreach (var state in new[] { RoleHealthStatus.Unhealthy, RoleHealthStatus.Degraded, RoleHealthStatus.Healthy, RoleHealthStatus.Initializing, RoleHealthStatus.Unobserved, RoleHealthStatus.Inactive })
-            {
-                if (state == RoleHealthStatus.Inactive && !IncludesRemote || state == RoleHealthStatus.Initializing && !_statusFacet.Any(r => r.Status == state)) continue;
-                <MoFilterChip Label="@L[$"Roles:States:{state}"]" Role="@RoleHealthDisplay.Color(state)" Selected="@(Status == state.ToString())" Count="@_statusFacet.Count(r => r.Status == state)" ShowDot="true" Pill="true" Class="@(state == RoleHealthStatus.Degraded ? "mo-vl-chip--instrument mo-vl-chip--diamond" : "mo-vl-chip--instrument")"
-                    SelectedChanged="@(() => Set("status", Status == state.ToString() ? null : state.ToString()))" />
-            }
-            @if (Snapshot.Host.Roles.Any(role => !role.IsActiveOnCurrentHost))
-            {
-                <label class="rh-toggle"><input type="checkbox" checked="@(Inactive == "1")" @onchange="@(() => Set("inactive", Inactive == "1" ? null : "1"))" />@L["Roles:ShowRemote"]</label>
-            }
-            @if (HasFilters)
-            {
-                <a href="@Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["q"] = null, ["domain"] = null, ["status"] = null })" class="mo-button" data-variant="text" data-size="small">@L["Actions:ClearFilters"]</a>
-            }
-        </div>
+    <div class="rt-filters">
+        <MoQuerySearch Query="@Search" Label="@L["Roles:Search"]" ClearLabel="@L["Filters:ClearSearch"]" />
+        @Select("domain", Domain, _population.Select(role => role.DomainId).Distinct().Order(), value => value, L["Roles:AllDomains"])
+        @Select("status", Status, States, value => L[$"Roles:States:{value}"].Value, L["Roles:Current"])
+        @Select("sort", Sort ?? "severity", ["severity", "domain"], value => L[$"Roles:Sorts:{value}"].Value)
+        @if (!string.IsNullOrEmpty(Search) || Status is not null || Domain is not null)
+        {
+            <a href="health-checks/roles" class="rt-link">@L["Actions:ClearFilters"]</a>
+        }
     </div>
     @if (_rows.Length == 0)
     {
@@ -42,89 +34,133 @@
     }
     else
     {
-        <div class="mo-table-scroll" tabindex="0" role="region" aria-label="@L["Roles:Registry"]">
-            <table class="rh-table mo-table">
-                <thead>
-                    <tr>
-                        <th scope="col">@L["Roles:Role"]</th>
-                        <th scope="col">@L["Roles:Coverage"]</th>
-                        <th scope="col">@L["Design:Cols:Status"]</th>
-                        <th scope="col">@L["Roles:Probe"]</th>
-                        <th scope="col">@L["Design:Cols:Actions"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var role in _rows)
-                    {
-                        var selected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
-                        var rowClass = selected ? "is-selected" : role.Status == RoleHealthStatus.Unhealthy ? "is-faulted"
-                            : role.Status == RoleHealthStatus.Inactive ? "is-remote" : null;
-                        <tr @key="role.RoleId" class="@rowClass">
-                            <td data-label="@L["Roles:Role"]">
-                                <div class="rh-row-title"><a class="rh-id" href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-haspopup="dialog">@role.RoleId</a><span class="mo-vl-capsule mo-vl-role--neutral">@role.DomainId</span>
-                                </div><small>@role.AssignedAppId</small>
-                            </td>
-                            <td data-label="@L["Roles:Coverage"]">@L["Roles:Observed", role.ObservedCount, role.ResourceCount]</td>
-                            <td data-label="@L["Design:Cols:Status"]">
-                                <span class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(role.Status).ToCssClass()"><i class="mo-vl-status-dot"></i>@L[$"Roles:States:{role.Status}"]</span>
-                            </td>
-                            <td data-label="@L["Roles:Probe"]">
-                                @if (!role.IsActiveOnCurrentHost) { @L["Roles:RemoteUnknown"] }
-                                else if (Snapshot.LastReadinessProbe is not { } probe) { @L["Roles:NotProbed"] }
+        <table class="hr-table rt-table">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Roles:Role"]</th>
+                    <th scope="col">@L["Roles:Current"]</th>
+                    <th scope="col">@L["Roles:Reported"]</th>
+                    <th scope="col">@L["Roles:LastChecks"]</th>
+                    <th scope="col">@L["Design:Cols:Actions"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var role in _rows)
+                {
+                    var inspect = Nav.GetUriWithQueryParameter("role", role.RoleId);
+                    var selected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
+                    <tr @key="role.RoleId" class="@(selected ? "is-current" : null)">
+                        <td>
+                            <a class="rt-name" href="@inspect" data-mo-preserve-query="q status domain sort inactive" aria-haspopup="dialog">@role.RoleId<MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+                            <span class="rt-subline">@role.DomainId@(IncludesRemote ? $" · {role.AssignedAppId}" : null)</span>
+                        </td>
+                        <td data-label="@L["Roles:Current"]">
+                            <span class="rt-state @RoleHealthDisplay.Color(role.Status).ToCssClass()">
+                                <MoIcon Icon="@RoleHealthDisplay.Icon(role.Status)" Size="14px" />@L[$"Roles:States:{role.Status}"]
+                            </span>
+                        </td>
+                        <td data-label="@L["Roles:Reported"]">
+                            @if (role.ResourceCount > 0)
+                            {
+                                <span class="hr-coverage">
+                                    <span aria-hidden="true">
+                                        @if (role.ResourceCount <= 12)
+                                        {
+                                            @for (var i = 0; i < role.ResourceCount; i++)
+                                            {
+                                                <i class="@(i < role.ObservedCount ? "is-seen" : null)"></i>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <i class="is-seen" style="@($"flex:{role.ObservedCount}")"></i>
+                                            <i style="@($"flex:{role.ResourceCount - role.ObservedCount}")"></i>
+                                        }
+                                    </span>
+                                    <b>@role.ObservedCount / @role.ResourceCount</b>
+                                </span>
+                            }
+                            else { <span class="rt-sub">@(role.IsActiveOnCurrentHost ? L["Roles:NoneHere"].Value : "—")</span> }
+                        </td>
+                        <td data-label="@L["Roles:LastChecks"]">
+                            <div class="hr-last">
+                                @if (!role.IsActiveOnCurrentHost) { <span>—</span> }
+                                else if (attributed is null) { @L["Roles:NotProbed"] }
+                                else if (!attributed.Contains(role.RoleId)) { @L["Roles:NoChecks"] }
                                 else
                                 {
-                                    var checks = probe.Entries.Where(entry => entry.RoleId == role.RoleId).ToArray();
-                                    @if (checks.Length == 0) { @L["Roles:NoChecks"] }
-                                    @foreach (var check in checks)
+                                    @foreach (var check in attributed[role.RoleId])
                                     {
-                                        <small>@check.Name · @L[$"Status:{check.Status}"]</small>
+                                        <span class="@RoleHealthDisplay.Color(check.Status, expired).ToCssClass()" title="@L[$"Status:{check.Status}"]">
+                                            <MoIcon Icon="@RoleHealthDisplay.Icon(check.Status)" Label="@L[$"Status:{check.Status}"]" Size="14px" />
+                                            <code>@check.Name</code>
+                                            @if (expired) { <small>@L["Roles:Past"]</small> }
+                                        </span>
                                     }
                                 }
-                            </td>
-                            <td data-label="@L["Design:Cols:Actions"]">
-                                <a class="rh-inspect" href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-label="@L["Actions:DetailsFor", role.RoleId]" aria-haspopup="dialog" aria-expanded="@(selected ? "true" : "false")"><MoIcon Icon="@MoIcons.ChevronRight" Size="16px" /></a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                            </div>
+                        </td>
+                        <td>
+                            @if (RoleHealthDisplay.InstanceLink(role, CanViewInstances) is { } instances)
+                            {
+                                <a class="rt-link" href="@instances">@L["Roles:Instances"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                            }
+                            else
+                            {
+                                <a class="rt-link" href="@inspect" data-mo-preserve-query="q status domain sort inactive" aria-label="@L["Actions:DetailsFor", role.RoleId]" aria-haspopup="dialog">
+                                    @L["Roles:Details"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                                </a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
-    <footer>@L["Page:LastChecked"] · @Time.Format(Snapshot.CheckedAt)</footer>
 </section>
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public bool CanViewInstances { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [SupplyParameterFromQuery] public string? Status { get; set; }
     [SupplyParameterFromQuery] public string? Domain { get; set; }
     [SupplyParameterFromQuery] public string? Sort { get; set; }
     [SupplyParameterFromQuery] public string? Inactive { get; set; }
     [SupplyParameterFromQuery] public string? Role { get; set; }
-    private bool HasFilters => !string.IsNullOrEmpty(Search) || Status is not null || Domain is not null;
     private bool IncludesRemote => Inactive == "1" || Status == nameof(RoleHealthStatus.Inactive);
-    private RoleHealthEntrySnapshot[] _rows = [], _statusFacet = [];
+    private IEnumerable<string> States => RoleHealthDisplay.LocalStates.Select(state => state.ToString())
+        .Concat(IncludesRemote ? [nameof(RoleHealthStatus.Inactive)] : Array.Empty<string>());
+    private RoleHealthEntrySnapshot[] _rows = [], _population = [];
 
     protected override void OnParametersSet()
     {
         var search = Search?.Trim() ?? "";
-        var filtered = Snapshot.Host.Roles.Where(role => (role.IsActiveOnCurrentHost || IncludesRemote)
-            && (string.IsNullOrEmpty(Domain) || role.DomainId == Domain)
+        _population = Snapshot.Host.Roles.Where(role => role.IsActiveOnCurrentHost || IncludesRemote).ToArray();
+        var visible = _population.Where(role => (string.IsNullOrEmpty(Domain) || role.DomainId == Domain)
+            && (string.IsNullOrEmpty(Status) || role.Status.ToString() == Status)
             && (role.RoleId.Contains(search, StringComparison.OrdinalIgnoreCase) || role.DomainId.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || role.AssignedAppId.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray();
-        _statusFacet = filtered;
-        var visible = _statusFacet.Where(role => Status is null || role.Status.ToString() == Status);
-        var sorted = Sort switch {
-            "domain" => visible.OrderBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase), _ => visible.OrderBy(RoleHealthDisplay.Severity) };
-        _rows = sorted.ThenBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase).ThenBy(role => role.RoleId, StringComparer.OrdinalIgnoreCase).ToArray();
+                || role.AssignedAppId.Contains(search, StringComparison.OrdinalIgnoreCase) || role.WorkloadOwner.Contains(search, StringComparison.OrdinalIgnoreCase)));
+        var sorted = Sort == "domain"
+            ? visible.OrderBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase).ThenBy(RoleHealthDisplay.Severity)
+            : visible.OrderBy(RoleHealthDisplay.Severity);
+        _rows = sorted.ThenBy(role => role.RoleId, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private RenderFragment Select(string key, string? selected, IEnumerable<string> values, Func<string, string> label) => @<div class="rh-select">
-        <span>@L[$"Roles:Select:{key}"]</span>
-        <select class="mo-input" aria-label="@L[$"Roles:Select:{key}"]" @bind:get="@(selected ?? "")" @bind:set="@(v => Set(key, v))">
-            @if (key != "sort") { <option value="@string.Empty">@L["Roles:All"]</option> }
-            @foreach (var value in values) { <option value="@value">@label(value)</option> }
-        </select></div>;
+    private RenderFragment Select(string key, string? selected, IEnumerable<string> values, Func<string, string> label, string? all = null) =>
+        @<div class="rt-select">
+            <select aria-label="@L[$"Roles:Select:{key}"]" value="@(selected ?? "")" data-mo-query-key="@key"
+                    data-mo-default="@(key == "sort" ? "severity" : null)">
+                @if (all is not null) { <option value="@string.Empty">@all</option> }
+                @foreach (var value in values) { <option value="@value">@label(value)</option> }
+            </select>
+            <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+        </div>;
 
-    private void Set(string key, string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter(key, string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
+    private void ToggleRemote() => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["inactive"] = IncludesRemote ? null : "1",
+        ["status"] = Status == nameof(RoleHealthStatus.Inactive) ? null : Status,
+        ["domain"] = IncludesRemote && !Snapshot.Host.Roles.Any(role => role.IsActiveOnCurrentHost && role.DomainId == Domain) ? null : Domain
+    }));
 }

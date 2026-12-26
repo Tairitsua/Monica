@@ -1,0 +1,59 @@
+@using System.Globalization
+@inject NavigationManager Nav
+@inject IStringLocalizer<HealthCheckResource> L
+
+@{
+    var count = Local.Length;
+    var issues = Local.Count(role => role.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded);
+    var observed = Local.Count(role => role.Status != RoleHealthStatus.Unobserved);
+    var arc = 360d / count;
+    var inset = Math.Min(.9, arc / 8);
+}
+<div class="hr-dial" id="role-health-dial">
+    <svg viewBox="0 0 220 220" role="group" aria-label="@L["Roles:RingHint"]" data-health-list>
+        <circle cx="110" cy="110" r="74" fill="none" class="hr-hair" />
+        @for (var i = 0; i < count; i++)
+        {
+            var role = Local[i];
+            var label = L[$"Roles:States:{role.Status}"].Value;
+            var start = i * arc + inset;
+            var sweep = arc - inset * 2;
+            <a @key="role.RoleId" class="hr-sector @RoleHealthDisplay.Color(role.Status).ToCssClass()"
+               href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-haspopup="dialog"
+               data-health-item="@role.RoleId" data-state="@label" aria-label="@($"{role.RoleId} · {label}")"
+               tabindex="@(i == 0 ? 0 : -1)">
+                <g fill="none">
+                    <path d="@Arc(92, start, sweep)" stroke-width="23" class="hr-wedge" />
+                    <path d="@Arc(104, start, sweep)" stroke-width="2.5" class="hr-trim" />
+                    <path d="@Arc(108, start, sweep)" stroke-width="2" class="hr-pick" />
+                    <path d="@Arc(92, start, sweep)" stroke-width="30" stroke="transparent" />
+                </g>
+                @if (count <= 32)
+                {
+                    <g transform="@($"translate({Point(92, (i + .5) * arc)}) translate(-7.5,-7.5)")" class="hr-mark">
+                        <MoIcon Icon="@(role.Status == RoleHealthStatus.Healthy ? MoIcons.Check : RoleHealthDisplay.Icon(role.Status))" Size="15px" width="15" height="15" />
+                    </g>
+                }
+            </a>
+        }
+    </svg>
+    <div class="hr-center" data-health-caption hidden><b></b><small></small></div>
+    <div class="hr-center">
+        <div><strong>@(issues > 0 ? issues : observed > 0 ? observed : count)</strong><span> / @count</span></div>
+        <small>@L[issues > 0 ? "Roles:Needs" : observed > 0 ? "Roles:Reporting" : "Roles:States:Unobserved"]</small>
+    </div>
+</div>
+<HealthListKeyPolicy ElementId="role-health-dial" />
+
+@code {
+    [Parameter, EditorRequired] public RoleHealthEntrySnapshot[] Local { get; set; } = [];
+
+    private static string Point(int radius, double angle)
+    {
+        var radians = angle * Math.PI / 180;
+        return string.Create(CultureInfo.InvariantCulture, $"{110 + radius * Math.Sin(radians):0.###} {110 - radius * Math.Cos(radians):0.###}");
+    }
+
+    private static string Arc(int radius, double start, double sweep) =>
+        $"M{Point(radius, start)} A{radius} {radius} 0 {(sweep > 180 ? 1 : 0)} 1 {Point(radius, start + sweep)}";
+}

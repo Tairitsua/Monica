@@ -1,5 +1,6 @@
 @inject Monica.Core.ObservableInstance.Facades.ObservableInstanceFacade Facade
 @using Monica.Core.Results
+@inject Monica.Core.Authorization.IPermissionAuthorizer Authorizer
 @implements IDisposable
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject NavigationManager Navigation
@@ -66,7 +67,9 @@
 
     private ResourceEvidence? _frozen;
     private bool _retired;
-    private bool CanClear => !Busy && _frozen?.Retained > 0;
+    private bool _canViewStacks;
+    private bool CanClear => !Busy && _frozen?.Retained > 0 && Snapshot?.Window?.Retained > 0
+        && Snapshot.Identity == _frozen.Snapshot.Identity;
     private ElementReference _clearButton;
     protected override async Task OnInitializedAsync()
     {
@@ -74,6 +77,9 @@
         var result = await Facade.InspectAsync(Snapshot.Identity);
         if (!_retired && !result.IsFailure() && result.Data is { } detail)
         {
+            _canViewStacks = (await Authorizer.AuthorizeAsync(StackTracePermissions.View)).IsAllowed;
+            if (_retired) return;
+            if (!_canViewStacks) detail = detail with { Window = ObservableEvidence.WithoutStacks(detail.Window) };
             _frozen = new ResourceEvidence(detail);
             _canInspectChannel = detail.Resource.Kind == "DataChannel" && await Access.IsRegisteredRouteAuthorizedAsync("/datachannel-manage");
             _canOpenLogs = await Access.IsRegisteredRouteAuthorizedAsync("/logging-monitor");
@@ -86,7 +92,7 @@
     private bool _canOpenMetrics;
 
     private Task Close(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
-    private Task ChangeTab(int tab) => ChangeInspection.InvokeAsync(new(InstanceId, tab == 0 ? "current" : "timeline", tab == 0 ? null : Query.Sequence));
+    private Task ChangeTab(int tab) => ChangeInspection.InvokeAsync(new(_frozen!.Snapshot.Identity, tab == 0 ? "current" : "timeline", tab == 0 ? null : Query.Sequence));
 
     private async Task ClearSelectionAsync()
     {
@@ -117,7 +123,7 @@
             <ChildContent>
                 <div class="oi-sheet-panel">
                     @Actions
-                    <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" />
+                    <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" CanViewStacks="_canViewStacks" />
                 </div>
             </ChildContent>
         </MoTab>
@@ -127,7 +133,7 @@
         @if (_frozen!.Retained > 0)
         {
             <a class="mo-button" data-size="small" data-variant="outlined"
-               href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.ExceptionsPath, ("source", InstanceId))">
+               href="@Query.Exceptions(InstanceId)">
                 <MoIcon Icon="@MoIcons.Error" /> @L["Design:OpenInExceptions"]
             </a>
         }
@@ -225,7 +231,7 @@
     private RenderFragment IdentityRow(string key, string value, bool copy = false) => @<div>
         <dt>@L[$"Design:SheetMeta:{key}"]</dt>
         <dd>
-            <span class="@(key == "Group" ? null : "mo-vl-mono")">@ObservableMarkup.Breakable(value)</span>
+            <span class="@(key == "Group" ? null : "mo-vl-mono")">@MoIdentifier.Wrap(value)</span>
             @if (copy)
             {
                 <MoCopyButton Value="@value" Label="@L["Design:CopyField", L[$"Design:SheetMeta:{key}"]]" />

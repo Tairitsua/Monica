@@ -1,76 +1,49 @@
 @inject NavigationManager Nav
 @inject IStringLocalizer<HealthCheckResource> L
 
-<div class="hc-toolbar" role="group" aria-label="@L["Design:RegistryTitle"]">
-    <div class="hc-toolbar-top">
-        <div class="hc-search mo-vl-search-clearable">
-            <MoIcon Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" spellcheck="false" autocomplete="off" value="@Session.NameFilter" @oninput="@(e => Set("q", e.Value?.ToString()))"
-                   aria-label="@L["Design:SearchLabel"]" placeholder="@L["Design:SearchPlaceholder"]" />
-            @if (Session.NameFilter.Length > 0)
-            {
-                <button class="mo-vl-search-clear" type="button" aria-label="@L["Filters:ClearSearch"]" @onclick="@(() => Set("q", null))">
-                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                </button>
-            }
-        </div>
-        <div class="hc-selects">
-            <div class="hc-select-wrap">
-                <span>@L["Filters:TagLabel"]</span>
-                <select class="mo-input" aria-label="@L["Filters:TagLabel"]" @bind:get="@(Session.TagFilter ?? string.Empty)" @bind:set="@(value => Set("tag", value))">
-                    <option value="@string.Empty">@L["Filters:AllTags"]</option>
-                    @foreach (var tag in Session.AvailableTags) { <option value="@tag">@tag</option> }
-                </select>
-            </div>
-            <div class="hc-select-wrap">
-                <span>@L["Design:SortLabel"]</span>
-                <select class="mo-input" aria-label="@L["Design:SortLabel"]" @bind:get="@(Session.Sort ?? "severity")" @bind:set="@(value => Set("sort", value == "severity" ? null : value))">
-                    <option value="@("severity")">@L["Design:Sorts:Severity"]</option>
-                    <option value="@("duration")">@L["Design:Sorts:Duration"]</option>
-                    <option value="@("name")">@L["Design:Sorts:Name"]</option>
-                </select>
-            </div>
-        </div>
+<div class="rt-filters" role="group" aria-label="@L["Design:RegistryTitle"]">
+    <MoQuerySearch Query="@Session.NameFilter" Label="@L["Design:SearchLabel"]"
+                   Placeholder="@L["Design:SearchPlaceholder"]" ClearLabel="@L["Filters:ClearSearch"]" />
+    <div class="rt-select">
+        <select aria-label="@L["Filters:Scope"]" value="@(Session.Probe ?? string.Empty)" data-mo-query-key="probe">
+            <option value="@string.Empty">@L["Filters:AllScopes"]</option>
+            @foreach (var (id, label) in HealthCheckEntryTable.Probes) { <option value="@id">@L[label]</option> }
+        </select>
+        <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
     </div>
-    <div class="hc-status-bar">
-        <div class="hc-facets" role="group" aria-label="@L["Design:Cols:Status"]">
-            @{
-                var entries = Session.FacetEntries.ToArray();
-            }
-            <MoFilterChip Label="@L["Filters:AnyStatus"]" Role="MoVisualRole.Primary" Selected="@(Session.StatusFilter is null)" Count="@entries.Length" Pill="true"
-                          Class="mo-vl-chip--instrument" SelectedChanged="@(() => Set("status", null))" />
-            @foreach (var status in Enum.GetValues<HealthCheckState>().Reverse())
-            {
-                <MoFilterChip Label="@L.GetStatusText(status)" Selected="@(Session.StatusFilter == status)" Count="@entries.Count(entry => entry.Status == status)"
-                              Role="@HealthCheckDisplay.Role(status)" ShowDot="true" Pill="true"
-                              Class="@(status == HealthCheckState.Degraded ? "mo-vl-chip--instrument mo-vl-chip--diamond" : "mo-vl-chip--instrument")"
-                              SelectedChanged="@(() => Set("status", Session.StatusFilter == status ? null : status.ToString()))" />
-            }
-        </div>
-        <div class="hc-active-pills">
-            @if (Session.Probe is { } probe)
-            {
-                var (label, role) = probe switch
-                {
-                    "ready" => ("Design:ReadinessLabel", MoVisualRole.Primary),
-                    "live" => ("Design:LivenessLabel", MoVisualRole.Info),
-                    _ => ("Design:AuxiliaryLabel", MoVisualRole.Neutral)
-                };
-                <button class="mo-vl-capsule @role.ToCssClass()" type="button" @onclick="@(() => Set("probe", null))">
-                    @L["Filters:Probe", L[label]]<MoIcon Icon="@MoIcons.Close" Size="12px" />
-                </button>
-            }
-            @if (Session.Probe is not null || Session.StatusFilter is not null || Session.TagFilter is not null || Session.NameFilter.Length > 0)
-            {
-                <a href="@ClearUrl" class="mo-button" data-variant="text" data-size="small">@L["Actions:ClearFilters"]</a>
-            }
-        </div>
+    <div class="rt-select">
+        <select aria-label="@L["Filters:TagLabel"]" value="@(Session.TagFilter ?? string.Empty)" data-mo-query-key="tag">
+            <option value="@string.Empty">@L["Filters:AllTags"]</option>
+            @foreach (var tag in Session.AvailableTags) { <option value="@tag">@tag</option> }
+        </select>
+        <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
     </div>
+    <div class="rt-facets" role="group" aria-label="@L["Design:Cols:Status"]">
+        @{ var entries = Session.FacetEntries.ToArray(); }
+        <button class="rt-facet mo-vl-role--primary" type="button" aria-pressed="@(Session.StatusFilter is null ? "true" : "false")" data-mo-reset-keys="status">
+            @L["Filters:AnyStatus"] <b>@entries.Length</b>
+        </button>
+        @foreach (var status in Enum.GetValues<HealthCheckState>().Reverse())
+        {
+            var active = Session.StatusFilter == status;
+            <button type="button" class="rt-facet @HealthCheckDisplay.Role(status).ToCssClass()" aria-pressed="@(active ? "true" : "false")"
+                    data-mo-query-key="status" value="@status" data-mo-toggle>
+                <MoIcon Icon="@HealthCheckDisplay.Icon(status)" Size="13px" />
+                @L.GetStatusText(status) <b>@entries.Count(entry => entry.Status == status)</b>
+            </button>
+        }
+    </div>
+    @if (Session.Probe is not null || Session.StatusFilter is not null || Session.TagFilter is not null || Session.NameFilter.Length > 0)
+    {
+        <a href="@Clear(Nav)" class="rt-link">@L["Actions:ClearFilters"]</a>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public HealthCheckPageSession Session { get; set; } = default!;
-    internal static string Clear(NavigationManager nav) => nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["q"] = null, ["tag"] = null, ["status"] = null, ["probe"] = null });
-    private string ClearUrl => Clear(Nav);
-    private void Set(string name, string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter(name, string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
+
+    internal static string Clear(NavigationManager nav) => nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["q"] = null, ["tag"] = null, ["status"] = null, ["probe"] = null
+    });
 }

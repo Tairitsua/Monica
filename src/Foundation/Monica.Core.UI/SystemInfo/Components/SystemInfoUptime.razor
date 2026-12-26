@@ -1,0 +1,109 @@
+@using System.Globalization
+@using Monica.Core.UI.SystemInfo.Dialogs
+@using Monica.Core.UI.SystemInfo.Models
+@using Monica.Core.UI.SystemInfo.State
+@using Monica.Core.UI.SystemInfo.Support
+@implements IDisposable
+@inject MoDialogs Dialogs
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
+@inject IStringLocalizer<SystemInfoResource> L
+
+@{
+    var now = Session.NowUtc < Snapshot.CapturedAtUtc ? Snapshot.CapturedAtUtc : Session.NowUtc;
+    var captured = Uptime(Snapshot.CapturedAtUtc);
+    var value = _fixed ? captured : Uptime(now);
+    var reading = SystemInfoTiming.Duration(value, L);
+    var label = _fixed ? L["Page:Time:FrozenLabel", reading]
+        : L["Page:Time:EstimateLabel", reading, SystemInfoTiming.Duration(captured, L)];
+    var second = value.Seconds;
+}
+<section class="si-watch" aria-label="@L["Page:Pulse:ProcessUptime"]">
+    <div class="si-clock">
+        <svg viewBox="0 0 368 307" role="timer" aria-label="@label" aria-live="off">
+            <title>@label</title>
+            <path class="si-bed" d="@Scale[60].Arc" />
+            @if (second > 0)
+            {
+                <path class="si-progress @(_fixed ? "is-fixed" : null)" d="@Scale[second].Arc" />
+            }
+            @foreach (var tick in Scale)
+            {
+                <g>
+                    <path class="si-tick @(tick.Second % 5 == 0 ? "is-major" : null) @(tick.Second <= second ? "is-seen" : null)" d="@tick.Line" />
+                    @if (tick.Label is not null)
+                    {
+                        <g transform="@tick.LabelPosition"><text class="si-ordinal" y="5">@tick.Label</text></g>
+                    }
+                </g>
+            }
+            <path class="si-capture-mark" transform="@Scale[captured.Seconds].Marker" d="M0,-7l7 7 -7 7 -7 -7Z" />
+            @if (!_fixed)
+            {
+                <g transform="@Scale[second].Marker"><circle class="si-now-ring" r="14" /><circle class="si-now-mark" r="7" /></g>
+            }
+        </svg>
+        <div class="si-readout" aria-hidden="true">
+            <div><MoIcon Icon="@MoIcons.Timer" Size="16px" />@L["Page:Pulse:ProcessUptime"]</div>
+            <strong class="@(_fixed ? "is-fixed" : null)">@value.ToString(@"hh\:mm")<span>:@second.ToString("00")</span></strong>
+            <small>@(value.Days > 0 ? "+ " + SystemInfoTiming.Days(value.Days, L) : L["Page:Time:Units"].Value)</small>
+        </div>
+        <button type="button" class="si-tip icon-btn" @onclick="ShowHelp" title="@L["Page:Time:Help"]" aria-label="@L["Page:Time:Help"]">
+            <MoIcon Icon="@MoIcons.Info" Size="16px" />
+        </button>
+    </div>
+    <div class="si-reference" role="group" aria-label="@L["Page:Time:Reference"]">
+        <button type="button" class="si-ref-capture" aria-pressed="@(_fixed ? "true" : "false")" @onclick="@(() => _fixed = true)">
+            <span>@L["Page:Time:Captured"]</span><b>@Time.FormatTime(Snapshot.CapturedAtUtc)</b>
+        </button>
+        <button type="button" class="si-ref-now" aria-pressed="@(_fixed ? "false" : "true")" @onclick="@(() => _fixed = false)">
+            <span>@L["Page:Time:Estimated"]</span><b>@(_fixed ? L["Page:Time:Resume"].Value : Time.FormatTime(now))</b>
+        </button>
+    </div>
+    <span class="rt-sub" aria-live="off">@(_fixed ? L["Page:Time:Frozen"] : L["Page:Time:Age", Age(now - Snapshot.CapturedAtUtc)])</span>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
+    [Parameter, EditorRequired] public SystemInfoPageSession Session { get; set; } = null!;
+
+    private bool _fixed;
+    private MoDialogSession? _help;
+    private static readonly Tick[] Scale = Enumerable.Range(0, 61).Select(MakeTick).ToArray();
+    private sealed record Tick(int Second, string Arc, string Marker, string Line, string? Label, string LabelPosition);
+
+    private static Tick MakeTick(int second)
+    {
+        static string Point(int second, int radius)
+        {
+            var angle = (second - 30) * 4.6 * Math.PI / 180;
+            return FormattableString.Invariant($"{184 + radius * Math.Sin(angle):0.###},{177 - radius * Math.Cos(angle):0.###}");
+        }
+
+        var end = Point(second, 153);
+        return new Tick(second, $"M{Point(0, 153)} A153 153 0 {(second > 39 ? 1 : 0)} 1 {end}",
+            $"translate({end})", $"M{Point(second, 139)} L{Point(second, second % 5 == 0 ? 128 : 134)}",
+            second % 10 == 0 ? second.ToString("00", CultureInfo.InvariantCulture) : null,
+            $"translate({Point(second, 114)})");
+    }
+
+    private TimeSpan Uptime(DateTimeOffset at) => at > Snapshot.Process.StartedAtUtc ? at - Snapshot.Process.StartedAtUtc : TimeSpan.Zero;
+    private string Age(TimeSpan age) => age.TotalMinutes < 1
+        ? L["Page:Time:Seconds", age.Seconds] : SystemInfoTiming.Duration(age, L);
+
+    protected override void OnInitialized() => Session.Changed += TickAsync;
+    private Task TickAsync() => _fixed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
+
+    private async Task ShowHelp()
+    {
+        if (_help is not null) return;
+        _help = Dialogs.Open<SystemInfoClockHelp>(L["Page:Time:Help"]);
+        await _help.Completion;
+        _help = null;
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= TickAsync;
+        _help?.Cancel();
+    }
+}

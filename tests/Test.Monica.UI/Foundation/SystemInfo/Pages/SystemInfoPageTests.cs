@@ -86,7 +86,7 @@ public sealed class SystemInfoPageTests
         await FindAction(cut, "Page:Actions:Refresh").ClickAsync();
 
         cut.FindComponent<SystemInfoServiceHero>().Instance.Snapshot.Should().BeSameAs(snapshot);
-        cut.Find("h1").TextContent.Should().Be(snapshot.Application.Name);
+        cut.Find("header").TextContent.Should().Contain(snapshot.Application.Name);
         context.Services.GetRequiredService<MoNotifications>().Active.Should().ContainSingle();
         callCount.Should().Be(2);
     }

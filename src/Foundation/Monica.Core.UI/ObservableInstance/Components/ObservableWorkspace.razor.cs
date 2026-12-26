@@ -6,7 +6,7 @@ using Monica.Core.UI.ObservableInstance.Dialogs;
 using Monica.Core.UI.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Support;
 using Monica.UI.Shared.Components.Dialogs;
-using Monica.UI.Shared.Components.Visual;
+using Monica.Modules;
 using Monica.UI.Shared.Services;
 
 namespace Monica.Core.UI.ObservableInstance.Components;
@@ -22,62 +22,54 @@ public partial class ObservableWorkspace
     private ObservableViewQuery _query = default!;
     private bool _retired;
     private bool _busy;
+    private bool _denied;
+    private bool _retentionDisabled;
+    private bool _canViewRoles;
+    private bool _canViewStacks;
+    private ObservableInstanceCapture? _capture;
+    private ObservableEvidence? _evidence;
+    private string? _readError;
 
     /// <summary>Gets or sets the shell-selected diagnostic view.</summary>
     [Parameter, EditorRequired] public string View { get; set; } = "Overview";
 
-    private bool HasResources => Workspace.Evidence?.Resources.Length > 0;
-    private bool RevealRegistry => RendererInfo.IsInteractive && HasResources && !IsExceptions && _query["section"] == "registry";
     private bool IsExceptions => View == "Exceptions";
-    private MoVisualRole StatusRole => Workspace.ReadError is not null
-        ? Workspace.Evidence is null ? MoVisualRole.Error : MoVisualRole.Warning
-        : Workspace.Evidence is null && _busy ? MoVisualRole.Info : MoVisualRole.Neutral;
-
-    private string StatusKey => Workspace.ReadError is not null
-        ? Workspace.Evidence is null ? "Design:StatusFailed" : "Design:StatusStale"
-        : Workspace.Evidence is null && _busy ? "Design:StatusLoading"
-        : Workspace.Evidence?.Resources.Length == 0 ? "Design:StatusEmpty" : "Design:StatusManual";
+    private bool RevealRegistry => RendererInfo.IsInteractive && _evidence is { Resources.Length: > 0 }
+        && !IsExceptions && _query["section"] == "registry" && _query.Inspector is null;
+    private bool HasPage(string location) => ObservableViewQuery.OwnsPath(Navigation, location, IsExceptions);
 
     protected override Task OnInitializedAsync()
     {
         _query = new(Navigation);
         _locations = new(Navigation);
+        _retentionDisabled = IsExceptions && !Services.IsService(typeof(IExceptionMonitor));
         Navigation.LocationChanged += LocationChanged;
         return RefreshAsync();
     }
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (_retired || !ObservableViewQuery.OwnsPath(Navigation, args.Location)) return;
+        if (_retired || !HasPage(args.Location)) return;
         _ = InvokeAsync(() =>
         {
             if (_retired) return;
             if (!_locations.Observe(args.Location)) return;
-            _query = new(Navigation);
+            var query = new ObservableViewQuery(Navigation);
+            if (query.Unassigned != _query.Unassigned) return;
+            if (query.Role != _query.Role && _capture is not null) _evidence = new(_capture, query.Role);
+            _query = query;
             StateHasChanged();
         });
     }
-
-    private string Link(string path) => ObservableViewQuery.Link(Navigation, path);
-
-    private static MoVisualRole ReviewRole(ObservableEvidence evidence) =>
-        evidence.Unhealthy.Length > 0 || evidence.Capture.RetainedExceptions > 0 ? MoVisualRole.Error :
-        evidence.ReviewCount > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral;
 
     private void SetFilters(IReadOnlyDictionary<string, string?> filters)
     {
         var values = filters.ToDictionary(item => item.Key, item => (object?)item.Value);
         values["section"] = null;
-        Navigate(values, replace: true);
+        Navigate(values, replace: false);
     }
 
-    private void OpenInspection(ObservableInspection inspection) => Navigate(new Dictionary<string, object?>
-    {
-        ["inspect"] = inspection.Id,
-        ["registration"] = Workspace.Evidence?.ById.GetValueOrDefault(inspection.Id)?.Snapshot.Identity.RegistrationId,
-        ["tab"] = inspection.Tab is null || inspection.Tab == "current" && !IsExceptions ? null : inspection.Tab,
-        ["seq"] = inspection.Sequence
-    }, replace: false);
+    private void OpenInspection(ObservableInspection inspection) => Navigate(inspection.Parameters(), replace: true);
 
     private void CloseInspection() => Navigate(new Dictionary<string, object?>
     {
@@ -117,17 +109,59 @@ public partial class ObservableWorkspace
 
     private async Task ReadAsync(CancellationToken token)
     {
-        var result = await MonitorService.CaptureAsync(token, includeDetails: IsExceptions);
-        if (_retired || token.IsCancellationRequested || !ObservableViewQuery.OwnsPath(Navigation, Navigation.Uri)) return;
-
-        if (result.IsFailure())
+        if (_retentionDisabled)
         {
-            Workspace.ReadError = result.WithoutData().Message;
+            _denied = _query.Unassigned &&
+                !(await Authorizer.AuthorizeAsync(ObservableInstancePermissions.ViewUnassigned, ct: token)).IsAllowed;
             return;
         }
 
-        Workspace.Evidence = new ObservableEvidence(new ObservableInstanceCapture(DateTime.UtcNow, result.Data!));
-        Workspace.ReadError = null;
+        _canViewRoles = await Access.IsRegisteredRouteAuthorizedAsync("health-checks/roles", token);
+        var stacks = IsExceptions && (await Authorizer.AuthorizeAsync(StackTracePermissions.View, ct: token)).IsAllowed;
+        if (_query.Unassigned)
+        {
+            var result = await MonitorService.GetUnassignedExceptionsAsync(token);
+            if (_retired || token.IsCancellationRequested || !HasPage(Navigation.Uri)) return;
+            if (result.IsFailure())
+            {
+                Failed(result.Status, result.WithoutData().Message, stacks);
+                return;
+            }
+
+            _capture = new ObservableInstanceCapture(DateTime.UtcNow, []);
+            _evidence = new(_capture, null, stacks ? result.Data : ObservableEvidence.WithoutStacks(result.Data));
+        }
+        else
+        {
+            var result = await MonitorService.CaptureAsync(token, includeDetails: IsExceptions);
+            if (_retired || token.IsCancellationRequested || !HasPage(Navigation.Uri)) return;
+            if (result.IsFailure())
+            {
+                Failed(result.Status, result.WithoutData().Message, stacks);
+                return;
+            }
+
+            var snapshots = result.Data!;
+            if (IsExceptions && !stacks)
+                snapshots = snapshots.Select(item => item with { Window = ObservableEvidence.WithoutStacks(item.Window) }).ToArray();
+
+            _capture = new ObservableInstanceCapture(DateTime.UtcNow, snapshots);
+            _evidence = new(_capture, _query.Role);
+        }
+        _canViewStacks = stacks;
+        _readError = null;
+        _denied = false;
+    }
+
+    private void Failed(ResultStatus status, string? message, bool stacks)
+    {
+        _denied = status is ResultStatus.Unauthorized or ResultStatus.Forbidden;
+        if (_denied || _canViewStacks && !stacks)
+        {
+            _capture = null;
+            _evidence = null;
+        }
+        _readError = message ?? L["Design:LoadFailedBody"];
     }
 
     private Task ClearHistoryAsync(ObservableInstanceSnapshot snapshot) => StartOperation(async token =>

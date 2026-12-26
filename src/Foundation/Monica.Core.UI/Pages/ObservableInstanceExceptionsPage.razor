@@ -1,4 +1,8 @@
 @using Monica.Core.UI.ObservableInstance.Components
 @attribute [Route(PAGE_URL)]
-<ObservableWorkspace View="Exceptions" />
-@code { public const string PAGE_URL = "/observable-instance-monitor/exceptions"; }
+<ObservableWorkspace @key='(Scope == "unassigned")' View="Exceptions" />
+@code {
+    public const string PAGE_URL = "/observable-instance-monitor/exceptions";
+
+    [SupplyParameterFromQuery] private string? Scope { get; set; }
+}

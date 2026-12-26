@@ -1,0 +1,79 @@
+@using Monica.Core.UI.SystemInfo.Components
+@using Monica.Core.UI.SystemInfo.Models
+@using Monica.Core.UI.SystemInfo.Support
+@inject IStringLocalizer<SystemInfoResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter Time
+
+<MoDialog FocusSelector=".si-close">
+    <TitleContent>
+        <SystemInfoDialogHeading Text="@L["Page:Time:Compare"]" Tone="MoVisualRole.Info" Icon="@MoIcons.Timer" />
+    </TitleContent>
+    <ChildContent>
+        <div class="si-pair">
+            @for (var index = 0; index < 2; index++)
+            {
+                var side = index;
+                var point = Selected(side);
+                <label>
+                    @L[side == 0 ? "Page:Time:From" : "Page:Time:To"]
+                    <select value="@point.Key" @onchange="args => Pick(side, args.Value?.ToString())">
+                        @foreach (var item in _events)
+                        {
+                            <option value="@item.Key">@item.Name</option>
+                        }
+                    </select>
+                    <time>@Time.Format(point.At, "yyyy-MM-dd HH:mm:ss.fff")</time>
+                </label>
+            }
+        </div>
+        <div class="si-diff"><span>@L["Page:Time:Delta"]</span><b>@SystemInfoTiming.Offset(Delta, L)</b></div>
+        @if (_selection is ["begin", "ready"] && Snapshot.Startup is { } startup)
+        {
+            <div class="si-diff"><span>@L["Page:Startup:DurationLabel"]</span><b>@L["Page:Startup:DurationValue", startup.DurationMs]</b></div>
+        }
+        <p>@L["Page:Time:CompareHint"]</p>
+        <div class="si-probe">
+            <label for="si-cursor">@L["Page:Time:Point"] · @Time.FormatZoneLabel(Instant)</label>
+            <input id="si-cursor" type="range" min="0" max="1000" step="1" @bind="_ratio" @bind:event="oninput"
+                   aria-valuetext="@Time.Format(Instant, "yyyy-MM-dd HH:mm:ss.fff")" />
+            <output for="si-cursor">@Time.Format(Instant, "yyyy-MM-dd HH:mm:ss.fff")</output>
+            @if (Instant > Snapshot.CapturedAtUtc) { <p>@L["Page:Time:AfterCapture"]</p> }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button si-close" data-variant="outlined" @onclick="Session.Cancel">@L["Page:Dialogs:Endpoint:Close"]</button>
+    </FooterContent>
+</MoDialog>
+
+@code {
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+    [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
+    [Parameter] public DateTimeOffset Now { get; set; }
+    [Parameter, EditorRequired] public string EventKey { get; set; } = string.Empty;
+    private List<SystemInfoEvent> _events = [];
+    private string[] _selection = [];
+    private int _ratio = 1000;
+    private SystemInfoEvent Selected(int side) => _events.First(e => e.Key == _selection[side]);
+    private TimeSpan Delta => Selected(1).At - Selected(0).At;
+    private DateTimeOffset Instant => Selected(0).At + Delta * (_ratio / 1000d);
+
+    protected override void OnInitialized()
+    {
+        _events = SystemInfoTiming.Events(Snapshot, L);
+        _events.Add(new("now", L["Page:Time:Estimated"], Now, MoIcons.Clock));
+        _selection = EventKey switch
+        {
+            "file" => ["file", "process"],
+            "ready" => ["begin", "ready"],
+            "process" => ["process", "sample"],
+            _ => ["process", EventKey]
+        };
+    }
+
+    private void Pick(int side, string? key)
+    {
+        if (key is null || !_events.Any(e => e.Key == key)) return;
+        _selection[side] = key;
+        _ratio = 1000;
+    }
+}

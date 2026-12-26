@@ -1,20 +1,24 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @using Monica.UI.Authorization
-@using Microsoft.JSInterop
+@using Monica.Core.Results
 @using Microsoft.Extensions.Logging
 @inject RoleHealthFacade Facade
 @inject IPageAccess PageAccess
 @inject IStringLocalizer<HealthCheckResource> L
 @inject ILogger<RoleHealthPage> Logger
-@inject Monica.UI.Shared.Services.MoTimeFormatter Time
-@inject IJSRuntime JS
 
 <PageTitle>@L["Roles:PageTitle"]</PageTitle>
-<div class="mo-workbench-container"><div class="mo-page-shell mo-page-shell--workbench role-page">
+<MoRuntimeWorkbench>
 @if (!_checked)
 {
     <span class="mo-spinner" data-tone="primary" role="status" aria-label="@L["Access:Checking"]"></span>
+}
+else if (_failed && !_authorized)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["State:LoadFailed"]">
+        <button type="button" class="mo-button" disabled="@_busy" @onclick="Refresh">@L["Actions:Retry"]</button>
+    </MoSemanticCallout>
 }
 else if (!_authorized)
 {
@@ -22,25 +26,16 @@ else if (!_authorized)
 }
 else
 {
-    <MoPageMasthead Icon="@MoIcons.ShieldCheck" Crumb="@L["Design:Eyebrow"]" Title="@L["Roles:PageTitle"]" Meta="@Metadata">
-
-        <Actions>
-            @if (_snapshot is { } captured)
-            {
-                <div class="rh-time"><small>@L[_failed ? "Page:StaleChecked" : "Page:LastChecked"]</small><time datetime="@captured.CheckedAt.ToString("O")">@Time.FormatTime(captured.CheckedAt)</time></div>
-                var pauseLabel = L[_paused ? "Design:ResumeAuto" : "Design:PauseAuto"];
-                <button type="button" class="mo-button rh-pause" data-variant="outlined" @onclick="@(() => _paused = !_paused)" aria-label="@pauseLabel" title="@pauseLabel" aria-pressed="@_paused.ToString().ToLowerInvariant()"><MoIcon Icon="@(_paused ? MoIcons.Play : MoIcons.Pause)" /><span>@pauseLabel</span></button>
-            }
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Refresh"]</button>
-        </Actions>
-    </MoPageMasthead>
-    <HealthWorkbenchNav RolesActive="true" Attention="@(_snapshot?.Host.Roles.Count(r => r.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded) ?? 0)" />
+    <HealthPageHeader Roles="true" Host="@HostName" At="@_snapshot?.CheckedAt" Stale="@_failed"
+                      Paused="@_paused" Busy="@_busy" Interval="@RefreshSeconds"
+                      TogglePause="@(() => _paused = !_paused)" Refresh="Refresh" />
+    <MoRuntimeNavigation Current="@PAGE_URL" />
     @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {
         <RoleHealthOverview Snapshot="@current" />
-        <RoleHealthRegistry Snapshot="@current" />
-        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" />
+        <RoleHealthRegistry Snapshot="@current" CanViewInstances="@_canViewInstances" />
+        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" CanViewInstances="@_canViewInstances" />
     }
     else if (!_failed)
     {
@@ -49,32 +44,19 @@ else
         </MoSemanticCallout>
     }
 }
-</div></div>
+</MoRuntimeWorkbench>
 
 @code {
-    private RenderFragment Metadata => @<text>
-            @if (_snapshot is { } snapshot)
-            {
-                <span class="mo-vl-status mo-vl-status--pill @((_failed ? MoVisualRole.Warning : _paused ? MoVisualRole.Neutral : MoVisualRole.Info).ToCssClass())">
-                    <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[_failed ? "Design:AutoRefreshStale" : _paused ? "Design:AutoRefreshPaused" : "Roles:Auto"]
-                </span>
-                <button type="button" class="mo-vl-capsule mo-vl-capsule--outline" title="@L["Design:CopyHost", HostName]" @onclick="CopyHost"><MoIcon Icon="@MoIcons.Server" Size="13px" /> @HostName <MoIcon Icon="@MoIcons.Copy" Size="13px" /></button>
-                <span title="@Time.TimeZone.Id">@Time.FormatZoneLabel(snapshot.CheckedAt)</span>
-            }
-    </text>;
+    private const int RefreshSeconds = 10;
     public const string PAGE_URL = "/health-checks/roles";
     [SupplyParameterFromQuery] public string? Role { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _poll;
     private RoleHealthDashboardSnapshot? _snapshot;
-    private bool _checked, _authorized, _paused, _busy, _failed;
+    private bool _canViewInstances, _checked, _authorized, _paused, _busy, _failed;
     private string HostName => $"{_snapshot?.Host.AppId} · {Environment.MachineName}";
 
-    protected override async Task OnInitializedAsync()
-    {
-        await Refresh();
-        if (_authorized && !_lifetime.IsCancellationRequested) _poll = PollAsync(_lifetime.Token);
-    }
+    protected override Task OnInitializedAsync() => Refresh();
 
     private async Task Refresh()
     {
@@ -83,33 +65,50 @@ else
         try
         {
             _authorized = await PageAccess.IsAuthorizedAsync<RoleHealthPage>(_lifetime.Token);
-            if (_lifetime.IsCancellationRequested) return;
-            _checked = true;
-            _snapshot = _authorized ? (await Facade.GetSnapshotAsync()).Data : null;
             _failed = false;
+            if (_lifetime.IsCancellationRequested) return;
+            if (!_authorized)
+            {
+                _snapshot = null;
+                return;
+            }
+
+            _canViewInstances = await PageAccess.IsRegisteredRouteAuthorizedAsync("observable-instance-monitor", _lifetime.Token);
+            var result = await Facade.GetSnapshotAsync();
+            if (_lifetime.IsCancellationRequested) return;
+            if (result.IsFailure())
+            {
+                _snapshot = null;
+                _authorized = false;
+                return;
+            }
+
+            _snapshot = result.Data;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)
         {
             Logger.LogWarning(error, "Role health refresh failed");
-            _checked = true;
             _failed = true;
         }
-        finally { _busy = false; }
+        finally
+        {
+            _checked = true;
+            _busy = false;
+            if (_authorized && !_lifetime.IsCancellationRequested) _poll ??= PollAsync(_lifetime.Token);
+        }
     }
-
-    private Task CopyHost() => JS.InvokeVoidAsync("navigator.clipboard.writeText", HostName).AsTask();
 
     private async Task PollAsync(CancellationToken token)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(RefreshSeconds));
         try
         {
             while (await timer.WaitForNextTickAsync(token))
                 await InvokeAsync(async () =>
                 {
-                    if (token.IsCancellationRequested) return;
-                    if (!_paused) await Refresh();
+                    if (token.IsCancellationRequested || _paused || !_authorized) return;
+                    await Refresh();
                     StateHasChanged();
                 });
         }

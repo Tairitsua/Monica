@@ -1,0 +1,117 @@
+.runtime-workbench {
+    --rt-text:var(--mo-color-text);
+    --rt-sub:color-mix(in srgb, var(--mo-color-text-muted) 85%, var(--rt-text));
+    --rt-surface:var(--mo-color-surface);
+    --rt-soft:var(--mo-color-surface-muted);
+    --rt-soft-2:color-mix(in srgb, var(--rt-text) 5%, var(--rt-surface));
+    --rt-line:var(--mo-color-divider);
+    --rt-input:var(--mo-color-input-border);
+    --rt-hover:var(--mo-color-hover);
+    --rt-accent:var(--mo-color-accent);
+    --rt-choice:color-mix(in srgb,var(--rt-accent) 7%,var(--rt-surface));
+    --rt-ink:color-mix(in srgb,var(--rt-accent) 84%,var(--rt-text));
+    --rt-mono:var(--mo-font-family-mono);
+    --rt-pad:24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+    padding: 26px 32px 64px;
+    min-width: 0;
+    font-family: var(--mo-font-family-body);
+    color: var(--rt-text);
+}
+.runtime-workbench ::deep [class*="mo-vl-role--"] {
+    --rt-color:color-mix(in srgb,var(--mo-vl-role) 63%,var(--rt-text));
+    --rt-pale:color-mix(in srgb,var(--mo-vl-role) 9%,var(--rt-surface));
+    --rt-ring:color-mix(in srgb,var(--mo-vl-role) 27%,var(--rt-surface));
+    --rt-mark:color-mix(in srgb,var(--mo-vl-role) 84%,var(--rt-text));
+}
+.runtime-workbench ::deep .mo-vl-masthead { align-items: center; --mo-vl-masthead-seal-size: 48px; }
+.runtime-workbench ::deep .mo-vl-masthead__identity { gap: 14px; }
+.runtime-workbench ::deep .mo-vl-masthead__copy { gap: 1px; }
+.runtime-workbench ::deep .mo-vl-actions > .mo-button { min-height: 34px; padding: 0 13px; font-size: 13px; }
+.runtime-workbench ::deep .rt-pause { background: var(--rt-surface); }
+.runtime-workbench ::deep .rt-panel { min-width: 0; background: var(--rt-surface); font-size: 14px; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-panel, 14px); }
+.runtime-workbench ::deep .rt-panel :is(code,time) { font: inherit; font-family: var(--rt-mono); font-variant-numeric: tabular-nums; }
+.runtime-workbench ::deep .rt-panel button:not(:disabled) { cursor: pointer; }
+.runtime-workbench ::deep :is(.rt-segment button, button.rt-link) { border: 0; background: transparent; }
+.runtime-workbench ::deep :is(.rt-name, .rt-link) { text-decoration: none; overflow-wrap: anywhere; }
+.runtime-workbench ::deep :is(.rt-head, .rt-line, .rt-link, .rt-toggle, .rt-state) { display: flex; align-items: center; }
+.runtime-workbench ::deep .rt-panel :is(h2, h3, p) { margin: 0; }
+.runtime-workbench ::deep .rt-head { justify-content:space-between; flex-wrap:wrap; padding:20px var(--rt-pad) 16px; gap:10px; }
+.runtime-workbench ::deep .rt-head h2, .runtime-workbench ::deep .rt-section-title { display:flex; gap:10px; align-items:center; font-size:17px; font-weight:620; letter-spacing:-.018em; }
+.runtime-workbench ::deep .rt-head small, .runtime-workbench ::deep .rt-sub { font-size:12.5px; color:var(--rt-sub); font-weight:400; }
+.runtime-workbench ::deep .rt-line { gap:8px; flex-wrap:wrap; }
+.runtime-workbench ::deep .rt-link { width:fit-content; max-width:100%; gap:5px; color:var(--rt-ink); font-size:13px; font-weight:550; border-radius:3px; }
+.runtime-workbench ::deep .rt-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
+.runtime-workbench ::deep .rt-state { width:fit-content; max-width:100%; display:inline-flex; gap:5px; border-radius:6px; font-size:12.5px; font-weight:550; color:var(--rt-color); padding:3px 8px; background:var(--rt-pale); white-space:nowrap; }
+.runtime-workbench ::deep .rt-state.is-plain { padding:0; background:none; }
+.runtime-workbench ::deep .rt-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:0 var(--rt-pad) 16px; }
+.runtime-workbench ::deep .rt-select { display:flex; align-items:center; min-width:0; height:36px; padding:0 11px; border:1px solid var(--rt-input); border-radius:7px; background:var(--rt-surface); font-size:13px; }
+.runtime-workbench ::deep .rt-filters mo-query-search { flex:1 1 var(--rt-search-width,240px); min-width:0; max-width:100%; }
+.runtime-workbench ::deep .rt-filters mo-query-search input { height:36px; font-size:13px; }
+.runtime-workbench ::deep .rt-select:focus-within { border-color:var(--rt-accent); box-shadow:var(--mo-focus-ring, none); }
+.runtime-workbench ::deep .rt-select { max-width:100%; position:relative; padding:0; }
+.runtime-workbench ::deep .rt-select select { color:var(--rt-text); font:inherit; appearance:none; background:none; border:0; outline:0; height:100%; padding:0 31px 0 12px; cursor:pointer; min-width:0; max-width:100%; text-overflow:ellipsis; }
+.runtime-workbench ::deep .rt-select option { background:var(--rt-surface); color:var(--rt-text); }
+.runtime-workbench ::deep .rt-select .mo-icon { position:absolute; right:10px; pointer-events:none; color:var(--rt-sub); }
+.runtime-workbench ::deep .rt-segment, .runtime-workbench ::deep .rt-segment button, .runtime-workbench ::deep .rt-facets, .runtime-workbench ::deep .rt-facet { display:flex; align-items:center; }
+.runtime-workbench ::deep .rt-segment { width:fit-content; max-width:100%; padding:3px; gap:2px; flex-wrap:wrap; background:var(--rt-soft-2); border-radius:8px; }
+.runtime-workbench ::deep .rt-segment button { gap:6px; min-height:28px; font-size:12.5px; font-weight:500; padding:4px 10px; color:var(--rt-sub); border-radius:6px; }
+.runtime-workbench ::deep .rt-segment button:hover { color:var(--rt-text); }
+.runtime-workbench ::deep .rt-segment button[aria-pressed=true] { background:var(--rt-surface); box-shadow:var(--mo-shadow-1),0 0 0 1px color-mix(in srgb,var(--rt-text) 6%,transparent); color:var(--rt-ink); }
+.runtime-workbench ::deep .rt-facets { flex-wrap:wrap; gap:7px; min-width:0; }
+.runtime-workbench ::deep .rt-facet { background:transparent; gap:6px; min-height:30px; padding:4px 9px; font-size:12.5px; border:1px solid var(--rt-line); border-radius:8px; color:var(--rt-color); line-height:1.3; }
+.runtime-workbench ::deep .rt-facet b { font:500 12px var(--rt-mono); }
+.runtime-workbench ::deep .rt-facet:hover, .runtime-workbench ::deep .rt-facet[aria-pressed=true] { background:var(--rt-pale); border-color:var(--rt-ring); }
+.runtime-workbench ::deep .rt-facet[aria-pressed=true] { border-color:var(--rt-mark); font-weight:600; }
+.runtime-workbench ::deep .rt-toggle { gap:7px; font-size:13px; color:var(--rt-sub); cursor:pointer; }
+.runtime-workbench ::deep .rt-toggle input { accent-color:var(--rt-accent); width:15px; height:15px; margin:0; }
+.runtime-workbench ::deep .rt-table { font-size:13px; width:100%; border-spacing:0; table-layout:fixed; text-align:left; }
+.runtime-workbench ::deep .rt-table :is(td,th) { padding:13px 10px; vertical-align:middle; border-top:1px solid var(--rt-line); overflow-wrap:anywhere; }
+.runtime-workbench ::deep .rt-table th { color:var(--rt-sub); font-size:12.5px; font-weight:500; padding-block:9px; background:color-mix(in srgb,var(--rt-soft) 74%,var(--rt-surface)); }
+.runtime-workbench ::deep .rt-table tr > :first-child { padding-left:var(--rt-pad); }
+.runtime-workbench ::deep .rt-table tr > :last-child { padding-right:var(--rt-pad); text-align:right; }
+.runtime-workbench ::deep .rt-table tbody tr:last-child td:first-child { border-bottom-left-radius:var(--mo-radius-panel, 14px); }
+.runtime-workbench ::deep .rt-table tbody tr:last-child td:last-child { border-bottom-right-radius:var(--mo-radius-panel, 14px); }
+.runtime-workbench ::deep .rt-table tbody tr:hover > * { background:var(--rt-hover); }
+.runtime-workbench ::deep .rt-table tbody tr.is-current > * { background:var(--rt-choice); }
+.runtime-workbench ::deep .rt-subline { display:block; color:var(--rt-sub); font-size:12px; margin-top:4px; overflow-wrap:anywhere; }
+.runtime-workbench ::deep .rt-name { display:inline-flex; align-items:center; gap:5px; font-size:14px; font-weight:600; color:var(--rt-text); border-radius:4px; overflow-wrap:anywhere; max-width:100%; text-align:left; }
+.runtime-workbench ::deep .rt-name:hover, .runtime-workbench ::deep .rt-name:focus-visible { color:var(--rt-ink); text-decoration:underline; text-underline-offset:3px; }
+@container page (max-width: 870px) {
+    .runtime-workbench { --rt-pad: 18px; }
+}
+@container page (max-width: 720px) {
+    .runtime-workbench { --rt-pad: 16px; gap: 14px; padding: 20px 16px 36px; }
+    .runtime-workbench ::deep .mo-vl-masthead { --mo-vl-masthead-seal-size: 40px; gap: 12px; }
+    .runtime-workbench ::deep .mo-vl-masthead .mo-vl-title { font-size: 23px; }
+    .runtime-workbench ::deep .mo-vl-masthead__identity { gap: 11px; }
+    .runtime-workbench ::deep .mo-vl-actions { flex: 1 1 100%; }
+    .runtime-workbench ::deep .mo-vl-actions > .mo-button { padding-inline: 10px; }
+    .runtime-workbench ::deep .mo-vl-actions > .rt-pause { padding-inline: 0; min-width: 34px; }
+    .runtime-workbench ::deep .rt-pause > span { display: none; }
+    .runtime-workbench ::deep .rt-filters { gap:9px; }
+    .runtime-workbench ::deep .rt-filters > mo-query-search { flex-basis:100%; }
+    .runtime-workbench ::deep .rt-filters > .rt-select { flex:1 1 110px; }
+    .runtime-workbench ::deep .rt-select select { color:var(--rt-text); font:inherit; width:100%; }
+    .runtime-workbench ::deep .rt-head { padding-block:16px 13px; }
+    .runtime-workbench ::deep .rt-table, .runtime-workbench ::deep .rt-table tbody, .runtime-workbench ::deep .rt-table tr { display:block; }
+    .runtime-workbench ::deep .rt-table thead { display:none; }
+    .runtime-workbench ::deep .rt-table tbody tr { padding:13px var(--rt-pad); border-top:1px solid var(--rt-line); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; }
+    .runtime-workbench ::deep .rt-table tbody tr > td { padding:0; border:none; grid-column:1/-1; max-width:100%; }
+    .runtime-workbench ::deep .rt-table tbody tr > td[data-label] { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:6px; }
+    .runtime-workbench ::deep .rt-table tbody tr > td[data-label]::before { content:attr(data-label); color:var(--rt-sub); font-size:12.5px; }
+    .runtime-workbench ::deep .rt-table tbody tr > :first-child { grid-column:1; }
+    .runtime-workbench ::deep .rt-table tbody tr > td:last-child { grid-column:2; grid-row:1; }
+    .runtime-workbench ::deep .rt-table tbody tr:hover > td, .runtime-workbench ::deep .rt-table tbody tr.is-current > td { background:transparent; }
+}
+
+@container page (max-width: 400px) {
+    .runtime-workbench ::deep .mo-vl-actions { gap: 6px; }
+    .runtime-workbench ::deep .mo-vl-actions > .mo-button { font-size: 12px; padding-inline: 8px; }
+    .runtime-workbench ::deep .rt-head h2 { flex-wrap: wrap; }
+}
+@container page (max-width: 349px) {
+    .runtime-workbench ::deep .mo-vl-actions > .mo-button[data-variant="filled"] { gap: 4px; padding-inline: 6px; }
+}

@@ -1,0 +1,18 @@
+.oi-event { min-width: 0; overflow-wrap: anywhere; color: var(--mo-color-text); }
+header, .oi-severity, .oi-note { display: flex; align-items: center; gap: 6px; }
+header { font-size: 12.5px; flex-wrap: wrap; color: var(--mo-color-text-muted); }
+header ::deep a { margin-left: auto; }
+time, dd code { font: 12px var(--mo-font-family-mono); }
+.oi-severity { font-weight: 550; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-vl-role) 65%, var(--mo-color-text)); }
+.oi-event h3 { font-size: 19px; font-weight: 620; line-height: 1.4; margin: 14px 0 4px; }
+.oi-event p { font-size: 13.5px; line-height: 1.6; margin: 4px 0; }
+.oi-event h4 { font-size: 14px; margin: 18px 0 6px; }
+.oi-event .oi-note { padding: 12px; border-radius: 8px; background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); margin-top: 12px; }
+.oi-event details { margin-top: 18px; }
+summary { cursor: pointer; font-size: 14px; font-weight: 550; }
+dl { margin: 8px 0 0; font-size: 13px; }
+dl > div { display: grid; grid-template-columns: minmax(85px, 25%) minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; }
+dl > div + div { border-top: 1px solid var(--mo-color-divider); }
+dt { color: var(--mo-color-text-muted); }
+dd { min-width: 0; margin: 0; text-align: right; }
+@container page (max-width: 650px) { .oi-event h3 { font-size: 17px; } }

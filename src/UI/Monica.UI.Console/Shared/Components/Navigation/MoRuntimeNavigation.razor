@@ -1,0 +1,56 @@
+@using Monica.UI.Authorization
+@inject IPageAccess Access
+@inject IStringLocalizer<SharedResource> L
+
+@if (_links.Count > 1 || Actions is not null)
+{
+    <div class="runtime-links">
+        @if (_links.Count > 1)
+        {
+            <nav aria-label="@L["Runtime:Navigation"]">
+                @foreach (var link in _links)
+                {
+                    var active = Current.TrimStart('/') == link.Route;
+                    <a href="@RouteFor(link.Route)" aria-current="@(active ? "page" : null)" aria-label="@link.Title" title="@link.Title">
+                        <span class="symbol"><MoIcon Icon="@link.Icon" Size="15px" /></span>
+                        <span class="long">@link.Title</span>
+                        <span class="short">@link.ShortTitle</span>
+                    </a>
+                }
+            </nav>
+        }
+        @Actions
+    </div>
+}
+
+@code {
+    /// <summary>Registered route of the current diagnostics page, without query parameters.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+
+    /// <summary>Exact role to carry between the two instance views, when the current population is scoped.</summary>
+    [Parameter] public string? Role { get; set; }
+
+    /// <summary>Optional page action displayed after the authorized navigation links.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private readonly List<(string Route, string Icon, string Title, string ShortTitle)> _links = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AddAsync("system-info", MoIcons.Server, L["Runtime:System"], L["Runtime:ShortSystem"]);
+        await AddAsync("health-checks", MoIcons.HeartPulse, L["Runtime:Health"], L["Runtime:ShortHealth"]);
+        await AddAsync("health-checks/roles", MoIcons.ShieldCheck, L["Runtime:Roles"], L["Runtime:ShortRoles"]);
+        await AddAsync("observable-instance-monitor", MoIcons.Pulse, L["Runtime:Instances"], L["Runtime:ShortInstances"]);
+        await AddAsync("observable-instance-monitor/exceptions", MoIcons.Bug, L["Runtime:Exceptions"], L["Runtime:ShortExceptions"]);
+    }
+
+    private async Task AddAsync(string route, string icon, string title, string shortTitle)
+    {
+        if (await Access.IsRegisteredRouteAuthorizedAsync(route))
+            _links.Add((route, icon, title, shortTitle));
+    }
+
+    private string RouteFor(string route) =>
+        !string.IsNullOrEmpty(Role) && route.StartsWith("observable-instance-monitor", StringComparison.Ordinal)
+            ? $"{route}?role={Uri.EscapeDataString(Role)}" : route;
+}

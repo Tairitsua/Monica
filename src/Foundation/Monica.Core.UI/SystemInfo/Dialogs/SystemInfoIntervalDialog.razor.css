@@ -1,0 +1,8 @@
+.si-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-bottom: 20px; }
+label, p { font-size: 13px; color: var(--mo-color-text-muted); }
+select { display: block; width: 100%; margin: 8px 0; padding: 8px; color: var(--mo-color-text); border: 1px solid var(--mo-color-input-border); border-radius: var(--mo-radius-control); background: var(--mo-color-surface); font: inherit; }
+time, output, b { font: 500 13px/1.6 var(--mo-font-family-mono); color: var(--mo-color-text); }
+.si-diff { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--mo-color-divider); font-size: 14px; }
+.si-probe { border-radius: var(--mo-radius-tile); background: var(--mo-color-surface-muted); padding: 14px; }
+input { accent-color: var(--mo-color-accent); display: block; width: 100%; margin-block: 13px; }
+@media(max-width: 500px) { .si-pair { grid-template-columns: minmax(0, 1fr); } }
