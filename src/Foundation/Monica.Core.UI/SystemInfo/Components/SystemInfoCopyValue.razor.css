@@ -3,5 +3,17 @@
 .system-info-copy ::deep .mo-icon { flex: none; }
 .system-info-copy:hover { border-color: var(--mo-color-input-border); color: var(--mo-color-accent); }
 .system-info-copy:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 3px; }
+.system-info-copy.is-inline {
+    gap: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+}
+.system-info-copy.is-inline:not(:hover, :focus-visible) ::deep .mo-icon { color: var(--si-note); }
+.system-info-copy.is-inline:is(:hover, :focus-visible) { color: var(--si-focus); }
 .system-info-copy.is-path { width: 100%; justify-content: space-between; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--mo-color-text); font-size: 12px; }
-.system-info-copy.is-path > span { white-space: normal; overflow-wrap: anywhere; }
+.system-info-copy:is(.is-path, .is-inline) > span { white-space: normal; overflow-wrap: anywhere; }

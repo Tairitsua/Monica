@@ -19,7 +19,7 @@
         {
             <div class="si-address">
                 <span><MoIcon Icon="@MoIcons.Server" Size="15px" />@L["Page:Sections:Environment:Machine"]</span>
-                <SystemInfoCopyValue Value="@machine" />
+                <b><SystemInfoCopyValue Value="@machine" Class="is-inline" /></b>
             </div>
         }
         @if (process.ProcessId is { } pid)
