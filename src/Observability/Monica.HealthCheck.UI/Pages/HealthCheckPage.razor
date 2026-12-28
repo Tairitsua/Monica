@@ -3,7 +3,7 @@
 @using Monica.Core.Results
 @inject RoleHealthFacade Roles
 @inject ILogger<HealthCheckPage> Logger
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.RuntimeHealth)]
 @implements IAsyncDisposable
 @inject HealthCheckPageSessionFactory SessionFactory
 @inject IPageAccess PageAccess
@@ -32,7 +32,7 @@
         <HealthPageHeader Host="@session.HostName" At="@session.Snapshot?.CheckedAt" Stale="@(session.RefreshError is not null)"
                           Paused="@session.Paused" Busy="@session.IsRefreshing" Interval="@session.RefreshIntervalSeconds"
                           TogglePause="@(() => session.SetPausedAsync(!session.Paused))" Refresh="@(() => RefreshAsync(session))" />
-        <MoRuntimeNavigation Current="@PAGE_URL" />
+        <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeHealth" />
 
         @if (session.RefreshError is { } refreshError)
         {
@@ -74,8 +74,6 @@
 </MoRuntimeWorkbench>
 
 @code {
-    public const string PAGE_URL = "/health-checks";
-
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [SupplyParameterFromQuery] public string? Status { get; set; }
     [SupplyParameterFromQuery] public string? Tag { get; set; }
@@ -141,7 +139,7 @@
         // A passive read is optional. An unavailable role projection must not fail the active checks.
         try
         {
-            if (!await PageAccess.IsRegisteredRouteAuthorizedAsync("health-checks/roles", _lifetimeCancellation.Token)) return;
+            if (!await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles, _lifetimeCancellation.Token)) return;
             var result = await Roles.GetSnapshotAsync();
             if (!_disposed && !result.IsFailure() && result.Data is { } roles && !RoleHealthDisplay.Expired(roles))
                 _probe = roles.LastReadinessProbe;

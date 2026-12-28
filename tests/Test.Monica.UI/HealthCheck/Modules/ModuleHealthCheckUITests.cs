@@ -18,14 +18,14 @@ public sealed class ModuleHealthCheckUITests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task DirectAndTransitiveComposition_ShouldPublishTheSameProtectedMonitorPage(
+    public async Task DirectAndTransitiveComposition_ShouldPublishTheSameProtectedRuntimePage(
         bool useConvenienceEntry)
     {
         await using var app = Compose(
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = HealthCheckPage.PAGE_URL;
+        var route = WorkbenchRoutes.RuntimeHealth;
         var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
@@ -33,10 +33,10 @@ public sealed class ModuleHealthCheckUITests
         page.DisplayName.ResourceType.Should().Be(typeof(HealthCheckResource));
         page.RequiredPermissions.Should().Equal(HealthCheckPermissions.View);
         navigation.Page.Should().BeSameAs(page);
-        navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.HealthCheck"));
+        navigation.CategoryId.Should().Be(BuiltInNavigationCategoryIds.Runtime);
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)
-            .ParentId.Should().Be(BuiltInNavigationCategoryIds.Monitor);
-        navigation.Order.Should().Be(10);
+            .ParentId.Should().Be(BuiltInNavigationCategoryIds.Operations);
+        navigation.Order.Should().Be(20);
     }
 
     [Fact]

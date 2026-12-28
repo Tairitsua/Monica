@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Logging;
+using Monica.UI.Routing;
 
 namespace Monica.Logging.UI.State;
 
@@ -96,8 +97,8 @@ public sealed class LoggingWorkspaceSession : IAsyncDisposable
         catch (ArgumentException) { return false; }
         var delimiter = relative.IndexOfAny(['?', '#']);
         var path = (delimiter < 0 ? relative : relative[..delimiter]).TrimEnd('/');
-        return path.Equals("logging-monitor", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("logging-monitor/files", StringComparison.OrdinalIgnoreCase);
+        return path.Equals(WorkbenchRoutes.Logs.TrimStart('/'), StringComparison.OrdinalIgnoreCase)
+            || path.Equals(WorkbenchRoutes.LogFiles.TrimStart('/'), StringComparison.OrdinalIgnoreCase);
     }
 
     private void DetachReader()

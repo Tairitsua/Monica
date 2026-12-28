@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.DevOps.UI.Git.Pages;
+using Monica.UI.Routing;
 
 namespace Monica.DevOps.UI.Git.Support;
 
@@ -35,9 +36,9 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
 
     internal static string PathFor(GitWorkspacePageKind page) => page switch
     {
-        GitWorkspacePageKind.History => GitSyncHistoryPage.PAGE_URL,
-        GitWorkspacePageKind.Credentials => GitCredentialsPage.PAGE_URL,
-        _ => GitRepositoriesPage.PAGE_URL
+        GitWorkspacePageKind.History => WorkbenchRoutes.GitHistory,
+        GitWorkspacePageKind.Credentials => WorkbenchRoutes.GitCredentials,
+        _ => WorkbenchRoutes.GitRepositories
     };
 
     internal static string Href(GitWorkspacePageKind page) => PathFor(page).TrimStart('/');

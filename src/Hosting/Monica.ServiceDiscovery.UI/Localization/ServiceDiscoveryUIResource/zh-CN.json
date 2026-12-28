@@ -1,17 +1,8 @@
 {
-  "Pages": {
-    "ServiceDiscovery": {
-      "Title": "服务发现"
-    }
-  },
   "Workbench": {
     "Views": {
       "Registry": {
         "Description": "查看当前成员注册、比较实例上报的证据，并检查尚无注册实例的预定义服务。"
-      },
-      "Atlas": {
-        "Title": "服务图谱",
-        "Description": "通过图谱探索服务目录，并在原生列表中查看完整服务证据。"
       },
       "Dependencies": {
         "Title": "子域依赖",

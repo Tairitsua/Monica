@@ -1,5 +1,6 @@
 using System.Globalization;
 using Monica.JobScheduler.Models.Execution;
+using Monica.UI.Routing;
 
 namespace Monica.JobScheduler.UI.Support;
 
@@ -18,6 +19,6 @@ internal static class SchedulerRouteBuilder
         Add("from", from?.ToString("O", CultureInfo.InvariantCulture));
         Add("to", to?.ToString("O", CultureInfo.InvariantCulture));
         Add("instanceId", instanceId);
-        return "job-scheduler/executions" + (values.Count == 0 ? "" : "?" + string.Join('&', values));
+        return WorkbenchRoutes.JobExecutions.TrimStart('/') + (values.Count == 0 ? "" : "?" + string.Join('&', values));
     }
 }

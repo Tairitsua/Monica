@@ -7,6 +7,7 @@ using Monica.Core.UI.Pages;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Pages;
+using Monica.UI.Routing;
 using Monica.UI.Shell.Support;
 using Monica.UI.Diff;
 using ShellOnly.UI;
@@ -50,7 +51,7 @@ public sealed class WorkbenchCompositionTests
             builder.AddSystemInfoUI();
         }).CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);
-        Assert.Equal(SystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
+        Assert.Equal(WorkbenchRoutes.Runtime, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
     }
 
     private static void AssertNoDiffEndpoints(IServiceProvider services) =>

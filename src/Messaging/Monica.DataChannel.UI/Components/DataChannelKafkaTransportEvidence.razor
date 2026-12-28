@@ -150,9 +150,6 @@
 }
 
 @code {
-    private const string CLUSTERS_ROUTE = "/eventbus-kafka/workspaces/clusters";
-    private const string GROUPS_ROUTE = "/eventbus-kafka/workspaces/consumer-groups";
-    private const string TOPICS_ROUTE = "/eventbus-kafka/workspaces/topics";
     private bool _canOpenClusters;
     private bool _canOpenGroups;
     private bool _canOpenTopics;
@@ -165,9 +162,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var clusters = PageAccess.IsRegisteredRouteAuthorizedAsync(CLUSTERS_ROUTE);
-        var groups = PageAccess.IsRegisteredRouteAuthorizedAsync(GROUPS_ROUTE);
-        var topics = PageAccess.IsRegisteredRouteAuthorizedAsync(TOPICS_ROUTE);
+        var clusters = PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.KafkaClusters);
+        var groups = PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.KafkaGroups);
+        var topics = PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.KafkaTopics);
         await Task.WhenAll(clusters, groups, topics);
         _canOpenClusters = await clusters;
         _canOpenGroups = await groups;
@@ -179,7 +176,7 @@
         if (transport.ClusterId is not { } clusterId)
         {
             if (!_canOpenClusters) return null;
-            var lookup = QueryHelpers.AddQueryString(CLUSTERS_ROUTE, new Dictionary<string, string?>
+            var lookup = QueryHelpers.AddQueryString(WorkbenchRoutes.KafkaClusters, new Dictionary<string, string?>
             {
                 ["fromChannel"] = ChannelId,
                 ["target"] = inbound ? "group" : "topic",
@@ -192,7 +189,7 @@
         var subject = inbound ? transport.ConsumerGroupId : transport.Topic;
         if (string.IsNullOrEmpty(subject) || (inbound ? !_canOpenGroups : !_canOpenTopics)) return null;
 
-        var href = QueryHelpers.AddQueryString(inbound ? GROUPS_ROUTE : TOPICS_ROUTE, new Dictionary<string, string?>
+        var href = QueryHelpers.AddQueryString(inbound ? WorkbenchRoutes.KafkaGroups : WorkbenchRoutes.KafkaTopics, new Dictionary<string, string?>
         {
             ["cluster"] = clusterId,
             ["inspect"] = $"{(inbound ? "group" : "topic")}:{subject}"

@@ -5,6 +5,7 @@ using Monica.Locker.Leases;
 using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
 using Monica.UI.Primitives;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Services;
 using Monica.UI.Hosting;
 
@@ -23,7 +24,7 @@ public partial class LeaseWorkbench
     [Parameter] public string? Section { get; set; }
     [Parameter] public string? Provider { get; set; }
     [Parameter] public string? RefreshInterval { get; set; }
-    private const string SchedulerRoute = "job-scheduler/runtime";
+    private static string SchedulerRoute => WorkbenchRoutes.JobRuntime.TrimStart('/');
     private bool _canOpenScheduler;
     private MoQueryNavigation _locations = null!;
     private LeaseProbe? _probe;

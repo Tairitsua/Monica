@@ -1,8 +1,3 @@
-@page "/git-repositories/history"
+@attribute [Route(WorkbenchRoutes.GitHistory)]
 
 <GitWorkspaceView Kind="GitWorkspacePageKind.History" />
-
-@code {
-    /// <summary>The Git runtime operation history route.</summary>
-    public const string PAGE_URL = "/git-repositories/history";
-}

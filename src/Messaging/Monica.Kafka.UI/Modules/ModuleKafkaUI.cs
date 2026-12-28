@@ -47,7 +47,7 @@ public sealed class ModuleKafkaUI : MonicaModule<ModuleKafkaUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<EventBusKafkaResource>(
-                    "monica.kafka", "Pages:EventBusKafka:Title", 38,
+                    "monica.kafka", "Pages:EventBusKafka:Title", 70,
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Database,
                     descriptionKey: "Workbench:CategoryDescription");

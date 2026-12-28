@@ -7,8 +7,6 @@ namespace Monica.JobScheduler.UI.Pages;
 /// <summary>Routes an execution ledger with route-held filters and component-owned native dialogs.</summary>
 public partial class JobExecutionsPage
 {
-    /// <summary>Gets the route for the execution ledger.</summary>
-    public const string PAGE_URL = "/job-scheduler/executions";
 
     private IReadOnlyList<string> _runtimeOwners = [];
 

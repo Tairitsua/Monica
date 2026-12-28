@@ -4,7 +4,6 @@
   },
   "Pages": {
     "DependencyInjection": {
-      "Title": "Dependency Injection",
       "Description": "Inspect the finalized service collection in registration order."
     },
     "DependencyInjectionServices": {

@@ -14,8 +14,6 @@ namespace Monica.DevOps.UI.Terminal.Pages;
 /// <summary>The host-local terminal workbench and its URL-addressable evidence views.</summary>
 public partial class TerminalPage
 {
-    /// <summary>The Terminal page route.</summary>
-    public const string PAGE_URL = "/ui/terminal";
 
     private static readonly string[] FilterStreams = [TerminalTranscriptView.ALL, .. TerminalTranscriptView.Streams];
     private static readonly string[] ShellExamples = ["pwd", "ls -lh", "dotnet --info", "cd ..", "df -h ."];

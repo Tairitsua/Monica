@@ -6,7 +6,7 @@
 <PageTitle>@L[Current.Title]</PageTitle>
 <div class="mo-workbench-container bb-frame">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width bb-page" data-view="@ActiveRoute">
-        <MoPageMasthead Title="@L[Current.Title]" Crumb="@T("eyebrow")" Icon="@(ActiveRoute == BuildingBlocksGraphPage.PAGE_URL ? MoIcons.Network : MoIcons.Workflow)" Class="bb-masthead">
+        <MoPageMasthead Title="@L[Current.Title]" Crumb="@T("eyebrow")" Icon="@(ActiveRoute == WorkbenchRoutes.BuildingBlockGraph ? MoIcons.Network : MoIcons.Workflow)" Class="bb-masthead">
             <Meta>
                 <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@Status.Role" role="status">
                     <span class="mo-vl-status-dot" aria-hidden="true"></span>@Status.Label
@@ -56,7 +56,7 @@
             }
             @if (_view?.Snapshot.Roles.Count > 0)
             {
-                <a class="bb-wbn-link bb-wbn-cross" href="health-checks/roles">
+                <a class="bb-wbn-link bb-wbn-cross" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">
                     <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /><span>@T("structure:openRoleHealth")</span>
                     @if (_view.Unhealthy + _view.Degraded > 0)
                     {
@@ -97,13 +97,13 @@
             <CascadingValue Value="@_view">
                 @switch (ActiveRoute)
                 {
-                    case BuildingBlocksPage.PAGE_URL:
+                    case WorkbenchRoutes.BuildingBlocks:
                         <BuildingBlocksOverview />
                         break;
-                    case BuildingBlocksCatalogPage.PAGE_URL:
+                    case WorkbenchRoutes.BuildingBlockCatalog:
                         <BuildingBlocksCatalog />
                         break;
-                    case BuildingBlocksGraphPage.PAGE_URL:
+                    case WorkbenchRoutes.BuildingBlockGraph:
                         <BuildingBlocksGraphWorkbench />
                         break;
                 }
@@ -120,9 +120,9 @@
 
     private static readonly (string Path, string Title, string Nav, string Icon)[] Routes =
     [
-        (BuildingBlocksPage.PAGE_URL, "Pages:BuildingBlocks:Overview:Title", "navOverview", MoIcons.Dashboard),
-        (BuildingBlocksCatalogPage.PAGE_URL, "Pages:BuildingBlocks:Catalog:Title", "navCatalog", MoIcons.Workflow),
-        (BuildingBlocksGraphPage.PAGE_URL, "Pages:BuildingBlocks:Graph:Title", "navGraph", MoIcons.Network)
+        (WorkbenchRoutes.BuildingBlocks, "Pages:BuildingBlocks:Overview:Title", "navOverview", MoIcons.Dashboard),
+        (WorkbenchRoutes.BuildingBlockCatalog, "Pages:BuildingBlocks:Catalog:Title", "navCatalog", MoIcons.Workflow),
+        (WorkbenchRoutes.BuildingBlockGraph, "Pages:BuildingBlocks:Graph:Title", "navGraph", MoIcons.Network)
     ];
 
     private MoQueryNavigation _locations = null!;
@@ -190,10 +190,10 @@
         var snapshot = view.Snapshot;
         return route switch
         {
-            BuildingBlocksPage.PAGE_URL when Attention > 0 => (snapshot.Alerts.ErrorCount > 0 ? "error" : "warning",
+            WorkbenchRoutes.BuildingBlocks when Attention > 0 => (snapshot.Alerts.ErrorCount > 0 ? "error" : "warning",
                 $"{Attention}/{snapshot.TotalBuildingBlocks}"),
-            BuildingBlocksPage.PAGE_URL => ("success", snapshot.TotalBuildingBlocks.ToString()),
-            BuildingBlocksCatalogPage.PAGE_URL => ("neutral", snapshot.TotalBuildingBlocks.ToString()),
+            WorkbenchRoutes.BuildingBlocks => ("success", snapshot.TotalBuildingBlocks.ToString()),
+            WorkbenchRoutes.BuildingBlockCatalog => ("neutral", snapshot.TotalBuildingBlocks.ToString()),
             _ => ("info", snapshot.Dependencies.EdgeCount.ToString())
         };
     }

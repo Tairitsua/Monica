@@ -22,16 +22,15 @@ public sealed class ModuleSystemUIModuleTests
     {
         await using var app = Compose(configurePipeline: true);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL.Trim('/');
+        var route = WorkbenchRoutes.Modules.Trim('/');
         var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(ModuleSystemPage));
         page.PrimaryRoute.Should().Be(route);
         page.DisplayName.ResourceType.Should().Be(typeof(ModuleSystemResource));
         page.RequiredPermissions.Should().Equal(ModuleSystemPermissions.View);
         page.RouteTemplates.Should().BeEquivalentTo(
             route,
-            $"{route}/overview",
             $"{route}/performance",
-            $"{route}/modules",
+            $"{route}/catalog",
             $"{route}/discovery");
         var catalogPage = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(ModuleSystemCatalogPage));
         catalogPage.RequiredPermissions.Should().Equal(ModuleSystemPermissions.ViewCatalog);
@@ -45,7 +44,7 @@ public sealed class ModuleSystemUIModuleTests
             .Select(item => item.Route).Should().Equal(
                 route,
                 $"{route}/performance",
-                $"{route}/modules",
+                $"{route}/catalog",
                 $"{route}/dependencies",
                 $"{route}/discovery",
                 $"{route}/permissions");
@@ -58,11 +57,10 @@ public sealed class ModuleSystemUIModuleTests
         using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         var access = services.GetRequiredService<IPageAccess>();
-        var root = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL;
         var ct = TestContext.Current.CancellationToken;
-        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(root + "/dependencies", ct));
-        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(root + "/permissions", ct));
-        Assert.False(await access.IsRegisteredRouteAuthorizedAsync(root, ct));
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ModuleDependencies, ct));
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ModulePermissions, ct));
+        Assert.False(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Modules, ct));
 
         var facade = services.GetRequiredService<ModuleDiagnosticsFacade>();
         var catalog = (await facade.GetCatalogAsync(TestContext.Current.CancellationToken)).Data!;

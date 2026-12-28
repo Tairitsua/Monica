@@ -1,5 +1,5 @@
 @using Monica.UI.Hosting
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Memory)]
 @using Monica.Modules
 @using Monica.Profiling.UI.MemoryDiagnostics.Components
 @using Monica.Profiling.UI.MemoryDiagnostics.Support
@@ -109,9 +109,6 @@
 </div>
 
 @code {
-    /// <summary>Route for reading the current process memory and GC snapshot.</summary>
-    public const string PAGE_URL = "/memory-analysis";
-
     /// <summary>Evidence target selected by the URL.</summary>
     [SupplyParameterFromQuery(Name = "inspect")] public string? Inspect { get; set; }
 

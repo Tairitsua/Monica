@@ -39,7 +39,7 @@
             var behind = SchedulerRuntimePresentation.IsBehind(Overview, owner);
             <article class="publication-row" @key="key" aria-label="@key">
                 <div>
-                    <a class="publication-owner" aria-label="@L["Runtime:Owners:Catalog", key]" href="@($"job-scheduler/catalog?owner={Uri.EscapeDataString(key)}")">@MoIdentifier.Wrap(key)<MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
+                    <a class="publication-owner" aria-label="@L["Runtime:Owners:Catalog", key]" href="@($"{WorkbenchRoutes.JobCatalog.TrimStart('/')}?owner={Uri.EscapeDataString(key)}")">@MoIdentifier.Wrap(key)<MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                     @if (local) { <small class="publication-local">@L["Runtime:Owners:Local"]</small> }
                 </div>
                 <div data-label="@L["Runtime:Owners:Definitions"]">
@@ -48,7 +48,7 @@
                     @if (owner.AbsentCount > 0)
                     {
                         <a class="publication-absent" aria-label="@L["Runtime:Owners:Cleanup", key, owner.AbsentCount]"
-                           href="@($"job-scheduler/cleanup?owner={Uri.EscapeDataString(key)}")">@owner.AbsentCount</a>
+                           href="@($"{WorkbenchRoutes.JobCleanup.TrimStart('/')}?owner={Uri.EscapeDataString(key)}")">@owner.AbsentCount</a>
                     }
                     else { <text>0</text> }
                 </div>

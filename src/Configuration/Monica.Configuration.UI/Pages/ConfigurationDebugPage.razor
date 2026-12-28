@@ -1,5 +1,5 @@
 @inject NavigationManager Navigation
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ConfigurationDebug)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
 @inject MoNotifications Notifications
@@ -10,7 +10,7 @@
 <div class="configuration-debug-page mo-page-shell mo-page-shell--workbench" aria-busy="@(_loading ? "true" : "false")">
     <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_debugObservedAtUtc" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationDebug" ObservedAt="@_debugObservedAtUtc" />
     @if ((_state?.Read.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
         <Finding>@if (_hasLoadedDebugView) {

@@ -39,9 +39,9 @@
                     </div>
                     @if (Workbench.CanOpenRoleHealth)
                     {
-                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
                     }
-                    <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@T("atlasOpenDeps")</a>
+                    <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDependencies, ("granularity", "role"))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@T("atlasOpenDeps")</a>
                 </div>
             </div>
             <div class="fchips sv-deploy-fchips" role="group" aria-label="@T("hostFields:roles")">
@@ -78,7 +78,7 @@
                                         <header class="sv-atlas-group-head">
                                             <h4>@DomainName(domain.Key) <code class="mono sv-dim">@domain.Key</code></h4>
                                             <span class="sv-dim">@T("atlasRolesCount", visible.Length)</span>
-                                            <a class="sv-atlas-dom-link" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain.Key))">@T("depOpenDomain") <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
+                                            <a class="sv-atlas-dom-link" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain.Key))">@T("depOpenDomain") <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                                         </header>
                                         <div class="sv-role-cloud">
                                             @foreach (var role in visible) { @RolePill(role, true) }
@@ -185,7 +185,7 @@
                             </div>
                             @if (SelectedRole is { } placed)
                             {
-                                <div class="sv-deploy-dock-meta"><a class="mo-vl-capsule mo-vl-capsule--outline" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code></div>
+                                <div class="sv-deploy-dock-meta"><a class="mo-vl-capsule mo-vl-capsule--outline" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", placed.Domain))">@DomainName(placed.Domain)</a><code>@placed.App</code></div>
                             }
                             else if (SelectedApp is { } selected)
                             {
@@ -210,9 +210,9 @@
                                     <div class="sv-role-health-actions">
                                         @if (Workbench.CanOpenRoleHealth && roleDetail.Local is not null)
                                         {
-                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", roleDetail.Id))">@T("openLocalRoleHealth")</a>
+                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", roleDetail.Id))">@T("openLocalRoleHealth")</a>
                                         }
-                                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"), ("focus", roleDetail.Id))">@T("atlasOpenDeps")</a>
+                                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDependencies, ("granularity", "role"), ("focus", roleDetail.Id))">@T("atlasOpenDeps")</a>
                                     </div>
                                 </div>
                             }
@@ -241,9 +241,9 @@
                                     <div class="sv-role-health-actions">
                                         @if (Workbench.CanOpenRoleHealth)
                                         {
-                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
                                         }
-                                        <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"), ("q", appDetail.Id))">@T("atlasOpenDeps")</a>
+                                        <a class="btn btn-ghost btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDependencies, ("granularity", "role"), ("q", appDetail.Id))">@T("atlasOpenDeps")</a>
                                     </div>
                                 </section>
                             }
@@ -339,7 +339,6 @@
     {
         "remote" => call.Remote, "local-owner" => call.Route == "local-active-owner", _ => call.Route is "local-ordinary" or "unknown"
     };
-
 
     private bool Matches(RoleRow role, string filter) => filter switch
     {

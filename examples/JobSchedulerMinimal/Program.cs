@@ -4,6 +4,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Annotations;
 using Monica.Modules;
+using Monica.UI.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,7 +27,7 @@ builder.AddMonica(monica =>
 var app = builder.Build();
 
 app.UseMonica();
-app.MapGet("/", () => Results.Redirect("/job-scheduler"));
+app.MapGet("/", () => Results.Redirect(WorkbenchRoutes.Jobs));
 app.MapMonica();
 
 app.Run();

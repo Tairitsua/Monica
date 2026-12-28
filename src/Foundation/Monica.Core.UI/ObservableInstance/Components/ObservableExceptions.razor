@@ -246,7 +246,7 @@
                         <Origin>
                             @if (selected.Source is { } source)
                             {
-                                <a class="rt-link oi-origin" href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.MonitorPath,
+                                <a class="rt-link oi-origin" href="@ObservableViewQuery.Link(Navigation, WorkbenchRoutes.RuntimeInstances,
                                     ("inspect", source.Id), ("registration", source.Snapshot.Identity.RegistrationId), ("role", Query.Role))">
                                     <MoIcon Icon="@MoIcons.Pulse" Size="15px" /> @source.Name <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
                                 </a>

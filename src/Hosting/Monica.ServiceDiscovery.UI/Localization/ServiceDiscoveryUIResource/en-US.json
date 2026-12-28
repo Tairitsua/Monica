@@ -1,17 +1,8 @@
 {
-  "Pages": {
-    "ServiceDiscovery": {
-      "Title": "Service Discovery"
-    }
-  },
   "Workbench": {
     "Views": {
       "Registry": {
         "Description": "Read the current membership, compare reported instance evidence, and inspect expected services that have no registrations."
-      },
-      "Atlas": {
-        "Title": "Service atlas",
-        "Description": "Explore the service inventory spatially, with a complete native roster alongside the map."
       },
       "Dependencies": {
         "Title": "Subdomain dependencies",

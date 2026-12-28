@@ -5,6 +5,7 @@ using Monica.Core.Results;
 using Monica.Core.UI.ObservableInstance.Dialogs;
 using Monica.Core.UI.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Support;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.Modules;
 using Monica.UI.Shared.Services;
@@ -116,7 +117,7 @@ public partial class ObservableWorkspace
             return;
         }
 
-        _canViewRoles = await Access.IsRegisteredRouteAuthorizedAsync("health-checks/roles", token);
+        _canViewRoles = await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles, token);
         var stacks = IsExceptions && (await Authorizer.AuthorizeAsync(StackTracePermissions.View, ct: token)).IsAllowed;
         if (_query.Unassigned)
         {

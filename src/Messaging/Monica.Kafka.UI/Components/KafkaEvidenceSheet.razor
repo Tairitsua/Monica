@@ -278,7 +278,7 @@
                 <div class="kf-host-links">
                     @if (sources.HasEventBus)
                     {
-                        @HostLink(L["Replica:HostOrigin:EventBus"], CanOpenEventBus ? KafkaWorkbenchQuery.EVENT_BUS_ROUTE.TrimStart('/') : null, MoVisualRole.Primary)
+                        @HostLink(L["Replica:HostOrigin:EventBus"], CanOpenEventBus ? WorkbenchRoutes.EventSubscriptions.TrimStart('/') : null, MoVisualRole.Primary)
                     }
                     @foreach (var channel in sources.ChannelIds)
                     {
@@ -415,7 +415,7 @@
                 </div>
                 @if (CanOpenEventBus)
                 {
-                    @OriginAction(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE.TrimStart('/'))
+                    @OriginAction(L["Replica:HostOrigin:OpenEventBus"], WorkbenchRoutes.EventSubscriptions.TrimStart('/'))
                 }
             </div>
         }

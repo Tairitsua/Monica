@@ -4,7 +4,7 @@ Grant `Git.View` for repository status and synchronization history. Manual synch
 
 The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
 
-Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService. `AddGitUI()` brings Localization and Console. Add `AddUIShell()` for the optional shell. The host controls access to each route (`$monica-infra-ui`, `references/shell-and-access.md`).
+Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git/repositories`, `/git/history`, and `/git/credentials`. `AddGit()` brings EventBus and HostedService. `AddGitUI()` brings Localization and Console. Add `AddUIShell()` for the optional shell. The host controls access to each route (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Register repositories and sync triggers
 
@@ -37,7 +37,7 @@ builder.AddMonica(monica =>
 
 ## Credentials and redaction
 
-- `/git-credentials` and `GitFacade.GetRepositoryReferencesAsync()` expose registered credential metadata (ID, auth kind, username, token/password presence) and resolver precedence (descending `Order`, then case-insensitive resolver ID; first non-null resolver wins).
+- `/git/credentials` and `GitFacade.GetRepositoryReferencesAsync()` expose registered credential metadata (ID, auth kind, username, token/password presence) and resolver precedence (descending `Order`, then case-insensitive resolver ID; first non-null resolver wins).
 - Presence is not proof of valid authentication. Built-in redaction strips configured token/password literals and common URL secrets from retained operation errors, but is not an arbitrary-secret scanner—keep credentials out of UI payloads and screenshots.
 
 ## Inbound webhooks

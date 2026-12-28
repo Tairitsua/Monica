@@ -1,4 +1,3 @@
-@using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.Support
 @inject IStringLocalizer<EventBusResource> L
 @inject IJSRuntime JS
@@ -145,7 +144,7 @@
             else Workbench.EditQuery(("coverage", "orphans"));
             return;
         }
-        Navigation.NavigateTo(EventBusRouteQuery.To(EventBusSubscriptionsPage.PAGE_URL, ("state", row),
+        Navigation.NavigateTo(EventBusRouteQuery.To(WorkbenchRoutes.EventSubscriptions, ("state", row),
             column == EventBusCoverage.Local ? ("scope", "Local") : ("runtime", column.ToString())));
     }
 

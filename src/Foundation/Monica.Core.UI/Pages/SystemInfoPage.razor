@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Runtime)]
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Localization
 @using Microsoft.Extensions.Options
@@ -34,7 +34,7 @@
 
     @if (_session?.Snapshot is not null)
     {
-        <MoRuntimeNavigation Current="@PAGE_URL">
+        <MoRuntimeNavigation Current="@WorkbenchRoutes.Runtime">
             <Actions>
                 @if (SystemInfoUIOptions.Value.EnableSelfRestartAction)
                 {
@@ -107,7 +107,6 @@
                 : options.CustomLinks;
         }
     }
-    public const string PAGE_URL = "/system-info";
 
     private string? _roleHealthUrl;
     private IReadOnlyList<NavigationItem> _shortcuts = [];
@@ -157,8 +156,7 @@
     private async Task UpdateLinksAsync(SystemInfoPageSession session)
     {
         if (!OwnsSession(session)) return;
-        const string route = "health-checks/roles";
-        var allowed = session.Snapshot?.ApplicationModel is not null && await PageAccess.IsRegisteredRouteAuthorizedAsync(route);
+        var allowed = session.Snapshot?.ApplicationModel is not null && await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles);
         var shortcuts = new List<NavigationItem>();
         foreach (var path in SystemInfoUIOptions.Value.PageShortcuts)
         {
@@ -168,7 +166,7 @@
                 shortcuts.Add(item);
         }
         if (!OwnsSession(session)) return;
-        _roleHealthUrl = allowed ? route : null;
+        _roleHealthUrl = allowed ? WorkbenchRoutes.RuntimeRoles.TrimStart('/') : null;
         _shortcuts = shortcuts;
     }
 

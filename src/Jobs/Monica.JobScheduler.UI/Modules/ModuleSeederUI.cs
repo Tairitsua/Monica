@@ -47,8 +47,8 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<SeederResource>(
-                    "Monica.JobScheduler.UI.Seeder", "Navigation:Category", 25,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.JobScheduler.UI.Seeder", "Navigation:Category", 40,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Sprout);
 
                 registry.AddPage<SeederPage>(new()

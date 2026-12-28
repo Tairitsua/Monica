@@ -6,7 +6,7 @@ internal sealed class TestNavigationManager : NavigationManager
 {
     private const string BASE_URI = "https://localhost/";
 
-    internal TestNavigationManager(string initialRelativeUri = "/markdown-docs")
+    internal TestNavigationManager(string initialRelativeUri = "/markdown")
     {
         var initialUri = new Uri(new Uri(BASE_URI), initialRelativeUri).AbsoluteUri;
         Initialize(BASE_URI, initialUri);

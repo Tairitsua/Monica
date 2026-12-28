@@ -28,17 +28,17 @@ else
                     @if (S.IsConnectionNotObserved) { <MoRichFinding Template="@T("Workspace:WbConnectedMissing")" Values="@([Mark(T("Workspace:WbNotObservedShort"), MoVisualRole.Warning)])" /> }
                     else { <MoRichFinding Template="@T("Workspace:WbConnectedMatch")" Values="@([InspectMark(S.ConnectionState.ConnectionId[..Math.Min(10, S.ConnectionState.ConnectionId.Length)] + "…", MoVisualRole.Success, "conn", S.ConnectionState.ConnectionId)])" /> }
                     @if (Errors > 0) { <MoRichFinding Template="@T("Workspace:WbConnectedErrors")" Values="@([Mark(T("Workspace:WbErrorFindingLabel", Errors), MoVisualRole.Error)])" /> }
-                    @if (Attention > 0) { <MoRichFinding Template="@T("Workspace:WbSendAttention")" Values="@([Mark(T("Workspace:WbAttentionFindingLabel", Attention), MoVisualRole.Warning, "/signalr-debug/sends")])" /> }
+                    @if (Attention > 0) { <MoRichFinding Template="@T("Workspace:WbSendAttention")" Values="@([Mark(T("Workspace:WbAttentionFindingLabel", Attention), MoVisualRole.Warning, WorkbenchRoutes.SignalRSends)])" /> }
                     else { @T("Workspace:SentenceEnd") }
                 }
                 else if (S.ConnectionState.Status == "Reconnecting")
                 {
-                    <MoRichFinding Template="@T("Workspace:WbFindingReconnecting")" Values="@([Mark(S.ConnectedHubRoute, MoVisualRole.Third), Mark(S.ConnectedUsers.Count.ToString(), MoVisualRole.Primary, "/signalr-debug/connections")])" />
+                    <MoRichFinding Template="@T("Workspace:WbFindingReconnecting")" Values="@([Mark(S.ConnectedHubRoute, MoVisualRole.Third), Mark(S.ConnectedUsers.Count.ToString(), MoVisualRole.Primary, WorkbenchRoutes.SignalRConnections)])" />
                 }
                 else
                 {
-                    <MoRichFinding Template="@T("Workspace:WbFindingDisconnected")" Values="@([Mark(T("Workspace:WbMappedFindingLabel", S.AvailableHubs.Count, S.AvailableHubs.Sum(hub => hub.Methods.Count)), MoVisualRole.Third), Mark(T("Workspace:WbConnectionsFindingLabel", S.ConnectedUsers.Count), MoVisualRole.Primary, "/signalr-debug/connections")])" />
-                    @if (Attention > 0) { <MoRichFinding Template="@T("Workspace:WbDisconnectedAttention")" Values="@([Mark(T("Workspace:WbAttentionFindingLabel", Attention), MoVisualRole.Warning, "/signalr-debug/sends")])" /> }
+                    <MoRichFinding Template="@T("Workspace:WbFindingDisconnected")" Values="@([Mark(T("Workspace:WbMappedFindingLabel", S.AvailableHubs.Count, S.AvailableHubs.Sum(hub => hub.Methods.Count)), MoVisualRole.Third), Mark(T("Workspace:WbConnectionsFindingLabel", S.ConnectedUsers.Count), MoVisualRole.Primary, WorkbenchRoutes.SignalRConnections)])" />
+                    @if (Attention > 0) { <MoRichFinding Template="@T("Workspace:WbDisconnectedAttention")" Values="@([Mark(T("Workspace:WbAttentionFindingLabel", Attention), MoVisualRole.Warning, WorkbenchRoutes.SignalRSends)])" /> }
                     else { @T("Workspace:WbDisconnectedCalm") }
                 }
             </p>

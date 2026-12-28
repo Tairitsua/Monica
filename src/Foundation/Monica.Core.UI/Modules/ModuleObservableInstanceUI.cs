@@ -39,22 +39,17 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
-                var category = registry.RegisterLocalizedCategory<ObservableInstanceResource>(
-                    "Monica.UI.ObservableInstances", "Navigation:Category", 10,
-                    parentId: BuiltInNavigationCategoryIds.Debug,
-                    icon: MoIcons.Pulse);
-
                 registry.AddPage<ObservableInstanceMonitorPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:MonitorTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],
-                    Navigation = [new(category, MoIcons.Pulse, 50)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Runtime, MoIcons.Pulse, 40)]
                 });
                 registry.AddPage<ObservableInstanceExceptionsPage>(new()
                 {
                     Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:ExceptionsTitle"),
                     RequiredPermissions = [ObservableInstancePermissions.View],
-                    Navigation = [new(category, MoIcons.Bug, 53)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Runtime, MoIcons.Bug, 50)]
                 });
             }));
     }

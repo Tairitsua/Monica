@@ -1,6 +1,5 @@
 @using Monica.EventBus.Abstractions
 @using Monica.EventBus.Models
-@using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.Support
 @using Monica.UI.Shared.Components.States
 @inject IStringLocalizer<EventBusResource> L
@@ -212,7 +211,7 @@
     </div>
     <div class="eb-dist-foot">
         <div class="eb-mx-legend"><span><span class="sw mo-vl-role--success"></span>@L["Precision:DistActive"]</span><span><span class="sw mo-vl-role--error"></span>@L["Precision:DistRisk"]</span><span><span class="sw mo-vl-role--neutral"></span>@L["Precision:DistOther"]</span></div>
-        <a class="btn btn-sm btn-outline" href="@EventBusSubscriptionsPage.PAGE_URL.TrimStart('/')">@L["Precision:DistExplore", subscriptions.Count]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+        <a class="btn btn-sm btn-outline" href="@WorkbenchRoutes.EventSubscriptions.TrimStart('/')">@L["Precision:DistExplore", subscriptions.Count]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
     </div>
 </section>
 
@@ -247,5 +246,5 @@
 
     private static string Width(int numerator, int total) => FormattableString.Invariant($"width:{100d * numerator / total:0.##}%");
     private static string SubscriptionDistributionLink(bool events, string key) =>
-        EventBusRouteQuery.To(EventBusSubscriptionsPage.PAGE_URL, (events ? "event" : "topic", key));
+        EventBusRouteQuery.To(WorkbenchRoutes.EventSubscriptions, (events ? "event" : "topic", key));
 }

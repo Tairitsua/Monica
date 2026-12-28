@@ -154,9 +154,6 @@
       "LocalTime": "Local time"
     }
   },
-  "Navigation": {
-    "Category": "Execution pipeline"
-  },
   "Pipeline": {
     "Title": "Execution pipeline",
     "Host": "Host {0}",

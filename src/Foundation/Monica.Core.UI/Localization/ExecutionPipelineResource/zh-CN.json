@@ -154,9 +154,6 @@
       "LocalTime": "本地时间"
     }
   },
-  "Navigation": {
-    "Category": "执行管线"
-  },
   "Pipeline": {
     "Title": "执行管线",
     "Host": "宿主 {0}",

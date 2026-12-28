@@ -51,8 +51,8 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<EventBusResource>(
-                    "Monica.EventBus.UI.EventBus", "Navigation:Category", 90,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.EventBus.UI.EventBus", "Navigation:Category", 60,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Network);
 
                 registry.AddPage<EventBusMonitorPage>(new()

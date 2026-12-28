@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.WebUtilities;
+using Monica.UI.Routing;
 
 namespace Monica.Markdown.UI.Models;
 
@@ -12,8 +13,6 @@ public sealed record MarkdownViewerLocation(
     string? AnchorId = null,
     string? Culture = null)
 {
-    /// <summary>Rooted route template for registration. Generate links with <see cref="ToRelativeUri"/>.</summary>
-    public const string PAGE_URL = "/markdown-docs";
 
     private const string GROUP_QUERY_KEY = "group";
     private const string DOCUMENT_QUERY_KEY = "document";
@@ -74,7 +73,7 @@ public sealed record MarkdownViewerLocation(
         if (!string.IsNullOrWhiteSpace(TreeFilter)) query["q"] = TreeFilter;
         if (!string.IsNullOrWhiteSpace(SearchHit)) query["hit"] = SearchHit;
 
-        var route = PAGE_URL[1..];
+        var route = WorkbenchRoutes.Markdown[1..];
         var uri = query.Count == 0 ? route : QueryHelpers.AddQueryString(route, query);
         return string.IsNullOrWhiteSpace(AnchorId)
             ? uri

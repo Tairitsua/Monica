@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.WebUtilities;
-using Monica.DataChannel.UI.Pages;
+using Monica.UI.Routing;
 
 namespace Monica.DataChannel.UI.Support;
 
@@ -112,7 +112,7 @@ public sealed record DataChannelQuery
             values["detail"] = Stack ? "stack" : null;
         }
 
-        var route = exceptions ? DataChannelExceptionsPage.PAGE_URL : DataChannelPage.PAGE_URL;
+        var route = exceptions ? WorkbenchRoutes.ChannelExceptions : WorkbenchRoutes.ChannelStatus;
         return QueryHelpers.AddQueryString(route.TrimStart('/'), values);
     }
 

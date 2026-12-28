@@ -33,7 +33,7 @@ public sealed class NavigationSearchSessionTests
             return release.Task;
         }));
         await session.RequestAsync().WaitAsync(token);
-        var target = Entry("job-scheduler");
+        var target = Entry("jobs");
         search.Accept(target);
         await retiring.Task.WaitAsync(token);
         var repeated = session.RequestAsync();

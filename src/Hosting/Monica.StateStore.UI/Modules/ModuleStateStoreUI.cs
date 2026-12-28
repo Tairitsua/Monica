@@ -55,20 +55,20 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
             {
                 var category = registry.RegisterLocalizedCategory<StateStoreResource>(
                     "Monica.StateStore", "Navigation:Category", 20,
-                    parentId: BuiltInNavigationCategoryIds.Debug,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Database);
 
                 registry.AddPage<StateStoreDashboardPage>(new()
                 {
                     Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
                     RequiredPermissions = [StateStorePermissions.View],
-                    Navigation = [new(category, MoIcons.Database, 20)]
+                    Navigation = [new(category, MoIcons.Database, 10)]
                 });
                 registry.AddPage<StateStoreProvidersPage>(new()
                 {
                     Title = UIRegistryText.Localized<StateStoreResource>("Workbench:Providers"),
                     RequiredPermissions = [StateStorePermissions.View],
-                    Navigation = [new(category, MoIcons.Database, 10)]
+                    Navigation = [new(category, MoIcons.Database, 20)]
                 });
             }));
     }

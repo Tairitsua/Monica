@@ -17,11 +17,11 @@ builder.AddMonica(monica =>
 
 | Route | Purpose |
 | --- | --- |
-| `/event-bus-monitor` | Overview joining host handler registrations with topic runtime status. |
-| `/event-bus-monitor/providers` | Configured local/distributed/keyed buses and protected option inspection. |
-| `/event-bus-monitor/subscriptions` | Handler filtering by exact `(ServiceKey, TopicName)` and lifecycle actions (`EventSubscriptionId`). |
-| `/event-bus-monitor/changes` | Circuit-local observed registry changes (newest 100 retained) and dropped-notification counts. |
-| `/event-bus-monitor/test-tools` | Standalone publish/listen tests and targeted local handler delivery. |
+| `/events` | Overview joining host handler registrations with topic runtime status. |
+| `/events/providers` | Configured local/distributed/keyed buses and protected option inspection. |
+| `/events/subscriptions` | Handler filtering by exact `(ServiceKey, TopicName)` and lifecycle actions (`EventSubscriptionId`). |
+| `/events/changes` | Circuit-local observed registry changes (newest 100 retained) and dropped-notification counts. |
+| `/events/tools` | Standalone publish/listen tests and targeted local handler delivery. |
 
 Use `q` for a subscription search and `exactKey=1&key=orders` to restrict it to the `orders` service key. With `exactKey=1`, an omitted or empty `key` matches the empty key. Changing a filter resets the page. Clearing filters keeps the chosen sort order.
 

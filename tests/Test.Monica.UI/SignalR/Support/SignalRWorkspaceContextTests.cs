@@ -7,15 +7,15 @@ namespace Test.Monica.SignalR.UI.Support;
 public class SignalRWorkspaceContextTests
 {
     [Theory]
-    [InlineData("https://host.example/", "signalr-debug/sends")]
-    [InlineData("https://host.example/operations/", "signalr-debug/sends")]
+    [InlineData("https://host.example/", "signalr/sends")]
+    [InlineData("https://host.example/operations/", "signalr/sends")]
     public void RouteState_WhenHostUsesBasePath_ShouldResolveFamilyNavigationAndRetainFilters(string baseUri, string path)
     {
         var navigation = new ReviewNavigation(baseUri, baseUri + path + "?focus=failed&method=Hub.Update#evidence");
         var context = new SignalRWorkspaceContext(null!, navigation, operation => operation());
 
-        Assert.Equal("/signalr-debug/sends", context.Path);
-        Assert.Equal(baseUri + "signalr-debug/connections?q=user-7", context.Href("/signalr-debug/connections?q=user-7"));
+        Assert.Equal("/signalr/sends", context.Path);
+        Assert.Equal(baseUri + "signalr/connections?q=user-7", context.Href("/signalr/connections?q=user-7"));
         context.Set("method", null);
         Assert.Equal("failed", context.Get("focus"));
         Assert.Equal(string.Empty, context.Get("method"));

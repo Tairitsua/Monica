@@ -20,7 +20,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-Complete the web host with `app.UseMonica()` and `app.MapMonica()`. `AddUIShell()` is optional. Both `/ui/terminal` and every scoped `TerminalFacade` call require `Terminal.Execute`. Use `GetEnvironmentAsync()` to confirm the running host, shell, default directory and effective limits.
+Complete the web host with `app.UseMonica()` and `app.MapMonica()`. `AddUIShell()` is optional. Both `/terminal` and every scoped `TerminalFacade` call require `Terminal.Execute`. Use `GetEnvironmentAsync()` to confirm the running host, shell, default directory and effective limits.
 
 ## Work in one command context
 

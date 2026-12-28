@@ -8,7 +8,6 @@ namespace Monica.Core.UI.ModuleSystem.Support;
 /// <summary>Reads and updates the URL-backed controls and selection of the module workbench.</summary>
 public sealed class ModuleWorkbenchRoute
 {
-    internal const string Root = "module-system-dashboard";
     private readonly NavigationManager _navigation;
     private readonly Uri _location;
     private readonly Dictionary<string, Microsoft.Extensions.Primitives.StringValues> _query;
@@ -19,8 +18,7 @@ public sealed class ModuleWorkbenchRoute
         _location = navigation.ToAbsoluteUri(navigation.Uri);
         _query = QueryHelpers.ParseQuery(_location.Query);
         var relative = navigation.ToBaseRelativePath(_location.GetLeftPart(UriPartial.Path));
-        var section = relative.TrimEnd('/').Split('/').Last();
-        Section = ModuleSystemWorkbenchSectionExtensions.Parse(section);
+        Section = ModuleSystemWorkbenchSectionExtensions.Parse("/" + relative.TrimEnd('/'));
     }
 
     internal ModuleSystemWorkbenchSection Section { get; }
@@ -60,7 +58,7 @@ public sealed class ModuleWorkbenchRoute
 
     internal string To(ModuleSystemWorkbenchSection section, params (string Key, object? Value)[] values)
     {
-        var path = section == ModuleSystemWorkbenchSection.Overview ? Root : $"{Root}/{section.ToRouteSegment()}";
+        var path = section.Route().TrimStart('/');
         return _navigation.GetUriWithQueryParameters(_navigation.ToAbsoluteUri(path).AbsoluteUri, Values(values));
     }
 

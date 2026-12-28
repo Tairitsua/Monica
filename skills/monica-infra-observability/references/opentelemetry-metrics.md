@@ -1,6 +1,6 @@
 # OpenTelemetry signals and local metrics
 
-Use SDK exporters for telemetry leaving the process, and Monica's in-process collector (`/opentelemetry-dashboard`) to inspect exact instruments and retained observations on the current host. Local collection does not provide durable or cross-instance storage. For process-counter history see [Runtime Metrics](metrics.md); for authoring new instruments use `$monica-opentelemetry`.
+Use SDK exporters for telemetry leaving the process, and Monica's in-process collector (`/telemetry`) to inspect exact instruments and retained observations on the current host. Local collection does not provide durable or cross-instance storage. For process-counter history see [Runtime Metrics](metrics.md); for authoring new instruments use `$monica-opentelemetry`.
 
 ## Register SDK exporters and signals
 
@@ -74,7 +74,7 @@ A job retry is a new attempt. Nested handlers have their own executions. Use `mo
 
 Grant `OpenTelemetry.View` for the dashboard and scoped facade. Instrument dimensions and raw tag values can expose host or application details.
 
-Use `monica.AddOpenTelemetryUI()` to expose the pages. Without explicit `UseInProcessCollector()` they report that local collection is disabled and leave the SDK and collector unchanged. `OpenTelemetryDashboardPage` owns both the primary route `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
+Use `monica.AddOpenTelemetryUI()` to expose the pages. Without explicit `UseInProcessCollector()` they report that local collection is disabled and leave the SDK and collector unchanged. `OpenTelemetryDashboardPage` owns both the primary route `/telemetry` and `/telemetry/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
 
 ```csharp
 builder.AddMonica(monica =>

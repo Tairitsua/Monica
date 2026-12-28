@@ -26,8 +26,8 @@ These are separate channel and hosted worker examples. Use the matching one. `Ch
 
 Both routes require `ObservableInstance.View`. Append `?role=flight` to select an exact role.
 
-- `/observable-instance-monitor` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Filters leave the attention queue unchanged. Pair `inspect` (instance ID) with `registration` to reject stale links.
-- `/observable-instance-monitor/exceptions` searches retained entries. Unix milliseconds `from` (inclusive) and `to` (exclusive) filter records while totals cover the scope. `?scope=unassigned` opens the separate window.
+- `/runtime/instances` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Filters leave the attention queue unchanged. Pair `inspect` (instance ID) with `registration` to reject stale links.
+- `/runtime/exceptions` searches retained entries. Unix milliseconds `from` (inclusive) and `to` (exclusive) filter records while totals cover the scope. `?scope=unassigned` opens the separate window.
 
 ## Inspect and clear
 

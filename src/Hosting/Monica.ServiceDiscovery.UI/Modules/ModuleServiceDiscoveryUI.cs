@@ -41,16 +41,10 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
                 var category = ModuleServiceEndpointDiscoveryUI.NavigationCategory;
                 navigation.AddPage<ServiceDiscoveryPage>(new()
                 {
-                    Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Pages:ServiceDiscovery:Title"),
+                    Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Discovery:Registry:Title"),
                     Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Registry:Description"),
                     RequiredPermissions = [ServiceDiscoveryPermissions.View],
                     Navigation = [new(category, MoIcons.Cloud, 40)]
-                });
-                navigation.AddPage<ServiceDiscoveryAtlasPage>(new()
-                {
-                    Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Atlas:Title"),
-                    Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Atlas:Description"),
-                    RequiredPermissions = [ServiceDiscoveryPermissions.View]
                 });
                 navigation.AddPage<ServiceDiscoveryDependenciesPage>(new()
                 {

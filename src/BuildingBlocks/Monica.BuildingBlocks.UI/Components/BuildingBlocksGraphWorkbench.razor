@@ -30,8 +30,8 @@
                             <span class="mo-vl-capsule mo-vl-role--neutral">@T("isolatedUnit", Graph.Isolated)</span>
                             @if (View.Snapshot.Roles.Count > 0)
                             {
-                                <a class="mo-vl-capsule mo-vl-role--error" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Unhealthy"] @View.Unhealthy</a>
-                                <a class="mo-vl-capsule mo-vl-role--warning" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
+                                <a class="mo-vl-capsule mo-vl-role--error" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Workbench:structure:runtimeShort:Unhealthy"] @View.Unhealthy</a>
+                                <a class="mo-vl-capsule mo-vl-role--warning" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
                             }
                         }
                     </div>

@@ -122,10 +122,10 @@ def copy_application(work: Path) -> list[Path]:
               '@attributes="picker.Toggle" @onclick="Track" data-tracked="@_clicks"')
     customize(drawer, "@code {", "@code {\n    private int _clicks;\n    private void Track() => _clicks++;")
     layout = work / UI / "Layout/OrderingLayout.razor"
-    customize(layout, "@inject IPageCatalog Pages", "@inject IPageCatalog Pages\n@inject NavigationManager Navigation")
-    customize(layout, '<a href="module-system-dashboard">',
-              '<button type="button" data-api @onclick="OpenApi">API</button><a href="module-system-dashboard">')
-    customize(layout, "@code {", '@code {\n    private void OpenApi() => Navigation.NavigateTo("swagger/v1?trip=orders#api");')
+    customize(layout, "@inject IPageAccess Access", "@inject IPageAccess Access\n@inject NavigationManager Navigation")
+    customize(layout, '@if (_canViewModules)',
+              '<button type="button" data-api @onclick="OpenApi">API</button>@if (_canViewModules)')
+    customize(layout, "@code {", '@code {\n    private void OpenApi() => Navigation.NavigateTo("swagger?trip=orders#api");')
     customize(work / HOST / "Program.cs", "app.UseMonica();", 'app.UsePathBase("/store");\napp.UseMonica();')
     return projects
 

@@ -3,14 +3,15 @@ using Microsoft.AspNetCore.WebUtilities;
 using Monica.OpenTelemetry.InProcessCollector.Models;
 using Monica.OpenTelemetry.UI.Pages;
 using Monica.OpenTelemetry.UI.State;
+using Monica.UI.Routing;
 
 namespace Monica.OpenTelemetry.UI.Support;
 
 internal static class TelemetryRoute
 {
     // Links resolve against the host's base element, including its optional PathBase.
-    public static readonly string OVERVIEW = OpenTelemetryDashboardPage.PAGE_URL.TrimStart('/');
-    public static readonly string SERIES = OpenTelemetryDashboardPage.SERIES_URL.TrimStart('/');
+    public static readonly string OVERVIEW = WorkbenchRoutes.Telemetry.TrimStart('/');
+    public static readonly string SERIES = WorkbenchRoutes.TelemetrySeries.TrimStart('/');
 
     public static Dictionary<string, string?> Read(Uri uri) =>
         QueryHelpers.ParseQuery(uri.Query).ToDictionary(pair => pair.Key, pair => pair.Value.Count == 1 ? pair.Value[0] : null,

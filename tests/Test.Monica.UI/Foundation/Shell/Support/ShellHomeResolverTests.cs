@@ -46,7 +46,7 @@ public sealed class ShellHomeResolverTests
         using var provider = Services();
         var resolver = Resolve(registry, provider, new ModuleShellUIOption { HomeRoute = " /custom/ " }, Root());
         Assert.Equal("/custom", await resolver.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("/system-info", await resolver.ResolveHrefAsync("/CUSTOM", TestContext.Current.CancellationToken));
+        Assert.Equal("/runtime", await resolver.ResolveHrefAsync("/CUSTOM", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -54,8 +54,8 @@ public sealed class ShellHomeResolverTests
     {
         using var provider = Services();
         var resolver = Resolve(Registry(systemInfo: true), provider, new(), Root());
-        Assert.Equal("/system-info", await resolver.ResolveHrefAsync("/other", TestContext.Current.CancellationToken));
-        Assert.Equal("/", await resolver.ResolveHrefAsync("/system-info", TestContext.Current.CancellationToken));
+        Assert.Equal("/runtime", await resolver.ResolveHrefAsync("/other", TestContext.Current.CancellationToken));
+        Assert.Equal("/", await resolver.ResolveHrefAsync("/runtime", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -63,11 +63,11 @@ public sealed class ShellHomeResolverTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var provider = Services();
-        var root = Root(new RouteRedirect("/system-info"));
+        var root = Root(new RouteRedirect("/runtime"));
         var resolver = Resolve(Registry(systemInfo: true), provider, new(), root);
 
-        Assert.Equal("/system-info", await resolver.ResolveHomeHrefAsync(ct));
-        Assert.Equal("/first", await resolver.ResolveHrefAsync("/system-info", ct));
+        Assert.Equal("/runtime", await resolver.ResolveHomeHrefAsync(ct));
+        Assert.Equal("/first", await resolver.ResolveHrefAsync("/runtime", ct));
     }
 
     [Fact]

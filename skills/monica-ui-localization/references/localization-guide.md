@@ -65,7 +65,7 @@ Contribute page text inside the module's `ModuleUIConsoleOption.ConfigureNavigat
 ```csharp
 var category = registry.RegisterLocalizedCategory<StateStoreResource>(
     "Monica.StateStore", "Navigation:Category", 20,
-    parentId: BuiltInNavigationCategoryIds.Debug,
+    parentId: BuiltInNavigationCategoryIds.Diagnostics,
     icon: MoIcons.Database);
 
 registry.AddPage<StateStoreDashboardPage>(new()

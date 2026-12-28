@@ -54,9 +54,9 @@
     "Eyebrow": "诊断 / SignalR",
     "NavLabel": "SignalR 工作区导航",
     "Titles": {
-      "Workbench": "SignalR 调试工作台",
-      "Sends": "服务端发送证据",
-      "Connections": "主机已跟踪连接"
+      "Workbench": "连接调试",
+      "Sends": "发送记录",
+      "Connections": "连接列表"
     },
     "Nav": {
       "Workbench": "浏览器工作台",

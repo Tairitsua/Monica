@@ -32,28 +32,28 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<K8SUIResource>(
-                    "Monica.DevOps.Kubernetes", "Navigation:Category", 30,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
+                    "Monica.DevOps.Kubernetes", "Navigation:Category", 40,
+                    parentId: BuiltInNavigationCategoryIds.Operations,
                     icon: MoIcons.Server);
 
                 registry.AddPage<K8SPage>(new()
                 {
                     Title = UIRegistryText.Localized<K8SUIResource>("Pages:K8S:Title"),
                     Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Inventory:Subtitle"),
-                    PrimaryRoute = K8SPage.PAGE_URL,
+                    PrimaryRoute = WorkbenchRoutes.Kubernetes,
                     RequiredPermissions = [K8SPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Server, 35),
                         new(category, MoIcons.Layers, 36)
                         {
-                            Route = K8SPage.PODS_URL,
+                            Route = WorkbenchRoutes.KubernetesPods,
                             Title = UIRegistryText.Localized<K8SUIResource>("Workspace:Titles:Pods"),
                             Description = UIRegistryText.Localized<K8SUIResource>("Workspace:PlacementDesc")
                         },
                         new(category, MoIcons.Sliders, 37)
                         {
-                            Route = K8SRuntimeConfigPage.PAGE_URL,
+                            Route = WorkbenchRoutes.KubernetesConfig,
                             Title = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Title"),
                             Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Subtitle")
                         }
@@ -77,8 +77,6 @@ public static class ModuleK8SUIBuilderExtensions
         }
     }
 }
-
-
 
 /// <summary>Options for the K8S route family; adds no independent authorization policy.</summary>
 public class ModuleK8SUIOption : ModuleOptions<ModuleK8SUI>;

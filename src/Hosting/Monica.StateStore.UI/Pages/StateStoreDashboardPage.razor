@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.State)]
 @using Microsoft.Extensions.Options
 @using Monica.Modules
 @using Monica.StateStore.UI.Models
@@ -28,7 +28,6 @@
 </StateStoreWorkspace>
 
 @code {
-    public const string PAGE_URL = "/state-store-dashboard";
     [SupplyParameterFromQuery(Name = "provider")] public string? ProviderIdentity { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "mode")] public string? Mode { get; set; }

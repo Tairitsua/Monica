@@ -1,7 +1,3 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.BuildingBlockGraph)]
 
-<BuildingBlocksWorkspace ActiveRoute="@PAGE_URL" />
-
-@code {
-    public const string PAGE_URL = "/building-blocks/graph";
-}
+<BuildingBlocksWorkspace ActiveRoute="@WorkbenchRoutes.BuildingBlockGraph" />

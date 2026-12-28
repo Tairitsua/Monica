@@ -18,12 +18,14 @@
     <ProjectReference Include="../../src/AI/Monica.AI.UI/Monica.AI.UI.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.UI/Monica.DataChannel.UI.csproj" />
     <ProjectReference Include="../../src/DevOps/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus.UI/Monica.EventBus.UI.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.HealthCheck.UI/Monica.HealthCheck.UI.csproj" />
     <ProjectReference Include="../../src/Jobs/Monica.JobScheduler.ServiceDiscovery.UI/Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
     <ProjectReference Include="../../src/Jobs/Monica.JobScheduler.UI/Monica.JobScheduler.UI.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.Kafka.UI/Monica.Kafka.UI.csproj" />
+    <ProjectReference Include="../../src/Hosting/Monica.Locker.UI/Monica.Locker.UI.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.Logging.UI/Monica.Logging.UI.csproj" />
     <ProjectReference Include="../../src/Documents/Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />

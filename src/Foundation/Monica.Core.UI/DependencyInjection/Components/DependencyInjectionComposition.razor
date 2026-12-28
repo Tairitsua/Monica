@@ -14,7 +14,7 @@
             <p class="lede">@L["Workbench:OverviewNote"]</p>
             @if (multipleCount > 0)
             {
-                <a class="di-multiple-link" href="@($"{DependencyInjectionServicesPage.PAGE_URL.TrimStart('/')}?markers=multiple")">
+                <a class="di-multiple-link" href="@($"{WorkbenchRoutes.Services.TrimStart('/')}?markers=multiple")">
                     @L["Workbench:OverviewMultiple", multipleCount.ToString("N0")]
                 </a>
             }

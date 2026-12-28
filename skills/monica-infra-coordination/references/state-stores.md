@@ -63,7 +63,7 @@ See [Task progress](task-progress.md) for execution progress, shared snapshots a
 
 ## State store browser UI
 
-`monica.AddStateStoreUI()` exposes `/state-store-dashboard` (data browser) and `/state-store-dashboard/providers` (registration inventory) under the host's shell access policy. See `$monica-infra-ui` (`references/shell-and-access.md`). The inventory groups registrations by configured destination and database when target metadata is available. It shows prefix overlap, option-profile fallback, provider capabilities and the current caller’s write permissions. Authorized operators can inspect read-only option diagnostics with sensitive values masked. Registration evidence does not establish backend health.
+`monica.AddStateStoreUI()` exposes `/state` (data browser) and `/state/providers` (registration inventory) under the host's shell access policy. See `$monica-infra-ui` (`references/shell-and-access.md`). The inventory groups registrations by configured destination and database when target metadata is available. It shows prefix overlap, option-profile fallback, provider capabilities and the current caller’s write permissions. Authorized operators can inspect read-only option diagnostics with sensitive values masked. Registration evidence does not establish backend health.
 
 The scoped `StateStoreFacade` requires `StateStore.View` for provider inventory, searches and values. This sensitive read also controls both browser pages. The provider option inspector reads through the scoped `ModuleDiagnosticsFacade` and requires `ModuleSystem.View`. Store operations use their own runtime registrations.
 

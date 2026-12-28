@@ -19,10 +19,10 @@ Controls use the request's UI culture, with English and Simplified Chinese resou
 
 ## Register document libraries and Markdown UI
 
-Grant `Markdown.View` to read, search and refresh the catalog through the scoped `MarkdownFacade` or browse it at `/markdown-docs`. Local document assets require the same permission. Publish only content suitable for that audience. Rendering a supplied string does not authorize a catalog read.
+Grant `Markdown.View` to read, search and refresh the catalog through the scoped `MarkdownFacade` or browse it at `/markdown`. Local document assets require the same permission. Publish only content suitable for that audience. Rendering a supplied string does not authorize a catalog read.
 
 - `Monica.Markdown` provides `AddMarkdown()` for the searchable catalog and `MarkdownFacade`. Register each root with `AddDocumentGroup(key, title, basePath)`. If your application uses `Monica.EventBus`, reference it directly.
-- `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown-docs` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
+- `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -61,7 +61,7 @@ builder.AddMonica(monica =>
 - Register an optional `IMoMarkdownAssetResolver` to translate document-local links and images. The link override runs first, followed by the asset resolver, then the renderer's URL check. A null result from either override suppresses the destination. Without a resolver, the renderer validates the URL directly. A custom `MoMarkdownRenderer` host can compose the same policy through `MoMarkdownProps.ForDocument`.
 - `FencedCodeCopyLabel` shows the language and localized copy command above ordinary fences. Otherwise `Styling.CodeBlock.CopyButton` (default true) controls copying. Common source/configuration languages are highlighted; unknown languages stay plain text.
 - Set `--mo-markdown-inline-code-foreground` to customize inline code color (default: readable theme accent).
-- `DisableHtml` defaults to `true`. Raw HTML appears as text. Resolved Markdown links and images accept relative references and HTTP(S) URLs. Other destinations keep only their labels or alt text. Set `DisableHtml="false"` only for host-controlled documents, as the `/markdown-docs` catalog does. This permits unsanitized HTML and links such as `mailto:`.
+- `DisableHtml` defaults to `true`. Raw HTML appears as text. Resolved Markdown links and images accept relative references and HTTP(S) URLs. Other destinations keep only their labels or alt text. Set `DisableHtml="false"` only for host-controlled documents, as the `/markdown` catalog does. This permits unsanitized HTML and links such as `mailto:`.
 - `LinkTemplate` receives the authored URL and formatted label before resolution. Validate destinations in the template or return null for ordinary rendering. `OnLinkClick` receives the permitted, resolved URL. Otherwise HTTP(S) links open in a new tab unless `Props.Link.DisableTargetBlank` is true.
 - `HeadingsChanged` includes authored anchor aliases. Custom pipelines should omit automatic identifiers to retain that distinction.
 
@@ -71,7 +71,7 @@ Pass `MermaidNodes` (`IReadOnlyDictionary<string, MoMermaidNode>`) and `MermaidN
 
 ## Viewer navigation and panes
 
-`/markdown-docs` uses `MarkdownViewerLocation(group, document, fragment, culture).ToRelativeUri()` for shareable URLs. Relative `.md` links rewrite automatically. Pass a logical path without a culture prefix and specify the language separately. The language selector changes the article independently of shell labels.
+`/markdown` uses `MarkdownViewerLocation(group, document, fragment, culture).ToRelativeUri()` for shareable URLs. Relative `.md` links rewrite automatically. Pass a logical path without a culture prefix and specify the language separately. The language selector changes the article independently of shell labels.
 
 ```csharp
 using Monica.Markdown.UI.Models;

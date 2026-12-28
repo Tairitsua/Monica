@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
+@using Monica.UI.Authorization
 @using Monica.UI.Hosting
 @using Monica.UI.Routing
-@inject IPageCatalog Pages
+@inject IPageAccess Access
 @inject IStringLocalizer<OrderingUIResource> L
 
 <DraftNavigation />
@@ -10,9 +11,9 @@
         <a class="brand" href="./"><span aria-hidden="true">O</span>@L["Ordering:Product"]</a>
         <nav aria-label="@L["Ordering:Product"]">
             <NavLink href="orders">@L["Ordering:Orders"]</NavLink>
-            @if (Pages.TryGetRegisteredPage("module-system-dashboard", out _))
+            @if (_canViewModules)
             {
-                <a href="module-system-dashboard">@L["Ordering:Diagnostics"] <span aria-hidden="true">↗</span></a>
+                <a href="@WorkbenchRoutes.Modules.TrimStart('/')">@L["Ordering:Diagnostics"] <span aria-hidden="true">↗</span></a>
             }
             <button type="button" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _dark = !_dark" aria-pressed="@(_dark ? "true" : "false")">@L["Ordering:Theme"]</button>
             <button type="button" popovertarget="ordering-help">@L["Ordering:Help"]</button>
@@ -28,4 +29,8 @@
 
 @code {
     private bool _dark;
+    private bool _canViewModules;
+
+    protected override async Task OnInitializedAsync() =>
+        _canViewModules = await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Modules);
 }

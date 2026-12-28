@@ -485,13 +485,13 @@ public sealed class PageRegistryTests
             .ToArray();
 
         ids.Should().ContainInOrder(
-            BuiltInNavigationCategoryIds.Intelligence,
-            BuiltInNavigationCategoryIds.Platform,
-            BuiltInNavigationCategoryIds.Monitor,
+            BuiltInNavigationCategoryIds.Operations,
+            BuiltInNavigationCategoryIds.Diagnostics,
             BuiltInNavigationCategoryIds.Infrastructure,
+            BuiltInNavigationCategoryIds.Platform,
             NavigationCategoryId.Create("Tairitsua.Monica.GachaPool"),
+            BuiltInNavigationCategoryIds.Intelligence,
             BuiltInNavigationCategoryIds.Documentation,
-            BuiltInNavigationCategoryIds.Debug,
             BuiltInNavigationCategoryIds.Uncategorized);
     }
 
@@ -505,7 +505,9 @@ public sealed class PageRegistryTests
         categories[BuiltInNavigationCategoryIds.AI].ParentId.Should().Be(BuiltInNavigationCategoryIds.Intelligence);
         categories[BuiltInNavigationCategoryIds.Module].ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
         categories[BuiltInNavigationCategoryIds.Configuration].ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
-        categories[BuiltInNavigationCategoryIds.TaskScheduling].ParentId.Should().Be(BuiltInNavigationCategoryIds.Monitor);
+        categories[BuiltInNavigationCategoryIds.Execution].ParentId.Should().Be(BuiltInNavigationCategoryIds.Diagnostics);
+        categories[BuiltInNavigationCategoryIds.Runtime].ParentId.Should().Be(BuiltInNavigationCategoryIds.Operations);
+        categories[BuiltInNavigationCategoryIds.TaskScheduling].ParentId.Should().Be(BuiltInNavigationCategoryIds.Operations);
         categories[BuiltInNavigationCategoryIds.Module].Order.Should()
             .BeLessThan(categories[BuiltInNavigationCategoryIds.Configuration].Order);
     }

@@ -71,8 +71,8 @@
     private long? Revision => ProviderSnapshot?.Revision ?? CapabilitySnapshot?.Revision;
     private string Icon => Current switch
     {
-        "/ai-providers" => MoIcons.Network,
-        "/ai/capabilities/mcp" => MoIcons.Workflow,
+        WorkbenchRoutes.AIModels => MoIcons.Network,
+        WorkbenchRoutes.AIMcp => MoIcons.Workflow,
         _ => MoIcons.Puzzle
     };
 }

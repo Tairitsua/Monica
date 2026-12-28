@@ -4,21 +4,21 @@ Grant `ServiceDiscovery.View` for the scoped registry and endpoint discovery fac
 
 Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless membership and endpoint clients reference `Monica.ServiceDiscovery`.
 
-`monica.AddServiceDiscoveryUI()` adds the full workspace. `monica.AddServiceEndpointDiscoveryUI()` adds only `/service-discovery-manage/endpoints` without requiring a membership store. Both use Console with optional `AddUIShell()`. Configure the underlying role, storage, or endpoints in [service discovery](service-discovery.md), and enforce host access via `$monica-infra-ui` (`references/shell-and-access.md`).
+`monica.AddServiceDiscoveryUI()` adds the full workspace. `monica.AddServiceEndpointDiscoveryUI()` adds only `/discovery/endpoints` without requiring a membership store. Both use Console with optional `AddUIShell()`. Configure the underlying role, storage, or endpoints in [service discovery](service-discovery.md), and enforce host access via `$monica-infra-ui` (`references/shell-and-access.md`).
 
 ## Workspaces and routes
 
-Build host shortcuts from `Monica.ServiceDiscovery.UI.Pages`. For the full registry use `ServiceDiscoveryPage.SERVICE_DISCOVERY_DEBUG_URL`. For an endpoint-only registration use `ServiceDiscoveryEndpointsPage.PAGE_URL` so the shortcut targets a registered page.
+Build host shortcuts from `Monica.UI.Routing`. For the full registry use `WorkbenchRoutes.Discovery`. For an endpoint-only registration use `WorkbenchRoutes.DiscoveryEndpoints` so the shortcut targets a registered page.
 
 | Route | Purpose |
 | --- | --- |
-| `/service-discovery-manage` | Registry roster, heartbeat horizon, and `?view=atlas` Deployment & roles view. |
-| `/service-discovery-manage/dependencies` | Compiled domain and role dependency graph and coupling matrix with filters for remote calls and `ActiveOwner` placement. |
-| `/service-discovery-manage/subdomains` | Subdomain directory, single-host vs shared coverage, and external callers. |
-| `/service-discovery-manage/current-host` | Local host identity, registration, election status, and provider lease side-by-side. |
-| `/service-discovery-manage/endpoints` | Outbound endpoint resolution diagnostics and bounded HTTP header-stage samples. |
+| `/discovery` | Registry roster, heartbeat horizon, and `?view=atlas` Deployment & roles view. |
+| `/discovery/dependencies` | Compiled domain and role dependency graph and coupling matrix with filters for remote calls and `ActiveOwner` placement. |
+| `/discovery/domains` | Subdomain directory, single-host vs shared coverage, and external callers. |
+| `/discovery/host` | Local host identity, registration, election status, and provider lease side-by-side. |
+| `/discovery/endpoints` | Outbound endpoint resolution diagnostics and bounded HTTP header-stage samples. |
 
-Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Discovery checks the exact `/health-checks/roles` template before offering a Role Health link. The local host must register the Health Check UI and the caller must have `HealthCheck.View`.
+Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Discovery checks the exact `/runtime/roles` template before offering a Role Health link. The local host must register the Health Check UI and the caller must have `HealthCheck.View`.
 
 Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdomain directory and endpoint targets. The discovery document loads the grid keyboard module once. Its custom element attaches local listeners when the workbench mounts and removes them when it leaves the document.
 

@@ -96,8 +96,8 @@
 </div>
 
 @code {
-    private static readonly string CompositionPath = DependencyInjectionPage.PAGE_URL.TrimStart('/');
-    private static readonly string ServicesPath = DependencyInjectionServicesPage.PAGE_URL.TrimStart('/');
+    private static readonly string CompositionPath = WorkbenchRoutes.DependencyInjection.TrimStart('/');
+    private static readonly string ServicesPath = WorkbenchRoutes.Services.TrimStart('/');
     private static readonly JsonSerializerOptions ExportOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,

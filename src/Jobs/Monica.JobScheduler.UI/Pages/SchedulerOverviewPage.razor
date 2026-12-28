@@ -1,5 +1,5 @@
 @using Monica.UI.Shared.Components.States
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Jobs)]
 
 @using Monica.JobScheduler.UI.Localization
 @using Monica.JobScheduler.UI.Components
@@ -59,8 +59,6 @@
 </SchedulerWorkspace>
 
 @code {
-    public const string PAGE_URL = "/job-scheduler";
-
     private SchedulerOverviewPageState? _state;
     private volatile bool _disposed;
     private int _manualRefreshVersion;

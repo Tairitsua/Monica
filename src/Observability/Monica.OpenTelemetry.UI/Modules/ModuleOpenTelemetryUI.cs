@@ -47,22 +47,22 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<OpenTelemetryUIResource>(
-                    "Monica.OpenTelemetry", "Navigation:Category", 40,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.OpenTelemetry", "Navigation:Category", 20,
+                    parentId: BuiltInNavigationCategoryIds.Diagnostics,
                     icon: MoIcons.ChartLine);
 
                 registry.AddPage<OpenTelemetryDashboardPage>(new()
                 {
                     Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Title"),
                     Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Description"),
-                    PrimaryRoute = OpenTelemetryDashboardPage.PAGE_URL,
+                    PrimaryRoute = WorkbenchRoutes.Telemetry,
                     RequiredPermissions = [OpenTelemetryPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Radio, 12),
                         new(category, MoIcons.ChartLine, 13)
                         {
-                            Route = OpenTelemetryDashboardPage.SERIES_URL,
+                            Route = WorkbenchRoutes.TelemetrySeries,
                             Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Title"),
                             Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Description")
                         }

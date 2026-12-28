@@ -3,7 +3,7 @@
 @using Monica.JobScheduler.UI.Seeder.Support
 @using Monica.JobScheduler.Seeder.Models
 @using Monica.UI.Authorization
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Seeders)]
 @implements IAsyncDisposable
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
@@ -124,9 +124,6 @@
 </div>
 
 @code {
-    /// <summary>The route for current-host seeder diagnostics.</summary>
-    public const string PAGE_URL = "/seeders";
-
     [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
     [SupplyParameterFromQuery(Name = "status")] private string? Status { get; set; }
     [SupplyParameterFromQuery(Name = "criticality")] private string? Criticality { get; set; }

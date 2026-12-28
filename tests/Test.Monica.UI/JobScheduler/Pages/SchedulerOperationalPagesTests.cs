@@ -484,7 +484,7 @@ public sealed class SchedulerOperationalPagesTests
         provider.FindComponent<ExecutionHistoryLedger>().Instance.Sensitive!.History.Should().BeEquivalentTo(stored!.History);
         await FindAction(provider, "ExecutionDetail:Actions:ViewCatalog").ClickAsync();
         new Uri(navigation.Uri).AbsolutePath.Should().Be(
-            $"/job-scheduler/jobs/{Uri.EscapeDataString(execution.Template.OwnerKey)}/{Uri.EscapeDataString(execution.Template.JobKey)}");
+            $"/jobs/catalog/{Uri.EscapeDataString(execution.Template.OwnerKey)}/{Uri.EscapeDataString(execution.Template.JobKey)}");
     }
 
     [Fact]

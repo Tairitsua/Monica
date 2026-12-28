@@ -40,7 +40,7 @@
                         <b>@L["EnumInfoViewer:Desk:NotCaptured"]</b>
                     }
                 </div>
-                <a href="@BuildingBlocksCatalogPage.PAGE_URL.TrimStart('/')" class="mo-button mo-vl-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Workflow" />
+                <a href="@WorkbenchRoutes.BuildingBlockCatalog.TrimStart('/')" class="mo-button mo-vl-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Workflow" />
                     @L["EnumInfoViewer:Actions:OpenCatalog"]
                 </a>
                 <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Shared:Actions:Refresh"]</button>

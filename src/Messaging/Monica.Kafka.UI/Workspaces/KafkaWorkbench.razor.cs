@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Visual;
 using Microsoft.Extensions.Logging;
 using Monica.EventBus.Kafka.Models;
@@ -84,8 +85,8 @@ public partial class KafkaWorkbench
             PrerenderedConfiguration = !RendererInfo.IsInteractive && State.HasLoadedConfiguration
                 ? new KafkaWorkbenchConfiguration(State.Integration, State.Clusters)
                 : null;
-            _canOpenDataChannels = await PageAccess.IsRegisteredRouteAuthorizedAsync(KafkaWorkbenchQuery.DATA_CHANNEL_ROUTE, _lifetime.Token);
-            _canOpenEventBus = await PageAccess.IsRegisteredRouteAuthorizedAsync(KafkaWorkbenchQuery.EVENT_BUS_ROUTE, _lifetime.Token);
+            _canOpenDataChannels = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ChannelStatus, _lifetime.Token);
+            _canOpenEventBus = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.EventSubscriptions, _lifetime.Token);
         });
     }
 
@@ -157,7 +158,7 @@ public partial class KafkaWorkbench
         if (!allowed || _retired || location != Navigation.Uri) return false;
 
         var match = matches[0];
-        var target = kind == "group" ? KafkaConsumerGroupsPage.PAGE_URL : KafkaTopicsPage.PAGE_URL;
+        var target = kind == "group" ? WorkbenchRoutes.KafkaGroups : WorkbenchRoutes.KafkaTopics;
         Navigation.NavigateTo(QueryHelpers.AddQueryString(target.TrimStart('/'), new Dictionary<string, string?>
         {
             ["cluster"] = match.ClusterId,
@@ -170,11 +171,11 @@ public partial class KafkaWorkbench
     {
         var path = workspace switch
         {
-            KafkaWorkspace.Clusters => KafkaClustersPage.PAGE_URL,
-            KafkaWorkspace.Topics => KafkaTopicsPage.PAGE_URL,
-            KafkaWorkspace.ConsumerGroups => KafkaConsumerGroupsPage.PAGE_URL,
-            KafkaWorkspace.Performance => KafkaPerformancePage.PAGE_URL,
-            _ => KafkaPage.PAGE_URL
+            KafkaWorkspace.Clusters => WorkbenchRoutes.KafkaClusters,
+            KafkaWorkspace.Topics => WorkbenchRoutes.KafkaTopics,
+            KafkaWorkspace.ConsumerGroups => WorkbenchRoutes.KafkaGroups,
+            KafkaWorkspace.Performance => WorkbenchRoutes.KafkaPerformance,
+            _ => WorkbenchRoutes.Kafka
         };
         path = path.TrimStart('/');
         var id = State.SelectedClusterId ?? ClusterId;

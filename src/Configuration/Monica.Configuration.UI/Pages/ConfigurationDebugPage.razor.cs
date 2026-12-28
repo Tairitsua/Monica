@@ -16,8 +16,6 @@ namespace Monica.Configuration.UI.Pages;
 /// </remarks>
 public partial class ConfigurationDebugPage
 {
-    /// <summary>Gets the Configuration Diagnostics route.</summary>
-    public const string PAGE_URL = ConfigurationUiRoutes.DEBUG_ROUTE;
     private readonly OperationLifetime _operations = new();
     private static readonly IReadOnlySet<int> EmptyRevealedLines = new HashSet<int>();
     private ConfigurationDebugPageState? _state;

@@ -4,7 +4,7 @@
       "Title": "File operations"
     },
     "FileOpsPolicy": {
-      "Title": "FileOps runtime policy"
+      "Title": "File access policy"
     }
   },
   "Page": {
@@ -238,7 +238,7 @@
     "PolAllowedRoots": "Allowed roots",
     "PolAllowedRootsHelper": "One exact path per line. Allowed roots themselves can never be deleted.",
     "PolApply": "Apply runtime policy",
-    "PolDeniedBody": "This host denies access to /ui/file-ops/policy. The file workbench follows the active host policy.",
+    "PolDeniedBody": "You do not have access to the file policy on this host. The file workbench follows the active host policy.",
     "PolDeniedTitle": "Runtime policy access is unavailable",
     "PolDiscard": "Revert draft",
     "PolDiscardedReadOnly": "Read-only paths outside the allowed roots are discarded: {0}.",

@@ -71,9 +71,6 @@
     "NoMatches": "No matching evidence.",
     "NoMatchesHelp": "Change or clear the query to see the captured records."
   },
-  "Navigation": {
-    "Category": "Execution timing"
-  },
   "Bench": {
     "Allocation": "{0} / {1} with allocation"
   },

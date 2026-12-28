@@ -26,8 +26,6 @@ namespace Monica.JobScheduler.UI.Pages;
 /// </remarks>
 public partial class JobDefinitionDetailPage : IAsyncDisposable
 {
-    /// <summary>Gets the route pattern for one owner-scoped job definition.</summary>
-    public const string PAGE_URL = "/job-scheduler/jobs/{OwnerKey}/{JobKey}";
 
     /// <summary>Gets or sets the exact route-provided owner key without trimming or case normalization.</summary>
     [Parameter] public string OwnerKey { get; set; } = string.Empty;
@@ -123,14 +121,6 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     protected override async Task OnParametersSetAsync()
     {
         if (_disposed) return;
-        var route = Navigation.ToBaseRelativePath(Navigation.Uri);
-        const string LEGACY_PREFIX = "job-scheduler/catalog/";
-        if (route.StartsWith(LEGACY_PREFIX, StringComparison.OrdinalIgnoreCase))
-        {
-            Navigation.NavigateTo("job-scheduler/jobs/" + route[LEGACY_PREFIX.Length..], replace: true);
-            return;
-        }
-
         var previousDialog = _appliedDialog;
         _appliedDialog = (Edit, InstanceId);
         var changed = previousDialog != _appliedDialog;
@@ -325,7 +315,6 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     }
 
     private bool IsCurrentStateVersion(int version) => !_disposed && version == Volatile.Read(ref _stateVersion);
-
 
     private static async Task RetireRouteAsync(JobDefinitionDetailPageState? state, Func<Task>? changed,
         SchedulerDialogSession<DetailDialogRequest>? dialogs)

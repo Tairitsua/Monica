@@ -35,7 +35,7 @@ public sealed class SwaggerWorkbenchCompositionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MoTimeFormatter>());
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
         var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(SwaggerPage));
-        Assert.Equal(["swagger", "swagger/{DocumentName}"], page.RouteTemplates);
+        Assert.Equal(["swagger"], page.RouteTemplates);
         Assert.True(page.DefaultFocusMode);
         Assert.Equal([SwaggerPermissions.View], page.RequiredPermissions);
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
@@ -69,7 +69,7 @@ public sealed class SwaggerWorkbenchCompositionTests
     }
 
     [Fact]
-    public async Task IndexRedirect_WhenMountedUnderPathBase_ShouldPreserveQuery()
+    public async Task RetiredIndex_WhenMountedUnderPathBase_ShouldNotRedirect()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var application = await new Factory("Development", "anonymous", null).CreateAsync(cancellationToken: ct);
@@ -81,8 +81,8 @@ public sealed class SwaggerWorkbenchCompositionTests
             context.Request.PathBase = "/mount";
             context.Request.QueryString = new QueryString("?view=all");
         }, ct);
-        Assert.Equal(302, response.Response.StatusCode);
-        Assert.Equal("/mount/swagger?view=all", response.Response.Headers.Location.ToString());
+        Assert.Equal(404, response.Response.StatusCode);
+        Assert.False(response.Response.Headers.ContainsKey("Location"));
     }
 
     private sealed class Factory(string environment, string? operational, string? headless, bool root = false, SwaggerUiChromeMode chrome = SwaggerUiChromeMode.Standalone)

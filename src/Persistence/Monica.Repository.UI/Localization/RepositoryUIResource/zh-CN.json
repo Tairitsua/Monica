@@ -118,10 +118,6 @@
       "Migrations": {
         "Title": "架构迁移",
         "Label": "架构迁移"
-      },
-      "Options": {
-        "Title": "仓储配置选项",
-        "Label": "仓储配置选项"
       }
     },
     "Messages": {
@@ -336,7 +332,6 @@
       }
     },
     "OptionsDescription": "将全宿主共享的 ModuleRepository 选项与逐上下文差异拆开展示，避免同一组宿主开关在每个上下文重复分页。",
-    "OptionsRedirect": "已整合原「仓储配置选项」独立页至当前配置区域，原地址 /repository-dashboard/options 继续保持可用。",
     "OptionsTab": "解析配置",
     "OptionsTitle": "宿主策略与解析配置选项",
     "OtherDatabase": "其他库",

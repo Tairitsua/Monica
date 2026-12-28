@@ -18,8 +18,6 @@ namespace Monica.Configuration.UI.Pages;
 public partial class ConfigurationHistoryPage
 {
 
-    /// <summary>Gets the Configuration History route.</summary>
-    public const string PAGE_URL = ConfigurationUiRoutes.HISTORY_ROUTE;
     private const string TARGET_FILTER_ALL = "all";
     private const string TARGET_FILTER_MONICA = "monica";
     private const string TARGET_FILTER_EXTERNAL = "external";
@@ -428,7 +426,6 @@ public partial class ConfigurationHistoryPage
         var result = await owner.ShowDialogAsync(() => Dialogs.Open<ConfigurationHistoryDiffDialog>(L["History:Dialog:GroupTitle", group.Label], parameters));
         await HandleRollbackResultAsync(result, owner);
     });
-
 
     private async Task<IReadOnlyList<ConfigurationValueHistory>?> GetGroupRowsCoreAsync(ConfigurationMutationGroup group, OperationLifetime owner)
     {

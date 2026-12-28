@@ -26,7 +26,7 @@
                 }
                 @if (_state.PresentFilter == false)
                 {
-                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
+                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="@WorkbenchRoutes.JobCleanup.TrimStart('/')">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
                 }
                 @{ var standings = _state.StandingCounts; }
                 @if (standings.GetValueOrDefault("unknown") > 0 && _state.Standing != "unknown")

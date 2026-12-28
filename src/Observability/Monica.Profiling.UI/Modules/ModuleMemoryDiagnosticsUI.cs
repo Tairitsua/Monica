@@ -52,7 +52,7 @@ public class ModuleMemoryDiagnosticsUI : MonicaModule<ModuleMemoryDiagnosticsUIO
                     Title = UIRegistryText.Localized<MemoryAnalysisResource>("Page:Title"),
                     Description = UIRegistryText.Localized<MemoryAnalysisResource>("Page:Description"),
                     RequiredPermissions = [MemoryAnalysisPermissions.View],
-                    Navigation = [new(BuiltInNavigationCategoryIds.Monitor, MoIcons.Cpu, 60)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Diagnostics, MoIcons.Cpu, 40)]
                 })));
     }
 

@@ -41,7 +41,7 @@ public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : IJob
 }
 ```
 
-Check two successful runs at `/job-scheduler/executions` against the log. Keep operator actions protected. See the [workbench](scheduler-workbench.md) for authenticated access.
+Check two successful runs at `/jobs/executions` against the log. Keep operator actions protected. See the [workbench](scheduler-workbench.md) for authenticated access.
 
 ## Store selection and relational layout
 

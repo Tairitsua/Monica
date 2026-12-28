@@ -7,8 +7,8 @@ namespace Test.Monica.Markdown.Support;
 public sealed class MarkdownViewerLocationTests
 {
     [Theory]
-    [InlineData("https://localhost/", "/markdown-docs")]
-    [InlineData("https://localhost/lab/", "/lab/markdown-docs")]
+    [InlineData("https://localhost/", "/markdown")]
+    [InlineData("https://localhost/lab/", "/lab/markdown")]
     public void ViewerLocation_UnderApplicationBase_PreservesRouteAndState(string baseUri, string expectedPath)
     {
         var location = new MarkdownViewerLocation("a+b", "guide/start here.md", "标题 #1", "zh-CN")
@@ -32,7 +32,7 @@ public sealed class MarkdownViewerLocationTests
         var href = MarkdownViewerLocation.TryResolveDocumentLink("docs", "en-US/guide/start.md", "en-US", authored);
 
         var target = new Uri(new Uri("https://localhost/lab/"), href);
-        target.AbsolutePath.Should().Be("/lab/markdown-docs");
+        target.AbsolutePath.Should().Be("/lab/markdown");
         MarkdownViewerLocation.FromAbsoluteUri(target.AbsoluteUri)
             .Should().Be(new MarkdownViewerLocation("docs", expectedDocument, expectedAnchor, "en-US"));
     }

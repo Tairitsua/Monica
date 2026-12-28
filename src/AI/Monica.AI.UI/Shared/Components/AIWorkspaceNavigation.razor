@@ -20,10 +20,10 @@
 <link rel="stylesheet" href="@Assets["_content/Monica.AI.UI/css/ai-workspace-evidence.css"]" />
 <div class="ai-workspace-navigation">
     <MoWorkbenchNavigation Compact="true" Label="@L["Administration:Navigation"]">
-        @NavLink(ChatPage.PAGE_URL, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)
-        @if (_canManageProviders) { @NavLink(ProviderManagePage.PAGE_URL, MoIcons.Network, L["Workspace:Providers"], Fraction(ReadyProviders, Providers?.Providers.Count), ReadyProviders < Providers?.Providers.Count ? MoVisualRole.Error : MoVisualRole.Success) }
-        @if (_canManageSkills) { @NavLink(AgentCapabilityManagePage.PAGE_URL, MoIcons.Puzzle, L["Administration:Skills"], Fraction(Skills, SkillTotal), Skills < SkillTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
-        @if (_canManageMcp) { @NavLink(McpCapabilityManagePage.PAGE_URL, MoIcons.Workflow, L["Administration:Mcp"], Fraction(Mcp, McpTotal), Mcp < McpTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
+        @NavLink(WorkbenchRoutes.AIChat, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)
+        @if (_canManageProviders) { @NavLink(WorkbenchRoutes.AIModels, MoIcons.Network, L["Workspace:Providers"], Fraction(ReadyProviders, Providers?.Providers.Count), ReadyProviders < Providers?.Providers.Count ? MoVisualRole.Error : MoVisualRole.Success) }
+        @if (_canManageSkills) { @NavLink(WorkbenchRoutes.AICapabilities, MoIcons.Puzzle, L["Administration:Skills"], Fraction(Skills, SkillTotal), Skills < SkillTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
+        @if (_canManageMcp) { @NavLink(WorkbenchRoutes.AIMcp, MoIcons.Workflow, L["Administration:Mcp"], Fraction(Mcp, McpTotal), Mcp < McpTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
     </MoWorkbenchNavigation>
     @if (ShowReadiness)
     {
@@ -31,7 +31,7 @@
             @{ var ready = ReadyModels; }
             @if (_canManageProviders)
             {
-                <a href="@ProviderManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
+                <a href="@WorkbenchRoutes.AIModels.TrimStart('/')" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
             }
             else
             {
@@ -39,11 +39,11 @@
             }
             @if (_canManageSkills && Skills is { } skills)
             {
-                <a href="@AgentCapabilityManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
+                <a href="@WorkbenchRoutes.AICapabilities.TrimStart('/')" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
             }
             @if (_canManageMcp && Mcp is { } mcp)
             {
-                <a href="@McpCapabilityManagePage.PAGE_URL.TrimStart('/')" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
+                <a href="@WorkbenchRoutes.AIMcp.TrimStart('/')" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
             }
         </div>
     }
@@ -97,9 +97,9 @@
                 var mcp = await PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(token);
                 if (_readVersion != version || !_lifetime.TryApply(() => { _canManageProviders = providers; _canManageSkills = skills; _canManageMcp = mcp; })) return;
                 await Task.WhenAll(
-                    !providers || Current == ProviderManagePage.PAGE_URL ? Task.CompletedTask : ReadProvidersAsync(version, token),
-                    (!skills && !mcp) || Current == AgentCapabilityManagePage.PAGE_URL || Current == McpCapabilityManagePage.PAGE_URL ? Task.CompletedTask : ReadCapabilitiesAsync(version, token),
-                    Current == ChatPage.PAGE_URL ? Task.CompletedTask : ReadHistoryAsync(version, token));
+                    !providers || Current == WorkbenchRoutes.AIModels ? Task.CompletedTask : ReadProvidersAsync(version, token),
+                    (!skills && !mcp) || Current == WorkbenchRoutes.AICapabilities || Current == WorkbenchRoutes.AIMcp ? Task.CompletedTask : ReadCapabilitiesAsync(version, token),
+                    Current == WorkbenchRoutes.AIChat ? Task.CompletedTask : ReadHistoryAsync(version, token));
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }

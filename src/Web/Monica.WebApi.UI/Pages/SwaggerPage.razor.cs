@@ -4,6 +4,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Modules;
+using Monica.UI.Routing;
 using Monica.UI.Shell.State;
 using Monica.UI.Hosting;
 using Monica.WebApi.UI.Localization;
@@ -32,7 +33,7 @@ public partial class SwaggerPage
     [Inject] private UIBrowserLifetime Browser { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
-    [Parameter] public string? DocumentName { get; set; }
+    [SupplyParameterFromQuery(Name = "document")] public string? DocumentName { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? RequestedView { get; set; }
     [SupplyParameterFromQuery(Name = "op")] public string? RequestedOperation { get; set; }
     [SupplyParameterFromQuery(Name = "schema")] public string? RequestedSchema { get; set; }
@@ -95,7 +96,7 @@ public partial class SwaggerPage
         {
             var token = _lifetime.Token;
             HomeHref = Presentation?.ResolveHomeAsync is { } resolveHome
-                ? SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await resolveHome("/swagger", token))
+                ? SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await resolveHome(WorkbenchRoutes.Swagger, token))
                 : null;
             if (_disposed || routeVersion != _routeVersion || name is null) return;
 
@@ -196,9 +197,11 @@ public partial class SwaggerPage
 
     private void NavigateSelection(string? document, SwaggerWorkbenchView view, string? key, bool replace = false)
     {
-        var href = view == SwaggerWorkbenchView.AllDocs ? "swagger?view=all" : "swagger/" + Uri.EscapeDataString(document!);
-        if (view == SwaggerWorkbenchView.Operation) href += "?op=" + Uri.EscapeDataString(key!);
-        else if (view == SwaggerWorkbenchView.Schema) href += "?schema=" + Uri.EscapeDataString(key!);
+        var href = WorkbenchRoutes.Swagger.TrimStart('/') + (view == SwaggerWorkbenchView.AllDocs
+            ? "?view=all"
+            : "?document=" + Uri.EscapeDataString(document!));
+        if (view == SwaggerWorkbenchView.Operation) href += "&op=" + Uri.EscapeDataString(key!);
+        else if (view == SwaggerWorkbenchView.Schema) href += "&schema=" + Uri.EscapeDataString(key!);
         Navigation.NavigateTo(href, replace: replace);
     }
 

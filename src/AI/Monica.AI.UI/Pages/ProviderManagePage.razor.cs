@@ -13,8 +13,6 @@ namespace Monica.AI.UI.Pages;
 /// <summary>Host-wide provider and model inventory, configuration, and evidence.</summary>
 public partial class ProviderManagePage
 {
-    /// <summary>The provider administration route.</summary>
-    public const string PAGE_URL = "/ai-providers";
 
     [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
     [SupplyParameterFromQuery(Name = "provider")] private string? ProviderId { get; set; }

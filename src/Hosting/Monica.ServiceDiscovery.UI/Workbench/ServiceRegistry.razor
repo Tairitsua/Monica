@@ -121,7 +121,7 @@ else
                                             <DiscoveryBadge Role="@StatusRole(row.State.OverallStatus)">@T("statuses:" + row.State.OverallStatus)</DiscoveryBadge>
                                             @if (row.Id == Model.Host.CurrentInstance.AppId)
                                             {
-                                                <a class="mo-vl-capsule role-info" href="@Workbench.Link(DiscoveryWorkbench.HOST)"><MoIcon Icon="@MoIcons.Monitor" Size="13px" />@T("thisHostTag")</a>
+                                                <a class="mo-vl-capsule role-info" href="@Workbench.Link(WorkbenchRoutes.DiscoveryHost)"><MoIcon Icon="@MoIcons.Monitor" Size="13px" />@T("thisHostTag")</a>
                                             }
                                         </div>
                                         <div class="sv-svc-sub mono">@row.Id @if (row.State.ProjectName is { } project) { <span class="sv-sep">·</span><span>@project</span> }</div>
@@ -133,7 +133,7 @@ else
                                             <div class="sv-dom-list">
                                                 @foreach (var domain in row.Domains.Take(3))
                                                 {
-                                                    <a class="sv-dom-chip" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain))">@domain</a>
+                                                    <a class="sv-dom-chip" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain))">@domain</a>
                                                 }
                                                 @if (row.Domains.Count > 3)
                                                 {
@@ -276,7 +276,6 @@ else
         }).ToArray();
         Instances = Model.Services.SelectMany(service => service.Instances).ToArray();
     }
-
 
     private IEnumerable<RenderFragment> Findings()
     {

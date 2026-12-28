@@ -2,14 +2,14 @@
 
 Grant `BuildingBlocks.View` for the catalog pages, enum references, scoped `BuildingBlocksFacade` and the optional HTTP enum query. This read permission allows inspecting discovery results. Invoking a published operation still requires its own application authorization.
 
-Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and Console pages. With `AddUIShell()`, Overview, Catalog and Graph appear under Monitor. Enum Reference appears under Documentation. Each route has its own registered component and requires the same read grant. The UI reads the facade directly. Select `monica.AddBuildingBlocks().UseManagementApi()` to publish `GET /framework/enum`. The optional `name` parameter filters by short enum name. Omitting it returns all discovered enum metadata.
+Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and Console pages. With `AddUIShell()`, Overview, Catalog, Graph and Enum Reference appear together under Platform. Each route has its own registered component and requires the same read grant. The UI reads the facade directly. Select `monica.AddBuildingBlocks().UseManagementApi()` to publish `GET /framework/enum`. The optional `name` parameter filters by short enum name. Omitting it returns all discovered enum metadata.
 
 | Question | Where to look |
 | --- | --- |
 | Which units lack context or need attention? | `/building-blocks` shows catalog coverage. An empty catalog has no coverage percentage. |
 | Which domain API, handler or resource was discovered? | `/building-blocks/catalog` opens the type by full CLR identity and shows its methods. |
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
-| What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
+| What do enum positions mean in this host? | `/building-blocks/enums` displays each named member at its zero-based CLR declaration position, including aliases. |
 
 `Monica.BuildingBlocks` references `Monica.DataChannel`. The catalog recognizes implementations of `IDataChannelSetup` without constructing them or activating channels. To register a setup with the host, call `monica.AddDataChannel().UseSetup<TSetup>()`.
 

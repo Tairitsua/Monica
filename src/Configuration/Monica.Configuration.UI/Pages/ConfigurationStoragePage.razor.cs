@@ -13,8 +13,6 @@ namespace Monica.Configuration.UI.Pages;
 /// </remarks>
 public partial class ConfigurationStoragePage
 {
-    /// <summary>Gets the Configuration Storage route.</summary>
-    public const string PAGE_URL = ConfigurationUiRoutes.STORAGE_ROUTE;
     private readonly OperationLifetime _operations = new();
     private ConfigurationStoragePageState? _state;
     private ConfigurationStorageOverview? _overview => _state?.Overview.Value ?? _state?.Overview.StaleValue;

@@ -182,7 +182,7 @@
         @if (_skips)
         {
             <div class="jo-skip-info"><p>@L["Review:SkipRule"]</p>
-                <a href="job-scheduler/catalog?sort=capacity">@L["Review:Catalog"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                <a href="@($"{WorkbenchRoutes.JobCatalog.TrimStart('/')}?sort=capacity")">@L["Review:Catalog"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
             </div>
             @foreach (var job in Capture.Capacity)
             {

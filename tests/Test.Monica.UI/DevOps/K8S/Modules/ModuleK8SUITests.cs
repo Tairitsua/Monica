@@ -22,9 +22,9 @@ public sealed class ModuleK8SUITests
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
         var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(K8SPage));
         Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
-        Assert.Equal(K8SPage.PAGE_URL, page.Href);
+        Assert.Equal(WorkbenchRoutes.Kubernetes, page.Href);
 
-        foreach (var route in new[] { K8SPage.PAGE_URL, K8SPage.PODS_URL, K8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { WorkbenchRoutes.Kubernetes, WorkbenchRoutes.KubernetesPods, WorkbenchRoutes.KubernetesConfig })
         {
             Assert.True(catalog.TryGetRegisteredPage(route, out var alias));
             Assert.Same(page, alias);
@@ -47,7 +47,7 @@ public sealed class ModuleK8SUITests
         var catalog = scope.Resolve<IPageCatalog>();
         var evaluator = scope.Resolve<IPageAccess>();
 
-        foreach (var route in new[] { K8SPage.PAGE_URL, K8SPage.PODS_URL, K8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { WorkbenchRoutes.Kubernetes, WorkbenchRoutes.KubernetesPods, WorkbenchRoutes.KubernetesConfig })
         {
             Assert.True(catalog.TryGetRegisteredPage(route, out var page));
             Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
@@ -58,10 +58,10 @@ public sealed class ModuleK8SUITests
     }
 
     [Theory]
-    [InlineData("https://localhost/", "https://localhost/ui/k8s/runtime-config", true)]
-    [InlineData("https://localhost/host/", "https://localhost/host/UI/K8S/RUNTIME-CONFIG/?ns=alpha&kind=deployment&q=api#editor", true)]
-    [InlineData("https://localhost/host/", "https://localhost/host/ui/k8s?ns=alpha#runtime-config", false)]
-    [InlineData("https://localhost/host/", "https://localhost/host/ui/k8s?q=runtime-config", false)]
+    [InlineData("https://localhost/", "https://localhost/k8s/config", true)]
+    [InlineData("https://localhost/host/", "https://localhost/host/K8S/CONFIG/?ns=alpha&kind=deployment&q=api#editor", true)]
+    [InlineData("https://localhost/host/", "https://localhost/host/k8s?ns=alpha#runtime-config", false)]
+    [InlineData("https://localhost/host/", "https://localhost/host/k8s?q=runtime-config", false)]
     public void IsRuntimeConfigurationRoute_WhenHostPathAndReturnHintsVary_ShouldSelectOnlyTheConfigPath(
         string baseUri,
         string uri,
@@ -75,14 +75,14 @@ public sealed class ModuleK8SUITests
     {
         var navigation = new TestNavigationManager(
             "https://localhost/host/",
-            "https://localhost/host/ui/k8s?ns=alpha&kind=deployment&q=api");
+            "https://localhost/host/k8s?ns=alpha&kind=deployment&q=api");
 
         Assert.False(K8SPage.IsRuntimeConfigurationRoute(navigation));
-        navigation.Adopt("ui/k8s/runtime-config?ns=alpha&kind=deployment&q=api");
+        navigation.Adopt("k8s/config?ns=alpha&kind=deployment&q=api");
         Assert.True(K8SPage.IsRuntimeConfigurationRoute(navigation));
-        navigation.Adopt("ui/k8s?ns=alpha&kind=deployment&q=api");
+        navigation.Adopt("k8s?ns=alpha&kind=deployment&q=api");
         Assert.False(K8SPage.IsRuntimeConfigurationRoute(navigation));
-        navigation.Adopt("ui/k8s/runtime-config?ns=alpha&kind=deployment&q=api");
+        navigation.Adopt("k8s/config?ns=alpha&kind=deployment&q=api");
         Assert.True(K8SPage.IsRuntimeConfigurationRoute(navigation));
     }
 

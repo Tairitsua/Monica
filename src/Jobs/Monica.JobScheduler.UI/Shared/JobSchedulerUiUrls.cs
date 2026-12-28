@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Monica.JobScheduler.Models;
-using Monica.JobScheduler.UI.Pages;
+using Monica.UI.Routing;
 
 namespace Monica.JobScheduler.UI.Shared;
 
@@ -11,9 +11,13 @@ internal static class JobSchedulerUiUrls
     internal static string JobDefinition(JobId jobId, NavigationManager navigation)
     {
         var current = "/" + navigation.ToBaseRelativePath(navigation.Uri);
-        return $"job-scheduler/jobs/{Uri.EscapeDataString(jobId.OwnerKey)}/{Uri.EscapeDataString(jobId.JobKey)}"
+        return JobDefinition(jobId)
             + $"?return={Uri.EscapeDataString(current)}";
     }
+
+    /// <summary>Builds the owner-scoped definition link without a return location.</summary>
+    internal static string JobDefinition(JobId jobId) =>
+        $"{WorkbenchRoutes.JobCatalog.TrimStart('/')}/{Uri.EscapeDataString(jobId.OwnerKey)}/{Uri.EscapeDataString(jobId.JobKey)}";
 
     /// <summary>Returns the current route without the deployment prefix, query or fragment.</summary>
     internal static string CurrentPath(NavigationManager navigation)
@@ -26,10 +30,10 @@ internal static class JobSchedulerUiUrls
     /// <summary>Only returns to this scheduler, including when the host is mounted below another application.</summary>
     internal static string ReturnLink(NavigationManager navigation, string? target)
     {
-        if (target is not null && target.StartsWith("/job-scheduler", StringComparison.Ordinal))
+        if (target is not null && target.StartsWith(WorkbenchRoutes.Jobs, StringComparison.Ordinal))
         {
             var relative = target[1..];
-            var root = navigation.ToAbsoluteUri("job-scheduler/");
+            var root = navigation.ToAbsoluteUri(WorkbenchRoutes.Jobs.TrimStart('/') + "/");
             if (Uri.TryCreate(new Uri(navigation.BaseUri), relative, out var destination)
                 && (root.IsBaseOf(destination) || destination.AbsolutePath == root.AbsolutePath.TrimEnd('/')))
             {
@@ -37,6 +41,6 @@ internal static class JobSchedulerUiUrls
             }
         }
 
-        return JobCatalogPage.PAGE_URL.TrimStart('/');
+        return WorkbenchRoutes.JobCatalog.TrimStart('/');
     }
 }

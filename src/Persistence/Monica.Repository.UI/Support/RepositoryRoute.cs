@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.WebUtilities;
-using Monica.Repository.UI.Pages;
+using Monica.UI.Routing;
 
 namespace Monica.Repository.UI.Support;
 
@@ -9,9 +9,9 @@ internal static class RepositoryRoute
         QueryHelpers.AddQueryString(path.TrimStart('/'), query.Where(item => !string.IsNullOrEmpty(item.Value))
             .ToDictionary(item => item.Key, item => item.Value));
 
-    internal static string Overview(params (string Key, string? Value)[] query) => For(RepositoryDashboardPage.PAGE_URL, query);
+    internal static string Overview(params (string Key, string? Value)[] query) => For(WorkbenchRoutes.Repository, query);
 
-    internal static string Activity(string? contextId) => For(RepositoryActivityPage.PAGE_URL, ("context", contextId));
+    internal static string Activity(string? contextId) => For(WorkbenchRoutes.RepositoryActivity, ("context", contextId));
 
-    internal static string Migrations(string? contextId) => For(RepositoryMigrationsPage.PAGE_URL, ("context", contextId));
+    internal static string Migrations(string? contextId) => For(WorkbenchRoutes.RepositoryMigrations, ("context", contextId));
 }

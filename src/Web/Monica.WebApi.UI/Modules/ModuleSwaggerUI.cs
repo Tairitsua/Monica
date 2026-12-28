@@ -1,24 +1,19 @@
-using Monica.UI.Hosting;
-using Monica.UI.Shared.Components.Markdown;
-using Monica.Core.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Options;
-using Monica.Core;
-using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.WebApi.UI.Localization;
-using Monica.WebApi.UI.Models;
-using Monica.WebApi.UI.Support;
-using Monica.UI.Icons;
-using Monica.UI.Routing;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
-using Monica.WebApi.Swagger;
+using Monica.Core.Modularity;
+using Monica.Core;
+using Monica.UI.Hosting;
+using Monica.UI.Icons;
+using Monica.UI.Routing;
+using Monica.UI.Shared.Components.Markdown;
+using Monica.WebApi.Swagger.Abstractions;
+using Monica.WebApi.UI.Localization;
+using Monica.WebApi.UI.Models;
 using Monica.WebApi.UI.Pages;
 using Monica.WebApi.UI.Services;
-using Monica.WebApi.Swagger.Abstractions;
+using Monica.WebApi.UI.Support;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -50,7 +45,7 @@ public static class ModuleSwaggerUIBuilderExtensions
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> SetAsRootRoute()
         {
             return registration.Require<ModuleUIHost, ModuleUIHostOption>(static host =>
-                host.AddRouteRedirect("/", SwaggerRoutes.DEFAULT_ROUTE));
+                host.AddRouteRedirect("/", WorkbenchRoutes.Swagger));
         }
 
         /// <summary>
@@ -120,17 +115,6 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         context.Services.AddSingleton<SwaggerDocumentProjector>();
         context.Services.AddSingleton<SwaggerCrossDocumentIndex>();
         context.Services.AddScoped<SwaggerWorkbenchSession>();
-    }
-
-    /// <inheritdoc />
-    public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerUIOption> context)
-    {
-        context.RequireWebApplication().MapGet(SwaggerRoutes.DEFAULT_ROUTE + "/index.html",
-            (HttpContext http) => Results.LocalRedirect(
-                $"{http.Request.PathBase}{SwaggerRoutes.DEFAULT_ROUTE}{http.Request.QueryString}"))
-            .WithMonicaEndpoint(MonicaEndpointKind.Ui)
-            .WithMetadata(new OperationalAccessContract())
-            .RequirePermission(SwaggerPermissions.View);
     }
 }
 
