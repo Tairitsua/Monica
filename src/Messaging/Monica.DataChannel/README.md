@@ -3,13 +3,13 @@
 [![NuGet](https://img.shields.io/nuget/v/Monica.DataChannel.svg)](https://www.nuget.org/packages/Monica.DataChannel/)
 [![License](https://img.shields.io/github/license/Tairitsua/Monica.svg)](../LICENSE.txt)
 
-> Maturity: **Labs**. DataChannel is intentionally outside Monica's Stable 1.0 contract and may change as its provider and lifecycle model is refined.
+> `Monica.DataChannel` is part of Monica's **Stable** 1.0 contract. The optional `Monica.DataChannel.Kafka` and `Monica.DataChannel.UI` packages are **Labs**.
 
 `Monica.DataChannel` composes bidirectional data pipelines from an inner endpoint, an outer endpoint, and optional transform or monitoring middleware. Pipeline declarations and runtime state belong to the current Monica host; two hosts in one process do not share registrations, TCP connections, or channel diagnostics.
 
 ## Install
 
-The Kafka example below uses the Kafka transport package, which includes the core channel API.
+For the in-process, TCP, and UDP endpoints, install `Monica.DataChannel`. The Kafka example below uses the Kafka transport package, which brings in the core package.
 
 ```bash
 dotnet add package Monica.DataChannel.Kafka --prerelease

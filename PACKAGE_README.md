@@ -80,9 +80,9 @@ Product and Console can share a host. Moving between them loads a new document a
 
 ## Maturity tiers
 
-- **Stable:** Core, BuildingBlocks, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, and UI runtime inspection.
-- **Integrations:** optional EF Core, Kafka, Redis, SignalR, and other provider adapters.
-- **Labs:** fast-moving AI chat, skills and MCP, DataChannel, DevOps and profiling, and Experimental capabilities.
+- **Stable** packages include Core, BuildingBlocks, `Monica.DataChannel`, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, and UI runtime inspection.
+- **Integrations** packages include optional EF Core, Redis, and SignalR adapters, plus `Monica.Kafka` and `Monica.EventBus.Kafka`.
+- **Labs** packages include `Monica.DataChannel.Kafka`, `Monica.DataChannel.UI`, AI chat, skills and MCP, DevOps, profiling, and experimental capabilities.
 
 The package catalog is validated in CI: Stable can depend only on Stable, Integrations can depend on Stable or Integrations, and Labs may opt into any tier.
 

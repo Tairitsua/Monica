@@ -22,6 +22,7 @@
         "Monica.Configuration.UI",
         "Monica.Core",
         "Monica.Core.UI",
+        "Monica.DataChannel",
         "Monica.EntityFrameworkCore",
         "Monica.EventBus",
         "Monica.EventBus.UI",
@@ -82,7 +83,6 @@
       "packages": [
         "Monica.AI",
         "Monica.AI.UI",
-        "Monica.DataChannel",
         "Monica.DataChannel.Kafka",
         "Monica.DataChannel.UI",
         "Monica.DevOps",

@@ -1,6 +1,6 @@
 # Monica.DataChannel 架构说明
 
-> 成熟度：**Labs**。本文描述当前源码中的公开组合模型，不构成 Stable 1.0 兼容性承诺。
+> 核心包 `Monica.DataChannel` 纳入 Monica 1.0 的 **Stable** 支持范围。可选的 Kafka 传输包 `Monica.DataChannel.Kafka` 和运维工作台 `Monica.DataChannel.UI` 属于 **Labs**。
 
 ## 1. 定位
 
