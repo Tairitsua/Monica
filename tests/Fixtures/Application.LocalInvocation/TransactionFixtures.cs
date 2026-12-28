@@ -40,7 +40,7 @@ internal class TransactionFactory(bool sharedConnection = true, bool application
         if (application) builder.AddApplication();
         builder.AddAuthorization(auth => auth.AddPermissions("Testing", PermissionScope.Application, p => p.Read("Testing.Identity")));
         builder.AddTestingOperations<TransactionManifest>();
-        builder.AddEventBus().UseNoOpDistributedEventBus();
+        builder.AddEventBus().UseNoOp();
         builder.AddRepository()
             .AddDbContext<TransactionPrimaryContext>(options => options.UseSqlite("Data Source=unused"))
             .AddDbContext<TransactionSecondaryContext>((services, options) =>
@@ -100,7 +100,7 @@ public sealed class TransactionLedger
 }
 
 public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
-    IOrderingCommandApi commands, IOrderingQueryApi queries, IDistributedEventBus bus) : CommandHandler<IOrderingCommandApi>
+    IOrderingCommandApi commands, IOrderingQueryApi queries, IEventBus bus) : CommandHandler<IOrderingCommandApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
     [PublicHttp(ApiHttpMethod.Post, "test/Testing/transactions/Coordinate")]
@@ -171,8 +171,8 @@ public sealed record ForeignTransactionNotice;
 public sealed record TransactionCompleted;
 
 [Inbox("transaction.receiver")]
-public sealed class TransactionNoticeHandler(IOrderingCommandApi commands, IDistributedEventBus bus, TransactionScope scope, TransactionLedger ledger)
-    : IDistributedEventHandler<ForeignTransactionNotice>
+public sealed class TransactionNoticeHandler(IOrderingCommandApi commands, IEventBus bus, TransactionScope scope, TransactionLedger ledger)
+    : IEventHandler<ForeignTransactionNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
     public async Task HandleEventAsync(ForeignTransactionNotice eventData, CancellationToken cancellationToken)

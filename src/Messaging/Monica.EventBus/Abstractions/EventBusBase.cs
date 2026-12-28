@@ -58,7 +58,6 @@ public abstract class EventBusBase : IEventBus
             EventType = typeof(TEvent),
             TopicName = finalTopicName,
             HandlerFactory = new IocEventHandlerFactory(ServiceScopeFactory, typeof(THandler)),
-            Scope = this is ILocalEventBus ? EventSubscriptionScope.Local : EventSubscriptionScope.Distributed,
             IsAutoDiscovered = false
         };
         return await SubscriptionManager.SubscribeAsync(descriptor);
@@ -80,7 +79,6 @@ public abstract class EventBusBase : IEventBus
             EventType = typeof(TEvent),
             TopicName = finalTopicName,
             HandlerFactory = new ActionEventHandlerFactory<TEvent>(handler, ServiceScopeFactory),
-            Scope = this is ILocalEventBus ? EventSubscriptionScope.Local : EventSubscriptionScope.Distributed,
             IsAutoDiscovered = false,
             Metadata = metadata
         };
@@ -115,7 +113,6 @@ public abstract class EventBusBase : IEventBus
     {
         return EventHandlerDispatcher.DispatchAsync(
             SubscriptionManager, EventHandlerInvoker, Logger, eventType, eventData,
-            this is ILocalEventBus ? EventSubscriptionScope.Local : EventSubscriptionScope.Distributed,
             ServiceKey, topicName, metadata: null, requireSubscription: false, cancellationToken);
     }
 

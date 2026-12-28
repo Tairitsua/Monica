@@ -24,7 +24,7 @@ else
 
 @code {
     /// <summary>Gets or sets the registration scope.</summary>
-    [Parameter] public EventSubscriptionScope Scope { get; set; } = EventSubscriptionScope.Distributed;
+    [Parameter] public EventTransportLocality Scope { get; set; } = EventTransportLocality.CrossHost;
     /// <summary>Gets or sets the sampled runtime report, when the provider reported one.</summary>
     [Parameter] public TopicSubscriptionStatus? Status { get; set; }
 }

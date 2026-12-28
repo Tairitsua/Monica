@@ -1,6 +1,3 @@
-using Monica.Locker.EfCore;
-using Monica.Locker.Leases;
-
 namespace Monica.Repository.Outbox.Models;
 
 /// <summary>Controls durable delivery for one repository context. Event contracts come from EventBus metadata.</summary>
@@ -14,28 +11,8 @@ public sealed class RepositoryOutboxOptions
     /// </summary>
     public bool UseBulkInsert { get; set; }
 
-    /// <summary>
-    /// Stable identity of a shared physical Outbox, or null for a context-owned store (the default).
-    /// Automatic contributions with the same key share one delivery/maintenance loop per host after validating
-    /// their physical target and operational settings. This does not enable a held context's worker.
-    /// All writers and replicas of that table must use the same key, schema, delivery and maintenance policy.
-    /// Shared delivery claims only destinations supported by this host; migrate or drain older unqualified rows first.
-    /// </summary>
-    public string? SharedStoreKey { get; set; }
-
-    /// <summary>Shared coordinator table mapping. Select one migration owner when Outbox and JobScheduler share a database.</summary>
-    public LeaseTableOptions LeaseTable { get; private set; } = new();
-
-    /// <summary>Maintenance coordination: 30-second grant, five-second standby/operation bounds. Delivery claims remain independent.</summary>
-    public LeaseCoordinatorOptions MaintenanceLease { get; set; } = new();
-
-    /// <summary>
-    /// Optional keyed authority for duplicate-tolerant cleanup and statistics. Null uses the local database's
-    /// transaction-fenced leases. An external store (for example Redis) suppresses redundant work without a SQL
-    /// lease-row guard; retention predicates still protect pending/recent messages. Scope must identify this database.
-    /// All replicas sharing a physical Outbox table must select the same authority and scope.
-    /// </summary>
-    public LeaseStoreSelection? MaintenanceLeaseStore { get; set; }
+    /// <summary>True for a shared store or its writers. Only cross-host transports can deliver their messages.</summary>
+    public bool IsShared { get; internal init; }
 
     /// <summary>Claim duration, five minutes by default. Configure above the transport's normal send timeout.</summary>
     public TimeSpan DeliveryLease { get; set; } = TimeSpan.FromMinutes(5);
@@ -45,14 +22,14 @@ public sealed class RepositoryOutboxOptions
 
     /// <summary>
     /// Maximum simultaneous deliveries per dispatcher across all drain invocations; defaults to one. Timed-out
-    /// sends retain capacity until they finish. Claims only free slots. Compatible distributed messages use their
+    /// sends retain capacity until they finish. Claims only free slots. Compatible messages use their
     /// transport's batch capability within this message budget; each batch also obeys that transport's count/byte limits.
-    /// Local and non-batch deliveries keep independent scopes. Only ordered outbox contracts serialize delivery
+    /// Non-batch deliveries keep independent scopes. Only ordered outbox contracts serialize delivery
     /// by stream. A native batch retains all its slots until it finishes.
     /// </summary>
     public int DeliveryConcurrency { get; set; } = 1;
 
-    /// <summary>Delay after an incomplete delivery batch or a failed scan; defaults to five seconds. Full successful batches continue immediately.</summary>
+    /// <summary>Delay after an incomplete delivery batch or a failed scan; defaults to five seconds. Full batches with at least one acknowledgment continue immediately.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Maximum acknowledged rows deleted by one cleanup statement; defaults to 1,000.</summary>
@@ -67,9 +44,6 @@ public sealed class RepositoryOutboxOptions
     /// configure the provider's command timeout to bound individual commands.
     /// </summary>
     public TimeSpan CleanupTimeBudget { get; set; } = TimeSpan.FromSeconds(2);
-
-    /// <summary>Delay before the first backlog query and between status samples; defaults to one minute, independently of delivery.</summary>
-    public TimeSpan StatusInterval { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>Enables the host-owned delivery worker; disable only when another host drains this store or in deterministic tests.</summary>
     public bool EnableWorker { get; set; } = true;
@@ -96,7 +70,7 @@ public sealed class RepositoryOutboxOptions
         writer.UseBulkInsert = useBulkInsert;
         writer.EnableWorker = enableWorker;
         writer.ExcludeFromMigrations = true;
-        writer.LeaseTable = new LeaseTableOptions { ExcludeFromMigrations = true };
+
         return writer;
     }
 }

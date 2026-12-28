@@ -100,7 +100,6 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IUIModule
         services.AddSingleton<EventBusMonitorService>();
         services.AddScoped<EventBusFacade>();
 
-        // Register a test service for distributed event bus testing
         services.AddScoped<EventBusTestService>();
 
         // Register the Provider Discovery Service

@@ -2,17 +2,17 @@
 
 ## When to use
 
-Choose a handler when the reaction is part of processing one [event delivery](domain-event.md). Implement `IDistributedEventHandler<TEvent>` for single distributed deliveries, `IDistributedBatchEventHandler<TEvent>` for groups, or `ILocalEventHandler<TEvent>` for an in-process reaction. For same-transaction rules, use the [commit decision](../scenarios/composition-by-semantics.md#what-must-commit-together) instead.
+Choose a handler when a role reacts to an [event delivery](domain-event.md). Use `IEventHandler<TEvent>` for a single delivery and `IBatchEventHandler<TEvent>` for a group. The host selects the provider. For same-transaction rules, use the [commit decision](../scenarios/composition-by-semantics.md#what-must-commit-together).
 
 ## Placement and naming
 
-Put `DistributedEventHandler{Purpose}` or `LocalEventHandler{Purpose}` in the owning role's `EventHandlers/`. Keep that distributed prefix for batch handlers. Include the handler assembly in discovery. `AddEventBus()` registers the concrete handler and its delivery contracts as transients. Use the role, core and published language for `$ApplicationNamespace$`, `$DomainNamespace$` and `$ContractNamespace$` respectively. Resolve [metadata](../model/metadata-and-requirements.md) on each handler, including those marked `[Inbox]`.
+Put `EventHandler{Purpose}` in the owning role's `EventHandlers/`. Include the handler assembly in discovery. `AddEventBus()` registers the concrete handler and its delivery contracts as transients. Use the role, core and published language for `$ApplicationNamespace$`, `$DomainNamespace$` and `$ContractNamespace$` respectively. Resolve [metadata](../model/metadata-and-requirements.md) on each handler, including those marked `[Inbox]`.
 
 ## Minimal implementation
 
-Choose one branch for each consumer. Declare collaborators on the concrete handler, including `ILogger<THandler>` only when the handler logs. The first and third examples use the same approval fact and delegate different business operations to domain services.
+Choose one branch for each consumer. Declare collaborators on the concrete handler, including `ILogger<THandler>` only when the handler logs.
 
-## Distributed Handler Example
+## Handler Example
 
 ```csharp
 using Monica.ApplicationModel.Annotations;
@@ -27,8 +27,8 @@ namespace $ApplicationNamespace$.EventHandlers;
     Description = "Coordinates the warehouse reaction to an approved order.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class DistributedEventHandlerOrderApproved(DomainServiceNotifyWarehouse domainService)
-    : IDistributedEventHandler<EventOrderApproved>
+public sealed class EventHandlerOrderApproved(DomainServiceNotifyWarehouse domainService)
+    : IEventHandler<EventOrderApproved>
 {
     public async Task HandleEventAsync(
         EventOrderApproved eventData,
@@ -51,8 +51,8 @@ using Monica.EventBus.Abstractions.Handlers;
 
 [BuildingBlockMetadata("Record Order Notices", Description = "Stores new notices and their Inbox receipts in one transaction.")]
 [Inbox("orders.record-notices.v1")]
-public sealed class DistributedEventHandlerRecordNotices(IRepositoryNotice repository)
-    : IDistributedBatchEventHandler<EventOrderNotice>
+public sealed class EventHandlerRecordNotices(IRepositoryNotice repository)
+    : IBatchEventHandler<EventOrderNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = new[] { typeof(OrdersDbContext) })]
     public Task HandleBatchAsync(IReadOnlyList<EventOrderNotice> events, CancellationToken cancellationToken)
@@ -60,33 +60,6 @@ public sealed class DistributedEventHandlerRecordNotices(IRepositoryNotice repos
         cancellationToken.ThrowIfCancellationRequested();
         repository.AddRange(events.Select(item => new Notice(item.OrderId, item.Text)));
         return Task.CompletedTask;
-    }
-}
-```
-
-## Local Handler Example
-
-```csharp
-using Monica.ApplicationModel.Annotations;
-using Monica.EventBus.Abstractions.Handlers;
-using $ContractNamespace$.Events;
-using $DomainNamespace$.DomainServices;
-
-namespace $ApplicationNamespace$.EventHandlers;
-
-[BuildingBlockMetadata(
-    "Refresh Order Read Model",
-    Description = "Refreshes the local read model after order approval.",
-    Tags = ["$SubdomainTag$", "$FeatureTag$"])]
-[BuildingBlockRequirement("$RequirementId$")]
-public sealed class LocalEventHandlerOrderApproved(DomainServiceRefreshReadModel domainService)
-    : ILocalEventHandler<EventOrderApproved>
-{
-    public async Task HandleEventAsync(
-        EventOrderApproved eventData,
-        CancellationToken cancellationToken)
-    {
-        await domainService.ExecuteAsync(eventData.OrderId, cancellationToken);
     }
 }
 ```

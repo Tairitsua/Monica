@@ -22,7 +22,7 @@ public class SubscriptionFilter
     /// <summary>
     /// Filter by range
     /// </summary>
-    public EventSubscriptionScope? Scope { get; set; }
+    public EventTransportLocality? Scope { get; set; }
 
     /// <summary>
     /// Filters by an exact ordinal service key. Null leaves this filter unset; empty and whitespace keys remain exact values.

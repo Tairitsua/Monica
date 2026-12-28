@@ -15,8 +15,8 @@ public sealed class OutboxMessage
     public string EventName { get; set; } = string.Empty;
     /// <summary>Resolved delivery topic.</summary>
     public string TopicName { get; set; } = string.Empty;
-    /// <summary>Optional keyed transport selection.</summary>
-    public string? ServiceKey { get; set; }
+    /// <summary>Transport selection. The empty string represents the default bus.</summary>
+    public string ServiceKey { get; set; } = string.Empty;
     /// <summary>Stable provider partition key captured with the event contract.</summary>
     public string? TransportKey { get; set; }
     /// <summary>Optional business position within the transport key. Null selects independent delivery.</summary>
@@ -25,13 +25,6 @@ public sealed class OutboxMessage
     public string? TraceState { get; set; }
     /// <summary>Original trace state, when provided.</summary>
     public string? TraceParent { get; set; }
-    /// <summary>Local or distributed delivery destination.</summary>
-    public EventSubscriptionScope Scope { get; set; }
-    /// <summary>
-    /// Captured shared-store delivery capability: transport identity or complete typed local handler set.
-    /// Null identifies an unqualified context-owned/legacy row, which shared workers never claim.
-    /// </summary>
-    public string? DeliveryTarget { get; set; }
     /// <summary>Immutable UTF-8 JSON payload captured when the application published.</summary>
     public byte[] Body { get; set; } = [];
     /// <summary>UTC capture time.</summary>
@@ -50,9 +43,9 @@ public sealed class OutboxMessage
     public string? LastError { get; set; }
 
     internal EventMessage ToEventMessage() => new(
-        new EventDeliveryMetadata(MessageId, Source, EventName, TopicName, ServiceKey, TraceParent, TraceState)
+        new EventDeliveryMetadata(MessageId, Source, EventName, TopicName, ServiceKey.Length == 0 ? null : ServiceKey, TraceParent, TraceState)
         { TransportKey = TransportKey },
-        Scope, Body) { OutboxPosition = OutboxPosition };
+        Body) { OutboxPosition = OutboxPosition };
 
     internal static OutboxMessage Capture(EventMessage message, TimeProvider time)
     {
@@ -65,12 +58,11 @@ public sealed class OutboxMessage
             Source = message.Metadata.Source,
             EventName = message.Metadata.EventName,
             TopicName = message.Metadata.TopicName,
-            ServiceKey = message.Metadata.ServiceKey,
+            ServiceKey = message.Metadata.ServiceKey ?? string.Empty,
             TransportKey = message.Metadata.TransportKey,
             OutboxPosition = message.OutboxPosition,
             TraceParent = message.Metadata.TraceParent,
             TraceState = message.Metadata.TraceState,
-            Scope = message.Scope,
             Body = message.Body.ToArray(),
             CreatedAtUtc = time.GetUtcNow().UtcDateTime
         };

@@ -52,7 +52,6 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
                 permissions.Write(GitPermissions.Delete, PermissionTraits.Destructive | PermissionTraits.HostControl);
                 permissions.Write(GitPermissions.ManageCredentials, PermissionTraits.Sensitive | PermissionTraits.HostControl);
             }, typeof(ModuleGit)));
-        module.Require<ModuleEventBus>();
         module.Require<ModuleHostedService>();
     }
 

@@ -45,7 +45,7 @@ public sealed class TransactionFailureDiagnosticsTests
             Assert.NotEqual(default, first.OccurredAt);
 
             var later = Assert.Throws<TransactionRollbackOnlyException>(() => manager.Current.Abort(new("Later", "Do not replace the cause.")));
-            var outbox = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => scope.Resolve<IDistributedEventBus>()
+            var outbox = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => scope.Resolve<IEventBus>()
                 .PublishAsync(new TransactionCompleted(), cancellationToken: token));
             var save = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => db.SaveChangesAsync(token));
             var flush = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => manager.Current.FlushAsync(token));
@@ -128,7 +128,7 @@ public sealed class TransactionFailureDiagnosticsTests
             Assert.Equal(ResultStatus.InternalError, independent.Status);
             Assert.Null(manager.Current!.FirstFailure);
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "healthy" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new TransactionCompleted(), cancellationToken: token);
+            await scope.Resolve<IEventBus>().PublishAsync(new TransactionCompleted(), cancellationToken: token);
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
         {

@@ -141,7 +141,7 @@ public sealed class BatchInboxExecutionTests
         var descriptor = new EventSubscriptionDescriptor
         {
             EventType = typeof(BatchInboxNotice), TopicName = Subscription(app).TopicName,
-            Scope = EventSubscriptionScope.Distributed,
+
             HandlerFactory = new IocEventHandlerFactory(app.Services.GetRequiredService<IServiceScopeFactory>(), typeof(SingleBatchInboxHandler))
         };
         await Assert.ThrowsAsync<InvalidOperationException>(() => registry.SubscribeAsync(descriptor, Token));
@@ -164,7 +164,7 @@ public sealed class BatchInboxExecutionTests
     {
         await using var scope = app.CreateScope(Token);
         return values.Select(value => scope.Resolve<IEventMessageFactory>().Prepare(typeof(BatchInboxNotice),
-            new BatchInboxNotice(value), EventSubscriptionScope.Distributed)).ToArray();
+            new BatchInboxNotice(value))).ToArray();
     }
 
     private static Task VerifyAsync(MonicaTestApplication app, int count) => app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -201,7 +201,7 @@ public sealed class BatchInboxProbe
 
 [Inbox("tests.batch-inbox")]
 public sealed class BatchInboxHandler(TestRepositoryDbContext db, BatchInboxProbe probe,
-    IEventBatchDeliveryContext batch, IEventDeliveryContext single) : IDistributedBatchEventHandler<BatchInboxNotice>
+    IEventBatchDeliveryContext batch, IEventDeliveryContext single) : IBatchEventHandler<BatchInboxNotice>
 {
     public async Task HandleBatchAsync(IReadOnlyList<BatchInboxNotice> events, CancellationToken cancellationToken)
     {
@@ -220,7 +220,7 @@ public sealed class BatchInboxHandler(TestRepositoryDbContext db, BatchInboxProb
 
 // Only the mixed-mode test subscribes this handler, after the batch owner has been established.
 [ExcludeFromBusinessTypeDiscovery]
-public sealed class SingleBatchInboxHandler : IDistributedEventHandler<BatchInboxNotice>
+public sealed class SingleBatchInboxHandler : IEventHandler<BatchInboxNotice>
 {
     public Task HandleEventAsync(BatchInboxNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;
 }

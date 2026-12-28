@@ -36,7 +36,6 @@ public sealed class EventBusTestService(
     IServiceScopeFactory serviceScopeFactory,
     IServiceProvider serviceProvider,
     IEventSubscriptionRegistry subscriptionRegistry,
-    EventBusProviderDiscoveryService providerDiscoveryService,
     IJsonSerializerOptionsProvider jsonSerializerOptionsProvider,
     IOptions<ModuleEventBusUIOption> options,
     IStringLocalizer<EventBusResource> localizer,
@@ -260,36 +259,26 @@ public sealed class EventBusTestService(
                 return Result.Failure(localizer["Services:Common:SubscriptionNotFound"]);
             }
 
-            var eventBusResult = GetEventBus(subscription);
-            if (eventBusResult.IsFailure())
-            {
-                return Result.FromFailure(eventBusResult);
-            }
-
             var payload = DeserializePayload(subscription.EventType, json);
             cancellationToken.ThrowIfCancellationRequested();
             await using var scope = serviceScopeFactory.CreateAsyncScope();
             var services = scope.ServiceProvider;
             var message = services.GetRequiredService<IEventMessageFactory>().Prepare(
-                subscription.EventType, payload, subscription.Scope, subscription.TopicName, subscription.ServiceKey);
+                subscription.EventType, payload, subscription.TopicName, subscription.ServiceKey);
 
-            if (subscription.Scope == EventSubscriptionScope.Local)
-            {
-                await services.GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(message, cancellationToken);
-            }
-            else
-            {
-                var transport = subscription.ServiceKey is null
-                    ? services.GetRequiredService<IEventTransport>()
-                    : services.GetRequiredKeyedService<IEventTransport>(subscription.ServiceKey);
-                await transport.SendAsync(message, cancellationToken);
-            }
+            var transport = subscription.ServiceKey is null
+                ? services.GetService<IEventTransport>()
+                : services.GetKeyedService<IEventTransport>(subscription.ServiceKey);
+            if (transport is null)
+                return Result.Failure(localizer["Services:Providers:NotFound",
+                    subscription.ServiceKey ?? localizer["Services:Common:DefaultProviderKey"].Value]);
+            (await transport.SendAsync(message, cancellationToken)).EnsureAccepted();
 
             logger.LogInformation(
                 "Published EventBus UI runtime test payload for {EventType} on {TopicName} ({Scope}, ServiceKey: {ServiceKey})",
                 subscription.EventType.GetCleanFullName(),
                 subscription.TopicName,
-                subscription.Scope,
+                subscription.Locality,
                 subscription.ServiceKey ?? "default");
 
             return Result.Success();
@@ -318,7 +307,7 @@ public sealed class EventBusTestService(
 
             var payload = DeserializePayload(subscription!.EventType, json);
             return Result.Success(serviceProvider.GetRequiredService<IEventMessageFactory>().Prepare(
-                subscription.EventType, payload, subscription.Scope, subscription.TopicName, subscription.ServiceKey));
+                subscription.EventType, payload, subscription.TopicName, subscription.ServiceKey));
         }
         catch (Exception ex)
         {
@@ -406,13 +395,11 @@ public sealed class EventBusTestService(
                 ServiceKey = subscription.ServiceKey,
                 EventType = subscription.EventType,
                 TopicName = subscription.TopicName,
-                Scope = subscription.Scope,
                 IsAutoDiscovered = false,
                 Metadata = EventBusTestMetadataKeys.CreateListenerMetadata(subscriptionId),
                 HandlerFactory = new EventBusRuntimeTestHandlerFactory(
                     serviceScopeFactory,
                     subscription.EventType,
-                    subscription.Scope,
                     state.CaptureAsync)
             };
 
@@ -558,7 +545,7 @@ public sealed class EventBusTestService(
                 MessageId = Guid.NewGuid().ToString()
             };
 
-            await serviceProvider.GetRequiredService<IDistributedEventBus>().PublishAsync(testMessage, topicName, cancellationToken);
+            await serviceProvider.GetRequiredService<IEventBus>().PublishAsync(testMessage, topicName, cancellationToken);
 
             logger.LogInformation("Published test message {MessageId} to EventBus topic {TopicName}", testMessage.MessageId, topicName);
 
@@ -572,7 +559,7 @@ public sealed class EventBusTestService(
     }
 
     /// <summary>
-    /// Subscribes the standalone test panel to a topic on the default distributed bus.
+    /// Subscribes the standalone test panel to a topic on the default event bus.
     /// </summary>
     /// <param name="topicName">The exact topic to subscribe to; an empty or whitespace topic is rejected.</param>
     /// <returns>The owned subscription, or a failure if another subscription is owned or this service has retired.</returns>
@@ -607,7 +594,7 @@ public sealed class EventBusTestService(
                 }
             }
 
-            var subscription = await serviceProvider.GetRequiredService<IDistributedEventBus>().SubscribeAsync<TestEventMessage>((eventData, cancellationToken) =>
+            var subscription = await serviceProvider.GetRequiredService<IEventBus>().SubscribeAsync<TestEventMessage>((eventData, cancellationToken) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var receivedMessage = new ReceivedTestMessage
@@ -780,30 +767,6 @@ public sealed class EventBusTestService(
         return subscription is not null && !EventBusTestMetadataKeys.IsTestListenerSubscription(subscription)
             ? subscription
             : null;
-    }
-
-    private Result<IEventBus> GetEventBus(IEventSubscription subscription)
-    {
-        if (subscription.Scope == EventSubscriptionScope.Local)
-        {
-            var localResult = providerDiscoveryService.GetLocalProvider(subscription.ServiceKey);
-            if (localResult.IsFailure())
-            {
-                return Result.FromFailure<IEventBus>(localResult);
-            }
-
-            return Result.Success<IEventBus>(localResult.Data
-                ?? throw new InvalidOperationException("The local event bus provider was missing from a successful result."));
-        }
-
-        var distributedResult = providerDiscoveryService.GetDistributedProvider(subscription.ServiceKey);
-        if (distributedResult.IsFailure())
-        {
-            return Result.FromFailure<IEventBus>(distributedResult);
-        }
-
-        return Result.Success<IEventBus>(distributedResult.Data
-            ?? throw new InvalidOperationException("The distributed event bus provider was missing from a successful result."));
     }
 
     private object DeserializePayload(Type eventType, string json)

@@ -508,7 +508,7 @@ public sealed partial class ExternalOutboxLeaseTests
             deadline.CancelAfter(TimeSpan.FromMinutes(5));
             var message = new EventMessage(new EventDeliveryMetadata(candidate.MessageId, candidate.Source,
                 candidate.EventName, candidate.TopicName, candidate.ServiceKey, candidate.TraceParent, candidate.TraceState)
-                { TransportKey = candidate.TransportKey }, candidate.Scope, candidate.Body.ToArray());
+                { TransportKey = candidate.TransportKey }, candidate.Body.ToArray());
             await scope.ServiceProvider.GetRequiredService<IEventTransport>().SendAsync(message, deadline.Token)
                 .WaitAsync(deadline.Token);
             var acknowledgedAt = DateTime.UtcNow;
@@ -577,7 +577,7 @@ public sealed partial class ExternalOutboxLeaseTests
         db.AddRange(Enumerable.Range(0, count).Select(index => new OutboxMessage
         {
             MessageId = $"delivery-{index}", Source = "delivery-test", EventName = "delivery.test", TopicName = "delivery.test",
-            Body = new byte[512], Scope = EventSubscriptionScope.Distributed, CreatedAtUtc = DateTime.UtcNow.AddMinutes(-1)
+            Body = new byte[512], CreatedAtUtc = DateTime.UtcNow.AddMinutes(-1)
         }));
         await db.SaveChangesAsync(token);
         await db.Database.ExecuteSqlRawAsync("ANALYZE \"MonicaOutbox\"", token);
@@ -599,7 +599,7 @@ public sealed partial class ExternalOutboxLeaseTests
         public TaskCompletionSource AllSent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource AllowSends { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public async Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
         {
             _messages.Enqueue(message.Metadata.MessageId!);
             var started = Interlocked.Increment(ref _started);
@@ -607,7 +607,8 @@ public sealed partial class ExternalOutboxLeaseTests
             if (started == blockedSends) AllBlocked.TrySetResult();
             if (started == expectedSends) AllSent.TrySetResult();
             // Deliberately ignore cancellation: the dispatcher must bound a transport that does not cooperate.
-            return started <= blockedSends ? AllowSends.Task : Task.CompletedTask;
+            if (started <= blockedSends) await AllowSends.Task;
+            return EventSendResult.Accepted;
         }
 
         public void Reset() { _messages.Clear(); Interlocked.Exchange(ref _started, 0); }
@@ -620,7 +621,7 @@ public sealed partial class ExternalOutboxLeaseTests
 
     private sealed class FailingDeliveryTransport : IEventTransport
     {
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken) =>
-            Task.FromException(new IOException("delivery-test failure"));
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken) =>
+            Task.FromResult(EventSendResult.Failed(new IOException("delivery-test failure")));
     }
 }

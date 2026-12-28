@@ -120,14 +120,14 @@ public sealed class ReferenceApplicationTests
         Assert.Equal(ResultStatus.Ok, summary.Status);
         Assert.Equal(3, summary.Data!.TotalOrders);
         Assert.Equal(2, summary.Data.DraftOrders);
-        var handlerType = typeof(LocalEventHandlerOrderApproved);
+        var handlerType = typeof(EventHandlerOrderApproved);
         Assert.Contains(factory.Logs.Entries, entry => entry.Category == handlerType.FullName
             && entry.Message.Contains("MANUAL-1003", StringComparison.Ordinal));
         Assert.All(app.Services.GetRequiredService<IEventSubscriptionRegistry>().GetByEventType(typeof(EventOrderApproved)),
             subscription => Assert.Equal(EventSubscriptionState.Active, subscription.State));
 
         var catalog = app.Services.GetRequiredService<IBuildingBlockCatalog>();
-        var handler = catalog.FindByFullName<LocalEventHandlerBuildingBlock>(handlerType.FullName);
+        var handler = catalog.FindByFullName<EventHandlerBuildingBlock>(handlerType.FullName);
         Assert.NotNull(handler);
         Assert.Equal("Record Order Approval", handler.MetadataTitle);
         Assert.Equal(typeof(EventOrderApproved), handler.EventType);

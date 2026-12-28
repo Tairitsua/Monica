@@ -59,8 +59,8 @@ public sealed class ReadOnlyRootContractTests
     {
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
         var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(scope => local
-            ? scope.Resolve<ILocalEventBus>().PublishAsync(new LocalNotice("dropped"), cancellationToken: Token)
-            : scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("dropped"), cancellationToken: Token),
+            ? scope.Resolve<IEventBus>().PublishAsync(new LocalNotice("dropped"), cancellationToken: Token)
+            : scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("dropped"), cancellationToken: Token),
             ReadOnlyRoot, Token));
         Assert.Contains("read-only root", rejected.Message);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -92,7 +92,7 @@ public sealed class ReadOnlyRootContractTests
     {
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(scope => scope.Resolve<IUnitOfWorkManager>().RunAsync(
-            () => scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("nested"), cancellationToken: Token),
+            () => scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("nested"), cancellationToken: Token),
             ReadOnlyRoot, Token), cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
             Assert.Single(await db.Set<OutboxMessage>().ToListAsync(ct)), Token);
@@ -169,7 +169,7 @@ public sealed class ReadOnlyRootContractTests
             await RejectAsync(() => db.SaveChangesAsync(Token));
             await RejectAsync(() => operation.FlushAsync(Token));
             Assert.Same(first, Assert.Throws<TransactionRollbackOnlyException>(() => scope.Resolve<IDomainEventQueue>().Enqueue(new Effect())).FirstFailure);
-            await RejectAsync(() => scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("rejected"), cancellationToken: Token));
+            await RejectAsync(() => scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("rejected"), cancellationToken: Token));
             await RejectAsync(() => scope.Resolve<ITransactionalEventSink>().StageAsync(() => throw new ApplicationException("Preparation must not run."), Token).AsTask());
             await RejectAsync(() => db.ExecuteSnapshotWriteAsync<int>([typeof(HardDeleteRow)], _ => throw new ApplicationException("Write must not run."), Token));
             await RejectAsync(() => scope.Resolve<IBulkWriter>().Insert(db, new[] { new HardDeleteRow() }).ExecuteAsync(Token));
@@ -236,7 +236,7 @@ public sealed class ReadOnlyRootContractTests
                 db.ValidateDatabaseAccess();
             };
             db.Add(new GeneratedKeyRow { Title = "projected" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("staged"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("staged"), cancellationToken: Token);
             if (!finalFlush)
             {
                 await db.SaveChangesAsync(Token);
@@ -260,7 +260,7 @@ public sealed class ReadOnlyRootContractTests
         var rejected = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => app.ExecuteAsync(async scope =>
         {
             var operation = scope.Resolve<IUnitOfWorkManager>().Current!;
-            var message = scope.Resolve<IEventMessageFactory>().Prepare(typeof(IntegrationNotice), new IntegrationNotice("aborted"), EventSubscriptionScope.Distributed);
+            var message = scope.Resolve<IEventMessageFactory>().Prepare(typeof(IntegrationNotice), new IntegrationNotice("aborted"));
             var stage = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => scope.Resolve<ITransactionalEventSink>().StageAsync(() =>
             {
                 first = Assert.Throws<TransactionRollbackOnlyException>(() => operation.Abort()).FirstFailure;

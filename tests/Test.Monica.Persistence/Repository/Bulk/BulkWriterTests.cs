@@ -128,7 +128,7 @@ public sealed class BulkWriterTests
             db.Add(new GeneratedKeyRow { Title = "tracked" });
             await scope.Resolve<IBulkWriter>().Insert(db, new[] { new HardDeleteRow { Id = new Guid("019a8c82-1d00-7000-8000-0000000000c8"), Title = "native" } })
                 .WithAuditProperties().ExecuteAsync(Token);
-            await scope.Resolve<IDistributedEventBus>().BulkPublishAsync(
+            await scope.Resolve<IEventBus>().BulkPublishAsync(
                 new[] { new IntegrationNotice("one"), new IntegrationNotice("two") }, cancellationToken: Token);
             if (synchronous) db.SaveChanges();
             else await db.SaveChangesAsync(Token);
@@ -161,7 +161,7 @@ public sealed class BulkWriterTests
         await app.ExecuteAsync(async scope =>
         {
             scope.Resolve<TestRepositoryDbContext>().GeneratedRows.Add(new GeneratedKeyRow { Title = "projected" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("explicit"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("explicit"), cancellationToken: Token);
         }, cancellationToken: Token);
         Assert.Equal([typeof(OutboxMessage)], app.Services.GetRequiredService<SqliteNativeInsertProvider>().InsertedTypes);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>

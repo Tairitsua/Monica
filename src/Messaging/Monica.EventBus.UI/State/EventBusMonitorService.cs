@@ -132,8 +132,8 @@ public sealed class EventBusMonitorService(
                 .OrderByDescending(s => s.CreatedAt)
                 .ToList();
 
-            var localCount = allSubscriptions.Count(s => s.Scope == EventSubscriptionScope.Local);
-            var distCount = allSubscriptions.Count(s => s.Scope == EventSubscriptionScope.Distributed);
+            var localCount = allSubscriptions.Count(s => s.Locality == EventTransportLocality.InProcess);
+            var distCount = allSubscriptions.Count(s => s.Locality == EventTransportLocality.CrossHost);
 
             logger.LogDebug("Retrieved {Count} subscriptions (Local: {LocalCount}, Distributed: {DistCount})",
                 allSubs.Count, localCount, distCount);
@@ -232,8 +232,8 @@ public sealed class EventBusMonitorService(
             if (filter.SelectedProvider is { } provider
                 && (!string.Equals(subscription.ServiceKey, provider.ServiceKey, StringComparison.Ordinal)
                     || subscription.Scope != (provider.IsDistributed
-                        ? EventSubscriptionScope.Distributed
-                        : EventSubscriptionScope.Local)))
+                        ? EventTransportLocality.CrossHost
+                        : EventTransportLocality.InProcess)))
             {
                 return false;
             }
@@ -278,8 +278,8 @@ public sealed class EventBusMonitorService(
                 HeldSubscriptions = viewModels.Count(s => s.State == EventSubscriptionState.Held),
                 DisabledSubscriptions = viewModels.Count(s => s.State == EventSubscriptionState.Disabled),
                 UnhealthySubscriptions = viewModels.Count(s => s.IsUnhealthy),
-                LocalSubscriptions = viewModels.Count(s => s.Scope == EventSubscriptionScope.Local),
-                DistributedSubscriptions = viewModels.Count(s => s.Scope == EventSubscriptionScope.Distributed),
+                LocalSubscriptions = viewModels.Count(s => s.Scope == EventTransportLocality.InProcess),
+                DistributedSubscriptions = viewModels.Count(s => s.Scope == EventTransportLocality.CrossHost),
                 AutoDiscoveredCount = viewModels.Count(s => s.IsAutoDiscovered),
                 ManualSubscriptionCount = viewModels.Count(s => !s.IsAutoDiscovered),
                 ActionHandlerCount = viewModels.Count(s => s.HandlerType == null),
@@ -530,7 +530,7 @@ public sealed class EventBusMonitorService(
             HandlerType = subscription.HandlerType?.GetCleanFullName(),
             HandlerTypeShortName = subscription.HandlerType?.GetCleanName(),
             HandlerFactoryType = subscription.HandlerFactory.GetType().Name,
-            Scope = subscription.Scope,
+            Scope = subscription.Locality,
             State = subscription.State,
             Activation = subscription.Activation,
             CreatedAt = subscription.CreatedAt,
@@ -551,7 +551,7 @@ public sealed class EventBusMonitorService(
         }
 
         // Distributed subscriptions join the runtime health reported by their provider
-        if (subscription.Scope == EventSubscriptionScope.Distributed)
+        if (subscription.Locality == EventTransportLocality.CrossHost)
         {
             vm.TopicStatus = _topicStatusStore.Get(subscription.ServiceKey, subscription.TopicName);
         }

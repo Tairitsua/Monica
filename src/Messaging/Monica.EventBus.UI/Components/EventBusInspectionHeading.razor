@@ -44,7 +44,7 @@
             @if (row is not null)
             {
                 var kind = row.TopicStatus?.Provider ?? change?.ReportedProvider ?? Workbench.InspectionModel?.Provider(row.Scope, row.ServiceKey)?.ProviderType ?? EventBusProviderKind.Unknown;
-                var distributed = row.Scope == EventSubscriptionScope.Distributed;
+                var distributed = row.Scope == EventTransportLocality.CrossHost;
                 <span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span>
                 @if (distributed)
                 {

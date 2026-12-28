@@ -36,7 +36,7 @@ public sealed class InboxExecutionTests
         await using var scope = app.CreateScope(Token);
         var manager = scope.Resolve<UnitOfWorkManager>();
         var handler = scope.Resolve<FirstInboxHandler>();
-        var descriptor = ExecutionDescriptor.ForMethod<InboxNotice, ExecutionUnit>(EventBusExecutionPoints.DistributedHandler,
+        var descriptor = ExecutionDescriptor.ForMethod<InboxNotice, ExecutionUnit>(EventBusExecutionPoints.Handler,
             typeof(FirstInboxHandler), typeof(FirstInboxHandler).GetMethod(nameof(FirstInboxHandler.HandleEventAsync)),
             true, ExecutionTransactionMode.Automatic);
         var options = new UnitOfWorkScopeOptions(IsReadOnly: true);
@@ -84,7 +84,7 @@ public sealed class InboxExecutionTests
     {
         await using var app = await new RepositoryScenarioFactory(inbox: true).CreateAsync(cancellationToken: Token);
         var message = await PrepareAsync(app);
-        var descriptor = ExecutionDescriptor.ForMethod<InboxNotice, ExecutionUnit>(EventBusExecutionPoints.DistributedHandler,
+        var descriptor = ExecutionDescriptor.ForMethod<InboxNotice, ExecutionUnit>(EventBusExecutionPoints.Handler,
             typeof(FirstInboxHandler), typeof(FirstInboxHandler).GetMethod(nameof(FirstInboxHandler.HandleEventAsync)),
             true, ExecutionTransactionMode.Automatic);
         for (var attempt = 0; attempt < 3; attempt++)
@@ -184,7 +184,7 @@ public sealed class InboxExecutionTests
         await using (var scope = app.CreateScope(Token))
         {
             message = scope.Resolve<IEventMessageFactory>().Prepare(
-                typeof(RejectedInboxNotice), new RejectedInboxNotice("rejected"), EventSubscriptionScope.Distributed);
+                typeof(RejectedInboxNotice), new RejectedInboxNotice("rejected"));
         }
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
@@ -238,8 +238,7 @@ public sealed class InboxExecutionTests
     private static async Task<EventMessage> PrepareAsync(MonicaTestApplication app)
     {
         await using var scope = app.CreateScope(Token);
-        return scope.Resolve<IEventMessageFactory>().Prepare(typeof(InboxNotice), new InboxNotice("received"),
-            EventSubscriptionScope.Distributed);
+        return scope.Resolve<IEventMessageFactory>().Prepare(typeof(InboxNotice), new InboxNotice("received"));
     }
 }
 
@@ -247,7 +246,7 @@ public sealed class InboxExecutionTests
 public sealed record InboxNotice(string Value);
 
 [Inbox("tests.inbox.a")]
-public sealed class FirstInboxHandler(TestRepositoryDbContext db) : IDistributedEventHandler<InboxNotice>
+public sealed class FirstInboxHandler(TestRepositoryDbContext db) : IEventHandler<InboxNotice>
 {
     public Task HandleEventAsync(InboxNotice eventData, CancellationToken cancellationToken)
     {
@@ -257,7 +256,7 @@ public sealed class FirstInboxHandler(TestRepositoryDbContext db) : IDistributed
 }
 
 [Inbox("tests.inbox.b")]
-public sealed class SecondInboxHandler(TestRepositoryDbContext db) : IDistributedEventHandler<InboxNotice>
+public sealed class SecondInboxHandler(TestRepositoryDbContext db) : IEventHandler<InboxNotice>
 {
     public Task HandleEventAsync(InboxNotice eventData, CancellationToken cancellationToken)
     {
@@ -271,7 +270,7 @@ public sealed record RejectedInboxNotice(string Value);
 
 [Inbox("tests.inbox.rejected")]
 public sealed class RejectingInboxHandler(TestRepositoryDbContext db, InboxRetryProbe probe)
-    : IDistributedEventHandler<RejectedInboxNotice>
+    : IEventHandler<RejectedInboxNotice>
 {
     public async Task HandleEventAsync(RejectedInboxNotice eventData, CancellationToken cancellationToken)
     {

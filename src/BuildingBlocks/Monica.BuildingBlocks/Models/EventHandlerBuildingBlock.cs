@@ -12,11 +12,11 @@ namespace Monica.BuildingBlocks.Models;
 /// <summary>
 /// Describes a distributed event handler or explicit batch consumer and the event building block that it consumes.
 /// </summary>
-public class DistributedEventHandlerBuildingBlock : BuildingBlock
+public class EventHandlerBuildingBlock : BuildingBlock
 {
-    internal DistributedEventHandlerBuildingBlock(BusinessTypeShape shape, BuildingBlockCatalog catalog, bool isBatch = false)
-        : base(shape, BuildingBlockKind.DistributedEventHandler, catalog,
-            isBatch ? EventBusExecutionPoints.DistributedBatchHandler : EventBusExecutionPoints.DistributedHandler)
+    internal EventHandlerBuildingBlock(BusinessTypeShape shape, BuildingBlockCatalog catalog, bool isBatch = false)
+        : base(shape, BuildingBlockKind.EventHandler, catalog,
+            isBatch ? EventBusExecutionPoints.BatchHandler : EventBusExecutionPoints.Handler)
     {
     }
 
@@ -31,7 +31,7 @@ public class DistributedEventHandlerBuildingBlock : BuildingBlock
     {
         return new BuildingBlockNamingRule
         {
-            Prefix = "DistributedEventHandler"
+            Prefix = "EventHandler"
         };
     }
 
@@ -40,7 +40,7 @@ public class DistributedEventHandlerBuildingBlock : BuildingBlock
         BuildingBlockCatalog catalog,
         Type eventType, bool isBatch = false)
     {
-        var unit = new DistributedEventHandlerBuildingBlock(shape, catalog, isBatch);
+        var unit = new EventHandlerBuildingBlock(shape, catalog, isBatch);
         unit.CheckMode();
         unit.EventType = eventType;
         return unit;
@@ -52,7 +52,7 @@ public class DistributedEventHandlerBuildingBlock : BuildingBlock
         if (Catalog.FindByFullName<DomainEventBuildingBlock>(EventType.FullName) is not { } eventUnit)
         {
             var alertMessage =
-                $"Distributed-event handler building block {this} could not associate handled event type " +
+                $"Event handler building block {this} could not associate handled event type " +
                 $"{EventType.GetCleanFullName()} because no event building block was discovered. Ensure the event " +
                 $"implements {nameof(IDomainEvent)} and is included in the host's business-type discovery.";
             Alerts.Add(new BuildingBlockAlert

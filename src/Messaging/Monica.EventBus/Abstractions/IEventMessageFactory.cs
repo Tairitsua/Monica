@@ -9,6 +9,6 @@ public interface IEventMessageFactory
     /// Prepares a message using the declared contract and current host JSON settings.
     /// Durable events require an exact runtime contract type so their saved identity and payload remain stable.
     /// </summary>
-    EventMessage Prepare(Type eventType, object eventData, EventSubscriptionScope scope,
+    EventMessage Prepare(Type eventType, object eventData,
         string? topicName = null, string? serviceKey = null);
 }

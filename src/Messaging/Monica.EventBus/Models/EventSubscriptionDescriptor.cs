@@ -24,7 +24,7 @@ public sealed record EventSubscriptionDescriptor
     /// <remarks>
     /// This identity groups competing replicas independently of their host AppId. It does not replace
     /// a keyed bus identifier or an Inbox handler's durable deduplication identity.
-    /// When omitted on a typed distributed subscription, the registry uses the handler's owner annotation
+    /// When omitted on a typed subscription, the registry uses the handler's owner annotation
     /// or the host type activation policy. A supplied value must not be empty.
     /// </remarks>
     public string? WorkloadOwner { get; init; }
@@ -43,11 +43,6 @@ public sealed record EventSubscriptionDescriptor
     /// Handler factory for creating handler instances.
     /// </summary>
     public required IEventHandlerFactory HandlerFactory { get; init; }
-
-    /// <summary>
-    /// EventSubscription scope (Local or Distributed).
-    /// </summary>
-    public required EventSubscriptionScope Scope { get; init; }
 
     /// <summary>
     /// Whether this subscription was auto-discovered during startup.

@@ -53,7 +53,7 @@ internal static class OrderingHost
             });
             monica.AddApplicationInvocation();
             monica.AddApplicationEndpoints();
-            monica.AddEventBus().UseNoOpDistributedEventBus();
+            monica.AddEventBus().UseInProcess();
             monica.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
             monica.AddApplicationModel(options => options.Applications = appId == "combined"
                 ? new Dictionary<string, ApplicationPlacement>

@@ -22,6 +22,12 @@ public sealed class EventSendResult
     /// <summary>Gets the original failure, or null for an accepted message.</summary>
     public Exception? Error { get; }
 
+    /// <summary>Rethrows the provider error when a direct publish was not acknowledged.</summary>
+    public void EnsureAccepted()
+    {
+        if (Error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(Error);
+    }
+
     /// <summary>A transport-acknowledged message.</summary>
     public static EventSendResult Accepted { get; } = new(EventSendStatus.Accepted, null);
 

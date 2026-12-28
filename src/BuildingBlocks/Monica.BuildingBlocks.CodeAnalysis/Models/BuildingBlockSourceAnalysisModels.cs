@@ -21,8 +21,7 @@ public static class BuildingBlockSourceAnalysisContract
         SourceBuildingBlockKind.DomainService,
         SourceBuildingBlockKind.Repository,
         SourceBuildingBlockKind.DomainEvent,
-        SourceBuildingBlockKind.DistributedEventHandler,
-        SourceBuildingBlockKind.LocalEventHandler,
+        SourceBuildingBlockKind.EventHandler,
         SourceBuildingBlockKind.Seeder,
         SourceBuildingBlockKind.RecurringJob,
         SourceBuildingBlockKind.TriggeredJob,
@@ -55,11 +54,9 @@ public enum SourceBuildingBlockKind
     /// <summary>Domain event.</summary>
     DomainEvent = 5,
 
-    /// <summary>Distributed event handler, including explicit batch consumers.</summary>
-    DistributedEventHandler = 6,
+    /// <summary>Event handler, including explicit batch consumers.</summary>
+    EventHandler = 6,
 
-    /// <summary>Local event handler.</summary>
-    LocalEventHandler = 7,
 
     /// <summary>Startup data seeder.</summary>
     Seeder = 8,

@@ -40,7 +40,7 @@ internal sealed class RepositoryScenarioFactory(
         configureRepository?.Invoke(repository);
         if (outbox)
         {
-            builder.AddEventBus().UseNoOpDistributedEventBus();
+            builder.AddEventBus().UseNoOp().UseInProcess("in-process");
             repository.AddOutbox<TestRepositoryDbContext>(options =>
             {
                 options.EnableWorker = false;

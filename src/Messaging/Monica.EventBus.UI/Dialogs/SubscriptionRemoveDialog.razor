@@ -23,7 +23,7 @@
                 <div><dt>@L["SubscriptionDetail:Fields:TopicName"]</dt><dd><code>@Subscription.TopicName</code></dd></div>
                 <div>
                     <dt>@L["Registry:ProviderScope"]</dt>
-                    <dd><EventBusTransportBadge Distributed="@(Subscription.Scope == EventSubscriptionScope.Distributed)" Kind="@ProviderKind" ServiceKey="@Subscription.ServiceKey" /></dd>
+                    <dd><EventBusTransportBadge Distributed="@(Subscription.Scope == EventTransportLocality.CrossHost)" Kind="@ProviderKind" ServiceKey="@Subscription.ServiceKey" /></dd>
                 </div>
             </dl>
             @if (HasListener)

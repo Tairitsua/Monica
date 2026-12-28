@@ -12,7 +12,7 @@ public sealed class EventHandlerRegistrationTests
         Assert.Empty(EventHandlerRegistration.CreateFromHandlerType(typeof(EnvelopeHandler<>)));
         var registration = Assert.Single(EventHandlerRegistration.CreateFromHandlerType(typeof(EnvelopeHandler<string>)));
         Assert.Equal(typeof(Envelope<string>), registration.EventType);
-        Assert.True(registration.IsDistributed);
+        Assert.Equal(typeof(EnvelopeHandler<string>), registration.HandlerType);
     }
 
     [Fact]
@@ -21,13 +21,14 @@ public sealed class EventHandlerRegistrationTests
             EventHandlerRegistration.CreateFromHandlerType(typeof(AmbiguousHandler<string>)));
 
     private sealed record Envelope<T>(T Value);
-    private sealed class EnvelopeHandler<T> : IDistributedEventHandler<Envelope<T>>
+    private sealed class EnvelopeHandler<T> : IEventHandler<Envelope<T>>
     {
         public Task HandleEventAsync(Envelope<T> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class AmbiguousHandler<T> : ILocalEventHandler<Envelope<T>>, IDistributedEventHandler<Envelope<T>>
+    private sealed class AmbiguousHandler<T> : IEventHandler<Envelope<T>>, IBatchEventHandler<Envelope<T>>
     {
         public Task HandleEventAsync(Envelope<T> eventData, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task HandleBatchAsync(IReadOnlyList<Envelope<T>> events, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

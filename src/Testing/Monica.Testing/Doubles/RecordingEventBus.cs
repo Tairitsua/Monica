@@ -9,48 +9,35 @@ using System.Collections.Concurrent;
 
 namespace Monica.Testing.Doubles;
 
-/// <summary>
-/// Event bus double that records published events and can still invoke in-process subscriptions.
-/// </summary>
-public sealed class RecordingEventBus : ILocalEventBus, IDistributedEventBus, IEventTransport
+/// <summary>Records ordinary publications and accepted transport messages separately.</summary>
+public sealed class RecordingEventBus(
+    IServiceScopeFactory scopes,
+    IEventHandlerInvoker invoker,
+    IEventSubscriptionRegistry subscriptions,
+    ILogger<RecordingEventBus> logger)
+    : EventBusBase(scopes, invoker, subscriptions, logger), IEventTransport
 {
-    private readonly LocalRecordingEventBus _local;
+    private readonly ConcurrentQueue<RecordedEvent> _events = new();
     private readonly ConcurrentQueue<EventMessage> _messages = new();
 
-    /// <summary>
-    /// Initializes a recording event bus that dispatches through the host service provider.
-    /// </summary>
-    /// <param name="serviceScopeFactory">The scope factory used to resolve subscribed handlers.</param>
-    /// <param name="eventHandlerInvoker">The event handler invoker used by Monica's local event bus.</param>
-    /// <param name="subscriptionRegistry">The shared event subscription registry.</param>
-    /// <param name="logger">The logger for recorded local deliveries.</param>
-    public RecordingEventBus(
-        IServiceScopeFactory serviceScopeFactory,
-        IEventHandlerInvoker eventHandlerInvoker,
-        IEventSubscriptionRegistry subscriptionRegistry,
-        ILogger<RecordingEventBus> logger)
-    {
-        _local = new LocalRecordingEventBus(serviceScopeFactory, eventHandlerInvoker, subscriptionRegistry, logger);
-    }
+    /// <summary>Optional test hook for immediate publication after recording and before dispatch.</summary>
+    /// <remarks>Set before starting the operation to simulate provider failures or cancellation.
+    /// It does not run for prepared Outbox sends.</remarks>
+    public Func<RecordedEvent, CancellationToken, Task>? OnPublishAsync { get; set; }
 
-    /// <summary>
-    /// Gets all recorded publish operations.
-    /// </summary>
-    public IReadOnlyList<RecordedEvent> Events => _local.Events;
+    /// <summary>Gets all recorded publish operations.</summary>
+    public IReadOnlyList<RecordedEvent> Events => _events.ToArray();
 
     /// <summary>Gets prepared messages accepted by the recording transport.</summary>
     public IReadOnlyList<EventMessage> Messages => _messages.ToArray();
 
     /// <inheritdoc />
-    public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+    public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _messages.Enqueue(message);
-        return Task.CompletedTask;
+        return Task.FromResult(EventSendResult.Accepted);
     }
-
-    /// <inheritdoc />
-    public IEventSubscriptionRegistry Subscriptions => _local.Subscriptions;
 
     /// <summary>
     /// Gets recorded events assignable to <typeparamref name="TEvent"/>.
@@ -62,89 +49,22 @@ public sealed class RecordingEventBus : ILocalEventBus, IDistributedEventBus, IE
     }
 
     /// <inheritdoc />
-    public Task PublishAsync<TEvent>(TEvent eventData, string? topicName = null, CancellationToken cancellationToken = default)
-        where TEvent : class
-    {
-        return _local.PublishAsync(eventData, topicName, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task BulkPublishAsync<TEvent>(
-        IEnumerable<TEvent> eventDataList,
-        string? topicName = null,
-        CancellationToken cancellationToken = default)
-        where TEvent : class
-    {
-        return _local.BulkPublishAsync(eventDataList, topicName, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IEventSubscription> SubscribeAsync<TEvent, THandler>(string? topicName = null)
-        where TEvent : class
-        where THandler : Monica.EventBus.Abstractions.Handlers.IEventHandler
-    {
-        return _local.SubscribeAsync<TEvent, THandler>(topicName);
-    }
-
-    /// <inheritdoc />
-    public Task<IEventSubscription> SubscribeAsync<TEvent>(
-        Func<TEvent, CancellationToken, Task> handler,
-        string? topicName = null)
-        where TEvent : class
-    {
-        return _local.SubscribeAsync(handler, topicName);
-    }
-
-    /// <inheritdoc />
-    public Task PublishAsync(Type eventType, object eventData, string? topicName = null, CancellationToken cancellationToken = default)
-    {
-        return _local.PublishAsync(eventType, eventData, topicName, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task BulkPublishAsync(
-        Type eventType,
-        IEnumerable<object> eventDataList,
-        string? topicName = null,
+    public override async Task PublishAsync(Type eventType, object eventData, string? topicName = null,
         CancellationToken cancellationToken = default)
     {
-        return _local.BulkPublishAsync(eventType, eventDataList, topicName, cancellationToken);
+        var topic = ResolveTopicName(eventType, topicName);
+        var publication = new RecordedEvent(eventType, eventData, topic);
+        _events.Enqueue(publication);
+        if (OnPublishAsync is { } observe) await observe(publication, cancellationToken);
+        await TriggerHandlersAsync(eventType, eventData, topic, cancellationToken);
     }
 
-    private sealed class LocalRecordingEventBus(
-        IServiceScopeFactory serviceScopeFactory,
-        IEventHandlerInvoker eventHandlerInvoker,
-        IEventSubscriptionRegistry subscriptionManager,
-        ILogger logger)
-        : LocalEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger)
+    /// <inheritdoc />
+    public override async Task BulkPublishAsync(Type eventType, IEnumerable<object> eventDataList,
+        string? topicName = null, CancellationToken cancellationToken = default)
     {
-        private readonly List<RecordedEvent> _events = [];
-
-        public IReadOnlyList<RecordedEvent> Events => _events;
-
-        public override async Task PublishAsync(
-            Type eventType,
-            object eventData,
-            string? topicName = null,
-            CancellationToken cancellationToken = default)
-        {
-            var finalTopicName = topicName ?? EventNameAttribute.GetNameOrDefault(eventType);
-            _events.Add(new RecordedEvent(eventType, eventData, finalTopicName));
-            await base.PublishAsync(eventType, eventData, topicName, cancellationToken);
-        }
-
-        // Record both publishing APIs so transport assertions do not depend on a caller's batching choice.
-        public override async Task BulkPublishAsync(
-            Type eventType,
-            IEnumerable<object> eventDataList,
-            string? topicName = null,
-            CancellationToken cancellationToken = default)
-        {
-            var finalTopicName = topicName ?? EventNameAttribute.GetNameOrDefault(eventType);
-            var events = eventDataList.ToList();
-            _events.AddRange(events.Select(eventData => new RecordedEvent(eventType, eventData, finalTopicName)));
-            await base.BulkPublishAsync(eventType, events, topicName, cancellationToken);
-        }
+        foreach (var value in eventDataList)
+            await PublishAsync(eventType, value, topicName, cancellationToken);
     }
 }
 

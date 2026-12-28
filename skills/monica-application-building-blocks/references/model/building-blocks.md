@@ -16,8 +16,7 @@ Runtime and source catalogs assign one primary kind to each eligible type. These
 | `DomainService` | `DomainService` | Coordinate a domain rule across objects |
 | `Repository` | `IRepository<TEntity>`, directly or through a domain contract or EF base | Load tracked state, stage changes and project reads |
 | `DomainEvent` | Class or record implementing EventBus `IDomainEvent` | Describe a published fact |
-| `LocalEventHandler` | `ILocalEventHandler<TEvent>` | React in process |
-| `DistributedEventHandler` | `IDistributedEventHandler<TEvent>` or `IDistributedBatchEventHandler<TEvent>` | Process distributed deliveries individually or in groups |
+| `EventHandler` | `IEventHandler<TEvent>` or `IBatchEventHandler<TEvent>` | Process an event or a bounded batch |
 | `Configuration` | Direct `[Configuration]` declaration | Describe Startup or Managed settings |
 | `RecurringJob` | `IJob` with `CronSchedule` | Run on a schedule |
 | `TriggeredJob` | `IJob` or `IJob<TArgs>` | Enqueue an independent run |

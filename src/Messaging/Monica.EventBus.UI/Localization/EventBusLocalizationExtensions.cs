@@ -13,12 +13,12 @@ public static class EventBusLocalizationExtensions
     /// <summary>
     /// Gets localized display text for a subscription scope.
     /// </summary>
-    public static string GetSubscriptionScopeText(this IStringLocalizer localizer, EventSubscriptionScope scope)
+    public static string GetSubscriptionScopeText(this IStringLocalizer localizer, EventTransportLocality scope)
     {
         return scope switch
         {
-            EventSubscriptionScope.Local => localizer["Shared:Scopes:Local"].Value,
-            EventSubscriptionScope.Distributed => localizer["Shared:Scopes:Distributed"].Value,
+            EventTransportLocality.InProcess => localizer["Shared:Scopes:Local"].Value,
+            EventTransportLocality.CrossHost => localizer["Shared:Scopes:Distributed"].Value,
             _ => localizer["Shared:Labels:Unknown"].Value
         };
     }

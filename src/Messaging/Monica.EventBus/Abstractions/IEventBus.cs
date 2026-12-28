@@ -3,12 +3,12 @@ using Monica.EventBus.Abstractions.Handlers;
 namespace Monica.EventBus.Abstractions;
 
 /// <summary>
-/// Core EventBus interface - unified for both local and distributed scenarios.
-/// Provides publishing and subscription management capabilities.
+/// Publishes events and registers subscriptions on one configured bus.
 /// Application publishing gateways are scoped. A successful publish of an event marked
 /// <see cref="Monica.EventBus.Annotations.OutboxAttribute"/> means its prepared payload was staged in the
 /// current writable operation; transport delivery happens after that operation commits.
-/// Ordinary events retain their provider's immediate publishing behavior.
+/// In-process publication awaits handlers in new scopes. Handler writes are independent of the publisher's
+/// transaction. Use the domain event queue for effects that must roll back with the original write.
 /// </summary>
 public interface IEventBus
 {
@@ -35,7 +35,7 @@ public interface IEventBus
     /// Subscriptions are matched by the exact published event type and topic. Do not subscribe
     /// to a base event type expecting handlers to receive derived event instances.
     /// Outbox events are captured together before staging. Immediate publication may partially succeed:
-    /// Kafka sends bounded groups and stop after an unsuccessful group. Native groups report failures
+    /// Kafka sends bounded groups and stops after an unsuccessful group. Native groups report failures
     /// through AggregateException; singleton sends retain provider exceptions. Successful neighbors may already be accepted; this is not a transaction
     /// or a batch-consumer contract. Use Outbox for automatic retries with stable identities.
     /// </remarks>

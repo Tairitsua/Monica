@@ -3,7 +3,6 @@ using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
 
-internal sealed record DeclaredOutboxStore(string Key);
 
 /// <summary>Checks a writer's already-used model and connection before its transaction can commit an unreachable row.</summary>
 internal sealed class SharedOutboxBinding<TStoreContext>(IDbContextFactory<TStoreContext> factory)
@@ -11,9 +10,6 @@ internal sealed class SharedOutboxBinding<TStoreContext>(IDbContextFactory<TStor
 {
     private OutboxStoreIdentity? _target;
     private object? _targetLock;
-
-    public void ObserveStore(TStoreContext store)
-        => Interlocked.CompareExchange(ref _target, GetMapping(store), null);
 
     public void ValidateWriter(DbContext writer)
     {

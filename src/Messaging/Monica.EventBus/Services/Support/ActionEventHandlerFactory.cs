@@ -4,12 +4,12 @@ using Monica.EventBus.Models;
 
 namespace Monica.EventBus.Services.Support;
 /// <summary>
-/// Adapter that allows a delegate to be used as an <see cref="ILocalEventHandler{TEvent}"/>
+/// Adapter that allows a delegate to be used as an <see cref="IEventHandler{TEvent}"/>
 /// implementation.
 /// </summary>
 /// <typeparam name="TEvent">Event type.</typeparam>
 public class ActionEventHandler<TEvent>(Func<TEvent, CancellationToken, Task> action)
-    : ILocalEventHandler<TEvent>, IDistributedEventHandler<TEvent>
+    : IEventHandler<TEvent>
 {
     /// <summary>
     /// Delegate used to handle the event.

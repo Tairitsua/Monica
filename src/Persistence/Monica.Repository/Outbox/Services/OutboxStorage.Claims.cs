@@ -10,10 +10,9 @@ namespace Monica.Repository.Outbox.Services;
 internal sealed partial class OutboxStorage<TDbContext>
 {
     private static readonly ConditionalWeakTable<IModel, string> CLAIM_SQL = new();
-    private static readonly ConditionalWeakTable<IModel, string> SHARED_CLAIM_SQL = new();
 
     private async Task<List<OutboxMessage>> ClaimAsync(TDbContext db, long afterSequence, int count,
-        string[]? eligibleTargets, CancellationToken cancellationToken)
+        string[] eligibleKeys, CancellationToken cancellationToken)
     {
         var rows = db.Set<OutboxMessage>();
         var lease = Guid.NewGuid();
@@ -21,11 +20,8 @@ internal sealed partial class OutboxStorage<TDbContext>
         {
             // One autocommitted statement locks only available rows and returns only the winning payloads.
             // Fully consume/dispose the reader before starting sends so the claim commit is confirmed.
-            var sql = eligibleTargets is null ? CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, false))
-                : SHARED_CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, true));
-            object[] parameters = eligibleTargets is null
-                ? [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds]
-                : [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds, eligibleTargets];
+            var sql = CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db));
+            object[] parameters = [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds, eligibleKeys];
             var claimed = await rows.FromSqlRaw(sql, parameters).AsNoTracking().ToListAsync(cancellationToken);
             claimed.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
             return claimed;
@@ -33,8 +29,7 @@ internal sealed partial class OutboxStorage<TDbContext>
 
         // Portable fallback retains conditional claims and fetches payloads only after winning ownership.
         var now = time.GetUtcNow().UtcDateTime;
-        var eligible = eligibleTargets is null ? rows.Where(x => x.DeliveryTarget == null)
-            : rows.Where(x => x.DeliveryTarget != null && eligibleTargets.Contains(x.DeliveryTarget));
+        var eligible = rows.Where(x => eligibleKeys.Contains(x.ServiceKey));
         // A leased or backed-off predecessor still owns the head of its stream.
         var heads = eligible.Where(x => x.OutboxPosition == null || !rows.Any(prior =>
             prior.DeliveredAtUtc == null && prior.TransportKey == x.TransportKey &&
@@ -43,7 +38,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         var keys = await heads.Where(x => x.Sequence > afterSequence && x.DeliveredAtUtc == null
                 && (x.NextAttemptAtUtc == null || x.NextAttemptAtUtc <= now)
                 && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= now))
-            .OrderBy(x => x.DeliveredAtUtc).ThenBy(x => x.Sequence).Select(x => x.Sequence).Take(count).ToListAsync(cancellationToken);
+            .OrderBy(x => x.Sequence).Select(x => x.Sequence).Take(count).ToListAsync(cancellationToken);
         if (keys.Count == 0) return [];
         now = time.GetUtcNow().UtcDateTime;
         // Repository timestamps may have whole-second precision. Round up so storage cannot shorten a claim.
@@ -66,13 +61,20 @@ internal sealed partial class OutboxStorage<TDbContext>
         return provider.Contains("Npgsql", StringComparison.Ordinal) || provider.Contains("Gauss", StringComparison.Ordinal);
     }
 
-    private static string BuildClaimSql(TDbContext db, bool shared)
+    private sealed class OutboxSql(TDbContext db)
     {
-        var entity = db.Model.FindEntityType(typeof(OutboxMessage))!;
-        var table = StoreObjectIdentifier.Table(entity.GetTableName()!, entity.GetSchema());
-        var sql = db.GetService<ISqlGenerationHelper>();
-        string Column(string name) => sql.DelimitIdentifier(entity.FindProperty(name)!.GetColumnName(table)!);
-        var name = sql.DelimitIdentifier(table.Name, table.Schema);
+        private readonly IEntityType _entity = db.Model.FindEntityType(typeof(OutboxMessage))!;
+        private readonly ISqlGenerationHelper _sql = db.GetService<ISqlGenerationHelper>();
+        public string Table => _sql.DelimitIdentifier(_entity.GetTableName()!, _entity.GetSchema());
+        public string Column(string name) => _sql.DelimitIdentifier(_entity.FindProperty(name)!
+            .GetColumnName(StoreObjectIdentifier.Table(_entity.GetTableName()!, _entity.GetSchema()))!);
+    }
+
+    private static string BuildClaimSql(TDbContext db)
+    {
+        var mapping = new OutboxSql(db);
+        var name = mapping.Table;
+        string Column(string property) => mapping.Column(property);
         var sequence = Column(nameof(OutboxMessage.Sequence));
         var delivered = Column(nameof(OutboxMessage.DeliveredAtUtc));
         var retry = Column(nameof(OutboxMessage.NextAttemptAtUtc));
@@ -81,14 +83,12 @@ internal sealed partial class OutboxStorage<TDbContext>
         var until = Column(nameof(OutboxMessage.LeaseUntilUtc));
         var token = Column(nameof(OutboxMessage.LeaseId));
         var attempts = Column(nameof(OutboxMessage.Attempts));
-        var capability = shared ? $"AND {Column(nameof(OutboxMessage.DeliveryTarget))} = ANY ({{4}})"
-            : $"AND {Column(nameof(OutboxMessage.DeliveryTarget))} IS NULL";
-        // Including the constant-null delivery column in the order exposes the full index order to both planners.
+        var service = Column(nameof(OutboxMessage.ServiceKey));
         return $$"""
             WITH due AS (
                 SELECT candidate.{{sequence}} FROM {{name}} AS candidate
                 WHERE {{sequence}} > {0} AND {{delivered}} IS NULL
-                  {{capability}}
+                  AND {{service}} = ANY ({4})
                   AND (candidate.{{position}} IS NULL OR NOT EXISTS (
                       SELECT 1 FROM {{name}} AS predecessor
                       WHERE predecessor.{{delivered}} IS NULL AND predecessor.{{key}} = candidate.{{key}}
@@ -97,7 +97,7 @@ internal sealed partial class OutboxStorage<TDbContext>
                   ))
                   AND ({{retry}} IS NULL OR {{retry}} <= (statement_timestamp() AT TIME ZONE 'UTC'))
                   AND ({{until}} IS NULL OR {{until}} <= (statement_timestamp() AT TIME ZONE 'UTC'))
-                ORDER BY {{delivered}}, {{sequence}} LIMIT {1} FOR UPDATE SKIP LOCKED
+                ORDER BY {{sequence}} LIMIT {1} FOR UPDATE SKIP LOCKED
             )
             UPDATE {{name}} AS message
             SET {{token}} = {2},

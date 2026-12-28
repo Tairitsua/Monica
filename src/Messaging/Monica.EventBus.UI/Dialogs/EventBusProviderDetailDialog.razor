@@ -117,7 +117,7 @@
                                                                 <td data-label="@L["Providers:Columns:Topic"]"><code>@context.TopicName</code></td>
                                                                 <td data-label="@L["ProviderInspector:Registration"]"><span class="provider-inspector-state" data-tone="@context.StateRole">@L.GetSubscriptionStateText(context.State)</span></td>
                                                                 <td data-label="@L["ProviderInspector:Runtime"]">
-                                                                    @if (context.Scope == EventSubscriptionScope.Local) { <span class="provider-inspector-unreported">@L["ProviderInspector:NotApplicable"]</span> }
+                                                                    @if (context.Scope == EventTransportLocality.InProcess) { <span class="provider-inspector-unreported">@L["ProviderInspector:NotApplicable"]</span> }
                                                                     else if (context.TopicStatus is { } status) { <span class="provider-inspector-state" data-tone="@SubscriptionViewModel.GetRuntimeStateRole(status.State)">@L.GetTopicRuntimeStateText(status.State)</span> }
                                                                     else { <span class="provider-inspector-unreported">@L["ProviderInspector:NotReported"]</span> }
                                                                 </td>
@@ -202,7 +202,7 @@
             ActiveSubscriptionCount = Provider.ActiveSubscriptionCount, UnhealthyTopicCount = Provider.UnhealthyTopicCount
         };
         _subscriptions = Subscriptions.Where(subscription => string.Equals(subscription.ServiceKey, _provider.ServiceKey, StringComparison.Ordinal)
-            && subscription.Scope == (_provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local)).Select(EventBusWorkbenchState.CloneSubscription).ToList();
+            && subscription.Scope == (_provider.IsDistributed ? EventTransportLocality.CrossHost : EventTransportLocality.InProcess)).Select(EventBusWorkbenchState.CloneSubscription).ToList();
         _capturedAt = CapturedAt ?? DateTimeOffset.UtcNow;
         _activeTabIndex = 0;
         ResetOptions();

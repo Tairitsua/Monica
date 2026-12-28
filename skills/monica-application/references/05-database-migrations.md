@@ -63,7 +63,7 @@ Changing a history location after deployment requires an explicit transfer of th
 Every physical table has exactly one migration owner. The key includes **database, schema and table**, not just the database name:
 
 - Contexts sharing the same Outbox/Inbox tables choose one migration owner and exclude those tables from the other contexts' migration models, following [transactional events](../../monica-infra-persistence/references/transactional-events.md).
-- Existing distinct Outbox/Inbox stores are not merged merely because their unqualified names match. A shared-store transition must reconcile delivery, receipt identity, local-handler eligibility and maintenance scope with the actual physical target.
+- Existing distinct Outbox/Inbox stores are not merged merely because their unqualified names match. A shared-store transition must reconcile delivery, receipt identity, transport keys and host eligibility with the actual physical target.
 - Lease and framework tables follow the same common infrastructure layout and physical-object ownership rule. Sharing a database does not automatically merge coordination authorities or queues.
 - Transferring ownership is a schema transition: review the generated operations and snapshots for every previous and new owner. `ExcludeFromMigrations` on today's model does not rewrite old migrations, transfer data, or neutralize old `CreateTable` operations.
 

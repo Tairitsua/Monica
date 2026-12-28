@@ -110,12 +110,7 @@ public interface IEventSubscriptionRegistry : IObservable<EventSubscriptionChang
     /// <returns>Subscriptions in the state</returns>
     IReadOnlyList<IEventSubscription> GetByState(EventSubscriptionState state);
 
-    /// <summary>
-    /// Gets all subscriptions for a specific scope.
-    /// </summary>
-    /// <param name="scope">EventSubscription scope</param>
-    /// <returns>Subscriptions for the scope</returns>
-    IReadOnlyList<IEventSubscription> GetByScope(EventSubscriptionScope scope);
+
 
     #endregion
 

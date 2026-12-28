@@ -58,7 +58,7 @@ public class EventBusProviderDiscoveryService(
         {
             var subscriptions = subscriptionManager.GetAll().AsEnumerable()
                 .Where(subscription => !EventBusTestMetadataKeys.IsTestListenerSubscription(subscription))
-                .Select(subscription => (subscription.Scope, subscription.ServiceKey, subscription.State));
+                .Select(subscription => (subscription.Locality, subscription.ServiceKey, subscription.State));
             IReadOnlyList<TopicSubscriptionStatus> topics = providers.Any(provider => provider.IsDistributed)
                 ? topicStatusStore.GetAll()
                 : [];
@@ -79,25 +79,10 @@ public class EventBusProviderDiscoveryService(
             var providers = new List<EventBusProviderInfo>();
 
             // Inspect registrations without constructing gateways, transports or external clients.
-            var inspector = serviceProvider.GetRequiredService<IServiceProviderIsService>();
-            var keyedInspector = serviceProvider.GetService<IServiceProviderIsKeyedService>();
-            if (inspector.IsService(typeof(ILocalEventBus)))
-                providers.Add(CreateLocalProviderInfo(null));
-            if (inspector.IsService(typeof(IDistributedEventBus)) && inspector.IsService(typeof(IEventTransport)))
-                providers.Add(CreateDistributedProviderInfo(null));
-
-            var keys = application.Modules.GetKeyedServiceKeys(typeof(ModuleEventBus))
-                .Concat(ProviderSnapshots.SelectMany(snapshot => application.Modules.GetKeyedServiceKeys(snapshot.ModuleType)))
-                .Concat(subscriptionManager.GetAll().Select(subscription => subscription.ServiceKey).OfType<string>())
-                .Distinct(StringComparer.Ordinal);
-            foreach (var key in keys)
-            {
-                if (keyedInspector?.IsKeyedService(typeof(ILocalEventBus), key) == true)
-                    providers.Add(CreateLocalProviderInfo(key));
-                if (keyedInspector?.IsKeyedService(typeof(IDistributedEventBus), key) == true &&
-                    keyedInspector.IsKeyedService(typeof(IEventTransport), key))
-                    providers.Add(CreateDistributedProviderInfo(key));
-            }
+            foreach (var route in serviceProvider.GetServices<EventTransportRegistration>())
+                providers.Add(route.Locality == EventTransportLocality.InProcess
+                    ? CreateLocalProviderInfo(route.ServiceKey)
+                    : CreateDistributedProviderInfo(route.ServiceKey));
 
             return Result.Success(providers);
         }
@@ -110,11 +95,11 @@ public class EventBusProviderDiscoveryService(
     /// <summary>Populates fresh provider descriptions once from the caller's visible subscriptions and topic statuses.</summary>
     internal static void PopulateCounts(
         IReadOnlyList<EventBusProviderInfo> providers,
-        IEnumerable<(EventSubscriptionScope Scope, string? ServiceKey, EventSubscriptionState State)> subscriptions,
+        IEnumerable<(EventTransportLocality Scope, string? ServiceKey, EventSubscriptionState State)> subscriptions,
         IReadOnlyList<TopicSubscriptionStatus> topics)
     {
         var byKey = providers.ToDictionary(provider => (
-            provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local, provider.ServiceKey));
+            provider.IsDistributed ? EventTransportLocality.CrossHost : EventTransportLocality.InProcess, provider.ServiceKey));
         foreach (var (scope, key, state) in subscriptions)
         {
             if (!byKey.TryGetValue((scope, key), out var provider)) continue;
@@ -125,64 +110,8 @@ public class EventBusProviderDiscoveryService(
         foreach (var topic in topics)
         {
             if (!SubscriptionViewModel.HasDeliveryProblem(topic)) continue;
-            if (byKey.TryGetValue((EventSubscriptionScope.Distributed, topic.ServiceKey), out var provider))
+            if (byKey.TryGetValue((EventTransportLocality.CrossHost, topic.ServiceKey), out var provider))
                 provider.UnhealthyTopicCount++;
-        }
-    }
-
-    /// <summary>
-    /// Get Local Provider based on service key
-    /// </summary>
-    internal Result<ILocalEventBus> GetLocalProvider(string? serviceKey)
-    {
-        try
-        {
-            ILocalEventBus? provider = serviceKey == null
-                ? serviceProvider.GetService<ILocalEventBus>()
-                : serviceProvider.GetKeyedService<ILocalEventBus>(serviceKey);
-
-            if (provider == null)
-            {
-                return Result.Failure<ILocalEventBus>(localizer[
-                    "Services:Providers:LocalNotFound",
-                    serviceKey ?? localizer["Services:Common:DefaultProviderKey"].Value]);
-            }
-
-            return Result.Success(provider);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "获取 Local Provider 失败: {Key}", serviceKey);
-            return Result.Failure<ILocalEventBus>(localizer["Services:Providers:GetProviderFailed"]);
-        }
-    }
-
-    /// <summary>
-    /// Get Distributed Provider based on service key
-    /// </summary>
-    internal Result<IDistributedEventBus> GetDistributedProvider(string? serviceKey)
-    {
-        try
-        {
-            IDistributedEventBus? provider = serviceKey == null
-                ? serviceProvider.GetService<IDistributedEventBus>()
-                : serviceProvider.GetKeyedService<IDistributedEventBus>(serviceKey);
-
-            if (provider == null || (serviceKey == null
-                    ? serviceProvider.GetService<IEventTransport>()
-                    : serviceProvider.GetKeyedService<IEventTransport>(serviceKey)) is null)
-            {
-                return Result.Failure<IDistributedEventBus>(localizer[
-                    "Services:Providers:DistributedNotFound",
-                    serviceKey ?? localizer["Services:Common:DefaultProviderKey"].Value]);
-            }
-
-            return Result.Success(provider);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "获取 Distributed Provider 失败: {Key}", serviceKey);
-            return Result.Failure<IDistributedEventBus>(localizer["Services:Providers:GetProviderFailed"]);
         }
     }
 

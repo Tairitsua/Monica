@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Monica.EventBus.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EventBus.UI.State;
 using Monica.Modules;
@@ -12,10 +14,12 @@ internal sealed class EventBusWorkbenchScenarioFactory : MonicaTestApplicationFa
         builder.AddAuthorization(auth => auth.ForGroup(EventBusPermissions.Group).AllowAnonymous());
         builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         builder.AddEventBus(options => options.DisableAutoDiscovery = true)
-            .UseNoOpDistributedEventBus()
-            .AddKeyedLocalEventBus("default")
-            .AddKeyedLocalEventBus("orders")
-            .AddKeyedLocalEventBus("Orders");
+            .UseInProcess()
+            .UseInProcess("default")
+            .UseInProcess("orders")
+            .UseInProcess("Orders");
+        builder.AddEventBus().ConfigureServices(context => context.Services.AddSingleton(
+            new EventTransportRegistration("external", EventTransportLocality.CrossHost)));
         builder.AddEventBusUI();
     }
 }

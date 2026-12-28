@@ -30,20 +30,20 @@ public static class ModuleConfigurationEventBusBuilderExtensions
     /// </summary>
     /// <remarks>The selected distributed EventBus must support per-instance subscriptions.</remarks>
     /// <param name="module">The Configuration registration that will include the EventBus bridge.</param>
-    /// <param name="distributedEventBusServiceKey">The keyed <see cref="IDistributedEventBus"/> service key.</param>
+    /// <param name="serviceKey">The keyed <see cref="IEventBus"/> service key.</param>
     /// <param name="action">Optional bridge option configuration.</param>
     /// <returns>The original Configuration registration for further composition.</returns>
     public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseEventBus(
         this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module,
-        string distributedEventBusServiceKey,
+        string serviceKey,
         Action<ModuleConfigurationEventBusOption>? action = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(distributedEventBusServiceKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceKey);
 
         return module.UseEventBus(options =>
         {
             action?.Invoke(options);
-            options.DistributedEventBusServiceKey = distributedEventBusServiceKey;
+            options.ServiceKey = serviceKey;
         });
     }
 }

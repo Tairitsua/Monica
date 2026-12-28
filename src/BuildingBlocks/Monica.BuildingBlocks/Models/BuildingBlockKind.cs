@@ -26,13 +26,9 @@ public enum BuildingBlockKind
     /// </summary>
     DomainEvent = 5,
     /// <summary>
-    /// Distributed event handler, including explicit batch consumers.
+    /// Event handler, including explicit batch consumers.
     /// </summary>
-    DistributedEventHandler = 6,
-    /// <summary>
-    /// Local event handler.
-    /// </summary>
-    LocalEventHandler = 7,
+    EventHandler = 6,
     /// <summary>
     /// Startup data seeder.
     /// </summary>

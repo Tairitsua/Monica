@@ -252,7 +252,7 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var source = await scope.Resolve<ILocalEventBus>().SubscribeAsync<TestEventMessage>(
+        var source = await scope.Resolve<IEventBus>().SubscribeAsync<TestEventMessage>(
             (_, _) => Task.CompletedTask, "diagnostics.row-overlap");
         var entered = Signal();
         var release = Signal();
@@ -305,7 +305,7 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var source = await scope.Resolve<ILocalEventBus>().SubscribeAsync<TestEventMessage>(
+        var source = await scope.Resolve<IEventBus>().SubscribeAsync<TestEventMessage>(
             (_, _) => Task.CompletedTask, "diagnostics.row-restart");
         var started = await service.StartRuntimeListenerAsync(source.Id);
         started.Status.Should().Be(ResultStatus.Ok);
@@ -357,7 +357,7 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var bus = scope.Resolve<ILocalEventBus>();
+        var bus = scope.Resolve<IEventBus>();
         var source = await bus.SubscribeAsync<TestEventMessage>((_, _) => Task.CompletedTask, "diagnostics.row-retained");
         var started = await service.StartRuntimeListenerAsync(source.Id);
         started.Status.Should().Be(ResultStatus.Ok);
@@ -398,7 +398,7 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var source = await scope.Resolve<ILocalEventBus>().SubscribeAsync<TestEventMessage>(
+        var source = await scope.Resolve<IEventBus>().SubscribeAsync<TestEventMessage>(
             (_, _) => Task.CompletedTask, "diagnostics.row-retirement");
         var entered = Signal();
         var release = Signal();
@@ -454,7 +454,7 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var source = await scope.Resolve<ILocalEventBus>().SubscribeAsync<TestEventMessage>(
+        var source = await scope.Resolve<IEventBus>().SubscribeAsync<TestEventMessage>(
             (_, _) => Task.CompletedTask, "diagnostics.row-dispose-retry");
         var started = await service.StartRuntimeListenerAsync(source.Id);
         started.Status.Should().Be(ResultStatus.Ok);

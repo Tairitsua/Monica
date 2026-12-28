@@ -87,8 +87,7 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
         // only constructions of definitions already in this host's discovery scope; excluded contracts stay absent.
         var referencedTypes = _unitsByFullName.Values.Select(static unit => unit switch
         {
-            DistributedEventHandlerBuildingBlock handler => handler.EventType,
-            LocalEventHandlerBuildingBlock handler => handler.EventType,
+            EventHandlerBuildingBlock handler => handler.EventType,
             _ => null
         }).OfType<Type>().Distinct().ToArray();
         foreach (var type in referencedTypes)

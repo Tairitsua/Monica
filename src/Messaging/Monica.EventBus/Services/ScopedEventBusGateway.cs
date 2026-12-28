@@ -7,12 +7,11 @@ using Monica.EventBus.Models;
 namespace Monica.EventBus.Services;
 
 /// <summary>Applies durable publishing policy before delegating ordinary events to a provider.</summary>
-public abstract class ScopedEventBusGateway(
+public sealed class ScopedEventBusGateway(
     IEventBus provider,
     IEventMessageFactory messageFactory,
     IServiceProvider services,
-    EventSubscriptionScope scope,
-    string? serviceKey) : IEventBus
+    string? serviceKey = null) : IEventBus
 {
     public IEventSubscriptionRegistry Subscriptions => provider.Subscriptions;
 
@@ -35,7 +34,7 @@ public abstract class ScopedEventBusGateway(
         {
             ValidateExactType(eventType, eventData!);
             EnsureDurableTransport(eventType);
-            return [messageFactory.Prepare(eventType, eventData!, scope, topicName, serviceKey)];
+            return [messageFactory.Prepare(eventType, eventData!, topicName, serviceKey)];
         }, cancellationToken);
     }
 
@@ -61,7 +60,7 @@ public abstract class ScopedEventBusGateway(
                 }
 
                 // Capture the complete batch before staging its first row.
-                return values.Select(value => messageFactory.Prepare(eventType, value, scope,
+                return values.Select(value => messageFactory.Prepare(eventType, value,
                     topicName, serviceKey)).ToArray();
             }, cancellationToken);
             return;
@@ -116,27 +115,12 @@ public abstract class ScopedEventBusGateway(
 
     private void EnsureDurableTransport(Type eventType)
     {
-        if (scope == EventSubscriptionScope.Distributed &&
-            (serviceKey is null
+        if ((serviceKey is null
                 ? services.GetService<IEventTransport>()
                 : services.GetKeyedService<IEventTransport>(serviceKey)) is null)
         {
             throw new InvalidOperationException(
-                $"Durable distributed event '{eventType}' requires a real distributed transport provider.");
+                $"Durable event '{eventType}' requires an event transport.");
         }
     }
 }
-
-/// <summary>Scoped application gateway for a singleton local provider.</summary>
-public sealed class ScopedLocalEventBusGateway(
-    ILocalEventBus provider, IEventMessageFactory factory, IServiceProvider services,
-    string? serviceKey = null)
-    : ScopedEventBusGateway(provider, factory, services, EventSubscriptionScope.Local, serviceKey),
-        ILocalEventBus;
-
-/// <summary>Scoped application gateway for a singleton distributed provider.</summary>
-public sealed class ScopedDistributedEventBusGateway(
-    IDistributedEventBus provider, IEventMessageFactory factory, IServiceProvider services,
-    string? serviceKey = null)
-    : ScopedEventBusGateway(provider, factory, services, EventSubscriptionScope.Distributed, serviceKey),
-        IDistributedEventBus;

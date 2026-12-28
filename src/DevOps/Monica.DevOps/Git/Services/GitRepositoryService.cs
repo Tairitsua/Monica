@@ -2,12 +2,9 @@ using System.Diagnostics;
 using LibGit2Sharp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.DependencyInjection;
-using Monica.DevOps.Git.Events;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
 using Monica.DevOps.Git.Support;
-using Monica.EventBus.Abstractions;
 using Monica.Modules;
 
 namespace Monica.DevOps.Git.Services;
@@ -18,7 +15,6 @@ namespace Monica.DevOps.Git.Services;
 public sealed class GitRepositoryService(
     IOptions<ModuleGitOption> options,
     GitCredentialManager credentialManager,
-    IServiceScopeFactory serviceScopeFactory,
     ILogger<GitRepositoryService> logger,
     TimeProvider? timeProvider = null) : IGitRepositoryService
 {
@@ -39,12 +35,6 @@ public sealed class GitRepositoryService(
             StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SemaphoreSlim> _locks = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Creates the default service and records Git activity with the host system clock.</summary>
-    public GitRepositoryService(IOptions<ModuleGitOption> options, GitCredentialManager credentialManager,
-        IServiceScopeFactory serviceScopeFactory, ILogger<GitRepositoryService> logger)
-        : this(options, credentialManager, serviceScopeFactory, logger, null)
-    {
-    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<GitRepositoryStatus>> GetRepositoriesAsync(CancellationToken cancellationToken = default)
@@ -184,14 +174,6 @@ public sealed class GitRepositoryService(
                     Message = syncMessage
                 }, clock);
 
-                await PublishUpdatedEventAsync(
-                    registration,
-                    previousCommit,
-                    currentCommit,
-                    hasChanges,
-                    trigger,
-                    targetBranchName,
-                    cancellationToken);
 
                 logger.LogInformation(
                     "Git repository '{RepositoryId}' synchronized via {Trigger}. Branch={Branch}, Commit={Commit}",
@@ -288,7 +270,6 @@ public sealed class GitRepositoryService(
 
                 state.CompleteDeletion(deleteMessage);
                 _history.Complete(activity with { Outcome = GitHistoryOutcome.Deleted, Message = deleteMessage }, clock);
-                await PublishDeletedEventAsync(registration.Id, resolvedLocalPath, pathExisted, cancellationToken);
 
                 logger.LogInformation(
                     "Deleted local Git repository working copy '{RepositoryId}' at '{LocalPath}'",
@@ -681,53 +662,6 @@ public sealed class GitRepositoryService(
     private static bool IsRetryableDeleteException(Exception exception)
     {
         return exception is IOException or UnauthorizedAccessException;
-    }
-
-    private async Task PublishUpdatedEventAsync(
-        GitRepositoryRegistration registration,
-        string? previousCommit,
-        string? currentCommit,
-        bool hasChanges,
-        GitSyncTrigger trigger,
-        string? branch,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var eventScope = serviceScopeFactory.CreateScope();
-            await eventScope.ServiceProvider.GetRequiredService<ILocalEventBus>().PublishAsync(new GitRepositoryUpdatedEvent(
-                registration.Id,
-                trigger,
-                previousCommit,
-                currentCommit,
-                hasChanges,
-                DateTimeOffset.UtcNow,
-                registration.Provider,
-                branch), cancellationToken: cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to publish Git repository update event for '{RepositoryId}'", registration.Id);
-        }
-    }
-
-    private async Task PublishDeletedEventAsync(
-        string repositoryId,
-        string resolvedLocalPath,
-        bool pathExisted,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var eventScope = serviceScopeFactory.CreateScope();
-            await eventScope.ServiceProvider.GetRequiredService<ILocalEventBus>().PublishAsync(
-                new GitRepositoryDeletedEvent(repositoryId, resolvedLocalPath, pathExisted, _clock.GetUtcNow()),
-                cancellationToken: cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to publish Git repository deleted event for '{RepositoryId}'", repositoryId);
-        }
     }
 
     private static string? ResolveTargetBranchName(

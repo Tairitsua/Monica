@@ -55,7 +55,7 @@ public static class ReferenceApplicationComposition
             options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
         monica.AddHealthCheck();
         monica.AddConfiguration(configurationInputs ?? MonicaConfigurationInputPlan.Create(inputs => inputs.UseFileConfigurationStore()));
-        monica.AddEventBus().UseNoOpDistributedEventBus();
+        monica.AddEventBus().UseInProcess();
         monica.AddResultEnvelope();
         monica.AddWebApi();
         monica.AddUIHost(options =>

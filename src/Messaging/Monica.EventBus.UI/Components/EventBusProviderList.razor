@@ -91,7 +91,7 @@
                         @foreach (var provider in group)
                         {
                             var href = Workbench.InspectionLink("provider", provider.UniqueId);
-                            var rows = subscriptions.Where(row => row.Scope == (provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local)
+                            var rows = subscriptions.Where(row => row.Scope == (provider.IsDistributed ? EventTransportLocality.CrossHost : EventTransportLocality.InProcess)
                                 && string.Equals(row.ServiceKey, provider.ServiceKey, StringComparison.Ordinal)).ToArray();
                             var denominator = Math.Max(1, subscriptions.Count);
                             var share = L["Precision:PvShare", provider.SubscriptionCount, subscriptions.Count];

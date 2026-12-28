@@ -20,8 +20,10 @@ public class EventSubscriptionRegistry(
     ILogger<EventSubscriptionRegistry> logger,
     ITypeActivationPolicy? activation = null,
     MonicaApplication? application = null,
-    IRolePlacement? placement = null) : IEventSubscriptionRegistry, IRuntimeResourceSource
+    IRolePlacement? placement = null,
+    IEnumerable<EventTransportRegistration>? transports = null) : IEventSubscriptionRegistry, IRuntimeResourceSource
 {
+    private readonly EventTransportRegistration[] _routes = transports?.ToArray() ?? [];
     private readonly ConcurrentQueue<EventSubscriptionChange> _notificationQueue = new();
     private readonly ConcurrentDictionary<EventSubscriptionId, EventSubscription> _subscriptions = new();
     private readonly ConcurrentDictionary<Guid, IObserver<EventSubscriptionChange>> _observers = new();
@@ -29,9 +31,9 @@ public class EventSubscriptionRegistry(
     private int _isDispatchingNotifications;
     private readonly object _registrationLock = new();
 
-    /// <summary>Reads distributed subscriptions and their own transport state without probing or constructing handlers.</summary>
+    /// <summary>Reads cross-host subscriptions and their own transport state without probing or constructing handlers.</summary>
     IEnumerable<RuntimeResource> IRuntimeResourceSource.GetResources() => _subscriptions.Values
-        .Where(subscription => subscription.Scope == EventSubscriptionScope.Distributed)
+        .Where(subscription => subscription.Locality == EventTransportLocality.CrossHost)
         .Select(subscription => subscription.Capture());
 
     #region EventSubscription CRUD
@@ -44,7 +46,7 @@ public class EventSubscriptionRegistry(
         cancellationToken.ThrowIfCancellationRequested();
 
         var handler = descriptor.HandlerFactory.GetHandlerType();
-        if (descriptor.Scope == EventSubscriptionScope.Distributed && descriptor.WorkloadOwner is null && handler is not null)
+        if (descriptor.WorkloadOwner is null && handler is not null)
         {
             descriptor = descriptor with
             {
@@ -60,15 +62,16 @@ public class EventSubscriptionRegistry(
 
         var eachInstance = descriptor.ReceiveOnEachInstance
             || handler?.IsDefined(typeof(ReceiveOnEachInstanceAttribute), inherit: true) == true;
-        if (eachInstance && descriptor.Scope != EventSubscriptionScope.Distributed)
-            throw new ArgumentException("Per-instance delivery requires a distributed subscription.", nameof(descriptor));
-        var mode = descriptor.Scope == EventSubscriptionScope.Local
-            ? ActivationMode.Automatic
-            : activation?.GetActivation(handler ?? typeof(EventSubscription),
-                TypeActivationKind.ExternalSubscription, descriptor.RegistrationOwner) ?? ActivationMode.Automatic;
-        var roleId = descriptor.Scope == EventSubscriptionScope.Distributed
-            ? placement?.GetRoleId(handler ?? typeof(EventSubscription), descriptor.RegistrationOwner) : null;
-        var subscription = new EventSubscription(descriptor, mode, eachInstance ? _hostInstanceId : null, roleId);
+        var locality = _routes.FirstOrDefault(r => r.ServiceKey == descriptor.ServiceKey)?.Locality
+            ?? EventTransportLocality.CrossHost;
+        var inProcess = locality == EventTransportLocality.InProcess;
+        if (eachInstance && inProcess)
+            throw new ArgumentException("Per-instance delivery requires a cross-host transport.", nameof(descriptor));
+        var mode = activation?.GetActivation(handler ?? typeof(EventSubscription),
+            TypeActivationKind.ExternalSubscription, descriptor.RegistrationOwner) ?? ActivationMode.Automatic;
+        if (inProcess && mode == ActivationMode.Manual) mode = ActivationMode.Automatic;
+        var roleId = placement?.GetRoleId(handler ?? typeof(EventSubscription), descriptor.RegistrationOwner);
+        var subscription = new EventSubscription(descriptor, mode, eachInstance ? _hostInstanceId : null, roleId, locality);
         application?.RecordActivation(new ResourceActivation
         {
             Key = $"EventBus:{descriptor.ServiceKey ?? "default"}:{descriptor.TopicName}:{descriptor.WorkloadOwner ?? "unowned"}:{handler?.FullName ?? subscription.Id.ToString()}",
@@ -81,27 +84,24 @@ public class EventSubscriptionRegistry(
             {
                 ActivationMode.Manual => ResourceActivationReasonCode.TestDeliveryOnly,
                 ActivationMode.Disabled => ResourceActivationReasonCode.OwnerIneligible,
-                _ => descriptor.Scope == EventSubscriptionScope.Local
+                _ => inProcess
                     ? ResourceActivationReasonCode.PassiveLocal : ResourceActivationReasonCode.AutomaticAdmitted
             },
             Reason = mode switch
             {
                 ActivationMode.Manual => "Held for explicit local test delivery; no transport subscription.",
                 ActivationMode.Disabled => "The subscription owner is not eligible in this process.",
-                _ => descriptor.Scope == EventSubscriptionScope.Local ? "Passive in-process subscription." : "Automatic subscription permitted."
+                _ => inProcess ? "Passive in-process subscription." : "Automatic subscription permitted."
             }
         });
  
         lock (_registrationLock)
         {
             var isBatch = ((IEventSubscription)subscription).IsBatch;
-            if (isBatch && (typeof(IDistributedEventHandler<>).MakeGenericType(descriptor.EventType).IsAssignableFrom(handler)
-                || typeof(ILocalEventHandler<>).MakeGenericType(descriptor.EventType).IsAssignableFrom(handler)))
-                throw new InvalidOperationException("A batch handler cannot also implement a single-event contract for the same event.");
-            if (isBatch && descriptor.Scope != EventSubscriptionScope.Distributed)
-                throw new InvalidOperationException("Batch handlers require a distributed subscription.");
-            if (descriptor.Scope == EventSubscriptionScope.Distributed && _subscriptions.Values.Any(existing =>
-                    existing.Scope == descriptor.Scope && existing.ServiceKey == descriptor.ServiceKey
+            if (isBatch && typeof(IEventHandler<>).MakeGenericType(descriptor.EventType).IsAssignableFrom(handler))
+                throw new InvalidOperationException("A handler must choose one delivery contract per event.");
+            if (_subscriptions.Values.Any(existing =>
+                    existing.ServiceKey == descriptor.ServiceKey
                     && existing.TopicName == descriptor.TopicName && existing.WorkloadOwner == descriptor.WorkloadOwner
                     && existing.ReceiverInstanceId == subscription.ReceiverInstanceId
                     && (isBatch || ((IEventSubscription)existing).IsBatch)))
@@ -307,10 +307,6 @@ public class EventSubscriptionRegistry(
         return _subscriptions.Values.Where(s => s.State == state).ToList();
     }
 
-    public IReadOnlyList<IEventSubscription> GetByScope(EventSubscriptionScope scope)
-    {
-        return _subscriptions.Values.Where(s => s.Scope == scope).ToList();
-    }
 
     #endregion
 

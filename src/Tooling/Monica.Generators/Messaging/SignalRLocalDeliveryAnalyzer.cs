@@ -29,8 +29,8 @@ public sealed class SignalRLocalDeliveryAnalyzer : DiagnosticAnalyzer
             if (hub is null || marker is null) return;
 
             const string handlers = "Monica.EventBus.Abstractions.Handlers.";
-            var single = start.Compilation.GetTypeByMetadataName(handlers + "IDistributedEventHandler`1");
-            var batch = start.Compilation.GetTypeByMetadataName(handlers + "IDistributedBatchEventHandler`1");
+            var single = start.Compilation.GetTypeByMetadataName(handlers + "IEventHandler`1");
+            var batch = start.Compilation.GetTypeByMetadataName(handlers + "IBatchEventHandler`1");
             var comparer = SymbolEqualityComparer.Default;
             start.RegisterOperationAction(c =>
             {

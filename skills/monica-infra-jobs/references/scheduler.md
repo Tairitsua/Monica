@@ -53,7 +53,7 @@ Chain `UseSchedulerScope(scopeKey)` after either store. The scope defaults to `D
 
 For a standalone host using `JobSchedulerDbContext`, verify a discovered definition after startup. See [durable workbench setup](scheduler-workbench.md#use-a-durable-store).
 
-For relational schema placement, `JobSchedulerDbContext` maps all scheduler tables and `MonicaLeases` for the [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md). Apply `UseMonicaTableLayout` and a stable `UseMonicaMigrationHistory` key in both `UseEfCoreStore` and the design-time factory. When sharing the database with Outbox, assign one lease migration owner and configure `ModuleJobSchedulerEfCoreOption.LeaseTable` consistently (`ExcludeFromMigrations = true` on non-owners).
+For relational schema placement, `JobSchedulerDbContext` maps all scheduler tables and `MonicaLeases` for the [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md). Apply `UseMonicaTableLayout` and a stable `UseMonicaMigrationHistory` key in both `UseEfCoreStore` and the design-time factory. When multiple contexts map the lease table, assign one lease migration owner and configure `ModuleJobSchedulerEfCoreOption.LeaseTable` consistently (`ExcludeFromMigrations = true` on non-owners).
 
 ## Declare recurring and triggered jobs
 

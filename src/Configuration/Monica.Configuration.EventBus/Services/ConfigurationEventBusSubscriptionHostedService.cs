@@ -28,14 +28,13 @@ internal sealed class ConfigurationEventBusSubscriptionHostedService(
 
         using var scope = serviceScopeFactory.CreateScope();
         var currentOptions = options.Value;
-        var eventBus = ConfigurationEventBusChangeNotifier.ResolveDistributedEventBus(scope.ServiceProvider, currentOptions);
+        var eventBus = ConfigurationEventBusChangeNotifier.ResolveEventBus(scope.ServiceProvider, currentOptions);
         _subscription = await eventBus.Subscriptions.SubscribeAsync(new EventSubscriptionDescriptor
         {
-            ServiceKey = string.IsNullOrWhiteSpace(currentOptions.DistributedEventBusServiceKey)
-                ? null : currentOptions.DistributedEventBusServiceKey,
+            ServiceKey = string.IsNullOrWhiteSpace(currentOptions.ServiceKey)
+                ? null : currentOptions.ServiceKey,
             EventType = typeof(ConfigurationReloadSignal),
             TopicName = currentOptions.TopicName,
-            Scope = EventSubscriptionScope.Distributed,
             ReceiveOnEachInstance = true,
             HandlerFactory = new ConfigurationReloadEventHandlerFactory(serviceScopeFactory, receiver),
             IsAutoDiscovered = false

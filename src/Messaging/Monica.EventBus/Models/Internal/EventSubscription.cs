@@ -9,7 +9,8 @@ namespace Monica.EventBus.Models.Internal;
 /// Concrete subscription implementation with lifecycle management.
 /// </summary>
 internal class EventSubscription(EventSubscriptionDescriptor descriptor, ActivationMode activation = ActivationMode.Automatic,
-    Guid? receiverInstanceId = null, string? roleId = null) : IEventSubscription
+    Guid? receiverInstanceId = null, string? roleId = null,
+    EventTransportLocality locality = EventTransportLocality.CrossHost) : IEventSubscription
 {
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private volatile EventSubscriptionState _state = activation switch
@@ -71,7 +72,7 @@ internal class EventSubscription(EventSubscriptionDescriptor descriptor, Activat
 
     #region Scope Information
 
-    public EventSubscriptionScope Scope { get; } = descriptor.Scope;
+    public EventTransportLocality Locality { get; } = locality;
 
     #endregion
 

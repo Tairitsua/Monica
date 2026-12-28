@@ -217,7 +217,7 @@ public sealed class EventSubscriptionRegistryTests
             EventType = typeof(TestEvent),
             TopicName = topicName,
             HandlerFactory = factory,
-            Scope = EventSubscriptionScope.Local
+
         };
     }
 

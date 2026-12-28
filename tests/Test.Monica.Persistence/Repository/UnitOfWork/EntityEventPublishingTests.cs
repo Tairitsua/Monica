@@ -37,7 +37,7 @@ public sealed class EntityEventPublishingTests
         await app.ExecuteAsync(async scope =>
         {
             scope.Resolve<IRepository<HardDeleteRow>>().Add(new() { Title = "manual business" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("pending"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("pending"), cancellationToken: Token);
         }, cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
         {
@@ -57,7 +57,7 @@ public sealed class EntityEventPublishingTests
         await app.ExecuteAsync(async scope =>
         {
             scope.Resolve<IRepository<HardDeleteRow>>().Add(new() { Title = "business" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(notice, cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(notice, cancellationToken: Token);
             notice.Value = "mutated";
         }, cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -77,7 +77,7 @@ public sealed class EntityEventPublishingTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => app.ExecuteAsync(async scope =>
         {
             scope.Resolve<IRepository<HardDeleteRow>>().Add(new() { Title = "rolled back" });
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("rolled back"), cancellationToken: Token);
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("rolled back"), cancellationToken: Token);
             await scope.Resolve<IUnitOfWorkManager>().Current!.FlushAsync(Token);
             throw new InvalidOperationException("abort");
         }, cancellationToken: Token));
@@ -136,7 +136,7 @@ public sealed class EntityEventPublishingTests
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
         await using var scope = app.CreateScope(Token);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("invalid"), cancellationToken: Token));
+            scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("invalid"), cancellationToken: Token));
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class EntityEventPublishingTests
         await app.ExecuteAsync(async scope =>
         {
             scope.Resolve<TestRepositoryDbContext>().HardDeleteRows.Add(new HardDeleteRow { Title = "handled publication failure" });
-            await Assert.ThrowsAnyAsync<Exception>(() => scope.Resolve<IDistributedEventBus>()
+            await Assert.ThrowsAnyAsync<Exception>(() => scope.Resolve<IEventBus>()
                 .PublishAsync(new UnserializableNotice(() => { }), cancellationToken: Token));
         }, cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -165,7 +165,7 @@ public sealed class EntityEventPublishingTests
         await app.ExecuteAsync(async scope =>
         {
             scope.Resolve<TestRepositoryDbContext>().HardDeleteRows.Add(new HardDeleteRow { Title = "handled publication failure" });
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scope.Resolve<IDistributedEventBus>()
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scope.Resolve<IEventBus>()
                 .PublishAsync(new IntegrationNotice("canceled"), cancellationToken: canceled.Token));
         }, cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -188,7 +188,7 @@ public sealed class EntityEventPublishingTests
         }).CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(async scope =>
         {
-            var bus = scope.Resolve<IDistributedEventBus>();
+            var bus = scope.Resolve<IEventBus>();
             await bus.PublishAsync(new IntegrationNotice("first"), cancellationToken: Token);
             await bus.PublishAsync(new IntegrationNotice("second"), cancellationToken: Token);
         }, cancellationToken: Token);
@@ -214,7 +214,7 @@ public sealed class EntityEventPublishingTests
         }).CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(async scope =>
         {
-            var bus = scope.Resolve<IDistributedEventBus>();
+            var bus = scope.Resolve<IEventBus>();
             await bus.PublishAsync(new IntegrationNotice("leased"), cancellationToken: Token);
             await bus.PublishAsync(new IntegrationNotice("due"), cancellationToken: Token);
         }, cancellationToken: Token);
@@ -241,7 +241,7 @@ public sealed class EntityEventPublishingTests
             services.AddSingleton<IEventTransport>(transport);
         }).CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(async scope =>
-            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("expired"), cancellationToken: Token),
+            await scope.Resolve<IEventBus>().PublishAsync(new IntegrationNotice("expired"), cancellationToken: Token),
             cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
         {
@@ -260,7 +260,7 @@ public sealed class EntityEventPublishingTests
     {
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(async scope =>
-            await scope.Resolve<ILocalEventBus>().PublishAsync(new LocalNotice("unhandled"), cancellationToken: Token),
+            await scope.Resolve<IServiceProvider>().GetRequiredKeyedService<IEventBus>("in-process").PublishAsync(new LocalNotice("unhandled"), cancellationToken: Token),
             cancellationToken: Token);
         Assert.Equal(0, await app.DrainOutboxAsync<TestRepositoryDbContext>(cancellationToken: Token));
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
@@ -287,12 +287,12 @@ public sealed class EntityEventPublishingTests
     private sealed class FlakyTransport(bool failFirst = true) : IEventTransport
     {
         public List<EventMessage> Attempts { get; } = [];
-        public Task SendAsync(EventMessage message, CancellationToken cancellationToken)
+        public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
         {
             Attempts.Add(message);
             return failFirst && Attempts.Count == 1
-                ? Task.FromException(new IOException("broker accepted but acknowledgment was lost"))
-                : Task.CompletedTask;
+                ? Task.FromResult(EventSendResult.Failed(new IOException("send rejected")))
+                : Task.FromResult(EventSendResult.Accepted);
         }
     }
 

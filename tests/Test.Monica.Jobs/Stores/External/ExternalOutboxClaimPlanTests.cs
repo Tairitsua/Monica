@@ -26,7 +26,6 @@ public sealed partial class ExternalOutboxLeaseTests
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
                 transport: new DeliveryTransport(), configureOutbox: options =>
                 {
-                    options.SharedStoreKey = "shared";
                     options.DeliveryConcurrency = 32;
                 }, configureDbContext: options => options.AddInterceptors(plan));
             await CreateOutboxSchemaAsync(host, token);
@@ -34,7 +33,7 @@ public sealed partial class ExternalOutboxLeaseTests
             var services = scope.ServiceProvider;
             await services.GetRequiredService<IUnitOfWorkManager>().RunAsync(async () =>
             {
-                await services.GetRequiredService<IDistributedEventBus>()
+                await services.GetRequiredService<IEventBus>()
                     .PublishAsync(new SharedDeliveryNotice(1), cancellationToken: token);
             }, new UnitOfWorkScopeOptions([typeof(ExternalOutboxContext)]), token);
 
@@ -43,17 +42,17 @@ public sealed partial class ExternalOutboxLeaseTests
             seed.DeliveredAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(token);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO "MonicaOutbox" ("MessageId", "Source", "EventName", "TopicName", "Scope", "Body",
-                    "CreatedAtUtc", "DeliveredAtUtc", "Attempts", "DeliveryTarget")
-                SELECT 'row-' || n, 'test', 'notice', 'topic', {(int)EventSubscriptionScope.Distributed},
+                INSERT INTO "MonicaOutbox" ("MessageId", "Source", "EventName", "TopicName", "Body",
+                    "CreatedAtUtc", "DeliveredAtUtc", "Attempts", "ServiceKey")
+                SELECT 'row-' || n, 'test', 'notice', 'topic',
                     decode(repeat('61', 512), 'hex'), current_timestamp,
-                    CASE WHEN n <= 20000 THEN current_timestamp END, 0, {seed.DeliveryTarget}
+                    CASE WHEN n <= 20000 THEN current_timestamp END, 0, {seed.ServiceKey}
                 FROM generate_series(1, 20800) AS n
                 """, token);
             await db.Database.ExecuteSqlRawAsync("ANALYZE \"MonicaOutbox\"", token);
 
             Assert.Equal(32, await Dispatcher(host).DrainAsync(32, token));
-            Assert.Contains(plan.Steps, step => step.Contains("IX_MonicaOutbox_DeliveredAtUtc_Sequence", StringComparison.Ordinal));
+            Assert.Contains(plan.Steps, step => step.Contains("IX_MonicaOutbox_Sequence", StringComparison.Ordinal));
         });
     }
 

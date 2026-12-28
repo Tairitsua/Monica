@@ -1,5 +1,6 @@
 using System.Reflection;
-using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore;
 using Monica.Core.Execution;
 using Monica.EventBus;
@@ -21,9 +22,8 @@ public sealed class InboxExecutionBehavior<TInput, TResult>(
     public async Task<TResult> ExecuteAsync(ExecutionContext<TInput> context, ExecutionDelegate<TResult> next)
     {
         var descriptor = context.Descriptor;
-        if (descriptor.Point != EventBusExecutionPoints.LocalHandler
-            && descriptor.Point != EventBusExecutionPoints.DistributedHandler
-            && descriptor.Point != EventBusExecutionPoints.DistributedBatchHandler)
+        if (descriptor.Point != EventBusExecutionPoints.Handler
+            && descriptor.Point != EventBusExecutionPoints.BatchHandler)
             return await next();
 
         var attribute = descriptor.EntryMethod?.GetCustomAttribute<InboxAttribute>(inherit: true)
@@ -36,87 +36,91 @@ public sealed class InboxExecutionBehavior<TInput, TResult>(
             && handler.ReceiverInstanceId is { } instanceId
             ? $"{attribute.Consumer}.instance.{instanceId:N}"
             : attribute.Consumer;
-        if (descriptor.Point == EventBusExecutionPoints.DistributedBatchHandler)
-        {
-            if (typeof(TResult) != typeof(ExecutionUnit))
-                throw new InvalidOperationException("Inbox deduplication requires a no-result EventBus handler boundary.");
-            var batch = context.Features.GetRequired<EventBatchExecutionFeature>();
-            await StageBatchAsync(batch, consumer, context.CancellationToken);
-            return batch.Metadata.Count == 0 ? (TResult)(object)ExecutionUnit.Value : await next();
-        }
-
+        if (typeof(TResult) != typeof(ExecutionUnit))
+            throw new InvalidOperationException("Inbox deduplication requires a no-result EventBus handler boundary.");
+        var batch = descriptor.Point == EventBusExecutionPoints.BatchHandler
+            ? context.Features.GetRequired<EventBatchExecutionFeature>() : null;
         var metadata = context.Features.TryGet<EventDeliveryExecutionFeature>(out var forwarded)
             ? forwarded.Metadata : delivery.Current;
-        if (metadata is null || string.IsNullOrWhiteSpace(metadata.MessageId) || string.IsNullOrWhiteSpace(metadata.Source))
+        var inputs = batch?.Metadata ?? (metadata is not null ? [metadata] : Array.Empty<EventDeliveryMetadata>());
+        if (inputs.Count == 0 || inputs.Any(x => string.IsNullOrWhiteSpace(x.Source) || string.IsNullOrWhiteSpace(x.MessageId)))
             throw new InvalidOperationException($"Inbox handler '{descriptor.ComponentType}' requires stable incoming source and message identity.");
-        var db = unitOfWork.RequireInboxOwner();
-        var receipts = db.Set<InboxReceipt>();
-        var source = metadata.Source;
-        var messageId = metadata.MessageId;
-        if (await receipts.AsNoTracking().AnyAsync(x => x.Consumer == consumer && x.Source == source
-                && x.MessageId == messageId, context.CancellationToken))
-        {
-            if (typeof(TResult) != typeof(ExecutionUnit))
-                throw new InvalidOperationException("Inbox deduplication requires a no-result EventBus handler boundary.");
-            return (TResult)(object)ExecutionUnit.Value;
-        }
 
-        // The database composite primary key arbitrates concurrent deliveries. A losing transaction
-        // rolls back and its broker retry observes the winner's committed receipt.
-        receipts.Add(new InboxReceipt
+        var db = unitOfWork.RequireInboxOwner();
+        var identities = inputs.Select(x => (Source: x.Source!, MessageId: x.MessageId!)).Distinct()
+            .OrderBy(x => x.Source, StringComparer.Ordinal).ThenBy(x => x.MessageId, StringComparer.Ordinal).ToArray();
+        var now = time.GetUtcNow().UtcDateTime;
+        var provider = db.Database.ProviderName!;
+        var claimed = provider.Contains("Npgsql", StringComparison.Ordinal) || provider.Contains("Gauss", StringComparison.Ordinal)
+            ? await ClaimAsync(db, consumer, identities, now, context.CancellationToken)
+            : await StageAsync(db, consumer, identities, now, context.CancellationToken);
+        if (claimed.Count == 0) return (TResult)(object)ExecutionUnit.Value;
+
+        if (batch is not null)
         {
-            Consumer = consumer,
-            Source = source,
-            MessageId = messageId,
-            ReceivedAtUtc = time.GetUtcNow().UtcDateTime
-        });
+            // Database lock order is stable across competing batches. The handler sees the original input order.
+            var selected = new List<int>(claimed.Count);
+            for (var i = 0; i < inputs.Count; i++)
+                if (claimed.Remove((inputs[i].Source!, inputs[i].MessageId!))) selected.Add(i);
+            batch.Retain(selected);
+        }
         return await next();
     }
 
-    private async Task StageBatchAsync(EventBatchExecutionFeature batch, string consumer, CancellationToken cancellationToken)
+    private static async Task<HashSet<(string, string)>> ClaimAsync(DbContext db, string consumer,
+        (string Source, string MessageId)[] identities, DateTime now, CancellationToken cancellationToken)
     {
-        if (batch.Metadata.Any(metadata => string.IsNullOrWhiteSpace(metadata.MessageId)
-                || string.IsNullOrWhiteSpace(metadata.Source)))
-            throw new InvalidOperationException("Batch Inbox requires stable source and message identity for every input.");
-        var receipts = unitOfWork.RequireInboxOwner().Set<InboxReceipt>();
-        var identities = batch.Metadata.Select(metadata => (Source: metadata.Source!, MessageId: metadata.MessageId!))
-            .Distinct().ToArray();
-        var known = new HashSet<(string Source, string MessageId)>();
-        // Bound SQL parameters and expression depth even for explicitly enlarged receive groups.
-        foreach (var chunk in identities.Chunk(100))
+        var entity = db.Model.FindEntityType(typeof(InboxReceipt))!;
+        var sql = db.GetService<ISqlGenerationHelper>();
+        var table = sql.DelimitIdentifier(entity.GetTableName()!, entity.GetSchema());
+        string Column(string name) => sql.DelimitIdentifier(entity.FindProperty(name)!.GetColumnName());
+        var owner = Column(nameof(InboxReceipt.Consumer));
+        var source = Column(nameof(InboxReceipt.Source));
+        var id = Column(nameof(InboxReceipt.MessageId));
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        if (db.Database.GetCommandTimeout() is { } timeout) command.CommandTimeout = timeout;
+        command.CommandText = $"""
+            INSERT INTO {table} ({owner}, {source}, {id}, {Column(nameof(InboxReceipt.ReceivedAtUtc))})
+            SELECT @consumer, unnest(@sources), unnest(@ids), @received
+            ON CONFLICT ({owner}, {source}, {id}) DO NOTHING RETURNING {source}, {id}
+            """;
+        Add("consumer", consumer);
+        Add("sources", identities.Select(x => x.Source).ToArray());
+        Add("ids", identities.Select(x => x.MessageId).ToArray());
+        Add("received", DateTime.SpecifyKind(now, DateTimeKind.Unspecified));
+        var claimed = new HashSet<(string, string)>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken)) claimed.Add((reader.GetString(0), reader.GetString(1)));
+        return claimed;
+
+        void Add(string name, object value)
         {
-            Expression<Func<InboxReceipt, bool>> predicate = receipt => false;
-            foreach (var identity in chunk)
-            {
-                Expression<Func<InboxReceipt, bool>> match = receipt => receipt.Source == identity.Source
-                    && receipt.MessageId == identity.MessageId;
-                var body = new ReceiptParameterReplacer(match.Parameters[0], predicate.Parameters[0]).Visit(match.Body)!;
-                predicate = Expression.Lambda<Func<InboxReceipt, bool>>(
-                    Expression.OrElse(predicate.Body, body), predicate.Parameters);
-            }
-            var committed = await receipts.AsNoTracking().Where(receipt => receipt.Consumer == consumer)
-                .Where(predicate).Select(receipt => new { receipt.Source, receipt.MessageId }).ToListAsync(cancellationToken);
-            foreach (var receipt in committed) known.Add((receipt.Source, receipt.MessageId));
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
         }
-        var selected = new List<int>();
-        var staged = new List<InboxReceipt>();
-        var now = time.GetUtcNow().UtcDateTime;
-        for (var index = 0; index < batch.Metadata.Count; index++)
-        {
-            var metadata = batch.Metadata[index];
-            if (!known.Add((metadata.Source!, metadata.MessageId!))) continue;
-            selected.Add(index);
-            staged.Add(new InboxReceipt
-            {
-                Consumer = consumer, Source = metadata.Source!, MessageId = metadata.MessageId!, ReceivedAtUtc = now
-            });
-        }
-        receipts.AddRange(staged);
-        batch.Retain(selected);
     }
 
-    private sealed class ReceiptParameterReplacer(ParameterExpression source, ParameterExpression target) : ExpressionVisitor
+    // Other relational providers arbitrate concurrent attempts at commit via the receipt primary key.
+    private static async Task<HashSet<(string, string)>> StageAsync(DbContext db, string consumer,
+        (string Source, string MessageId)[] identities, DateTime now, CancellationToken cancellationToken)
     {
-        protected override Expression VisitParameter(ParameterExpression node) => node == source ? target : node;
+        var receipts = db.Set<InboxReceipt>();
+        var claimed = identities.ToHashSet();
+        foreach (var group in identities.GroupBy(x => x.Source))
+        foreach (var ids in group.Select(x => x.MessageId).Chunk(100))
+        {
+            var source = group.Key;
+            var known = await receipts.AsNoTracking().Where(x => x.Consumer == consumer && x.Source == source
+                && ids.Contains(x.MessageId)).Select(x => x.MessageId).ToListAsync(cancellationToken);
+            foreach (var id in known) claimed.Remove((source, id));
+        }
+        receipts.AddRange(claimed.Select(x => new InboxReceipt
+        {
+            Source = x.Source, MessageId = x.MessageId, Consumer = consumer, ReceivedAtUtc = now
+        }));
+        return claimed;
     }
 }

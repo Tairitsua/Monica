@@ -11,7 +11,9 @@ internal sealed class ControlledRegistry : IEventSubscriptionRegistry, IAsyncDis
 {
     private Action<int>? _readHook;
     private int _readCount;
-    public EventSubscriptionRegistry Inner { get; } = new(NullLogger<EventSubscriptionRegistry>.Instance);
+    public EventSubscriptionRegistry Inner { get; } = new(NullLogger<EventSubscriptionRegistry>.Instance,
+        transports: [new(null, EventTransportLocality.InProcess), new("default", EventTransportLocality.InProcess),
+            new("orders", EventTransportLocality.InProcess), new("Orders", EventTransportLocality.InProcess)]);
     public int ReadCount => Volatile.Read(ref _readCount);
     public Func<EventSubscriptionDescriptor, CancellationToken, Task>? BeforeSubscribe { get; set; }
     public Func<EventSubscriptionId, CancellationToken, Task>? BeforeUnsubscribe { get; set; }
@@ -54,7 +56,6 @@ internal sealed class ControlledRegistry : IEventSubscriptionRegistry, IAsyncDis
     public IReadOnlyList<IEventSubscription> GetByTopicName(string topicName) => Inner.GetByTopicName(topicName);
     public IReadOnlyList<IEventSubscription> GetByEventType(Type eventType) => Inner.GetByEventType(eventType);
     public IReadOnlyList<IEventSubscription> GetByState(EventSubscriptionState state) => Inner.GetByState(state);
-    public IReadOnlyList<IEventSubscription> GetByScope(EventSubscriptionScope scope) => Inner.GetByScope(scope);
     public Task ActivateAsync(EventSubscriptionId subscriptionId, CancellationToken cancellationToken = default) =>
         Inner.ActivateAsync(subscriptionId, cancellationToken);
     public Task DeactivateAsync(EventSubscriptionId subscriptionId, CancellationToken cancellationToken = default) =>

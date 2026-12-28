@@ -50,7 +50,7 @@
                                 }
                                 else
                                 {
-                                    <span class="subscription-no-runtime">@L[context.Scope == EventSubscriptionScope.Local ? "Registry:LocalRuntime" : "Registry:NotReported"]</span>
+                                    <span class="subscription-no-runtime">@L[context.Scope == EventTransportLocality.InProcess ? "Registry:LocalRuntime" : "Registry:NotReported"]</span>
                                 }
                                 @if (ActiveTestListenerIds.Contains(context.SubscriptionId))
                                 {

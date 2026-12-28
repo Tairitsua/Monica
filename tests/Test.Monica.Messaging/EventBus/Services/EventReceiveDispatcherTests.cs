@@ -22,7 +22,7 @@ namespace Test.Monica.EventBus.Services;
 public sealed class EventReceiveDispatcherTests
 {
     [Fact]
-    public async Task Discovery_WhenOwnersAreDeclared_ShouldPreferInheritedOverrideAndKeepLocalOwnerEmpty()
+    public async Task Discovery_WhenOwnersAreDeclared_ShouldPreferInheritedOverrideAndPreserveUnownedHandler()
     {
         await using var application = await new OwnershipFactory().CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
@@ -34,8 +34,7 @@ public sealed class EventReceiveDispatcherTests
             .WorkloadOwner.Should().Be("explicit-owner");
         subscriptions.Single(subscription => subscription.HandlerType == typeof(UnownedHandler))
             .WorkloadOwner.Should().BeNull();
-        subscriptions.Single(subscription => subscription.HandlerType == typeof(LocalOwnedHandler))
-            .WorkloadOwner.Should().BeNull();
+        Assert.DoesNotContain(subscriptions, subscription => subscription.ServiceKey == "local");
     }
 
     [Fact]
@@ -73,7 +72,7 @@ public sealed class EventReceiveDispatcherTests
             TopicName = "receiver.owned",
             WorkloadOwner = "policy-owner",
             ReceiveOnEachInstance = true,
-            Scope = EventSubscriptionScope.Distributed,
+
             HandlerFactory = new IocEventHandlerFactory(
                 app.Services.GetRequiredService<IServiceScopeFactory>(), typeof(ExplicitOwnedHandler))
         }, token);
@@ -93,7 +92,13 @@ public sealed class EventReceiveDispatcherTests
         await using var application = await new OwnershipFactory().CreateAsync(cancellationToken: token);
         await using var scope = application.CreateScope(token);
 
-        await scope.Resolve<ILocalEventBus>().PublishAsync(new OwnershipNotice("local"), cancellationToken: token);
+        var bus = scope.Resolve<IServiceProvider>().GetRequiredKeyedService<IEventBus>("local");
+        await using var subscription = await bus.SubscribeAsync<OwnershipNotice>((_, _) =>
+        {
+            application.Services.GetRequiredService<DeliveryRecorder>().Owners.Add("local");
+            return Task.CompletedTask;
+        });
+        await bus.PublishAsync(new OwnershipNotice("local"), cancellationToken: token);
 
         application.Services.GetRequiredService<DeliveryRecorder>().Owners.Should().Equal("local");
     }
@@ -104,9 +109,9 @@ public sealed class EventReceiveDispatcherTests
         var token = TestContext.Current.CancellationToken;
         await using var application = await new OwnershipFactory().CreateAsync(cancellationToken: token);
         var registry = application.Services.GetRequiredService<IEventSubscriptionRegistry>();
-        await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
+        await registry.UnsubscribeWhereAsync(subscription => subscription.Locality == EventTransportLocality.CrossHost, token);
         await using var scope = application.CreateScope(token);
-        var bus = scope.Resolve<IDistributedEventBus>();
+        var bus = scope.Resolve<IEventBus>();
         var policySubscription = await bus.SubscribeAsync<OwnershipNotice, PolicyOwnedHandler>();
         var annotatedSubscription = await bus.SubscribeAsync<OwnershipNotice, ExplicitOwnedHandler>();
         policySubscription.WorkloadOwner.Should().Be("policy-owner");
@@ -117,7 +122,7 @@ public sealed class EventReceiveDispatcherTests
             EventType = typeof(OwnershipNotice),
             TopicName = "receiver.owned",
             WorkloadOwner = "descriptor-owner",
-            Scope = EventSubscriptionScope.Distributed,
+
             HandlerFactory = new IocEventHandlerFactory(
                 application.Services.GetRequiredService<IServiceScopeFactory>(), typeof(PolicyOwnedHandler))
         }, token);
@@ -126,7 +131,7 @@ public sealed class EventReceiveDispatcherTests
         await application.Services.GetRequiredService<IEventReceiveDispatcher>()
             .DispatchAsync(CreateMessage(), "explicit-owner", token);
         application.Services.GetRequiredService<DeliveryRecorder>().Owners.Should().Equal("explicit-owner");
-        await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
+        await registry.UnsubscribeWhereAsync(subscription => subscription.Locality == EventTransportLocality.CrossHost, token);
     }
 
     [Fact]
@@ -151,7 +156,7 @@ public sealed class EventReceiveDispatcherTests
         var token = TestContext.Current.CancellationToken;
         await using var application = await new OwnershipFactory().CreateAsync(cancellationToken: token);
         var registry = application.Services.GetRequiredService<IEventSubscriptionRegistry>();
-        await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
+        await registry.UnsubscribeWhereAsync(subscription => subscription.Locality == EventTransportLocality.CrossHost, token);
 
         await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => application.Services
             .GetRequiredService<IEventReceiveDispatcher>().DispatchAsync(CreateMessage(), token));
@@ -216,33 +221,32 @@ public sealed class EventReceiveDispatcherTests
         probe.ChangeState("policy-owner", TopicSubscriptionRuntimeState.Failed);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
 
-        await registry.UnsubscribeWhereAsync(subscription => subscription.Scope == EventSubscriptionScope.Distributed, token);
+        await registry.UnsubscribeWhereAsync(subscription => subscription.Locality == EventTransportLocality.CrossHost, token);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Stopped);
         await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() => probe.DeliverAsync(CreateMessage(), "policy-owner", token));
     }
 
     private static EventMessage CreateMessage()
         => new(new EventDeliveryMetadata("original-message", "original-source", "receiver.owned", "receiver.owned",
-                null, "original-parent", null),
-            EventSubscriptionScope.Distributed, Encoding.UTF8.GetBytes("{\"value\":\"payload\"}"));
+                null, "original-parent", null), Encoding.UTF8.GetBytes("{\"value\":\"payload\"}"));
 
     private sealed class OwnershipFactory : MonicaTestApplicationFactory<OwnershipNotice>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             static type => type == typeof(PolicyOwnedHandler) || type == typeof(ExplicitOwnedHandler) ||
-                type == typeof(UnownedHandler) || type == typeof(LocalOwnedHandler);
+                type == typeof(UnownedHandler);
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddEventBus().UseNoOpDistributedEventBus();
+            builder.AddEventBus().UseNoOp().UseInProcess("local");
             builder.AddHostedService();
         }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
-            var productionGateway = services.Single(descriptor => descriptor.ServiceType == typeof(IDistributedEventBus));
+            var productionGateway = services.Single(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == typeof(IEventBus));
             base.ConfigureServices(services);
-            services.RemoveAll<IDistributedEventBus>();
+            services.RemoveAll<IEventBus>();
             services.Add(productionGateway);
             services.AddSingleton<ITypeActivationPolicy, OwnershipPolicy>();
             services.AddSingleton<IRolePlacement, OwnershipPolicy>();
@@ -281,7 +285,7 @@ public sealed class EventReceiveDispatcherTests
     public sealed record OwnershipNotice(string Value);
 
     public sealed class PolicyOwnedHandler(DeliveryRecorder recorder, IEventDeliveryContext delivery)
-        : IDistributedEventHandler<OwnershipNotice>
+        : IEventHandler<OwnershipNotice>
     {
         public Task HandleEventAsync(OwnershipNotice eventData, CancellationToken cancellationToken)
         {
@@ -291,7 +295,7 @@ public sealed class EventReceiveDispatcherTests
     }
 
     [EventSubscriptionOwner("explicit-owner")]
-    public abstract class ExplicitOwnerBase : IDistributedEventHandler<OwnershipNotice>
+    public abstract class ExplicitOwnerBase : IEventHandler<OwnershipNotice>
     {
         public abstract Task HandleEventAsync(OwnershipNotice eventData, CancellationToken cancellationToken);
     }
@@ -306,21 +310,11 @@ public sealed class EventReceiveDispatcherTests
     }
 
     public sealed class UnownedHandler(DeliveryRecorder recorder, IEventDeliveryContext delivery)
-        : IDistributedEventHandler<OwnershipNotice>
+        : IEventHandler<OwnershipNotice>
     {
         public Task HandleEventAsync(OwnershipNotice eventData, CancellationToken cancellationToken)
         {
             recorder.Record("unowned", delivery);
-            return Task.CompletedTask;
-        }
-    }
-
-    public sealed class LocalOwnedHandler(DeliveryRecorder recorder, IEventDeliveryContext delivery)
-        : ILocalEventHandler<OwnershipNotice>
-    {
-        public Task HandleEventAsync(OwnershipNotice eventData, CancellationToken cancellationToken)
-        {
-            recorder.Record("local", delivery);
             return Task.CompletedTask;
         }
     }

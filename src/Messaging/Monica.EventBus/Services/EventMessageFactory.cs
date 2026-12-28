@@ -15,7 +15,7 @@ internal sealed class EventMessageFactory(
 {
     private readonly ConcurrentDictionary<string, Type> _durableContracts = new(StringComparer.Ordinal);
 
-    public EventMessage Prepare(Type eventType, object eventData, EventSubscriptionScope scope,
+    public EventMessage Prepare(Type eventType, object eventData,
         string? topicName = null, string? serviceKey = null)
     {
         ArgumentNullException.ThrowIfNull(eventType);
@@ -52,7 +52,7 @@ internal sealed class EventMessageFactory(
         }
 
         OutboxOrder? order = null;
-        if (scope == EventSubscriptionScope.Distributed && eventData is IOrderedOutboxEvent ordered)
+        if (eventData is IOrderedOutboxEvent ordered)
         {
             if (!eventType.IsDefined(typeof(OutboxAttribute), inherit: false))
                 throw new InvalidOperationException($"Ordered event '{eventType}' requires an Outbox contract.");
@@ -75,6 +75,6 @@ internal sealed class EventMessageFactory(
             TransportKey = order is { } stream ? $"{eventName}:{stream.StreamId:D}" : eventType.FullName ?? eventType.Name
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(eventData, eventType, jsonOptions.SerializerOptions);
-        return new EventMessage(metadata, scope, bytes) { OutboxPosition = order?.Position };
+        return new EventMessage(metadata, bytes) { OutboxPosition = order?.Position };
     }
 }

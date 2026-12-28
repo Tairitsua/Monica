@@ -5,7 +5,7 @@ namespace Monica.EventBus.Abstractions;
 /// <summary>Dispatches a received transport message through ordinary EventBus handlers.</summary>
 public interface IEventReceiveDispatcher
 {
-    /// <summary>Delivers one ordered group to exactly one active distributed batch subscription.</summary>
+    /// <summary>Delivers one ordered group to exactly one active batch subscription.</summary>
     /// <remarks>
     /// All messages must match its topic, bus and event contract. Each call owns a fresh receiving scope;
     /// successful completion includes the execution transaction commit and scope disposal. Providers acknowledge
@@ -32,16 +32,6 @@ public interface IEventReceiveDispatcher
     /// <param name="receiverInstanceId">The targeted host run, or null for competing subscriptions.</param>
     /// <remarks>Other owners in a combined host do not participate in this delivery.</remarks>
     Task DispatchAsync(EventMessage message, string? workloadOwner, CancellationToken cancellationToken, Guid? receiverInstanceId = null);
-
-    /// <summary>Delivers to exactly the selected active subscriptions, failing if any selection is unavailable or incompatible.</summary>
-    /// <remarks>
-    /// Used after durable destination qualification. IDs are a host-local snapshot, never persisted identities.
-    /// Every selected handler must finish before acknowledgment; later removal or deactivation fails delivery.
-    /// Custom dispatchers must implement this capability to deliver qualified shared Outbox local messages.
-    /// </remarks>
-    Task DispatchSelectedAsync(EventMessage message, IReadOnlyCollection<EventSubscriptionId> subscriptionIds,
-        CancellationToken cancellationToken = default)
-        => throw new NotSupportedException("This dispatcher does not support exact active subscription delivery.");
 
     /// <summary>Delivers a test message only to the explicitly selected local subscriptions.</summary>
     /// <remarks>

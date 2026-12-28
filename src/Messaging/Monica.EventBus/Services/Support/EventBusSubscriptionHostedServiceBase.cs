@@ -365,7 +365,7 @@ public abstract class EventBusSubscriptionHostedServiceBase(
     {
         // Only handle subscriptions matching our ServiceKey and Distributed scope
         return subscription.ServiceKey == ServiceKey &&
-               subscription.Scope == EventSubscriptionScope.Distributed;
+               subscription.Locality == EventTransportLocality.CrossHost;
     }
 
     private SubscriptionGroup GetSubscriptionGroup(IEventSubscription subscription)

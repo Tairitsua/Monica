@@ -26,8 +26,7 @@ public sealed class BuildingBlockEventTemplateTests
         var sources = new[]
         {
             ReadExample("Events", "Domain Event"),
-            ReadExample("Handlers", "Distributed Handler Example"),
-            ReadExample("Handlers", "Local Handler Example"),
+            ReadExample("Handlers", "Handler Example"),
             COLLABORATOR_SOURCE
         };
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -49,19 +48,15 @@ public sealed class BuildingBlockEventTemplateTests
             configurationDefinitionRegistry: null);
 
         var eventUnit = catalog.GetAll<DomainEventBuildingBlock>().Should().ContainSingle().Which;
-        var distributedUnit = catalog.GetAll<DistributedEventHandlerBuildingBlock>().Should().ContainSingle().Which;
-        var localUnit = catalog.GetAll<LocalEventHandlerBuildingBlock>().Should().ContainSingle().Which;
+        var handlerUnit = catalog.GetAll<EventHandlerBuildingBlock>().Should().ContainSingle().Which;
         typeof(IDomainEvent).IsAssignableFrom(eventUnit.ClrType).Should().BeTrue();
         eventUnit.ClrType.Name.Should().Be("EventOrderApproved");
         eventUnit.ClrType.Namespace.Should().Be("Platform.Protocol.Domains.Ordering.Events");
         EventNameAttribute.GetNameOrDefault(eventUnit.ClrType).Should().Be("ordering.order-approved");
-        distributedUnit.ClrType.GetInterfaces().Should().Contain(typeof(IDistributedEventHandler<>).MakeGenericType(eventUnit.ClrType));
-        localUnit.ClrType.GetInterfaces().Should().Contain(typeof(ILocalEventHandler<>).MakeGenericType(eventUnit.ClrType));
-        distributedUnit.EventType.Should().Be(eventUnit.ClrType);
-        localUnit.EventType.Should().Be(eventUnit.ClrType);
-        distributedUnit.Dependencies.Should().Contain(eventUnit);
-        localUnit.Dependencies.Should().Contain(eventUnit);
-        catalog.GetAll().Should().HaveCount(3);
+        handlerUnit.ClrType.GetInterfaces().Should().Contain(typeof(IEventHandler<>).MakeGenericType(eventUnit.ClrType));
+        handlerUnit.EventType.Should().Be(eventUnit.ClrType);
+        handlerUnit.Dependencies.Should().Contain(eventUnit);
+        catalog.GetAll().Should().HaveCount(2);
 
         var classifier = new BuildingBlockSymbolClassifier();
         foreach (var runtimeUnit in catalog.GetAll())
@@ -76,7 +71,7 @@ public sealed class BuildingBlockEventTemplateTests
             sourceUnit.Owner.Should().BeNull();
             sourceUnit.RequirementIds.Should().Equal("ORD-REQ-001");
             sourceUnit.Diagnostics.Should().BeEmpty();
-            if (runtimeUnit is DistributedEventHandlerBuildingBlock or LocalEventHandlerBuildingBlock)
+            if (runtimeUnit is EventHandlerBuildingBlock)
             {
                 sourceUnit.Dependencies.Should().Contain(dependency =>
                     dependency.Symbol.GetRuntimeName() == eventUnit.Key);

@@ -24,14 +24,14 @@ internal sealed class EventBusAutoDiscovery
     internal void CaptureRegistrationOwners(IReadOnlyList<ServiceDescriptor> descriptors,
         Func<ServiceDescriptor, Type?> getOwner)
     {
-        foreach (var handler in _registrations.Where(registration => registration.IsAutoRegistered && registration.IsDistributed)
+        foreach (var handler in _registrations
                      .Select(registration => registration.HandlerType).Distinct())
         {
             var owners = descriptors.Where(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == handler)
                 .Select(getOwner).Distinct().ToArray();
             if (owners.Length > 1)
                 throw new InvalidOperationException(
-                    $"Distributed event handler '{handler.FullName}' has conflicting registration owners. Register the shared handler under one application declaration.");
+                    $"Event handler '{handler.FullName}' has conflicting registration owners. Register the shared handler under one application declaration.");
             if (owners.Length == 1) _registrationOwners.Add(handler, owners[0]);
         }
     }
@@ -53,7 +53,6 @@ internal sealed class EventBusAutoDiscovery
         ITypeActivationPolicy? activation = null)
     {
         return _registrations
-            .Where(static registration => registration.IsAutoRegistered)
             // Type discovery sees handler classes inside shared assemblies that this host references but
             // does not own. Only subscribe handler types this host registered; subscribing a foreign host's
             // handler fails on every delivery and wedges the topic subscription in endless retry.
@@ -68,9 +67,8 @@ internal sealed class EventBusAutoDiscovery
                 EventType = registration.EventType,
                 TopicName = registration.TopicName,
                 HandlerFactory = new IocEventHandlerFactory(serviceScopeFactory, registration.HandlerType),
-                Scope = registration.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local,
                 IsAutoDiscovered = true,
-                RegistrationOwner = registration.IsDistributed ? _registrationOwners.GetValueOrDefault(registration.HandlerType) : null
+                RegistrationOwner = _registrationOwners.GetValueOrDefault(registration.HandlerType)
             })
             .ToList();
     }

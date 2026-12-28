@@ -60,15 +60,14 @@ public sealed class EventBatchLimits
         foreach (var message in messages)
         {
             if (!SameRoute(messages[0], message))
-                throw new ArgumentException("A send group must have one scope, service key and topic.", nameof(messages));
+                throw new ArgumentException("A send group must have one service key and topic.", nameof(messages));
             bytes += GetSize(message);
             if (bytes > MaxBytes)
                 throw new ArgumentException("The send group exceeds the transport's captured-byte limit; use a single send for an oversized message.", nameof(messages));
         }
     }
 
-    private static bool SameRoute(EventMessage left, EventMessage right) => left.Scope == right.Scope
-        && left.Metadata.ServiceKey == right.Metadata.ServiceKey && left.Metadata.TopicName == right.Metadata.TopicName;
+    private static bool SameRoute(EventMessage left, EventMessage right) => left.Metadata.ServiceKey == right.Metadata.ServiceKey && left.Metadata.TopicName == right.Metadata.TopicName;
 
     private static long GetSize(EventMessage message)
     {

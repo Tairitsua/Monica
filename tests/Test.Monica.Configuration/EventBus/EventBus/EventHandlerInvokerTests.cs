@@ -8,7 +8,7 @@ using Monica.EventBus;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
-using Monica.EventBus.Providers.Local;
+using Monica.EventBus.Providers.InProcess;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
 using Monica.Modules;
@@ -24,11 +24,11 @@ public sealed class EventHandlerInvokerTests
     {
         var trace = new List<string>();
         using var host = BuildExecutionHost(trace);
-        var eventBus = new LocalEventBus(
+        var eventBus = new InProcessEventBus(
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             new EventHandlerInvoker(),
             new EventSubscriptionRegistry(NullLogger<EventSubscriptionRegistry>.Instance),
-            NullLogger<LocalEventBus>.Instance);
+            Substitute.For<IEventReceiveDispatcher>(), NullLogger<InProcessEventBus>.Instance);
         await eventBus.SubscribeAsync<TestEvent, AsyncOnlyDisposableHandler>();
 
         await eventBus.PublishAsync(
@@ -52,11 +52,11 @@ public sealed class EventHandlerInvokerTests
             .AddScoped<AsyncOnlyDisposableHandlerDependency>()
             .AddScoped<ThrowingHandler>()
             .BuildServiceProvider();
-        var eventBus = new LocalEventBus(
+        var eventBus = new InProcessEventBus(
             provider.GetRequiredService<IServiceScopeFactory>(),
             new EventHandlerInvoker(),
             new EventSubscriptionRegistry(NullLogger<EventSubscriptionRegistry>.Instance),
-            NullLogger<LocalEventBus>.Instance);
+            Substitute.For<IEventReceiveDispatcher>(), NullLogger<InProcessEventBus>.Instance);
         await eventBus.SubscribeAsync<TestEvent, ThrowingHandler>();
 
         Func<Task> publish = () => eventBus.PublishAsync(
@@ -69,10 +69,10 @@ public sealed class EventHandlerInvokerTests
     }
 
     [Theory]
-    [InlineData(EventSubscriptionScope.Local)]
-    [InlineData(EventSubscriptionScope.Distributed)]
+    [InlineData(EventTransportLocality.InProcess)]
+    [InlineData(EventTransportLocality.CrossHost)]
     public async Task InvokeAsync_ShouldDispatchOnlyTheSubscriptionContractFromTheHandlerScope(
-        EventSubscriptionScope scope)
+        EventTransportLocality scope)
     {
         var capture = new ExecutionCapture();
         using var provider = new ServiceCollection()
@@ -83,10 +83,10 @@ public sealed class EventHandlerInvokerTests
         using var handlerScope = provider.CreateScope();
         var expectedScopeIdentity = handlerScope.ServiceProvider.GetRequiredService<ScopeIdentity>().Value;
         var subscription = Substitute.For<IEventSubscription>();
-        subscription.Scope.Returns(scope);
+        subscription.Locality.Returns(scope);
         subscription.TopicName.Returns("test.topic");
         subscription.ServiceKey.Returns("test-bus");
-        var handler = new DualContractHandler();
+        var handler = new CountingHandler();
 
         await new EventHandlerInvoker().InvokeAsync(
             handler,
@@ -96,26 +96,21 @@ public sealed class EventHandlerInvokerTests
             handlerScope.ServiceProvider,
             TestContext.Current.CancellationToken);
 
-        handler.LocalInvocations.Should().Be(scope == EventSubscriptionScope.Local ? 1 : 0);
-        handler.DistributedInvocations.Should().Be(scope == EventSubscriptionScope.Distributed ? 1 : 0);
-        capture.Point.Should().Be(
-            scope == EventSubscriptionScope.Local
-                ? EventBusExecutionPoints.LocalHandler
-                : EventBusExecutionPoints.DistributedHandler);
+        handler.Invocations.Should().Be(1);
+        capture.Point.Should().Be(EventBusExecutionPoints.Handler);
         capture.ScopeIdentity.Should().Be(expectedScopeIdentity);
         capture.TransactionMode.Should().Be(ExecutionTransactionMode.Automatic);
         capture.Feature.Should().NotBeNull();
         capture.Feature!.TopicName.Should().Be("test.topic");
-        capture.Feature.Scope.Should().Be(scope);
     }
 
     [Theory]
-    [InlineData(EventSubscriptionScope.Local, false, ExecutionTransactionMode.Automatic)]
-    [InlineData(EventSubscriptionScope.Local, true, ExecutionTransactionMode.Inherit)]
-    [InlineData(EventSubscriptionScope.Distributed, false, ExecutionTransactionMode.Automatic)]
-    [InlineData(EventSubscriptionScope.Distributed, true, ExecutionTransactionMode.Inherit)]
+    [InlineData(EventTransportLocality.InProcess, false, ExecutionTransactionMode.Automatic)]
+    [InlineData(EventTransportLocality.InProcess, true, ExecutionTransactionMode.Inherit)]
+    [InlineData(EventTransportLocality.CrossHost, false, ExecutionTransactionMode.Automatic)]
+    [InlineData(EventTransportLocality.CrossHost, true, ExecutionTransactionMode.Inherit)]
     public async Task InvokeAsync_WhenHandlerMethodDeclaresPolicy_ShouldOverrideAutomaticDefault(
-        EventSubscriptionScope subscriptionScope, bool methodOverride, ExecutionTransactionMode expected)
+        EventTransportLocality subscriptionScope, bool methodOverride, ExecutionTransactionMode expected)
     {
         var capture = new ExecutionCapture();
         await using var provider = new ServiceCollection()
@@ -125,8 +120,8 @@ public sealed class EventHandlerInvokerTests
             .BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var subscription = Substitute.For<IEventSubscription>();
-        subscription.Scope.Returns(subscriptionScope);
-        IEventHandler handler = methodOverride ? new MethodPolicyHandler() : new DualContractHandler();
+        subscription.Locality.Returns(subscriptionScope);
+        IEventHandler handler = methodOverride ? new MethodPolicyHandler() : new CountingHandler();
 
         await new EventHandlerInvoker().InvokeAsync(handler, new TestEvent("policy"), typeof(TestEvent),
             subscription, scope.ServiceProvider, TestContext.Current.CancellationToken);
@@ -134,13 +129,10 @@ public sealed class EventHandlerInvokerTests
         capture.TransactionMode.Should().Be(expected);
     }
 
-    private sealed class MethodPolicyHandler : ILocalEventHandler<TestEvent>, IDistributedEventHandler<TestEvent>
+    private sealed class MethodPolicyHandler : IEventHandler<TestEvent>
     {
         [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
-        Task ILocalEventHandler<TestEvent>.HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        [ExecutionTransaction(ExecutionTransactionMode.Inherit)]
-        Task IDistributedEventHandler<TestEvent>.HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken) => Task.CompletedTask;
+        Task IEventHandler<TestEvent>.HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed record TestEvent(string Value);
@@ -155,38 +147,24 @@ public sealed class EventHandlerInvokerTests
             .AddExecutionPipeline()
             .AddBehavior<AsyncOnlyDisposableBehavior>(
                 descriptorFilter: static descriptor =>
-                    descriptor.Point == EventBusExecutionPoints.LocalHandler,
+                    descriptor.Point == EventBusExecutionPoints.Handler,
                 lifetime: ServiceLifetime.Scoped));
         return builder.Build();
     }
 
-    private sealed class DualContractHandler :
-        ILocalEventHandler<TestEvent>,
-        IDistributedEventHandler<TestEvent>
+    private sealed class CountingHandler : IEventHandler<TestEvent>
     {
-        public int LocalInvocations { get; private set; }
+        public int Invocations { get; private set; }
 
-        public int DistributedInvocations { get; private set; }
-
-        Task ILocalEventHandler<TestEvent>.HandleEventAsync(
-            TestEvent eventData,
-            CancellationToken cancellationToken)
+        public Task HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken)
         {
-            LocalInvocations++;
-            return Task.CompletedTask;
-        }
-
-        Task IDistributedEventHandler<TestEvent>.HandleEventAsync(
-            TestEvent eventData,
-            CancellationToken cancellationToken)
-        {
-            DistributedInvocations++;
+            Invocations++;
             return Task.CompletedTask;
         }
     }
 
     private sealed class AsyncOnlyDisposableHandler(List<string> trace) :
-        ILocalEventHandler<TestEvent>,
+        IEventHandler<TestEvent>,
         IAsyncDisposable
     {
         public Task HandleEventAsync(TestEvent eventData, CancellationToken cancellationToken)
@@ -202,7 +180,7 @@ public sealed class EventHandlerInvokerTests
         }
     }
 
-    private sealed class ThrowingHandler : ILocalEventHandler<TestEvent>
+    private sealed class ThrowingHandler : IEventHandler<TestEvent>
     {
         public ThrowingHandler(AsyncOnlyDisposableHandlerDependency dependency)
         {

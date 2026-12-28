@@ -23,7 +23,7 @@ public sealed class EventBusMonitorServiceTests
         using var first = fixture.Monitor.OpenChangeFeed(TestContext.Current.CancellationToken);
         using var second = fixture.Monitor.OpenChangeFeed(TestContext.Current.CancellationToken);
 
-        var subscription = await fixture.SubscribeAsync("orders", EventSubscriptionScope.Distributed);
+        var subscription = await fixture.SubscribeAsync("orders", EventTransportLocality.CrossHost);
         fixture.Store.ReportState("orders", "orders.approved", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
 
         foreach (var feed in new[] { first, second })
@@ -158,13 +158,12 @@ public sealed class EventBusMonitorServiceTests
     {
         await using var fixture = new MonitorFixture();
         using var feed = fixture.Monitor.OpenChangeFeed(TestContext.Current.CancellationToken);
-        var visible = await fixture.SubscribeAsync(null, EventSubscriptionScope.Local);
+        var visible = await fixture.SubscribeAsync(null, EventTransportLocality.InProcess);
         Drain(feed).Should().HaveCount(2);
         _ = await fixture.Registry.SubscribeAsync(new EventSubscriptionDescriptor
         {
             EventType = typeof(SampleEvent),
             TopicName = "orders.approved",
-            Scope = EventSubscriptionScope.Local,
             HandlerFactory = new UnusedHandlerFactory(),
             Metadata = new Dictionary<string, object> { ["Monica.EventBusUI.TestListener"] = true }
         }, TestContext.Current.CancellationToken);
@@ -201,16 +200,16 @@ public sealed class EventBusMonitorServiceTests
     public async Task FilterSubscriptionsAsync_WhenFiltersCombine_ShouldKeepExactKeyScopeStateAndDiscoveryConjunctive()
     {
         await using var fixture = new MonitorFixture();
-        var matching = await fixture.SubscribeAsync("orders", EventSubscriptionScope.Distributed, autoDiscovered: true);
-        _ = await fixture.SubscribeAsync("Orders", EventSubscriptionScope.Distributed, autoDiscovered: true);
-        _ = await fixture.SubscribeAsync("orders", EventSubscriptionScope.Local, autoDiscovered: true);
-        _ = await fixture.SubscribeAsync("orders", EventSubscriptionScope.Distributed);
+        var matching = await fixture.SubscribeAsync("orders", EventTransportLocality.CrossHost, autoDiscovered: true);
+        _ = await fixture.SubscribeAsync("Orders", EventTransportLocality.CrossHost, autoDiscovered: true);
+        _ = await fixture.SubscribeAsync("local", EventTransportLocality.InProcess, autoDiscovered: true);
+        _ = await fixture.SubscribeAsync("orders", EventTransportLocality.CrossHost);
         fixture.Store.ReportState("orders", "orders.approved", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed);
         var filter = new SubscriptionFilter
         {
             State = EventSubscriptionState.Active,
             TopicRuntimeState = TopicSubscriptionRuntimeState.Failed,
-            Scope = EventSubscriptionScope.Distributed,
+            Scope = EventTransportLocality.CrossHost,
             ServiceKey = "orders",
             IsAutoDiscovered = true,
             SelectedProvider = new EventBusProviderInfo { ServiceKey = "orders", IsDistributed = true }
@@ -234,8 +233,8 @@ public sealed class EventBusMonitorServiceTests
     public async Task FilterSubscriptionsAsync_WhenDefaultAndNamedDefaultCoexist_ShouldKeepThemSeparate()
     {
         await using var fixture = new MonitorFixture();
-        var defaultSubscription = await fixture.SubscribeAsync(null, EventSubscriptionScope.Local);
-        var namedSubscription = await fixture.SubscribeAsync("default", EventSubscriptionScope.Local);
+        var defaultSubscription = await fixture.SubscribeAsync(null, EventTransportLocality.InProcess);
+        var namedSubscription = await fixture.SubscribeAsync("default", EventTransportLocality.InProcess);
 
         var defaultResult = await fixture.Monitor.FilterSubscriptionsAsync(new SubscriptionFilter
         {
@@ -256,8 +255,8 @@ public sealed class EventBusMonitorServiceTests
     public async Task FilterSubscriptionsAsync_WhenRuntimeStatusIsUnreported_ShouldMatchNoConcreteRuntimeState()
     {
         await using var fixture = new MonitorFixture();
-        _ = await fixture.SubscribeAsync("orders", EventSubscriptionScope.Distributed);
-        _ = await fixture.SubscribeAsync(null, EventSubscriptionScope.Local);
+        _ = await fixture.SubscribeAsync("orders", EventTransportLocality.CrossHost);
+        _ = await fixture.SubscribeAsync(null, EventTransportLocality.InProcess);
 
         var result = await fixture.Monitor.FilterSubscriptionsAsync(new SubscriptionFilter
         {
@@ -275,7 +274,7 @@ public sealed class EventBusMonitorServiceTests
     public async Task FilterSubscriptionsAsync_WhenSearchingFullTypeHandlerOrTopic_ShouldUseCaseInsensitiveMappedNames(string search)
     {
         await using var fixture = new MonitorFixture();
-        var subscription = await fixture.SubscribeAsync(null, EventSubscriptionScope.Local);
+        var subscription = await fixture.SubscribeAsync(null, EventTransportLocality.InProcess);
 
         var result = await fixture.Monitor.FilterSubscriptionsAsync(new SubscriptionFilter { SearchText = search });
 
@@ -287,7 +286,7 @@ public sealed class EventBusMonitorServiceTests
     public async Task FilterSubscriptionsAsync_WhenSearchingHyphenatedGuid_ShouldMatchItsCanonicalSubscriptionId()
     {
         await using var fixture = new MonitorFixture();
-        var subscription = await fixture.SubscribeAsync(null, EventSubscriptionScope.Local);
+        var subscription = await fixture.SubscribeAsync(null, EventTransportLocality.InProcess);
 
         var result = await fixture.Monitor.FilterSubscriptionsAsync(new SubscriptionFilter
         {
@@ -308,7 +307,7 @@ public sealed class EventBusMonitorServiceTests
             ActionDeclaringType = "Orders.ApprovalActions",
             ActionMethodName = "HandleApproval",
             State = EventSubscriptionState.Inactive,
-            Scope = EventSubscriptionScope.Local
+            Scope = EventTransportLocality.InProcess
         };
         var newer = new SubscriptionViewModel
         {
@@ -316,7 +315,7 @@ public sealed class EventBusMonitorServiceTests
             CreatedAt = older.CreatedAt.AddHours(1),
             ActionMethodSignature = "ApprovalActions.HandleApproval(SampleEvent, CancellationToken)",
             State = EventSubscriptionState.Active,
-            Scope = EventSubscriptionScope.Local
+            Scope = EventTransportLocality.InProcess
         };
         var filter = new SubscriptionFilter { SearchText = "  handleapproval  " };
 
@@ -338,7 +337,9 @@ public sealed class EventBusMonitorServiceTests
 
     private sealed class MonitorFixture : IAsyncDisposable
     {
-        public EventSubscriptionRegistry Registry { get; } = new(NullLogger<EventSubscriptionRegistry>.Instance);
+        public EventSubscriptionRegistry Registry { get; } = new(NullLogger<EventSubscriptionRegistry>.Instance,
+            transports: [new(null, EventTransportLocality.InProcess), new("default", EventTransportLocality.InProcess),
+                new("local", EventTransportLocality.InProcess)]);
         public TopicSubscriptionStatusStore Store { get; } = new();
         public EventBusMonitorService Monitor { get; }
 
@@ -347,13 +348,12 @@ public sealed class EventBusMonitorServiceTests
             Monitor = new EventBusMonitorService(Registry, Store, new EchoLocalizer(), NullLogger<EventBusMonitorService>.Instance);
         }
 
-        public Task<IEventSubscription> SubscribeAsync(string? key, EventSubscriptionScope scope, bool autoDiscovered = false) =>
+        public Task<IEventSubscription> SubscribeAsync(string? key, EventTransportLocality scope, bool autoDiscovered = false) =>
             Registry.SubscribeAsync(new EventSubscriptionDescriptor
             {
                 EventType = typeof(SampleEvent),
                 TopicName = "orders.approved",
                 HandlerFactory = new UnusedHandlerFactory(),
-                Scope = scope,
                 ServiceKey = key,
                 IsAutoDiscovered = autoDiscovered
             }, TestContext.Current.CancellationToken);

@@ -10,8 +10,8 @@ namespace Roles.Ordering.EventHandlers;
 /// </summary>
 [BuildingBlockMetadata("Record Order Approval",
     Description = "Logs the order identity and time after the reference application records its approval.")]
-public sealed class LocalEventHandlerOrderApproved(ILogger<LocalEventHandlerOrderApproved> logger)
-    : ILocalEventHandler<EventOrderApproved>
+public sealed class EventHandlerOrderApproved(ILogger<EventHandlerOrderApproved> logger)
+    : IEventHandler<EventOrderApproved>
 {
     /// <inheritdoc />
     public Task HandleEventAsync(

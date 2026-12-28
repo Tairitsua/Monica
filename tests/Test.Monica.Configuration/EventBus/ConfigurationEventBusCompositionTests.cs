@@ -21,9 +21,9 @@ public sealed class ConfigurationEventBusCompositionTests
     {
         var builder = Host.CreateApplicationBuilder();
         if (key is null)
-            builder.Services.AddSingleton<IDistributedEventBus, NoOpDistributedEventBus>();
+            builder.Services.AddSingleton<IEventBus, NoOpEventBus>();
         else
-            builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>(key);
+            builder.Services.AddKeyedSingleton<IEventBus, NoOpEventBus>(key);
 
         builder.AddMonica(monica =>
         {
@@ -38,7 +38,7 @@ public sealed class ConfigurationEventBusCompositionTests
 
         using var host = builder.Build();
         var bridge = host.Services.GetRequiredService<ModuleConfigurationEventBusOption>();
-        Assert.Equal(key, bridge.DistributedEventBusServiceKey);
+        Assert.Equal(key, bridge.ServiceKey);
         Assert.Equal("test.reload", bridge.TopicName);
     }
 
@@ -46,13 +46,13 @@ public sealed class ConfigurationEventBusCompositionTests
     public void AddMonica_WhenManual_ShouldRetainExplicitNotificationsWithoutStartingASubscription()
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>("configuration");
+        builder.Services.AddKeyedSingleton<IEventBus, NoOpEventBus>("configuration");
         builder.AddMonica(monica =>
         {
             monica.ConfigureApplication(options => options.AutonomousWork = false);
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
             monica.AddModule<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption>(options =>
-                options.DistributedEventBusServiceKey = "configuration");
+                options.ServiceKey = "configuration");
         });
 
         builder.Services.Should().NotContain(descriptor => descriptor.ServiceType == typeof(IHostedService)
@@ -72,24 +72,24 @@ public sealed class ConfigurationEventBusCompositionTests
         });
 
         compose.Should().Throw<ModuleRegistrationException>()
-            .WithMessage("*ModuleConfigurationEventBus*unkeyed IDistributedEventBus*");
+            .WithMessage("*ModuleConfigurationEventBus*unkeyed IEventBus*");
     }
 
     [Fact]
     public void AddMonica_WhenHostOwnsSelectedKeyedDistributedEventBus_ShouldCompose()
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>("configuration");
+        builder.Services.AddKeyedSingleton<IEventBus, NoOpEventBus>("configuration");
 
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
             monica.AddModule<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption>(options =>
-                options.DistributedEventBusServiceKey = "configuration");
+                options.ServiceKey = "configuration");
         });
 
         using var host = builder.Build();
-        host.Services.GetRequiredKeyedService<IDistributedEventBus>("configuration")
-            .Should().BeOfType<NoOpDistributedEventBus>();
+        host.Services.GetRequiredKeyedService<IEventBus>("configuration")
+            .Should().BeOfType<NoOpEventBus>();
     }
 }

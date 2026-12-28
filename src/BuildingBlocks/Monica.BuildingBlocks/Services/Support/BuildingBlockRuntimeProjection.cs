@@ -138,5 +138,5 @@ internal sealed class BuildingBlockRuntimeProjection
 
     private static bool IsBackgroundWork(BuildingBlockKind kind) => kind is BuildingBlockKind.Seeder
         or BuildingBlockKind.HostedService or BuildingBlockKind.DataChannelSetup or BuildingBlockKind.RecurringJob or BuildingBlockKind.TriggeredJob
-        or BuildingBlockKind.DistributedEventHandler or BuildingBlockKind.LocalEventHandler;
+        or BuildingBlockKind.EventHandler;
 }

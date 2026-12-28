@@ -21,7 +21,7 @@ For a new feature, start with the object that can reject an invalid change. For 
 | Coordinate a rule spanning domain objects | `DomainService` | [Domain service](references/templates/domain-service.md) |
 | Load a tracked aggregate or project a read | `Repository` | [Repository and context](references/templates/repository.md) |
 | Describe a fact for EventBus consumers | `DomainEvent` | [Event contract](references/templates/domain-event.md) |
-| React to local, distributed or batched deliveries | `LocalEventHandler` or `DistributedEventHandler` | [Event handler](references/templates/event-handler.md) |
+| React to local, distributed or batched deliveries | `EventHandler` | [Event handler](references/templates/event-handler.md) |
 | Schedule recurring work or trigger a separate run | `IJob` or `IJob<TArgs>` | [Job](references/templates/job.md) |
 | Define a Startup or Managed setting | `Configuration` | [Options](references/templates/configuration.md) |
 | Declare named endpoint and middleware pipelines | `DataChannelSetup` | [Data channel setup](references/templates/data-channel-setup.md) |

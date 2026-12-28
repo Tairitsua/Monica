@@ -21,7 +21,7 @@
     var matches = Sort(states.Where(row => MatchesRegistration(row, registration)), query["sort"]).ToArray();
     var page = Math.Min(query.Page, Math.Max(1, (matches.Length + PageSize - 1) / PageSize));
     var active = matches.Count(row => row.State == EventSubscriptionState.Active);
-    var distributed = matches.Count(row => row.Scope == EventSubscriptionScope.Distributed);
+    var distributed = matches.Count(row => row.Scope == EventTransportLocality.CrossHost);
     var duplicates = all.Where(row => !row.IsActionHandler).GroupBy(row => row.HandlerTypeShortName)
         .Where(group => group.Select(row => row.HandlerType).Distinct(StringComparer.Ordinal).Skip(1).Any())
         .Select(group => group.Key).ToHashSet();
@@ -88,7 +88,7 @@
                 <select class="mo-input" aria-label="@L["Precision:SubFilterScope"]" value="@(query["scope"] ?? "")"
                         data-mo-query-key="scope" data-mo-reset-keys="page" data-mo-replace>
                     <option value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</option>
-                    @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
+                    @foreach (var item in Enum.GetValues<EventTransportLocality>())
                     {
                         <option value="@item.ToString()">@L.GetSubscriptionScopeText(item)</option>
                     }
@@ -187,8 +187,8 @@
                             <span class="eb-id-sub mono" title="@row.SubscriptionId">@row.SubscriptionId[..Math.Min(12, row.SubscriptionId.Length)]</span>
                         </div></td>
                         <td data-label="@L["Precision:SubColBus"]"><div class="eb-cell-stack">
-                            <EventBusTransportBadge Distributed="@(row.Scope == EventSubscriptionScope.Distributed)" Kind="@kind" ServiceKey="@row.ServiceKey" />
-                            @if (row.Scope == EventSubscriptionScope.Distributed) { <span class="eb-row-sub">@L.GetDistributedDeliveryText(row)</span> }
+                            <EventBusTransportBadge Distributed="@(row.Scope == EventTransportLocality.CrossHost)" Kind="@kind" ServiceKey="@row.ServiceKey" />
+                            @if (row.Scope == EventTransportLocality.CrossHost) { <span class="eb-row-sub">@L.GetDistributedDeliveryText(row)</span> }
                         </div></td>
                         <td data-label="@L["Precision:SubColReg"]"><span class="mo-vl-status mo-vl-status--pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@L.GetSubscriptionStateText(row.State)</span></td>
                         <td data-label="@L["Precision:SubColRuntime"]"><div class="eb-cell-stack">
@@ -242,7 +242,7 @@
         var query = Workbench.Query;
         var filter = new SubscriptionFilter
         {
-            Scope = query.Choice<EventSubscriptionScope>("scope"),
+            Scope = query.Choice<EventTransportLocality>("scope"),
             SelectedProvider = provider,
             IsAutoDiscovered = bool.TryParse(query["discovery"], out var discovered) ? discovered : null,
             ServiceKey = query.IsSet("exactKey") ? query["key"] ?? "" : null,

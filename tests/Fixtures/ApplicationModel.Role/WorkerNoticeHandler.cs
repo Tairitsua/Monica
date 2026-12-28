@@ -10,7 +10,7 @@ namespace ApplicationModel.Role;
 public sealed record ForeignOrderNotice(string Name);
 
 [Inbox("ordering.worker.notice")]
-public sealed class WorkerNoticeHandler(OrderingContext db) : IDistributedEventHandler<ForeignOrderNotice>
+public sealed class WorkerNoticeHandler(OrderingContext db) : IEventHandler<ForeignOrderNotice>
 {
     public async Task HandleEventAsync(ForeignOrderNotice eventData, CancellationToken cancellationToken)
     {

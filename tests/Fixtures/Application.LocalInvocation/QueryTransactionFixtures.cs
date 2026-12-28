@@ -62,7 +62,7 @@ internal sealed class ConsistencyQueryFactory : TransactionFactory
 }
 
 public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
-    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, IOrderingCommandApi commands) : QueryHandler<IOrderingQueryApi>
+    IDomainEventQueue events, IEventBus distributed, IEventBus local, IBulkWriter bulk, IOrderingCommandApi commands) : QueryHandler<IOrderingQueryApi>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)],
         IsolationLevel = IsolationLevel.Serializable)]

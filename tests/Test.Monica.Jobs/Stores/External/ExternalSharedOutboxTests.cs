@@ -30,19 +30,19 @@ public sealed partial class ExternalOutboxLeaseTests
             InfrastructureTableLayout.PreferSchema("infra"), token);
         await ExternalSchedulerScenario.RunAsync(fixture, async () =>
         {
-            // Sharded application hosts can select an external maintenance authority. The native Outbox itself
+            // A sharded application host
             // must resolve its physical table and retry clock without requiring unmapped scalar query roots.
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
-                transport: new FailingDeliveryTransport(), configureOutbox: options => options.SharedStoreKey = "shared-messages",
+                transport: new FailingDeliveryTransport(),
                 configureDbContext: options => options.UseMonicaTableLayout(InfrastructureTableLayout.PreferSchema("infra"))
-                    .AddInterceptors(_storeScalarQueryGuard), maintenanceStore: new InMemoryLeaseStore(TimeProvider.System));
+                    .AddInterceptors(_storeScalarQueryGuard));
             await CreateOutboxSchemaAsync(host, token);
             Assert.Equal(0, await Dispatcher(host).CleanupAsync(token));
             await using (var operation = host.Services.CreateAsyncScope())
             {
                 var services = operation.ServiceProvider;
                 await services.GetRequiredService<IUnitOfWorkManager>().RunAsync(
-                    () => services.GetRequiredService<IDistributedEventBus>()
+                    () => services.GetRequiredService<IEventBus>()
                         .PublishAsync(new SharedDeliveryNotice(1), cancellationToken: token),
                     new UnitOfWorkScopeOptions([typeof(ExternalOutboxContext)]), token);
             }
@@ -80,7 +80,7 @@ public sealed partial class ExternalOutboxLeaseTests
         {
             var transport = new DeliveryTransport();
             using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), false,
-                transport: transport, configureOutbox: options => options.SharedStoreKey = "shared-messages",
+                transport: transport,
                 configureDbContext: options => options.UseMonicaTableLayout(InfrastructureTableLayout.PreferSchema("infra")));
             await CreateOutboxSchemaAsync(host, token);
             await using (var operation = host.Services.CreateAsyncScope())
@@ -89,18 +89,18 @@ public sealed partial class ExternalOutboxLeaseTests
                 await services.GetRequiredService<IUnitOfWorkManager>().RunAsync(async () =>
                 {
                     for (var index = 0; index < 3; index++)
-                        await services.GetRequiredService<IDistributedEventBus>()
+                        await services.GetRequiredService<IEventBus>()
                             .PublishAsync(new SharedDeliveryNotice(index), cancellationToken: token);
                 }, new UnitOfWorkScopeOptions([typeof(ExternalOutboxContext)]), token);
             }
             await using (var seed = await Factory(host).CreateDbContextAsync(token))
             {
                 Assert.Equal("infra", seed.Model.FindEntityType(typeof(OutboxMessage))!.GetSchema());
-                seed.AddRange(new OutboxMessage { MessageId = "legacy", Source = "tests", EventName = "test",
-                    TopicName = "test", Scope = EventSubscriptionScope.Distributed, CreatedAtUtc = DateTime.UtcNow },
+                seed.AddRange(new OutboxMessage { MessageId = "unavailable", ServiceKey = "unavailable", Source = "tests", EventName = "test",
+                    TopicName = "test", CreatedAtUtc = DateTime.UtcNow },
                     new OutboxMessage { MessageId = "other-transport", Source = "tests", EventName = "test",
-                    TopicName = "test", ServiceKey = "absent", DeliveryTarget = "D:" + new string('0', 64),
-                    Scope = EventSubscriptionScope.Distributed, CreatedAtUtc = DateTime.UtcNow });
+                    TopicName = "test", ServiceKey = "absent",
+                    CreatedAtUtc = DateTime.UtcNow });
                 await seed.SaveChangesAsync(token);
             }
             Assert.Equal(3, await Dispatcher(host).DrainAsync(10, token));
