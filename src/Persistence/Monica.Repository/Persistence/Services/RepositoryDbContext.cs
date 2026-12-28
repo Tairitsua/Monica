@@ -63,9 +63,11 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     Type IRepositoryContextLifetime.RegistrationType => typeof(TDbContext);
     IServiceProvider IRepositoryContextLifetime.Services => Services;
     private readonly List<OutboxMessage> _pendingMessages = [];
+    private OutboxDeliverySignal? _deliverySignal;
     private RepositoryOutboxOptions? OutboxOptions => Services.GetService<OutboxRegistration<TDbContext>>()?.Options;
     private RepositoryEntityEventOptions? EntityEventOptions => Services.GetService<RepositoryEntityEventOptionsRegistration<TDbContext>>()?.Options;
     bool IRepositoryModelFeatures.HasOutbox => OutboxOptions is not null;
+    bool IRepositoryModelFeatures.HasInboxRetention => OutboxOptions?.InboxRetention is not null;
     bool IRepositoryModelFeatures.HasInbox => Services.GetService<InboxRegistration<TDbContext>>() is not null;
     bool IRepositoryModelFeatures.ExcludeOutboxFromMigrations => OutboxOptions?.ExcludeFromMigrations == true;
     bool IRepositoryModelFeatures.ExcludeInboxFromMigrations => Services.GetService<InboxRegistration<TDbContext>>()?.Options.ExcludeFromMigrations == true;
@@ -280,6 +282,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                 if (inboxRegistration.Options.ExcludeFromMigrations) table.ExcludeFromMigrations();
             });
             inbox.HasKey(x => new { x.Consumer, x.Source, x.MessageId });
+            if (OutboxOptions?.InboxRetention is not null) inbox.HasIndex(x => x.ReceivedAtUtc);
             inbox.Property(x => x.Consumer).HasMaxLength(200).IsRequired();
             inbox.Property(x => x.Source).HasMaxLength(200).IsRequired();
             inbox.Property(x => x.MessageId).HasMaxLength(200).IsRequired();
@@ -317,10 +320,19 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     void IOutboxStoreContext.StagePreparedMessage(EventMessage message)
     {
         if (_saveFailure is not null) throw new InvalidOperationException("This context's save failed. Retry in a fresh operation scope.", _saveFailure);
-        if (OutboxOptions is null) throw new InvalidOperationException("The selected transaction owner must enable AddOutbox.");
+        var registration = Services.GetService<OutboxRegistration<TDbContext>>()
+            ?? throw new InvalidOperationException("The selected transaction owner must enable AddOutbox.");
         var captured = OutboxMessage.Capture(message, Services.GetService<TimeProvider>() ?? TimeProvider.System);
-        Services.GetRequiredService<OutboxRoutes>().EnsureSupported(captured.ServiceKey, OutboxOptions.IsShared);
+        Services.GetRequiredService<OutboxRoutes>().EnsureSupported(captured.ServiceKey, registration.Options.IsShared);
         _pendingMessages.Add(captured);
+        // A flush clears the payloads before the transaction commits.
+        _deliverySignal = registration.Signal;
+    }
+
+    void IOutboxStoreContext.NotifyCommitted()
+    {
+        _deliverySignal?.Notify();
+        _deliverySignal = null;
     }
 
     private void ValidateContextState(bool managedTransaction, bool allowSaving = false)

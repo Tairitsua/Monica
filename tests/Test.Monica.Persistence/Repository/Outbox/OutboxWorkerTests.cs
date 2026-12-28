@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.EventBus.Abstractions;
+using Monica.Core.Execution;
 using Monica.Repository.Outbox.Models;
+using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Testing.Hosting;
 using Test.Monica.Repository.Hosting;
 using Test.Monica.Repository.Persistence;
@@ -118,12 +120,52 @@ public sealed class OutboxWorkerTests
         }, Token);
     }
 
+    [Fact]
+    public async Task Worker_WhenProjectionCommits_ShouldWakeBeforeApplicationCallbacksWithoutChangingTheirCount()
+    {
+        var time = new OutboxTestTimeProvider();
+        await using var app = await CreateAsync(time, new WorkerCommands());
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        var failure = await Assert.ThrowsAsync<TransactionPostCommitException>(() => app.ExecuteAsync(scope =>
+        {
+            scope.Resolve<TestRepositoryDbContext>().Add(new GeneratedKeyRow { Title = "generated" });
+            scope.Resolve<IUnitOfWorkManager>().Current!.OnCommitted(async () =>
+            {
+                await time.TakeDelayAsync(PollInterval, Token);
+                throw new InvalidOperationException("callback failed after delivery");
+            });
+            return Task.CompletedTask;
+        }, cancellationToken: Token));
+        Assert.Equal(1, failure.CallbackNumber);
+        Assert.Equal(1, failure.CallbackCount);
+        Assert.Equal("callback failed after delivery", failure.InnerException!.Message);
+        await AssertDeliveredAsync(app, 1);
+    }
+
+    [Fact]
+    public async Task Worker_WhenFullBatchFails_ShouldObserveCooldownEvenAfterAnotherCommit()
+    {
+        var time = new OutboxTestTimeProvider();
+        var transport = new RejectFirst(2);
+        await using var app = await CreateAsync(time, new WorkerCommands(), transport);
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        await PublishAsync(app, 3);
+        var cooldown = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(2, transport.Attempts);
+        await PublishAsync(app, 1);
+        Assert.Equal(2, transport.Attempts);
+        cooldown.Fire();
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(4, transport.Attempts);
+    }
+
     private sealed class RejectFirst(int count) : IEventTransport
     {
-        private int _remaining = count;
+        private int _attempts;
+        public int Attempts => Volatile.Read(ref _attempts);
 
         public Task<EventSendResult> SendAsync(EventMessage message, CancellationToken cancellationToken)
-            => Task.FromResult(Interlocked.Decrement(ref _remaining) >= 0
+            => Task.FromResult(Interlocked.Increment(ref _attempts) <= count
                 ? EventSendResult.Failed(new IOException("rejected")) : EventSendResult.Accepted);
     }
 

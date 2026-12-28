@@ -203,6 +203,11 @@ public sealed class EventReceiveDispatcherTests
         probe.ChangeState("explicit-owner", TopicSubscriptionRuntimeState.Healthy);
         statusStore.Get(null, "receiver.owned")!.State.Should().Be(TopicSubscriptionRuntimeState.Failed);
 
+        await using var scope = application.Services.CreateAsyncScope();
+        var localBus = scope.ServiceProvider.GetRequiredKeyedService<IEventBus>("local");
+        await using var local = await localBus.SubscribeAsync<OwnershipNotice, PolicyOwnedHandler>();
+        Assert.Equal(EventTransportLocality.InProcess, local.Locality);
+
         RuntimeResource[] ReadResources() => application.Services.GetServices<IRuntimeResourceSource>()
             .SelectMany(source => source.GetResources()).Where(resource => resource.Kind == "EventSubscription").ToArray();
         var resources = ReadResources();
@@ -210,10 +215,11 @@ public sealed class EventReceiveDispatcherTests
         Assert.Equal(RuntimeResourceHealth.Unhealthy, worker.Health);
         Assert.Equal(RuntimeResourceHealth.Healthy, Assert.Single(resources, item => item.RoleId == "explicit").Health);
         Assert.Contains(resources, item => item.RoleId is null && item.ResourceType == typeof(UnownedHandler));
-        Assert.DoesNotContain(resources, item => item.ResourceType == typeof(LocalOwnedHandler));
+        Assert.DoesNotContain(resources, item => item.InstanceKey == "local");
         Assert.Empty(application.Services.GetRequiredService<DeliveryRecorder>().Owners);
 
-        var failedSubscription = registry.GetAll().Single(subscription => subscription.WorkloadOwner == "policy-owner");
+        var failedSubscription = registry.GetAll().Single(subscription =>
+            subscription.Locality == EventTransportLocality.CrossHost && subscription.WorkloadOwner == "policy-owner");
         Assert.Equal(failedSubscription.Id.ToString(), worker.InstanceId);
         await registry.UnsubscribeAsync(failedSubscription.Id, token);
         Assert.DoesNotContain(ReadResources(), item => item.InstanceId == worker.InstanceId);

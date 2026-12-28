@@ -74,15 +74,19 @@ Each active replica claims eligible rows and commits before sending. Run manual 
 | `BatchSize` | `100` | Max messages claimed per delivery pass |
 | `DeliveryConcurrency` | `1` | Max active messages across passes (also caps transport groups) |
 | `DeliveryLease` | `5 min` | Claim lifetime (includes claim round trip and conservative safety margin) |
-| `PollInterval` | `5 s` | Delay after an incomplete batch or scan error |
-| `CleanupBatchSize` | `1,000` | Max expired acknowledged rows deleted per SQL statement |
+| `PollInterval` | `5 s` | Fallback for missed or remote wakeups and cooldown after failed scans or fully unsuccessful batches |
+| `CleanupBatchSize` | `1,000` | Max expired messages or receipts deleted per SQL statement |
 | `CleanupInterval` / `CleanupTimeBudget` | `1 min` / `2 s` | Maintenance interval and per-pass elapsed budget checked between commits |
 | `DeliveredRetention` | `7 days` | Retention window for acknowledged rows (pending rows never expire) |
+| `InboxRetention` | `null` | Keep Inbox receipts indefinitely. A positive duration enables bounded cleanup by `ReceivedAtUtc`. |
+
+A local commit wakes the physical store's worker before application callbacks run, including when a projection added messages during the final flush. Polling covers other replicas. A full batch with at least one successful acknowledgment continues immediately.
 
 ## Inbox and timestamp behavior
 
 Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handler class or method `[Inbox("stable.consumer.name")]`. Receipts, business writes, and outgoing Outbox rows share the primary context's transaction. PostgreSQL and GaussDB insert receipts before handler execution using `ON CONFLICT ... DO NOTHING RETURNING`. A rolled-back receipt can be claimed again. On other providers concurrent attempts may both enter business code before the receipt primary key rejects one commit. Keep external side effects out of the handler transaction.
 
+- To expire receipts, configure `InboxRetention` on the physical Outbox store, register `AddInbox` on its context and migrate the receipt timestamp index. Choose a window longer than every retry, replay and recovery interval. A message can execute again after its receipt expires. Cleanup alternates Outbox and Inbox batches under the same time budget and never deletes pending messages.
 - Keep consumer names stable across deployments. For `[ReceiveOnEachInstance]`, Inbox appends `.instance.<host-run-guid>` (reserve 42 characters inside the 200-char column).
 - **Batch Inbox:** `[Inbox]` also supports `IBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in input order and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
 - **Application-owned retry in a fresh scope:** forward `new EventDeliveryExecutionFeature(originalMetadata)` in `ExecutionFeatureCollection` so Inbox keeps the original `(Source, MessageId)` atomically across a fresh scope after a known rollback (never retry ambiguous commits).

@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 using Monica.Modules;
+using Monica.Repository.Inbox.Models;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Outbox.Services;
 using Monica.Repository.Persistence.Services;
@@ -21,6 +22,40 @@ namespace Test.Monica.JobScheduler.Stores.External;
 [Collection(ExternalSchedulerDatabaseCollection.NAME)]
 public sealed partial class ExternalOutboxLeaseTests
 {
+    [Theory]
+    [InlineData(ExternalSchedulerDatabase.POSTGRES)]
+    [InlineData(ExternalSchedulerDatabase.VASTBASE)]
+    public async Task Cleanup_WithInboxRetention_ShouldDeleteOnlyExpiredCompositeKeys(string provider)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fixture = await ExternalSchedulerStoreFixture.CreateAsync(provider, token);
+        await ExternalSchedulerScenario.RunAsync(fixture, async () =>
+        {
+            using var host = CreateHost(fixture.Database, TimeProvider.System, new OutboxCommands(), worker: false,
+                inbox: true, configureOutbox: options =>
+                {
+                    options.InboxRetention = TimeSpan.FromDays(30);
+                    options.CleanupBatchSize = 2;
+                });
+            await CreateOutboxSchemaAsync(host, token);
+            await using (var db = await Factory(host).CreateDbContextAsync(token))
+            {
+                var now = DateTime.UtcNow;
+                for (var i = 0; i < 5; i++)
+                    db.Add(new InboxReceipt
+                    {
+                        Consumer = $"reader-{i}", Source = "native", MessageId = "same-id",
+                        ReceivedAtUtc = i == 0 ? now : now.AddDays(-40)
+                    });
+                await db.SaveChangesAsync(token);
+            }
+
+            Assert.Equal(4, await Dispatcher(host).CleanupAsync(token));
+            await using var verification = await Factory(host).CreateDbContextAsync(token);
+            Assert.Equal("reader-0", (await verification.Set<InboxReceipt>().SingleAsync(token)).Consumer);
+        });
+    }
+
     [Fact]
     public async Task Cleanup_WhenItsTransactionIsBlocked_ShouldAllowDeliveryOnAnotherNativeConnection()
     {

@@ -85,7 +85,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         var delays = batch.Select(x => x.Result.Status == EventSendStatus.Failed &&
             x.Result.Error is not OperationCanceledException && !deadline.IsCancellationRequested
                 ? RetryDelay(x.Row) : -1d).ToArray();
-        var mapping = new OutboxSql(db);
+        var mapping = new MessageTableSql<OutboxMessage>(db);
         var lease = mapping.Column(nameof(OutboxMessage.LeaseId));
         var until = mapping.Column(nameof(OutboxMessage.LeaseUntilUtc));
         var retry = mapping.Column(nameof(OutboxMessage.NextAttemptAtUtc));

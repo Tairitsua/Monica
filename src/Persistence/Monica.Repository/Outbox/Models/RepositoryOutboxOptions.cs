@@ -29,10 +29,14 @@ public sealed class RepositoryOutboxOptions
     /// </summary>
     public int DeliveryConcurrency { get; set; } = 1;
 
-    /// <summary>Delay after an incomplete delivery batch or a failed scan; defaults to five seconds. Full batches with at least one acknowledgment continue immediately.</summary>
+    /// <summary>
+    /// Fallback interval between scans, five seconds by default. A local commit wakes an idle worker.
+    /// Full batches that made progress continue immediately. Failed scans and wholly unsuccessful
+    /// batches wait for this interval even when more messages arrive.
+    /// </summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Maximum acknowledged rows deleted by one cleanup statement; defaults to 1,000.</summary>
+    /// <summary>Maximum expired Outbox rows or Inbox receipts deleted by one cleanup statement; defaults to 1,000.</summary>
     public int CleanupBatchSize { get; set; } = 1000;
 
     /// <summary>Delay before the first cleanup and between cleanup passes; defaults to one minute, independently of delivery.</summary>
@@ -56,6 +60,14 @@ public sealed class RepositoryOutboxOptions
 
     /// <summary>Delivered rows older than this are pruned; defaults to seven days. Pending rows are retained.</summary>
     public TimeSpan DeliveredRetention { get; set; } = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Optional retention for Inbox receipts in this physical store, measured from ReceivedAtUtc.
+    /// Null keeps receipts indefinitely. A positive window requires AddInbox on the store context
+    /// and a migration for the receipt time index. Older deliveries can execute again after cleanup.
+    /// Cover every producer retry and broker replay window, or leave this unset.
+    /// </summary>
+    public TimeSpan? InboxRetention { get; set; }
 
     /// <summary>
     /// Maps the Outbox table for runtime use without owning it in migrations. Set this on contexts that share

@@ -42,8 +42,8 @@ public sealed class KafkaEventBatchReceiverTests
         Assert.DoesNotContain(attempts, a => a.SequenceEqual([23L]));
     }
 
-    private static EventMessageRetryPolicy Policy(int retries = 1)
-        => new(Options.Create(new ModuleEventBusOption { MessageRetryCount = retries }));
+    private static KafkaMessageRetryPolicy Policy(int retries = 1)
+        => new(Options.Create(new ModuleEventBusKafkaOption { MessageRetryCount = retries }));
 
     private static ConsumeResult<byte[], byte[]> Record(long offset, int partition = 0) => new()
     {

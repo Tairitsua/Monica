@@ -61,9 +61,9 @@ internal sealed partial class OutboxStorage<TDbContext>
         return provider.Contains("Npgsql", StringComparison.Ordinal) || provider.Contains("Gauss", StringComparison.Ordinal);
     }
 
-    private sealed class OutboxSql(TDbContext db)
+    private sealed class MessageTableSql<TEntity>(TDbContext db)
     {
-        private readonly IEntityType _entity = db.Model.FindEntityType(typeof(OutboxMessage))!;
+        private readonly IEntityType _entity = db.Model.FindEntityType(typeof(TEntity))!;
         private readonly ISqlGenerationHelper _sql = db.GetService<ISqlGenerationHelper>();
         public string Table => _sql.DelimitIdentifier(_entity.GetTableName()!, _entity.GetSchema());
         public string Column(string name) => _sql.DelimitIdentifier(_entity.FindProperty(name)!
@@ -72,7 +72,7 @@ internal sealed partial class OutboxStorage<TDbContext>
 
     private static string BuildClaimSql(TDbContext db)
     {
-        var mapping = new OutboxSql(db);
+        var mapping = new MessageTableSql<OutboxMessage>(db);
         var name = mapping.Table;
         string Column(string property) => mapping.Column(property);
         var sequence = Column(nameof(OutboxMessage.Sequence));

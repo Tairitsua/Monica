@@ -289,7 +289,8 @@ public static class ModuleRepositoryRegistrationExtensions
             sp => new OutboxRegistration<TDbContext>(sp.GetRequiredService<OutboxRegistration<TStoreContext>>()
                 .Options.ForWriter(useBulkInsert, enableWorker))
             {
-                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter
+                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter,
+                Signal = sp.GetRequiredService<OutboxRegistration<TStoreContext>>().Signal
             }, sp => sp.GetRequiredService<OutboxStorage<TStoreContext>>());
     }
 
@@ -308,8 +309,19 @@ public static class ModuleRepositoryRegistrationExtensions
             throw new ArgumentOutOfRangeException(nameof(options), "Retry delays must be positive and ordered.");
         if (options.DeliveredRetention <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(options), "Delivered retention must be positive.");
+        if (options.InboxRetention is { } retention)
+        {
+            if (retention <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(options), "Inbox retention must be positive.");
+            module.ConfigureServices(context => context.Composition.OnServicesFinalized(services =>
+            {
+                if (!services.Any(descriptor => descriptor.ServiceType == typeof(InboxRegistration<TDbContext>)))
+                    throw new InvalidOperationException($"InboxRetention requires AddInbox on the Outbox store '{typeof(TDbContext).Name}'.");
+            }));
+        }
         module.ConfigureServices(context => context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
             sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
+            sp.GetRequiredService<OutboxRegistration<TDbContext>>().Signal,
             sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
             sp.GetService<IMeterFactory>())));
 

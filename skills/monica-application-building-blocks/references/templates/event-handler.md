@@ -64,6 +64,10 @@ public sealed class EventHandlerRecordNotices(IRepositoryNotice repository)
 }
 ```
 
+## Changes to existing handlers
+
+Before renaming or moving a handler, check its discovery assembly, role, transport key, topic, consumer group and stable Inbox consumer name. Drain pending in-process messages before changing the set of handlers that should receive them. Changing the consumer name or group can replay work. Verify idempotency before rolling it out.
+
 ## Common mistakes
 
 - Do not rely on a local handler to see uncommitted state. Ordinary local publication waits, but the handler has its own scope.

@@ -7,6 +7,7 @@ using Monica.EventBus.Abstractions;
 using Monica.EventBus.Annotations;
 using Monica.EventBus.Models;
 using Monica.EventBus.Providers.NoOp;
+using Monica.EventBus.Services.Support;
 using Monica.Modules;
 using Xunit;
 
@@ -140,7 +141,7 @@ public sealed class OutboxGatewayTests
         var message = sink.Messages.Should().ContainSingle().Which;
         message.Metadata.ServiceKey.Should().Be("audit");
         message.Metadata.TopicName.Should().Be("audit-topic");
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<EventDeliveryNotAcceptedException>(() =>
             scope.ServiceProvider.GetRequiredService<IEventReceiveDispatcher>()
                 .DispatchAsync(message, TestContext.Current.CancellationToken));
     }

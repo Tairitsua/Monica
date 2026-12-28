@@ -19,7 +19,7 @@ namespace Monica.EventBus.Kafka.Providers.ConfluentKafka;
 internal sealed class KafkaEventBusSubscriptionHostedService(
     IEventSubscriptionRegistry subscriptionManager,
     IEventReceiveDispatcher dispatcher,
-    EventMessageRetryPolicy retryPolicy,
+    KafkaMessageRetryPolicy retryPolicy,
     ITopicSubscriptionStatusStore topicStatusStore,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,

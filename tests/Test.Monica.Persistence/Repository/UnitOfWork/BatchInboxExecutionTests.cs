@@ -80,9 +80,9 @@ public sealed class BatchInboxExecutionTests
         await using var app = await Factory(probe).CreateAsync(cancellationToken: Token);
         var messages = await PrepareAsync(app, "a", "b");
         var receiver = app.Services.GetRequiredService<IEventReceiveDispatcher>();
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            app.Services.GetRequiredService<EventMessageRetryPolicy>().ExecuteAsync(
-                () => receiver.DispatchBatchAsync(messages, Subscription(app).Id, Token), Token));
+        for (var attempt = 0; attempt < 2; attempt++)
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                receiver.DispatchBatchAsync(messages, Subscription(app).Id, Token));
         Assert.Equal(2, probe.ContextIds.Distinct().Count());
         await VerifyAsync(app, 0);
         probe.FailAfterFlush = false;

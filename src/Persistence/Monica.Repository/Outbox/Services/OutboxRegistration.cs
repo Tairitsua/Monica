@@ -7,4 +7,5 @@ namespace Monica.Repository.Outbox.Services;
 public sealed record OutboxRegistration<TDbContext>(RepositoryOutboxOptions Options)
 {
     internal Action<DbContext>? ValidateWriter { get; init; }
+    internal OutboxDeliverySignal Signal { get; init; } = new();
 }

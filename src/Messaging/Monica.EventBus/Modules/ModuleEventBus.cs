@@ -52,7 +52,6 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
         services.AddScoped<IEventBatchDeliveryContext>(sp => sp.GetRequiredService<EventBatchDeliveryContext>());
         services.AddSingleton<IEventMessageFactory, EventMessageFactory>();
         services.AddSingleton<IEventReceiveDispatcher, EventReceiveDispatcher>();
-        services.AddSingleton<EventMessageRetryPolicy>();
         services.AddSingleton(_autoDiscovery);
         services.AddHostedService<EventBusAutoDiscoveryLifecycle>();
         context.Composition.AdmitHostedLifecycle(
@@ -164,17 +163,6 @@ public static class ModuleEventBusRegistrationExtensions
 
 public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
 {
-    /// <summary>
-    /// Gets or sets the number of retries after the first failed distributed receive attempt.
-    /// Defaults to one (two attempts in total); zero disables retries. Must be nonnegative.
-    /// Native Kafka applies this budget to all processing failures, including business exceptions,
-    /// timeouts, deserialization failures and handler cancellation. Transport shutdown stops processing
-    /// without acknowledging the message. On exhaustion the provider applies its configured failure action.
-    /// In-process events and Outbox publishing have separate semantics.
-    /// The budget is per transport delivery and resets after broker redelivery or process restart.
-    /// </summary>
-    public int MessageRetryCount { get; set; } = 1;
-
     /// <summary>
     /// Disables automatic subscriptions for single and batch handlers. Defaults to false.
     /// </summary>

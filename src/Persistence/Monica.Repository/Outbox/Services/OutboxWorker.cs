@@ -26,9 +26,12 @@ internal sealed class OutboxWorker(
         var options = store.Storage.Options;
         while (!stoppingToken.IsCancellationRequested)
         {
+            var wakeup = store.Storage.Signal.Arm();
+            var allowWakeup = false;
             try
             {
                 var pass = await store.Storage.DrainAsync(options.BatchSize, stoppingToken);
+                allowWakeup = pass.Claimed == 0 || pass.Delivered > 0;
                 if (pass.ShouldContinue(options.BatchSize))
                 {
                     await Task.Yield();
@@ -40,7 +43,15 @@ internal sealed class OutboxWorker(
             {
                 RecordState($"{store.StoreName}: outbox scan failed", exception: exception, logLevel: LogLevel.Error);
             }
-            await Task.Delay(options.PollInterval, time, stoppingToken);
+            if (!allowWakeup)
+            {
+                await Task.Delay(options.PollInterval, time, stoppingToken);
+                continue;
+            }
+
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            var poll = Task.Delay(options.PollInterval, time, wait.Token);
+            if (await Task.WhenAny(poll, wakeup) == wakeup) await wait.CancelAsync();
         }
     }
 

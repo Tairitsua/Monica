@@ -7,7 +7,7 @@ namespace Monica.EventBus.Kafka.Providers.ConfluentKafka;
 internal static class KafkaEventBatchReceiver
 {
     internal static async Task<int> DeliverPrefixAsync(IReadOnlyList<ConsumeResult<byte[], byte[]>> records,
-        Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, Task> handle, EventMessageRetryPolicy retryPolicy, CancellationToken token)
+        Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, Task> handle, KafkaMessageRetryPolicy retryPolicy, CancellationToken token)
     {
         while (records.Count > 1)
         {

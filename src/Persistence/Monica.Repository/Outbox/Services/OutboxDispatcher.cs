@@ -1,7 +1,3 @@
-using System.Diagnostics.Metrics;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Monica.Repository.Persistence.Services;
 
 namespace Monica.Repository.Outbox.Services;
@@ -22,13 +18,6 @@ public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext
         _storage = storage;
     }
 
-    /// <summary>Creates a dispatcher using the supplied context as its physical store.</summary>
-    public OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider time, OutboxRegistration<TDbContext> registration,
-        ILogger<OutboxDispatcher<TDbContext>> logger, IDbContextFactory<TDbContext> contextFactory,
-        IMeterFactory? meterFactory = null)
-        : this(new OutboxStorage<TDbContext>(scopes, time, registration.Options, logger, contextFactory,
-            meterFactory)) { }
-
     string IOutboxStore.StoreName => typeof(TDbContext).Name;
     IOutboxStorage IOutboxStore.Storage => _storage;
 
@@ -48,7 +37,8 @@ public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext
         => (await _storage.DrainAsync(maximumMessages, cancellationToken)).Delivered;
 
     /// <summary>
-    /// Deletes acknowledged rows beyond retention in independently committed, bounded SQL batches.
+    /// Deletes expired acknowledged messages and, when configured, expired Inbox receipts in bounded SQL batches.
+    /// Returns the total number of deleted rows across both tables.
     /// Stops after a partial batch or when the cleanup time budget is exhausted between statements.
     /// Pending rows are never deleted. Cancellation and database failures propagate to the caller;
     /// batches already committed remain deleted.
