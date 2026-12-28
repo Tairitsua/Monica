@@ -1,7 +1,7 @@
 # Monica.DataChannel
 
 [![NuGet](https://img.shields.io/nuget/v/Monica.DataChannel.svg)](https://www.nuget.org/packages/Monica.DataChannel/)
-[![License](https://img.shields.io/github/license/Tairitsua/Monica.svg)](../LICENSE.txt)
+[![License](https://img.shields.io/github/license/Tairitsua/Monica.svg)](../../../LICENSE.txt)
 
 > `Monica.DataChannel` is part of Monica's **Stable** 1.0 contract. The optional `Monica.DataChannel.Kafka` and `Monica.DataChannel.UI` packages are **Labs**.
 
