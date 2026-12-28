@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.Configuration.Models;
+using Monica.UI.Routing;
 
 namespace Monica.Configuration.UI.Support;
 
@@ -13,31 +14,6 @@ internal static class ConfigurationUiRoutes
     private const string PATH_QUERY_KEY = "path";
 
     /// <summary>
-    /// Gets the configuration state route.
-    /// </summary>
-    public const string STATE_ROUTE = "/configuration/state";
-
-    /// <summary>
-    /// Gets the configuration history route.
-    /// </summary>
-    public const string HISTORY_ROUTE = "/configuration/history";
-
-    /// <summary>
-    /// Gets the configuration debug route.
-    /// </summary>
-    public const string DEBUG_ROUTE = "/configuration/debug";
-
-    /// <summary>
-    /// Gets the runtime configuration sources route.
-    /// </summary>
-    public const string SOURCES_ROUTE = "/configuration/sources";
-
-    /// <summary>
-    /// Gets the configuration store implementations route.
-    /// </summary>
-    public const string STORAGE_ROUTE = "/configuration/storage";
-
-    /// <summary>
     /// Builds the state route for an optional target.
     /// </summary>
     /// <param name="definitionKey">Definition key target.</param>
@@ -45,7 +21,7 @@ internal static class ConfigurationUiRoutes
     /// <returns>The state route.</returns>
     public static string State(string? definitionKey = null, LogicalPath? logicalPath = null)
     {
-        return WithPath(WithDefinitionKey(STATE_ROUTE, definitionKey), logicalPath);
+        return WithPath(WithDefinitionKey(WorkbenchRoutes.ConfigurationState, definitionKey), logicalPath);
     }
 
     /// <summary>
@@ -56,7 +32,7 @@ internal static class ConfigurationUiRoutes
     /// <returns>The history route.</returns>
     public static string History(string? definitionKey = null, LogicalPath? logicalPath = null)
     {
-        return WithPath(WithDefinitionKey(HISTORY_ROUTE, definitionKey), logicalPath);
+        return WithPath(WithDefinitionKey(WorkbenchRoutes.ConfigurationHistory, definitionKey), logicalPath);
     }
 
     /// <summary>

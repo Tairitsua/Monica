@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.JobCatalog)]
 @using Monica.JobScheduler.UI.Localization
 @inject IStringLocalizer<JobSchedulerResource> L
 
@@ -20,7 +20,6 @@
     [SupplyParameterFromQuery(Name = "slot")] public string? Slot { get; set; }
     /// <summary>Gets attention, latest capacity skip, name, owner or next-occurrence ordering.</summary>
     [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
-    public const string PAGE_URL = "/job-scheduler/catalog";
 
     /// <summary>
     /// Gets or sets the presence deep-link filter. The default includes every retained definition and

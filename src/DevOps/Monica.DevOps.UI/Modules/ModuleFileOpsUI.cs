@@ -34,8 +34,8 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<FileOpsUIResource>(
-                    "Monica.DevOps.FileOps", "Navigation:Category", 50,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
+                    "Monica.DevOps.FileOps", "Navigation:Category", 60,
+                    parentId: BuiltInNavigationCategoryIds.Operations,
                     icon: MoIcons.Folder);
 
                 registry.AddPage<FileOpsPage>(new()

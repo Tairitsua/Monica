@@ -3,14 +3,13 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.Core.ObservableInstance.Models;
 using Microsoft.Extensions.Primitives;
+using Monica.UI.Routing;
 
 namespace Monica.Core.UI.ObservableInstance.Support;
 
 /// <summary>Reads and updates the workbench's shareable route, filters, and evidence selection.</summary>
 public sealed class ObservableViewQuery
 {
-    internal const string MonitorPath = "/observable-instance-monitor";
-    internal const string ExceptionsPath = MonitorPath + "/exceptions";
     private readonly NavigationManager _navigation;
 
     private readonly Dictionary<string, StringValues> _values;
@@ -19,7 +18,7 @@ public sealed class ObservableViewQuery
     internal ObservableViewQuery(NavigationManager navigation)
     {
         _navigation = navigation;
-        _exceptionRoute = navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0].TrimEnd('/').Equals(ExceptionsPath[1..], StringComparison.OrdinalIgnoreCase);
+        _exceptionRoute = navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0].TrimEnd('/').Equals(WorkbenchRoutes.RuntimeExceptions[1..], StringComparison.OrdinalIgnoreCase);
         _values = QueryHelpers.ParseQuery(navigation.ToAbsoluteUri(navigation.Uri).Query);
     }
 
@@ -52,13 +51,13 @@ public sealed class ObservableViewQuery
     internal static bool OwnsPath(NavigationManager navigation, string location, bool exceptions)
     {
         var path = "/" + navigation.ToBaseRelativePath(location).Split('?', '#')[0].TrimEnd('/');
-        return path.Equals(exceptions ? ExceptionsPath : MonitorPath, StringComparison.OrdinalIgnoreCase);
+        return path.Equals(exceptions ? WorkbenchRoutes.RuntimeExceptions : WorkbenchRoutes.RuntimeInstances, StringComparison.OrdinalIgnoreCase);
     }
 
     internal string Inspect(ObservableInstanceReference identity, string? tab = null, long? sequence = null) =>
         _navigation.GetUriWithQueryParameters(new ObservableInspection(identity, tab, sequence).Parameters());
 
-    internal string Exceptions(string source) => Link(_navigation, ExceptionsPath, ("source", source), ("role", Role));
+    internal string Exceptions(string source) => Link(_navigation, WorkbenchRoutes.RuntimeExceptions, ("source", source), ("role", Role));
 
     internal static string Link(NavigationManager navigation, string path, params (string Key, string? Value)[] values) =>
         QueryHelpers.AddQueryString(navigation.ToAbsoluteUri(path.TrimStart('/')).ToString(),

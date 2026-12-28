@@ -22,7 +22,7 @@ You can use either path without installing Monica Guide or any local Skills.
 
 Use `Monica.JobScheduler.UI` at the same version as the rest of your Monica packages. Extend the host’s existing `AddMonica` callback. If the executable has no `.razor` files, set `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in its project file so the workbench can load Blazor.
 
-Open `/job-scheduler/executions`. Refresh and match two **Minimal heartbeat** entries to the log, about 30 seconds apart. Restarting clears the in-memory history.
+Open `/jobs/executions`. Refresh and match two **Minimal heartbeat** entries to the log, about 30 seconds apart. Restarting clears the in-memory history.
 
 [Job template](skills/monica-application-building-blocks/references/templates/job.md) · [Scheduler Skill](skills/monica-infra-jobs/references/scheduler.md) · [Standalone example](examples/JobSchedulerMinimal/Program.cs)
 
@@ -89,7 +89,7 @@ The transport is a host decision. Monica currently ships HTTP for remote calls. 
 
 [![Watch the 54-second Monica workbench tour](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=en)
 
-Explore a running Monica app. Follow a [module dependency](https://monica.dpdns.org/demo?view=/module-system-dashboard/dependencies&lang=en), find a [request handler](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=en), or inspect [job executions](https://monica.dpdns.org/demo?view=/job-scheduler/executions&lang=en).
+Explore a running Monica app. Follow a [module dependency](https://monica.dpdns.org/demo?view=/modules/dependencies&lang=en), find a [request handler](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=en), or inspect [job executions](https://monica.dpdns.org/demo?view=/jobs/executions&lang=en).
 
 The public workbenches are read-only. You can [create and approve an order](https://monica.dpdns.org/demo?view=/showcase/orders&lang=en) in your own session. Scheduled checks use shared sample orders. In your own host, grant access to each workbench before exposing it.
 

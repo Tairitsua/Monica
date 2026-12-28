@@ -11,6 +11,7 @@ using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
 using Monica.DevOps.UI.Localization;
 using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.FileOps.Components;
@@ -475,8 +476,8 @@ public partial class FileOpsWorkspace
         }
     }
 
-    private bool IsFilesRoute(string uri) => IsRoute(uri, FileOpsPage.PAGE_URL);
-    private bool IsFamilyRoute(string uri) => IsFilesRoute(uri) || IsRoute(uri, FileOpsPolicyPage.PAGE_URL);
+    private bool IsFilesRoute(string uri) => IsRoute(uri, WorkbenchRoutes.Files);
+    private bool IsFamilyRoute(string uri) => IsFilesRoute(uri) || IsRoute(uri, WorkbenchRoutes.FilePolicy);
     private bool IsRoute(string uri, string route) => string.Equals(Navigation.ToAbsoluteUri(uri).AbsolutePath.TrimEnd('/'),
         Navigation.ToAbsoluteUri(route.TrimStart('/')).AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
     private static bool SamePath(string? left, string? right) => string.Equals(left, right,

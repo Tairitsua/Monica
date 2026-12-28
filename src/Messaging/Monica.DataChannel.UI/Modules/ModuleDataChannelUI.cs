@@ -28,8 +28,8 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<DataChannelResource>(
-                    "Monica.DataChannel", "Navigation:Category", 80,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.DataChannel", "Navigation:Category", 50,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Route);
 
                 registry.AddPage<DataChannelPage>(new()

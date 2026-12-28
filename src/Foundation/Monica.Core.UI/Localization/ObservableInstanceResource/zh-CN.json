@@ -1,7 +1,4 @@
 {
-  "Navigation": {
-    "Category": "可观测实例"
-  },
   "Design": {
     "Refresh": "刷新",
     "StaleTitle": "注册表读取失败 · 保留上次快照",

@@ -24,7 +24,7 @@ Inject business dependencies directly. A transient registration produces a new i
 
 `monica.AddDependencyInjection()` opts into `DependencyInjectionDiagnosticsFacade`. The first authorized call to `GetSnapshotAsync()` captures the final service collection in registration order. Register a host access rule for `DependencyInjection.View`. Inspection never resolves a service or invokes a factory. It cannot establish whether constructors will succeed.
 
-In a Web host, register `monica.AddDependencyInjectionUI()` from `Monica.Core.UI` and grant `DependencyInjection.View` to diagnostics readers. Console provides the workbench with or without `monica.AddUIShell()`. Its two routes are `/dependency-injection` (registration overview) and `/dependency-injection/services` (grouped by exact service type and key). Inspect lifetimes, implementation kinds, service keys and registrations that share a service identity. For a single service lookup the last applicable registration wins. An enumeration can intentionally include several. Keys with identical display text can represent different identities.
+In a Web host, register `monica.AddDependencyInjectionUI()` from `Monica.Core.UI` and grant `DependencyInjection.View` to diagnostics readers. Console provides the workbench with or without `monica.AddUIShell()`. Its two routes are `/di` (registration overview) and `/di/services` (grouped by exact service type and key). Inspect lifetimes, implementation kinds, service keys and registrations that share a service identity. For a single service lookup the last applicable registration wins. An enumeration can intentionally include several. Keys with identical display text can represent different identities.
 
 ## Interface decoration
 

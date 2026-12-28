@@ -14,6 +14,7 @@ using Monica.Markdown.UI.Interop;
 using Monica.Markdown.UI.Models;
 using Monica.Modules;
 using Monica.UI.Hosting;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Markdown;
 
@@ -1293,7 +1294,7 @@ internal sealed class MarkdownViewerPageState(
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         var path = navigationManager.ToBaseRelativePath(e.Location).Split('?', '#')[0];
-        if (string.Equals("/" + path, MarkdownViewerLocation.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals("/" + path, WorkbenchRoutes.Markdown, StringComparison.OrdinalIgnoreCase))
             _ = QueueLocation(MarkdownViewerLocation.FromAbsoluteUri(e.Location));
     }
 

@@ -2,11 +2,11 @@
 
 Reference `Monica.JobScheduler.UI`. Select a [scheduler store and scope](scheduler.md), then call `monica.AddJobSchedulerUI()` for Console. Add `AddUIShell()` for shared navigation if needed. Configure any path base before `app.UseMonica()`, then call `app.MapMonica()`. Executables without local Razor files need `RequiresAspNetWebAssets=true`.
 
-When configuring Console shortcuts, import `Monica.JobScheduler.UI.Pages`. Use `SchedulerOverviewPage.PAGE_URL` for the scheduler overview and `JobExecutionsPage.PAGE_URL` to open the execution register directly.
+When configuring Console shortcuts, import `Monica.UI.Routing`. Use `WorkbenchRoutes.Jobs` for the scheduler overview and `WorkbenchRoutes.JobExecutions` to open the execution register directly.
 
 ## Verify a local job
 
-See `examples/JobSchedulerMinimal` for `UseInMemoryStore()` with a distinct scope and read-only access. Check `/job-scheduler/executions` for the heartbeat. Restart clears in-memory history. If the page is unresponsive, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.
+See `examples/JobSchedulerMinimal` for `UseInMemoryStore()` with a distinct scope and read-only access. Check `/jobs/executions` for the heartbeat. Restart clears in-memory history. If the page is unresponsive, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.
 
 ## Use a durable store
 
@@ -44,13 +44,13 @@ Every route requires `JobSchedulerPermissions.View`. Include administrators in t
 
 | Route | Purpose |
 | --- | --- |
-| `/job-scheduler` | Scope overview and sampled pulse. |
-| `/job-scheduler/catalog` | Definition search, owner filters, schedule standing, and ordering within the loaded catalog. |
-| `/job-scheduler/executions` | Server-paged execution ledger with selectable time field and sort direction. |
-| `/job-scheduler/statistics` | Execution trends by time range, owner, and job. |
-| `/job-scheduler/runtime` | Local readiness, coordinators and optional worker registrations. |
-| `/job-scheduler/jobs/{OwnerKey}/{JobKey}` and `/job-scheduler/catalog/{OwnerKey}/{JobKey}` | Same definition and editors. Supply both keys. |
-| `/job-scheduler/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
+| `/jobs` | Scope overview and sampled pulse. |
+| `/jobs/catalog` | Definition search, owner filters, schedule standing, and ordering within the loaded catalog. |
+| `/jobs/executions` | Server-paged execution ledger with selectable time field and sort direction. |
+| `/jobs/statistics` | Execution trends by time range, owner, and job. |
+| `/jobs/runtime` | Local readiness, coordinators and optional worker registrations. |
+| `/jobs/catalog/{OwnerKey}/{JobKey}` | Definition details and editors. Escape each key separately. |
+| `/jobs/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
 
 ## Verify policy edits after a disconnection
 

@@ -6,12 +6,12 @@ using Monica.Logging.UI.Models;
 using Monica.Logging.UI.Components;
 using Monica.Logging.UI.State;
 using Monica.Logging.UI.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Logging.UI.Pages;
 
 public partial class LoggingMonitorPage
 {
-    public const string PAGE_URL = "/logging-monitor";
 
     [SupplyParameterFromQuery(Name = "file")]
     public string? File { get; set; }
@@ -63,8 +63,8 @@ public partial class LoggingMonitorPage
     private int DisplayLimit => Math.Max(1, UIOptions.Value.MaxDisplayLines);
     private bool IsRunning => _snapshot?.IsRunning == true;
     private LogSourceIdentity? Source => _initializing ? null : _snapshot?.Source;
-    private string ReaderUrl => NavigationManager.ToAbsoluteUri(PAGE_URL.TrimStart('/') + Query).ToString();
-    private string FilesUrl => NavigationManager.ToAbsoluteUri(LoggingFilesPage.PAGE_URL.TrimStart('/') + Query).ToString();
+    private string ReaderUrl => NavigationManager.ToAbsoluteUri(WorkbenchRoutes.Logs.TrimStart('/') + Query).ToString();
+    private string FilesUrl => NavigationManager.ToAbsoluteUri(WorkbenchRoutes.LogFiles.TrimStart('/') + Query).ToString();
     private string Query => File is { Length: > 0 } path ? "?file=" + Uri.EscapeDataString(path) : string.Empty;
     private IReadOnlyList<LogLineViewModel> ViewLines
     {

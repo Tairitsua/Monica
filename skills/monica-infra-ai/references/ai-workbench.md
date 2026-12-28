@@ -6,16 +6,16 @@
 
 | Route | Purpose |
 | --- | --- |
-| `/ai-chat` | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
-| `/ai-providers` | Runtime provider & model overrides, model discovery, and explicit connection/inference probes. |
+| `/ai/chat` | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
+| `/ai/models` | Runtime provider & model overrides, model discovery, and explicit connection/inference probes. |
 | `/ai/capabilities` | Runtime skills catalog, gate status, and file-root diagnostics. |
-| `/ai/capabilities/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
+| `/ai/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
 
 - Grant `AI.View` for provider and skill metadata. Provider details, changes, probes and skill management require `AI.Manage`. API keys remain write-only. [HTTP provider discovery](chat-and-providers.md#register-providers-and-models) needs separate registration.
 - The chat route, streaming operations, attachments and history require `AI.Chat`. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
 
-Use `/ai-chat?session={id}` to reopen a conversation within the caller's history partition.
+Use `/ai/chat?session={id}` to reopen a conversation within the caller's history partition.
 
 When embedding an editor in a custom interactive root, include the Console dialog outlets described in `$monica-ui-components` → `references/visual-components.md`.
 

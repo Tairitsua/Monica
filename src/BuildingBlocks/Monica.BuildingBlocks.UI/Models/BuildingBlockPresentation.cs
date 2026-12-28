@@ -1,6 +1,7 @@
 using Monica.BuildingBlocks.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.UI.Icons;
+using Monica.UI.Routing;
 
 namespace Monica.BuildingBlocks.UI.Models;
 
@@ -98,7 +99,7 @@ internal static class BuildingBlockPresentation
         ? RoleLink(role, runtime.Status == BuildingBlockRuntimeStatus.Inactive) : null;
 
     internal static string RoleLink(string role, bool inactive)
-        => "health-checks/roles?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
+        => WorkbenchRoutes.RuntimeRoles.TrimStart('/') + "?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
 
     internal static string? RoutingLink(BuildingBlockRuntimePosture? runtime) => runtime switch
     {

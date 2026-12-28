@@ -23,7 +23,7 @@
     <div class="scheduler-workspace__header">
         <MoPageMasthead Title="@Title" Icon="@CurrentIcon" SealAccent="true">
             <Meta>
-                <a class="scheduler-workspace__readiness" href="@(ActivePanelIndex == 4 ? null : "job-scheduler/runtime")"
+                <a class="scheduler-workspace__readiness" href="@(ActivePanelIndex == 4 ? null : WorkbenchRoutes.JobRuntime.TrimStart('/'))"
                    data-tone="@ReadinessTone" title="@L["Runtime:Plane:LocalOnly"]">
                     <i aria-hidden="true"></i>@ReadinessText
                     @if (ActivePanelIndex != 4) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
@@ -43,7 +43,7 @@
         <MoWorkbenchNavigation Label="@L["Workspace:Navigation:AriaLabel"]" Compact="true" Joined="true">
             @foreach (var route in ROUTES)
             {
-                <a href="@route.Url" aria-current="@(IsCurrentRoute(route.Url) ? "page" : null)">
+                <a href="@route.Url.TrimStart('/')" aria-current="@(IsCurrentRoute(route.Url) ? "page" : null)">
                     <MoIcon Icon="@route.Icon" aria-hidden="true" Size="1.5rem" />
                     <span>@L[route.LabelKey]</span>
                     @if (BadgeFor(route.Url) is { Count: > 0 } badge)
@@ -93,12 +93,12 @@
 
     private static readonly (string Url, string LabelKey, string Icon)[] ROUTES =
     [
-        ("job-scheduler", "Workspace:Navigation:Overview", MoIcons.Dashboard),
-        ("job-scheduler/catalog", "Workspace:Navigation:Catalog", MoIcons.Package),
-        ("job-scheduler/executions", "Workspace:Navigation:Executions", MoIcons.Receipt),
-        ("job-scheduler/statistics", "Workspace:Navigation:Statistics", MoIcons.ChartTrend),
-        ("job-scheduler/runtime", "Workspace:Navigation:Runtime", MoIcons.HeartPulse),
-        ("job-scheduler/cleanup", "Cleanup:Title", MoIcons.Archive)
+        (WorkbenchRoutes.Jobs, "Workspace:Navigation:Overview", MoIcons.Dashboard),
+        (WorkbenchRoutes.JobCatalog, "Workspace:Navigation:Catalog", MoIcons.Package),
+        (WorkbenchRoutes.JobExecutions, "Workspace:Navigation:Executions", MoIcons.Receipt),
+        (WorkbenchRoutes.JobStatistics, "Workspace:Navigation:Statistics", MoIcons.ChartTrend),
+        (WorkbenchRoutes.JobRuntime, "Workspace:Navigation:Runtime", MoIcons.HeartPulse),
+        (WorkbenchRoutes.JobCleanup, "Cleanup:Title", MoIcons.Archive)
     ];
 
     /// <summary>
@@ -225,9 +225,9 @@
 
     private (int Count, string Role, string LabelKey)? BadgeFor(string route) => route switch
     {
-        "job-scheduler/executions" when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
-        "job-scheduler" when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
-        "job-scheduler/cleanup" when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
+        WorkbenchRoutes.JobExecutions when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
+        WorkbenchRoutes.Jobs when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
+        WorkbenchRoutes.JobCleanup when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
         _ => null
     };
 
@@ -246,13 +246,12 @@
         get
         {
             var path = JobSchedulerUiUrls.CurrentPath(Navigation);
-            return path.StartsWith("job-scheduler/jobs/", StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith("job-scheduler/catalog/", StringComparison.OrdinalIgnoreCase);
+            return path.StartsWith(WorkbenchRoutes.JobCatalog.TrimStart('/') + "/", StringComparison.OrdinalIgnoreCase);
         }
     }
 
     private bool IsCurrentRoute(string route) => string.Equals(
         JobSchedulerUiUrls.CurrentPath(Navigation),
-        route,
+        route.TrimStart('/'),
         StringComparison.OrdinalIgnoreCase);
 }

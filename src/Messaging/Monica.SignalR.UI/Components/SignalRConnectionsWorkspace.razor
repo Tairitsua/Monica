@@ -2,7 +2,7 @@
 
 @if (S.ConnectedUsers.Count == 0)
 {
-    <section class="mo-vl-surface sr-gate"><MoContentState><span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Users" /></span><h2>@T("Workspace:CnEmptyTitle")</h2><p>@T("Workspace:CnEmptyBody")</p><a class="sr-btn sr-btn-primary" href='@Context.Href("/signalr-debug")'>@T("Workspace:Nav:Workbench")</a></MoContentState></section>
+    <section class="mo-vl-surface sr-gate"><MoContentState><span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Users" /></span><h2>@T("Workspace:CnEmptyTitle")</h2><p>@T("Workspace:CnEmptyBody")</p><a class="sr-btn sr-btn-primary" href='@Context.Href(WorkbenchRoutes.SignalR)'>@T("Workspace:Nav:Workbench")</a></MoContentState></section>
 }
 else
 {

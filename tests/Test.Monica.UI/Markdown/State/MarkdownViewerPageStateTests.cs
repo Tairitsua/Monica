@@ -90,7 +90,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         });
         var fixture = CreateFixture(
             catalog,
-            "/markdown-docs?group=docs&document=guide.md");
+            "/markdown?group=docs&document=guide.md");
 
         await fixture.State.InitializeAsync();
         await contentStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -109,7 +109,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         fixture.RenderCount.Should().Be(renderCountAtDisposal);
 
         fixture.Navigation.NavigateTo(
-            "/markdown-docs?group=docs&document=another.md");
+            "/markdown?group=docs&document=another.md");
         await Task.Yield();
 
         _ = catalog.Received(1).GetDocumentTreeAsync(group.Key, Arg.Any<string?>());
@@ -133,7 +133,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
             Task.FromResult(originalGroup.RootNode), Task.FromResult(updatedGroup.RootNode));
         catalog.GetDocumentContentAsync(Arg.Any<MarkdownDocument>()).Returns(call =>
             Task.FromResult(ReferenceEquals(call.Arg<MarkdownDocument>(), originalDocument) ? "before refresh" : "fresh source"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "before refresh");
@@ -167,7 +167,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetDocumentContentAsync(original).Returns(Task.FromResult("accepted article"));
         catalog.GetDocumentContentAsync(updated).Returns(Task.FromResult("rescanned article"));
         catalog.RefreshAllAsync().Returns(Task.FromException(new IOException("scan failed")), Task.CompletedTask);
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "accepted article");
@@ -208,7 +208,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
             if (canceled) session.Cancel();
             else session.Accept("docs");
         };
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", dialogs);
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md", dialogs);
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -233,7 +233,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
         using var dialogs = new MoDialogs();
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", dialogs);
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md", dialogs);
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -281,7 +281,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(_ =>
             Task.FromException<string>(new InvalidOperationException("content failure")));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => (stage switch
@@ -304,8 +304,8 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/markdown-docs")]
-    [InlineData("/markdown-docs?group=docs&document=guide.md")]
+    [InlineData("/markdown")]
+    [InlineData("/markdown?group=docs&document=guide.md")]
     public async Task InitializeAsync_WhenTreeReadFails_ShouldKeepTheCatalogArticleReadable(string route)
     {
         var document = CreateDocument();
@@ -339,7 +339,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
             Task.FromResult(new List<MarkdownDocumentGroup> { group }), Task.FromResult(new List<MarkdownDocumentGroup>()));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -367,12 +367,12 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(first).Returns(_ => { firstStarted.TrySetResult(); return firstContent.Task; });
         catalog.GetDocumentContentAsync(second).Returns(Task.FromResult("English content"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md&culture=zh-CN");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md&culture=zh-CN");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await firstStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        fixture.Navigation.NavigateTo("/markdown-docs?group=docs&document=guide.md&culture=en-US");
+        fixture.Navigation.NavigateTo("/markdown?group=docs&document=guide.md&culture=en-US");
         await fixture.WaitForStateAsync(() => state.DocumentContent == "English content");
         firstContent.TrySetResult("late Chinese content");
         await state.DisposeAsync();
@@ -397,7 +397,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", importOperation: import);
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md", importOperation: import);
         var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -447,7 +447,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -487,7 +487,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
-        const string canonicalLocation = "/markdown-docs?group=docs&document=guide.md&culture=zh-CN";
+        const string canonicalLocation = "/markdown?group=docs&document=guide.md&culture=zh-CN";
         var fixture = CreateFixture(catalog, canonicalLocation);
         await using var state = fixture.State;
         await state.InitializeAsync();
@@ -546,7 +546,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
         });
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(original.RootNode));
         catalog.GetDocumentContentAsync(Arg.Any<MarkdownDocument>()).Returns(Task.FromResult("content"));
-        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        var fixture = CreateFixture(catalog, "/markdown?group=docs&document=guide.md");
         await using var state = fixture.State;
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
@@ -566,7 +566,7 @@ public sealed class MarkdownViewerPageStateTests : IDisposable
 
     private ViewerStateFixture CreateFixture(
         IMarkdownDocumentCatalog catalog,
-        string initialRelativeUri = "/markdown-docs",
+        string initialRelativeUri = "/markdown",
         MoDialogs? dialogs = null,
         ControlledJsOperation? importOperation = null)
     {

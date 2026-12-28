@@ -1,7 +1,4 @@
 {
-  "Navigation": {
-    "Category": "Observable instances"
-  },
   "Design": {
     "Refresh": "Refresh",
     "StaleTitle": "Registry read failed · previous capture retained",

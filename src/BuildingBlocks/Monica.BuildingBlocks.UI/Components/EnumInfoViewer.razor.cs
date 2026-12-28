@@ -8,10 +8,10 @@ using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
 using Monica.Core.Results;
 using Monica.BuildingBlocks.UI.Localization;
-using Monica.BuildingBlocks.UI.Pages;
 using Monica.BuildingBlocks.UI.State;
 using Monica.UI.Hosting;
 using Monica.UI.Primitives;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
 
@@ -181,7 +181,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        var pagePath = Navigation.ToAbsoluteUri(BuildingBlocksEnumsPage.PAGE_URL.TrimStart('/')).AbsolutePath;
+        var pagePath = Navigation.ToAbsoluteUri(WorkbenchRoutes.BuildingBlockEnums.TrimStart('/')).AbsolutePath;
         if (!string.Equals(new Uri(args.Location).AbsolutePath.TrimEnd('/'), pagePath, StringComparison.OrdinalIgnoreCase))
         {
             return;

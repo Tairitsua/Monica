@@ -1,5 +1,4 @@
 @using Monica.JobScheduler.UI.Localization
-@using Monica.JobScheduler.UI.Pages
 @using Monica.JobScheduler.UI.Executions.Support
 @using Monica.JobScheduler.UI.Executions.State
 
@@ -18,7 +17,7 @@
             <h2 id="recent-panel-title">@L["Overview:Recent:Title"]</h2>
             <p>@L["Overview:Recent:Description"]</p>
         </div>
-        <a href="@JobExecutionsPage.PAGE_URL.TrimStart('/')" class="mo-button" data-variant="text">
+        <a href="@WorkbenchRoutes.JobExecutions.TrimStart('/')" class="mo-button" data-variant="text">
             @L["Overview:Recent:AllRecords"]
         <MoIcon Icon="@MoIcons.ArrowRight" /></a>
     </header>

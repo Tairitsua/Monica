@@ -1,5 +1,5 @@
 @using Monica.UI.Shared.Components.Visual
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ExecutionPipeline)]
 @implements IAsyncDisposable
 @using Monica.Core.UI.ExecutionPipeline.Components
 @using Monica.Core.UI.ExecutionPipeline.Models
@@ -65,8 +65,6 @@
 </div>
 
 @code {
-    /// <summary>The stable route to the host-local execution-pipeline catalog.</summary>
-    public const string PAGE_URL = "/execution-pipeline";
     private const string EvidenceHistory = "execution-pipeline-evidence";
 
     [SupplyParameterFromQuery(Name = "q")] private string? Q { get; set; }

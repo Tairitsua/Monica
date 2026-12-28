@@ -82,10 +82,10 @@ Set `MonicaEndpointPort` through `ConfigureModuleSystem` to restrict marked endp
 
 Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` for Console pages. Add `monica.AddUIShell()` for shared navigation. Grant either permission independently or both for the complete workbench.
 
-| Grant | Routes under `/module-system-dashboard` and access |
+| Grant | Routes under `/modules` and access |
 | --- | --- |
 | `ModuleSystem.ViewCatalog` | `/dependencies` and `/permissions`. `GetCatalogAsync()` exposes topology, counts, timings and compiled rule metadata without policy sources, raw messages, option values or exports. |
-| `ModuleSystem.View` | Overview at the base route or `/overview`, plus `/performance`, `/modules` and `/discovery`. Allows full snapshots, options, assembly inventory, activations and exports. |
+| `ModuleSystem.View` | Overview at the base route, plus `/performance`, `/catalog` and `/discovery`. Allows full snapshots, options, assembly inventory, activations and exports. |
 
 `GetPermissionsAsync()` requires `ModuleSystem.View`. It shows compiled policies. To check an individual caller use the [permission authorizer](../../monica-infra-web/references/access-control.md).
 

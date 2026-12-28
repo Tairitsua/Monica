@@ -69,7 +69,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
         });
         registry.AddPage<ProviderManagePage>(new()
         {
-            Title = UIRegistryText.Localized<AIResource>("Pages:AIProviderManage:Title"),
+            Title = UIRegistryText.Localized<AIResource>("Workspace:Providers"),
             RequiredPermissions = [AIPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Network, 2)]
         });

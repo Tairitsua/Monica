@@ -39,7 +39,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         pages.AddPage<ModuleSystemPage>(new()
         {
             Title = UIRegistryText.Literal("Module system"),
-            PrimaryRoute = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
+            PrimaryRoute = WorkbenchRoutes.Modules,
             RequiredPermissions = [ModuleSystemPermissions.View]
         });
         pages.AddPage<ModuleSystemCatalogPage>(new()

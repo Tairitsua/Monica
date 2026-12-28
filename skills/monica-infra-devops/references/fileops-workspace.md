@@ -18,8 +18,8 @@ Call `app.UseMonica()` and `app.MapMonica()` in the web host. `AddUIShell()` is 
 
 | Permission | Access |
 | --- | --- |
-| `FileOps.View` | `/ui/file-ops`, directory listings, file inspection and runtime policy reads |
-| `FileOps.ManagePolicy` | `/ui/file-ops/policy` and policy writes. Editors also need View to load the policy. |
+| `FileOps.View` | `/files`, directory listings, file inspection and runtime policy reads |
+| `FileOps.ManagePolicy` | `/files/policy` and policy writes. Editors also need View to load the policy. |
 | `FileOps.Download` | Single-file downloads |
 | `FileOps.Write` | Text saves, directory creation and uploads |
 | `FileOps.Delete` | File and directory removals |

@@ -9,10 +9,8 @@
 @inject IStringLocalizer<EventBusResource> L
 @inject ILogger<EventBusTestPanel> Logger
 
-
 @using Monica.EventBus.Abstractions
 @using Monica.EventBus.Models
-@using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.Support
 @using Monica.UI.Shared.Components.States
 @{
@@ -157,7 +155,7 @@
     @if (rows.Length == 0)
     {
         <div class="eb-retained-empty">
-            <p>@L["Precision:TtNoRetained"]</p><a class="btn btn-outline btn-sm" href="@EventBusSubscriptionsPage.PAGE_URL.TrimStart('/')"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
+            <p>@L["Precision:TtNoRetained"]</p><a class="btn btn-outline btn-sm" href="@WorkbenchRoutes.EventSubscriptions.TrimStart('/')"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
         </div>
     }
     else

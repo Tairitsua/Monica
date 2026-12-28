@@ -1,8 +1,7 @@
-@attribute [Route(MODULE_SYSTEM_DASHBOARD_URL)]
-@attribute [Route(OVERVIEW_URL)]
-@attribute [Route(PERFORMANCE_URL)]
-@attribute [Route(MODULES_URL)]
-@attribute [Route(DISCOVERY_URL)]
+@attribute [Route(WorkbenchRoutes.Modules)]
+@attribute [Route(WorkbenchRoutes.ModulePerformance)]
+@attribute [Route(WorkbenchRoutes.ModuleCatalog)]
+@attribute [Route(WorkbenchRoutes.ModuleDiscovery)]
 @implements IAsyncDisposable
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
@@ -111,11 +110,6 @@
 </div>
 
 @code {
-    public const string MODULE_SYSTEM_DASHBOARD_URL = "/" + ModuleWorkbenchRoute.Root;
-    internal const string OVERVIEW_URL = MODULE_SYSTEM_DASHBOARD_URL + "/overview";
-    internal const string PERFORMANCE_URL = MODULE_SYSTEM_DASHBOARD_URL + "/performance";
-    internal const string MODULES_URL = MODULE_SYSTEM_DASHBOARD_URL + "/modules";
-    internal const string DISCOVERY_URL = MODULE_SYSTEM_DASHBOARD_URL + "/discovery";
     private const string FILE_TRANSFER_MODULE_PATH = "./_content/Monica.Core.UI/js/module-workbench-file.js";
     private const long MAX_BASELINE_SIZE_BYTES = 10 * 1024 * 1024;
     private static readonly ModuleSystemWorkbenchSection[] Sections = Enum.GetValues<ModuleSystemWorkbenchSection>();
@@ -150,7 +144,9 @@
 
     private void UpdateRoute(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs arguments)
     {
-        if (!Navigation.ToBaseRelativePath(arguments.Location).StartsWith(ModuleWorkbenchRoute.Root, StringComparison.OrdinalIgnoreCase))
+        var path = "/" + Navigation.ToBaseRelativePath(arguments.Location).Split('?', '#')[0].TrimEnd('/');
+        if (!path.Equals(WorkbenchRoutes.Modules, StringComparison.OrdinalIgnoreCase)
+            && !path.StartsWith(WorkbenchRoutes.Modules + "/", StringComparison.OrdinalIgnoreCase))
             return;
 
         _pendingRender = InvokeAsync(async () =>
@@ -329,8 +325,6 @@
             }
         }
     }
-
-
 
     public async ValueTask DisposeAsync()
     {

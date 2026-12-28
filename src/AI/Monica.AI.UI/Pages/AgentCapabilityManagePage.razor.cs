@@ -14,6 +14,7 @@ using Monica.AI.UI.AgentCapabilities.State;
 using Monica.AI.UI.Mcp.Components;
 using Monica.UI.Icons;
 using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;
@@ -21,8 +22,6 @@ namespace Monica.AI.UI.Pages;
 /// <summary>Inspects and configures the host's registered skill and MCP catalogs.</summary>
 public partial class AgentCapabilityManagePage : IAsyncDisposable
 {
-    /// <summary>The routed destination for skill administration.</summary>
-    public const string PAGE_URL = "/ai/capabilities";
 
     /// <summary>
     /// Gets or sets the catalog shown by this page. The default is skills.
@@ -54,7 +53,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
 
     private bool IsSkill => CatalogKind == AgentCapabilityKind.Skill;
     private bool Busy => _state.IsBusy;
-    private string ActiveRoute => IsSkill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL;
+    private string ActiveRoute => IsSkill ? WorkbenchRoutes.AICapabilities : WorkbenchRoutes.AIMcp;
     private string PageTitleText => L[IsSkill ? "Administration:Skills" : "Administration:Mcp"];
     private string PageSubtitleText => L[IsSkill ? "Workspace:SkillScope" : "Workspace:McpScope"];
     private bool HasFilters => !string.IsNullOrWhiteSpace(Query) || Source is not null || Availability is not null;
@@ -86,7 +85,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private void InspectRelated(string key) => NavigationManager.NavigateTo(Route(("inspect", key), ("tab", null)));
     private string InspectHref(AgentCapabilityEntryInfo entry, string? tab = null) => Route(("inspect", entry.Key), ("tab", tab));
     private string Route(params (string Key, object? Value)[] values) => NavigationManager.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
-    internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL).TrimStart('/')
+    internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? WorkbenchRoutes.AICapabilities : WorkbenchRoutes.AIMcp).TrimStart('/')
         + "?inspect=" + Uri.EscapeDataString(entry.Key);
 
     private AgentCapabilityEntryInfo? Related(AgentCapabilityEntryInfo? entry) => entry?.Kind switch

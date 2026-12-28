@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.JobCleanup)]
 @inject IStringLocalizer<JobSchedulerResource> L
 
 <PageTitle>@L["Cleanup:Title"]</PageTitle>
@@ -7,8 +7,6 @@
 </SchedulerWorkspace>
 
 @code {
-    /// <summary>Gets the shared-scope definition maintenance route.</summary>
-    public const string PAGE_URL = "/job-scheduler/cleanup";
     /// <summary>Gets the exact owner filter.</summary>
     [SupplyParameterFromQuery(Name = "owner")] public string? Owner { get; set; }
     /// <summary>Gets the definition search.</summary>

@@ -2,7 +2,7 @@
 
 Register the [application's context and provider](repositories.md) through `AddRepository().AddDbContext<TContext>(configure)`. In the same web host reference `Monica.Repository.UI` and call `monica.AddRepositoryUI()` inside `AddMonica`. Only Repository registrations appear here. The module requires Repository, module-local localization and Console. Use `AddUIShell()` for the default Shell.
 
-Use `Monica.Repository.UI.Pages` for host links. `RepositoryDashboardPage.PAGE_URL` opens the overview. `RepositoryActivityPage.PAGE_URL` and `RepositoryMigrationsPage.PAGE_URL` lead directly to the corresponding evidence for authorized operators.
+Use `Monica.UI.Routing` for host links. `WorkbenchRoutes.Repository` opens the overview. `WorkbenchRoutes.RepositoryActivity` and `WorkbenchRoutes.RepositoryMigrations` lead directly to the corresponding evidence for authorized operators.
 
 Grant `Repository.View` for connection, activity and migration evidence. Treat revealed connection strings and captured SQL as sensitive. The scoped `RepositoryDiagnosticsFacade` requires `Repository.Migrate` to apply migrations. Configure host access with `$monica-infra-ui` → `references/shell-and-access.md`.
 
@@ -28,15 +28,15 @@ The `monica-entity-model/v1` export includes the selected CLR entity and its own
 
 | Route | Use |
 | --- | --- |
-| `/repository-dashboard` | Compare registrations, physical targets, configured limits and options. Use `inspectContext` to open a registration. |
-| `/repository-dashboard/activity` | Inspect sampled sessions and provider SQL. |
-| `/repository-dashboard/migrations` | Reconcile the assembly with database history before applying changes. |
-| `/repository-dashboard/options` | Redirect to the options section on Overview. |
+| `/repository` | Compare registrations, physical targets, configured limits and options. Use `inspectContext` to open a registration. |
+| `/repository/activity` | Inspect sampled sessions and provider SQL. |
+| `/repository/migrations` | Reconcile the assembly with database history before applying changes. |
+| `/repository?section=options` | Inspect options on Overview. |
 
 Use the assembly-qualified `RepositoryDbContextRegistration.ContextId` for `context` on Activity, Migrations and single-context options. The UI compares the decoded ID ordinally. Keep the entire ID opaque and preserve the host's base path.
 
 ```csharp
-var url = "repository-dashboard/activity?context="
+var url = WorkbenchRoutes.RepositoryActivity.TrimStart('/') + "?context="
     + Uri.EscapeDataString(registration.ContextId);
 ```
 

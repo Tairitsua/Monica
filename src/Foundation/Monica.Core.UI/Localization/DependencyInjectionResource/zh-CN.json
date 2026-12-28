@@ -4,7 +4,6 @@
   },
   "Pages": {
     "DependencyInjection": {
-      "Title": "依赖注入",
       "Description": "按注册顺序查看定型后的服务集合。"
     },
     "DependencyInjectionServices": {

@@ -11,8 +11,6 @@ namespace Monica.Configuration.UI.Pages;
 /// <remarks>The page owns inventory reads and file dialogs. Await teardown to drain admitted work; services remain borrowed.</remarks>
 public partial class ConfigurationSourcesPage
 {
-    /// <summary>Gets the runtime configuration sources route.</summary>
-    public const string PAGE_URL = ConfigurationUiRoutes.SOURCES_ROUTE;
     private static readonly int[] InventoryPageSizes = [10, 25, 50];
     private readonly OperationLifetime _operations = new();
     private ConfigurationSourcesPageState? _state;

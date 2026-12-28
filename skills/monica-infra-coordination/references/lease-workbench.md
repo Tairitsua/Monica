@@ -2,7 +2,7 @@
 
 Reference `Monica.Locker.UI` and call `AddLockerUI()` to inspect grants at `/leases` with or without Shell. Bind [existing coordinator stores](leases.md) through `AddLeaseDiagnostics`. The UI neither starts coordinators nor provisions storage. `AddLocker()` is optional.
 
-`/leases/locks` redirects to `/leases?section=locker` to inspect the selected `ILockProvider.Info`, options and key normalizer. Custom adapters can expose safe backend metadata through `Info`. See [critical-section locks](lockers.md) for scope and expiry.
+Open `/leases?section=locker` to inspect the selected `ILockProvider.Info`, options and key normalizer. Custom adapters can expose safe backend metadata through `Info`. See [critical-section locks](lockers.md) for scope and expiry.
 
 ## Bind the existing authorities
 

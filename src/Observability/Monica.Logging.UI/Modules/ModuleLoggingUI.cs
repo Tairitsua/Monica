@@ -58,8 +58,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<LoggingResource>(
-                    "Monica.Logging.UI.Logging", "Navigation:Category", 30,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.Logging.UI.Logging", "Navigation:Category", 10,
+                    parentId: BuiltInNavigationCategoryIds.Diagnostics,
                     icon: MoIcons.FileText);
 
                 registry.AddPage<LoggingMonitorPage>(new()

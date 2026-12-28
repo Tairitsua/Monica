@@ -88,7 +88,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
             return AddCustomLinkCore(registration, new SystemInfoCustomLink
             {
                 Name = LocalizedText.Resource(SWAGGER_LINK_NAME_KEY, "API Management"),
-                Url = "swagger",
+                Url = WorkbenchRoutes.Swagger.TrimStart('/'),
                 Icon = MoIcons.Plug,
                 Description = LocalizedText.Resource(SWAGGER_LINK_DESCRIPTION_KEY, "View and test API endpoints."),
                 Category = LocalizedText.Resource(SWAGGER_LINK_CATEGORY_KEY, "Monica"),
@@ -160,18 +160,13 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IUIMod
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
-                var category = registry.RegisterLocalizedCategory<SystemInfoResource>(
-                    "Monica.UI.SystemInfo", "Navigation:Category", 5,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
-                    icon: MoIcons.Info);
-
                 registry.AddPage<SystemInfoPage>(new()
                 {
                     Title = UIRegistryText.Localized<SystemInfoResource>("Pages:SystemInfo:Title"),
                     Description = UIRegistryText.Localized<SystemInfoResource>("Page:Summary"),
                     RequiredPermissions = [SystemInfoPermissions.View],
                     HomePriority = 0,
-                    Navigation = [new(category, MoIcons.Info, 50)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Runtime, MoIcons.Server, 10)]
                 });
             }));
     }

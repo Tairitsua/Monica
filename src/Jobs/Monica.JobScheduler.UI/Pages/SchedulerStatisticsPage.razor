@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.JobStatistics)]
 
 @using System.Globalization
 @using Monica.JobScheduler.UI.Localization
@@ -101,9 +101,6 @@
 </SchedulerWorkspace>
 
 @code {
-    /// <summary>Gets the route for cross-job scheduler analytics.</summary>
-    public const string PAGE_URL = "/job-scheduler/statistics";
-
     private readonly object _retirementGate = new();
     private volatile TaskCompletionSource? _retirement;
     private bool IsRetired => _retirement is not null;

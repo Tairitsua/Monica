@@ -177,7 +177,7 @@
     }
 
     private string QuickHref(params (string Key, string? Value)[] changes)
-        => View.Link(BuildingBlocksGraphPage.PAGE_URL, [.. changes, ("inspect", null), ("tab", null)]);
+        => View.Link(WorkbenchRoutes.BuildingBlockGraph, [.. changes, ("inspect", null), ("tab", null)]);
 
     private RenderFragment QuickLink(string label, string icon, string variant, params (string Key, string? Value)[] changes) => @<a class="btn @variant btn-sm"
         href="@QuickHref(changes)"><MoIcon Icon="@icon" Size="14px" />@T(label)</a>;
@@ -259,7 +259,7 @@
                 <div><dt>@T("kKind")</dt><dd><BuildingBlockKindBadge Value="@block.Kind" Compact="true" /></dd></div>
                 <div><dt>@T("kLayer")</dt><dd>@L[$"Workbench:layers:{Kind(block.Kind).Layer}"]</dd></div>
                 <div><dt>@T("kOwner")</dt><dd>
-                    <a class="bb-inline-link mo-vl-mono" href="@View.Link(BuildingBlocksCatalogPage.PAGE_URL,
+                    <a class="bb-inline-link mo-vl-mono" href="@View.Link(WorkbenchRoutes.BuildingBlockCatalog,
                         ("owner", block.Owner ?? BuildingBlocksView.Unassigned), ("show", "owner,role,tags,health"), ("inspect", null), ("tab", null), ("q", null), ("page", null))">
                         @(block.Owner ?? L["Workbench:structure:unassignedOwner"].Value)
                     </a>
@@ -336,7 +336,7 @@
     </text>;
 
     private RenderFragment Facet(string dimension, string value, string text) => @<a class="bb-inline-link"
-        href="@View.Link(BuildingBlocksCatalogPage.PAGE_URL, (dimension, value), ("inspect", null), ("tab", null), ("page", null))">@text</a>;
+        href="@View.Link(WorkbenchRoutes.BuildingBlockCatalog, (dimension, value), ("inspect", null), ("tab", null), ("page", null))">@text</a>;
 
     private string RuntimeCalloutTitle(BuildingBlockRuntimePosture runtime)
     {

@@ -139,7 +139,7 @@ else if (_id is { } id)
                                 @if (row.Domains.Count == 0) { <span class="sv-dim">@T("unassignedDomain")</span> }
                                 @foreach (var domain in row.Domains)
                                 {
-                                    <a class="mo-vl-capsule role-primary" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain))">@domain</a>
+                                    <a class="mo-vl-capsule role-primary" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain))">@domain</a>
                                 }
                             </div>
                         </section>
@@ -149,14 +149,14 @@ else if (_id is { } id)
                                 @if (row.State.RoleIds.Count == 0) { <span class="sv-dim">@T("notSpecified")</span> }
                                 @foreach (var role in row.State.RoleIds)
                                 {
-                                    <a class="mo-vl-capsule mono role-@HealthRole(_snapshot!.RoleById.GetValueOrDefault(role)?.Status)" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("role", role))">@role</a>
+                                    <a class="mo-vl-capsule mono role-@HealthRole(_snapshot!.RoleById.GetValueOrDefault(role)?.Status)" href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", role))">@role</a>
                                 }
                             </div>
                         </section>
                         <div class="sv-sheet-links">
-                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("app", row.Id))">@T("viewAtlas")</a>
-                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"), ("q", row.Id))">@T("sheetOpenDeps")</a>
-                            <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.HOST)">@T("sheetOpenHost")</a>
+                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("app", row.Id))">@T("viewAtlas")</a>
+                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDependencies, ("granularity", "role"), ("q", row.Id))">@T("sheetOpenDeps")</a>
+                            <a class="btn btn-ghost btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryHost)">@T("sheetOpenHost")</a>
                         </div>
                         <section class="sv-sheet-sec sv-host-ref">
                             <header class="sv-host-ref-head"><MoIcon Icon="@MoIcons.Sliders" Size="15px" /><h3>@T("sheetHostConfigRef")</h3></header>

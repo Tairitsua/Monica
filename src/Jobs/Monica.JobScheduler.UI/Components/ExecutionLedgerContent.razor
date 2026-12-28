@@ -336,7 +336,7 @@ else if (_state is { } state)
     private void ClearJob() => Filter(new() { ["job"] = null });
     private void Search(string text) => Filter(new() { ["q"] = string.IsNullOrEmpty(text) ? null : text });
     private void ClearStates() => Filter(new() { ["states"] = null });
-    private void Reset() => Navigation.NavigateTo(JobExecutionsPage.PAGE_URL.TrimStart('/'));
+    private void Reset() => Navigation.NavigateTo(WorkbenchRoutes.JobExecutions.TrimStart('/'));
 
     private void SelectTrajectoryState(JobExecutionState state)
     {

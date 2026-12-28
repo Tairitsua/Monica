@@ -43,8 +43,8 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
                 var category = registry.RegisterLocalizedCategory<BuildingBlocksResource>(
                     "Monica.BuildingBlocks.UI.BuildingBlocks",
                     "Pages:BuildingBlocks:Title",
-                    order: 20,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    order: 40,
+                    parentId: BuiltInNavigationCategoryIds.Platform,
                     icon: MoIcons.Workflow,
                     descriptionKey: "Pages:BuildingBlocks:Description");
 
@@ -74,7 +74,7 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
                     Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Title"),
                     Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Description"),
                     RequiredPermissions = [BuildingBlocksPermissions.View],
-                    Navigation = [new(BuiltInNavigationCategoryIds.Documentation, MoIcons.Braces, 50)]
+                    Navigation = [new(category, MoIcons.Braces, 30)]
                 });
             }));
     }

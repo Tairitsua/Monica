@@ -44,8 +44,8 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<GitResource>(
-                    "Monica.DevOps.Git", "Navigation:Category", 40,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
+                    "Monica.DevOps.Git", "Navigation:Category", 50,
+                    parentId: BuiltInNavigationCategoryIds.Operations,
                     icon: MoIcons.FileCode);
 
                 registry.AddPage<GitRepositoriesPage>(new()

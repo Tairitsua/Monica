@@ -24,8 +24,6 @@ namespace Monica.AI.UI.Pages;
 /// <summary>The conversation workbench, owning one cancellable page-state lifetime.</summary>
 public partial class ChatPage : IAsyncDisposable
 {
-    /// <summary>Registered workbench route.</summary>
-    public const string PAGE_URL = "/ai-chat";
     [Inject] public required ChatPageStateFactory StateFactory { get; set; }
     [Inject] public required IStringLocalizer<AIResource> L { get; set; }
     [Inject] private IJSRuntime JS { get; set; } = null!;

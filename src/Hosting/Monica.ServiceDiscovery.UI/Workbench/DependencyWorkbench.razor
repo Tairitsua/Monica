@@ -57,7 +57,7 @@
                     }
                 </div>
                 <div class="sv-dep-canvas-aside">
-                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"))"><MoIcon Icon="@MoIcons.ChartScatter" Size="14px" />@T("depOpenDeployAtlas")</a>
+                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"))"><MoIcon Icon="@MoIcons.ChartScatter" Size="14px" />@T("depOpenDeployAtlas")</a>
                     <button type="button" class="btn btn-outline btn-sm sv-dep-expand-btn" aria-pressed="@DiscoveryWorkbench.Bool(Expanded)" data-mo-query-key="expanded" value="1" data-mo-toggle>
                         <MoIcon Icon="@(Expanded ? MoIcons.Columns : MoIcons.Maximize)" Size="14px" />@T(Expanded ? "depSplitView" : "depExpandCanvas")
                     </button>
@@ -339,8 +339,8 @@
             var constrained = pair.Calls.Count(call => call.Definition.RequiredRole is not null);
             var targetLabel = T(Roles ? "depOpenRoleInAtlas" : "depOpenDomain");
             var targetHref = Roles
-                ? Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("role", pair.Target))
-                : Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", pair.Target));
+                ? Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", pair.Target))
+                : Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", pair.Target));
         }
         <div class="sv-dock-card-head">
             <button type="button" class="sv-dock-card-btn" aria-expanded="@DiscoveryWorkbench.Bool(expanded)" data-mo-query-key="pair" value="@pair.Key" data-mo-toggle>
@@ -380,7 +380,7 @@
                                 @if (call.Route == "local-active-owner") { <span>@T("splitImpact")</span> }
                                 @if (Workbench.CanOpenRoleHealth && call.Risk == "target-faulted" && Evidence.RoleById.GetValueOrDefault(call.TargetRole)?.Local is not null)
                                 {
-                                    <a class="sv-rcall-health-link" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
+                                    <a class="sv-rcall-health-link" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                                 }
                             </div>
                             <div class="sv-dock-ev-caller mono" title="@call.Definition.SourceType">@call.Definition.SourceType</div>
@@ -425,17 +425,17 @@
             else
             {
                 <div><strong>@display</strong><code class="mono">@domainId</code></div>
-                <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domainId))">@T("depOpenDomain")</a>
+                <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domainId))">@T("depOpenDomain")</a>
             }
         </div>
         <div class="sv-dock-focus-owners mono">
             @if (role is not null)
             {
                 @Hosts([role.App])
-                <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("role", focus))">@T("depOpenRoleInAtlas")</a>
+                <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", focus))">@T("depOpenRoleInAtlas")</a>
                 @if (Workbench.CanOpenRoleHealth && role.Local is not null)
                 {
-                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", focus))"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@T("openLocalRoleHealth")</a>
+                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", focus))"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@T("openLocalRoleHealth")</a>
                 }
             }
             else if (domain?.Hosts.Count > 0)

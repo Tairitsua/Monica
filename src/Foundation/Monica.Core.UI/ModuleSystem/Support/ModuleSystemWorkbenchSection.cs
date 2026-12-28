@@ -1,3 +1,5 @@
+using Monica.UI.Routing;
+
 namespace Monica.Core.UI.ModuleSystem.Support;
 
 /// <summary>
@@ -26,24 +28,23 @@ public enum ModuleSystemWorkbenchSection
 
 internal static class ModuleSystemWorkbenchSectionExtensions
 {
-    internal static string ToRouteSegment(this ModuleSystemWorkbenchSection section) => section switch
+    internal static string Route(this ModuleSystemWorkbenchSection section) => section switch
     {
-        ModuleSystemWorkbenchSection.Overview => "overview",
-        ModuleSystemWorkbenchSection.Performance => "performance",
-        ModuleSystemWorkbenchSection.Modules => "modules",
-        ModuleSystemWorkbenchSection.Dependencies => "dependencies",
-        ModuleSystemWorkbenchSection.Discovery => "discovery",
-        ModuleSystemWorkbenchSection.Permissions => "permissions",
-        _ => "overview"
+        ModuleSystemWorkbenchSection.Performance => WorkbenchRoutes.ModulePerformance,
+        ModuleSystemWorkbenchSection.Modules => WorkbenchRoutes.ModuleCatalog,
+        ModuleSystemWorkbenchSection.Dependencies => WorkbenchRoutes.ModuleDependencies,
+        ModuleSystemWorkbenchSection.Discovery => WorkbenchRoutes.ModuleDiscovery,
+        ModuleSystemWorkbenchSection.Permissions => WorkbenchRoutes.ModulePermissions,
+        _ => WorkbenchRoutes.Modules
     };
 
-    internal static ModuleSystemWorkbenchSection Parse(string? value) => value?.Trim().ToLowerInvariant() switch
+    internal static ModuleSystemWorkbenchSection Parse(string path) => path.ToLowerInvariant() switch
     {
-        "performance" => ModuleSystemWorkbenchSection.Performance,
-        "modules" => ModuleSystemWorkbenchSection.Modules,
-        "dependencies" => ModuleSystemWorkbenchSection.Dependencies,
-        "discovery" => ModuleSystemWorkbenchSection.Discovery,
-        "permissions" => ModuleSystemWorkbenchSection.Permissions,
+        WorkbenchRoutes.ModulePerformance => ModuleSystemWorkbenchSection.Performance,
+        WorkbenchRoutes.ModuleCatalog => ModuleSystemWorkbenchSection.Modules,
+        WorkbenchRoutes.ModuleDependencies => ModuleSystemWorkbenchSection.Dependencies,
+        WorkbenchRoutes.ModuleDiscovery => ModuleSystemWorkbenchSection.Discovery,
+        WorkbenchRoutes.ModulePermissions => ModuleSystemWorkbenchSection.Permissions,
         _ => ModuleSystemWorkbenchSection.Overview
     };
 }

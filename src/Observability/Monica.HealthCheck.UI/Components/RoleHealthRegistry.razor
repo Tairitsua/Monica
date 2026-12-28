@@ -25,12 +25,12 @@
         @Select("sort", Sort ?? "severity", ["severity", "domain"], value => L[$"Roles:Sorts:{value}"].Value)
         @if (!string.IsNullOrEmpty(Search) || Status is not null || Domain is not null)
         {
-            <a href="health-checks/roles" class="rt-link">@L["Actions:ClearFilters"]</a>
+            <a href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')" class="rt-link">@L["Actions:ClearFilters"]</a>
         }
     </div>
     @if (_rows.Length == 0)
     {
-        <MoContentState><h3>@L["Design:NoMatchTitle"]</h3><a href="health-checks/roles">@L["Actions:ClearFilters"]</a></MoContentState>
+        <MoContentState><h3>@L["Design:NoMatchTitle"]</h3><a href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Actions:ClearFilters"]</a></MoContentState>
     }
     else
     {

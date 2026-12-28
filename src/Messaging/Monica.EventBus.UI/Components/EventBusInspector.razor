@@ -1,7 +1,6 @@
 @using Monica.EventBus.Abstractions
 @using Monica.Core.TypeDiscovery.Abstractions
 @using Monica.EventBus.Models
-@using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.Models
 @using Monica.EventBus.UI.Support
 @inject IStringLocalizer<EventBusResource> L
@@ -35,7 +34,7 @@
         var rows = Workbench.InspectionModel!.Snapshot.Subscriptions.Where(row => row.ServiceKey == provider.ServiceKey
             && (row.Scope == EventTransportLocality.CrossHost) == provider.IsDistributed).ToArray();
         <div class="eb-insp-actions">
-            <a class="btn btn-outline btn-sm" href="@EventBusRouteQuery.To(EventBusSubscriptionsPage.PAGE_URL, ("provider", provider.UniqueId))">
+            <a class="btn btn-outline btn-sm" href="@EventBusRouteQuery.To(WorkbenchRoutes.EventSubscriptions, ("provider", provider.UniqueId))">
                 <MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:PvFilterSubs"] (@provider.SubscriptionCount)
             </a>
         </div>

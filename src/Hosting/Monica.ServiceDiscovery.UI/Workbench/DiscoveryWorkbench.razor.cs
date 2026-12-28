@@ -11,6 +11,7 @@ using Monica.UI.Authorization;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.State;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Services;
 
 namespace Monica.ServiceDiscovery.UI.Workbench;
@@ -20,18 +21,12 @@ internal sealed record DiscoveryContext(DiscoveryWorkbench Owner);
 [StreamRendering]
 public partial class DiscoveryWorkbench : IAsyncDisposable
 {
-    internal const string REGISTRY = "service-discovery-manage";
-    internal const string DEPENDENCIES = REGISTRY + "/dependencies";
-    internal const string DOMAINS = REGISTRY + "/subdomains";
-    internal const string HOST = REGISTRY + "/current-host";
-    internal const string ENDPOINTS = REGISTRY + "/endpoints";
-    internal const string ROLE_HEALTH = "health-checks/roles";
 
     private static readonly RouteEntry[] Routes =
     [
-        new("Registry", REGISTRY, MoIcons.Cloud), new("Dependencies", DEPENDENCIES, MoIcons.Workflow),
-        new("Domains", DOMAINS, MoIcons.Building), new("Host", HOST, MoIcons.Monitor),
-        new("Endpoints", ENDPOINTS, MoIcons.Network)
+        new("Registry", WorkbenchRoutes.Discovery, MoIcons.Cloud), new("Dependencies", WorkbenchRoutes.DiscoveryDependencies, MoIcons.Workflow),
+        new("Domains", WorkbenchRoutes.DiscoveryDomains, MoIcons.Building), new("Host", WorkbenchRoutes.DiscoveryHost, MoIcons.Monitor),
+        new("Endpoints", WorkbenchRoutes.DiscoveryEndpoints, MoIcons.Network)
     ];
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -80,7 +75,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     internal static string Bool(bool value) => value ? "true" : "false";
 
     internal string Link(string path, params (string Key, string? Value)[] parameters) =>
-        QueryHelpers.AddQueryString(Nav.ToAbsoluteUri(path).AbsolutePath,
+        QueryHelpers.AddQueryString(Nav.ToAbsoluteUri(path.TrimStart('/')).AbsolutePath,
             parameters.Where(item => !string.IsNullOrEmpty(item.Value))
                 .Select(item => new KeyValuePair<string, string?>(item.Key, item.Value)));
 
@@ -109,7 +104,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
                 is Monica.Locker.Leases.ILeaseAdministration;
             if (View is "Registry" or "Host" or "Dependencies")
             {
-                CanOpenRoleHealth = await Services.GetRequiredService<IPageAccess>().IsRegisteredRouteAuthorizedAsync(ROLE_HEALTH);
+                CanOpenRoleHealth = await Services.GetRequiredService<IPageAccess>().IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles);
                 if (_disposed) return;
             }
         }
@@ -124,7 +119,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
         if (_disposed) return;
-        if (_locations.Observe(args.Location) && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path).AbsolutePath)
+        if (_locations.Observe(args.Location) && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path.TrimStart('/')).AbsolutePath)
             _ = InvokeAsync(StateHasChanged);
     }
 

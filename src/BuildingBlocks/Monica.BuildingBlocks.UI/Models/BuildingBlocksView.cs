@@ -1,6 +1,6 @@
+using Monica.UI.Routing;
 using Monica.UI.Shared.Services;
 using Monica.BuildingBlocks.Models;
-using Monica.BuildingBlocks.UI.Pages;
 using static Monica.BuildingBlocks.UI.Models.BuildingBlockPresentation;
 
 namespace Monica.BuildingBlocks.UI.Models;
@@ -9,14 +9,14 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
 {
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
-    internal const string RoleDependenciesUrl = "service-discovery-manage/dependencies?granularity=role";
-    internal const string DependenciesUrl = RoleDependenciesUrl + "&routing=remote";
+    internal static string RoleDependenciesUrl => WorkbenchRoutes.DiscoveryDependencies.TrimStart('/') + "?granularity=role";
+    internal static string DependenciesUrl => RoleDependenciesUrl + "&routing=remote";
 
     internal BuildingBlockDashboardSnapshot Snapshot { get; } = snapshot;
     private readonly string _applied = navigation.Target;
-    internal BuildingBlockQueryState Query { get; } = BuildingBlockQueryState.Read(navigation.Target, path == BuildingBlocksCatalogPage.PAGE_URL);
-    internal bool IsOverview => path == BuildingBlocksPage.PAGE_URL;
-    internal bool IsGraph => path == BuildingBlocksGraphPage.PAGE_URL;
+    internal BuildingBlockQueryState Query { get; } = BuildingBlockQueryState.Read(navigation.Target, path == WorkbenchRoutes.BuildingBlockCatalog);
+    internal bool IsOverview => path == WorkbenchRoutes.BuildingBlocks;
+    internal bool IsGraph => path == WorkbenchRoutes.BuildingBlockGraph;
     internal IReadOnlyList<BuildingBlockSummary> Blocks => Snapshot.Blocks;
     internal IReadOnlyList<BuildingBlockKindStatistics> Kinds => Snapshot.Kinds;
     internal IReadOnlyDictionary<string, BuildingBlockSummary> ByKey => index.ByKey;
@@ -44,7 +44,7 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
         // A second control can change before the previous view has been acknowledged and replaced.
         var query = navigation.Target == _applied
             ? Query
-            : BuildingBlockQueryState.Read(navigation.Target, path == BuildingBlocksCatalogPage.PAGE_URL);
+            : BuildingBlockQueryState.Read(navigation.Target, path == WorkbenchRoutes.BuildingBlockCatalog);
         navigation.NavigateTo(query.Link(path.TrimStart('/'), true, changes), replace);
     }
 

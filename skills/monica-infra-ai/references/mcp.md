@@ -89,4 +89,4 @@ Read management separately after a successful command. If that read fails, retry
 ## Troubleshooting
 
 - **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, saved MCP exposure/restart state, and `MapMonica()`.
-- **Remote tools missing:** check profile discovery errors and access gates in `/ai/capabilities/mcp` (`McpFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`. Use Refresh in the workbench (or explicit facade reload) to retry discovery after connection errors.
+- **Remote tools missing:** check profile discovery errors and access gates in `/ai/mcp` (`McpFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`. Use Refresh in the workbench (or explicit facade reload) to retry discovery after connection errors.

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Monica.Core.ApplicationRoles;
 using Monica.HealthCheck.Facades;
 using Monica.UI.Icons;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.HealthCheck.UI.Support;
@@ -43,7 +44,7 @@ internal static class RoleHealthDisplay
 
     public static string? InstanceLink(RoleHealthEntrySnapshot role, bool authorized) =>
         authorized && role.IsActiveOnCurrentHost && role.ResourceCount > 0
-            ? $"observable-instance-monitor?role={Uri.EscapeDataString(role.RoleId)}"
+            ? $"{WorkbenchRoutes.RuntimeInstances.TrimStart('/')}?role={Uri.EscapeDataString(role.RoleId)}"
             : null;
 
     public static MoVisualRole Color(RoleHealthStatus status) => status switch

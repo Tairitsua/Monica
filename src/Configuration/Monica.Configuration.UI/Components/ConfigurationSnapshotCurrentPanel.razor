@@ -89,7 +89,7 @@
 </section>
 
 @code {
-    private string GroupUrl => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE.TrimStart('/')).ToString(),
+    private string GroupUrl => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(WorkbenchRoutes.ConfigurationHistory.TrimStart('/')).ToString(),
         new Dictionary<string, object?> { ["groupId"] = Snapshot.MutationGroupId });
     /// <summary>Opens a fresh restore preview for the current snapshot. Omitted for stale evidence.</summary>
     [Parameter] public EventCallback<ConfigurationSnapshotSummary> RestoreRequested { get; set; }

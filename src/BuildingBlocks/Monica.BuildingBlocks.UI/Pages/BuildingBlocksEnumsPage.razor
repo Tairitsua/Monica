@@ -1,11 +1,7 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.BuildingBlockEnums)]
 
 @inject IStringLocalizer<BuildingBlocksResource> L
 
 <PageTitle>@L["Pages:EnumReference:Title"]</PageTitle>
 
 <EnumInfoViewer />
-
-@code {
-    public const string PAGE_URL = "/enum-reference";
-}

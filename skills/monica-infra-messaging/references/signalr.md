@@ -70,7 +70,7 @@ Add `Monica.SignalR.UI` and `monica.AddSignalRUI()` alongside the mapped registr
 
 `ModuleSignalRUIOption.DefaultAccessToken` and `EnableTestUserConnection` default to null. Test-user issuance requires `IAccessTokenIssuer` and defaults to Development only. An explicit switch overrides the environment check. Restrict issuance to trusted debug hosts.
 
-At `/signalr-debug`, connect to the mapped hub. If negotiation fails, check endpoint mapping, client asset loading and authentication. Changing a draft route leaves the existing connection on its original hub. Reconnect to change the target. The three sibling routes retain one browser session until you leave the family.
+At `/signalr`, connect to the mapped hub. If negotiation fails, check endpoint mapping, client asset loading and authentication. Changing a draft route leaves the existing connection on its original hub. Reconnect to change the target. The three sibling routes retain one browser session until you leave the family.
 
 - The catalog reflects declared public hub methods. It cannot infer the whole typed client contract or method direction. Empty arguments take parser defaults. Quick send needs `ReceiveTestMessage(string user, string message)`.
 - A callback probe sends to this browser's current connection using the first enabled listener. `SignalRFacade.SendDebugCallbackAsync` requires a mapped route and declared method with matching argument count. The probe sends a client callback without executing the hub method. Check the browser trace to confirm receipt.
@@ -81,8 +81,8 @@ Use `SignalRFacade` for independent hub, connection and send captures. Check the
 
 | Evidence | Scope |
 | --- | --- |
-| `/signalr-debug/connections` | The default process-local registry tracks authenticated connections registered by `SignalRHub<TContract>`. Other hosts, anonymous connections and other hub bases may be absent. One user can have several connections. |
-| `/signalr-debug/sends` | Enable `ModuleSignalROption.EnableSendMetrics` (default false) to count in-flight, completed and failed server sends through Monica operators since process start. Pending counts do not expose SignalR's private queue. |
+| `/signalr/connections` | The default process-local registry tracks authenticated connections registered by `SignalRHub<TContract>`. Other hosts, anonymous connections and other hub bases may be absent. One user can have several connections. |
+| `/signalr/sends` | Enable `ModuleSignalROption.EnableSendMetrics` (default false) to count in-flight, completed and failed server sends through Monica operators since process start. Pending counts do not expose SignalR's private queue. |
 | Browser trace | Enabled listeners in this session provide receipt evidence for up to 1,000 retained entries. A completed server send alone cannot establish receipt. |
 
 `TargetMetricCount` counts diagnostic rows. `TargetCount` counts supplied or excluded identifiers, so `All` can show zero even with online recipients. `IncludeSendDiagnosticTargetIdentifiers` defaults to false. Enable it only where retaining user, group and connection identifiers is permitted. Check `SignalRSendDiagnosticsSnapshot.IncludesTargetIdentifiers` even when the capture is empty.

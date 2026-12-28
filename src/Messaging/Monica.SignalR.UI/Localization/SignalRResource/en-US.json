@@ -54,9 +54,9 @@
     "Eyebrow": "Diagnostics / SignalR",
     "NavLabel": "SignalR workspace navigation",
     "Titles": {
-      "Workbench": "SignalR debug workbench",
-      "Sends": "Server send evidence",
-      "Connections": "Host tracked connections"
+      "Workbench": "Connection debugger",
+      "Sends": "Server sends",
+      "Connections": "Tracked connections"
     },
     "Nav": {
       "Workbench": "Browser workbench",

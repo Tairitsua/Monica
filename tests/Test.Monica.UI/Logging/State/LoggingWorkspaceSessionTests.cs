@@ -31,7 +31,7 @@ public sealed class LoggingWorkspaceSessionTests
         (await reader.StartAsync(scope.CancellationToken)).ShouldSucceed();
         await using var subscription = reader.Subscribe();
 
-        navigation.NavigateTo("logging-monitor/files?search=retained#catalog");
+        navigation.NavigateTo("logs/files?search=retained#catalog");
 
         owner.GetReader().Should().BeSameAs(reader);
         owner.IsInitialized.Should().BeTrue();
@@ -43,7 +43,7 @@ public sealed class LoggingWorkspaceSessionTests
         retained.IsRunning.Should().BeTrue();
         subscription.Reader.Completion.IsCompleted.Should().BeFalse();
 
-        navigation.NavigateTo("logging-monitor?file=retained.log#line-2");
+        navigation.NavigateTo("logs?file=retained.log#line-2");
 
         owner.GetReader().Should().BeSameAs(reader);
         owner.IsInitialized.Should().BeTrue();
@@ -52,12 +52,12 @@ public sealed class LoggingWorkspaceSessionTests
     }
 
     [Theory]
-    [InlineData("logging-monitor")]
-    [InlineData("logging-monitor/")]
-    [InlineData("logging-monitor?file=a.log#L2")]
-    [InlineData("logging-monitor/files")]
-    [InlineData("logging-monitor/files/?search=x#catalog")]
-    [InlineData("LOGGING-MONITOR/FILES")]
+    [InlineData("logs")]
+    [InlineData("logs/")]
+    [InlineData("logs?file=a.log#L2")]
+    [InlineData("logs/files")]
+    [InlineData("logs/files/?search=x#catalog")]
+    [InlineData("LOGS/FILES")]
     public async Task GetReader_WhenAnExactWorkspaceRouteUsesABasePath_ShouldAcceptItsQueryHashAndSupportedPathVariants(string relativeUri)
     {
         using var factory = new LoggingUITestApplicationFactory();
@@ -75,11 +75,11 @@ public sealed class LoggingWorkspaceSessionTests
     }
 
     [Theory]
-    [InlineData("logging-monitoring")]
-    [InlineData("logging-monitor/files-old")]
-    [InlineData("logging-monitor/files/item")]
-    [InlineData("health-checks?returnUrl=logging-monitor")]
-    [InlineData("?page=logging-monitor#logging-monitor/files")]
+    [InlineData("logs-archive")]
+    [InlineData("logs/files-old")]
+    [InlineData("logs/files/item")]
+    [InlineData("runtime/health?returnUrl=logs")]
+    [InlineData("?page=logs#logs/files")]
     public async Task GetReader_WhenTheLocationOnlyResemblesAWorkspaceRoute_ShouldRejectAcquisition(string relativeUri)
     {
         using var factory = new LoggingUITestApplicationFactory();
@@ -122,7 +122,7 @@ public sealed class LoggingWorkspaceSessionTests
         var outside = () => owner.GetReader();
         outside.Should().Throw<InvalidOperationException>();
 
-        navigation.NavigateTo("logging-monitor/files");
+        navigation.NavigateTo("logs/files");
         var fresh = owner.GetReader();
 
         fresh.Should().NotBeSameAs(previous);
@@ -174,7 +174,7 @@ public sealed class LoggingWorkspaceSessionTests
         second.GetSnapshot().Source!.RelativePath.Should().Be("b.log");
         second.GetSnapshot().Filter.IsActive.Should().BeFalse();
         second.GetSnapshot().IsRunning.Should().BeTrue();
-        secondNavigation.NavigateTo("logging-monitor/files");
+        secondNavigation.NavigateTo("logs/files");
         secondOwner.GetReader().Should().BeSameAs(second);
         var other = (await second.ExportBufferAsync(secondScope.CancellationToken)).ShouldSucceed();
         Encoding.UTF8.GetString(other.Content).Should().Be("beta\n");
@@ -197,7 +197,7 @@ public sealed class LoggingWorkspaceSessionTests
         (await previous.StartAsync(scope.CancellationToken)).ShouldSucceed();
         await using var previousSubscription = previous.Subscribe();
         navigation.NavigateTo("health-checks");
-        navigation.NavigateTo("logging-monitor");
+        navigation.NavigateTo("logs");
         var current = owner.GetReader();
         (await current.SwitchToFileAsync("drain.log", 100, scope.CancellationToken)).ShouldSucceed();
         (await current.StartAsync(scope.CancellationToken)).ShouldSucceed();
@@ -220,7 +220,7 @@ public sealed class LoggingWorkspaceSessionTests
         currentSnapshot.Should().Throw<ObjectDisposedException>();
         await DrainSubscriptionAsync(previousSubscription);
         await DrainSubscriptionAsync(currentSubscription);
-        navigation.NavigateTo("logging-monitor/files");
+        navigation.NavigateTo("logs/files");
         acquire.Should().Throw<ObjectDisposedException>();
     }
 

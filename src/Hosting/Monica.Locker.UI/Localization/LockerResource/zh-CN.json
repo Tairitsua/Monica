@@ -1,8 +1,7 @@
 {
   "Navigation": {
     "Category": "租约与锁",
-    "Leases": "协调租约",
-    "Locks": "临界区锁"
+    "Leases": "协调租约"
   },
   "Common": {
     "Captured": "最早观测",

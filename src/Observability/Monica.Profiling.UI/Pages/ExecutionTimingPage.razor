@@ -1,7 +1,7 @@
 @using Monica.UI.Hosting
 @using Monica.UI.Shared.Components.States
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ExecutionTiming)]
 @using Monica.Profiling.ExecutionTiming.Models
 @using Monica.Profiling.UI.ExecutionTiming.Components
 @inject IServiceProvider Services
@@ -89,7 +89,6 @@
 </div>
 
 @code {
-    public const string PAGE_URL = "/execution-timing";
     private ExecutionTimingPageState? _state;
     private ExecutionTimingPageState PageState => _state!;
     private readonly HashSet<Task> _renderTasks = [];

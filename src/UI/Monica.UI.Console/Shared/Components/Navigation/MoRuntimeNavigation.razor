@@ -10,7 +10,7 @@
             <nav aria-label="@L["Runtime:Navigation"]">
                 @foreach (var link in _links)
                 {
-                    var active = Current.TrimStart('/') == link.Route;
+                    var active = Current == link.Route;
                     <a href="@RouteFor(link.Route)" aria-current="@(active ? "page" : null)" aria-label="@link.Title" title="@link.Title">
                         <span class="symbol"><MoIcon Icon="@link.Icon" Size="15px" /></span>
                         <span class="long">@link.Title</span>
@@ -37,11 +37,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await AddAsync("system-info", MoIcons.Server, L["Runtime:System"], L["Runtime:ShortSystem"]);
-        await AddAsync("health-checks", MoIcons.HeartPulse, L["Runtime:Health"], L["Runtime:ShortHealth"]);
-        await AddAsync("health-checks/roles", MoIcons.ShieldCheck, L["Runtime:Roles"], L["Runtime:ShortRoles"]);
-        await AddAsync("observable-instance-monitor", MoIcons.Pulse, L["Runtime:Instances"], L["Runtime:ShortInstances"]);
-        await AddAsync("observable-instance-monitor/exceptions", MoIcons.Bug, L["Runtime:Exceptions"], L["Runtime:ShortExceptions"]);
+        await AddAsync(WorkbenchRoutes.Runtime, MoIcons.Server, L["Runtime:System"], L["Runtime:ShortSystem"]);
+        await AddAsync(WorkbenchRoutes.RuntimeHealth, MoIcons.HeartPulse, L["Runtime:Health"], L["Runtime:ShortHealth"]);
+        await AddAsync(WorkbenchRoutes.RuntimeRoles, MoIcons.ShieldCheck, L["Runtime:Roles"], L["Runtime:ShortRoles"]);
+        await AddAsync(WorkbenchRoutes.RuntimeInstances, MoIcons.Pulse, L["Runtime:Instances"], L["Runtime:ShortInstances"]);
+        await AddAsync(WorkbenchRoutes.RuntimeExceptions, MoIcons.Bug, L["Runtime:Exceptions"], L["Runtime:ShortExceptions"]);
     }
 
     private async Task AddAsync(string route, string icon, string title, string shortTitle)
@@ -51,6 +51,6 @@
     }
 
     private string RouteFor(string route) =>
-        !string.IsNullOrEmpty(Role) && route.StartsWith("observable-instance-monitor", StringComparison.Ordinal)
-            ? $"{route}?role={Uri.EscapeDataString(Role)}" : route;
+        !string.IsNullOrEmpty(Role) && route is WorkbenchRoutes.RuntimeInstances or WorkbenchRoutes.RuntimeExceptions
+            ? $"{route.TrimStart('/')}?role={Uri.EscapeDataString(Role)}" : route.TrimStart('/');
 }

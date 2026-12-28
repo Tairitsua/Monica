@@ -35,7 +35,7 @@
                     }
                     @if (View.Unhealthy + View.Degraded + View.Inactive > 0)
                     {
-                        <a class="bb-inline-link" href="health-checks/roles">@T("ov:factRoleIssuesSub", View.Unhealthy, View.Degraded, View.Inactive)</a>
+                        <a class="bb-inline-link" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@T("ov:factRoleIssuesSub", View.Unhealthy, View.Degraded, View.Inactive)</a>
                     }
                 }
             </p>
@@ -66,10 +66,10 @@
         <div class="bb-struct-strip-head">
             <div><h2 id="bb-structure-heading">@T("structure:heading")</h2><p>@T("structure:sub")</p></div>
             <div class="bb-struct-strip-actions">
-                <a class="btn btn-outline btn-sm" href="@View.Link(BuildingBlocksGraphPage.PAGE_URL, ("mode", "structure"))"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("graph:modes:structure")</a>
+                <a class="btn btn-outline btn-sm" href="@View.Link(WorkbenchRoutes.BuildingBlockGraph, ("mode", "structure"))"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("graph:modes:structure")</a>
                 @if (View.Snapshot.Roles.Count > 0)
                 {
-                    <a class="btn btn-ghost btn-sm" href="health-checks/roles"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("structure:openRoleHealth")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
+                    <a class="btn btn-ghost btn-sm" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("structure:openRoleHealth")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
                 }
             </div>
         </div>
@@ -78,7 +78,7 @@
                 @foreach (var tier in Enum.GetValues<BuildingBlockStructuralTier>())
                 {
                     var count = View.Blocks.Count(block => block.Structure?.Tier == tier);
-                    <a class="bb-tier-card role-@TierRole(tier)" href="@View.Link(BuildingBlocksCatalogPage.PAGE_URL, ("tier", TierId(tier)))">
+                    <a class="bb-tier-card role-@TierRole(tier)" href="@View.Link(WorkbenchRoutes.BuildingBlockCatalog, ("tier", TierId(tier)))">
                         <span>@T("structure:tiers:" + TierId(tier))</span><strong class="mo-vl-mono">@count <small>(@Percent(Ratio(count, View.Blocks.Count)))</small></strong>
                     </a>
                 }
@@ -106,7 +106,7 @@
                             .Where(invocation => invocation.Route == route).Select(_ => block.Key))).ToArray();
                         if (sources.Length > 0)
                         {
-                            <a class="bb-route-link" href="@View.Link(BuildingBlocksGraphPage.PAGE_URL, ("focus", sources[0]), ("mode", "trace"))">
+                            <a class="bb-route-link" href="@View.Link(WorkbenchRoutes.BuildingBlockGraph, ("focus", sources[0]), ("mode", "trace"))">
                                 <span class="bb-route-badge mo-vl-capsule mo-vl-role--@theme @(route == BuildingBlockInvocationRoute.LocalFirst ? "is-dashed" : null)"><i class="bb-rt-dot" aria-hidden="true"></i>@T(label, sources.Length)</span>
                             </a>
                         }
@@ -153,7 +153,7 @@
                         </span></span>
                         <span class="bb-strat-nums mo-vl-mono"><b>@row.Count</b><small>@Percent(Ratio(row.Count, View.Blocks.Count))</small></span>
                     </button>
-                    <a class="icon-btn bb-strat-jump" href="@View.Link(BuildingBlocksCatalogPage.PAGE_URL, (filter, row.Key))"
+                    <a class="icon-btn bb-strat-jump" href="@View.Link(WorkbenchRoutes.BuildingBlockCatalog, (filter, row.Key))"
                        aria-label="@T("ov:stratOpenCatalogLabel", row.Label)" title="@T("ov:stratOpenCatalog")"><MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
                 </div>
             }

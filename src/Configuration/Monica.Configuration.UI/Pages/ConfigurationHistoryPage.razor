@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ConfigurationHistory)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
 @inject ConfigurationHistoryFacade HistoryApi
@@ -15,7 +15,7 @@
     <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@(ShowingSnapshots ? _snapshotObservedAt : _historyObservedAt)"
                              Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L[ShowingSnapshots ? "Snapshots:Subtitle" : "History:Subtitle"]"
                              RefreshRequested="RefreshLedgerAsync" Refreshing="@(ShowingSnapshots ? _refreshingSnapshots : _loading)" />
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationHistory" />
     @LedgerTabs
     @if (ShowingSnapshots)
     {

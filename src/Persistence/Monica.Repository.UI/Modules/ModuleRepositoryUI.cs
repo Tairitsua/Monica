@@ -46,8 +46,8 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<RepositoryUIResource>(
-                    "Monica.Repository", "Navigation:Category", 110,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
+                    "Monica.Repository", "Navigation:Category", 10,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Database);
 
                 registry.AddPage<RepositoryDashboardPage>(new()
@@ -67,11 +67,6 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
                     Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Migrations:Label"),
                     RequiredPermissions = [RepositoryPermissions.View],
                     Navigation = [new(category, MoIcons.Workflow, 37)]
-                });
-                registry.AddPage<RepositoryOptionsPage>(new()
-                {
-                    Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Options:Label"),
-                    RequiredPermissions = [RepositoryPermissions.View]
                 });
             }));
     }

@@ -62,14 +62,14 @@ public sealed class ModuleSeederUITests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task DirectAndTransitiveComposition_ShouldPublishTheSameProtectedMonitorNavigation(
+    public async Task DirectAndTransitiveComposition_ShouldPublishTheSameProtectedInfrastructureNavigation(
         bool useConvenienceEntry)
     {
         await using var app = Compose(
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = SeederPage.PAGE_URL;
+        var route = WorkbenchRoutes.Seeders;
         var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
@@ -80,7 +80,7 @@ public sealed class ModuleSeederUITests
         navigation.Page.Should().BeSameAs(page);
         navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.JobScheduler.UI.Seeder"));
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)
-            .ParentId.Should().Be(BuiltInNavigationCategoryIds.Monitor);
+            .ParentId.Should().Be(BuiltInNavigationCategoryIds.Infrastructure);
         navigation.Order.Should().Be(15);
     }
 

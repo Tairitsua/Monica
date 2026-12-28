@@ -1,5 +1,4 @@
 @using Monica.EventBus.Models
-@using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.Models
 @using Monica.EventBus.UI.Support
 @using Monica.UI.Shared.Components.States
@@ -135,7 +134,7 @@
                                 </div>
                                 <div class="eb-pv-caps"><EventBusCapabilityChips Provider="@provider" /></div>
                                 <div class="eb-pv-act">
-                                    <a class="btn btn-ghost btn-sm" href="@EventBusRouteQuery.To(EventBusSubscriptionsPage.PAGE_URL, ("provider", provider.UniqueId))">@L["Precision:PvFilterSubs"]</a>
+                                    <a class="btn btn-ghost btn-sm" href="@EventBusRouteQuery.To(WorkbenchRoutes.EventSubscriptions, ("provider", provider.UniqueId))">@L["Precision:PvFilterSubs"]</a>
                                     <a class="btn btn-outline btn-sm" href="@href">@L["Precision:PvViewDetails"]</a>
                                 </div>
                             </article>

@@ -44,17 +44,12 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
-                var category = registry.RegisterLocalizedCategory<ExecutionTimingResource>(
-                    "Monica.Profiling.ExecutionTiming", "Navigation:Category", 70,
-                    parentId: BuiltInNavigationCategoryIds.Monitor,
-                    icon: MoIcons.Timer);
-
                 registry.AddPage<ExecutionTimingPage>(new()
                 {
                     Title = UIRegistryText.Localized<ExecutionTimingResource>("Pages:ExecutionTiming:Title"),
                     Description = UIRegistryText.Localized<ExecutionTimingResource>("Page:Subtitle"),
                     RequiredPermissions = [ExecutionTimingPermissions.View],
-                    Navigation = [new(category, MoIcons.Timer, 30)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Execution, MoIcons.Timer, 10)]
                 });
             }));
     }

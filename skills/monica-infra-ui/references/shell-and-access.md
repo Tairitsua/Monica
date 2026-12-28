@@ -41,7 +41,7 @@ The toolbar or Alt+Shift+F toggles focus without remounting. Circuit-local overr
 
 Show page-owned focus controls only when `[CascadingParameter] ShellState? Shell` is present. Mark the exit button with `data-mo-toggle-focus` and `aria-keyshortcuts="Alt+Shift+F"`. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when the button retires. Use `PagePresentation.ResolveHomeAsync` for a home link.
 
-`ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized page in ascending `HomePriority` order, then an active GET `/` endpoint. Set `HomePriority` on the page registration when its `PrimaryRoute` is concrete. The default `null` opts out. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+`ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized page in ascending `HomePriority` order, then an active GET `/` endpoint. Set `HomePriority` on the page registration when its `PrimaryRoute` is concrete. The default `null` opts out. `AddSystemInfoUI()` registers `/runtime` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
 
 `[RouteAccessReturn]` offers a registered, concrete recovery route only after authorization. The Shell can fall back to the first authorized navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when neither a configured home nor an eligible priority page is available.
 
@@ -80,11 +80,30 @@ Import `Monica.UI.Authorization` for conditional content in an interactive compo
 
 On success, `Authorized` takes precedence over the default child fragment. The component reevaluates when parameters or authentication state change. `MoAuthorizeContext` exposes `IsAllowed`, `Availability` and nullable `Decision`. A decision awaiting a mandatory resource yields `RequiresResource` with no decision. An explicit denial or an unconfigured permission yields `Denied` with its reason even before selection. Use scoped `PermissionViewState.EvaluateBatchAsync` for multiple controls with one caller snapshot. Refresh after changes and enforce each server operation independently.
 
+## Name and link Console workbenches
+
+Centralize built-in templates in `Monica.UI.Routing.WorkbenchRoutes` (UI.Host). Register and authorize each feature independently. Applications and extensions own their routes.
+
+- Choose a short lowercase noun per workbench. Omit `/ui`, `-monitor`, `-manage` and `-dashboard`. Reserve the prefix for the overview.
+- Use subpaths and separately escaped keys for destinations (`/jobs/catalog/{OwnerKey}/{JobKey}`). Keep filters and views in the query (`/discovery?view=atlas`).
+- Preserve APIs, hubs and probes. `GET /channels` and `GET /ai/providers` serve data. Use `/channels/status` and `/ai/models` for pages.
+- Declare `@attribute [Route(WorkbenchRoutes.RuntimeRoles)]`. Check links with `await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles)`. Render `href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')"` for mounted hosts.
+- Retire obsolete UI paths without aliases or redirects. Update consumers, examples and guidance. Reference UI projects from `Test.Monica.UI` for `WorkbenchRouteTests`. Check refresh, denied and absent destinations.
+
+Group by task with `BuiltInNavigationCategoryIds`.
+
+| Category | Workbenches |
+| --- | --- |
+| Operations | `Runtime` groups system, health, roles, instances and exceptions. Jobs, discovery, Kubernetes, Git, files and terminal. |
+| Diagnostics | Logs, telemetry, memory, execution timing and pipelines. |
+| Infrastructure | Repositories, state, leases, seeders, channels, events, Kafka and SignalR. |
+| Platform | Modules, configuration, DI and building blocks including enums. |
+| Intelligence | Chat, models, agent capabilities and MCP under `AI`. |
+| Documentation | Markdown and OpenAPI. |
+
 ## Contribute module navigation and routes
 
-Place AI tools under `BuiltInNavigationCategoryIds.AI` in the Intelligence section. Use `BuiltInNavigationCategoryIds.Documentation` for document browsers.
-
-Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Routing` and `Monica.UI.Icons`. This component declares `@page "/example-diagnostics"` and its module declares the operational permission `Example.View`.
+Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Routing` and `Monica.UI.Icons`. This extension component declares `@page "/example/diagnostics"` and its module declares the operational permission `Example.View`.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -96,7 +115,7 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
             "example.diagnostics",
             "Navigation:Diagnostics",
             order: 20,
-            parentId: BuiltInNavigationCategoryIds.Platform,
+            parentId: BuiltInNavigationCategoryIds.Diagnostics,
             icon: MoIcons.Cube,
             descriptionKey: "Navigation:DiagnosticsDescription");
         registry.AddPage<ExampleDiagnosticsPage>(new()

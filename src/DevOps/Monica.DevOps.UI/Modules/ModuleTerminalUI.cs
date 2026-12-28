@@ -44,8 +44,8 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<TerminalUIResource>(
-                    "Monica.DevOps.Terminal", "Navigation:Category", 60,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
+                    "Monica.DevOps.Terminal", "Navigation:Category", 70,
+                    parentId: BuiltInNavigationCategoryIds.Operations,
                     icon: MoIcons.Terminal);
 
                 registry.AddPage<TerminalPage>(new()

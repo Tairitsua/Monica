@@ -8,12 +8,12 @@ using Monica.Core.Results;
 using Monica.EventBus.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.UI.Localization;
-using Monica.EventBus.UI.Pages;
 using Monica.EventBus.UI.Dialogs;
 using Monica.EventBus.UI.Models;
 using Monica.EventBus.UI.State;
 using Monica.EventBus.UI.Support;
 using Monica.UI.Icons;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.EventBus.UI.Components;
@@ -77,11 +77,11 @@ public partial class EventBusWorkbench : IAsyncDisposable
 
     private static string Route(EventBusWorkbenchView section) => section switch
     {
-        EventBusWorkbenchView.Providers => EventBusProvidersPage.PAGE_URL,
-        EventBusWorkbenchView.Subscriptions => EventBusSubscriptionsPage.PAGE_URL,
-        EventBusWorkbenchView.Changes => EventBusChangesPage.PAGE_URL,
-        EventBusWorkbenchView.TestTools => EventBusTestToolsPage.PAGE_URL,
-        _ => EventBusMonitorPage.PAGE_URL
+        EventBusWorkbenchView.Providers => WorkbenchRoutes.EventProviders,
+        EventBusWorkbenchView.Subscriptions => WorkbenchRoutes.EventSubscriptions,
+        EventBusWorkbenchView.Changes => WorkbenchRoutes.EventChanges,
+        EventBusWorkbenchView.TestTools => WorkbenchRoutes.EventTools,
+        _ => WorkbenchRoutes.Events
     };
 
     private static string SectionIcon(EventBusWorkbenchView section) => section switch
@@ -92,7 +92,6 @@ public partial class EventBusWorkbench : IAsyncDisposable
         EventBusWorkbenchView.TestTools => MoIcons.Flask,
         _ => MoIcons.Network
     };
-
 
     private EventBusWorkbenchSnapshot? _modelSnapshot;
     private EventBusCaptureView? _model;

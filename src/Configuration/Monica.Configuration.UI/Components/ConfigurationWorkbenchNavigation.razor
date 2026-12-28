@@ -1,23 +1,22 @@
 @using Monica.UI.Shared.Components.Navigation
 @inject ConfigurationFacade Facade
-@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject ConfigurationStateStore Drafts
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="cfg-workbench-rail">
 <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Navigation"]">
-    <a href="@ConfigurationUiRoutes.STATE_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STATE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1.25rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
-    <a href="@ConfigurationUiRoutes.HISTORY_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.HISTORY_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1.25rem" /><span>@L["Workbench:History"]</span></a>
-        <a href="@ConfigurationUiRoutes.SOURCES_ROUTE.TrimStart('/')" aria-current="@(IsDiagnostics ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Diagnostics"]</span></a>
+    <a href="@WorkbenchRoutes.ConfigurationState.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationState ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1.25rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
+    <a href="@WorkbenchRoutes.ConfigurationHistory.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationHistory ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1.25rem" /><span>@L["Workbench:History"]</span></a>
+    <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(IsDiagnostics ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Diagnostics"]</span></a>
 </MoWorkbenchNavigation>
 </div>
 @if (IsDiagnostics)
 {
     <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Diagnostics"]">
-    <a href="@ConfigurationUiRoutes.SOURCES_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.SOURCES_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Sources"]</span></a>
-    <a href="@ConfigurationUiRoutes.STORAGE_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STORAGE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
+        <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationSources ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Sources"]</span></a>
+        <a href="@WorkbenchRoutes.ConfigurationStorage.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationStorage ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
         <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive">
-    <a href="@ConfigurationUiRoutes.DEBUG_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.DEBUG_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
+            <a href="@WorkbenchRoutes.ConfigurationDebug.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationDebug ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
         </MoAuthorize>
     </MoWorkbenchNavigation>
 }
@@ -33,8 +32,8 @@
 }
 
 @code {
-    private bool IsDiagnostics => ActiveRoute is ConfigurationUiRoutes.SOURCES_ROUTE
-        or ConfigurationUiRoutes.STORAGE_ROUTE or ConfigurationUiRoutes.DEBUG_ROUTE;
+    private bool IsDiagnostics => ActiveRoute is WorkbenchRoutes.ConfigurationSources
+        or WorkbenchRoutes.ConfigurationStorage or WorkbenchRoutes.ConfigurationDebug;
 
     [SupplyParameterFromQuery(Name = "inspectDef")] private string? InspectDefinition { get; set; }
     [SupplyParameterFromQuery(Name = "inspectPath")] private string? InspectPath { get; set; }

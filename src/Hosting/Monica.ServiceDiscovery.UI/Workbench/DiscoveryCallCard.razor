@@ -6,8 +6,8 @@
     var peerRole = incoming ? Call.SourceRole : Call.TargetRole;
     var peerDomain = incoming ? Call.SourceDomain : Call.TargetDomain;
     var peerApp = incoming ? Call.SourceApp : Call.TargetApp;
-    var peerUrl = peerRole is null ? Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", peerDomain)) :
-        Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("role", peerRole));
+    var peerUrl = peerRole is null ? Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", peerDomain)) :
+        Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", peerRole));
 }
 
 <div class="sv-rcall-item role-@(Call.Risk is { } risk ? RiskRole(risk) : RoutingRole(Call.Route))">

@@ -17,7 +17,7 @@ public static class ModuleLockerUIBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
-        /// <summary>Adds /leases and /leases/locks. Configure authority bindings with AddLeaseDiagnostics.</summary>
+        /// <summary>Adds the lease and lock workbench at /leases. Configure authority bindings with AddLeaseDiagnostics.</summary>
         /// <remarks>No lease store or critical-section lock provider is selected implicitly.</remarks>
         public ModuleRegistration<ModuleLockerUI, ModuleLockerUIOption> AddLockerUI(
             Action<ModuleLockerUIOption>? configure = null) => builder.AddModule<ModuleLockerUI, ModuleLockerUIOption>(configure);
@@ -34,18 +34,13 @@ public sealed class ModuleLockerUI : MonicaModule<ModuleLockerUIOption>, IUIModu
         module.Require<ModuleLocalization, ModuleLocalizationOption>(options => options.AddResource<LockerResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
-            var category = registry.RegisterLocalizedCategory<LockerResource>("Monica.Locker", "Navigation:Category", 15,
-                parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Key);
+            var category = registry.RegisterLocalizedCategory<LockerResource>("Monica.Locker", "Navigation:Category", 30,
+                parentId: BuiltInNavigationCategoryIds.Infrastructure, icon: MoIcons.Key);
             registry.AddPage<LeasesPage>(new()
             {
                 Title = UIRegistryText.Localized<LockerResource>("Navigation:Leases"),
                 RequiredPermissions = [LockerPermissions.View],
                 Navigation = [new(category, MoIcons.Network, 10)]
-            });
-            registry.AddPage<LocksPage>(new()
-            {
-                Title = UIRegistryText.Localized<LockerResource>("Navigation:Locks"),
-                RequiredPermissions = [LockerPermissions.View]
             });
         }));
     }

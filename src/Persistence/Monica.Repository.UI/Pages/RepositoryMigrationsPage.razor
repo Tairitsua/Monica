@@ -1,10 +1,6 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.RepositoryMigrations)]
 @using Monica.Repository.UI.Components
 @inject IStringLocalizer<RepositoryUIResource> L
 
 <PageTitle>@L["Workbench:Views:Migrations:Title"]</PageTitle>
 <RepositoryWorkbench View="Migrations" />
-
-@code {
-    public const string PAGE_URL = "/repository-dashboard/migrations";
-}

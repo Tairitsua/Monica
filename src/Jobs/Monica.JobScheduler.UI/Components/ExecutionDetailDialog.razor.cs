@@ -7,13 +7,13 @@ using Microsoft.JSInterop;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Localization;
-using Monica.JobScheduler.UI.Pages;
 using Monica.JobScheduler.UI.Components;
 using Monica.JobScheduler.UI.Executions.State;
 using Monica.JobScheduler.UI.Executions.Support;
 using Monica.JobScheduler.UI.Shared;
 using Monica.JobScheduler.UI.Support;
 using Monica.Modules;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Components;
@@ -170,7 +170,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     {
         if (_lifetime.IsRetired) return;
         var template = _state?.Execution?.Template;
-        var link = template is null ? JobCatalogPage.PAGE_URL.TrimStart('/')
+        var link = template is null ? WorkbenchRoutes.JobCatalog.TrimStart('/')
             : JobSchedulerUiUrls.JobDefinition(new JobId(template.OwnerKey, template.JobKey), Navigation);
         Dialog.Cancel();
         Navigation.NavigateTo(link);
@@ -181,7 +181,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     private void OpenExecutionLedger()
     {
         if (_lifetime.IsRetired || _state?.Execution is not { } execution) return;
-        var url = $"{JobExecutionsPage.PAGE_URL.TrimStart('/')}?q={Uri.EscapeDataString(execution.InstanceId)}&owner={Uri.EscapeDataString(execution.Template.OwnerKey)}&job={Uri.EscapeDataString(execution.Template.JobKey)}&range=all";
+        var url = $"{WorkbenchRoutes.JobExecutions.TrimStart('/')}?q={Uri.EscapeDataString(execution.InstanceId)}&owner={Uri.EscapeDataString(execution.Template.OwnerKey)}&job={Uri.EscapeDataString(execution.Template.JobKey)}&range=all";
         Dialog.Cancel();
         Navigation.NavigateTo(url);
     }

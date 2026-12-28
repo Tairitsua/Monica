@@ -10,7 +10,7 @@ using Monica.DataChannel.UI.Dialogs;
 using Monica.DataChannel.Models;
 using Monica.DataChannel.UI.State;
 using Monica.DataChannel.UI.Support;
-using Monica.DataChannel.UI.Pages;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DataChannel.UI.Components;
@@ -74,7 +74,7 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         {
             if (_retired) return;
             var uri = Navigation.ToAbsoluteUri(args.Location);
-            var ownPath = Exceptions ? DataChannelExceptionsPage.PAGE_URL : DataChannelPage.PAGE_URL;
+            var ownPath = Exceptions ? WorkbenchRoutes.ChannelExceptions : WorkbenchRoutes.ChannelStatus;
             var mountedPath = Navigation.ToAbsoluteUri(ownPath.TrimStart('/')).AbsolutePath;
             if (!uri.AbsolutePath.TrimEnd('/').Equals(mountedPath, StringComparison.OrdinalIgnoreCase)) return;
             Query = DataChannelQuery.Read(uri);

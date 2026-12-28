@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.WebUtilities;
-using Monica.DevOps.UI.FileOps.Pages;
+using Monica.UI.Routing;
 
 namespace Monica.DevOps.UI.FileOps.State;
 
@@ -36,7 +36,7 @@ public sealed record FileOpsViewQuery(
             Get("dir") == "desc", Get("policy") == "edit");
     }
 
-    internal string Href() => QueryHelpers.AddQueryString(FileOpsPage.PAGE_URL.TrimStart('/'), new Dictionary<string, string?>
+    internal string Href() => QueryHelpers.AddQueryString(WorkbenchRoutes.Files.TrimStart('/'), new Dictionary<string, string?>
     {
         ["path"] = Path,
         ["file"] = File,

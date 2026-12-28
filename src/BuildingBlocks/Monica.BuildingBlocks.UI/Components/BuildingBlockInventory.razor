@@ -12,7 +12,7 @@
         <div><h2 id="bb-inventory-title">@(Backlog ? T("ov:backlogTitle") : L["Pages:BuildingBlocks:Catalog:Title"])</h2>
             <p>@(Backlog ? T("ov:backlogDesc") : T("cat:visibleCount", records.Count, View.Blocks.Count))</p></div>
         <span class="mo-vl-capsule mo-vl-role--neutral mo-vl-mono">@records.Count</span>
-        <a class="btn btn-outline btn-sm bb-head-action" href="@View.Link(Backlog ? BuildingBlocksCatalogPage.PAGE_URL : BuildingBlocksGraphPage.PAGE_URL)">
+        <a class="btn btn-outline btn-sm bb-head-action" href="@View.Link(Backlog ? WorkbenchRoutes.BuildingBlockCatalog : WorkbenchRoutes.BuildingBlockGraph)">
             <MoIcon Icon="@(Backlog ? MoIcons.Workflow : MoIcons.Network)" Size="14px" />@T(Backlog ? "navCatalog" : "navGraph")
         </a>
     </header>
@@ -160,7 +160,7 @@
                             }
                             <td class="is-num" data-label="@Column("colActions")"><div class="bb-row-actions">
                                 <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)">@T("ov:inspect")</button>
-                                <a class="icon-btn" href="@View.Link(BuildingBlocksGraphPage.PAGE_URL, ("focus", block.Key), ("mode", "trace"))"
+                                <a class="icon-btn" href="@View.Link(WorkbenchRoutes.BuildingBlockGraph, ("focus", block.Key), ("mode", "trace"))"
                                    aria-label="@T("ov:traceGraph")" title="@T("ov:traceGraph")"><MoIcon Icon="@MoIcons.Focus" Size="15px" /></a>
                             </div></td>
                         </tr>

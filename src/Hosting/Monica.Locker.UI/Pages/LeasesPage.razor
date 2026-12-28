@@ -1,10 +1,9 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Leases)]
 @inject IStringLocalizer<LockerResource> L
 <PageTitle>@L["Navigation:Leases"]</PageTitle>
 <LeaseWorkbench Authority="@(Authority == "all" ? null : Authority)" EvidenceState="@(EvidenceState == "all" ? null : EvidenceState)" Search="@Search" ResourceAuthority="@(TargetAuthority ?? ResourceAuthority)" Group="@Group" Holder="@(Holder == "all" ? null : Holder)" Sort="@Sort" Section="@Section" Provider="@Provider" ResourceName="@ResourceName" RefreshInterval="@RefreshInterval" />
 
 @code {
-    public const string PAGE_URL = "/leases";
     [SupplyParameterFromQuery(Name = "authority")] public string? Authority { get; set; }
     [SupplyParameterFromQuery(Name = "state")] public string? EvidenceState { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }

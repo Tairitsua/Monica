@@ -11,11 +11,6 @@ namespace Monica.OpenTelemetry.UI.Pages;
 /// <summary>Hosts the metrics observatory and series workbench in one page-owned capture session.</summary>
 public partial class OpenTelemetryDashboardPage : IAsyncDisposable
 {
-    /// <summary>The metrics observatory route.</summary>
-    public const string PAGE_URL = "/opentelemetry-dashboard";
-
-    /// <summary>The exact-series workbench route.</summary>
-    public const string SERIES_URL = "/opentelemetry-dashboard/series";
 
     [Inject] private IServiceProvider Services { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;

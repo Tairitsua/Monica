@@ -13,7 +13,6 @@ namespace Monica.Configuration.UI.Pages;
 /// <summary>Owns State-route reads, staged target edits, and native dialogs.</summary>
 public partial class ConfigurationStatePage
 {
-    public const string PAGE_URL = ConfigurationUiRoutes.STATE_ROUTE;
     [SupplyParameterFromQuery(Name = "definitionKey")] public string? RouteDefinitionKey { get; set; }
     [SupplyParameterFromQuery(Name = "path")] public string? RoutePath { get; set; }
     [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }

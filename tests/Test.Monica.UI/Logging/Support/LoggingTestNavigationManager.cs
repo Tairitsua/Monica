@@ -5,7 +5,7 @@ namespace Test.Monica.UI.Logging.Support;
 /// <summary>Provides one deterministic navigation boundary per actual scenario DI scope.</summary>
 internal sealed class LoggingTestNavigationManager : NavigationManager
 {
-    public LoggingTestNavigationManager(string initialRelativeUri = "logging-monitor", string baseUri = "https://localhost/monica/")
+    public LoggingTestNavigationManager(string initialRelativeUri = "logs", string baseUri = "https://localhost/monica/")
     {
         Initialize(baseUri, new Uri(new Uri(baseUri), initialRelativeUri).AbsoluteUri);
     }

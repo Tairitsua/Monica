@@ -21,14 +21,14 @@ public sealed class ModuleMemoryDiagnosticsUITests
         var cancellation = TestContext.Current.CancellationToken;
         await using var application = await new SnapshotHost().CreateAsync(cancellationToken: cancellation);
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
-        var route = MemoryDiagnosticsPage.PAGE_URL.TrimStart('/');
+        var route = WorkbenchRoutes.Memory.TrimStart('/');
 
         var page = catalog.GetRegisteredPages().Should().ContainSingle(item =>
             item.RouteTemplates.Any(template => template == route || template.StartsWith(route + "/", StringComparison.Ordinal))).Subject;
         page.ComponentType.Should().Be<MemoryDiagnosticsPage>();
         page.RouteTemplates.Should().Equal(route);
         catalog.GetNavItems().Should().ContainSingle(item =>
-            item.Href == MemoryDiagnosticsPage.PAGE_URL && item.CategoryId == BuiltInNavigationCategoryIds.Monitor);
+            item.Href == WorkbenchRoutes.Memory && item.CategoryId == BuiltInNavigationCategoryIds.Diagnostics);
 
         await using var scope = application.CreateScope(cancellation);
         var before = DateTimeOffset.UtcNow;

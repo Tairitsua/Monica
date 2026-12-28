@@ -55,26 +55,26 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
         {
             Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Overview"),
             Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Overview"),
-            PrimaryRoute = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
+            PrimaryRoute = WorkbenchRoutes.Modules,
             RequiredPermissions = [ModuleSystemPermissions.View],
             Navigation =
             [
                 new(category, MoIcons.Dashboard, 10),
                 new(category, MoIcons.ChartLine, 20)
                 {
-                    Route = ModuleSystemPage.PERFORMANCE_URL,
+                    Route = WorkbenchRoutes.ModulePerformance,
                     Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Performance"),
                     Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Performance")
                 },
                 new(category, MoIcons.Grid, 30)
                 {
-                    Route = ModuleSystemPage.MODULES_URL,
+                    Route = WorkbenchRoutes.ModuleCatalog,
                     Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Modules"),
                     Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Modules")
                 },
                 new(category, MoIcons.FileSearch, 50)
                 {
-                    Route = ModuleSystemPage.DISCOVERY_URL,
+                    Route = WorkbenchRoutes.ModuleDiscovery,
                     Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Discovery"),
                     Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Discovery")
                 }
@@ -85,14 +85,14 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
         {
             Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Dependencies"),
             Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Dependencies"),
-            PrimaryRoute = ModuleSystemCatalogPage.DEPENDENCIES_URL,
+            PrimaryRoute = WorkbenchRoutes.ModuleDependencies,
             RequiredPermissions = [ModuleSystemPermissions.ViewCatalog],
             Navigation =
             [
                 new(category, MoIcons.Workflow, 40),
                 new(category, MoIcons.ShieldCheck, 60)
                 {
-                    Route = ModuleSystemCatalogPage.PERMISSIONS_URL,
+                    Route = WorkbenchRoutes.ModulePermissions,
                     Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Permissions"),
                     Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Permissions")
                 }

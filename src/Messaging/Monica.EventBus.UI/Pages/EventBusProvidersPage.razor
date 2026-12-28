@@ -1,9 +1,4 @@
-@page "/event-bus-monitor/providers"
+@attribute [Route(WorkbenchRoutes.EventProviders)]
 @using Monica.EventBus.UI.Models
 
 <EventBusWorkbench View="EventBusWorkbenchView.Providers" />
-
-@code {
-    /// <summary>The canonical URL for this EventBus workflow.</summary>
-    public const string PAGE_URL = "/event-bus-monitor/providers";
-}

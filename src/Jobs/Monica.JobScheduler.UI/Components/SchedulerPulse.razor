@@ -57,7 +57,7 @@
             </div></header>
             @if (_review.ActiveRead < _review.ActiveTotal)
             {
-                <a class="scheduler-pulse__limit" href="job-scheduler/executions?range=all">@L["Review:ActiveLimit", _review.ActiveRead, _review.ActiveTotal]</a>
+                <a class="scheduler-pulse__limit" href="@($"{WorkbenchRoutes.JobExecutions.TrimStart('/')}?range=all")">@L["Review:ActiveLimit", _review.ActiveRead, _review.ActiveTotal]</a>
             }
             <ul class="pulse-running">
                 @foreach (var record in Active)

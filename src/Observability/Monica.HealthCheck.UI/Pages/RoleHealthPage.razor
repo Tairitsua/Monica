@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.RuntimeRoles)]
 @implements IAsyncDisposable
 @using Monica.UI.Authorization
 @using Monica.Core.Results
@@ -29,7 +29,7 @@ else
     <HealthPageHeader Roles="true" Host="@HostName" At="@_snapshot?.CheckedAt" Stale="@_failed"
                       Paused="@_paused" Busy="@_busy" Interval="@RefreshSeconds"
                       TogglePause="@(() => _paused = !_paused)" Refresh="Refresh" />
-    <MoRuntimeNavigation Current="@PAGE_URL" />
+    <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeRoles" />
     @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {
@@ -40,7 +40,7 @@ else
     else if (!_failed)
     {
         <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["Roles:NoModelTitle"]">
-            @L["Roles:NoModel"] <a class="mo-vl-link" href="health-checks">@L["Roles:HostHealth"]</a>
+            @L["Roles:NoModel"] <a class="mo-vl-link" href="@WorkbenchRoutes.RuntimeHealth.TrimStart('/')">@L["Roles:HostHealth"]</a>
         </MoSemanticCallout>
     }
 }
@@ -48,7 +48,6 @@ else
 
 @code {
     private const int RefreshSeconds = 10;
-    public const string PAGE_URL = "/health-checks/roles";
     [SupplyParameterFromQuery] public string? Role { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _poll;
@@ -73,7 +72,7 @@ else
                 return;
             }
 
-            _canViewInstances = await PageAccess.IsRegisteredRouteAuthorizedAsync("observable-instance-monitor", _lifetime.Token);
+            _canViewInstances = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeInstances, _lifetime.Token);
             var result = await Facade.GetSnapshotAsync();
             if (_lifetime.IsCancellationRequested) return;
             if (result.IsFailure())

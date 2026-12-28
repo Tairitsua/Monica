@@ -85,7 +85,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
 
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(
-            $"/module-system-dashboard/modules?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}");
+            $"/modules/catalog?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}");
         var cut = context.Render<ModuleSystemPage>();
         cut.WaitForAssertion(() => cut.FindComponent<ModuleWorkbenchModuleDrawer>()
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
@@ -97,12 +97,12 @@ public sealed class ModuleSystemWorkbenchComponentTests
         cut.WaitForAssertion(() =>
         {
             session.IsModuleDrawerOpen.Should().BeFalse();
-            new Uri(navigation.Uri).PathAndQuery.Should().Be("/module-system-dashboard/modules");
+            new Uri(navigation.Uri).PathAndQuery.Should().Be("/modules/catalog");
         });
 
         var performance = cut.FindAll("a")
             .Single(link => link.GetAttribute("href")!.EndsWith("/performance", StringComparison.Ordinal));
-        new Uri(performance.GetAttribute("href")!).PathAndQuery.Should().Be("/module-system-dashboard/performance");
+        new Uri(performance.GetAttribute("href")!).PathAndQuery.Should().Be("/modules/performance");
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
         });
 
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo("/module-system-dashboard");
+        navigation.NavigateTo("/modules");
         var cut = context.Render<ModuleSystemPage>();
 
         cut.WaitForAssertion(() =>
@@ -124,7 +124,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
             var drawer = cut.FindComponent<ModuleWorkbenchModuleDrawer>();
             drawer.Instance.Session.SelectedModule.Should().NotBeNull();
             drawer.Instance.Session.IsModuleDrawerOpen.Should().BeFalse();
-            new Uri(navigation.Uri).PathAndQuery.Should().Be("/module-system-dashboard");
+            new Uri(navigation.Uri).PathAndQuery.Should().Be("/modules");
         });
     }
 
@@ -626,7 +626,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
     private static ModuleWorkbenchRoute CreateRoute(ModuleSystemWorkbenchUiTestContext context, string suffix = "")
     {
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo($"/module-system-dashboard{suffix}");
+        navigation.NavigateTo($"/modules{suffix}");
         return new ModuleWorkbenchRoute(navigation);
     }
 

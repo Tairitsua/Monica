@@ -5,7 +5,7 @@
 {
     <div class="hc-owner">
         <span>@L["Gates:Owner"] <time datetime="@Probe.CheckedAt.ToString("O")" title="@Time.Format(Probe.CheckedAt)">@Time.FormatTime(Probe.CheckedAt)</time></span>
-        <a href="@($"health-checks/roles?role={Uri.EscapeDataString(role)}")">@role <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
+        <a href="@($"{WorkbenchRoutes.RuntimeRoles.TrimStart('/')}?role={Uri.EscapeDataString(role)}")">@role <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
     </div>
 }
 

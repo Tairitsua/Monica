@@ -40,13 +40,13 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<DependencyInjectionResource>(
-                    "Monica.UI.DependencyInjection", "Navigation:Category", 10,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
+                    "Monica.UI.DependencyInjection", "Navigation:Category", 30,
+                    parentId: BuiltInNavigationCategoryIds.Platform,
                     icon: MoIcons.Workflow);
 
                 registry.AddPage<DependencyInjectionPage>(new()
                 {
-                    Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Title"),
+                    Title = UIRegistryText.Localized<DependencyInjectionResource>("Workbench:RegistryTitle"),
                     Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Description"),
                     RequiredPermissions = [DependencyInjectionPermissions.View],
                     Navigation = [new(category, MoIcons.Workflow, 10)]

@@ -1,7 +1,7 @@
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.UI.Models;
-using Monica.StateStore.UI.Pages;
 using Monica.UI.Icons;
+using Monica.UI.Routing;
 
 namespace Monica.StateStore.UI.Support;
 
@@ -9,8 +9,8 @@ internal static class StateStoreUi
 {
     public static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    public static string Browser(string? identity) => WithProvider(StateStoreDashboardPage.PAGE_URL, identity);
-    public static string Providers(string? identity) => WithProvider(StateStoreProvidersPage.PAGE_URL, identity);
+    public static string Browser(string? identity) => WithProvider(WorkbenchRoutes.State, identity);
+    public static string Providers(string? identity) => WithProvider(WorkbenchRoutes.StateProviders, identity);
 
     private static string WithProvider(string route, string? identity)
     {

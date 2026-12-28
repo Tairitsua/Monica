@@ -81,9 +81,9 @@
             if (_retired) return;
             if (!_canViewStacks) detail = detail with { Window = ObservableEvidence.WithoutStacks(detail.Window) };
             _frozen = new ResourceEvidence(detail);
-            _canInspectChannel = detail.Resource.Kind == "DataChannel" && await Access.IsRegisteredRouteAuthorizedAsync("/datachannel-manage");
-            _canOpenLogs = await Access.IsRegisteredRouteAuthorizedAsync("/logging-monitor");
-            _canOpenMetrics = await Access.IsRegisteredRouteAuthorizedAsync("/opentelemetry-dashboard");
+            _canInspectChannel = detail.Resource.Kind == "DataChannel" && await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ChannelStatus);
+            _canOpenLogs = await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Logs);
+            _canOpenMetrics = await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Telemetry);
         }
     }
 
@@ -170,7 +170,7 @@
             }
             @if (_canOpenMetrics)
             {
-                <a class="mo-button" href="@Navigation.ToAbsoluteUri("opentelemetry-dashboard")">@L["Design:Metrics"]</a>
+                <a class="mo-button" href="@Navigation.ToAbsoluteUri(WorkbenchRoutes.Telemetry.TrimStart('/'))">@L["Design:Metrics"]</a>
             }
             @if (!_canOpenLogs && !_canOpenMetrics) { <p class="oi-dim">@L["Design:NoBackends"]</p> }
         </section>
@@ -223,10 +223,10 @@
     </text>;
 
     private string HistoricLogs(ObservableInstanceSnapshot snapshot) =>
-        Navigation.ToAbsoluteUri($"logging-monitor?q={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&only=1").ToString();
+        Navigation.ToAbsoluteUri($"{WorkbenchRoutes.Logs.TrimStart('/')}?q={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&only=1").ToString();
 
     private string ChannelLink(ObservableInstanceSnapshot snapshot) =>
-        Navigation.ToAbsoluteUri($"datachannel-manage?inspect={Uri.EscapeDataString(snapshot.Identity.InstanceId)}&registration={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&tab=middleware").ToString();
+        Navigation.ToAbsoluteUri($"{WorkbenchRoutes.ChannelStatus.TrimStart('/')}?inspect={Uri.EscapeDataString(snapshot.Identity.InstanceId)}&registration={Uri.EscapeDataString(snapshot.Identity.RegistrationId)}&tab=middleware").ToString();
 
     private RenderFragment IdentityRow(string key, string value, bool copy = false) => @<div>
         <dt>@L[$"Design:SheetMeta:{key}"]</dt>

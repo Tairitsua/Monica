@@ -46,16 +46,11 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
-                var category = registry.RegisterLocalizedCategory<ExecutionPipelineResource>(
-                    "Monica.UI.ExecutionPipeline", "Navigation:Category", 20,
-                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
-                    icon: MoIcons.Workflow);
-
                 registry.AddPage<ExecutionPipelinePage>(new()
                 {
                     Title = UIRegistryText.Localized<ExecutionPipelineResource>("Pages:ExecutionPipeline:Title"),
                     RequiredPermissions = [ExecutionPipelinePermissions.View],
-                    Navigation = [new(category, MoIcons.Workflow, 20)]
+                    Navigation = [new(BuiltInNavigationCategoryIds.Execution, MoIcons.Workflow, 20)]
                 });
             }));
     }

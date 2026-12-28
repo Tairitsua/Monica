@@ -4,12 +4,12 @@ using Monica.Logging.UI.Models;
 using Monica.Logging.UI.Components;
 using Monica.Logging.UI.Support;
 using Monica.Logging.Services.Support;
+using Monica.UI.Routing;
 
 namespace Monica.Logging.UI.Pages;
 
 public partial class LoggingFilesPage
 {
-    public const string PAGE_URL = "/logging-monitor/files";
     private const int PageSize = 12;
 
     [SupplyParameterFromQuery(Name = "file")]
@@ -67,9 +67,9 @@ public partial class LoggingFilesPage
     }), replace: true);
 
     private string Query => string.IsNullOrEmpty(File) ? string.Empty : "?file=" + Uri.EscapeDataString(File);
-    private string ReaderUrl => NavigationManager.ToAbsoluteUri(LoggingMonitorPage.PAGE_URL.TrimStart('/') + Query).ToString();
-    private string CatalogUrl => NavigationManager.ToAbsoluteUri(PAGE_URL.TrimStart('/') + Query).ToString();
-    private string OpenUrl(string path) => NavigationManager.ToAbsoluteUri(LoggingMonitorPage.PAGE_URL.TrimStart('/') + "?file=" + Uri.EscapeDataString(path)).ToString();
+    private string ReaderUrl => NavigationManager.ToAbsoluteUri(WorkbenchRoutes.Logs.TrimStart('/') + Query).ToString();
+    private string CatalogUrl => NavigationManager.ToAbsoluteUri(WorkbenchRoutes.LogFiles.TrimStart('/') + Query).ToString();
+    private string OpenUrl(string path) => NavigationManager.ToAbsoluteUri(WorkbenchRoutes.Logs.TrimStart('/') + "?file=" + Uri.EscapeDataString(path)).ToString();
     private IReadOnlyList<LogFileDescriptor> MatchingFiles
     {
         get

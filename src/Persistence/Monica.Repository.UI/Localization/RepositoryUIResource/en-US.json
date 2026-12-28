@@ -118,10 +118,6 @@
       "Migrations": {
         "Title": "Schema migrations",
         "Label": "Schema migrations"
-      },
-      "Options": {
-        "Title": "Repository options",
-        "Label": "Repository options"
       }
     },
     "Messages": {
@@ -336,7 +332,6 @@
       }
     },
     "OptionsDescription": "Separates the five host-wide ModuleRepository flags from per-context settings so shared flags are stated once instead of paginated per context.",
-    "OptionsRedirect": "Consolidated the legacy Repository options route into this section; /repository-dashboard/options remains supported as a direct link.",
     "OptionsTab": "Resolved options",
     "OptionsTitle": "Host policy & resolved context options",
     "OtherDatabase": "Other DB",

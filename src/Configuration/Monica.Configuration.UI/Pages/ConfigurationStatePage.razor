@@ -1,6 +1,6 @@
 @inject PermissionViewState Permissions
 @using Monica.Configuration.Serialization
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ConfigurationState)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
 @inject ConfigurationDiagnosticsFacade Diagnostics
@@ -29,7 +29,7 @@
                 </div>
             </Actions>
         </ConfigurationPageHeader>
-        <ConfigurationWorkbenchNavigation ActiveRoute="@ConfigurationUiRoutes.STATE_ROUTE" />
+        <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationState" />
         @if (_catalogError is not null)
         {
             <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_catalogError</div></div>

@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.StateProviders)]
 @using Monica.Core.Modularity.Diagnostics.Models
 @using Monica.Modules
 @using Monica.StateStore.Abstractions
@@ -182,7 +182,6 @@
 </StateStoreWorkspace>
 
 @code {
-    public const string PAGE_URL = "/state-store-dashboard/providers";
     [SupplyParameterFromQuery(Name = "provider")] public string? ProviderIdentity { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "type")] public string? Filter { get; set; }

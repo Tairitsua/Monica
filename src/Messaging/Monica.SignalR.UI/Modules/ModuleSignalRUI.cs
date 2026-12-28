@@ -59,26 +59,26 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<SignalRResource>(
-                    "Monica.SignalR", "Navigation:Category", 30,
-                    parentId: BuiltInNavigationCategoryIds.Debug,
+                    "Monica.SignalR", "Navigation:Category", 80,
+                    parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Network);
 
                 registry.AddPage<SignalRDebugPage>(new()
                 {
                     Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Workbench"),
-                    PrimaryRoute = SignalRDebugPage.PAGE_URL,
+                    PrimaryRoute = WorkbenchRoutes.SignalR,
                     RequiredPermissions = [SignalRPermissions.View],
                     Navigation =
                     [
                         new(category, MoIcons.Cable, 20),
                         new(category, MoIcons.HeartPulse, 21)
                         {
-                            Route = SignalRDebugPage.SENDS_URL,
+                            Route = WorkbenchRoutes.SignalRSends,
                             Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Sends")
                         },
                         new(category, MoIcons.Users, 22)
                         {
-                            Route = SignalRDebugPage.CONNECTIONS_URL,
+                            Route = WorkbenchRoutes.SignalRConnections,
                             Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Connections")
                         }
                     ]
@@ -90,7 +90,6 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
 /// <summary>
 /// Registration extensions for the SignalR debug UI module.
 /// </summary>
-
 
 /// <summary>
 /// Configuration options for the SignalR debug UI module.

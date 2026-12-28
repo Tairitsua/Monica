@@ -15,6 +15,7 @@ Use `Monica.UI.Host` for Blazor hosting and `Monica.UI.Console` for Console work
 | Protect unsaved edits during navigation or connection loss | [Draft recovery](references/application-hosting.md#protect-unsaved-changes) |
 | Load styles in a mixed host or own startup | [Document styles](references/application-hosting.md#register-document-styles) and [custom root](references/application-hosting.md#start-a-custom-document) |
 | Enable the Shell or choose the home destination | [Shell and access](references/shell-and-access.md) |
+| Choose a Console URL, link workbenches or choose a navigation category | [Workbench routes and categories](references/shell-and-access.md#name-and-link-console-workbenches) |
 | Register module pages, routes and navigation items | [Page contributions](references/shell-and-access.md#contribute-module-navigation-and-routes) |
 | Configure page permissions or check access to a destination | [Page access](references/shell-and-access.md#operational-page-access-and-error-boundaries) |
 | Configure default themes, dark mode, bundled fonts, or host localization cultures | [Theme and localization](references/theme-and-localization.md) |

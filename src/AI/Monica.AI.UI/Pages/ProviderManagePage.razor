@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.AIModels)]
 @rendermode InteractiveServer
 @using Microsoft.Extensions.Localization
 @using Monica.AI.Configuration.Facades
@@ -18,9 +18,9 @@
 @inject MoTimeFormatter UiTime
 @implements IAsyncDisposable
 
-<PageTitle>@L["Pages:AIProviderManage:Title"]</PageTitle>
+<PageTitle>@L["Workspace:Providers"]</PageTitle>
 <AIWorkspacePage Inspection="@Inspect">
-    <AIAdministrationHeader Title="@L["Workspace:Providers"]" Description="@L["Workspace:ProviderScope"]" Current="@PAGE_URL"
+    <AIAdministrationHeader Title="@L["Workspace:Providers"]" Description="@L["Workspace:ProviderScope"]" Current="@WorkbenchRoutes.AIModels"
                             ProviderSnapshot="@(State.HasLoaded ? State.Snapshot : null)" CapturedAt="@State.CapturedAt">
         <Actions>
             <button type="button" class="mo-button" data-variant="outlined"

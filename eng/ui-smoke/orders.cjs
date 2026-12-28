@@ -105,7 +105,7 @@ async function verify(browser, url, entryStyles = false) {
 async function verifyStartupRecovery(browser, url) {
     for (const [path, ready] of [
         ['/orders', 'form button:enabled'],
-        ['/swagger/v1', '.mo-console-document:not([inert]) .sw-root']
+        ['/swagger', '.mo-console-document:not([inert]) .sw-root']
     ]) {
         const page = await browser.newPage();
         const failures = [];
@@ -148,7 +148,7 @@ async function verifyDocuments(browser, url, entryStyles) {
         const path = pathname.slice(prefix.length);
         if (request.resourceType() === 'document') documents.push(path);
         else if (['script', 'stylesheet', 'font'].includes(request.resourceType())) assets.push([documents.at(-1), path]);
-        else if (request.resourceType() === 'fetch' && ['/orders', '/swagger/v1'].includes(path)) {
+        else if (request.resourceType() === 'fetch' && ['/orders', '/swagger'].includes(path)) {
             failures.push('A second navigation attempted to fetch ' + path);
         }
     });
@@ -167,7 +167,7 @@ async function verifyDocuments(browser, url, entryStyles) {
             if (dialogs.length === 1) await dialog.dismiss();
             else await dialog.accept();
         });
-        await page.locator('nav a[href="module-system-dashboard"]').click();
+        await page.locator('nav a[href="modules"]').click();
         // A real server action after cancellation must still target the original layout and form.
         const theme = page.locator('nav button[aria-pressed]');
         await theme.click();
@@ -190,7 +190,7 @@ async function verifyDocuments(browser, url, entryStyles) {
         await product.waitFor();
         await page.goForward({ waitUntil: 'domcontentloaded' });
         await workbench.waitFor();
-        assert.deepEqual(documents, ['/orders', '/swagger/v1', '/orders', '/swagger/v1']);
+        assert.deepEqual(documents, ['/orders', '/swagger', '/orders', '/swagger']);
 
         // A history traversal first changes the URL in the current document. Wait for the
         // replacement document's DOM, then leave it before its interactive circuit is ready.
@@ -198,18 +198,18 @@ async function verifyDocuments(browser, url, entryStyles) {
             await Promise.all([page.waitForEvent('domcontentloaded'), page.goBack({ waitUntil: 'commit' })]);
             assert.equal(new URL(page.url()).pathname, prefix + '/orders');
             await Promise.all([page.waitForEvent('domcontentloaded'), page.goForward({ waitUntil: 'commit' })]);
-            assert.equal(new URL(page.url()).pathname, prefix + '/swagger/v1');
+            assert.equal(new URL(page.url()).pathname, prefix + '/swagger');
         }
         await workbench.waitFor();
         await page.locator('.sw-rail-op').first().click();
         await page.waitForURL(u => u.searchParams.has('op'));
 
-        assert.deepEqual(documents, Array(4).fill(['/orders', '/swagger/v1']).flat());
-        assert.ok(assets.some(([doc, path]) => doc === '/swagger/v1' && path.includes('Monica.UI.Console/')));
+        assert.deepEqual(documents, Array(4).fill(['/orders', '/swagger']).flat());
+        assert.ok(assets.some(([doc, path]) => doc === '/swagger' && path.includes('Monica.UI.Console/')));
         for (const [doc, path] of assets) {
             assert.doesNotMatch(path, /MudBlazor|\.styles\.css/i);
             if (doc === '/orders') assert.doesNotMatch(path, /Monica\.UI\.(Console|Content)|Monica\.WebApi\.UI/);
-            if (doc === '/swagger/v1') assert.doesNotMatch(path, /Storefront\.(UI|Api)/);
+            if (doc === '/swagger') assert.doesNotMatch(path, /Storefront\.(UI|Api)/);
         }
         if (entryStyles) {
             await page.goto(url + '/banner');

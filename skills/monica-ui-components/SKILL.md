@@ -13,7 +13,7 @@ Use native HTML for simple controls. Choose the smallest package that supplies t
 | Render `MoMarkdown` and diagrams | `Monica.UI.Content` · [Assets and rendering](references/markdown.md) |
 | Synchronize Mermaid tabs, legends and explanations | `Monica.UI.Content` · [Named views](references/mermaid-views.md) |
 
-Publishing a document library at `/markdown-docs` also requires [catalog and page registration](references/markdown.md#register-document-libraries-and-markdown-ui).
+Publishing a document library at `/markdown` also requires [catalog and page registration](references/markdown.md#register-document-libraries-and-markdown-ui).
 
 ## Console components
 

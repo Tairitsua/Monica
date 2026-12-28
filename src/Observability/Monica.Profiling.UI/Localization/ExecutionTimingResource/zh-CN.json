@@ -71,9 +71,6 @@
     "NoMatches": "没有匹配的证据。",
     "NoMatchesHelp": "修改或清除查询以查看已捕获记录。"
   },
-  "Navigation": {
-    "Category": "执行计时"
-  },
   "Bench": {
     "Allocation": "{0} / {1} 项记录分配量"
   },

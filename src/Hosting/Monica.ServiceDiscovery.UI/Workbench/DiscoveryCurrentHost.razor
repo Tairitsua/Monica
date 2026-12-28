@@ -104,7 +104,7 @@
                 @Fact("hostFields:project", Host.ProjectName, mono: false)
                 @Fact("hostFields:releaseVer", Host.ReleaseVersion)
                 <div class="mo-vl-fact-row"><dt>@T("hostFields:domains")</dt><dd>
-                    @foreach (var domain in Host.GetDomainNames()) { <a class="mo-vl-capsule mo-vl-capsule--outline sv-host-domain" href="@Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", domain))">@domain</a> }
+                    @foreach (var domain in Host.GetDomainNames()) { <a class="mo-vl-capsule mo-vl-capsule--outline sv-host-domain" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain))">@domain</a> }
                 </dd></div>
                 <div class="mo-vl-fact-row"><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)
@@ -112,7 +112,7 @@
                         var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status);
                         @if (Workbench.CanOpenRoleHealth)
                         {
-                            <a class="sv-role-pill sv-role-pill-link role-@tone" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", role))"><span class="sw"></span><code>@role</code></a>
+                            <a class="sv-role-pill sv-role-pill-link role-@tone" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", role))"><span class="sw"></span><code>@role</code></a>
                         }
                         else
                         {

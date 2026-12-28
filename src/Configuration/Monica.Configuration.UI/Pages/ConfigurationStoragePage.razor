@@ -1,4 +1,4 @@
-@attribute [Route(PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.ConfigurationStorage)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
 @inject ConfigurationDiagnosticsFacade Diagnostics
@@ -8,7 +8,7 @@
 <ConfigurationEvidenceLayout Loading="@_loading">
     <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationStorage" />
     @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
     @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
     <ConfigurationSignature Label="@L["Console:Storage:ScopeLabel"]" Value="@(Store is not null ? "1" : Facade.HasManagedStore ? "—" : "0")" Unit="@L["Console:Storage:PostureUnit"]">

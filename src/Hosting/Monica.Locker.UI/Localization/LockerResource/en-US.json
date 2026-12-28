@@ -1,8 +1,7 @@
 {
   "Navigation": {
     "Category": "Leases & locks",
-    "Leases": "Coordination leases",
-    "Locks": "Critical-section locks"
+    "Leases": "Coordination leases"
   },
   "Common": {
     "Captured": "Earliest observed",

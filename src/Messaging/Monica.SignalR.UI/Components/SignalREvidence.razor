@@ -15,7 +15,7 @@
                 else
                 {
                     <MoSemanticCallout Severity="MoVisualRole.Info" Title="@T("Workspace:Sheet:ConnFrozenTitle")" Icon="@MoIcons.Pin">@T("Workspace:Sheet:ConnFrozenBody", UiTime.Format(_frozenAt))</MoSemanticCallout>
-                    @if (!string.IsNullOrEmpty(connection.UserId)) { <div class="sr-sheet-actions"><a class="sr-evidence-action" href="@Context.Href($"/signalr-debug/sends?q={Uri.EscapeDataString(connection.UserId)}")"><MoIcon Icon="@MoIcons.HeartPulse" Size="14px" />@T("Workspace:Sheet:ConnGoSend")</a></div> }
+                    @if (!string.IsNullOrEmpty(connection.UserId)) { <div class="sr-sheet-actions"><a class="sr-evidence-action" href="@Context.Href($"{WorkbenchRoutes.SignalRSends}?q={Uri.EscapeDataString(connection.UserId)}")"><MoIcon Icon="@MoIcons.HeartPulse" Size="14px" />@T("Workspace:Sheet:ConnGoSend")</a></div> }
                     <section class="sr-sheet-sec"><h3>@T("Workspace:Sheet:ConnBasic")</h3><dl class="sr-evidence-kv">
                         <div><dt>@T("Workspace:CnCols:ConnId")</dt><dd><code class="mono sr-break">@connection.ConnectionId</code><MoCopyButton Value="@connection.ConnectionId" Label="@T("Workspace:Copy")" /></dd></div>
                         <div><dt>@T("Workspace:QsUserLabel")</dt><dd><strong>@(connection.UserName ?? T("Workspace:None"))</strong><MoCopyButton Value="@connection.UserName" Label="@T("Workspace:Copy")" /></dd></div>
@@ -56,7 +56,7 @@
                                     else if (target.TargetIdentifiers.Count == 0) { <span class="sr-muted">@T("Workspace:SdTargetCount", T($"Workspace:SdTargetKinds:{target.TargetKind}"), target.TargetCount)</span> }
                                     else if (target.TargetKind is SignalRSendTargetKind.User or SignalRSendTargetKind.Users)
                                     {
-                                        <ul class="sr-user-id-list">@for (var index = 0; index < target.TargetIdentifiers.Count; index++) { var id = target.TargetIdentifiers[index]; var name = target.TargetIdentifierDisplayNames.ElementAtOrDefault(index); <li><div class="sr-user-id-copy">@if (string.IsNullOrEmpty(name)) { <SignalRBadge Text="@T("Workspace:Sheet:SendOfflineTag")" /> } else { <strong>@name</strong> }<code class="mono sr-break">@id</code></div><a class="sr-evidence-icon-action" href="@Context.Href($"/signalr-debug/connections?q={Uri.EscapeDataString(id)}")" title="@T("Workspace:SdCrossToConn")"><MoIcon Icon="@MoIcons.Users" Size="14px" /></a></li> }</ul>
+                                        <ul class="sr-user-id-list">@for (var index = 0; index < target.TargetIdentifiers.Count; index++) { var id = target.TargetIdentifiers[index]; var name = target.TargetIdentifierDisplayNames.ElementAtOrDefault(index); <li><div class="sr-user-id-copy">@if (string.IsNullOrEmpty(name)) { <SignalRBadge Text="@T("Workspace:Sheet:SendOfflineTag")" /> } else { <strong>@name</strong> }<code class="mono sr-break">@id</code></div><a class="sr-evidence-icon-action" href="@Context.Href($"{WorkbenchRoutes.SignalRConnections}?q={Uri.EscapeDataString(id)}")" title="@T("Workspace:SdCrossToConn")"><MoIcon Icon="@MoIcons.Users" Size="14px" /></a></li> }</ul>
                                     }
                                     else { <div class="sr-id-chips">@foreach (var id in target.TargetIdentifiers) { <span class="mo-vl-capsule mo-vl-capsule--outline mono">@id</span> }</div> }
                                 </div>
@@ -90,7 +90,7 @@
     private string? _frozenId;
     private SignalRConnectedUserInfo? _frozen;
     private DateTime? _frozenAt;
-    private string Kind => Context.Get("event").Length > 0 ? "event" : Context.Get("conn").Length > 0 ? "conn" : Context.Path == "/signalr-debug/sends" && Context.Get("method").Length > 0 ? "send" : string.Empty;
+    private string Kind => Context.Get("event").Length > 0 ? "event" : Context.Get("conn").Length > 0 ? "conn" : Context.Path == WorkbenchRoutes.SignalRSends && Context.Get("method").Length > 0 ? "send" : string.Empty;
     private string Selection => Context.Get(Kind == "event" ? "event" : Kind == "conn" ? "conn" : "method");
     private bool HasSelection => Kind.Length > 0;
     private SignalRSendMethodMetricInfo? Method => S.SendDiagnostics?.MethodMetrics.FirstOrDefault(method => Key(method) == Selection || method.MethodName == Selection);
@@ -108,11 +108,11 @@
         _frozen = S.ConnectedUsers.FirstOrDefault(connection => connection.ConnectionId == id) is { } found ? SignalRDiagnosticRules.Freeze(found) : null;
         _frozenAt = S.ConnectedUsersCapturedAtUtc;
     }
-    private void Dismiss(bool open) { if (!open) Context.Set(new Dictionary<string, object?> { ["conn"] = null, ["event"] = null, ["method"] = Context.Path == "/signalr-debug/sends" ? null : Context.Get("method"), ["targetPage"] = null }); }
+    private void Dismiss(bool open) { if (!open) Context.Set(new Dictionary<string, object?> { ["conn"] = null, ["event"] = null, ["method"] = Context.Path == WorkbenchRoutes.SignalRSends ? null : Context.Get("method"), ["targetPage"] = null }); }
     private string WorkbenchLink(SignalRSendMethodMetricInfo method)
     {
         var hub = S.AvailableHubs.FirstOrDefault(hub => hub.HubName == method.HubName);
-        return Context.Href($"/signalr-debug?method={Uri.EscapeDataString(method.MethodName)}" + (hub is null ? string.Empty : $"&hub={Uri.EscapeDataString(hub.Route)}"));
+        return Context.Href($"{WorkbenchRoutes.SignalR}?method={Uri.EscapeDataString(method.MethodName)}" + (hub is null ? string.Empty : $"&hub={Uri.EscapeDataString(hub.Route)}"));
     }
     private static bool IsJson(string value) { try { using var document = JsonDocument.Parse(value); return true; } catch (JsonException) { return false; } }
 }

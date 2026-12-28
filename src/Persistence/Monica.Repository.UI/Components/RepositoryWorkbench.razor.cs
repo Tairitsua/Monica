@@ -7,10 +7,10 @@ using Microsoft.Extensions.Primitives;
 using Microsoft.JSInterop;
 using Monica.Repository.Persistence.Models;
 using Monica.Repository.UI.Localization;
-using Monica.Repository.UI.Pages;
 using Monica.Repository.UI.State;
 using Monica.Repository.UI.Support;
 using Monica.UI.Icons;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
@@ -71,9 +71,9 @@ public partial class RepositoryWorkbench : IAsyncDisposable
 
     private string Path => View switch
     {
-        "Activity" => RepositoryActivityPage.PAGE_URL,
-        "Migrations" => RepositoryMigrationsPage.PAGE_URL,
-        _ => RepositoryDashboardPage.PAGE_URL
+        "Activity" => WorkbenchRoutes.RepositoryActivity,
+        "Migrations" => WorkbenchRoutes.RepositoryMigrations,
+        _ => WorkbenchRoutes.Repository
     };
 
     private string? Current(string view) => View == view ? "page" : null;

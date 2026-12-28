@@ -22,7 +22,7 @@ Monica 是面向编码 Agent 的开源 .NET 应用框架。你提出需求，Age
 
 引入与项目同版的 `Monica.JobScheduler.UI`，沿用宿主已有的 `AddMonica` 注册点。如果可执行项目里没有 `.razor` 文件，在它的项目文件中设置 `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`，让工作台能加载 Blazor 脚本。
 
-打开 `/job-scheduler/executions`，刷新执行账本。对照终端日志，确认 **Minimal heartbeat** 连续两次成功，时间相隔约 30 秒。重启后内存记录清空。
+打开 `/jobs/executions`，刷新执行账本。对照终端日志，确认 **Minimal heartbeat** 连续两次成功，时间相隔约 30 秒。重启后内存记录清空。
 
 [定时任务模板](skills/monica-application-building-blocks/references/templates/job.md) · [调度器 Skill](skills/monica-infra-jobs/references/scheduler.md) · [独立运行示例](examples/JobSchedulerMinimal/Program.cs)
 
@@ -89,7 +89,7 @@ dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~Internal
 
 [![观看 54 秒的 Monica 运维工作台演示](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
 
-打开正在运行的 Monica 应用，沿着[模块依赖图](https://monica.dpdns.org/demo?view=/module-system-dashboard/dependencies&lang=zh)查依赖，在[构件目录](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=zh)找到请求处理器，或查看[任务执行记录](https://monica.dpdns.org/demo?view=/job-scheduler/executions&lang=zh)。
+打开正在运行的 Monica 应用，沿着[模块依赖图](https://monica.dpdns.org/demo?view=/modules/dependencies&lang=zh)查依赖，在[构件目录](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=zh)找到请求处理器，或查看[任务执行记录](https://monica.dpdns.org/demo?view=/jobs/executions&lang=zh)。
 
 公开运维工作台只读。你可以在自己的会话中[创建并批准订单](https://monica.dpdns.org/demo?view=/showcase/orders&lang=zh)，定时检查只处理共享示例订单。在自己的宿主中启用工作台时，请先配置访问权限。
 

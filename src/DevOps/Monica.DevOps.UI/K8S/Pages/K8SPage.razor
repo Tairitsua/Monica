@@ -1,6 +1,6 @@
-@attribute [Route(PAGE_URL)]
-@attribute [Route(PODS_URL)]
-@attribute [Route(K8SRuntimeConfigPage.PAGE_URL)]
+@attribute [Route(WorkbenchRoutes.Kubernetes)]
+@attribute [Route(WorkbenchRoutes.KubernetesPods)]
+@attribute [Route(WorkbenchRoutes.KubernetesConfig)]
 @inject IStringLocalizer<K8SUIResource> L
 @inject NavigationManager Navigation
 
@@ -10,18 +10,12 @@
 }
 else
 {
-    var pods = IsRoute(Navigation, PODS_URL);
+    var pods = IsRoute(Navigation, WorkbenchRoutes.KubernetesPods);
     <PageTitle>@L[pods ? "Workspace:Titles:Pods" : "Pages:K8S:Title"]</PageTitle>
     <K8SInventoryWorkbench IsPods="@pods" />
 }
 
 @code {
-    /// <summary>The namespace resource inventory route.</summary>
-    public const string PAGE_URL = "/ui/k8s";
-
-    /// <summary>The bound Pod health and node placement route.</summary>
-    public const string PODS_URL = "/ui/k8s/pods";
-
     /// <summary>The nonsecret namespace preference, revalidated against discovery.</summary>
     [SupplyParameterFromQuery(Name = "ns")] public string? NamespaceHint { get; set; }
     /// <summary>The nonsecret resource-kind preference.</summary>
@@ -32,7 +26,7 @@ else
     [SupplyParameterFromQuery(Name = "path")] public string? PreviewPath { get; set; }
     [CascadingParameter] public RouteData? ShellRouteContext { get; set; }
 
-    internal static bool IsRuntimeConfigurationRoute(NavigationManager navigation) => IsRoute(navigation, K8SRuntimeConfigPage.PAGE_URL);
+    internal static bool IsRuntimeConfigurationRoute(NavigationManager navigation) => IsRoute(navigation, WorkbenchRoutes.KubernetesConfig);
 
     private static bool IsRoute(NavigationManager navigation, string route)
     {

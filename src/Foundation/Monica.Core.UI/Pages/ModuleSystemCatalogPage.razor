@@ -1,10 +1,5 @@
-@attribute [Route(DEPENDENCIES_URL)]
-@attribute [Route(PERMISSIONS_URL)]
+@attribute [Route(WorkbenchRoutes.ModuleDependencies)]
+@attribute [Route(WorkbenchRoutes.ModulePermissions)]
 
 @* Keep the catalog aliases in a distinct route group so they never require the sensitive dashboard grant. *@
 <ModuleSystemPage />
-
-@code {
-    internal const string DEPENDENCIES_URL = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL + "/dependencies";
-    internal const string PERMISSIONS_URL = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL + "/permissions";
-}

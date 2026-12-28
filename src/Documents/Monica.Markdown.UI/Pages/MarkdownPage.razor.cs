@@ -9,8 +9,6 @@ namespace Monica.Markdown.UI.Pages;
 /// <summary>Displays the registered Markdown libraries in a shell-bounded reading workspace.</summary>
 public partial class MarkdownPage : IAsyncDisposable
 {
-    /// <summary>The reader route; query parameters retain library, logical document path, and culture.</summary>
-    public const string PAGE_URL = MarkdownViewerLocation.PAGE_URL;
     [Inject] private MarkdownViewerPageStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<MarkdownResource> L { get; set; } = null!;
     private string LayoutModulePath => $"./{Assets["_content/Monica.Markdown.UI/js/markdown-layout.js"]}";

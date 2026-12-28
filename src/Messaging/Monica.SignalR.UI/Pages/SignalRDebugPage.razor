@@ -1,6 +1,6 @@
-@attribute [Route(PAGE_URL)]
-@attribute [Route(SENDS_URL)]
-@attribute [Route(CONNECTIONS_URL)]
+@attribute [Route(WorkbenchRoutes.SignalR)]
+@attribute [Route(WorkbenchRoutes.SignalRSends)]
+@attribute [Route(WorkbenchRoutes.SignalRConnections)]
 @inherits SignalRWorkspaceView
 @using Monica.SignalR.UI.Components
 @using Monica.SignalR.UI.State
@@ -46,9 +46,9 @@
             </MoPageMasthead>
 
             <MoWorkbenchNavigation Label="@T("Workspace:NavLabel")" Class="sr-wbn" Compact="true">
-                <a class="sr-wbn-link" href="@Context.Href(PAGE_URL)" aria-current="@(PageIndex == 0 ? "page" : null)"><MoIcon Icon="@MoIcons.Cable" /><span>@T("Workspace:Nav:Workbench")</span><span class="sr-wbn-badge @Role(SignalRDiagnosticRules.StatusRole(PageState.ConnectionState.Status))"><i class="sr-wbn-dot"></i>@T($"Workspace:Status:{PageState.ConnectionState.Status}")</span></a>
-                <a class="sr-wbn-link" href="@Context.Href(SENDS_URL)" aria-current="@(PageIndex == 1 ? "page" : null)"><MoIcon Icon="@MoIcons.HeartPulse" /><span>@T("Workspace:Nav:Sends")</span>@if (Loaded) { <span class="sr-wbn-badge @Role(SendBadgeRole)">@(PageState.SendDiagnostics!.IsEnabled ? Attention.ToString(CultureInfo.CurrentCulture) : T("Workspace:Off"))</span> }</a>
-                <a class="sr-wbn-link" href="@Context.Href(CONNECTIONS_URL)" aria-current="@(PageIndex == 2 ? "page" : null)"><MoIcon Icon="@MoIcons.Users" /><span>@T("Workspace:Nav:Connections")</span>@if (Loaded) { <span class="sr-wbn-badge @Role(PageState.ConnectedUsers.Any(user => user.ConnectionId == PageState.ConnectionState.ConnectionId) ? MoVisualRole.Primary : MoVisualRole.Neutral)">@PageState.ConnectedUsers.Count</span> }</a>
+                <a class="sr-wbn-link" href="@Context.Href(WorkbenchRoutes.SignalR)" aria-current="@(PageIndex == 0 ? "page" : null)"><MoIcon Icon="@MoIcons.Cable" /><span>@T("Workspace:Nav:Workbench")</span><span class="sr-wbn-badge @Role(SignalRDiagnosticRules.StatusRole(PageState.ConnectionState.Status))"><i class="sr-wbn-dot"></i>@T($"Workspace:Status:{PageState.ConnectionState.Status}")</span></a>
+                <a class="sr-wbn-link" href="@Context.Href(WorkbenchRoutes.SignalRSends)" aria-current="@(PageIndex == 1 ? "page" : null)"><MoIcon Icon="@MoIcons.HeartPulse" /><span>@T("Workspace:Nav:Sends")</span>@if (Loaded) { <span class="sr-wbn-badge @Role(SendBadgeRole)">@(PageState.SendDiagnostics!.IsEnabled ? Attention.ToString(CultureInfo.CurrentCulture) : T("Workspace:Off"))</span> }</a>
+                <a class="sr-wbn-link" href="@Context.Href(WorkbenchRoutes.SignalRConnections)" aria-current="@(PageIndex == 2 ? "page" : null)"><MoIcon Icon="@MoIcons.Users" /><span>@T("Workspace:Nav:Connections")</span>@if (Loaded) { <span class="sr-wbn-badge @Role(PageState.ConnectedUsers.Any(user => user.ConnectionId == PageState.ConnectionState.ConnectionId) ? MoVisualRole.Primary : MoVisualRole.Neutral)">@PageState.ConnectedUsers.Count</span> }</a>
             </MoWorkbenchNavigation>
 
             @if (InitialLoading)
@@ -75,14 +75,8 @@
 </div>
 
 @code {
-    /// <summary>Gets the route of the browser-session SignalR workbench.</summary>
-    public const string PAGE_URL = "/signalr-debug";
-    /// <summary>Gets the server-send diagnostics route.</summary>
-    public const string SENDS_URL = "/signalr-debug/sends";
-    /// <summary>Gets the tracked host-connections route.</summary>
-    public const string CONNECTIONS_URL = "/signalr-debug/connections";
     private bool _initialized, _refreshing;
-    private int PageIndex => Context.Path == SENDS_URL ? 1 : Context.Path == CONNECTIONS_URL ? 2 : 0;
+    private int PageIndex => Context.Path == WorkbenchRoutes.SignalRSends ? 1 : Context.Path == WorkbenchRoutes.SignalRConnections ? 2 : 0;
     private string TitleKey => PageIndex == 1 ? "Workspace:Titles:Sends" : PageIndex == 2 ? "Workspace:Titles:Connections" : "Workspace:Titles:Workbench";
     private string RefreshKey => PageIndex == 1 ? "Workspace:RefreshSends" : PageIndex == 2 ? "Workspace:RefreshConns" : "Workspace:RefreshAll";
     private string PageIcon => PageIndex == 1 ? MoIcons.HeartPulse : PageIndex == 2 ? MoIcons.Users : MoIcons.Cable;
