@@ -58,7 +58,7 @@ public partial class ConfigurationDebugPage
 
     protected override async Task OnInitializedAsync()
     {
-        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+        _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
         await LoadAsync();
     }
 
@@ -67,7 +67,7 @@ public partial class ConfigurationDebugPage
         if (_operations.IsRetired || _state is null) return;
         try
         {
-            var policy = await Facade.GetDebugModeStateAsync();
+            var policy = await Diagnostics.GetDebugModeStateAsync();
             var failure = policy;
             _debugModeState = policy.Data;
             _debugModeError = policy.IsFailure() || _debugModeState is null

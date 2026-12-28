@@ -7,7 +7,7 @@ namespace Monica.Configuration.Services;
 internal sealed class ConfigurationSnapshotService(
     IConfigurationSnapshotStore store,
     ConfigurationSnapshotOptions options,
-    ConfigurationDefinitionResolver resolver,
+    IConfigurationDefinitionRegistry registry,
     ConfigurationTargetReader targets,
     ConfigurationMutationGroupApplyService mutations,
     ConfigurationRuntimeContext runtime)
@@ -26,8 +26,7 @@ internal sealed class ConfigurationSnapshotService(
         {
             var before = previous.GetValueOrDefault(key);
             var after = next.GetValueOrDefault(key);
-            if (before is not null && after is not null && SameJson(before.RawJson, after.RawJson)
-                && before.TargetSourceKey == after.TargetSourceKey) continue;
+            if (before is not null && after is not null && SameJson(before.RawJson, after.RawJson)) continue;
             changes.Add(new()
             {
                 DefinitionKey = key, DisplayName = (after ?? before)!.DisplayName,
@@ -43,14 +42,19 @@ internal sealed class ConfigurationSnapshotService(
     {
         var plan = await PrepareAsync(snapshotId, ct);
         var preview = await mutations.PreviewAsync(plan.Request, ct, historical: true, observedTargets: plan.Documents);
-        return new() { SnapshotId = snapshotId, Targets = plan.Changes, SkippedDefinitionKeys = plan.Skipped, Issues = preview.Issues };
+        return new()
+        {
+            SnapshotId = snapshotId, Targets = plan.Changes, SkippedDefinitionKeys = plan.Skipped, Issues = preview.Issues,
+            ExpectedVersions = plan.Documents.ToDictionary(pair => pair.Key, pair => pair.Value.Version ?? 0, StringComparer.OrdinalIgnoreCase)
+        };
     }
 
     internal async Task<ConfigurationSnapshotRestoreResult> RestoreAsync(ConfigurationSnapshotRestoreRequest request, ConfigurationMutationContext caller, CancellationToken ct)
     {
         var plan = await PrepareAsync(request.SnapshotId, ct);
+        var expected = ConfigurationReview.RequireVersions(request.ExpectedVersions, plan.Documents);
         var result = await mutations.ApplyAsync(plan.Request with { Label = request.Label ?? plan.Request.Label, Reason = request.Reason, Context = caller },
-            ct, historical: true, observedTargets: plan.Documents);
+            ct, historical: true, observedTargets: plan.Documents, expectedVersions: expected);
         return new()
         {
             SnapshotId = request.SnapshotId, MutationGroup = result.MutationGroup, ApplyResult = result,
@@ -68,8 +72,8 @@ internal sealed class ConfigurationSnapshotService(
     private async Task<RollbackPlan> PrepareAsync(long snapshotId, CancellationToken ct)
     {
         var snapshot = await RequireSnapshotAsync(snapshotId, ct);
-        var definitions = (await resolver.ResolveActiveAsync(snapshot.Definitions.Select(item => item.DefinitionKey).ToArray(), ct))
-            .Where(pair => pair.Value.Kind == ConfigurationKind.Managed).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        var definitions = registry.GetAll().Where(definition => definition.Kind == ConfigurationKind.Managed)
+            .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
         var active = snapshot.Definitions.Where(item => definitions.ContainsKey(item.DefinitionKey)).ToArray();
         var skipped = snapshot.Definitions.Where(item => !definitions.ContainsKey(item.DefinitionKey)).Select(item => item.DefinitionKey).ToArray();
         var documents = await targets.ReadAsync(active.Select(item => definitions[item.DefinitionKey]).ToArray(), ct);
@@ -81,16 +85,16 @@ internal sealed class ConfigurationSnapshotService(
             if (SameJson(target.RawJson, item.RawJson)) continue;
             changes.Add(new()
             {
-                DefinitionKey = item.DefinitionKey, DisplayName = item.DisplayName, TargetSourceKey = target.SourceKey,
+                DefinitionKey = item.DefinitionKey, DisplayName = item.DisplayName,
                 CurrentRawJson = target.RawJson, TargetRawJson = item.RawJson,
-                ExpectedVersion = target.Source is null ? target.Version ?? 0 : null, ExpectedRevision = target.Revision
+                ExpectedVersion = target.Version ?? 0
             });
             commands.Add(new()
             {
                 RequestId = item.DefinitionKey, DefinitionKey = item.DefinitionKey, LogicalPath = LogicalPath.Root,
                 MutationKind = item.RawJson is null ? ConfigurationMutationKind.Remove : ConfigurationMutationKind.Set,
                 Value = item.RawJson is null ? ConfigurationStoredValue.Null : ConfigurationStoredValue.FromJson(item.RawJson),
-                ExpectedVersion = target.Source is null ? target.Version ?? 0 : null, ExpectedRevision = target.Revision
+                ExpectedVersion = target.Version ?? 0
             });
         }
         return new(new() { Label = $"Restore configuration snapshot {snapshotId}", Commands = commands }, documents, changes, skipped);

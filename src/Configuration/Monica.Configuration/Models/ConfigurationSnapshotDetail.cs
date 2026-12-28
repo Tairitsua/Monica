@@ -13,7 +13,6 @@ public sealed record ConfigurationSnapshotDocument
     public required string DefinitionKey { get; init; }
     public required string DisplayName { get; init; }
     public string? Category { get; init; }
-    public required string TargetSourceKey { get; init; }
     /// <summary>Raw target JSON. Null represents a document that was absent at capture time.</summary>
     public string? RawJson { get; init; }
 }

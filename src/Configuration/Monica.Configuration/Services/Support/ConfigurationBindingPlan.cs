@@ -4,64 +4,8 @@ using Monica.Configuration.Models;
 
 namespace Monica.Configuration.Services.Support;
 
-/// <summary>Owns executable descriptors obtained exclusively from successful local discovery.</summary>
-internal sealed class ConfigurationLocalDefinitionRegistry
+internal static class ConfigurationBindingPlan
 {
-    private readonly Lock _lock = new();
-    private readonly Dictionary<string, ConfigurationLocalDefinitionDescriptor> _descriptors = new(StringComparer.OrdinalIgnoreCase);
-
-    internal bool TryGet(string definitionKey, out ConfigurationLocalDefinitionDescriptor descriptor)
-    {
-        lock (_lock)
-        {
-            return _descriptors.TryGetValue(definitionKey, out descriptor!);
-        }
-    }
-
-    internal ConfigurationLocalDefinitionDescriptor GetRequired(ConfigurationDefinition definition)
-    {
-        return TryGet(definition.DefinitionKey, out var descriptor)
-            ? descriptor
-            : throw new InvalidOperationException($"Definition '{definition.DefinitionKey}' has no local CLR type.");
-    }
-
-    internal ConfigurationLocalDefinitionDescriptor GetRequired(Type optionsType)
-    {
-        lock (_lock)
-        {
-            if (_descriptors.Values.FirstOrDefault(descriptor => descriptor.OptionsType == optionsType) is { } descriptor)
-                return descriptor;
-        }
-
-        throw new InvalidOperationException($"Options type '{optionsType.FullName}' was not discovered locally.");
-    }
-
-    internal void RegisterRange(IEnumerable<ConfigurationDefinitionRegistration> registrations)
-    {
-        var descriptors = registrations.Select(registration => ConfigurationLocalDefinitionDescriptor.Create(
-            registration.OptionsType, registration.Definition)).ToArray();
-        lock (_lock)
-        {
-            foreach (var descriptor in descriptors)
-            {
-                _descriptors[descriptor.Definition.DefinitionKey] = descriptor;
-            }
-        }
-    }
-}
-
-/// <summary>Couples a locally discovered schema to its finite, executable CLR property graph.</summary>
-internal sealed record ConfigurationLocalDefinitionDescriptor(
-    Type OptionsType,
-    ConfigurationDefinition Definition,
-    ConfigurationObjectNodeDescriptor Root)
-{
-    internal static ConfigurationLocalDefinitionDescriptor Create(Type type, ConfigurationDefinition definition)
-    {
-        EnsureRootConstructible(type, definition.DefinitionKey);
-        return new(type, definition, Build(type, definition.Root));
-    }
-
     internal static void EnsureRootConstructible(Type type, string definitionKey)
     {
         if (!type.IsClass || type.IsAbstract || type.ContainsGenericParameters
@@ -69,7 +13,7 @@ internal sealed record ConfigurationLocalDefinitionDescriptor(
             throw new InvalidOperationException($"Configuration definition '{definitionKey}' requires a public parameterless constructor.");
     }
 
-    private static ConfigurationObjectNodeDescriptor Build(Type type, ConfigurationNodeDefinition schema)
+    internal static ConfigurationObjectNodeDescriptor Build(Type type, ConfigurationNodeDefinition schema)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         var properties = schema.NodeKind == ConfigurationNodeKind.Object

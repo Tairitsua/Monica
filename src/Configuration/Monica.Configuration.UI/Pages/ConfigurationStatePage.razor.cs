@@ -18,11 +18,9 @@ public partial class ConfigurationStatePage
     [SupplyParameterFromQuery(Name = "path")] public string? RoutePath { get; set; }
     [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
     [SupplyParameterFromQuery(Name = "values")] private bool? MatchValues { get; set; }
-    [SupplyParameterFromQuery(Name = "lifecycle")] private string? Lifecycle { get; set; }
     [SupplyParameterFromQuery(Name = "sheet")] private string? Sheet { get; set; }
     [SupplyParameterFromQuery(Name = "review")] private string? ReviewMode { get; set; }
     [SupplyParameterFromQuery(Name = "dock")] private bool? ReviewDock { get; set; }
-    [SupplyParameterFromQuery(Name = "revision")] private int? PublicationRevision { get; set; }
 
     private readonly OperationLifetime _operations = new();
     private IReadOnlyList<ConfigurationDefinitionSummary> _definitions = [];
@@ -36,8 +34,6 @@ public partial class ConfigurationStatePage
     private LogicalPath? _highlight;
     private ConfigurationValidationReport? _runtimeReport;
     private ConfigurationReloadStatusReport? _reloadReport;
-    private ConfigurationMetadataStoreDiagnostic? _metadataDiagnostic;
-    private ConfigurationDefinitionLifecycleFilter _lifecycle;
     private DateTimeOffset? _observedAt;
     private string? _catalogError, _selectionError, _validationError;
     private (string Text, bool IncludeValues) _search;
@@ -50,7 +46,7 @@ public partial class ConfigurationStatePage
     private IReadOnlyList<PendingChange> Pending => StateStore.GetPending();
     private IReadOnlyList<ConfigurationValidationIssue> Issues => StateStore.GetValidationIssues().Concat(_runtimeReport?.Issues ?? []).ToArray();
     private bool _editAllowed;
-    private bool CanEdit => _editAllowed && _selected?.CanMutate == true && _state?.WriteTargetKind is not null && !_loadingDefinition;
+    private bool CanEdit => _editAllowed && _selected?.CanMutate == true && _state is not null && !_loadingDefinition;
     private bool Docked => ReviewMode == "docked" || ReviewDock == true;
     private IReadOnlyDictionary<string, int> PendingCounts => Pending.GroupBy(change => change.DefinitionKey, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
@@ -59,7 +55,7 @@ public partial class ConfigurationStatePage
     private IReadOnlySet<string> DriftedKeys => (_reloadReport?.Definitions ?? []).Where(definition => definition.HasVersionDrift)
         .Select(definition => definition.DefinitionKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
     private IReadOnlySet<string> AttentionKeys => PendingCounts.Keys.Concat(IssueCounts.Keys).Concat(_restartKeys).Concat(DriftedKeys)
-        .Concat(_definitions.Where(definition => !definition.CanManage).Select(definition => definition.DefinitionKey)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
     private string ValidationSummary => _runtimeReport is null ? L["Validation:Unavailable"]
         : _runtimeReport.IsValid ? L["Console:State:GateValid"] : L["Console:State:IssueCount", _runtimeReport.IssueCount];
     private IEnumerable<ConfigurationNodeDefinition> SectionNodes => _state is null ? []
@@ -67,7 +63,6 @@ public partial class ConfigurationStatePage
     private IEnumerable<ConfigurationNodeDefinition> VisibleNodes => _section is null ? []
         : _section.NodeKind != ConfigurationNodeKind.Object ? [_section]
         : ConfigurationNodes.Enumerate(_section).Where(node => node.RelativePath.Depth > 0 && (node.NodeKind != ConfigurationNodeKind.Object || node.Children.Count == 0));
-    private ConfigurationDefinitionPublicationTab PublicationTab => Sheet == "contributors" ? ConfigurationDefinitionPublicationTab.ReloadContributors : ConfigurationDefinitionPublicationTab.RevisionHistory;
 
     protected override void OnInitialized() => StateStore.Changed += OnDraftsChanged;
 
@@ -75,8 +70,6 @@ public partial class ConfigurationStatePage
     {
         if (_operations.IsRetired) return;
         _editAllowed = (await Permissions.EvaluateAsync(Monica.Modules.ConfigurationPermissions.Edit)).IsAllowed;
-        _lifecycle = Enum.TryParse<ConfigurationDefinitionLifecycleFilter>(Lifecycle, out var lifecycle)
-            ? lifecycle : ConfigurationDefinitionLifecycleFilter.Active;
         var search = (Search ?? string.Empty, MatchValues == true);
         if (_search != search)
         {
@@ -103,15 +96,14 @@ public partial class ConfigurationStatePage
         _loadingCatalog = true;
         try
         {
-            var result = await Facade.GetDefinitionCatalogAsync();
+            var result = await Facade.GetDefinitionsAsync(token);
             if (_operations.IsRetired || generation != _catalogGeneration) return;
             if (result.IsFailure() || result.Data is null)
             {
                 _catalogError = result.Message ?? L["Common:Errors:LoadFailed"];
                 return;
             }
-            _definitions = result.Data.Definitions;
-            _metadataDiagnostic = result.Data.StoreDiagnostic;
+            _definitions = result.Data;
             _observedAt = DateTimeOffset.UtcNow;
             _catalogError = null;
             _details.Clear();
@@ -121,7 +113,7 @@ public partial class ConfigurationStatePage
 
             var selection = SynchronizeSelectionAsync(refresh: true);
             var validation = LoadValidationAsync(token);
-            var startup = Task.WhenAll(_definitions.Where(definition => definition.Kind == ConfigurationKind.Startup && definition.CanManage)
+            var startup = Task.WhenAll(_definitions.Where(definition => definition.Kind == ConfigurationKind.Startup)
                 .Select(async definition => (definition.DefinitionKey, State: (await Facade.GetDefinitionStateAsync(definition.DefinitionKey)).Data)));
             await Task.WhenAll(selection, validation, startup);
             if (_operations.IsRetired || generation != _catalogGeneration) return;
@@ -136,10 +128,9 @@ public partial class ConfigurationStatePage
     {
         var summary = RouteDefinitionKey is { Length: > 0 } key
             ? _definitions.FirstOrDefault(definition => ConfigurationNodes.SameDefinition(definition.DefinitionKey, key))
-            : _definitions.FirstOrDefault(definition => definition.CanMutate && _lifecycle.Includes(definition.LifecycleState))
-                ?? _definitions.FirstOrDefault(definition => definition.CanManage && _lifecycle.Includes(definition.LifecycleState));
+            : _definitions.FirstOrDefault(definition => definition.CanMutate)
+              ?? _definitions.FirstOrDefault();
 
-        if (summary is not null && !_lifecycle.Includes(summary.LifecycleState)) _lifecycle = ConfigurationDefinitionLifecycleFilter.All;
         if (!refresh && ConfigurationNodes.SameDefinition(_selected?.DefinitionKey, summary?.DefinitionKey) && (_state is not null || _loadingDefinition))
         {
             ApplyRoutePath();
@@ -153,7 +144,7 @@ public partial class ConfigurationStatePage
         _highlight = null;
         _selectionError = summary is null && RouteDefinitionKey is { Length: > 0 } requested
             ? L["State:Definitions:RequestedDefinitionNotFound", requested].Value : null;
-        _loadingDefinition = summary?.CanManage == true;
+        _loadingDefinition = summary is not null;
         if (!_loadingDefinition) return;
 
         try
@@ -186,7 +177,7 @@ public partial class ConfigurationStatePage
 
     private async Task LoadValidationAsync(CancellationToken token)
     {
-        var result = await Facade.GetRuntimeValidationReportAsync(token);
+        var result = await Diagnostics.GetRuntimeValidationReportAsync(token);
         if (_operations.IsRetired) return;
         _runtimeReport = result.Data;
         _validationError = result.IsFailure() ? result.Message : null;
@@ -206,7 +197,7 @@ public partial class ConfigurationStatePage
         _activeIndexIncludesValues = includeValues;
         try
         {
-            foreach (var summary in _definitions.Where(definition => definition.CanManage))
+            foreach (var summary in _definitions)
             {
                 if (_operations.IsRetired || generation != _indexGeneration || _searchTerms.Count == 0) return;
                 var key = summary.DefinitionKey;
@@ -251,10 +242,6 @@ public partial class ConfigurationStatePage
     private void ToggleDock() => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
         new Dictionary<string, object?> { ["review"] = Docked ? null : "docked", ["dock"] = null }), replace: true);
     private void SetQuery(string key, string? value) => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter(key, value), replace: true);
-    private void SelectPublicationTab(ConfigurationDefinitionPublicationTab tab) => SetQuery("sheet", tab == ConfigurationDefinitionPublicationTab.ReloadContributors ? "contributors" : "publication");
-    private void SelectPublicationRevision(int revision) => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("revision", revision), replace: true);
-    private void ClosePublication() => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["sheet"] = null, ["revision"] = null }), replace: true);
     private void AcceptReloadReport(ConfigurationReloadStatusReport? report) => _reloadReport = report;
 
     private Task ReviewAsync() => RunDialogAsync(async () =>
@@ -316,21 +303,6 @@ public partial class ConfigurationStatePage
         { [nameof(ConfigurationExportDialog.DefinitionKey)] = key, [nameof(ConfigurationExportDialog.DefinitionDisplayName)] = name });
     });
 
-    private Task OpenSelectedPurgeAsync() => _selected is { } summary ? OpenPurgeAsync(summary) : Task.CompletedTask;
-    private Task OpenPurgeAsync(ConfigurationDefinitionSummary summary) => RunDialogAsync(async () =>
-    {
-        var preview = await Facade.PreviewDefinitionPurgeAsync(summary.DefinitionKey);
-        if (_operations.IsRetired) return;
-        if (preview.IsFailure() || preview.Data is null) { Notifications.Publish(preview.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
-        var result = await ShowAsync<ConfigurationDefinitionPurgeDialog>(L["DefinitionPurge:Title", preview.Data.DisplayName], new() { [nameof(ConfigurationDefinitionPurgeDialog.Preview)] = preview.Data });
-        if (_operations.IsRetired || result is not { Accepted: true, Value: ConfigurationDefinitionPurgeRequest request }) return;
-        var applied = await Facade.PurgeDefinitionAsync(request);
-        if (applied.IsSuccess()) StateStore.UndoScope(request.DefinitionKey, LogicalPath.Root);
-        if (_operations.IsRetired) return;
-        if (applied.IsFailure()) Notifications.Publish(applied.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error);
-        else { Notifications.Publish(L["DefinitionPurge:Messages:Succeeded", preview.Data.DisplayName], MoNoticeKind.Success); ClosePublication(); await LoadCatalogAsync(); }
-    });
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_operations.IsRetired || _dialogOpen || _state is not { } state || Sheet is not ("history" or "sources")) return;
@@ -342,7 +314,7 @@ public partial class ConfigurationStatePage
             else
             {
                 var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey };
-                var page = await Facade.QueryHistoryPageAsync(request);
+                var page = await HistoryApi.QueryHistoryPageAsync(request);
                 if (_operations.IsRetired) return;
                 if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
                 var result = await ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], new()

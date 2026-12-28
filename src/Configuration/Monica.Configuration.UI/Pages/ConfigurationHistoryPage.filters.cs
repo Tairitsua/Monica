@@ -8,7 +8,6 @@ namespace Monica.Configuration.UI.Pages;
 public partial class ConfigurationHistoryPage
 {
     [SupplyParameterFromQuery(Name = "groupId")] private string? GroupId { get; set; }
-    [SupplyParameterFromQuery(Name = "target")] private string? Target { get; set; }
     [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
     [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] private string? PreviousLedger { get; set; }
@@ -17,7 +16,6 @@ public partial class ConfigurationHistoryPage
     [SupplyParameterFromQuery(Name = "selected")] private string[]? SelectedIds { get; set; }
     private HashSet<string> Selection => new(SelectedIds ?? [], StringComparer.OrdinalIgnoreCase);
     private ConfigurationValueHistory[] SelectedRecords => _history.Where(r => Selection.Contains(r.HistoryId)).ToArray();
-    private int MonicaRows => _history.Count(r => r.TargetKind != ConfigurationMutationTargetKind.ManagedJsonFile);
     private static readonly (int Days, string Key)[] DatePresets = [(0, "Console:History:All"), (1, "Console:History:Today"), (7, "Console:History:Week"), (30, "Console:History:Month")];
     private DateTime HostToday => TimeDisplay.ToDisplayTime(DateTimeOffset.UtcNow).Date;
     private int? ActivePreset => _fromDate is null && _toDate is null ? 0 :
@@ -54,7 +52,6 @@ public partial class ConfigurationHistoryPage
         {
             ["definitionKey"] = string.IsNullOrWhiteSpace(_definitionKey) ? null : _definitionKey,
             ["path"] = string.IsNullOrWhiteSpace(_pathText) ? null : _pathText.Trim(),
-            ["target"] = _targetFilter == TARGET_FILTER_ALL ? null : _targetFilter,
             ["from"] = _fromDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["to"] = _toDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["selected"] = null
         });

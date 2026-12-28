@@ -1,4 +1,5 @@
 @inject ConfigurationFacade Facade
+@inject ConfigurationHistoryFacade HistoryApi
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
@@ -81,7 +82,7 @@
         {
             await _operations.RunAsync(async token =>
             {
-                var result = await Facade.PreviewHistoryRollbackAsync(Rows.Select(row => row.HistoryId).ToArray(), token);
+                var result = await HistoryApi.PreviewHistoryRollbackAsync(Rows.Select(row => row.HistoryId).ToArray(), token);
                 if (_operations.IsRetired) return;
                 _preview = result.Data;
                 _error = result.IsFailure() ? result.Message ?? L["Common:Errors:LoadFailed"] : null;
@@ -99,8 +100,8 @@
         {
             await _operations.RunAsync(async _ =>
             {
-                var result = Group is { } group ? await Facade.RollbackGroupAsync(group.GroupId, _reason)
-                    : await Facade.RollbackHistoriesAsync(Rows.Select(row => row.HistoryId).ToArray(), _reason);
+                var result = Group is { } group ? await HistoryApi.RollbackGroupAsync(group.GroupId, _preview!.ExpectedVersions, _reason)
+                    : await HistoryApi.RollbackHistoriesAsync(Rows.Select(row => row.HistoryId).ToArray(), _preview!.ExpectedVersions, _reason);
                 if (_operations.IsRetired) return;
                 if (result.IsSuccess() && result.Data is { } applied) Dialog.Accept(applied);
                 else

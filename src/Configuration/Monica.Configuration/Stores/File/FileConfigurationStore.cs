@@ -22,7 +22,7 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     public ConfigurationStoreDescriptor Descriptor { get; } = new()
     {
         StoreKey = "file:default", DisplayName = "File", Kind = ConfigurationStoreKind.File,
-        SupportsEffectiveValues = true, SupportsHistory = true, SupportsMetadata = true
+        SupportsEffectiveValues = true, SupportsHistory = true
     };
 
     private string StorePath => Path.Combine(_directory, "store.json");
@@ -76,28 +76,20 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         }).ToArray(), cancellationToken);
     }
 
-    public Task<ConfigurationEffectiveValueDocument?> SaveAsync(ConfigurationEffectiveValueSaveRequest request,
-        CancellationToken cancellationToken) => WriteAsync(data => Save(data, request), cancellationToken);
-
-    private static ConfigurationEffectiveValueDocument? Save(StoreData data, ConfigurationEffectiveValueSaveRequest request)
+    private static ConfigurationEffectiveValueDocument Save(StoreData data, ConfigurationEffectiveValueSaveRequest request)
     {
         var key = Key(request.Definition.DefinitionKey);
         if (request.Definition.Kind != ConfigurationKind.Managed)
             throw new InvalidOperationException("Startup configuration cannot be persisted.");
         var previous = data.Values.GetValueOrDefault(key);
         var version = previous?.Version ?? 0;
-        if (request.ExpectedVersion is { } expected && expected != version)
-            throw new ConfigurationConcurrencyConflictException($"Expected version {expected} for '{key}', but current version is {version}.");
-        if (request.Json is null)
-        {
-            data.Values.Remove(key);
-            return null;
-        }
-        using var document = JsonDocument.Parse(request.Json);
+        if (request.ExpectedVersion != version)
+            throw new ConfigurationConcurrencyConflictException($"Expected version {request.ExpectedVersion} for '{key}', but current version is {version}.");
+        using var document = request.Json is null ? null : JsonDocument.Parse(request.Json);
         var saved = new ConfigurationEffectiveValueDocument
         {
-            DefinitionKey = key, Json = document.RootElement.GetRawText(), Version = version + 1,
-            SchemaVersion = request.Definition.SchemaVersion, LastModifiedTime = DateTimeOffset.UtcNow,
+            DefinitionKey = key, Json = document?.RootElement.GetRawText(), Version = checked(version + 1),
+            LastModifiedTime = DateTimeOffset.UtcNow,
             LastModifierId = request.Context.ModifierId, LastModifierName = request.Context.ModifierName
         };
         data.Values[key] = saved;
@@ -105,54 +97,39 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     }
 
     public Task<ConfigurationMutationBatchCommitResult> CommitAsync(ConfigurationMutationBatchCommitRequest request,
-        CancellationToken cancellationToken) => WriteAsync(data => Commit(data, request), cancellationToken);
-
-    public Task<ConfigurationMutationBatchCommitResult> CommitWithSnapshotAsync(ConfigurationMutationBatchCommitRequest request,
-        ConfigurationSnapshotWrite snapshot, CancellationToken cancellationToken) => WriteAsync(data =>
+        CancellationToken cancellationToken) => WriteAsync(data =>
     {
-        var result = Commit(data, request);
-        CaptureStoreSnapshot(data, snapshot);
-        return result;
-    }, cancellationToken);
-
-    private static ConfigurationMutationBatchCommitResult Commit(StoreData data, ConfigurationMutationBatchCommitRequest request)
-    {
+        foreach (var (key, version) in request.ExpectedVersions)
+            if ((data.Values.GetValueOrDefault(Key(key))?.Version ?? 0) != version)
+                throw new ConfigurationConcurrencyConflictException($"Configuration '{key}' changed during review.");
         var documents = new Dictionary<string, ConfigurationEffectiveValueDocument?>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Items)
         {
             var key = Key(item.SaveRequest.Definition.DefinitionKey);
-            var previousVersion = data.Values.GetValueOrDefault(key)?.Version ?? 0;
             var saved = Save(data, item.SaveRequest);
             documents[key] = saved;
             data.Histories.AddRange(item.Histories.Select(history => history with
             {
-                DefinitionKey = key, Version = saved?.Version ?? previousVersion + 1
+                DefinitionKey = key, Version = saved.Version, MutationGroupId = request.MutationGroup.GroupId
             }));
         }
-        data.Histories.AddRange(request.Histories.Select(NormalizeHistory));
-        data.Groups[request.MutationGroup.GroupId] = request.MutationGroup;
+        if (documents.Count == 0) return new ConfigurationMutationBatchCommitResult { MutationGroup = request.MutationGroup };
+        data.Groups.Add(request.MutationGroup.GroupId, request.MutationGroup);
+        if (request.Snapshot is { } snapshot) CaptureStoreSnapshot(data, snapshot);
         return new ConfigurationMutationBatchCommitResult { MutationGroup = request.MutationGroup, Documents = documents };
-    }
-
-    public Task AppendHistoryAsync(ConfigurationValueHistory history, CancellationToken cancellationToken) =>
-        WriteAsync(data => { data.Histories.Add(NormalizeHistory(history)); return true; }, cancellationToken);
-
-    private static ConfigurationValueHistory NormalizeHistory(ConfigurationValueHistory history) =>
-        history with { DefinitionKey = Key(history.DefinitionKey) };
+    }, cancellationToken);
 
     public async Task<IReadOnlyList<ConfigurationValueHistory>> QueryHistoryAsync(DateTimeOffset? from, DateTimeOffset? to,
         string? definitionKey, LogicalPath? logicalPath, string? mutationGroupId, CancellationToken cancellationToken) =>
-        FilterHistory((await ReadAsync(cancellationToken)).Histories, from, to, definitionKey, logicalPath, mutationGroupId, null).ToArray();
+        FilterHistory((await ReadAsync(cancellationToken)).Histories, from, to, definitionKey, logicalPath, mutationGroupId).ToArray();
 
     private static IEnumerable<ConfigurationValueHistory> FilterHistory(IEnumerable<ConfigurationValueHistory> histories,
-        DateTimeOffset? from, DateTimeOffset? to, string? definitionKey, LogicalPath? path, string? groupId,
-        ConfigurationMutationTargetKind? targetKind) =>
+        DateTimeOffset? from, DateTimeOffset? to, string? definitionKey, LogicalPath? path, string? groupId) =>
         histories.Where(history => (from is null || history.ModifiedTime >= from)
             && (to is null || history.ModifiedTime <= to)
             && (definitionKey is null || Same(history.DefinitionKey, definitionKey))
             && (path is null || history.LogicalPath == path)
-            && (groupId is null || Same(groupId, history.MutationGroupId))
-            && (targetKind is null || history.TargetKind == targetKind))
+            && (groupId is null || Same(groupId, history.MutationGroupId)))
         .OrderByDescending(history => history.ModifiedTime).ThenByDescending(history => history.Version)
         .ThenByDescending(history => history.HistoryId, StringComparer.Ordinal);
 
@@ -162,16 +139,13 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         request.Validate();
         var data = await ReadAsync(cancellationToken);
         var units = FilterHistory(data.Histories, request.From, request.To, request.DefinitionKey, request.LogicalPath,
-                request.MutationGroupId, request.TargetKind)
-            .GroupBy(history => (Kind: history.MutationGroupId is null ? ConfigurationHistoryUnitKind.StandaloneHistory
-                : ConfigurationHistoryUnitKind.MutationGroup, Id: history.MutationGroupId ?? history.HistoryId))
+                request.MutationGroupId)
+            .GroupBy(history => history.MutationGroupId)
             .Select(group => new HistoryUnit(group.ToArray(), new ConfigurationHistoryCursor
             {
-                UnitKind = group.Key.Kind, UnitId = group.Key.Id,
-                ModifiedTime = group.Max(history => history.ModifiedTime), Version = group.Max(history => history.Version)
+                GroupId = group.Key, ModifiedTime = group.Max(history => history.ModifiedTime)
             }))
-            .OrderByDescending(unit => unit.Cursor.ModifiedTime).ThenByDescending(unit => unit.Cursor.Version)
-            .ThenByDescending(unit => unit.Cursor.UnitKind).ThenByDescending(unit => unit.Cursor.UnitId, StringComparer.Ordinal)
+            .OrderByDescending(unit => unit.Cursor.ModifiedTime).ThenByDescending(unit => unit.Cursor.GroupId, StringComparer.Ordinal)
             .Where(unit => request.Cursor is null || Compare(unit.Cursor, request.Cursor) < 0)
             .Take(request.PageSize + 1).ToArray();
         var page = units.Take(request.PageSize).ToArray();
@@ -186,11 +160,7 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     private static int Compare(ConfigurationHistoryCursor left, ConfigurationHistoryCursor right)
     {
         var comparison = left.ModifiedTime.CompareTo(right.ModifiedTime);
-        if (comparison != 0) return comparison;
-        comparison = left.Version.CompareTo(right.Version);
-        if (comparison != 0) return comparison;
-        comparison = left.UnitKind.CompareTo(right.UnitKind);
-        return comparison != 0 ? comparison : string.CompareOrdinal(left.UnitId, right.UnitId);
+        return comparison != 0 ? comparison : string.CompareOrdinal(left.GroupId, right.GroupId);
     }
 
     public async Task<ConfigurationValueHistory?> GetHistoryByIdAsync(string historyId, CancellationToken cancellationToken) =>
@@ -199,9 +169,6 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
     public async Task<IReadOnlyList<ConfigurationValueHistory>> GetHistoriesByIdsAsync(IReadOnlyCollection<string> historyIds,
         CancellationToken cancellationToken) =>
         (await ReadAsync(cancellationToken)).Histories.Where(history => historyIds.Contains(history.HistoryId, StringComparer.OrdinalIgnoreCase)).ToArray();
-
-    public Task UpsertGroupAsync(ConfigurationMutationGroup group, CancellationToken cancellationToken) =>
-        WriteAsync(data => { data.Groups[group.GroupId] = group; return true; }, cancellationToken);
 
     public async Task<IReadOnlyList<ConfigurationMutationGroup>> ListGroupsAsync(DateTimeOffset? from, DateTimeOffset? to,
         string? definitionKey, CancellationToken cancellationToken) =>
@@ -246,9 +213,6 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
             }).ToArray()
         });
 
-    public Task<ConfigurationSnapshotDetail> AppendSnapshotAsync(ConfigurationSnapshotWrite request,
-        CancellationToken cancellationToken) => WriteAsync(data => AppendSnapshot(data, request), cancellationToken);
-
     private static ConfigurationSnapshotDetail AppendSnapshot(StoreData data, ConfigurationSnapshotWrite request)
     {
         var definitions = request.Definitions.Select(definition => definition with { DefinitionKey = Key(definition.DefinitionKey) }).ToArray();
@@ -290,117 +254,23 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         return true;
     }, cancellationToken);
 
-    public Task PublishAsync(ConfigurationDefinitionPublicationBatch batch, CancellationToken cancellationToken) => WriteAsync(data =>
-    {
-        var incoming = batch.Publications.ToDictionary(publication => Key(publication.Definition.DefinitionKey));
-        var excluded = batch.ExcludedDefinitionKeys.Select(Key).ToHashSet();
-        foreach (var key in data.Definitions.Keys.Concat(incoming.Keys).Distinct().ToArray())
+    public async Task<IReadOnlyDictionary<string, long>> GetVersionsAsync(CancellationToken cancellationToken) =>
+        (await ReadAsync(cancellationToken)).Values.ToDictionary(item => item.Key, item => item.Value.Version, StringComparer.OrdinalIgnoreCase);
+
+    public Task PurgeDefinitionAsync(ConfigurationDefinitionPurgeRequest request, CancellationToken cancellationToken) =>
+        WriteAsync(data =>
         {
-            if (excluded.Contains(key)) continue;
-            data.Definitions.TryGetValue(key, out var previous);
-            incoming.TryGetValue(key, out var publication);
-            if (publication is null && (previous is null || !previous.PublisherStates.Any(state => Same(state.PublisherKey, batch.Publisher.PublisherKey))))
-                continue;
-            var states = previous?.PublisherStates.Where(state => !Same(state.PublisherKey, batch.Publisher.PublisherKey)).ToList() ?? [];
-            if (publication is not null)
-                states.Add(new()
-                {
-                    PublisherKey = batch.Publisher.PublisherKey.ToUpperInvariant(), PublisherVersion = batch.Publisher.Version,
-                    ObservationKind = publication.ReloadBehaviorObservation.Kind, ReloadBehavior = publication.ReloadBehaviorObservation.Behavior
-                });
-            var behavior = ConfigurationReloadBehaviorObservation.Aggregate(states.Select(state => new ConfigurationReloadBehaviorObservation(state.ObservationKind, state.ReloadBehavior)));
-            var next = publication is null ? previous! with { ReloadBehavior = behavior.ToString() } : DefinitionRow.Create(publication.Definition, behavior);
-            var changed = previous is null || next.CanonicalFields() != previous.CanonicalFields();
-            var schemaChanged = previous is not null && previous.SchemaHash != next.SchemaHash;
-            next = next with
-            {
-                PublisherStates = states.ToArray(),
-                DefinitionRevision = (previous?.DefinitionRevision ?? 0) + (changed ? 1 : 0),
-                SchemaVersion = previous is null ? Math.Max(1, next.SchemaVersion)
-                    : schemaChanged ? Math.Max(previous.SchemaVersion, next.SchemaVersion) + 1 : previous.SchemaVersion,
-                Histories = previous?.Histories ?? []
-            };
-            if (changed)
-                next = next with { Histories = next.Histories.Prepend(next.CreateHistory(previous, batch.Publisher)).ToArray() };
-            data.Definitions[key] = next;
-        }
-        return true;
-    }, cancellationToken);
-
-    public Task RetirePublisherAsync(ConfigurationPublisherIdentity publisher, CancellationToken cancellationToken) =>
-        PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, []), cancellationToken);
-
-    public async Task<IReadOnlyList<ConfigurationPublishedDefinitionEntry>> ListPublishedDefinitionEntriesAsync(CancellationToken cancellationToken) =>
-        (await ReadAsync(cancellationToken)).Definitions.Values
-            .OrderBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .Select(row => ConfigurationPublishedDefinitionEntry.Materialize(row.ToRecord(Descriptor.StoreKey))).ToArray();
-
-    public async Task<ConfigurationPublishedDefinitionEntry?> GetPublishedDefinitionEntryAsync(string definitionKey,
-        CancellationToken cancellationToken)
-    {
-        var row = (await ReadAsync(cancellationToken)).Definitions.GetValueOrDefault(Key(definitionKey));
-        return row is null ? null : ConfigurationPublishedDefinitionEntry.Materialize(row.ToRecord(Descriptor.StoreKey));
-    }
-
-    public async Task<ConfigurationDefinitionPublicationOverview> GetDefinitionPublicationOverviewAsync(string definitionKey,
-        int limit, CancellationToken cancellationToken)
-    {
-        var row = RequireDefinition(await ReadAsync(cancellationToken), definitionKey);
-        return new()
-        {
-            DefinitionKey = row.DefinitionKey, LifecycleState = row.LifecycleState, DefinitionRevision = row.DefinitionRevision,
-            SchemaVersion = row.SchemaVersion, ReloadBehavior = Enum.Parse<ConfigurationReloadBehavior>(row.ReloadBehavior),
-            PublisherStates = row.PublisherStates, RevisionHistories = row.Histories.Take(Math.Clamp(limit, 1, 200)).ToArray()
-        };
-    }
-
-    public async Task<IReadOnlyDictionary<string, IReadOnlyList<ConfigurationDefinitionPublisherState>>> GetDefinitionPublisherStatesAsync(
-        IReadOnlyCollection<string> definitionKeys, CancellationToken cancellationToken)
-    {
-        var data = await ReadAsync(cancellationToken);
-        return definitionKeys.Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(key => key,
-            key => data.Definitions.GetValueOrDefault(Key(key))?.PublisherStates ?? [], StringComparer.OrdinalIgnoreCase);
-    }
-
-    public async Task<ConfigurationDefinitionPurgePreview> PreviewDefinitionPurgeAsync(string definitionKey,
-        CancellationToken cancellationToken)
-    {
-        var data = await ReadAsync(cancellationToken);
-        var row = RequireDefinition(data, definitionKey);
-        var value = data.Values.GetValueOrDefault(Key(definitionKey));
-        var histories = data.Histories.Where(history => Same(history.DefinitionKey, definitionKey)).ToArray();
-        return new()
-        {
-            DefinitionKey = row.DefinitionKey, DisplayName = row.DisplayName, DefinitionRevision = row.DefinitionRevision,
-            LifecycleState = row.LifecycleState, ActivePublisherKeys = row.PublisherStates.Select(state => state.PublisherKey).ToArray(),
-            HasEffectiveValue = value is not null, EffectiveValueVersion = value?.Version,
-            PublicationHistoryCount = row.Histories.Count, RetainedValueHistoryCount = histories.Length,
-            RetainedMutationGroupCount = histories.Select(history => history.MutationGroupId).OfType<string>().Distinct().Count(),
-            RetainedSnapshotCount = data.Snapshots.Count(version => version.Summary.DefinitionKeys.Contains(definitionKey, StringComparer.OrdinalIgnoreCase))
-        };
-    }
-
-    public Task PurgeDefinitionAsync(ConfigurationDefinitionPurgeRequest request, CancellationToken cancellationToken) => WriteAsync(data =>
-    {
-        var row = RequireDefinition(data, request.DefinitionKey);
-        if (row.PublisherStates.Count != 0)
-            throw new ConfigurationConcurrencyConflictException($"Definition '{request.DefinitionKey}' is active and cannot be purged.");
-        if (row.DefinitionRevision != request.ExpectedDefinitionRevision)
-            throw new ConfigurationConcurrencyConflictException($"Expected definition revision {request.ExpectedDefinitionRevision}, but current revision is {row.DefinitionRevision}.");
-        data.Definitions.Remove(Key(request.DefinitionKey));
-        data.Values.Remove(Key(request.DefinitionKey));
-        return true;
-    }, cancellationToken);
-
-    private static DefinitionRow RequireDefinition(StoreData data, string key) =>
-        data.Definitions.GetValueOrDefault(Key(key)) ?? throw new KeyNotFoundException($"Definition '{key}' was not found.");
+            var key = Key(request.DefinitionKey);
+            if (!data.Values.TryGetValue(key, out var existing) || existing.Version != request.ExpectedVersion)
+                throw new ConfigurationConcurrencyConflictException($"Configuration '{key}' changed during review.");
+            return data.Values.Remove(key);
+        }, cancellationToken);
 
     private static string Key(string key) => ConfigurationDefinitionKey.Normalize(key);
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     private sealed class StoreData
     {
-        public Dictionary<string, DefinitionRow> Definitions { get; init; } = [];
         public Dictionary<string, ConfigurationEffectiveValueDocument> Values { get; init; } = [];
         public List<ConfigurationValueHistory> Histories { get; init; } = [];
         public Dictionary<string, ConfigurationMutationGroup> Groups { get; init; } = [];
@@ -416,74 +286,4 @@ internal sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOpti
         public override void Write(Utf8JsonWriter writer, LogicalPath value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToCanonicalString());
     }
 
-    private sealed record DefinitionRow
-    {
-        public required string DefinitionKey { get; init; }
-        public required string DisplayName { get; init; }
-        public required string SectionPath { get; init; }
-        public string? Description { get; init; }
-        public required string ClrTypeName { get; init; }
-        public required string FromProject { get; init; }
-        public string? Category { get; init; }
-        public required string SchemaHash { get; init; }
-        public required string SchemaJson { get; init; }
-        public required string ReloadBehavior { get; init; }
-        public int DefinitionRevision { get; init; }
-        public int SchemaVersion { get; init; }
-        public IReadOnlyList<ConfigurationDefinitionPublisherState> PublisherStates { get; init; } = [];
-        public IReadOnlyList<ConfigurationDefinitionPublishHistory> Histories { get; init; } = [];
-        public ConfigurationDefinitionLifecycleState LifecycleState => PublisherStates.Count == 0
-            ? ConfigurationDefinitionLifecycleState.Retired : ConfigurationDefinitionLifecycleState.Active;
-
-        internal static DefinitionRow Create(ConfigurationDefinition definition, ConfigurationReloadBehavior behavior) => new()
-        {
-            DefinitionKey = Key(definition.DefinitionKey), DisplayName = definition.DisplayName, SectionPath = definition.SectionPath,
-            Description = definition.Description, ClrTypeName = ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(definition.ClrTypeName),
-            FromProject = definition.FromProject, Category = definition.Category, SchemaHash = definition.SchemaHash,
-            SchemaJson = ConfigurationDefinitionSchemaCodec.SerializeSchema(definition), SchemaVersion = definition.SchemaVersion,
-            ReloadBehavior = behavior.ToString()
-        };
-
-        internal (string DisplayName, string SectionPath, string? Description, string ClrTypeName, string FromProject,
-            string? Category, string SchemaHash, string SchemaJson, string ReloadBehavior) CanonicalFields() =>
-            (DisplayName, SectionPath, Description, ClrTypeName, FromProject, Category, SchemaHash, SchemaJson, ReloadBehavior);
-
-        internal ConfigurationPublishedDefinitionRecord ToRecord(string storeKey) => new()
-        {
-            StoreKey = storeKey, DefinitionKey = DefinitionKey, DisplayName = DisplayName, SectionPath = SectionPath,
-            Description = Description, ClrTypeName = ClrTypeName, FromProject = FromProject, Category = Category,
-            SchemaHash = SchemaHash, SchemaJson = SchemaJson, ReloadBehavior = ReloadBehavior, DefinitionRevision = DefinitionRevision,
-            SchemaVersion = SchemaVersion, LifecycleState = LifecycleState
-        };
-
-        internal ConfigurationDefinitionPublishHistory CreateHistory(DefinitionRow? previous, ConfigurationPublisherIdentity publisher)
-        {
-            var kind = previous is null ? ConfigurationDefinitionPublishChangeKind.Created : previous.SchemaHash != SchemaHash
-                ? ConfigurationDefinitionPublishChangeKind.SchemaChanged : ConfigurationDefinitionPublishChangeKind.MetadataChanged;
-            var changes = new List<object>();
-            void Add(string field, string? before, string? after)
-            {
-                if (before != after) changes.Add(new { Field = field, PreviousValue = before, NewValue = after });
-            }
-            Add(nameof(DisplayName), previous?.DisplayName, DisplayName);
-            Add(nameof(SectionPath), previous?.SectionPath, SectionPath);
-            Add(nameof(Description), previous?.Description, Description);
-            Add(nameof(ClrTypeName), previous?.ClrTypeName, ClrTypeName);
-            Add(nameof(FromProject), previous?.FromProject, FromProject);
-            Add(nameof(Category), previous?.Category, Category);
-            Add(nameof(SchemaHash), previous?.SchemaHash, SchemaHash);
-            Add(nameof(ReloadBehavior), previous?.ReloadBehavior, ReloadBehavior);
-            return new()
-            {
-                HistoryId = Guid.CreateVersion7().ToString("D"), DefinitionKey = DefinitionKey, SectionPath = SectionPath,
-                DisplayName = DisplayName, Description = Description, FromProject = FromProject, Category = Category,
-                ChangeKind = kind, DefinitionRevision = DefinitionRevision, PreviousSchemaVersion = previous?.SchemaVersion,
-                NewSchemaVersion = SchemaVersion, PreviousSchemaHash = previous?.SchemaHash, NewSchemaHash = SchemaHash,
-                PreviousSchemaJson = previous?.SchemaJson, NewSchemaJson = SchemaJson,
-                ChangeSummaryJson = JsonSerializer.Serialize(new { ChangeKind = kind.ToString(), Changes = changes }),
-                PublisherId = publisher.InstanceId, PublisherName = publisher.Name, PublisherVersion = publisher.Version,
-                PublishedTime = DateTimeOffset.UtcNow
-            };
-        }
-    }
 }

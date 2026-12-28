@@ -9,14 +9,6 @@ public partial class ConfigurationHistoryPage
 
     private void NavigateToGroupDefinition(string definitionKey) => NavigateToDefinition(definitionKey, null);
 
-    private Task SelectTarget(string target)
-    {
-        _targetFilter = target;
-        return ApplyScopeAsync();
-    }
-
-    private string TargetButtonClass(string target) =>
-        $"configuration-history-target configuration-history-target--{target}{(_targetFilter == target ? " is-selected" : string.Empty)}";
 
     private readonly HashSet<string> ExpandedHistory = new(StringComparer.Ordinal);
     private IEnumerable<ConfigurationHistoryDisplayRow> VisibleHistory
@@ -44,17 +36,6 @@ public partial class ConfigurationHistoryPage
     private string? HistoryValue(ConfigurationStoredValue? value) =>
         value?.Json == "null" ? L["Value:States:Null"] : ConfigurationDisplayValue.Scalar(value);
 
-    private static string HistoryTargetClass(IReadOnlyList<ConfigurationValueHistory> rows) =>
-        rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
-            ? "configuration-history-badge configuration-history-badge--external"
-            : "configuration-history-badge configuration-history-badge--monica";
-
-    private static string GroupStatusClass(ConfigurationMutationGroupStatus status) => status switch
-    {
-        ConfigurationMutationGroupStatus.Applied => "configuration-history-badge configuration-history-badge--applied",
-        ConfigurationMutationGroupStatus.PartiallyApplied => "configuration-history-badge configuration-history-badge--partial",
-        _ => "configuration-history-badge configuration-history-badge--rollback"
-    };
 
     private string DisplayPath(LogicalPath path, string? definitionKey) => path.Depth == 0 ? L["History:Workbench:Root"].Value
         : path.ToCanonicalString();
@@ -65,12 +46,6 @@ public partial class ConfigurationHistoryPage
     private string HistoryQuerySummary => _loadedHistoryRequest is null
         ? L["History:Workbench:QueryPending"].Value
         : string.Join(" · ", ScopeParts(_loadedHistoryRequest.DefinitionKey, _loadedHistoryRequest.From, _loadedHistoryRequest.To)
-            .Concat([TargetFilterText(_loadedHistoryRequest.TargetKind switch
-            {
-                ConfigurationMutationTargetKind.MonicaEffectiveStore => TARGET_FILTER_MONICA,
-                ConfigurationMutationTargetKind.ManagedJsonFile => TARGET_FILTER_EXTERNAL,
-                _ => TARGET_FILTER_ALL
-            })])
             .Concat(_loadedHistoryRequest.LogicalPath is null ? [] : new[] { DisplayPath(_loadedHistoryRequest.LogicalPath, _loadedHistoryRequest.DefinitionKey) }));
 
     private string GroupQuerySummary => _loadedGroupRequest is null

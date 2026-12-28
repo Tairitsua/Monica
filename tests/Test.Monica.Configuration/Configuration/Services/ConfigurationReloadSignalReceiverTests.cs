@@ -45,6 +45,11 @@ public sealed class ConfigurationReloadSignalReceiverTests
         coordinator.SetLoadedVersion(definition.DefinitionKey, 5);
         var receiver = CreateReceiver(registry, coordinator);
 
+        await receiver.ReceiveAsync(CreateSignal(definition.DefinitionKey, version: 9) with
+        {
+            StoreKey = "db:default"
+        }, CancellationToken.None);
+        await receiver.ReceiveAsync(CreateSignal(definition.DefinitionKey, version: 5), CancellationToken.None);
         await receiver.ReceiveAsync(CreateSignal("Unknown.Definition", version: 1), CancellationToken.None);
         await receiver.ReceiveAsync(CreateSignal(definition.DefinitionKey, version: 6) with
         {
@@ -63,11 +68,10 @@ public sealed class ConfigurationReloadSignalReceiverTests
         ConfigurationDefinitionRegistry registry,
         RecordingReloadCoordinator coordinator)
     {
-        var metadataStore = Substitute.For<IConfigurationStore>();
-        var definitionResolver = new ConfigurationDefinitionResolver(registry, metadataStore);
+        var store = Substitute.For<IConfigurationStore>();
+        store.Descriptor.Returns(new ConfigurationStoreDescriptor { StoreKey = "file:default", DisplayName = "Test store" });
         return new ConfigurationReloadSignalReceiver(
             registry,
-            definitionResolver,
             coordinator,
             Options.Create(new ModuleConfigurationOption
             {
@@ -75,7 +79,7 @@ public sealed class ConfigurationReloadSignalReceiverTests
                 RemoteReloadDebounceDelay = TimeSpan.FromMilliseconds(10),
                 RemoteReloadMaxJitterDelay = TimeSpan.Zero,
                 RemoteReloadDedupeWindow = TimeSpan.FromMinutes(1)
-            }));
+            }), store);
     }
 
     private static ConfigurationReloadSignal CreateSignal(string definitionKey, long version)
@@ -117,13 +121,10 @@ public sealed class ConfigurationReloadSignalReceiverTests
             }
         }
 
-        public Task ReloadMonicaProjectionAsync(CancellationToken cancellationToken)
+        public Task ReloadDefinitionsAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException();
-        }
-
-        public Task ReloadMonicaProjectionAsync(string definitionKey, long? minimumVersion, CancellationToken cancellationToken)
-        {
+            var definitionKey = keys.Single();
+            long? minimumVersion = null;
             lock (_lock)
             {
                 var reload = (DefinitionKey: definitionKey, MinimumVersion: minimumVersion);

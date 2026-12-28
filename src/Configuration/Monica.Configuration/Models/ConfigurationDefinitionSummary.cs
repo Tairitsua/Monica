@@ -39,7 +39,7 @@ public sealed record ConfigurationDefinitionSummary
     public required string ClrTypeName { get; init; }
 
     /// <summary>
-    /// Gets the assembly name of the project that published this definition.
+    /// Gets the assembly name of the project that declares this definition.
     /// </summary>
     public required string FromProject { get; init; }
 
@@ -48,50 +48,6 @@ public sealed record ConfigurationDefinitionSummary
     /// </summary>
     public string? Category { get; init; }
 
-    /// <summary>
-    /// Gets the schema version.
-    /// </summary>
-    public int SchemaVersion { get; init; }
-
-    /// <summary>
-    /// Gets the current persisted definition revision.
-    /// </summary>
-    public int DefinitionRevision { get; init; }
-
-    /// <summary>
-    /// Gets the schema hash used to detect drift across services.
-    /// </summary>
-    public required string SchemaHash { get; init; }
-
-    /// <summary>
-    /// Gets where this definition was resolved from for the current process.
-    /// </summary>
-    public ConfigurationDefinitionOrigin Origin { get; init; } = ConfigurationDefinitionOrigin.LocalScan;
-
-    /// <summary>
-    /// Gets whether the definition is currently published or retained only for diagnostics and audit.
-    /// </summary>
-    public ConfigurationDefinitionLifecycleState LifecycleState { get; init; } =
-        ConfigurationDefinitionLifecycleState.Active;
-
-    /// <summary>
-    /// Gets whether this definition has complete authoritative metadata and can be managed safely.
-    /// </summary>
-    public ConfigurationDefinitionAvailability Availability { get; init; } = ConfigurationDefinitionAvailability.Available;
-
-    /// <summary>
-    /// Gets the persisted metadata problem associated with this definition, when one is known.
-    /// </summary>
-    public ConfigurationDefinitionMetadataDiagnostic? MetadataDiagnostic { get; init; }
-
-    /// <summary>
-    /// Gets whether Configuration UI operations that require a complete schema are allowed.
-    /// </summary>
-    public bool CanManage => Availability != ConfigurationDefinitionAvailability.Unavailable;
-
-    /// <summary>
-    /// Gets whether operations that change configuration values are allowed.
-    /// </summary>
-    public bool CanMutate => Kind == ConfigurationKind.Managed && CanManage
-        && LifecycleState == ConfigurationDefinitionLifecycleState.Active;
+    /// <summary>Managed values can be changed by an authorized operator.</summary>
+    public bool CanMutate => Kind == ConfigurationKind.Managed;
 }

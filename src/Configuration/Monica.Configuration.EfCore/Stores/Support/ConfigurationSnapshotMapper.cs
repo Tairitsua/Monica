@@ -50,14 +50,14 @@ internal static class ConfigurationSnapshotMapper
     internal static ConfigurationSnapshotDocumentEntity ToEntity(long snapshotId, ConfigurationSnapshotDocument definition) => new()
     {
         Version = snapshotId, DefinitionKey = ConfigurationDefinitionKey.Normalize(definition.DefinitionKey),
-        DisplayName = definition.DisplayName, Category = definition.Category, TargetSourceKey = definition.TargetSourceKey,
+        DisplayName = definition.DisplayName, Category = definition.Category,
         RawJson = definition.RawJson
     };
 
     internal static ConfigurationSnapshotDocument ToDefinitionSnapshot(ConfigurationSnapshotDocumentEntity entity) => new()
     {
         DefinitionKey = entity.DefinitionKey, DisplayName = entity.DisplayName, Category = entity.Category,
-        TargetSourceKey = entity.TargetSourceKey, RawJson = entity.RawJson
+        RawJson = entity.RawJson
     };
 
     internal static IReadOnlyList<string> NormalizeKeys(IEnumerable<string> keys)

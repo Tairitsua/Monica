@@ -21,7 +21,7 @@ internal sealed class ConfigurationReloadBroadcastService(
         var localReloadSucceeded = true;
         try
         {
-            await reloadCoordinator.ReloadMonicaProjectionAsync(cancellationToken);
+            await reloadCoordinator.ReloadRuntimeConfigurationAsync(cancellationToken);
         }
         catch (Exception ex)
         {

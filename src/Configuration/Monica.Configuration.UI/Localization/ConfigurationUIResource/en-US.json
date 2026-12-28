@@ -41,48 +41,7 @@
       "GroupModeLabel": "Group by",
       "GroupModeProject": "Project",
       "GroupModeCategory": "Category",
-      "Active": "Active",
-      "Retired": "Retired",
-      "RetiredTooltip": "No service currently publishes this definition. It remains available only for diagnostics and audit inspection.",
-      "RetiredReadOnly": "This definition has no current publisher and is read-only. Republishing the same definition key reactivates it; permanently purge it only after confirming that it is no longer needed.",
-      "LifecycleFilter": {
-        "Label": "Lifecycle",
-        "Active": "Active",
-        "Retired": "Retired",
-        "All": "All"
-      },
-      "PublishedMetadata": "DB",
-      "PublishedMetadataTooltip": "This definition was loaded from published database metadata. Monica database values can be edited here, but runtime source-chain inspection is available only in the service that scanned the CLR type.",
-      "SchemaVersionChip": "Schema v{0} · r{1}",
-      "SchemaMetadataTitle": "Schema & Validation Contract Metadata",
-      "SchemaVersionDetail": "Schema version v{0}",
-      "DefinitionRevisionDetail": "Definition revision r{0}",
-      "SchemaHashDetail": "Hash",
-      "SchemaHashMissing": "No hash available",
-      "Unavailable": "Definition unavailable",
-      "MetadataFault": "Metadata problem",
-      "RequestedDefinitionNotFound": "Requested configuration definition '{0}' was not found.",
-      "MetadataStoreUnavailableForDefinition": "Authoritative published metadata is currently unavailable, so management operations are disabled for this definition.",
-      "ViewProblemDetails": "View problem details",
-      "ViewProblemDetailsAria": "View metadata problem details for {0}",
-      "StoreFailureTitle": "Published metadata store is unavailable",
-      "StoreFailureSummary": "Monica could not read '{0}' completely: {1}. Locally discovered definitions are shown for diagnosis but management operations remain disabled until authoritative metadata is available.",
-      "StoreKeyValue": "Store: {0}",
-      "StoreFailureGuidance": "Check database or file-store availability and physical schema compatibility, then refresh. Republish individual definitions only after the store itself is healthy.",
-      "MetadataIssues": {
-        "InvalidEnvelope": "Invalid metadata envelope",
-        "InvalidReloadBehavior": "Invalid reload behavior",
-        "InvalidSchemaJson": "Malformed schema JSON",
-        "OutdatedSchemaContract": "Outdated schema contract",
-        "InvalidSchema": "Invalid persisted schema"
-      },
-      "StoreIssues": {
-        "Unavailable": "store connection unavailable",
-        "AccessDenied": "access denied",
-        "IncompatibleSchema": "physical store schema is incompatible",
-        "ReadFailed": "catalog read failed"
-      },
-      "SchemaPublicationHint": "Open revision history and Schema JSON diff"
+      "RequestedDefinitionNotFound": "Requested configuration definition '{0}' was not found."
     },
     "Tree": {
       "Root": "Root"
@@ -135,7 +94,7 @@
       "VersionComparison": "Runtime and store versions",
       "BroadcastHelp": "Broadcast asks every registered service to reload its own runtime projection.",
       "BroadcastUnavailable": "No change notifier is registered for a cross-service reload.",
-      "NoStoreDefinitions": "No local Monica-store definitions require a numeric version comparison. Managed JSON files use file revisions."
+      "NoStoreDefinitions": "No local configuration definitions have stored versions to compare."
     },
     "Actions": {
       "UndoAll": "Undo all",
@@ -177,15 +136,12 @@
     "Target": {
       "CurrentEffective": "Effective value",
       "CurrentTarget": "Current target value",
-      "PartialCommit": "Some targets were saved; others failed. Review target outcomes before retrying.",
       "ReloadConflict": "Reload and discard reviewed drafts",
       "Remove": "Remove from target (inherit lower-priority inputs)",
       "Saved": "Configuration saved.",
       "SavedWithIssues": "Configuration saved, but subsequent reload or notification reported a problem. Do not resubmit the saved changes.",
       "SensitiveMasked": "Sensitive values are masked.",
       "SetNull": "Set explicit null",
-      "Store": "Monica store",
-      "TargetFailure": "Target {0}: {1}",
       "WriteTarget": "Write target"
     }
   },
@@ -211,105 +167,11 @@
       "StaticAfterStartup": "Fixed after startup"
     },
     "Descriptions": {
-      "Inherit": "This option inherits the reload behavior from its parent configuration metadata.",
+      "Inherit": "Inherit the reload behavior of the containing configuration.",
       "Unknown": "Monica cannot confirm whether this configuration is read by the running service online. Saving may require a service restart.",
       "OnlineReloadable": "The running service can read the new value online after it is saved.",
       "RequiresRestart": "Restart the service after saving before relying on the new value.",
       "StaticAfterStartup": "This configuration is read during service startup, so saving requires a service restart."
-    }
-  },
-  "DefinitionPublication": {
-    "Title": "Definition Publication · {0}",
-    "Unavailable": "Publication details are unavailable for this definition.",
-    "RetiredNotice": "No logical service currently publishes this definition. Its last canonical metadata and revision history remain available for diagnosis.",
-    "CurrentVersions": "Schema v{0} · r{1}",
-    "Tabs": {
-      "RevisionHistory": "Revision history",
-      "ReloadContributors": "Reload contributors"
-    },
-    "RevisionHistory": {
-      "Title": "Effective definition revisions",
-      "Empty": "No persisted definition revision history is available.",
-      "SectionPath": "Configuration section",
-      "FromProject": "Project",
-      "PreviousHash": "Previous hash",
-      "NewHash": "New hash",
-      "ChangeSummary": "Change summary",
-      "NoSummary": "No structured change summary is available.",
-      "Field": "Field",
-      "SchemaDiff": "Published definition JSON diff",
-      "SchemaUnchanged": "Structural schema v{0} is unchanged in revision r{1}. Metadata or validation contract changes are shown below.",
-      "Kinds": {
-        "Created": "Definition created",
-        "SchemaChanged": "Schema changed",
-        "MetadataChanged": "Metadata changed"
-      },
-      "DetailTitle": "r{0} · Schema v{1}",
-      "Publisher": "Publishing instance",
-      "PublisherVersion": "Publishing service version",
-      "SchemaTransition": "Schema v{0} → v{1}",
-      "CopySchema": "Copy JSON",
-      "ValueChange": "Change"
-    },
-    "ReloadContributors": {
-      "EffectiveSummary": "Effective reload behavior: {0}",
-      "Precedence": "Monica chooses the safest participating evidence: Fixed after startup > Restart required > Unresolved > Online reloadable. Not consumed is neutral.",
-      "Empty": "No publishing-service contribution is available.",
-      "LogicalService": "Logical service",
-      "EvidenceSource": "Evidence source",
-      "ReportedBehavior": "Reported behavior",
-      "NotApplicable": "Not applicable",
-      "Evidence": {
-        "Declared": {
-          "Label": "Declared",
-          "Description": "Developer-authored metadata declares this behavior."
-        },
-        "Inferred": {
-          "Label": "Inferred",
-          "Description": "Monica inferred this behavior from the service's configuration consumption."
-        },
-        "Unresolved": {
-          "Label": "Unresolved",
-          "Description": "The service may consume the definition, but its reload behavior cannot be proven."
-        },
-        "NotConsumed": {
-          "Label": "Not consumed",
-          "Description": "The service does not consume this definition, so its report is neutral."
-        }
-      }
-    }
-  },
-  "DefinitionPurge": {
-    "Title": "Purge retired definition - {0}",
-    "Warning": "This operation permanently removes the retired definition's current records. It cannot be undone by Monica.",
-    "Revision": "Definition revision r{0}",
-    "Deleted": {
-      "Title": "Permanently deleted",
-      "DefinitionMetadata": "Canonical definition metadata",
-      "PublicationHistory": "Definition publication history",
-      "EffectiveValue": "Current Monica effective-value document",
-      "EffectiveValueVersion": "Current Monica effective-value document (version {0})"
-    },
-    "Retained": {
-      "Title": "Retained for audit",
-      "ValueHistory": "Immutable value-history records",
-      "MutationGroups": "Mutation groups referencing retained history",
-      "Snapshots": "Snapshots referencing this definition"
-    },
-    "AuditNotice": "Retained audit records may continue to reference the purged definition key. They remain immutable and are not restored if the definition is later republished.",
-    "Confirmation": "I understand which current records will be deleted and which audit records will be retained.",
-    "Blocked": {
-      "LocalRegistration": "This definition is registered by the current process and cannot be purged.",
-      "ActivePublishers": "This definition is still published by: {0}",
-      "NotRetired": "Only retired definitions with no current publisher can be purged."
-    },
-    "Actions": {
-      "Preview": "Review permanent purge",
-      "PreviewAria": "Review permanent purge for {0}",
-      "Purge": "Purge permanently"
-    },
-    "Messages": {
-      "Succeeded": "Retired definition '{0}' was purged. Immutable audit records were retained."
     }
   },
   "History": {
@@ -329,12 +191,7 @@
     "Filters": {
       "From": "From",
       "To": "To",
-      "Target": "Target",
-      "TargetAll": "All targets",
       "TargetMonica": "Monica store",
-      "TargetExternal": "Managed JSON files",
-      "UnavailableDefinition": "{0} (metadata unavailable)",
-      "RetiredDefinition": "{0} (retired)",
       "ReversedDates": "The start date must be on or before the end date.",
       "MissingBoundary": "A selected date has no valid day boundary in the configured timezone. Choose another date.",
       "RepeatedBoundary": "A selected date has a repeated day boundary in the configured timezone. Choose another date."
@@ -344,13 +201,7 @@
     },
     "Columns": {
       "Time": "Time",
-      "Kind": "Kind",
-      "Target": "Target"
-    },
-    "Targets": {
-      "MonicaShort": "Monica",
-      "ExternalShort": "Managed JSON",
-      "Mixed": "Mixed targets"
+      "Kind": "Kind"
     },
     "DefinitionTooltip": {
       "DisplayName": "Definition: {0}",
@@ -390,7 +241,6 @@
       "LoadedGroups": "{0} groups loaded",
       "EmptyHelp": "There are no persisted records in this query. Review the filters or return after saving a configuration change.",
       "Configuration": "Changed configuration",
-      "MutationCount": "{0} successful mutations",
       "Root": "Entire definition",
       "UnknownOperator": "Operator not recorded",
       "QueryPending": "Waiting for a successful query.",
@@ -414,11 +264,7 @@
     "Definitions": "Definitions",
     "Status": "Status",
     "ViewHistory": "View group history",
-    "StatusValues": {
-      "Applied": "Applied",
-      "PartiallyApplied": "Partially applied",
-      "RolledBack": "Rolled back"
-    }
+    "Reverts": "Reverts {0}"
   },
   "Rollback": {
     "SingleTitle": "Roll Back Mutation",
@@ -537,8 +383,7 @@
     "Empty": "No configuration storage is registered.",
     "Capabilities": {
       "EffectiveValues": "Managed Store documents",
-      "History": "History",
-      "Metadata": "Metadata"
+      "History": "History"
     },
     "State": {
       "Succeeded": "Latest operation succeeded",
@@ -565,7 +410,9 @@
       "SearchSources": "Search provider name, key, type, or path",
       "SourcesShowing": "Showing {0} / {1} loaded sources",
       "NoSourcesMatch": "No sources match this search."
-    }
+    },
+    "Unregistered": "Documents without a local definition",
+    "OtherHosts": "Other hosts may use these documents. Only keys and versions are shown."
   },
   "Sources": {
     "Empty": "No configuration sources were found.",
@@ -633,22 +480,6 @@
   "Dialogs": {
     "SaveGroup": {
       "Title": "Review & Save Mutation Group",
-      "Impact": {
-        "Title": "Affected services",
-        "Summary": "{0} staged changes may affect {1} logical services.",
-        "Advisory": "This is a point-in-time view of configuration publisher metadata. It does not prove that a service is currently running or that reload delivery will succeed.",
-        "EffectiveBehavior": "Effective behavior",
-        "ServiceStatus": {
-          "Online": "Online",
-          "Restart": "Offline · restart required",
-          "Uncertain": "Uncertain · restart recommended"
-        },
-        "UnknownConsumersTitle": "{0} parameters have no known consumers",
-        "UnknownConsumersSummary": "No current publisher reports consuming these parameters, so the service or consumption strategy is unknown.",
-        "UnavailableTitle": "Affected-service analysis is unavailable",
-        "UnavailableSummary": "The service impact could not be determined. You can still review and save the changes.",
-        "Parameters": "Parameters"
-      },
       "Saving": "Saving changes",
       "AuditLabel": "Audit label (required)",
       "AuditReason": "Reason (optional)"
@@ -831,7 +662,8 @@
     "PendingCount": "{0} staged changes",
     "Review": "Review & save",
     "ImportStage": "Stage selected changes",
-    "ImportHelp": "Analyze a JSON package, inspect its changes and issues, then add the selected items to your drafts."
+    "ImportHelp": "Analyze a JSON package, inspect its changes and issues, then add the selected items to your drafts.",
+    "Diagnostics": "Diagnostics"
   },
   "Console": {
     "InvalidField": "Invalid",
@@ -843,7 +675,6 @@
       "MissingDefinition": "Definition {0} is absent from the current catalog. Any retained audit records are shown below.",
       "Sources": "Sources",
       "Supplied": "Supplied",
-      "Publishers": "Current publishers",
       "History": "History",
       "OpenHistory": "Filter in Change history",
       "Live": "Live values",
@@ -855,7 +686,6 @@
     "Refreshing": "Refreshing…",
     "Manual": "Manual · maintenance read-only",
     "StartupOnly": "Startup inputs only",
-    "SchemaRevision": "Schema v{0} · r{1}",
     "Sources": {
       "CopyKey": "Copy source key",
       "Expand": "Expand",
@@ -918,14 +748,12 @@
       "PolicyFinding": " Application:DebugMode · {0}."
     },
     "History": {
-      "MeterSummary": "{0} mutations in the Monica store and {1} in managed JSON files, out of {2} total",
       "AllDefinitions": "All definitions",
       "PathScope": "Logical path (mutations only)",
       "PathExample": "e.g. Routing:PreferredRegion",
       "HostDate": "{0} date ({1})",
       "ScopeLabel": "Persisted mutations in current query",
       "PostureUnit": "persisted mutations",
-      "PostureNote": "Audit rows identify the write target and, for Store changes, the numeric version. The winning runtime provider may differ.",
       "BatchClear": "Clear selection",
       "All": "All dates",
       "Today": "Today",
@@ -935,13 +763,10 @@
       "Select": "Select change for {0}",
       "More": "More records are available",
       "RevisionAudit": "Store version & audit",
-      "Finding": "Loaded {0} across {1}: {2} and {3}. Most active definition is {4}.",
       "EmptyFinding": "No persisted mutations match the active query.",
       "FindingMonicaOnly": "Loaded {0} across {1}, all written to {2}. Most active definition is {3}.",
       "FindingMutations": "{0} mutations",
-      "FindingGroups": "{0} groups",
-      "FindingMonica": "{0} to Monica store",
-      "FindingExternal": "{0} to managed JSON files"
+      "FindingGroups": "{0} groups"
     },
     "Snapshots": {
       "SavedComparison": "Saved Snapshot Comparison",
@@ -1028,7 +853,6 @@
       "Json": "JSON diff",
       "Current": "Current",
       "Staged": "Staged",
-      "Schema": "Schema v{0}",
       "Before": "Before",
       "After": "After",
       "Absent": "Absent"

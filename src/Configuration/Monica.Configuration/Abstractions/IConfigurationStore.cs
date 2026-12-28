@@ -3,7 +3,7 @@ using Monica.Configuration.Models;
 
 namespace Monica.Configuration.Abstractions;
 
-/// <summary>Owns Managed documents, published definitions, and configuration audit history.</summary>
+/// <summary>Owns Managed documents and configuration audit history.</summary>
 /// <remarks>CommitAsync must persist document changes, value histories and their mutation group atomically.</remarks>
 public interface IConfigurationStore
 {
@@ -12,72 +12,6 @@ public interface IConfigurationStore
     /// </summary>
     ConfigurationStoreDescriptor Descriptor { get; }
 
-    /// <summary>
-    /// Reconciles the complete definition-publication snapshot from one logical service.
-    /// </summary>
-    /// <param name="batch">The publisher identity, definitions, and service-local reload-behavior observations.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task PublishAsync(ConfigurationDefinitionPublicationBatch batch, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Retires every persisted observation owned by a logical publisher and recomputes affected aggregates.
-    /// </summary>
-    /// <remarks>
-    /// Call this only when a logical service is intentionally decommissioned. Stores must not infer retirement from
-    /// elapsed time because a temporary outage must not remove a restart requirement.
-    /// </remarks>
-    /// <param name="publisher">The logical publisher to retire and process identity performing the retirement.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task RetirePublisherAsync(ConfigurationPublisherIdentity publisher, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Lists published definition records while isolating invalid persisted schemas per definition.
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>
-    /// Independently materialized entries. Store-wide access, database-schema, and I/O failures still throw because
-    /// the returned catalog would otherwise be indistinguishable from a complete result.
-    /// </returns>
-    Task<IReadOnlyList<ConfigurationPublishedDefinitionEntry>> ListPublishedDefinitionEntriesAsync(
-        CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Gets one published definition record without converting a persisted schema problem into not-found.
-    /// </summary>
-    /// <param name="definitionKey">The definition key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The independently materialized entry, or null when no metadata record exists.</returns>
-    Task<ConfigurationPublishedDefinitionEntry?> GetPublishedDefinitionEntryAsync(
-        string definitionKey,
-        CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Gets current publisher state and persisted revision history for one definition.
-    /// </summary>
-    /// <param name="definitionKey">The definition key to inspect.</param>
-    /// <param name="limit">Maximum number of newest history entries to return.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The current publication overview with newest revisions first.</returns>
-    /// <exception cref="KeyNotFoundException">No published metadata exists for <paramref name="definitionKey"/>.</exception>
-    Task<ConfigurationDefinitionPublicationOverview> GetDefinitionPublicationOverviewAsync(
-        string definitionKey,
-        int limit,
-        CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Gets current logical-publisher state for a set of definition keys without loading publication history.
-    /// </summary>
-    /// <param name="definitionKeys">Definition keys whose current publisher state is required.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>
-    /// Publisher states keyed by definition key. Definitions without current publisher state are returned with an
-    /// empty state list. The result contains current state only and never loads definition-publication history.
-    /// </returns>
-    /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
-    Task<IReadOnlyDictionary<string, IReadOnlyList<ConfigurationDefinitionPublisherState>>>
-        GetDefinitionPublisherStatesAsync(
-            IReadOnlyCollection<string> definitionKeys,
-            CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets one effective value document.
@@ -128,23 +62,6 @@ public interface IConfigurationStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves an updated effective value document.
-    /// </summary>
-    /// <param name="request">The save request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The saved document.</returns>
-    Task<ConfigurationEffectiveValueDocument?> SaveAsync(
-        ConfigurationEffectiveValueSaveRequest request,
-        CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Appends one mutation history row.
-    /// </summary>
-    /// <param name="history">The history row to append.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task AppendHistoryAsync(ConfigurationValueHistory history, CancellationToken cancellationToken);
-
-    /// <summary>
     /// Queries mutation history.
     /// </summary>
     Task<IReadOnlyList<ConfigurationValueHistory>> QueryHistoryAsync(
@@ -178,12 +95,6 @@ public interface IConfigurationStore
     /// <returns>The rows that exist. Missing identities are omitted and result ordering is unspecified.</returns>
     Task<IReadOnlyList<ConfigurationValueHistory>> GetHistoriesByIdsAsync(
         IReadOnlyCollection<string> historyIds, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Creates or updates one mutation group.
-    /// </summary>
-    Task UpsertGroupAsync(ConfigurationMutationGroup group, CancellationToken cancellationToken);
-
     /// <summary>
     /// Lists mutation groups.
     /// </summary>
@@ -218,27 +129,9 @@ public interface IConfigurationStore
         ConfigurationMutationBatchCommitRequest request,
         CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Gets the records that would be deleted or retained when purging one definition.
-    /// </summary>
-    /// <param name="definitionKey">The stable definition key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The purge impact preview.</returns>
-    /// <exception cref="KeyNotFoundException">No persisted definition exists for the supplied key.</exception>
-    Task<ConfigurationDefinitionPurgePreview> PreviewDefinitionPurgeAsync(
-        string definitionKey,
-        CancellationToken cancellationToken);
+    /// <summary>Returns persisted keys and revisions for explicit maintenance, without exposing values.</summary>
+    Task<IReadOnlyDictionary<string, long>> GetVersionsAsync(CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Permanently removes one retired definition's mutable/current records.
-    /// </summary>
-    /// <param name="request">The key and reviewed definition revision.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <exception cref="KeyNotFoundException">No persisted definition exists for the supplied key.</exception>
-    /// <exception cref="ConfigurationConcurrencyConflictException">
-    /// The definition is active or its revision no longer matches the reviewed revision.
-    /// </exception>
-    Task PurgeDefinitionAsync(
-        ConfigurationDefinitionPurgeRequest request,
-        CancellationToken cancellationToken);
+    /// <summary>Removes a retired document if it still has the reviewed revision. History is retained.</summary>
+    Task PurgeDefinitionAsync(ConfigurationDefinitionPurgeRequest request, CancellationToken cancellationToken);
 }

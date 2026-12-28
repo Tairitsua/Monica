@@ -10,10 +10,10 @@ using Monica.Modules;
 
 namespace Monica.Configuration.Services;
 
-/// <summary>Prepares each definition once and commits each distinct physical target within its own atomic boundary.</summary>
+/// <summary>Validates local definitions and commits one atomic group before any notifications.</summary>
 internal sealed class ConfigurationMutationGroupApplyService(
     IConfigurationStore store,
-    ConfigurationDefinitionResolver resolver,
+    IConfigurationDefinitionRegistry registry,
     ConfigurationTargetReader targets,
     ConfigurationValidator validator,
     ConfigurationObjectMaterializer materializer,
@@ -34,7 +34,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
 
     internal async Task<ConfigurationMutationGroupApplyResult> ApplyAsync(
         ConfigurationMutationGroupApplyRequest request, CancellationToken ct, bool historical = false,
-        IReadOnlyDictionary<string, ConfigurationTargetDocument>? observedTargets = null)
+        IReadOnlyDictionary<string, ConfigurationTargetDocument>? observedTargets = null,
+        IReadOnlyDictionary<string, long>? expectedVersions = null, string? revertsGroupId = null)
     {
         var prepared = await PrepareAsync(request, ct, historical, observedTargets);
         if (prepared.Issues.Count > 0)
@@ -48,139 +49,79 @@ internal sealed class ConfigurationMutationGroupApplyService(
             };
         }
 
-        if (request.Commands.Count == 0) return new() { Status = ConfigurationMutationGroupApplyStatus.Applied };
-        var groups = prepared.Definitions.GroupBy(definition => definition.Target.SourceKey, StringComparer.OrdinalIgnoreCase).ToArray();
-        var outcomes = new Dictionary<string, ConfigurationMutationOutcome>(StringComparer.Ordinal);
-        var targetOutcomes = new List<ConfigurationMutationTargetOutcome>();
-        var appliedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var postCommit = new List<ConfigurationPostCommitIssue>();
-        ConfigurationMutationGroup? persistedGroup = null;
-        var group = prepared.Group;
-        var scope = snapshots is null ? [] : await snapshots.SelectAsync(
-            prepared.Definitions.Select(item => item.Target.Definition.DefinitionKey).ToArray(), ct);
-        var atomicCapture = scope.Length > 0 && groups.Length == 1 && groups[0].First().Target.Source is null
-            && scope.All(targets.IsStoreTarget);
+        if (request.Commands.Count == 0 && expectedVersions is null)
+            return new() { Status = ConfigurationMutationGroupApplyStatus.Applied };
 
-        foreach (var targetGroup in groups)
+        var group = prepared.Group with
         {
-            var definitions = targetGroup.ToArray();
-            var requestIds = definitions.SelectMany(definition => definition.Commands.Select(command => command.RequestId)).ToArray();
-            var nextGroup = group with
+            DefinitionKeys = prepared.Definitions.Select(d => d.Target.Definition.DefinitionKey).ToArray(),
+            MutationCount = request.Commands.Count,
+            RevertsGroupId = revertsGroupId
+        };
+        ConfigurationMutationBatchCommitResult committed;
+        try
+        {
+            committed = await store.CommitAsync(new()
             {
-                DefinitionKeys = appliedKeys.Concat(definitions.Select(definition => definition.Target.Definition.DefinitionKey)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-                MutationCount = outcomes.Values.Count(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Applied) + requestIds.Length
+                MutationGroup = group,
+                ExpectedVersions = expectedVersions ?? new Dictionary<string, long>(),
+                Snapshot = snapshots?.ForGroup(group),
+                Items = prepared.Definitions.Select(d => new ConfigurationMutationBatchCommitItem
+                {
+                    SaveRequest = new()
+                    {
+                        Definition = d.Target.Definition, Json = d.RawJson,
+                        ExpectedVersion = SharedVersion(d.Commands.Select(cmd => cmd.ExpectedVersion)) ?? d.Target.Version ?? 0,
+                        Context = request.Context
+                    },
+                    Histories = d.Histories
+                }).ToArray()
+            }, ct);
+        }
+        catch (ConfigurationConcurrencyConflictException conflict)
+        {
+            return new()
+            {
+                Status = ConfigurationMutationGroupApplyStatus.Conflict, Message = conflict.Message,
+                Outcomes = request.Commands.Select(command => new ConfigurationMutationOutcome
+                {
+                    RequestId = command.RequestId, Status = ConfigurationMutationOutcomeStatus.Failed, ErrorMessage = conflict.Message
+                }).ToArray()
             };
-            nextGroup = nextGroup with { Status = nextGroup.MutationCount == request.Commands.Count
-                ? ConfigurationMutationGroupStatus.Applied : ConfigurationMutationGroupStatus.PartiallyApplied };
-            try
-            {
-                if (definitions[0].Target.Source is { } file)
-                {
-                    var expectedRevision = SharedRevision(definitions.SelectMany(definition => definition.Commands).Select(command => command.ExpectedRevision));
-                    var revision = await ConfigurationJsonFileSourceWriter.CommitAsync(file, expectedRevision,
-                        definitions.Select(definition => (definition.Target.Definition.SectionPath, definition.RawJson)).ToArray(), ct);
-                    foreach (var definition in definitions)
-                        AddApplied(outcomes, definition, null, revision, group.CreatedTime);
-
-                    // The file rename is already durable. The independent metadata store can only report audit failure.
-                    try
-                    {
-                        await store.CommitAsync(new()
-                        {
-                            MutationGroup = nextGroup, Histories = definitions.SelectMany(definition => definition.Histories).ToArray()
-                        }, ct);
-                    }
-                    catch (Exception exception)
-                    {
-                        postCommit.Add(Issue(ConfigurationPostCommitIssueKind.AuditFinalization, file.SourceKey,
-                            "Configuration was saved, but its audit records could not be persisted.", exception));
-                    }
-                }
-                else
-                {
-                    var batch = new ConfigurationMutationBatchCommitRequest
-                    {
-                        MutationGroup = nextGroup,
-                        Items = definitions.Select(definition => new ConfigurationMutationBatchCommitItem
-                        {
-                            RequestIds = definition.Commands.Select(command => command.RequestId).ToArray(),
-                            SaveRequest = new()
-                            {
-                                Definition = definition.Target.Definition, Json = definition.RawJson,
-                                ExpectedVersion = SharedVersion(definition.Commands.Select(command => command.ExpectedVersion)),
-                                Context = request.Context
-                            },
-                            Histories = definition.Histories
-                        }).ToArray()
-                    };
-                    var result = atomicCapture
-                        ? await snapshots!.CommitAsync(batch, scope, ct)
-                        : await store.CommitAsync(batch, ct);
-                    foreach (var definition in definitions)
-                    {
-                        var saved = result.Documents.GetValueOrDefault(definition.Target.Definition.DefinitionKey);
-                        AddApplied(outcomes, definition, saved?.Version, null, saved?.LastModifiedTime ?? group.CreatedTime);
-                    }
-                }
-                persistedGroup = nextGroup;
-                appliedKeys.UnionWith(definitions.Select(definition => definition.Target.Definition.DefinitionKey));
-                targetOutcomes.Add(new()
-                {
-                    TargetSourceKey = targetGroup.Key, RequestIds = requestIds, Status = ConfigurationMutationOutcomeStatus.Applied
-                });
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException || appliedKeys.Count > 0)
-            {
-                foreach (var requestId in requestIds)
-                    outcomes[requestId] = new() { RequestId = requestId, Status = ConfigurationMutationOutcomeStatus.Failed, ErrorMessage = exception.Message };
-                targetOutcomes.Add(new()
-                {
-                    TargetSourceKey = targetGroup.Key, RequestIds = requestIds, Status = ConfigurationMutationOutcomeStatus.Failed,
-                    ErrorMessage = exception.Message, IsConflict = exception is ConfigurationConcurrencyConflictException
-                });
-            }
         }
 
-        if (persistedGroup is not null)
+        if (committed.Documents.Count == 0) return new() { Status = ConfigurationMutationGroupApplyStatus.Applied };
+        var outcomes = new Dictionary<string, ConfigurationMutationOutcome>(StringComparer.Ordinal);
+        foreach (var definition in prepared.Definitions)
         {
-            if (!atomicCapture && scope.Any(definition => appliedKeys.Contains(definition.DefinitionKey)))
-            {
-                try { await snapshots!.CaptureAsync(scope, persistedGroup, null, CancellationToken.None); }
-                catch (Exception exception)
-                {
-                    postCommit.Add(Issue(ConfigurationPostCommitIssueKind.SnapshotCapture, store.Descriptor.StoreKey,
-                        "Configuration was saved, but snapshot capture failed.", exception));
-                }
-            }
-
-            try
-            {
-                // The target is durable. A disconnected caller cannot cancel publishing this revision.
-                await reload.ReloadRuntimeConfigurationAsync(CancellationToken.None);
-            }
-            catch (Exception exception)
-            {
-                postCommit.Add(Issue(ConfigurationPostCommitIssueKind.LocalReload, "runtime",
-                    "Configuration was saved, but the local reload failed.", exception));
-            }
-            postCommit.AddRange(await notifications.DispatchAsync(new ConfigurationReloadSignal
-            {
-                SignalId = Guid.CreateVersion7().ToString("D"), OriginInstanceId = options.Value.InstanceId, StoreKey = store.Descriptor.StoreKey,
-                Kind = ConfigurationReloadSignalKind.DefinitionsChanged,
-                Definitions = appliedKeys.Select(key => new ConfigurationReloadDefinitionVersion { DefinitionKey = key }).ToArray()
-            }, "mutation_group", CancellationToken.None));
+            var saved = committed.Documents[definition.Target.Definition.DefinitionKey]!;
+            AddApplied(outcomes, definition, saved.Version, saved.LastModifiedTime);
         }
-        var appliedCount = outcomes.Values.Count(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Applied);
-        var status = appliedCount == request.Commands.Count ? ConfigurationMutationGroupApplyStatus.Applied
-            : appliedCount > 0 ? ConfigurationMutationGroupApplyStatus.PartiallyApplied
-            : targetOutcomes.Any(target => target.IsConflict) ? ConfigurationMutationGroupApplyStatus.Conflict
-            : ConfigurationMutationGroupApplyStatus.Rejected;
-        var errors = targetOutcomes.Select(target => target.ErrorMessage).OfType<string>().Concat(postCommit.Select(issue => issue.Message));
+
+        // A cancelled HTTP request cannot turn a durable write into a failed command.
+        var warnings = new List<ConfigurationPostCommitIssue>();
+        try
+        {
+            await reload.ReloadDefinitionsAsync(group.DefinitionKeys, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            warnings.Add(Issue(ConfigurationPostCommitIssueKind.LocalReload, "runtime",
+                "Configuration was saved, but the local reload failed.", exception));
+        }
+        warnings.AddRange(await notifications.DispatchAsync(new ConfigurationReloadSignal
+        {
+            SignalId = Guid.CreateVersion7().ToString("D"), OriginInstanceId = options.Value.InstanceId,
+            StoreKey = store.Descriptor.StoreKey, Kind = ConfigurationReloadSignalKind.DefinitionsChanged,
+            Definitions = committed.Documents.Select(item => new ConfigurationReloadDefinitionVersion
+            {
+                DefinitionKey = item.Key, Version = item.Value!.Version
+            }).ToArray()
+        }, "mutation_group", CancellationToken.None));
         return new()
         {
-            Status = status, MutationGroup = persistedGroup, TargetOutcomes = targetOutcomes, PostCommitIssues = postCommit,
-            Outcomes = request.Commands.Select(command => outcomes[command.RequestId]).ToArray(),
-            Message = string.Join(Environment.NewLine, errors)
+            Status = ConfigurationMutationGroupApplyStatus.Applied, MutationGroup = group, PostCommitIssues = warnings,
+            Outcomes = request.Commands.Select(command => outcomes[command.RequestId]).ToArray()
         };
     }
 
@@ -199,13 +140,10 @@ internal sealed class ConfigurationMutationGroupApplyService(
             throw new ArgumentException("Mutation request IDs must be unique.");
 
         var grouped = request.Commands.GroupBy(command => command.DefinitionKey, StringComparer.OrdinalIgnoreCase).ToArray();
-        var definitions = observedTargets is null
-            ? await resolver.ResolveActiveAsync(grouped.Select(group => group.Key).ToArray(), ct)
-            : observedTargets.Values.Select(target => target.Definition).ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
         var affected = new List<ConfigurationDefinition>();
         foreach (var commands in grouped)
         {
-            if (!definitions.TryGetValue(commands.Key, out var definition) || definition.Kind == ConfigurationKind.Startup)
+            if (!registry.TryGet(commands.Key, out var definition) || definition is not { Kind: ConfigurationKind.Managed })
             {
                 issues.Add(new() { DefinitionKey = commands.Key, LogicalPath = LogicalPath.Root,
                     Code = ConfigurationValidationIssueCode.InvalidPath, Message = $"Definition '{commands.Key}' is not an active Managed definition." });
@@ -261,7 +199,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
                     {
                         HistoryId = $"{groupId}:{commandOrder++:D8}", DefinitionKey = definition.DefinitionKey,
                         LogicalPath = normalized.LogicalPath, ConfigurationPath = pathProjector.Project(definition.SectionPath, normalized.LogicalPath),
-                        TargetKind = target.Kind, TargetSourceKey = target.SourceKey, MutationKind = normalized.MutationKind,
+                    MutationKind = normalized.MutationKind,
                         State = normalized.MutationKind == ConfigurationMutationKind.Remove ? ConfigurationValueState.Removed : ConfigurationValueState.Active,
                         OldValue = old, NewValue = normalized.MutationKind == ConfigurationMutationKind.Remove
                             ? ConfigurationStoredValue.Null : editor.ReadValue(definition, json, normalized.LogicalPath) ?? normalized.Value,
@@ -279,19 +217,14 @@ internal sealed class ConfigurationMutationGroupApplyService(
 
             if (issues.Count != beforeIssues) continue;
             using var candidate = (ConfigurationRoot)ConfigurationTargetReader.CreateCandidate(target, json, snapshot);
-            if (definition.Origin == ConfigurationDefinitionOrigin.LocalScan)
+            object instance;
+            try { instance = materializer.Materialize(definition, candidate); }
+            catch (Exception exception)
             {
-                object instance;
-                try { instance = materializer.Materialize(definition, candidate); }
-                catch (Exception exception)
-                {
-                    issues.Add(ConfigurationValidator.InvalidType(definition.DefinitionKey, LogicalPath.Root, exception.GetBaseException().Message));
-                    continue;
-                }
-                issues.AddRange(validator.Validate(instance));
+                issues.Add(ConfigurationValidator.InvalidType(definition.DefinitionKey, LogicalPath.Root, exception.GetBaseException().Message));
+                continue;
             }
-            else
-                issues.AddRange(validator.ValidatePortable(definition, materializer.ReadConfigurationJson(definition, candidate)));
+            issues.AddRange(validator.Validate(instance));
 
             prepared.Add(new(target, json, normalizedCommands, histories));
         }
@@ -305,15 +238,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
         return distinct.Length == 0 ? null : distinct[0];
     }
 
-    private static string? SharedRevision(IEnumerable<string?> revisions)
-    {
-        var distinct = revisions.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (distinct.Length > 1) throw new ConfigurationConcurrencyConflictException("Commands for the same JSON file have different expected revisions.");
-        return distinct.FirstOrDefault();
-    }
-
     private static void AddApplied(Dictionary<string, ConfigurationMutationOutcome> outcomes, PreparedDefinition prepared,
-        long? version, string? revision, DateTimeOffset modifiedTime)
+        long version, DateTimeOffset modifiedTime)
     {
         foreach (var command in prepared.Commands)
         {
@@ -324,8 +250,8 @@ internal sealed class ConfigurationMutationGroupApplyService(
                 RequestId = command.RequestId, Status = ConfigurationMutationOutcomeStatus.Applied,
                 Result = new()
                 {
-                    DefinitionKey = definition.DefinitionKey, LogicalPath = command.LogicalPath, TargetSourceKey = prepared.Target.SourceKey,
-                    NewVersion = version, NewRevision = revision, ModifiedTime = modifiedTime, RequiresRestart = behavior.RequiresProcessRestart()
+                    DefinitionKey = definition.DefinitionKey, LogicalPath = command.LogicalPath,
+                    NewVersion = version, ModifiedTime = modifiedTime, RequiresRestart = behavior.RequiresProcessRestart()
                 }
             };
         }

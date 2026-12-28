@@ -74,11 +74,23 @@ public sealed class AIConfigurationStartupValidationTests
         };
         var revision = workspace.Revision(0);
         var registry = workspace.Services.GetRequiredService<IConfigurationDefinitionRegistry>();
-        await workspace.Services.GetRequiredService<IConfigurationStore>().SaveAsync(new()
+        await workspace.Services.GetRequiredService<IConfigurationStore>().CommitAsync(new()
         {
-            Definition = registry.GetRequired(revision.DefinitionKey),
-            ExpectedVersion = revision.Version!.Value,
-            Json = JsonSerializer.Serialize(new OptionsAIProviders { Providers = [invalid] })
+            MutationGroup = new()
+            {
+                GroupId = Guid.NewGuid().ToString("D"), Label = "Fixture setup", DefinitionKeys = [revision.DefinitionKey],
+                MutationCount = 1, CreatedTime = DateTimeOffset.UtcNow
+            },
+            Items = [new()
+            {
+                SaveRequest = new()
+                {
+                    Definition = registry.GetRequired(revision.DefinitionKey),
+                    ExpectedVersion = revision.Version,
+                    Json = JsonSerializer.Serialize(new OptionsAIProviders { Providers = [invalid] })
+                },
+                Histories = []
+            }]
         }, TestContext.Current.CancellationToken);
         await workspace.RestartAsync();
 

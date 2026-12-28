@@ -5,6 +5,8 @@ namespace Monica.Configuration.Models;
 /// </summary>
 public sealed record ConfigurationSnapshotRestoreRequest
 {
+    /// <summary>Reviewed document revisions, including unchanged rows and absent keys (zero).</summary>
+    public required IReadOnlyDictionary<string, long> ExpectedVersions { get; init; }
     /// <summary>
     /// Gets the configuration snapshot to restore.
     /// </summary>

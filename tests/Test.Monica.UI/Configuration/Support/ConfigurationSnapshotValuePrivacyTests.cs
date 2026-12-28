@@ -61,13 +61,13 @@ internal static class SnapshotPrivacyTestData
 
     internal static ConfigurationSnapshotDocument Document(string json) => new()
     {
-        DefinitionKey = DefinitionKey, DisplayName = "Review", TargetSourceKey = "monica:effective", RawJson = json
+        DefinitionKey = DefinitionKey, DisplayName = "Review", RawJson = json
     };
 
     internal static ConfigurationDefinition Definition() => new()
     {
         DefinitionKey = DefinitionKey, DisplayName = "Review", SectionPath = "Review", ClrTypeName = "ReviewOptions",
-        FromProject = "Review", SchemaHash = "schema", SchemaVersion = 1,
+        FromProject = "Review",
         Root = Node("Root") with { NodeKind = ConfigurationNodeKind.Object, Children = [Node("Value")] }
     };
 

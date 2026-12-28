@@ -16,7 +16,6 @@ internal static class TestConfigurationFactory
             DisplayName = "Test App",
             ClrTypeName = typeof(TestConfigurationFactory).AssemblyQualifiedName!,
             FromProject = FromProject,
-            SchemaHash = "sha256:test",
             Root = RootNode()
         };
     }

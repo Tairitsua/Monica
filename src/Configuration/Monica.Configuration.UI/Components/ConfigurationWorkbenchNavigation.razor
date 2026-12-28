@@ -1,6 +1,6 @@
 @using Monica.UI.Shared.Components.Navigation
-@implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject ConfigurationStateStore Drafts
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -8,17 +8,24 @@
 <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Navigation"]">
     <a href="@ConfigurationUiRoutes.STATE_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STATE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1.25rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
     <a href="@ConfigurationUiRoutes.HISTORY_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.HISTORY_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1.25rem" /><span>@L["Workbench:History"]</span></a>
-    <a href="@ConfigurationUiRoutes.SOURCES_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.SOURCES_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Sources"]</span></a>
-    <a href="@ConfigurationUiRoutes.STORAGE_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STORAGE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
-    <a href="@ConfigurationUiRoutes.DEBUG_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.DEBUG_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
+        <a href="@ConfigurationUiRoutes.SOURCES_ROUTE.TrimStart('/')" aria-current="@(IsDiagnostics ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Diagnostics"]</span></a>
 </MoWorkbenchNavigation>
 </div>
+@if (IsDiagnostics)
+{
+    <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Diagnostics"]">
+    <a href="@ConfigurationUiRoutes.SOURCES_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.SOURCES_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Sources"]</span></a>
+    <a href="@ConfigurationUiRoutes.STORAGE_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STORAGE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
+        <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive">
+    <a href="@ConfigurationUiRoutes.DEBUG_ROUTE.TrimStart('/')" aria-current="@(ActiveRoute == ConfigurationUiRoutes.DEBUG_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
+        </MoAuthorize>
+    </MoWorkbenchNavigation>
+}
 @if (Facade.MaintenanceReadOnlyReason is not null)
 {
     <div role="status" class="cfg-mode-note mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Lock" Size="18px" />
         <div><strong>@L["Console:Manual"]</strong><p>@L["Console:ManualNote"]</p></div></div>
 }
-@if (_metadata is not null) { <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="@_metadata" /> }
 
 @if (!string.IsNullOrWhiteSpace(InspectDefinition))
 {
@@ -26,29 +33,8 @@
 }
 
 @code {
-    /// <summary>The accepted observation that triggers a new metadata availability check on diagnostic routes.</summary>
-    [Parameter] public DateTimeOffset? ObservedAt { get; set; }
-    private readonly OperationLifetime _lifetime = new();
-    private ConfigurationMetadataStoreDiagnostic? _metadata;
-    private DateTimeOffset? _checkedAt;
-    private bool _started;
-    private long _generation;
-
-    protected override Task OnParametersSetAsync()
-    {
-        if (!Facade.HasManagedStore || ActiveRoute is ConfigurationUiRoutes.STATE_ROUTE or ConfigurationUiRoutes.HISTORY_ROUTE ||
-            (_started && ObservedAt == _checkedAt)) return Task.CompletedTask;
-        _checkedAt = ObservedAt;
-        _started = true;
-        var generation = ++_generation;
-        return _lifetime.RunAsync(async token =>
-        {
-            var result = await Facade.GetDefinitionCatalogAsync();
-            if (!token.IsCancellationRequested && generation == _generation) _metadata = result.Data?.StoreDiagnostic;
-        });
-    }
-
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+    private bool IsDiagnostics => ActiveRoute is ConfigurationUiRoutes.SOURCES_ROUTE
+        or ConfigurationUiRoutes.STORAGE_ROUTE or ConfigurationUiRoutes.DEBUG_ROUTE;
 
     [SupplyParameterFromQuery(Name = "inspectDef")] private string? InspectDefinition { get; set; }
     [SupplyParameterFromQuery(Name = "inspectPath")] private string? InspectPath { get; set; }

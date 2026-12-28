@@ -45,27 +45,11 @@ internal static class BuildingBlockConfigurationReloadBehaviorEnricher
         }
 
         if (configurationUnit.InferredReloadBehavior is not { } inferredBehavior)
-        {
-            if (configurationUnit.ConfigurationDependencies.Count == 0
-                && definition.ReloadBehaviorObservationKind != ConfigurationReloadBehaviorObservationKind.Declared)
-            {
-                definitionRegistry.Register(definition with
-                {
-                    ReloadBehavior = ConfigurationReloadBehavior.Unknown,
-                    ReloadBehaviorObservationKind = ConfigurationReloadBehaviorObservationKind.NotConsumed
-                });
-            }
-
             return;
-        }
 
-        if (definition.ReloadBehaviorObservationKind != ConfigurationReloadBehaviorObservationKind.Declared)
+        if (definition.ReloadBehavior is ConfigurationReloadBehavior.Unknown or ConfigurationReloadBehavior.Inherit)
         {
-            definitionRegistry.Register(definition with
-            {
-                ReloadBehavior = inferredBehavior,
-                ReloadBehaviorObservationKind = ConfigurationReloadBehaviorObservationKind.Inferred
-            });
+            definitionRegistry.Register(definition with { ReloadBehavior = inferredBehavior });
             return;
         }
 

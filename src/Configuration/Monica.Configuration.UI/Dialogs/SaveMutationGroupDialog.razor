@@ -1,6 +1,5 @@
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
-@inject Microsoft.Extensions.Options.IOptions<ModuleConfigurationUIOption> UIOptions
 @implements IAsyncDisposable
 
 <MoDialog Class="configuration-save-group-dialog" Width="1160px" Dismissible="@(!_saving)" DismissOnBackdrop="false">
@@ -38,10 +37,6 @@
                 <p class="mo-text mo-text--label">@L["Workbench:PendingCount", Changes.Count]</p>
                 <ConfigurationPendingReviewList Changes="Changes" ActionsDisabled="@_saving" JumpChange="Jump" />
                 <ConfigurationValidationIssueList Issues="@Issues" ActionsDisabled="@_saving" JumpRequested="JumpIssue" />
-                @if (UIOptions.Value.EnableAffectedServiceConfirmation && (_impact is not null || _impactError is not null))
-                {
-                    <ConfigurationAffectedServiceConfirmationDialog ChangeCount="@Changes.Count" Impact="@_impact" AnalysisError="@_impactError" />
-                }
             </section>
         </div>
     </ChildContent>
@@ -70,8 +65,6 @@
     private string _label = string.Empty;
     private string? _reason;
     private string? _error;
-    private string? _impactError;
-    private ConfigurationDefinitionChangeImpact? _impact;
     private ConfigurationMutationGroupValidationPreview? _preview;
     private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];
     private bool _loading = true;
@@ -95,14 +88,6 @@
                 if (_operations.IsRetired) return;
                 _preview = preview.Data;
                 if (preview.IsFailure()) _error = preview.Message ?? L["Common:Errors:LoadFailed"];
-                if (UIOptions.Value.EnableAffectedServiceConfirmation)
-                {
-                    var impact = await Facade.GetDefinitionChangeImpactAsync(Changes.Select(change => new ConfigurationParameterChangeTarget
-                    { DefinitionKey = change.DefinitionKey, LogicalPath = change.LogicalPath }).ToArray());
-                    if (_operations.IsRetired) return;
-                    _impact = impact.Data;
-                    if (impact.IsFailure()) _impactError = impact.Message ?? L["Common:Errors:LoadFailed"];
-                }
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }

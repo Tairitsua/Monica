@@ -44,7 +44,7 @@ public partial class ConfigurationSourceFileDialog
             await RetireAsync();
             return;
         }
-        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+        _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -133,22 +133,10 @@ public partial class ConfigurationSourceFileDialog
         if (!summaries.IsFailure() && summaries.Data is { } summaryList)
         {
             return summaryList
-                .Where(static summary => summary.LifecycleState == ConfigurationDefinitionLifecycleState.Active)
                 .Select(static summary => summary.DefinitionKey)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }
-
-        var catalog = await Facade.GetDefinitionCatalogAsync();
-        if (!catalog.IsFailure() && catalog.Data is { StoreDiagnostic: null } catalogData)
-        {
-            var active = catalogData.Definitions
-                .Where(static summary => summary.LifecycleState == ConfigurationDefinitionLifecycleState.Active).ToArray();
-            if (active.All(static summary => summary.CanManage))
-                return active.Select(static summary => summary.DefinitionKey)
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        }
-
         throw new InvalidOperationException(L["Common:Errors:LoadFailed"].Value);
     }
 

@@ -79,7 +79,7 @@
                     {
                         <a class="configuration-snapshot-scope-item" @key="definition.Key" href="@Navigation.Inspect(definition.Key)">
                             <strong>@definition.DisplayName</strong>
-                            <code title="@definition.TargetSourceKey">@definition.Key · @definition.TargetSourceKey</code>
+                            <code>@definition.Key</code>
                         </a>
                     }
                 </div>
@@ -145,7 +145,7 @@
                         return;
                     }
                     _capturedDefinitions = saved.Definitions
-                        .Select(definition => new CaptureDefinition(definition.DefinitionKey, definition.DisplayName, definition.TargetSourceKey))
+                        .Select(definition => new CaptureDefinition(definition.DefinitionKey, definition.DisplayName))
                         .ToArray();
                     _scopeLoaded = true;
                 });
@@ -158,5 +158,5 @@
     /// <summary>Retires an in-flight archive read and prevents late scope adoption.</summary>
     public ValueTask DisposeAsync() => _scopeLifetime.RetireAsync();
 
-    private sealed record CaptureDefinition(string Key, string DisplayName, string TargetSourceKey);
+    private sealed record CaptureDefinition(string Key, string DisplayName);
 }

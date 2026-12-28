@@ -12,18 +12,6 @@ internal sealed partial class DatabaseConfigurationStore
     private const int HISTORY_ID_QUERY_BATCH_SIZE = 500;
 
     /// <inheritdoc />
-    public async Task AppendHistoryAsync(
-        ConfigurationValueHistory history,
-        CancellationToken cancellationToken)
-    {
-        await database.ExecuteAsync(async (dbContext, token) =>
-        {
-            dbContext.ConfigurationValueHistories.Add(ConfigurationHistoryMapper.ToEntity(history));
-            await dbContext.SaveChangesAsync(token);
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
     public async Task<IReadOnlyList<ConfigurationValueHistory>> QueryHistoryAsync(
         DateTimeOffset? from,
         DateTimeOffset? to,
@@ -40,8 +28,7 @@ internal sealed partial class DatabaseConfigurationStore
                     to,
                     definitionKey,
                     logicalPath,
-                    mutationGroupId,
-                    targetKind: null)
+                    mutationGroupId)
                 .OrderByDescending(history => history.ModifiedTime)
                 .ThenByDescending(history => history.Version)
                 .ThenByDescending(history => history.HistoryId)
@@ -64,42 +51,18 @@ internal sealed partial class DatabaseConfigurationStore
                 request.To,
                 request.DefinitionKey,
                 request.LogicalPath,
-                request.MutationGroupId,
-                request.TargetKind);
-            var unitQuery = historyQuery
-                .GroupBy(history => new
-                {
-                    UnitKind = history.MutationGroupId == null
-                        ? (int)ConfigurationHistoryUnitKind.StandaloneHistory
-                        : (int)ConfigurationHistoryUnitKind.MutationGroup,
-                    UnitId = history.MutationGroupId ?? history.HistoryId
-                })
-                .Select(group => new
-                {
-                    group.Key.UnitKind,
-                    group.Key.UnitId,
-                    ModifiedTime = group.Max(history => history.ModifiedTime),
-                    Version = group.Max(history => history.Version)
-                });
+                    request.MutationGroupId);
+            var groups = historyQuery.GroupBy(row => row.MutationGroupId)
+                .Select(group => new { GroupId = group.Key, ModifiedTime = group.Max(row => row.ModifiedTime) });
             if (request.Cursor is { } cursor)
             {
-                var cursorTime = cursor.ModifiedTime.UtcDateTime;
-                var cursorUnitKind = (int)cursor.UnitKind;
-                unitQuery = unitQuery.Where(unit =>
-                    unit.ModifiedTime < cursorTime
-                    || unit.ModifiedTime == cursorTime && unit.Version < cursor.Version
-                    || unit.ModifiedTime == cursorTime && unit.Version == cursor.Version
-                    && unit.UnitKind < cursorUnitKind
-                    || unit.ModifiedTime == cursorTime && unit.Version == cursor.Version
-                    && unit.UnitKind == cursorUnitKind
-                    && string.Compare(unit.UnitId, cursor.UnitId) < 0);
+                var time = cursor.ModifiedTime.UtcDateTime;
+                groups = groups.Where(group => group.ModifiedTime < time ||
+                    group.ModifiedTime == time && string.Compare(group.GroupId, cursor.GroupId) < 0);
             }
 
-            var candidates = await unitQuery
-                .OrderByDescending(unit => unit.ModifiedTime)
-                .ThenByDescending(unit => unit.Version)
-                .ThenByDescending(unit => unit.UnitKind)
-                .ThenByDescending(unit => unit.UnitId)
+            var candidates = await groups.OrderByDescending(group => group.ModifiedTime)
+                .ThenByDescending(group => group.GroupId)
                 .Take(request.PageSize + 1)
                 .ToArrayAsync(token);
             var selectedUnits = candidates.Take(request.PageSize).ToArray();
@@ -113,18 +76,9 @@ internal sealed partial class DatabaseConfigurationStore
                 };
             }
 
-            var groupIds = selectedUnits
-                .Where(static unit => unit.UnitKind == (int)ConfigurationHistoryUnitKind.MutationGroup)
-                .Select(static unit => unit.UnitId)
-                .ToArray();
-            var standaloneHistoryIds = selectedUnits
-                .Where(static unit => unit.UnitKind == (int)ConfigurationHistoryUnitKind.StandaloneHistory)
-                .Select(static unit => unit.UnitId)
-                .ToArray();
+            var groupIds = selectedUnits.Select(group => group.GroupId).ToArray();
             var entities = await historyQuery
-                .Where(history =>
-                    history.MutationGroupId != null && groupIds.Contains(history.MutationGroupId)
-                    || history.MutationGroupId == null && standaloneHistoryIds.Contains(history.HistoryId))
+                .Where(history => groupIds.Contains(history.MutationGroupId))
                 .OrderByDescending(history => history.ModifiedTime)
                 .ThenByDescending(history => history.Version)
                 .ThenByDescending(history => history.HistoryId)
@@ -138,9 +92,7 @@ internal sealed partial class DatabaseConfigurationStore
                     ? new ConfigurationHistoryCursor
                     {
                         ModifiedTime = ConfigurationPersistenceValueConverter.ToUtcOffset(lastUnit.ModifiedTime),
-                        Version = lastUnit.Version,
-                        UnitKind = (ConfigurationHistoryUnitKind)lastUnit.UnitKind,
-                        UnitId = lastUnit.UnitId
+                        GroupId = lastUnit.GroupId
                     }
                     : null,
                 HasMore = hasMore
@@ -186,26 +138,6 @@ internal sealed partial class DatabaseConfigurationStore
             }
 
             return histories;
-        }, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task UpsertGroupAsync(
-        ConfigurationMutationGroup group,
-        CancellationToken cancellationToken)
-    {
-        await database.ExecuteAsync(async (dbContext, token) =>
-        {
-            var entity = await dbContext.ConfigurationMutationGroups
-                .FirstOrDefaultAsync(candidate => candidate.GroupId == group.GroupId, token);
-            if (entity is null)
-            {
-                entity = new ConfigurationMutationGroupEntity { GroupId = group.GroupId };
-                dbContext.ConfigurationMutationGroups.Add(entity);
-            }
-
-            ConfigurationHistoryMapper.ApplyTo(group, entity);
-            await dbContext.SaveChangesAsync(token);
         }, cancellationToken);
     }
 
@@ -297,8 +229,7 @@ internal sealed partial class DatabaseConfigurationStore
         DateTimeOffset? to,
         string? definitionKey,
         LogicalPath? logicalPath,
-        string? mutationGroupId,
-        ConfigurationMutationTargetKind? targetKind)
+        string? mutationGroupId)
     {
         if (from is not null)
         {
@@ -327,12 +258,6 @@ internal sealed partial class DatabaseConfigurationStore
         if (!string.IsNullOrWhiteSpace(mutationGroupId))
         {
             query = query.Where(history => history.MutationGroupId == mutationGroupId);
-        }
-
-        if (targetKind is not null)
-        {
-            var targetKindName = targetKind.Value.ToString();
-            query = query.Where(history => history.TargetKind == targetKindName);
         }
 
         return query;

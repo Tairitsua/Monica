@@ -22,7 +22,6 @@ public sealed record ConfigurationReloadStatusReport
 
     /// <summary>
     /// Gets per-definition runtime/store version comparisons for definitions owned by the Monica store.
-    /// Managed JSON files use file revisions instead of numeric store versions.
     /// </summary>
     public IReadOnlyList<ConfigurationDefinitionReloadStatus> Definitions { get; init; } = [];
 

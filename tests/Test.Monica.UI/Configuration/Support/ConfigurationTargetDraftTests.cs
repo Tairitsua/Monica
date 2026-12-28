@@ -26,28 +26,7 @@ public sealed class ConfigurationTargetDraftTests
         Assert.Equal("\"stored\"", change.OriginalValue!.Json);
         var command = change.ToCommand();
         Assert.Equal(7, command.ExpectedVersion);
-        Assert.Null(command.ExpectedRevision);
         Assert.Equal("\"changed\"", command.Value.Json);
-    }
-
-    [Fact]
-    public void FileDraft_ShouldKeepObservedRevisionAcrossDefinitionsSharingTheFile()
-    {
-        var state = State("""{"Value":"old"}""") with
-        {
-            WriteTargetKind = ConfigurationMutationTargetKind.ManagedJsonFile,
-            TargetSourceKey = "mounted-json", TargetRevision = "first", EffectiveValueVersion = null
-        };
-        var store = new ConfigurationStateStore();
-        var first = Assert.Single(_drafts.Analyze(state, state.Definition.Root, """{"Value":"new"}""").Changes);
-        store.Stage(first);
-        var second = first with { DefinitionKey = "second-definition", ExpectedRevision = "new revision" };
-        store.Stage(second);
-        Assert.All(store.GetPending(), change =>
-        {
-            Assert.Null(change.ToCommand().ExpectedVersion);
-            Assert.Equal("first", change.ToCommand().ExpectedRevision);
-        });
     }
 
     [Fact]
@@ -126,8 +105,7 @@ public sealed class ConfigurationTargetDraftTests
                 Root = definition.Root with { Children = [SnapshotPrivacyTestData.Node("Value"),
                     SnapshotPrivacyTestData.Node("Secret") with { IsSensitive = true }] }
             },
-            TargetJson = json, WriteTargetKind = ConfigurationMutationTargetKind.MonicaEffectiveStore,
-            TargetSourceKey = "monica:effective", EffectiveValueVersion = 7
+            TargetJson = json, EffectiveValueVersion = 7
         };
     }
 }

@@ -21,9 +21,5 @@ public sealed class ConfigurationMutationGroupEntity
 
     public string? ModifierName { get; set; }
 
-    public DateTime? RolledBackTime { get; set; }
-
-    public string? RolledBackGroupId { get; set; }
-
-    public string Status { get; set; } = "";
+    public string? RevertsGroupId { get; set; }
 }

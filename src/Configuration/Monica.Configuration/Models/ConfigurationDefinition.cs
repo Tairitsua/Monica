@@ -30,13 +30,11 @@ public sealed record ConfigurationDefinition
 
     /// <summary>
     /// Gets the owning options type identity.
-    /// Local scanned definitions keep the assembly-qualified name so defaults can be constructed.
-    /// Published metadata definitions keep a compact display/search identity because remote services cannot instantiate the type.
     /// </summary>
     public required string ClrTypeName { get; init; }
 
     /// <summary>
-    /// Gets the assembly name of the project that published this definition.
+    /// Gets the assembly name of the project that declares this definition.
     /// </summary>
     public required string FromProject { get; init; }
 
@@ -45,21 +43,8 @@ public sealed record ConfigurationDefinition
     /// </summary>
     public string? Category { get; init; }
 
-    /// <summary>
-    /// Gets the schema version published by the owner.
-    /// </summary>
-    public int SchemaVersion { get; init; } = 1;
-
-    /// <summary>
-    /// Gets the current persisted definition revision. The revision advances for every effective metadata or schema
-    /// change, while <see cref="SchemaVersion"/> advances only when the schema hash changes.
-    /// </summary>
-    public int DefinitionRevision { get; init; }
-
-    /// <summary>
-    /// Gets the schema hash used to detect drift across services.
-    /// </summary>
-    public required string SchemaHash { get; init; }
+    // The local binding plan lives with its scanned definition and never enters a wire model.
+    internal Services.Support.ConfigurationObjectNodeDescriptor Binding { get; init; } = null!;
 
     /// <summary>
     /// Gets the default reload behavior for the definition.
@@ -67,24 +52,9 @@ public sealed record ConfigurationDefinition
     public ConfigurationReloadBehavior ReloadBehavior { get; init; } = ConfigurationReloadBehavior.Unknown;
 
     /// <summary>
-    /// Gets how the current service obtained <see cref="ReloadBehavior"/> for publication.
-    /// </summary>
-    /// <remarks>
-    /// Definitions created without explicit provenance default to <see cref="ConfigurationReloadBehaviorObservationKind.Unresolved"/>.
-    /// Publication treats a concrete behavior on such a definition as a declared value so manually constructed definitions remain unambiguous.
-    /// </remarks>
-    public ConfigurationReloadBehaviorObservationKind ReloadBehaviorObservationKind { get; init; } =
-        ConfigurationReloadBehaviorObservationKind.Unresolved;
-
-    /// <summary>
     /// Gets the root node of the configuration schema tree.
     /// </summary>
     public required ConfigurationNodeDefinition Root { get; init; }
-
-    /// <summary>
-    /// Gets where this definition was resolved from for the current process.
-    /// </summary>
-    public ConfigurationDefinitionOrigin Origin { get; init; } = ConfigurationDefinitionOrigin.LocalScan;
 
     /// <summary>
     /// Determines whether a flattened Microsoft configuration path is sensitive according to this definition,

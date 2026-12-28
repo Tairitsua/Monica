@@ -9,36 +9,18 @@ public sealed record ConfigurationHistoryCursor
     /// Gets the newest modification time within the mutation unit.
     /// </summary>
     public required DateTimeOffset ModifiedTime { get; init; }
-
-    /// <summary>
-    /// Gets the highest configuration version within the mutation unit.
-    /// </summary>
-    public required long Version { get; init; }
-
-    /// <summary>
-    /// Gets whether the unit represents a standalone history row or a persisted mutation group.
-    /// </summary>
-    public required ConfigurationHistoryUnitKind UnitKind { get; init; }
-
-    /// <summary>
-    /// Gets the non-empty history or mutation-group identity for the unit.
-    /// </summary>
-    public required string UnitId { get; init; }
+    /// <summary>Stable group identity for equal timestamps.</summary>
+    public required string GroupId { get; init; }
 
     /// <summary>
     /// Validates that the cursor identifies a supported, concrete mutation unit.
     /// </summary>
-    /// <exception cref="ArgumentException">Thrown when the unit kind or identity is invalid.</exception>
+    /// <exception cref="ArgumentException">Thrown when the group identity is invalid.</exception>
     public void Validate()
     {
-        if (!Enum.IsDefined(UnitKind))
+        if (string.IsNullOrWhiteSpace(GroupId))
         {
-            throw new ArgumentException($"Unsupported history unit kind '{UnitKind}'.", nameof(UnitKind));
-        }
-
-        if (string.IsNullOrWhiteSpace(UnitId))
-        {
-            throw new ArgumentException("The history continuation cursor requires a unit identity.", nameof(UnitId));
+            throw new ArgumentException("The history continuation cursor requires a group identity.", nameof(GroupId));
         }
     }
 }

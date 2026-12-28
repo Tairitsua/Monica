@@ -28,8 +28,7 @@ internal sealed class ConfigurationSourceInspector(
     ConfigurationRuntimeContext runtimeContext,
     IConfigurationDefinitionRegistry definitionRegistry,
     ConfigurationPathProjector pathProjector,
-    IOptions<ModuleConfigurationOption> moduleOptions,
-    ConfigurationDefinitionResolver? definitionResolver = null)
+    IOptions<ModuleConfigurationOption> moduleOptions)
     : IConfigurationSourceInspector
 {
     private static readonly JsonSerializerOptions READABLE_JSON_OPTIONS = new()
@@ -54,9 +53,8 @@ internal sealed class ConfigurationSourceInspector(
             return [];
         }
 
-        var managedSources = ManagedJsonConfigurationSourceRegistry.Get(runtimeContext.Configuration);
         return root.Providers
-            .Select((provider, index) => BuildDescriptor(provider, index, managedSources))
+            .Select((provider, index) => BuildDescriptor(provider, index))
             .ToArray();
     }
 
@@ -115,8 +113,7 @@ internal sealed class ConfigurationSourceInspector(
                 .ToArray();
         }
 
-        var managedSources = ManagedJsonConfigurationSourceRegistry.Get(runtimeContext.Configuration);
-        var descriptors = root.Providers.Select((provider, index) => BuildDescriptor(provider, index, managedSources))
+        var descriptors = root.Providers.Select((provider, index) => BuildDescriptor(provider, index))
             .ToDictionary(source => source.PriorityIndex);
         var providers = root.Providers.ToArray();
         var sources = new List<RuntimeConfigurationSource>(descriptors.Count);
@@ -249,7 +246,7 @@ internal sealed class ConfigurationSourceInspector(
             return [];
         }
 
-        var definitions = await GetKnownDefinitionsAsync(cancellationToken);
+        var definitions = definitionRegistry.GetAll();
         var sources = GetSources();
         var providers = root.Providers.ToArray();
         var sourcesByPriority = sources.ToDictionary(source => source.PriorityIndex);
@@ -411,7 +408,7 @@ internal sealed class ConfigurationSourceInspector(
         var text = File.Exists(source.PhysicalPath)
             ? await File.ReadAllTextAsync(source.PhysicalPath, cancellationToken)
             : "{}";
-        var definitions = await GetKnownDefinitionsAsync(cancellationToken);
+        var definitions = definitionRegistry.GetAll();
         var root = NormalizeKnownRegexPatternPaths(
             JsonNode.Parse(text, documentOptions: JSON_DOCUMENT_OPTIONS) ?? new JsonObject(),
             definitions);
@@ -733,8 +730,7 @@ internal sealed class ConfigurationSourceInspector(
 
     private ConfigurationSourceDescriptor BuildDescriptor(
         IConfigurationProvider provider,
-        int index,
-        IReadOnlyList<ManagedJsonConfigurationSourceRegistration> managedSources)
+        int index)
     {
         if (provider is ConfigurationProviderSnapshot snapshot)
         {
@@ -775,7 +771,7 @@ internal sealed class ConfigurationSourceInspector(
 
         if (provider is JsonConfigurationProvider jsonProvider)
         {
-            return BuildJsonDescriptor(jsonProvider, index, managedSources);
+            return BuildJsonDescriptor(jsonProvider, index);
         }
 
         var providerType = provider.GetType();
@@ -801,8 +797,7 @@ internal sealed class ConfigurationSourceInspector(
 
     private ConfigurationSourceDescriptor BuildJsonDescriptor(
         JsonConfigurationProvider provider,
-        int index,
-        IReadOnlyList<ManagedJsonConfigurationSourceRegistration> managedSources)
+        int index)
     {
         var source = provider.Source;
         var sourcePath = source.Path ?? string.Empty;
@@ -810,34 +805,22 @@ internal sealed class ConfigurationSourceInspector(
             ? null
             : source.FileProvider?.GetFileInfo(sourcePath)?.PhysicalPath;
         var normalizedPhysicalPath = string.IsNullOrWhiteSpace(physicalPath) ? null : Path.GetFullPath(physicalPath);
-        var managed = FindManagedRegistration(sourcePath, normalizedPhysicalPath, managedSources);
-        var canWrite = managed is not null && provider is not IDeploymentConfigurationProvider;
 
         return new ConfigurationSourceDescriptor
         {
-            SourceKey = managed?.SourceKey ?? $"json:{index}",
+            SourceKey = $"json:{index}",
             PriorityIndex = index,
-            DisplayName = managed?.DisplayName ?? Path.GetFileName(sourcePath),
+            DisplayName = Path.GetFileName(sourcePath),
             ProviderType = provider.GetType().FullName ?? provider.GetType().Name,
             Kind = ConfigurationSourceKind.JsonFile,
-            IsManagedByMonica = managed is not null,
-            IsWritable = canWrite,
-            ReadOnlyReason = canWrite ? null : "Only explicitly managed JSON files can be written.",
+            IsManagedByMonica = false,
+            IsWritable = false,
+            ReadOnlyReason = "Deployment inputs are read-only.",
             SourcePath = sourcePath,
             PhysicalPath = normalizedPhysicalPath,
             Optional = source.Optional,
             ReloadOnChange = source.ReloadOnChange,
-            Description = managed?.Description
         };
-    }
-
-    private static ManagedJsonConfigurationSourceRegistration? FindManagedRegistration(
-        string sourcePath,
-        string? physicalPath,
-        IReadOnlyList<ManagedJsonConfigurationSourceRegistration> registrations)
-    {
-        return registrations.FirstOrDefault(registration =>
-            string.Equals(registration.PhysicalPath, physicalPath, StringComparison.OrdinalIgnoreCase));
     }
 
     private static JsonNode NormalizeKnownRegexPatternPaths(
@@ -856,13 +839,6 @@ internal sealed class ConfigurationSourceInspector(
         return normalized;
     }
 
-    private async Task<IReadOnlyList<ConfigurationDefinition>> GetKnownDefinitionsAsync(
-        CancellationToken cancellationToken)
-    {
-        return definitionResolver is null
-            ? definitionRegistry.GetAll().ToArray()
-            : await definitionResolver.GetMergedDefinitionsAsync(cancellationToken);
-    }
 
     private static JsonNode NormalizePath(
         JsonNode root,

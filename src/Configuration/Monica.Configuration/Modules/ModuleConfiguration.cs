@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Configuration;
 using Monica.Core.ApplicationRoles;
@@ -52,7 +54,7 @@ public static class ModuleConfigurationBuilderExtensions
         /// Registers the schema-first Monica configuration module from one immutable input plan.
         /// </summary>
         /// <param name="inputPlan">
-        /// The store, section-path convention, and ordered managed JSON sources shared by startup and runtime.
+        /// The store, section-path convention and seed inputs shared by startup and runtime.
         /// </param>
         /// <param name="action">Optional remaining module option configuration.</param>
         /// <returns>The host-bound configuration module registration.</returns>
@@ -115,9 +117,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         [typeof(OptionsBuilder<>), typeof(IConfiguration), typeof(string)]);
 
     private readonly ConfigurationDefinitionRegistry _definitionRegistry = new();
-    private readonly ConfigurationLocalDefinitionRegistry _localDefinitionRegistry = new();
     private readonly ConfigurationRuntimeContext _runtimeContext = new();
-    private readonly ConfigurationSchemaHasher _schemaHasher = new();
     private readonly MonicaConfigurationProviderAccessor _providerAccessor = new();
     private IServiceCollection? _services;
 
@@ -155,21 +155,16 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         _services = services;
         _runtimeContext.AutonomousWork = Application.Application.AutonomousWork;
         services.TryAddSingleton<IConfigurationDefinitionRegistry>(_definitionRegistry);
-        services.TryAddSingleton(_localDefinitionRegistry);
         services.TryAddSingleton(_runtimeContext);
         services.TryAddSingleton(_providerAccessor);
-        services.TryAddSingleton(_schemaHasher);
         services.TryAddSingleton<ConfigurationValidator>();
         services.TryAddSingleton<IConfigurationValidator>(provider => provider.GetRequiredService<ConfigurationValidator>());
         services.TryAddSingleton<ConfigurationObjectMaterializer>();
         services.TryAddSingleton(provider => new ConfigurationEffectiveValueSeedFactory(_runtimeContext,
             provider.GetRequiredService<ConfigurationObjectMaterializer>(), provider.GetService<ManagedConfigurationSeedInput>()?.Snapshot));
-        services.TryAddSingleton(provider => new ConfigurationDefinitionResolver(
-            provider.GetRequiredService<IConfigurationDefinitionRegistry>(), () => provider.GetService<IConfigurationStore>()));
         services.TryAddSingleton<ConfigurationEffectiveStateReader>();
         services.TryAddSingleton<ConfigurationTargetReader>();
         services.TryAddSingleton<IConfigurationStoreStateTracker, ConfigurationStoreStateTracker>();
-        services.TryAddSingleton<IConfigurationDefinitionChangeImpactService>(provider => ActivatorUtilities.CreateInstance<ConfigurationDefinitionChangeImpactService>(provider));
         services.TryAddSingleton<ConfigurationRuntimeSnapshotLock>();
         services.TryAddSingleton<ConfigurationMutationGroupApplyService>(provider => ActivatorUtilities.CreateInstance<ConfigurationMutationGroupApplyService>(provider));
         services.TryAddSingleton<ConfigurationRollbackService>(provider => ActivatorUtilities.CreateInstance<ConfigurationRollbackService>(provider));
@@ -195,7 +190,6 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         services.TryAddSingleton<ConfigurationRuntimeValidationService>();
         services.TryAddSingleton<IConfigurationRuntimeReloadService, ConfigurationRuntimeReloadService>();
         services.TryAddSingleton<ConfigurationMetricsRecorder>();
-        services.TryAddSingleton<ConfigurationPublisherIdentityProvider>();
         services.TryAddSingleton(provider => ActivatorUtilities.CreateInstance<MonicaConfigurationProviderActivationCoordinator>(provider));
         services.AddHostedService<MonicaConfigurationProviderActivationHostedService>();
         context.Composition.AdmitHostedLifecycle(services.Last(descriptor =>
@@ -210,11 +204,36 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             Mode = _runtimeContext.AutonomousWork ? ActivationMode.Automatic : ActivationMode.Manual,
             ModuleType = typeof(ModuleConfiguration),
             ReasonCode = _runtimeContext.AutonomousWork ? ResourceActivationReasonCode.ConfigurationWritable : ResourceActivationReasonCode.ConfigurationReadOnly,
-            Reason = _runtimeContext.AutonomousWork ? "Managed configuration may publish and initialize its store."
-                : "Managed configuration reads existing values; publication and initialization are disabled."
+            Reason = _runtimeContext.AutonomousWork ? "Managed configuration may initialize missing store values."
+                : "Managed configuration reads existing values without initializing missing values."
         });
         services.TryAddScoped<ConfigurationOperationAccess>();
-        services.TryAddScoped<ConfigurationFacade>();
+        services.TryAddScoped(sp => new ConfigurationFacade(
+            sp.GetRequiredService<IConfigurationDefinitionRegistry>(),
+            sp.GetRequiredService<ConfigurationRuntimeContext>(),
+            sp.GetRequiredService<ConfigurationEffectiveStateReader>(),
+            sp.GetService<IConfigurationStore>() is null ? null : sp.GetRequiredService<ConfigurationMutationGroupApplyService>(),
+            sp.GetRequiredService<IPermissionAuthorizer>(),
+            sp.GetRequiredService<ConfigurationOperationAccess>(),
+            sp.GetService<ILogger<ConfigurationFacade>>()));
+        services.TryAddScoped(sp => new ConfigurationHistoryFacade(
+            sp.GetRequiredService<ConfigurationFacade>(),
+            sp.GetRequiredService<IConfigurationDefinitionRegistry>(),
+            sp.GetService<IConfigurationStore>(),
+            sp.GetService<IConfigurationStore>() is null ? null : sp.GetRequiredService<ConfigurationRollbackService>()));
+        services.TryAddScoped(sp => new ConfigurationDiagnosticsFacade(
+            sp.GetRequiredService<ConfigurationFacade>(),
+            sp.GetRequiredService<IConfigurationDefinitionRegistry>(),
+            sp.GetService<IConfigurationStore>(),
+            sp.GetRequiredService<ConfigurationRuntimeContext>(),
+            sp.GetRequiredService<IConfigurationSourceInspector>(),
+            sp.GetRequiredService<IPermissionAuthorizer>(),
+            sp.GetService<IConfigurationStore>() is null ? null : sp.GetRequiredService<IConfigurationReloadBroadcastService>(),
+            sp.GetRequiredService<IEnumerable<IConfigurationChangeNotifier>>(),
+            sp.GetRequiredService<MonicaApplication>(),
+            sp.GetRequiredService<ConfigurationRuntimeValidationService>(),
+            sp.GetRequiredService<IConfigurationRuntimeReloadService>(),
+            sp.GetRequiredService<IConfigurationStoreStateTracker>()));
     }
 
     /// <inheritdoc />
@@ -260,12 +279,14 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
 
     private ConfigurationDefinitionRegistration[] BuildDefinitions(IReadOnlyList<Type> optionsTypes)
     {
-        var scanner = new ConfigurationDefinitionScanner(_schemaHasher, Option.DefaultSectionPathConvention);
+        var scanner = new ConfigurationDefinitionScanner(Option.DefaultSectionPathConvention);
         var registrations = optionsTypes
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
             .Select(type =>
             {
-                var definition = scanner.Scan(type);
+                var definition = type.GetCustomAttribute<ConfigurationAttribute>(inherit: false)?.Kind == ConfigurationKind.Startup
+                    ? _runtimeContext.StartupOptions!.Get(type).Definition
+                    : scanner.Scan(type);
                 if (Option.Categories.TryGetValue(type, out var category))
                     definition = definition with { Category = category };
                 return new ConfigurationDefinitionRegistration(type, definition);
@@ -306,7 +327,6 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
 
         _runtimeContext.StartupOptions!.RegisterDefinitions(registrations);
         _definitionRegistry.RegisterRange(registrations.Select(static registration => registration.Definition));
-        _localDefinitionRegistry.RegisterRange(registrations);
 
         foreach (var registration in registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
         {
@@ -464,16 +484,6 @@ public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguratio
     /// Monica.Configuration UI.
     /// </remarks>
     public bool IncludeUnmanagedSourceInventoryItems { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the stable logical service key used to reconcile configuration metadata published by replicas.
-    /// </summary>
-    /// <remarks>
-    /// Replicas of the same service must use the same value. When omitted, Monica uses the host application name,
-    /// which normally matches the entry assembly name. Configure this explicitly when multiple logical services
-    /// share an application name or when deployment naming must remain stable across entry-assembly changes.
-    /// </remarks>
-    public string? PublisherKey { get; set; }
 
     /// <summary>
     /// Gets or sets the stable identity used to ignore reload notifications produced by this process.

@@ -30,14 +30,14 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         await provider.ReloadAsync(CancellationToken.None);
         provider.GetChildKeys([], "Test:A").Should().Equal("Extra", "Value");
         provider.GetChildKeys([], "Test:B").Should().Equal("Extra", "Value");
-        await store.SaveAsync(new ConfigurationEffectiveValueSaveRequest
+        await store.CommitValueAsync(new ConfigurationEffectiveValueSaveRequest
         {
             Definition = definitionA,
             Json = """{"Value":"a2"}""",
             ExpectedVersion = 1
         }, CancellationToken.None);
 
-        await provider.ReloadDefinitionAsync(definitionA.DefinitionKey, minimumVersion: 2, CancellationToken.None);
+        await provider.ReloadDefinitionsAsync([definitionA.DefinitionKey], CancellationToken.None);
 
         provider.TryGet("Test:A:Value", out var changedValue).Should().BeTrue();
         changedValue.Should().Be("a2");
@@ -73,7 +73,7 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         provider.Set("test:a:Extra", "temporary");
         provider.TryGetShape("Test:A:Extra", out _).Should().BeTrue();
 
-        await provider.ReloadDefinitionAsync(a.DefinitionKey, null, ct);
+        await provider.ReloadDefinitionsAsync([a.DefinitionKey], ct);
 
         provider.TryGet("Test:A:Extra", out _).Should().BeFalse();
         provider.TryGetShape("Test:A:Extra", out _).Should().BeFalse();
@@ -143,7 +143,6 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
             DisplayName = definitionKey,
             ClrTypeName = typeof(object).AssemblyQualifiedName!,
             FromProject = "Test",
-            SchemaHash = $"sha256:{definitionKey}",
             Root = new ConfigurationNodeDefinition
             {
                 NodeKey = string.Empty,

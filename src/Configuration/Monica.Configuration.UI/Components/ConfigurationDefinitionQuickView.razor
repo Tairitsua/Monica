@@ -1,4 +1,6 @@
 @inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
+@inject ConfigurationHistoryFacade HistoryApi
 @inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
@@ -22,10 +24,6 @@
                     <dl class="cfg-qv-facts">
                         <div><dt>@L["Console:QuickView:Project"]</dt><dd>@state.Definition.FromProject</dd></div>
                         <div><dt>@L["Console:QuickView:Category"]</dt><dd>@state.Definition.Category</dd></div>
-                        @if (state.WriteTargetKind is not null)
-                        {
-                            <div><dt>@L["State:Target:WriteTarget"]</dt><dd>@state.TargetSourceKey</dd></div>
-                        }
                     </dl>
                     <MoTabs Class="cfg-qv-tabs">
                         <MoTab Label="@L["Console:QuickView:Live"]" PanelKey="@("Live")">
@@ -53,19 +51,6 @@
                                 </div>
                             }
                         </MoTab>
-                        @if (state.Definition.Kind == ConfigurationKind.Managed)
-                        {
-                            <MoTab Label="@L["Console:QuickView:Publishers"]" PanelKey="@("Publishers")">
-                                @if (_publication is { } publication)
-                                {
-                                    <ConfigurationSchemaMetadataChip DefinitionRevision="publication.DefinitionRevision" SchemaVersion="publication.SchemaVersion" SchemaHash="@state.Definition.SchemaHash" />
-                                    @foreach (var publisher in publication.PublisherStates)
-                                    {
-                                        <div class="cfg-qv-publisher"><code>@publisher.PublisherKey</code> · @ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</div>
-                                    }
-                                }
-                            </MoTab>
-                        }
                         <MoTab Label="@L["Console:QuickView:History"]" PanelKey="@("History")">@HistoryList</MoTab>
                     </MoTabs>
                 }
@@ -90,7 +75,6 @@
     [Parameter] public string? FocusPath { get; set; }
     private readonly OperationLifetime _operations = new();
     private ConfigurationDefinitionState? _state;
-    private ConfigurationDefinitionPublicationOverview? _publication;
     private IReadOnlyList<ConfigurationDefinitionSourceContribution> _sources = [];
     private IReadOnlyList<ConfigurationValueHistory> _history = [];
     private IReadOnlyList<ConfigurationValidationIssue> _issues = [];
@@ -120,14 +104,12 @@
                     _focusedPath = _state?.EffectiveValues.FirstOrDefault(value => string.Equals(value.ConfigurationPath, focus, StringComparison.OrdinalIgnoreCase))?.LogicalPath ?? _focusedPath;
                 }
 
-                var sources = _state is null ? null : await Facade.GetDefinitionSourceContributionsAsync(definitionKey);
-                var report = await Facade.GetRuntimeValidationReportAsync(token);
-                var publication = _state?.Definition.Kind == ConfigurationKind.Managed ? await Facade.GetDefinitionPublicationOverviewAsync(definitionKey) : null;
-                var history = _state?.Definition.Kind == ConfigurationKind.Startup ? null : await Facade.QueryHistoryPageAsync(
+                var sources = _state is null ? null : await Diagnostics.GetDefinitionSourceContributionsAsync(definitionKey);
+                var report = await Diagnostics.GetRuntimeValidationReportAsync(token);
+                var history = _state?.Definition.Kind == ConfigurationKind.Startup ? null : await HistoryApi.QueryHistoryPageAsync(
                     new() { DefinitionKey = definitionKey, LogicalPath = _focusedPath });
                 if (_operations.IsRetired || generation != _generation) return;
                 _sources = sources?.Data ?? [];
-                _publication = publication?.Data;
                 _issues = report.Data?.Issues.Where(issue => ConfigurationNodes.SameDefinition(issue.DefinitionKey, definitionKey)).ToArray() ?? [];
                 _history = history?.Data?.Items ?? [];
                 _loading = false;

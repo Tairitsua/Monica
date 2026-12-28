@@ -7,6 +7,5 @@ public sealed class ConfigurationSnapshotDocumentEntity
     public string DefinitionKey { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string? Category { get; set; }
-    public string TargetSourceKey { get; set; } = "";
     public string? RawJson { get; set; }
 }

@@ -14,8 +14,7 @@ internal sealed class ConfigurationRuntimeReloadService(
     IConfigurationDefinitionRegistry definitionRegistry,
     IServiceProvider services,
     IConfigurationReloadCoordinator reloadCoordinator,
-    MonicaConfigurationProviderAccessor providerAccessor,
-    ConfigurationRuntimeContext runtimeContext)
+    MonicaConfigurationProviderAccessor providerAccessor)
     : IConfigurationRuntimeReloadService
 {
     /// <inheritdoc />
@@ -25,9 +24,7 @@ internal sealed class ConfigurationRuntimeReloadService(
         var managedDefinitions = definitionRegistry.GetAll().Where(static definition => definition.Kind == ConfigurationKind.Managed)
             .OrderBy(static definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
         var effectiveValueStore = managedDefinitions.Length == 0 ? null : services.GetRequiredService<IConfigurationStore>();
-        // Managed JSON files reload through the host configuration chain, not the versioned store projection.
-        var definitions = managedDefinitions.Where(definition =>
-            ManagedJsonConfigurationSourceRegistry.Resolve(runtimeContext.Configuration, definition) is null).ToArray();
+        var definitions = managedDefinitions;
         var documents = definitions.Length == 0 ? [] : await effectiveValueStore!.GetManyAsync(
             definitions.Select(definition => definition.DefinitionKey).ToArray(), cancellationToken);
         foreach (var (definition, document) in definitions.Zip(documents))

@@ -10,9 +10,9 @@ namespace Monica.Configuration.Services.Support;
 internal static class ConfigurationReadProjection
 {
     // Only the editor's detached candidate is redacted. Never mutate an IOptionsMonitor instance.
-    internal static void RedactOptions(ConfigurationLocalDefinitionDescriptor local, object value)
+    internal static void RedactOptions(ConfigurationDefinition local, object value)
     {
-        if (IsSensitiveKey(local.Definition.SectionPath) || MustHide(local.Root, value))
+        if (IsSensitiveKey(local.SectionPath) || MustHide(local.Binding, value))
             throw new UnauthorizedAccessException("Sensitive configuration read access is required.");
 
         bool MustHide(ConfigurationObjectNodeDescriptor node, object? current)
@@ -22,7 +22,7 @@ internal static class ConfigurationReadProjection
             if (node.Schema.NodeKind == ConfigurationNodeKind.Scalar)
                 return IsSensitiveValue(current.ToString() ?? "");
             if (node.DictionaryValue is { } entry)
-                return ConfigurationObjectMaterializer.ReadDictionaryEntries(local.Definition, current, node.Schema.RelativePath, "editor")
+                return ConfigurationObjectMaterializer.ReadDictionaryEntries(local, current, node.Schema.RelativePath, "editor")
                     .Any(pair => IsSensitiveKey(pair.Key) || MustHide(entry, pair.Value));
             if (node.ListItem is { } item)
                 return ((IEnumerable)current).Cast<object?>().Any(element => MustHide(item, element));
@@ -177,9 +177,7 @@ internal static class ConfigurationReadProjection
     // Nested write outcomes may carry a store exception or a post-commit stack trace, even on success.
     internal static ConfigurationMutationGroupApplyResult Applied(ConfigurationMutationGroupApplyResult result, bool sensitive)
     {
-        var failed = result.TargetOutcomes.Any(target => target.ErrorMessage is not null);
-        var message = failed ? "A configuration target could not be updated."
-            : !sensitive && result.Issues.Count > 0 ? "Configuration validation failed." : result.Message;
+        var message = !sensitive && result.Issues.Count > 0 ? "Configuration validation failed." : result.Message;
         return result with
         {
             Message = message,
@@ -188,10 +186,6 @@ internal static class ConfigurationReadProjection
             {
                 ErrorMessage = outcome.ErrorMessage is null ? null : message,
                 Result = outcome.Result is { } applied ? Mutation(applied) : null
-            }).ToArray(),
-            TargetOutcomes = result.TargetOutcomes.Select(target => target with
-            {
-                ErrorMessage = target.ErrorMessage is null ? null : message
             }).ToArray(),
             PostCommitIssues = PostCommit(result.PostCommitIssues)
         };

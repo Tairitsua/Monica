@@ -1,4 +1,5 @@
 @inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
 @inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -168,10 +169,10 @@
         _loading = true;
         try
         {
-            var capability = Facade.HasManagedStore ? await Facade.GetStorageOverviewAsync() : null;
+            var capability = Facade.HasManagedStore ? await Diagnostics.GetStorageOverviewAsync() : null;
             if (_operations.IsRetired) return;
             _hasChangeNotifier = capability?.Data?.HasChangeNotifier == true;
-            var result = await Facade.GetRuntimeReloadStatusAsync();
+            var result = await Diagnostics.GetRuntimeReloadStatusAsync();
             if (_operations.IsRetired) return;
             var error = result;
             var report = result.Data;
@@ -199,7 +200,7 @@
         _reloading = true;
         try
         {
-            var result = await Facade.ReloadRuntimeConfigurationAsync();
+            var result = await Diagnostics.ReloadRuntimeConfigurationAsync();
             if (_operations.IsRetired) return;
             var error = result;
             var report = result.Data;
@@ -227,7 +228,7 @@
         _broadcasting = true;
         try
         {
-            var result = await Facade.BroadcastReloadAllAsync();
+            var result = await Diagnostics.BroadcastReloadAllAsync();
             if (_operations.IsRetired) return;
             var error = result;
             var broadcast = result.Data;

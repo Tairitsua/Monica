@@ -12,9 +12,9 @@ namespace Monica.Configuration.Services;
 /// </summary>
 internal sealed class ConfigurationReloadSignalReceiver(
     IConfigurationDefinitionRegistry definitionRegistry,
-    ConfigurationDefinitionResolver definitionResolver,
     IConfigurationReloadCoordinator reloadCoordinator,
-    IOptions<ModuleConfigurationOption> options)
+    IOptions<ModuleConfigurationOption> options,
+    IConfigurationStore? store = null)
     : IConfigurationReloadSignalReceiver
 {
     private readonly ConcurrentDictionary<string, DateTimeOffset> _seenNotificationIds = new(StringComparer.Ordinal);
@@ -32,10 +32,6 @@ internal sealed class ConfigurationReloadSignalReceiver(
             return Task.CompletedTask;
         }
 
-        // Reload notifications are the closest distributed metadata freshness boundary available today. Mutation
-        // workflows still resolve schemas authoritatively, so a missed notification can only stale management reads.
-        definitionResolver.InvalidateReadSnapshot();
-
         if (signal.Kind == ConfigurationReloadSignalKind.ReloadAll)
         {
             lock (_scheduleLock)
@@ -49,7 +45,7 @@ internal sealed class ConfigurationReloadSignalReceiver(
 
         foreach (var definition in signal.Definitions)
         {
-            if (!ShouldReloadDefinition(definition))
+            if (!definitionRegistry.TryGet(definition.DefinitionKey, out var local) || local?.Kind != ConfigurationKind.Managed)
             {
                 continue;
             }
@@ -66,6 +62,9 @@ internal sealed class ConfigurationReloadSignalReceiver(
 
     private bool ShouldReceive(ConfigurationReloadSignal signal)
     {
+        if (store is null || !string.Equals(signal.StoreKey, store.Descriptor.StoreKey, StringComparison.Ordinal))
+            return false;
+
         var currentOptions = options.Value;
         PruneSeenNotifications(currentOptions);
 
@@ -81,17 +80,6 @@ internal sealed class ConfigurationReloadSignalReceiver(
         }
 
         return signal.Kind is ConfigurationReloadSignalKind.DefinitionsChanged or ConfigurationReloadSignalKind.ReloadAll;
-    }
-
-    private bool ShouldReloadDefinition(ConfigurationReloadDefinitionVersion definition)
-    {
-        if (!definitionRegistry.TryGet(definition.DefinitionKey, out var local)
-            || local?.Kind == ConfigurationKind.Startup)
-        {
-            return false;
-        }
-
-        return true;
     }
 
     private void ScheduleFlush()
@@ -136,10 +124,10 @@ internal sealed class ConfigurationReloadSignalReceiver(
             }
             else
             {
-                foreach (var (definitionKey, version) in pending.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-                {
-                    await reloadCoordinator.ReloadMonicaProjectionAsync(definitionKey, null, CancellationToken.None);
-                }
+                var keys = pending.Where(item => item.Value is null ||
+                        reloadCoordinator.GetLoadedMonicaProjectionVersion(item.Key) is not { } loaded || item.Value > loaded)
+                    .Select(item => item.Key).ToArray();
+                if (keys.Length != 0) await reloadCoordinator.ReloadDefinitionsAsync(keys, CancellationToken.None);
             }
         }
         finally

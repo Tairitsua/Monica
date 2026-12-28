@@ -23,7 +23,6 @@ internal sealed class ConfigurationDatabase(
         Kind = ConfigurationStoreKind.Database,
         SupportsEffectiveValues = true,
         SupportsHistory = true,
-        SupportsMetadata = true
     };
 
     internal async Task<TResult> ExecuteAsync<TResult>(

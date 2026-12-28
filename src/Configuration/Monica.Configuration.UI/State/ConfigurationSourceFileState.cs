@@ -12,7 +12,7 @@ internal sealed class ConfigurationSourceFileState : IAsyncDisposable
     private readonly OperationLifetime _lifetime;
     private readonly Func<string, Task<Result<ConfigurationSourceFileView>>> _load;
 
-    internal ConfigurationSourceFileState(ConfigurationFacade facade, string unavailableText,
+    internal ConfigurationSourceFileState(ConfigurationDiagnosticsFacade facade, string unavailableText,
         OperationLifetime lifetime)
         : this(key => facade.GetSourceFileViewAsync(key), unavailableText, lifetime) { }
 

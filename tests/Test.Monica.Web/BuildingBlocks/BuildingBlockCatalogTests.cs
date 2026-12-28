@@ -481,8 +481,7 @@ public sealed class BuildingBlockCatalogTests
 
         registry.Received(1).Register(Arg.Is<ConfigurationDefinition>(registered =>
             registered.DefinitionKey == definitionKey
-            && registered.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable
-            && registered.ReloadBehaviorObservationKind == ConfigurationReloadBehaviorObservationKind.Inferred));
+            && registered.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable));
     }
 
     [Theory]
@@ -498,7 +497,6 @@ public sealed class BuildingBlockCatalogTests
         {
             Kind = ConfigurationKind.Startup,
             ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart,
-            ReloadBehaviorObservationKind = ConfigurationReloadBehaviorObservationKind.Declared
         };
         var registry = Substitute.For<IConfigurationDefinitionRegistry>();
         registry.TryGet(definitionKey, out Arg.Any<ConfigurationDefinition?>()).Returns(call =>
@@ -729,7 +727,6 @@ public sealed class BuildingBlockCatalogTests
             DisplayName = "Reloadable options",
             ClrTypeName = typeof(ReloadableOptions).AssemblyQualifiedName!,
             FromProject = "Test.Monica.BuildingBlocks",
-            SchemaHash = "test",
             Root = new ConfigurationNodeDefinition
             {
                 NodeKey = string.Empty,

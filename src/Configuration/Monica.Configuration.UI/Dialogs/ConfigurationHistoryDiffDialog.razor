@@ -1,4 +1,5 @@
 @inject ConfigurationFacade Facade
+@inject ConfigurationHistoryFacade HistoryApi
 @inject MoDialogs Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
@@ -112,7 +113,7 @@
         {
             await RunAsync(async token =>
             {
-                var result = await Facade.QueryHistoryPageAsync(HistoryRequest with { Cursor = _nextCursor }, token);
+                var result = await HistoryApi.QueryHistoryPageAsync(HistoryRequest with { Cursor = _nextCursor }, token);
                 if (_operations.IsRetired) return;
                 if (result.IsFailure() || result.Data is null) { _error = result.Message ?? L["Common:Errors:LoadFailed"]; return; }
                 _rows.AddRange(result.Data.Items);

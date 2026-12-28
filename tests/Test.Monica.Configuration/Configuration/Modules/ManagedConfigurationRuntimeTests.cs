@@ -40,32 +40,30 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         var path = Path.Combine(_directory, "shared.json");
         await File.WriteAllTextAsync(path, """{"Phase1Runtime":{"Timeout":10}}""", Token);
         var grants = new HashSet<string> { ConfigurationPermissions.View };
-        var factory = CreateFactory([typeof(RuntimeOptions)], plan: inputs => inputs
-            .AddManagedJsonFile(path, reloadOnChange: false)
-            .UseManagedJsonMetadataDirectory(StoreDirectory),
+        var factory = CreateFactory([typeof(RuntimeOptions)], afterCompose: configuration => configuration.AddJsonFile(path),
             servicesSetup: services => services.AddScoped(_ => TestPermissions.Create(grants.Contains)));
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         await using var scope = app.CreateScope(Token);
         var facade = scope.Resolve<ConfigurationFacade>();
         var timeout = LogicalPath.FromProperties("Timeout");
-        var source = Require(await facade.GetConfigurationSourcesAsync()).Single(row => row.DisplayName == "shared.json");
+        var source = Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetConfigurationSourcesAsync(cancellationToken: TestContext.Current.CancellationToken)).Single(row => row.DisplayName == "shared.json");
         source.PhysicalPath.Should().BeNull();
         source.SourcePath.Should().BeNull();
-        Require(await facade.GetConfigurationSourceInventoriesAsync()).Single(row => row.Source.SourceKey == source.SourceKey)
+        Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetConfigurationSourceInventoriesAsync(cancellationToken: TestContext.Current.CancellationToken)).Single(row => row.Source.SourceKey == source.SourceKey)
             .Source.Should().Be(source);
-        Require(await facade.GetDefinitionSourceContributionsAsync(RUNTIME_KEY)).Single(row => row.Source.SourceKey == source.SourceKey)
+        Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetDefinitionSourceContributionsAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken)).Single(row => row.Source.SourceKey == source.SourceKey)
             .Source.Should().Be(source);
-        Require(await facade.GetSourceChainAsync(RUNTIME_KEY, timeout)).Values.Single(row => row.Source.SourceKey == source.SourceKey)
+        Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetSourceChainAsync(RUNTIME_KEY, timeout, cancellationToken: TestContext.Current.CancellationToken)).Values.Single(row => row.Source.SourceKey == source.SourceKey)
             .Source.Should().Be(source);
-        var value = Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout));
+        var value = Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout, cancellationToken: TestContext.Current.CancellationToken));
         value.EffectiveSource.Should().Be(source);
         value.DisplayValue.Should().Be("10");
 
         grants.Add(ConfigurationPermissions.ViewSensitive);
-        var privileged = Require(await facade.GetConfigurationSourcesAsync()).Single(row => row.SourceKey == source.SourceKey);
+        var privileged = Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetConfigurationSourcesAsync(cancellationToken: TestContext.Current.CancellationToken)).Single(row => row.SourceKey == source.SourceKey);
         privileged.PhysicalPath.Should().Be(path);
         privileged.SourcePath.Should().NotBeNullOrEmpty();
-        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout)).EffectiveSource.Should().Be(privileged);
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout, cancellationToken: TestContext.Current.CancellationToken)).EffectiveSource.Should().Be(privileged);
     }
 
     [Fact]
@@ -79,25 +77,25 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         await using var scope = app.CreateScope(Token);
         var facade = scope.Resolve<ConfigurationFacade>();
-        var ordinary = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var ordinary = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         ordinary.TargetJson.Should().BeNull();
         var label = ordinary.EffectiveValues.Single(value => value.LogicalPath == LogicalPath.FromProperties("Label"));
         label.IsSensitive.Should().BeTrue();
         label.DisplayValue.Should().BeNull();
         label.SnapshotValue.Should().BeNull();
-        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Visible"))).DisplayValue.Should().Contain("ordinary");
-        (await facade.GetDebugViewAsync()).Status.Should().Be(ResultStatus.Forbidden);
-        (await facade.GetSourceFileViewAsync("missing")).Status.Should().Be(ResultStatus.Forbidden);
-        (await facade.ReloadRuntimeConfigurationAsync()).Status.Should().Be(ResultStatus.Forbidden);
-        (await facade.BroadcastReloadAllAsync()).Status.Should().Be(ResultStatus.Forbidden);
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Visible"), cancellationToken: TestContext.Current.CancellationToken)).DisplayValue.Should().Contain("ordinary");
+        (await scope.Resolve<ConfigurationDiagnosticsFacade>().GetDebugViewAsync(cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
+        (await scope.Resolve<ConfigurationDiagnosticsFacade>().GetSourceFileViewAsync("missing", cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
+        (await scope.Resolve<ConfigurationDiagnosticsFacade>().ReloadRuntimeConfigurationAsync(cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
+        (await scope.Resolve<ConfigurationDiagnosticsFacade>().BroadcastReloadAllAsync(cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
         (await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Visible", "null")), Token)).Status.Should().Be(ResultStatus.Forbidden);
-        (await facade.PurgeDefinitionAsync(new() { DefinitionKey = RUNTIME_KEY, ExpectedDefinitionRevision = 0 })).Status.Should().Be(ResultStatus.Forbidden);
+        (await scope.Resolve<ConfigurationDiagnosticsFacade>().PurgeDefinitionAsync(new(RUNTIME_KEY, 0), cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
 
         grants.Add(ConfigurationPermissions.ViewSensitive);
-        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Label"))).DisplayValue.Should().Contain(secret);
-        Require(await facade.GetDebugViewAsync()).Should().Contain(secret);
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Label"), cancellationToken: TestContext.Current.CancellationToken)).DisplayValue.Should().Contain(secret);
+        Require(await scope.Resolve<ConfigurationDiagnosticsFacade>().GetDebugViewAsync(cancellationToken: TestContext.Current.CancellationToken)).Should().Contain(secret);
         grants.Clear();
-        (await facade.GetDefinitionStateAsync(RUNTIME_KEY)).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
     }
 
     [Configuration("Protected", DefinitionKey = RUNTIME_KEY)]
@@ -115,15 +113,15 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        await store.SaveAsync(new()
+        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
+        await store.CommitValueAsync(new()
         {
-            Definition = initial.Definition, ExpectedVersion = initial.EffectiveValueVersion,
+            Definition = initial.Definition, ExpectedVersion = initial.EffectiveValueVersion ?? 0,
             Json = """{"Timeout":10,"ActiveBeforeEOBT":20,"Items":[{"Name":"A","IsPrimary":false,"ActiveBeforeEOBT":15}]}"""
         }, Token);
-        Require(await facade.ReloadRuntimeConfigurationAsync());
+        Require(await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().ReloadRuntimeConfigurationAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         state.TargetJson.Should().NotContain("ActiveBeforeEOBT");
         state.EffectiveValues.Single(value => value.LogicalPath == LogicalPath.FromProperties("Items"))
             .SnapshotValue!.Json.Should().NotContain("ActiveBeforeEOBT");
@@ -160,7 +158,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         {
             using var appFacadeScope = app.Services.CreateScope();
             var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-            var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+            var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
             Require(await facade.ApplyMutationGroupAsync(Group(
                 Command(RUNTIME_KEY, "NewFlag", "true", state.EffectiveValueVersion)), Token));
         }
@@ -171,7 +169,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         using var oldAppFacadeScope = oldApp.Services.CreateScope();
         var oldFacade = oldAppFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var oldStore = oldApp.Services.GetRequiredService<IConfigurationStore>();
-        var oldState = Require(await oldFacade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var oldState = Require(await oldFacade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         oldState.TargetJson.Should().NotContain("NewFlag");
         Require(await oldFacade.ApplyMutationGroupAsync(Group(
             Command(RUNTIME_KEY, "Timeout", "42", oldState.EffectiveValueVersion)), Token));
@@ -180,7 +178,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         Require(await oldFacade.ApplyMutationGroupAsync(Group(
             Command(RUNTIME_KEY, "Timeout", """{"Timeout":43}""", afterScalar.Version) with { LogicalPath = LogicalPath.Root }), Token));
         var raw = (await oldStore.GetAsync(RUNTIME_KEY, Token))!.Json;
-        using var document = JsonDocument.Parse(raw);
+        using var document = JsonDocument.Parse(raw!);
         document.RootElement.GetProperty("NewFlag").GetBoolean().Should().BeTrue();
         document.RootElement.GetProperty("Timeout").GetInt32().Should().Be(43);
     }
@@ -195,14 +193,14 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         {
             var seedStore = CreateStore();
             var definition = Scan<RuntimeOptions>();
-            await seedStore.SaveAsync(new() { Definition = definition, Json = """{"Timeout":5}""", ExpectedVersion = 0 }, Token);
+            await seedStore.CommitValueAsync(new() { Definition = definition, Json = """{"Timeout":5}""", ExpectedVersion = 0 }, Token);
             var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, snapshots: true,
                 afterCompose: configuration => configuration.AddEnvironmentVariables(prefix));
             await using var app = await factory.CreateAsync(cancellationToken: Token);
             using var appFacadeScope = app.Services.CreateScope();
             var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
             var store = app.Services.GetRequiredService<IConfigurationStore>();
-            var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+            var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
             Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "10", state.EffectiveValueVersion)), Token));
             var snapshots = appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>();
             var firstVersion = Require(await snapshots.ListAsync(cancellationToken: Token)).Should().ContainSingle().Which;
@@ -211,7 +209,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
             captured.Definitions.Single(item => Same(item.DefinitionKey, OTHER_KEY)).RawJson.Should().BeNull();
             app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>().CurrentValue.Timeout.Should().Be(30);
 
-            state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+            state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
             Require(await facade.ApplyMutationGroupAsync(Group(
                 Command(RUNTIME_KEY, "Timeout", "20", state.EffectiveValueVersion),
                 Command(OTHER_KEY, "Limit", "8", 0)), Token));
@@ -220,72 +218,17 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
             preview.CanApply.Should().BeTrue();
             preview.Targets.Should().HaveCount(2);
             preview.Targets.Single(item => Same(item.DefinitionKey, RUNTIME_KEY)).TargetRawJson.Should().Be("""{"Timeout":10}""");
-            var rollback = Require(await snapshots.RestoreAsync(new() { SnapshotId = firstVersion.SnapshotId }, Token));
+        var rollback = Require(await snapshots.RestoreAsync(new() { SnapshotId = firstVersion.SnapshotId, ExpectedVersions = preview.ExpectedVersions }, Token));
             rollback.ApplyResult.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
             (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Be("""{"Timeout":10}""");
-            (await store.GetAsync(OTHER_KEY, Token)).Should().BeNull();
-            Require(await facade.GetDefinitionStateAsync(OTHER_KEY)).IsUnpersisted.Should().BeTrue();
+            var removed = await store.GetAsync(OTHER_KEY, Token);
+            removed.Should().NotBeNull();
+            removed!.Json.Should().BeNull();
+            removed.Version.Should().BeGreaterThan(0);
+            Require(await facade.GetDefinitionStateAsync(OTHER_KEY, cancellationToken: TestContext.Current.CancellationToken)).IsUnpersisted.Should().BeTrue();
             app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>().CurrentValue.Timeout.Should().Be(30);
         }
         finally { Environment.SetEnvironmentVariable(variable, null); }
-    }
-
-    [Fact]
-    public async Task AddManagedJsonFile_WhenNoStoreIsExplicit_ShouldUseFileForValuesAndPersistAuditAndRollback()
-    {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "managed.json");
-        await File.WriteAllTextAsync(path, """{/* operator note */"Phase1Runtime":{"Timeout":10},"Unmanaged":{"Keep":"yes"}}""", Token);
-        var metadata = Path.Combine(_directory, ".monica-config");
-        Action<MonicaConfigurationInputPlanBuilder> plan = inputs => inputs
-            .AddManagedJsonFile(path, optional: false, reloadOnChange: false, configure: source => source.SourceKey = "managed-runtime")
-            .UseManagedJsonMetadataDirectory(metadata);
-        var factory = CreateFactory([typeof(RuntimeOptions)], snapshots: true, plan: plan);
-        long originalVersion;
-        await using (var app = await factory.CreateAsync(cancellationToken: Token))
-        {
-            using var appFacadeScope = app.Services.CreateScope();
-            var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-            var store = app.Services.GetRequiredService<IConfigurationStore>();
-            var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-            initial.WriteTargetKind.Should().Be(ConfigurationMutationTargetKind.ManagedJsonFile);
-            initial.TargetSourceKey.Should().Be("managed-runtime");
-            initial.TargetRevision.Should().NotBeNullOrWhiteSpace();
-            initial.EffectiveValueVersion.Should().BeNull();
-            (await store.GetAsync(RUNTIME_KEY, Token)).Should().BeNull();
-            var reloadStatus = Require(await facade.GetRuntimeReloadStatusAsync());
-            reloadStatus.EffectiveValueStore.Should().NotBeNull();
-            reloadStatus.Definitions.Should().BeEmpty();
-            reloadStatus.DriftCount.Should().Be(0);
-            var result = Require(await facade.ApplyMutationGroupAsync(Group(
-                Command(RUNTIME_KEY, "Timeout", "11", revision: initial.TargetRevision)), Token));
-            result.Outcomes.Single().Result!.NewRevision.Should().NotBe(initial.TargetRevision);
-            originalVersion = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().ListAsync(cancellationToken: Token))[0].SnapshotId;
-            var stale = await facade.ApplyMutationGroupAsync(Group(
-                Command(RUNTIME_KEY, "Timeout", "99", revision: initial.TargetRevision)), Token);
-            stale.Status.Should().Be(ResultStatus.Conflict);
-            var publication = Require(await facade.GetDefinitionPublicationOverviewAsync(RUNTIME_KEY));
-            publication.RevisionHistories.Should().ContainSingle();
-            publication.PublisherStates.Should().ContainSingle();
-            File.Exists(Path.Combine(metadata, "store.json")).Should().BeTrue();
-        }
-
-        // The raw historical document remains restorable after the definition changes.
-        var newFactory = CreateFactory([typeof(NewRuntimeOptions)], snapshots: true, plan: plan);
-        await using var newApp = await newFactory.CreateAsync(cancellationToken: Token);
-        using var newAppFacadeScope = newApp.Services.CreateScope();
-        var newFacade = newAppFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var updated = Require(await newFacade.GetDefinitionStateAsync(RUNTIME_KEY));
-        Require(await newFacade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "21", revision: updated.TargetRevision)), Token));
-        var overview = Require(await newFacade.GetDefinitionPublicationOverviewAsync(RUNTIME_KEY));
-        overview.RevisionHistories.Should().HaveCount(2);
-        overview.RevisionHistories[0].PreviousSchemaJson.Should().NotBeNullOrEmpty();
-        overview.RevisionHistories[0].NewSchemaJson.Should().Contain("NewFlag");
-        Require(await newAppFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().RestoreAsync(new() { SnapshotId = originalVersion }, Token));
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path, Token));
-        document.RootElement.GetProperty("Phase1Runtime").GetProperty("Timeout").GetInt32().Should().Be(11);
-        document.RootElement.GetProperty("Unmanaged").GetProperty("Keep").GetString().Should().Be("yes");
-        (await newApp.Services.GetRequiredService<IConfigurationStore>().GetAsync(RUNTIME_KEY, Token)).Should().BeNull();
     }
 
     [Fact]
@@ -296,76 +239,44 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var first = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        var second = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
+        var first = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
+        var second = Require(await facade.GetDefinitionStateAsync(OTHER_KEY, cancellationToken: TestContext.Current.CancellationToken));
         var before = (await store.GetAsync(RUNTIME_KEY, Token))!;
-        await store.SaveAsync(new() { Definition = second.Definition, ExpectedVersion = second.EffectiveValueVersion, Json = """{"Limit":9}""" }, Token);
-
+        await store.CommitValueAsync(new() { Definition = second.Definition, ExpectedVersion = second.EffectiveValueVersion ?? 0, Json = """{"Limit":9}""" }, Token);
+        var initialGroups = await store.ListGroupsAsync(null, null, null, Token);
         var result = await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "80", first.EffectiveValueVersion),
             Command(OTHER_KEY, "Limit", "10", second.EffectiveValueVersion)), Token);
 
         result.Status.Should().Be(ResultStatus.Conflict);
-        result.Data!.TargetOutcomes.Should().ContainSingle(target => target.IsConflict);
+        result.Data!.Outcomes.Should().OnlyContain(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Failed);
         (await store.GetAsync(RUNTIME_KEY, Token)).Should().BeEquivalentTo(before);
         (await store.QueryHistoryAsync(null, null, null, null, null, Token)).Should().BeEmpty();
-        (await store.ListGroupsAsync(null, null, null, Token)).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ApplyMutationGroup_WhenTargetsAreIndependent_ShouldReportDurablePartialCommit()
-    {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "other.json");
-        await File.WriteAllTextAsync(path, """{"Phase1Other":{"Limit":7}}""", Token);
-        var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], plan: inputs => inputs
-            .UseFileConfigurationStore(options => options.RootDirectory = StoreDirectory)
-            .AddManagedJsonFile(path, reloadOnChange: false, configure: source =>
-            {
-                source.SourceKey = "other-json";
-                source.DefinitionKeys = [OTHER_KEY];
-            }));
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        using var appFacadeScope = app.Services.CreateScope();
-        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var main = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        var other = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
-        var result = Require(await facade.ApplyMutationGroupAsync(Group(
-            Command(RUNTIME_KEY, "Timeout", "19", main.EffectiveValueVersion),
-            Command(OTHER_KEY, "Limit", "99", revision: other.TargetRevision + "-stale")), Token));
-
-        result.Status.Should().Be(ConfigurationMutationGroupApplyStatus.PartiallyApplied);
-        result.TargetOutcomes.Should().HaveCount(2);
-        result.TargetOutcomes.Single(target => target.TargetSourceKey == "other-json").IsConflict.Should().BeTrue();
-        (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("\"Timeout\":19");
-        (await File.ReadAllTextAsync(path, Token)).Should().Contain("\"Limit\":7");
-        (await store.GetGroupAsync(result.MutationGroup!.GroupId, Token))!.MutationCount.Should().Be(1);
+        (await store.ListGroupsAsync(null, null, null, Token)).Should().BeEquivalentTo(initialGroups);
     }
 
     [Fact]
     public async Task Manual_WhenNoPublicationOrDocumentExists_ShouldUseTemporaryDefaultsAndAllowExistingRawEdits()
     {
         var store = CreateStore();
-        await store.SaveAsync(new() { Definition = Scan<RuntimeOptions>(), ExpectedVersion = 0, Json = """{"Timeout":13}""" }, Token);
+        await store.CommitValueAsync(new() { Definition = Scan<RuntimeOptions>(), ExpectedVersion = 0, Json = """{"Timeout":13}""" }, Token);
         var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, snapshots: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
 
-        (await store.ListPublishedDefinitionEntriesAsync(Token)).Should().BeEmpty();
         (await store.GetAsync(OTHER_KEY, Token)).Should().BeNull();
-        Require(await facade.GetDefinitionStateAsync(OTHER_KEY)).IsUnpersisted.Should().BeTrue();
+        Require(await facade.GetDefinitionStateAsync(OTHER_KEY, cancellationToken: TestContext.Current.CancellationToken)).IsUnpersisted.Should().BeTrue();
         app.Services.GetRequiredService<IOptions<OtherOptions>>().Value.Limit.Should().Be(7);
-        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "25", initial.EffectiveValueVersion)), Token));
         (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("25");
         facade.MaintenanceReadOnlyReason.Should().NotBeNullOrWhiteSpace();
         (await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().DeleteAsync(1, Token)).Status.Should().Be(ResultStatus.BadRequest);
-        (await facade.PurgeDefinitionAsync(new() { DefinitionKey = RUNTIME_KEY, ExpectedDefinitionRevision = 1 })).Status.Should().Be(ResultStatus.BadRequest);
+        (await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().PurgeDefinitionAsync(new(RUNTIME_KEY, 1), cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.BadRequest);
     }
 
     [Fact]
-    public async Task ApplyMutationGroup_WhenReloadAndBroadcastFail_ShouldStillReturnAppliedWithPostCommitIssues()
+    public async Task ApplyMutationGroup_WhenBroadcastFails_ShouldSkipUnrelatedProvidersAndReportOnlyTheNotification()
     {
         var source = new FailingSource();
         var factory = CreateFactory([typeof(RuntimeOptions)], hostSetup: configuration => ((IConfigurationBuilder)configuration).Add(source),
@@ -373,15 +284,14 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         source.Fail = true;
         var result = Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "77", initial.EffectiveValueVersion)), Token));
 
         result.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
         result.PostCommitIssues.Should().OnlyContain(issue => issue.Detail == string.Empty);
-        result.PostCommitIssues.Select(issue => issue.Kind).Should().Contain([
-            ConfigurationPostCommitIssueKind.LocalReload, ConfigurationPostCommitIssueKind.DistributedNotification]);
-        result.Message.Should().Contain("saved");
+        result.PostCommitIssues.Should().ContainSingle(issue => issue.Kind == ConfigurationPostCommitIssueKind.DistributedNotification);
+        result.PostCommitIssues.Should().NotContain(issue => issue.Kind == ConfigurationPostCommitIssueKind.LocalReload);
         (await app.Services.GetRequiredService<IConfigurationStore>().GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("77");
         source.Fail = false;
     }
@@ -393,7 +303,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var state = Require(await facade.GetDefinitionStateAsync("phase1.counted"));
+        var state = Require(await facade.GetDefinitionStateAsync("phase1.counted", cancellationToken: TestContext.Current.CancellationToken));
         CountedOptions.Calls = 0;
         var request = Group(Command("phase1.counted", "Limit", "25", state.EffectiveValueVersion));
 
@@ -414,29 +324,30 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        await store.SaveAsync(new()
+        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
+        await store.CommitValueAsync(new()
         {
-            Definition = state.Definition, ExpectedVersion = state.EffectiveValueVersion,
+            Definition = state.Definition, ExpectedVersion = state.EffectiveValueVersion ?? 0,
             Json = """{"Items":[{"Name":"A","IsPrimary":false}],"Numbers":[1,2]}"""
         }, Token);
-        Require(await facade.ReloadRuntimeConfigurationAsync());
-        state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        Require(await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationDiagnosticsFacade>().ReloadRuntimeConfigurationAsync(cancellationToken: TestContext.Current.CancellationToken));
+        state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         var keyedPath = new LogicalPath([new PropertySegment("Items"), new ListItemKeySegment("A"), new PropertySegment("IsPrimary")]);
         var applied = Require(await facade.ApplyMutationGroupAsync(Group(
             Command(RUNTIME_KEY, "Items", "true", state.EffectiveValueVersion) with { LogicalPath = keyedPath },
             Command(RUNTIME_KEY, "Numbers", "[3,4]", state.EffectiveValueVersion)), Token));
         var groupId = applied.MutationGroup!.GroupId;
-        var history = Require(await facade.GetGroupHistoryAsync(groupId));
+        var history = Require(await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationHistoryFacade>().GetGroupHistoryAsync(groupId, cancellationToken: TestContext.Current.CancellationToken));
         history.Should().HaveCount(2);
-        var preview = Require(await facade.PreviewHistoryRollbackAsync(history.Select(row => row.HistoryId).ToArray(), Token));
+        var preview = Require(await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationHistoryFacade>().PreviewHistoryRollbackAsync(history.Select(row => row.HistoryId).ToArray(), Token));
         preview.CanApply.Should().BeTrue();
-        Require(await facade.RollbackGroupAsync(groupId, cancellationToken: Token));
+        var reversal = Require(await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationHistoryFacade>().RollbackGroupAsync(groupId, preview.ExpectedVersions, cancellationToken: Token));
 
-        using var raw = JsonDocument.Parse((await store.GetAsync(RUNTIME_KEY, Token))!.Json);
+        using var raw = JsonDocument.Parse((await store.GetAsync(RUNTIME_KEY, Token))!.Json!);
         raw.RootElement.GetProperty("Items")[0].GetProperty("IsPrimary").GetBoolean().Should().BeFalse();
         raw.RootElement.GetProperty("Numbers").EnumerateArray().Select(value => value.GetInt32()).Should().Equal(1, 2);
-        (await store.GetGroupAsync(groupId, Token))!.Status.Should().Be(ConfigurationMutationGroupStatus.RolledBack);
+        reversal.MutationGroup!.RevertsGroupId.Should().Be(groupId);
+        (await store.GetGroupAsync(groupId, Token))!.RevertsGroupId.Should().BeNull();
     }
 
     [Fact]
@@ -450,7 +361,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var monitor = app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>();
         monitor.CurrentValue.Tags.Should().Equal("lower");
-        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken));
         Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Tags", "[]", state.EffectiveValueVersion)), Token));
         monitor.CurrentValue.Tags.Should().BeEmpty();
         var saved = (await store.GetAsync(RUNTIME_KEY, Token))!;
@@ -463,37 +374,6 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
             with { MutationKind = ConfigurationMutationKind.Remove }), Token));
         (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Be("{}");
         monitor.CurrentValue.Tags.Should().Equal("lower");
-    }
-
-    [Fact]
-    public async Task ApplyMutationGroup_WhenSeveralDefinitionsShareAJsonFile_ShouldCommitUnderOneRevision()
-    {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "shared.json");
-        const string initialJson = """{"Phase1Runtime":{"Timeout":10},"Phase1Other":{"Limit":7}}""";
-        await File.WriteAllTextAsync(path, initialJson, Token);
-        var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], plan: inputs => inputs
-            .AddManagedJsonFile(path, reloadOnChange: false)
-            .UseManagedJsonMetadataDirectory(StoreDirectory));
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        using var appFacadeScope = app.Services.CreateScope();
-        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        var other = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
-        initial.TargetRevision.Should().Be(other.TargetRevision);
-        var conflict = await facade.ApplyMutationGroupAsync(Group(
-            Command(RUNTIME_KEY, "Timeout", "15", revision: initial.TargetRevision),
-            Command(OTHER_KEY, "Limit", "8", revision: other.TargetRevision + "-stale")), Token);
-        conflict.Status.Should().Be(ResultStatus.Conflict);
-        (await File.ReadAllTextAsync(path, Token)).Should().Be(initialJson);
-
-        var applied = Require(await facade.ApplyMutationGroupAsync(Group(
-            Command(RUNTIME_KEY, "Timeout", "15", revision: initial.TargetRevision),
-            Command(OTHER_KEY, "Limit", "8", revision: other.TargetRevision)), Token));
-        applied.TargetOutcomes.Should().ContainSingle(target => target.Status == ConfigurationMutationOutcomeStatus.Applied);
-        applied.Outcomes.Select(outcome => outcome.Result!.NewRevision).Distinct().Should().ContainSingle();
-        app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>().CurrentValue.Timeout.Should().Be(15);
-        app.Services.GetRequiredService<IOptionsMonitor<OtherOptions>>().CurrentValue.Limit.Should().Be(8);
     }
 
     [Fact]
@@ -525,30 +405,6 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
     }
 
     [Fact]
-    public async Task ApplyMutationGroup_WhenDefinitionIsPublishedByAnotherProcess_ShouldUsePortableRules()
-    {
-        var store = CreateStore();
-        var definition = Scan<RuntimeOptions>() with { SchemaHash = "audit-only" };
-        await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(new ConfigurationPublisherIdentity
-        {
-            PublisherKey = "remote-service", InstanceId = "remote-1", Name = "Remote"
-        }, [definition]), Token);
-        await store.SaveAsync(new() { Definition = definition, ExpectedVersion = 0, Json = """{"Timeout":5}""" }, Token);
-        var factory = CreateFactory([], manual: true);
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        using var appFacadeScope = app.Services.CreateScope();
-        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
-        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
-        var rejected = await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "0", state.EffectiveValueVersion)), Token);
-        rejected.Status.Should().Be(ResultStatus.BadRequest);
-        rejected.Data!.Issues.Should().Contain(issue => issue.Code == ConfigurationValidationIssueCode.Range);
-        Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "25", state.EffectiveValueVersion)), Token));
-        (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("25");
-        Require(await facade.GetDefinitionPublishersAsync(Token)).ContainsKey(definition.DefinitionKey).Should().BeTrue();
-    }
-
-
-    [Fact]
     public async Task RestoreSnapshot_WhenDefinitionWasRetired_ShouldSkipItAndRestoreActiveTargets()
     {
         var factory = CreateFactory([typeof(RuntimeOptions)], snapshots: true);
@@ -557,22 +413,23 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         using var appFacadeScope = app.Services.CreateScope();
         var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var retired = Scan<OtherOptions>() with { DefinitionKey = "retired" };
-        var publisher = new ConfigurationPublisherIdentity { PublisherKey = "retired-owner", InstanceId = "old", Name = "Old" };
-        await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [retired]), Token);
-        await store.RetirePublisherAsync(publisher, Token);
-        var captured = await app.Services.GetRequiredService<IConfigurationSnapshotStore>().AppendSnapshotAsync(new()
+        var snapshotStore = app.Services.GetRequiredService<IConfigurationSnapshotStore>();
+        Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "12")), Token));
+        var captured = await snapshotStore.CaptureStoreSnapshotAsync(new()
         {
             Definitions =
             [
-                new() { DefinitionKey = RUNTIME_KEY, DisplayName = "Runtime", TargetSourceKey = "monica:effective", RawJson = """{"Timeout":12}""" },
-                new() { DefinitionKey = retired.DefinitionKey, DisplayName = "Retired", TargetSourceKey = "monica:effective", RawJson = """{"Limit":9}""" }
+                new() { DefinitionKey = RUNTIME_KEY, DisplayName = "Runtime", RawJson = """{"Timeout":12}""" },
+                new() { DefinitionKey = retired.DefinitionKey, DisplayName = "Retired", RawJson = """{"Limit":9}""" }
             ]
         }, Token);
+        Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "13")), Token));
         var preview = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().PreviewRestoreAsync(captured.Summary.SnapshotId, Token));
         preview.SkippedDefinitionKeys.Should().ContainSingle(key => Same(key, retired.DefinitionKey));
-        var result = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().RestoreAsync(new() { SnapshotId = captured.Summary.SnapshotId }, Token));
+        var result = Require(await appFacadeScope.ServiceProvider.GetRequiredService<IConfigurationSnapshots>().RestoreAsync(
+            new() { SnapshotId = captured.Summary.SnapshotId, ExpectedVersions = preview.ExpectedVersions }, Token));
         result.SkippedDefinitionKeys.Should().ContainSingle(key => Same(key, retired.DefinitionKey));
-        (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Be("""{"Timeout":12}""");
+        (await store.GetAsync(RUNTIME_KEY, Token))!.Json.Should().Contain("\"Timeout\":12");
         (await store.GetAsync(retired.DefinitionKey, Token)).Should().BeNull();
     }
 
@@ -588,7 +445,7 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         }), manual, snapshots, database, afterCompose, hostSetup, notifier, failFast, servicesSetup, configureSnapshots);
 
     private FileConfigurationStore CreateStore() => new(Options.Create(new ConfigurationFileStoreOptions { RootDirectory = StoreDirectory }));
-    private static ConfigurationDefinition Scan<T>() => new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(T));
+    private static ConfigurationDefinition Scan<T>() => new ConfigurationDefinitionScanner().Scan(typeof(T));
     private static bool Same(string first, string second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
     private static T Require<T>(Result<T> result)
     {
@@ -599,11 +456,11 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
     private static ConfigurationMutationGroupApplyRequest Group(params ConfigurationMutationCommand[] commands) =>
         new() { Label = "Runtime contract test", Commands = commands };
 
-    private static ConfigurationMutationCommand Command(string key, string path, string json, long? version = null, string? revision = null) =>
+    private static ConfigurationMutationCommand Command(string key, string path, string json, long? version = null) =>
         new()
         {
             RequestId = Guid.NewGuid().ToString("N"), DefinitionKey = key, LogicalPath = LogicalPath.FromProperties(path),
-            Value = ConfigurationStoredValue.FromJson(json), ExpectedVersion = version, ExpectedRevision = revision
+            Value = ConfigurationStoredValue.FromJson(json), ExpectedVersion = version
         };
 
     public void Dispose()

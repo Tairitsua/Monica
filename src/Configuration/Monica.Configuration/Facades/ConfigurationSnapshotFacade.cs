@@ -21,7 +21,7 @@ internal sealed class ConfigurationSnapshotFacade(
         access.ExecuteEditAsync(async operation =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(reason);
-            var scope = await coordinator.SelectAsync(null, cancellationToken);
+            var scope = coordinator.Select();
             return (await coordinator.CaptureAsync(scope, null, operation.Context with { Reason = reason }, cancellationToken)).Summary;
         }, cancellationToken);
 

@@ -74,6 +74,6 @@ Reserve `[ProcessLocal]` for finite seeder or hosted initialization of process m
 | DataChannel | Start a selected eligible setup. Startup-only HTTP mapping still requires startup. See `$monica-infra-messaging` → `references/data-channels.md`. |
 | Outbox | Staging continues. Local scanning and delivery are held. Other workers can deliver committed rows. |
 | Service discovery and telemetry | Registry reads, local diagnostics and explicit scraping remain available. Self-registration, heartbeat and Monica-configured OTLP export are held. |
-| Managed configuration | Use [reviewed Manual changes](../../monica-infra-configuration/references/runtime-changes.md#definition-publication-and-manual-managed-values). Startup performs no publication or repair. |
+| Managed configuration | Use [Manual configuration](../../monica-infra-configuration/references/bootstrap-and-stores.md#manual-hosts). Startup reads existing documents without seeding absent ones. |
 
 Inspect held resources at startup or in the module workbench. Check actual readiness with the owning capability. A held prerequisite stays unavailable until satisfied. Only an automatic Required seeder gates startup until its first success. For held dependencies and manual retries, see `$monica-infra-jobs` → `references/startup-seeding.md`. Keep coordination identities aligned with the selected environment.

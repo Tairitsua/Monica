@@ -35,10 +35,6 @@ public sealed record ConfigurationStoreDescriptor
     /// </summary>
     public bool SupportsHistory { get; init; }
 
-    /// <summary>
-    /// Gets whether this store persists definition metadata.
-    /// </summary>
-    public bool SupportsMetadata { get; init; }
 
     /// <summary>
     /// Gets whether this store can notify other processes about changes.

@@ -3,6 +3,8 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject ConfigurationDiagnosticsFacade Diagnostics
+@inject ConfigurationHistoryFacade HistoryApi
 @inject ConfigurationStateStore StateStore
 @inject NavigationManager NavigationManager
 @inject MoDialogs Dialogs
@@ -32,10 +34,6 @@
         {
             <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_catalogError</div></div>
         }
-        @if (_metadataDiagnostic is not null)
-        {
-            <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="_metadataDiagnostic" />
-        }
         <ConfigurationSignature Label="@L["Console:State:AttentionLabel"]" Value="@(_observedAt is null ? "—" : AttentionKeys.Count.ToString())"
                                 Unit="@L["Console:State:OfRegistered", _definitions.Count]">
             <Reasons>
@@ -59,12 +57,6 @@
             <ConfigurationValidationSheet RuntimeReport="@_runtimeReport" RuntimeError="@_validationError" Loading="@_loadingCatalog"
                                           Dismissed='() => SetQuery("sheet", null)' JumpRequested="JumpIssueAsync" />
         }
-        @if (_state is { } publication && Sheet is "publication" or "contributors")
-        {
-            <ConfigurationDefinitionPublicationDialog @key="publication.Definition.DefinitionKey" Definition="@publication.Definition"
-                SelectedTab="@PublicationTab" SelectedTabChanged="SelectPublicationTab" Revision="@PublicationRevision" RevisionChanged="SelectPublicationRevision"
-                Dismissed="ClosePublication" PurgeRequested="OpenSelectedPurgeAsync" />
-        }
         @if (_loadingCatalog && _observedAt is null)
         {
             <MoContentState Loading="true"><p class="mo-text mo-text--lead">@L["Common:States:Loading"]</p></MoContentState>
@@ -74,10 +66,9 @@
             <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
                 <aside class="configuration-state-catalog" aria-label="@L["Workbench:Catalog"]">
                     <ConfigurationDefinitionList Actions="@PackageActions" Definitions="_definitions" SelectedDefinition="_selected"
-                        PurgeRequested="OpenPurgeAsync"
-                        LifecycleFilter="_lifecycle" NodeSearchMatches="_nodeMatches"
+                        NodeSearchMatches="_nodeMatches"
                         DefinitionDetails="_details" DriftedDefinitionKeys="@DriftedKeys" RestartDefinitionKeys="_restartKeys"
-                        IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count(definition => definition.CanManage)"
+                        IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count"
                         SearchText="@_search.Text"
                         PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@IssueCounts" />
                 </aside>
@@ -94,17 +85,12 @@
                                     <div class="cfg-editor-title">
                                         <h2 class="configuration-definition-name">@_selected.DisplayName</h2>
                                         @if (_selected.Kind == ConfigurationKind.Startup) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge> }
-                                        @if (_selected.Origin == ConfigurationDefinitionOrigin.PublishedMetadata) { <ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge> }
-                                        @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired) { <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge> }
                                     </div>
                                     <div class="configuration-definition-meta-actions">
                                         <div class="cfg-editor-capsules">
                                             @if (_state?.Definition is { Kind: ConfigurationKind.Managed } definition)
                                             {
-                                                <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior).ToCssClass()"
-                                                        @onclick='() => SetQuery("sheet", "contributors")'>@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</button>
-                                                <ConfigurationSchemaMetadataChip SchemaVersion="definition.SchemaVersion" DefinitionRevision="definition.DefinitionRevision"
-                                                    SchemaHash="@definition.SchemaHash" OnClick='() => SetQuery("sheet", "publication")' />
+                                <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</ConfigurationBadge>
                                             }
                                         </div>
                                         <div class="cfg-editor-icons">
@@ -121,42 +107,25 @@
                                                 }
                                                 <button title="@L["Sources:Definition:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="@(() => SetQuery("sheet", "sources"))" aria-label="@L["Sources:Definition:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
                                             }
-                                            @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                                            {
-                                                <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access"><button title="@L["DefinitionPurge:Actions:Preview"]" type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="OpenSelectedPurgeAsync" aria-label="@L["DefinitionPurge:Actions:Preview"]"><MoIcon Icon="@MoIcons.Delete" /></button></MoAuthorize>
-                                            }
                                         </div>
                                     </div>
                                 </div>
                                 <div class="cfg-editor-identity">
                                     <code class="configuration-definition-key">@_selected.DefinitionKey</code>
                                     <MoCopyButton Value="@_selected.DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
-                                    @if (_state?.WriteTargetKind is { } target)
-                                    {
-                                        <span class="cfg-store-receipt">@L["State:Target:WriteTarget"] · @_state.TargetSourceKey</span>
-                                        @if (target == ConfigurationMutationTargetKind.MonicaEffectiveStore && _state.EffectiveValueVersion is { } version)
+                            @if (_state?.EffectiveValueVersion is { } version)
                                         { <span class="cfg-store-receipt">@L["Console:State:StoreDocument", version]</span> }
-                                    }
-                                    <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(_selected.ClrTypeName)</code>
+                            <code class="cfg-type-name">@_selected.ClrTypeName</code>
                                 </div>
                                 @if (_selected.Description is { Length: > 0 } description) { <p class="configuration-definition-description">@description</p> }
                                 @if (_loadingDefinition) { <progress class="mo-progress" data-tone="primary"></progress> }
                             </header>
                             <div class="configuration-definition-content">
-                                @if (!_selected.CanManage)
-                                {
-                                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
-                                        @ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(_selected.Availability, L)
-                                        @if (_selected.MetadataDiagnostic is { } diagnostic) { <p>@diagnostic.Message</p> }
-                                    </div></div>
-                                }
-                                else if (_selectionError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_selectionError</div></div> }
+                                @if (_selectionError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_selectionError</div></div> }
                                 else if (_state is { } state)
                                 {
                                     @if (state.Definition.Kind == ConfigurationKind.Startup)
                                     { <ConfigurationStartupStatus Candidate="@state.StartupCandidate" Admission="@state.StartupStatus" /> }
-                                    @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                                    { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["State:Definitions:RetiredReadOnly"]</div></div> }
                                     @if (state.IsUnpersisted && state.Definition.Kind == ConfigurationKind.Managed)
                                     { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Manual:UnpersistedDescription"]</div></div> }
                                     <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">

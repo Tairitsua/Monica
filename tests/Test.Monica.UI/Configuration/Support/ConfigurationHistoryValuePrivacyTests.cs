@@ -50,11 +50,11 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     }
 
     [Fact]
-    public void HistoryGrouping_ShouldGroupOnlyRowsInTheSamePhysicalTargetAndMutation()
+    public void HistoryGrouping_ShouldGroupOnlyRowsInTheSameDefinitionAndMutation()
     {
         var first = Row(LogicalPath.FromProperties("Nested", "A")) with { HistoryId = "a", MutationGroupId = "group" };
         var second = first with { HistoryId = "b", LogicalPath = LogicalPath.FromProperties("Nested", "B") };
-        var other = second with { HistoryId = "c", TargetSourceKey = "managed-file" };
+        var other = second with { HistoryId = "c", DefinitionKey = "other" };
         var rows = ConfigurationHistoryDisplayGrouper.Collapse([first, second, other]);
         Assert.Equal(2, rows.Count);
         var collapsed = Assert.Single(rows, row => row.IsCollapsed);
@@ -64,8 +64,8 @@ public sealed class ConfigurationHistoryValuePrivacyTests
 
     private static ConfigurationValueHistory Row(LogicalPath path) => new()
     {
-        HistoryId = "history", DefinitionKey = SnapshotPrivacyTestData.DefinitionKey, LogicalPath = path,
-        TargetSourceKey = "monica:effective", MutationKind = ConfigurationMutationKind.Set,
+        HistoryId = "history", MutationGroupId = "original", DefinitionKey = SnapshotPrivacyTestData.DefinitionKey, LogicalPath = path,
+ MutationKind = ConfigurationMutationKind.Set,
         OldValue = ConfigurationStoredValue.FromJson("\"old-value\""), NewValue = ConfigurationStoredValue.FromJson("\"new-value\"")
     };
 }

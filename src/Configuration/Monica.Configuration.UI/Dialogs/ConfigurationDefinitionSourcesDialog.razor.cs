@@ -46,7 +46,7 @@ public partial class ConfigurationDefinitionSourcesDialog
             await _operations.RunAsync(async _ =>
             {
                 // The current facade computes synchronously and returns an already completed task.
-                var result = await Facade.GetDefinitionSourceContributionsAsync(_definitionKey);
+                var result = await Diagnostics.GetDefinitionSourceContributionsAsync(_definitionKey);
                 _operations.TryApply(() =>
                 {
                     var error = result;

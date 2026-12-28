@@ -17,9 +17,9 @@ internal sealed class ConfigurationStoragePageState : IAsyncDisposable
     private readonly Func<Task<Result<ConfigurationStorageOverview>>> _overview;
     private readonly Func<Task<Result<IReadOnlyList<ConfigurationStoreState>>>> _storeStates;
 
-    internal ConfigurationStoragePageState(ConfigurationFacade facade, string unavailableText,
+    internal ConfigurationStoragePageState(ConfigurationDiagnosticsFacade facade, string unavailableText,
         OperationLifetime lifetime)
-        : this(facade.GetStorageOverviewAsync, facade.GetStoreStatesAsync, unavailableText, lifetime: lifetime) { }
+        : this(() => facade.GetStorageOverviewAsync(), () => facade.GetStoreStatesAsync(), unavailableText, lifetime: lifetime) { }
 
     internal ConfigurationStoragePageState(Func<Task<Result<ConfigurationStorageOverview>>> overview,
         Func<Task<Result<IReadOnlyList<ConfigurationStoreState>>>> storeStates,

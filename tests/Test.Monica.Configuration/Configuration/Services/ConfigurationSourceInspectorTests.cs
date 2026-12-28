@@ -30,7 +30,7 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         var configuration = new ConfigurationBuilder().SetBasePath(_rootDirectory)
             .AddJsonFile("disclosure.json", optional: false, reloadOnChange: false).Build();
         using var configurationLifetime = configuration as IDisposable;
-        var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(DisclosureOptions));
+        var definition = new ConfigurationDefinitionScanner().Scan(typeof(DisclosureOptions));
         var inspector = CreateInspector(configuration, definition);
 
         var chain = inspector.GetSourceChain(definition, LogicalPath.FromProperties("Password"));
@@ -375,7 +375,7 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
     }
 
     private static ConfigurationDefinition BarrierDefinition()
-        => new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(BarrierOptions));
+        => new ConfigurationDefinitionScanner().Scan(typeof(BarrierOptions));
 
     private static IConfigurationRoot BuildShapeConfiguration(ConfigurationDefinition definition, string higherJson)
     {

@@ -46,11 +46,11 @@ public sealed partial class ManagedConfigurationRuntimeTests
             (await store.GetAsync(RUNTIME_KEY, Token))!.LastModifierId.Should().Be("alice");
         }
 
-        var row = Require(await facade.GetHistoryAsync(RUNTIME_KEY, LogicalPath.FromProperties("Timeout"))).First();
+        var row = Require(await scope.Resolve<ConfigurationHistoryFacade>().GetHistoryAsync(RUNTIME_KEY, LogicalPath.FromProperties("Timeout"), cancellationToken: TestContext.Current.CancellationToken)).First();
         row.ModifierId.Should().Be("alice");
         row.ModifierName.Should().Be("First operator");
         row.Reason.Should().Be("Initial setup");
-        var group = Require(await facade.GetMutationGroupAsync(row.MutationGroupId!));
+        var group = Require(await scope.Resolve<ConfigurationHistoryFacade>().GetMutationGroupAsync(row.MutationGroupId!, cancellationToken: TestContext.Current.CancellationToken));
         group.ModifierId.Should().Be("alice");
         var snapshots = scope.Resolve<IConfigurationSnapshots>();
         var firstSnapshot = Assert.Single(Require(await snapshots.ListAsync(cancellationToken: Token)));
@@ -61,7 +61,7 @@ public sealed partial class ManagedConfigurationRuntimeTests
 
         using (callers.Use(Principal("bob", "Second operator")))
         {
-            var rollback = Require(await facade.RollbackGroupAsync(group.GroupId, "Undo", Token));
+            var rollback = Require(await scope.Resolve<ConfigurationHistoryFacade>().RollbackGroupAsync(group.GroupId, (Require(await scope.Resolve<ConfigurationHistoryFacade>().PreviewHistoryRollbackAsync([row.HistoryId], Token))).ExpectedVersions, "Undo", Token));
             rollback.MutationGroup!.ModifierId.Should().Be("bob");
             (await editor.ReadAsync(Token)).Value.Timeout.Should().Be(10);
             var changed = Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "60")), Token));
@@ -70,7 +70,7 @@ public sealed partial class ManagedConfigurationRuntimeTests
 
         using (callers.Use(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "service")], "test"))))
         {
-            var restored = Require(await snapshots.RestoreAsync(new() { SnapshotId = firstSnapshot.SnapshotId }, Token));
+            var restored = Require(await snapshots.RestoreAsync(new() { SnapshotId = firstSnapshot.SnapshotId, ExpectedVersions = Require(await snapshots.PreviewRestoreAsync(firstSnapshot.SnapshotId, Token)).ExpectedVersions }, Token));
             restored.MutationGroup!.ModifierId.Should().Be("service");
             var latest = Assert.Single(Require(await snapshots.ListAsync(limit: 1, cancellationToken: Token)));
             latest.MutationGroupId.Should().Be(restored.MutationGroup.GroupId);
@@ -80,7 +80,7 @@ public sealed partial class ManagedConfigurationRuntimeTests
 
         using (callers.Use(new ClaimsPrincipal(new ClaimsIdentity([new Claim("uid", "spoof")]))))
         {
-            var rollback = Require(await facade.RollbackHistoriesAsync([row.HistoryId], "Undo", Token));
+            var rollback = Require(await scope.Resolve<ConfigurationHistoryFacade>().RollbackHistoriesAsync([row.HistoryId], (Require(await scope.Resolve<ConfigurationHistoryFacade>().PreviewHistoryRollbackAsync([row.HistoryId], Token))).ExpectedVersions, "Undo", Token));
             rollback.MutationGroup!.ModifierId.Should().BeNull();
             rollback.MutationGroup.ModifierName.Should().Be("Anonymous");
         }
@@ -123,7 +123,7 @@ public sealed partial class ManagedConfigurationRuntimeTests
         Assert.Null(scope.ServiceProvider.GetService<IOptionsEditor<FrozenOptions>>());
         var editor = scope.Resolve<IOptionsEditor<EditorOptions>>();
         var first = await editor.ReadAsync(Token);
-        var otherSource = first.Revision with { SourceKey = "different" };
+        var otherSource = first.Revision with { DefinitionKey = "different" };
         Assert.Equal(OptionsWriteStatus.Conflict,
             (await editor.UpdateAsync(otherSource, _ => throw new InvalidOperationException(), "Old target", Token)).Status);
         Assert.True((await editor.UpdateAsync(first.Revision,
@@ -182,35 +182,6 @@ public sealed partial class ManagedConfigurationRuntimeTests
         (await pending).Status.Should().Be(OptionsWriteStatus.Conflict);
         calls.Should().Be(1);
         (await editor.ReadAsync(Token)).Value.Timeout.Should().Be(8);
-    }
-
-    [Fact]
-    public async Task Editor_WhenFileChangesWithoutReload_ShouldUseFreshInputAndPatchOnlyRequestedAliases()
-    {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "editor.json");
-        await File.WriteAllTextAsync(path, """{"Editor":{"wait":3,"unknown":42}}""", Token);
-        var factory = CreateFactory([typeof(EditorOptions)], plan: inputs => inputs
-            .AddManagedJsonFile(path, reloadOnChange: false).UseManagedJsonMetadataDirectory(StoreDirectory));
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        await using var scope = app.CreateScope(Token);
-        var editor = scope.Resolve<IOptionsEditor<EditorOptions>>();
-        var original = await editor.ReadAsync(Token);
-        original.Value.Wait.Should().Be(3);
-        original.Revision.FileRevision.Should().NotBeNull();
-        await File.WriteAllTextAsync(path, """{"Editor":{"wait":6,"unknown":42}}""", Token);
-        (await editor.UpdateAsync(original.Revision, e => e.Set(x => x.Wait, 7), "Review", Token))
-            .Status.Should().Be(OptionsWriteStatus.Conflict);
-        var result = await editor.UpdateAsync(e => e.Set(x => x.Wait, e.Value.Wait + 4), "Recompute", Token);
-        result.Status.Should().Be(OptionsWriteStatus.Applied);
-        result.RequiresRestart.Should().BeTrue();
-        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(path, Token));
-        var section = json.RootElement.GetProperty("Editor");
-        section.GetProperty("wait").GetInt32().Should().Be(10);
-        section.GetProperty("unknown").GetInt32().Should().Be(42);
-        section.TryGetProperty("Endpoints", out _).Should().BeFalse();
-        (await editor.UpdateAsync(e => e.Remove(x => x.Wait), "Inherit", Token)).IsSuccess.Should().BeTrue();
-        (await editor.ReadAsync(Token)).Value.Wait.Should().Be(2);
     }
 
     [Fact]

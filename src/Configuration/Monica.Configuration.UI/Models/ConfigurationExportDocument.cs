@@ -20,7 +20,6 @@ public sealed record ConfigurationExportDefinition
     public required string DefinitionKey { get; init; }
     public required string DisplayName { get; init; }
     public string? Category { get; init; }
-    public string? TargetSourceKey { get; init; }
     public bool IsUnpersisted { get; init; }
     public JsonNode? Value { get; init; }
     public IReadOnlyList<string> RedactedPaths { get; init; } = [];

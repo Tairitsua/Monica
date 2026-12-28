@@ -41,48 +41,7 @@
       "GroupModeLabel": "分组方式",
       "GroupModeProject": "项目",
       "GroupModeCategory": "分类",
-      "Active": "有效",
-      "Retired": "已退役",
-      "RetiredTooltip": "当前没有服务发布该配置定义。它仅保留用于诊断和审计查看。",
-      "RetiredReadOnly": "该配置定义当前没有发布服务，已转为只读。重新发布相同的 DefinitionKey 可将其恢复为有效；只有确认不再需要后才应永久清理。",
-      "LifecycleFilter": {
-        "Label": "生命周期",
-        "Active": "有效",
-        "Retired": "已退役",
-        "All": "全部"
-      },
-      "PublishedMetadata": "DB",
-      "PublishedMetadataTooltip": "该配置定义来自数据库中发布的元数据。这里可以编辑 Monica 数据库有效值，但运行时来源链路只能在扫描到该 CLR 类型的服务中查看。",
-      "SchemaVersionChip": "Schema v{0} · r{1}",
-      "SchemaMetadataTitle": "架构与验证契约元数据",
-      "SchemaVersionDetail": "Schema 版本 v{0}",
-      "DefinitionRevisionDetail": "定义修订号 r{0}",
-      "SchemaHashDetail": "Hash",
-      "SchemaHashMissing": "暂无 Hash",
-      "Unavailable": "配置定义不可用",
-      "MetadataFault": "元数据异常",
-      "RequestedDefinitionNotFound": "未找到请求的配置定义“{0}”。",
-      "MetadataStoreUnavailableForDefinition": "当前无法读取权威发布元数据，因此已禁用该配置定义的管理操作。",
-      "ViewProblemDetails": "查看问题详情",
-      "ViewProblemDetailsAria": "查看 {0} 的元数据问题详情",
-      "StoreFailureTitle": "发布元数据存储不可用",
-      "StoreFailureSummary": "Monica 无法完整读取“{0}”：{1}。页面仍会显示本地发现的定义用于诊断，但在权威元数据恢复前将禁用管理操作。",
-      "StoreKeyValue": "存储：{0}",
-      "StoreFailureGuidance": "请检查数据库或文件存储的可用性以及物理 Schema 兼容性，然后刷新页面。应先恢复存储，再重新发布单个配置定义。",
-      "MetadataIssues": {
-        "InvalidEnvelope": "元数据外层结构无效",
-        "InvalidReloadBehavior": "Reload 行为无效",
-        "InvalidSchemaJson": "Schema JSON 格式错误",
-        "OutdatedSchemaContract": "Schema 契约版本过旧",
-        "InvalidSchema": "持久化 Schema 无效"
-      },
-      "StoreIssues": {
-        "Unavailable": "存储连接不可用",
-        "AccessDenied": "无读取权限",
-        "IncompatibleSchema": "物理存储 Schema 不兼容",
-        "ReadFailed": "读取目录失败"
-      },
-      "SchemaPublicationHint": "打开修订历史与 Schema JSON 差异"
+      "RequestedDefinitionNotFound": "未找到请求的配置定义“{0}”。"
     },
     "Tree": {
       "Root": "根节点"
@@ -135,7 +94,7 @@
       "VersionComparison": "运行时与存储版本",
       "BroadcastHelp": "广播会请求已注册的各项服务重新加载各自的运行时配置。",
       "BroadcastUnavailable": "当前没有注册可用于跨服务 Reload 的变更通知器。",
-      "NoStoreDefinitions": "本地没有需要比较数字版本的 Monica 存储定义。受管 JSON 文件使用文件修订版本。"
+      "NoStoreDefinitions": "本机没有可对比存储版本的配置定义。"
     },
     "Actions": {
       "UndoAll": "撤销全部",
@@ -177,15 +136,12 @@
     "Target": {
       "CurrentEffective": "当前有效值",
       "CurrentTarget": "当前目标值",
-      "PartialCommit": "部分目标已保存，其他目标失败。重试之前请查看各目标结果。",
       "ReloadConflict": "重新加载并丢弃已复核草稿",
       "Remove": "移除目标值（继承低优先级输入）",
       "Saved": "配置已保存。",
       "SavedWithIssues": "配置已保存，但后续刷新或通知出现问题。请勿重复提交已保存的变更。",
       "SensitiveMasked": "敏感值已遮蔽。",
       "SetNull": "设置显式 null",
-      "Store": "Monica 存储",
-      "TargetFailure": "目标 {0}：{1}",
       "WriteTarget": "写入目标"
     }
   },
@@ -211,105 +167,11 @@
       "StaticAfterStartup": "启动后固定"
     },
     "Descriptions": {
-      "Inherit": "该配置项沿用上级配置的生效方式。",
+      "Inherit": "继承所属配置的重载行为。",
       "Unknown": "系统无法确认该配置是否会被运行中的服务在线读取，保存后可能需要重启服务。",
       "OnlineReloadable": "保存后运行中的服务可以在线读取新配置。",
       "RequiresRestart": "保存后需要重启服务才能安全生效。",
       "StaticAfterStartup": "该配置在服务启动时读取，保存后需要重启服务。"
-    }
-  },
-  "DefinitionPublication": {
-    "Title": "配置定义发布与贡献者 · {0}",
-    "Unavailable": "当前无法获取该配置定义的发布详情。",
-    "RetiredNotice": "当前没有逻辑服务发布该配置定义。最后一次规范元数据和修订历史仍保留用于诊断。",
-    "CurrentVersions": "Schema v{0} · r{1}",
-    "Tabs": {
-      "RevisionHistory": "修订历史",
-      "ReloadContributors": "Reload 贡献者"
-    },
-    "RevisionHistory": {
-      "Title": "有效配置定义修订",
-      "Empty": "暂无持久化的配置定义修订历史。",
-      "SectionPath": "配置节",
-      "FromProject": "项目",
-      "PreviousHash": "旧 Hash",
-      "NewHash": "新 Hash",
-      "ChangeSummary": "变更摘要",
-      "NoSummary": "没有结构化变更摘要。",
-      "Field": "字段",
-      "SchemaDiff": "已发布定义 JSON 差异",
-      "SchemaUnchanged": "定义修订 r{1} 未改变结构 Schema v{0}；下方显示元数据或验证契约的实际差异。",
-      "Kinds": {
-        "Created": "创建配置定义",
-        "SchemaChanged": "Schema 变化",
-        "MetadataChanged": "元数据变化"
-      },
-      "DetailTitle": "r{0} · Schema v{1}",
-      "Publisher": "发布实例",
-      "PublisherVersion": "发布服务版本",
-      "SchemaTransition": "Schema v{0} → v{1}",
-      "CopySchema": "复制 JSON",
-      "ValueChange": "变更"
-    },
-    "ReloadContributors": {
-      "EffectiveSummary": "当前有效 Reload 行为：{0}",
-      "Precedence": "Monica 采用参与报告中最安全的结果：启动后固定 > 需要重启 > 无法确定 > 可在线生效；未使用该配置的报告不参与聚合。",
-      "Empty": "暂无发布服务的贡献信息。",
-      "LogicalService": "逻辑服务",
-      "EvidenceSource": "证据来源",
-      "ReportedBehavior": "报告的行为",
-      "NotApplicable": "不适用",
-      "Evidence": {
-        "Declared": {
-          "Label": "已声明",
-          "Description": "开发者编写的元数据明确声明了该行为。"
-        },
-        "Inferred": {
-          "Label": "已推断",
-          "Description": "Monica 根据该服务使用配置的方式推断出此行为。"
-        },
-        "Unresolved": {
-          "Label": "无法确定",
-          "Description": "该服务可能使用此配置定义，但无法确认其 Reload 行为。"
-        },
-        "NotConsumed": {
-          "Label": "未使用",
-          "Description": "该服务不使用此配置定义，因此该报告不影响聚合结果。"
-        }
-      }
-    }
-  },
-  "DefinitionPurge": {
-    "Title": "永久清理已退役定义 - {0}",
-    "Warning": "此操作会永久删除已退役定义的当前记录，Monica 无法撤销。",
-    "Revision": "配置定义修订 r{0}",
-    "Deleted": {
-      "Title": "永久删除",
-      "DefinitionMetadata": "规范配置定义元数据",
-      "PublicationHistory": "配置定义发布历史",
-      "EffectiveValue": "当前 Monica 有效值文档",
-      "EffectiveValueVersion": "当前 Monica 有效值文档（版本 {0}）"
-    },
-    "Retained": {
-      "Title": "保留用于审计",
-      "ValueHistory": "不可变的值修改历史记录",
-      "MutationGroups": "引用保留历史的修改组",
-      "Snapshots": "引用该定义的配置快照"
-    },
-    "AuditNotice": "保留的审计记录仍可能引用已清理的 DefinitionKey。这些记录保持不可变；以后重新发布该定义时也不会恢复为当前数据。",
-    "Confirmation": "我已确认将永久删除的当前记录，以及仍会保留的审计记录。",
-    "Blocked": {
-      "LocalRegistration": "当前进程已注册该配置定义，不能永久清理。",
-      "ActivePublishers": "以下服务仍在发布该配置定义：{0}",
-      "NotRetired": "只有没有当前发布服务的已退役定义才能永久清理。"
-    },
-    "Actions": {
-      "Preview": "查看永久清理影响",
-      "PreviewAria": "查看永久清理配置定义“{0}”的影响",
-      "Purge": "永久清理"
-    },
-    "Messages": {
-      "Succeeded": "已永久清理配置定义“{0}”，不可变的审计记录仍然保留。"
     }
   },
   "History": {
@@ -329,12 +191,7 @@
     "Filters": {
       "From": "开始",
       "To": "结束",
-      "Target": "目标",
-      "TargetAll": "全部目标",
       "TargetMonica": "Monica 存储",
-      "TargetExternal": "受管 JSON 文件",
-      "UnavailableDefinition": "{0}（元数据不可用）",
-      "RetiredDefinition": "{0}（已退役）",
       "ReversedDates": "开始日期不能晚于结束日期。",
       "MissingBoundary": "所选日期在配置时区中没有有效的日期边界，请选择其他日期。",
       "RepeatedBoundary": "所选日期在配置时区中存在重复的日期边界，请选择其他日期。"
@@ -344,13 +201,7 @@
     },
     "Columns": {
       "Time": "时间",
-      "Kind": "类型",
-      "Target": "目标"
-    },
-    "Targets": {
-      "MonicaShort": "Monica",
-      "ExternalShort": "受管 JSON",
-      "Mixed": "混合目标"
+      "Kind": "类型"
     },
     "DefinitionTooltip": {
       "DisplayName": "配置定义: {0}",
@@ -390,7 +241,6 @@
       "LoadedGroups": "已加载 {0} 个修改组",
       "EmptyHelp": "当前查询范围内没有持久化记录。可调整筛选，或在保存配置修改后返回查看。",
       "Configuration": "修改配置",
-      "MutationCount": "{0} 条成功修改",
       "Root": "完整定义",
       "UnknownOperator": "未记录操作人",
       "QueryPending": "等待查询成功。",
@@ -414,11 +264,7 @@
     "Definitions": "配置定义",
     "Status": "状态",
     "ViewHistory": "查看组历史",
-    "StatusValues": {
-      "Applied": "已应用",
-      "PartiallyApplied": "部分应用",
-      "RolledBack": "已回滚"
-    }
+    "Reverts": "撤销了 {0}"
   },
   "Rollback": {
     "SingleTitle": "回滚修改",
@@ -537,8 +383,7 @@
     "Empty": "未注册配置存储。",
     "Capabilities": {
       "EffectiveValues": "Store 受管文档",
-      "History": "历史",
-      "Metadata": "元数据"
+      "History": "历史"
     },
     "State": {
       "Succeeded": "最近操作成功",
@@ -565,7 +410,9 @@
       "SearchSources": "搜索提供程序名称、标识、类型或路径",
       "SourcesShowing": "显示 {0} / {1} 个已加载来源",
       "NoSourcesMatch": "没有来源匹配此搜索。"
-    }
+    },
+    "Unregistered": "本机未注册的配置文档",
+    "OtherHosts": "其他宿主可能仍在使用这些配置。这里只显示定义键和版本。"
   },
   "Sources": {
     "Empty": "未找到配置来源。",
@@ -633,22 +480,6 @@
   "Dialogs": {
     "SaveGroup": {
       "Title": "审阅并保存配置修改组",
-      "Impact": {
-        "Title": "受影响服务",
-        "Summary": "{0} 个暂存修改可能影响 {1} 个逻辑服务。",
-        "Advisory": "这是配置发布元数据在当前时刻的快照，不能证明服务当前在线，也不能保证 Reload 通知一定送达。",
-        "EffectiveBehavior": "最终生效策略",
-        "ServiceStatus": {
-          "Online": "在线生效",
-          "Restart": "离线生效 · 需要重启",
-          "Uncertain": "影响待确认 · 建议重启"
-        },
-        "UnknownConsumersTitle": "{0} 个参数没有已知消费者",
-        "UnknownConsumersSummary": "当前没有发布者报告使用这些参数，因此无法确定服务或消费策略。",
-        "UnavailableTitle": "无法分析受影响的服务",
-        "UnavailableSummary": "无法确定服务影响。仍可复核并保存变更。",
-        "Parameters": "配置参数"
-      },
       "Saving": "正在保存配置变更",
       "AuditLabel": "审计组标签（必填）",
       "AuditReason": "变更原因（可选）"
@@ -831,7 +662,8 @@
     "PendingCount": "{0} 项待保存变更",
     "Review": "审阅并保存",
     "ImportStage": "暂存所选变更",
-    "ImportHelp": "分析 JSON 配置包，审阅变更与问题，将所选项目加入草稿。"
+    "ImportHelp": "分析 JSON 配置包，审阅变更与问题，将所选项目加入草稿。",
+    "Diagnostics": "诊断"
   },
   "Console": {
     "InvalidField": "验证未通过",
@@ -843,7 +675,6 @@
       "MissingDefinition": "定义 {0} 不在当前目录中。下方显示仍保留的审计记录。",
       "Sources": "来源优先级",
       "Supplied": "提供",
-      "Publishers": "当前发布者",
       "History": "变更记录",
       "OpenHistory": "在变更记录中筛选",
       "Live": "实时值",
@@ -855,7 +686,6 @@
     "Refreshing": "刷新中…",
     "Manual": "手动模式 · 维护只读",
     "StartupOnly": "仅启动输入",
-    "SchemaRevision": "架构 v{0} · r{1}",
     "Sources": {
       "CopyKey": "复制来源键",
       "Expand": "展开",
@@ -918,14 +748,12 @@
       "PolicyFinding": " Application:DebugMode · {0}。"
     },
     "History": {
-      "MeterSummary": "共 {2} 条变更，其中 Monica 存储 {0} 条、受管 JSON 文件 {1} 条",
       "AllDefinitions": "全部定义",
       "PathScope": "逻辑路径（仅筛选修改）",
       "PathExample": "例如 Routing:PreferredRegion",
       "HostDate": "{0}日期（{1}）",
       "ScopeLabel": "当前查询范围内的持久化变更",
       "PostureUnit": "条持久化变更",
-      "PostureNote": "审计记录标识写入目标，并记录 Store 变更的数字版本。当前生效的运行时来源可能不同。",
       "BatchClear": "取消选择",
       "All": "全部日期",
       "Today": "今天",
@@ -935,13 +763,10 @@
       "Select": "选择 {0} 的变更",
       "More": "可继续加载记录",
       "RevisionAudit": "Store 版本与审计",
-      "Finding": "共加载 {0}，归属 {1}，其中 {2}、{3}。修改最频繁的定义为 {4}。",
       "EmptyFinding": "当前筛选范围内没有已持久化的变更。",
       "FindingMonicaOnly": "共加载 {0}，归属 {1}，全部写入 {2}。修改最频繁的定义为 {3}。",
       "FindingMutations": "{0} 条变更",
-      "FindingGroups": "{0} 个修改组",
-      "FindingMonica": "{0} 条写入 Monica 存储",
-      "FindingExternal": "{0} 条写入受管 JSON 文件"
+      "FindingGroups": "{0} 个修改组"
     },
     "Snapshots": {
       "SavedComparison": "已保存快照对比",
@@ -1028,7 +853,6 @@
       "Json": "JSON 差异",
       "Current": "当前值",
       "Staged": "草稿",
-      "Schema": "Schema v{0}",
       "Before": "变更前",
       "After": "变更后",
       "Absent": "不存在"

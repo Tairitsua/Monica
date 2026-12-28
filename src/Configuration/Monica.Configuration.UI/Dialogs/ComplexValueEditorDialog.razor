@@ -10,8 +10,6 @@
                 <div>
                     <div class="configuration-complex-heading-id">
                         <MoDialogHeading Text="@($"{L["Dialogs:ComplexEditor:Title"]} · {DisplayName(ActiveNode)}")" />
-                        <ConfigurationSchemaMetadataChip SchemaVersion="@ActiveDefinition.SchemaVersion" DefinitionRevision="@ActiveDefinition.DefinitionRevision"
-                                                         SchemaHash="@ActiveDefinition.SchemaHash" />
                         <span title="@ReloadBehaviorMessage">
                             <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(EffectiveReloadBehavior)">
                                 @ConfigurationReloadBehaviorFormatter.Label(EffectiveReloadBehavior, L)

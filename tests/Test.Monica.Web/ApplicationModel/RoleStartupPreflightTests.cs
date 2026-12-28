@@ -98,7 +98,7 @@ public sealed class RoleStartupPreflightTests
         var unavailable = Assert.Throws<StartupConfigurationUnavailableException>(() => options.Value);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, unavailable.Status);
         using var appFacadeScope = app.Services.CreateScope();
-        var result = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
+        var result = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, result.Data?.StartupStatus);
         Assert.False(result.Data?.StartupCandidate?.RequiresRestart);
         Assert.Empty(result.Data!.StartupCandidate!.ValidationReport.Issues);

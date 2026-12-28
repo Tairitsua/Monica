@@ -82,9 +82,8 @@ public sealed class ConfigurationObjectMaterializerTests
 
     private static (ConfigurationDefinition Definition, ConfigurationObjectMaterializer Materializer) CreateMaterializer()
     {
-        var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(ShapeOptions));
-        var registry = ConfigurationValidationTestServices.CreateLocalRegistry(typeof(ShapeOptions));
-        return (definition, new ConfigurationObjectMaterializer(registry));
+        var definition = new ConfigurationDefinitionScanner().Scan(typeof(ShapeOptions));
+        return (definition, new ConfigurationObjectMaterializer());
     }
 
     [Theory]
@@ -150,7 +149,7 @@ public sealed class ConfigurationObjectMaterializerTests
     [Fact]
     public void ValidateConfiguration_WhenBindingNormalizesDuplicateSetItems_ShouldRetainTheSourceViolation()
     {
-        var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(SetOptions));
+        var definition = new ConfigurationDefinitionScanner().Scan(typeof(SetOptions));
         using var document = JsonDocument.Parse("""{"Items":["same","same"]}""");
         var configuration = new ConfigurationBuilder().Add(new ConfigurationValueProjectionSource(
             ConfigurationValueProjectionFactory.Create(definition.SectionPath, document.RootElement))).Build();

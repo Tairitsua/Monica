@@ -12,13 +12,7 @@ internal sealed partial class DatabaseConfigurationStore
 {
     public Task<ConfigurationSnapshotDetail> CaptureStoreSnapshotAsync(ConfigurationSnapshotWrite scope,
         CancellationToken cancellationToken) =>
-        database.ExecuteAsync(async (context, token) =>
-        {
-            await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
-            var snapshot = await CaptureStoreSnapshotAsync(context, scope, token);
-            await transaction.CommitAsync(token);
-            return snapshot;
-        }, cancellationToken);
+        WriteTransactionAsync(true, (context, token) => CaptureStoreSnapshotAsync(context, scope, token), cancellationToken);
 
     private static async Task<ConfigurationSnapshotDetail> CaptureStoreSnapshotAsync(ConfigurationDbContext context,
         ConfigurationSnapshotWrite scope, CancellationToken token)
@@ -36,18 +30,6 @@ internal sealed partial class DatabaseConfigurationStore
         }, token);
     }
 
-    public Task<ConfigurationSnapshotDetail> AppendSnapshotAsync(
-        ConfigurationSnapshotWrite request,
-        CancellationToken cancellationToken)
-    {
-        return database.ExecuteAsync(async (context, token) =>
-        {
-            await using var transaction = await context.Database.BeginTransactionAsync(token);
-            var snapshot = await AppendSnapshotAsync(context, request, token);
-            await transaction.CommitAsync(token);
-            return snapshot;
-        }, cancellationToken);
-    }
 
     private static async Task<ConfigurationSnapshotDetail> AppendSnapshotAsync(ConfigurationDbContext context,
         ConfigurationSnapshotWrite request, CancellationToken token)
