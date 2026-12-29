@@ -1,7 +1,5 @@
 using Monica.Core.Diagnostics;
-using System.Collections.ObjectModel;
 using Monica.DataChannel.Abstractions.Communication;
-using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Pipeline;
 
@@ -10,58 +8,31 @@ namespace Monica.DataChannel.Models;
 /// <summary>Detached component identity and evidence, with optional values and no live component references.</summary>
 public class PipelineComponentInfo
 {
-    /// <summary>Captures standalone evidence without an owner-issued action key or stage ordinal.</summary>
-    /// <param name="component">The component whose values are read immediately.</param>
-    public PipelineComponentInfo(IPipelineComponent component)
-        : this(component, component is IPipelineEndpoint endpoint
-            ? endpoint.EntranceType == ChannelSide.Inner ? PipelineComponentStage.InnerEndpoint : PipelineComponentStage.OuterEndpoint
-            : component is IPipelineEndpointMiddleware ? PipelineComponentStage.EndpointConfiguration : PipelineComponentStage.Transform,
-            -1, string.Empty)
+    internal PipelineComponentInfo(CommunicationEndpointBase? endpoint, IChannelEndpointOptions options,
+        bool local, string instanceId, bool includeDetails)
     {
-    }
-
-    internal PipelineComponentInfo(PipelineComponentRegistration registration, Type? declaration, bool includeDetails)
-        : this(registration.Component, registration.Stage, registration.Ordinal, registration.Key, declaration, includeDetails)
-    {
-    }
-
-    private PipelineComponentInfo(IPipelineComponent component, PipelineComponentStage stage, int ordinal, string componentKey, Type? declaration = null, bool includeDetails = true)
-    {
-        var componentType = declaration ?? (component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType());
-        Type = component is IPipelineEndpoint ? PipelineComponentKind.Endpoint : GetPipeComponentType(componentType);
-        Stage = stage;
-        Ordinal = ordinal;
-        ComponentKey = componentKey;
+        var componentType = endpoint?.GetType() ?? (options as ApplicationEndpointOptions)?.Receiver ?? options.GetType();
+        Type = PipelineComponentKind.Endpoint;
+        Stage = local ? PipelineComponentStage.LocalEndpoint : PipelineComponentStage.PeerEndpoint;
+        ComponentKey = $"{instanceId}/{Stage}";
         CapturedAt = DateTime.UtcNow;
         Name = componentType.GetCleanName();
         TypeName = componentType.GetCleanFullName();
         AssemblyQualifiedName = componentType.AssemblyQualifiedName ?? TypeName;
-        IsTransient = component is TransientComponentProxyBase;
-        CanDebugMessages = component is MessageDebuggerMiddleware && !IsTransient;
-        IsDebuggerActive = component is MessageDebuggerMiddleware { IsActive: true } && CanDebugMessages;
-        // A transient declaration is inspectable without resolving a scoped receiver or middleware.
-        if (includeDetails)
-            Metadata = DataChannelValueSnapshot.Capture(() => component is TransientComponentProxyBase transient
-                ? transient.DeclaredMetadata : (object?)component.GetMetadata());
-        if (component is IPipelineEndpoint)
+        if (endpoint is Providers.TCP.TcpClientEndpoint client) ConnectionEpoch = client.CurrentEpoch;
+        if (endpoint is Providers.TCP.TcpServerEndpoint server) LastBroadcastFailure = server.LastBroadcastFailure;
+        if (endpoint is IDataChannelEndpointStatusSource source)
         {
-            if (component is Providers.TCP.TcpClientEndpoint client) ConnectionEpoch = client.CurrentEpoch;
-            if (component is Providers.TCP.TcpServerEndpoint server) LastBroadcastFailure = server.LastBroadcastFailure;
-            if (component is IDataChannelEndpointStatusSource source)
-            {
-                var status = source.GetStatus();
-                EndpointDirection = status.Direction;
-                InputStatus = status.InputStatus;
-                Transport = status.Transport;
-            }
-            else if (component is CommunicationEndpointBase endpoint) EndpointDirection = endpoint.ConfiguredDirection;
-            else if (component is TransientComponentProxyBase { DeclaredMetadata: CommunicationOptions options })
-                EndpointDirection = options.Direction;
+            var status = source.GetStatus();
+            if (includeDetails) Metadata = DataChannelValueSnapshot.Capture(status);
+            EndpointDirection = status.Direction;
+            InputStatus = status.InputStatus;
+            Transport = status.Transport;
         }
-        if (includeDetails && component is PipelineInfoDisplayMiddlewareBase infoMiddleware)
+        else if (options is TransportOptions metadata)
         {
-            InfoDictionary = new ReadOnlyDictionary<string, DataChannelValueSnapshot>(infoMiddleware.GetInfoDictionary()
-                .ToDictionary(entry => entry.Key, entry => DataChannelValueSnapshot.Capture(entry.Value), StringComparer.Ordinal));
+            EndpointDirection = metadata.Direction;
+            if (includeDetails) Metadata = DataChannelValueSnapshot.Capture(metadata);
         }
     }
 
@@ -81,25 +52,20 @@ public class PipelineComponentInfo
             var snapshot = DataChannelValueSnapshot.Capture(options.GetDiagnostics);
             RegisteredOptions = snapshot with { TypeName = options.GetType().GetCleanName() };
         }
-        MaxMessages = (step.Options as CaptureOptions)?.MaxMessages;
+        MaxMessages = step.CaptureCapacity;
         Ordinal = index;
         ComponentKey = key;
         CapturedAt = DateTime.UtcNow;
         Name = step.ComponentType.GetCleanName();
         TypeName = step.ComponentType.GetCleanFullName();
         AssemblyQualifiedName = step.ComponentType.AssemblyQualifiedName ?? TypeName;
-        IsTransient = true;
-        CanDebugMessages = step.Options is CaptureOptions && step.ComponentType.IsGenericType &&
-            step.ComponentType.GetGenericTypeDefinition() == typeof(MessageDebugger<>);
-        IsDebuggerActive = state is MessageDebuggerMiddleware { IsActive: true };
+        CanDebugMessages = MaxMessages.HasValue;
+        IsDebuggerActive = state is MessageCapture { IsActive: true };
         if (!includeDetails) return;
         Metadata = DataChannelValueSnapshot.Capture(new { Input = step.Input.GetCleanFullName(), Output = step.Output.GetCleanFullName() });
-        if (state is PipelineInfoDisplayMiddlewareBase info)
-            InfoDictionary = new ReadOnlyDictionary<string, DataChannelValueSnapshot>(info.GetInfoDictionary()
-                .ToDictionary(entry => entry.Key, entry => DataChannelValueSnapshot.Capture(entry.Value), StringComparer.Ordinal));
     }
 
-    /// <summary>Stable one-based registration address within the declared direction.</summary>
+    /// <summary>Stable direction and ordinal used in links to a middleware step.</summary>
     public string? SlotKey { get; }
     /// <summary>Declared type accepted by this middleware.</summary>
     public string? InputType { get; }
@@ -114,16 +80,16 @@ public class PipelineComponentInfo
     /// <summary>Configured maximum number of samples at this capture point.</summary>
     public int? MaxMessages { get; }
 
-    /// <summary>Execution direction of a typed step. Legacy shared transforms have no assigned direction.</summary>
+    /// <summary>Delivery direction for middleware, or null for an endpoint.</summary>
     public ChannelFlow? Direction { get; }
 
     /// <summary>Gets the classification of the declared CLR type, independent of stage membership.</summary>
     public PipelineComponentKind Type { get; }
     /// <summary>Gets the component's actual registration stage.</summary>
     public PipelineComponentStage Stage { get; }
-    /// <summary>Gets the zero-based index within the stage, or -1 for a standalone capture.</summary>
+    /// <summary>Gets the zero-based index within the direction, or zero for an endpoint.</summary>
     public int Ordinal { get; }
-    /// <summary>Gets the opaque channel-local registration key, or empty for a standalone capture.</summary>
+    /// <summary>Gets the opaque key for this registration or generation-scoped step.</summary>
     public string ComponentKey { get; }
     /// <summary>Gets the UTC time when component evidence capture began.</summary>
     public DateTime CapturedAt { get; }
@@ -133,9 +99,7 @@ public class PipelineComponentInfo
     public string TypeName { get; }
     /// <summary>Gets the declared concrete CLR type's assembly-qualified identity.</summary>
     public string AssemblyQualifiedName { get; }
-    /// <summary>Gets whether the component resolves fresh scoped instances for each operation.</summary>
-    public bool IsTransient { get; }
-    /// <summary>Gets whether this registration owns a persistent debugger queue, including derived debuggers.</summary>
+    /// <summary>Gets whether this registration owns a capture queue in the current generation.</summary>
     public bool CanDebugMessages { get; }
     /// <summary>Gets whether the persistent debugger was capturing when this component was read.</summary>
     public bool IsDebuggerActive { get; }
@@ -156,19 +120,4 @@ public class PipelineComponentInfo
     public Providers.TCP.TcpBroadcastFailure? LastBroadcastFailure { get; }
     /// <summary>Provider-supplied routing identity without credentials or a live client.</summary>
     public EndpointTransportInfo? Transport { get; }
-    /// <summary>Gets detached information values for persistent information-display middleware, if present.</summary>
-    public IReadOnlyDictionary<string, DataChannelValueSnapshot>? InfoDictionary { get; }
-
-    /// <summary>Classifies the supplied declared concrete component type.</summary>
-    /// <param name="type">The CLR type to classify.</param>
-    /// <returns>The matching component kind, independent of processing stage.</returns>
-    public static PipelineComponentKind GetPipeComponentType(Type type)
-    {
-        if (type.IsAssignableTo(typeof(IPipelineEndpoint))) return PipelineComponentKind.Endpoint;
-        if (type.IsAssignableTo(typeof(PipelineInfoDisplayMiddlewareBase))) return PipelineComponentKind.InfoDisplayMiddleware;
-        if (type.IsAssignableTo(typeof(IPipelineMonitorMiddleware))) return PipelineComponentKind.MonitorMiddleware;
-        if (type.IsAssignableTo(typeof(IPipelineTransformMiddleware))) return PipelineComponentKind.TransformMiddleware;
-        if (type.IsAssignableTo(typeof(IPipelineEndpointMiddleware))) return PipelineComponentKind.EndpointMiddleware;
-        return PipelineComponentKind.BaseMiddleware;
-    }
 }

@@ -209,7 +209,7 @@
                 var port = ports[index];
                 <button type="button" class="dk-hub @Role(selected) @(selected.Transport == port.Key ? "is-linked" : null)" style="@Top(index, ports.Length)"
                         aria-pressed="@Pressed(port.Key == activePort)" @onclick="() => Highlight(port, selected)">
-                    <MoIcon Icon="@DataChannelVisual.TransportIcon(port.First().Status.OuterEndpoint)" Size="16px" />
+                    <MoIcon Icon="@DataChannelVisual.TransportIcon(port.First().Status.PeerEndpoint)" Size="16px" />
                     <strong>@port.Key</strong><span class="mono">@port.Count()</span>
                 </button>
             }

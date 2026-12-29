@@ -11,7 +11,7 @@ public sealed class ChannelOptions
     public string? GroupId { get; init; }
     /// <summary>Local application or transport endpoint.</summary>
     public required IChannelEndpointOptions Local { get; init; }
-    /// <summary>Peer transport endpoint.</summary>
+    /// <summary>Peer transport, or an application receiver for a process-local send.</summary>
     public required IChannelEndpointOptions Peer { get; init; }
     /// <summary>Determines which transport resources and delivery chains are enabled.</summary>
     public required ChannelFlow Flow { get; init; }
@@ -35,14 +35,43 @@ public interface IChannelEndpointOptions
     Type? DestinationType { get; }
 }
 
-/// <summary>Base for provider options with explicit wire contracts. Existing builder callers retain their configured direction.</summary>
-public abstract class TransportOptions<TEndpoint, TRead, TWrite> : CommunicationOptions<TEndpoint>, IChannelEndpointOptions
-    where TEndpoint : CommunicationEndpointBase
+/// <summary>Provider configuration copied once per channel with direction derived from its flow.</summary>
+public abstract class TransportOptions : IChannelEndpointOptions
+{
+    private protected TransportOptions() { }
+    internal abstract Type EndpointType { get; }
+    internal abstract Type ReadContract { get; }
+    internal abstract Type WriteContract { get; }
+    Type IChannelEndpointOptions.SourceType => ReadContract;
+    Type IChannelEndpointOptions.DestinationType => WriteContract;
+
+    /// <summary>Effective direction on the compiled copy supplied to the transport.</summary>
+    public ConnectionDirection Direction { get; private set; }
+
+    /// <summary>Override to detach mutable nested settings from the original declaration.</summary>
+    protected virtual TransportOptions CopyForChannel() => (TransportOptions)MemberwiseClone();
+
+    internal TransportOptions ForFlow(ConnectionDirection direction)
+    {
+        var options = CopyForChannel();
+        options.Direction = direction;
+        options.EnrichOrValidate();
+        return options;
+    }
+
+    /// <summary>Validates the transport settings after the channel has selected a direction.</summary>
+    public virtual void EnrichOrValidate() { }
+}
+
+/// <summary>Provider wire contracts. ChannelFlow determines connection direction.</summary>
+public abstract class TransportOptions<TEndpoint, TRead, TWrite> : TransportOptions
+    where TEndpoint : CommunicationEndpointBase<TRead, TWrite>
 {
     /// <summary>Actual type emitted by this configuration.</summary>
     protected virtual Type ReadType => typeof(TRead);
-    Type IChannelEndpointOptions.SourceType => ReadType;
-    Type IChannelEndpointOptions.DestinationType => typeof(TWrite);
+    internal sealed override Type EndpointType => typeof(TEndpoint);
+    internal sealed override Type ReadContract => ReadType;
+    internal sealed override Type WriteContract => typeof(TWrite);
 }
 
 /// <summary>Application endpoint configuration. The receiver is created in the delivery scope.</summary>
@@ -57,7 +86,7 @@ public abstract class ApplicationEndpointOptions : IChannelEndpointOptions
         i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IChannelReceiver<>))?.GenericTypeArguments[0];
 }
 
-/// <summary>Local endpoint that accepts deliveries for the specified receiver.</summary>
+/// <summary>Application endpoint that accepts deliveries for the specified receiver.</summary>
 public sealed class ApplicationEndpoint<TReceiver>() : ApplicationEndpointOptions(typeof(TReceiver), null) where TReceiver : class;
 
 /// <summary>Local receiver and the independent message type accepted by the local writer.</summary>

@@ -9,10 +9,9 @@ using Monica.Core.Results;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Facades;
-using Monica.DataChannel.Middlewares;
+using Monica.DataChannel;
 using Monica.DataChannel.Models;
 using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.Providers.Default;
 using Monica.DataChannel.Services;
 using Monica.Modules;
 using Monica.Testing.Hosting;
@@ -24,7 +23,7 @@ namespace Test.Monica.DataChannel.Pipeline;
 public sealed class ChannelPipelineTests
 {
     [Fact]
-    public async Task UntypedDelivery_WhenReceiverFails_ShouldCorrelateOnlyTheOwningRegistrationAndActivity()
+    public async Task Delivery_WhenReceiverFails_ShouldCorrelateOnlyTheOwningRegistrationAndActivity()
     {
         var token = TestContext.Current.CancellationToken;
         var scenario = new DataChannelScenario();
@@ -46,14 +45,14 @@ public sealed class ChannelPipelineTests
             }
         };
         ActivitySource.AddActivityListener(listener);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => first.SendDataFromOuterAsync("bad", token));
-        await second.SendDataFromOuterAsync("accepted", token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Assert.IsType<ScenarioPeerEndpoint>(first.Pipe.PeerEndpoint).InjectAsync("bad", token));
+        await Assert.IsType<ScenarioPeerEndpoint>(second.Pipe.PeerEndpoint).InjectAsync("accepted", token);
         Assert.NotNull(delivery);
         Assert.Equal(ActivityStatusCode.Error, delivery.Status);
         var entry = Assert.Single(monitor.Read(first.Id, first.Pipe.InstanceId, true).Entries);
         Assert.Equal(delivery.TraceId.ToHexString(), entry.TraceId);
         Assert.Equal(delivery.SpanId.ToHexString(), entry.SpanId);
-        Assert.Equal(typeof(ScenarioInnerEndpoint).FullName, entry.ComponentType);
+        Assert.Equal(typeof(ScenarioReceiver).FullName, entry.ComponentType);
         Assert.Equal(0, monitor.Read(second.Id, second.Pipe.InstanceId).Total);
     }
 
@@ -74,7 +73,7 @@ public sealed class ChannelPipelineTests
         var entry = Assert.Single(ResultAssertions.Success(await facade.GetChannelExceptionsAsync(failed.Id, 1,
             scope.CancellationToken, failed.RegistrationId)).Exceptions);
         Assert.Equal("Initial endpoint failure.", entry.Message);
-        Assert.Equal(typeof(ScenarioOuterEndpoint).FullName, entry.ComponentType);
+        Assert.Equal(typeof(ScenarioPeerEndpoint).FullName, entry.ComponentType);
 
         scenario.Primary.Outer.Initialization = _ => Task.CompletedTask;
         var recovered = await facade.ReInitializeChannelAsync(scenario.Primary.Id, scope.CancellationToken);
@@ -172,60 +171,31 @@ public sealed class ChannelPipelineTests
     }
 
     [Fact]
-    public async Task Reinitialize_WhenATransientEndpointFailsStartup_ShouldRetryItsActualInitializationAndExposeDeclaredIdentity()
+    public async Task Duplex_CompilesIndependentOrderedStepsForEachDirection()
     {
         var scenario = new DataChannelScenario();
-        scenario.Channels.Clear();
-        var channel = new ScenarioChannel { TransientOuter = true, TransientDebugger = true };
-        channel.Outer.Initialization = _ => throw new InvalidOperationException("Transient endpoint failed.");
-        scenario.Channels.Add(channel);
-        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        scenario.Primary.ToLocal.Add(Middleware.Use<AppendMiddleware>(new AppendOptions("|in")));
+        scenario.Primary.ToPeer.AddRange([Middleware.Use<AppendMiddleware>(new AppendOptions("|first")),
+            Middleware.Use<AppendMiddleware>(new AppendOptions("|second"))]);
+        var token = TestContext.Current.CancellationToken;
+        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: token);
+        await using var scope = application.CreateScope(token);
+        var manager = scope.Resolve<IDataChannelManager>();
+        var channel = manager.Fetch(scenario.Primary.Id)!;
+        scenario.Primary.ToPeer.Clear();
+        await manager.GetWriter<string>(channel.Id).WriteAsync("local", token);
+        await Assert.IsType<ScenarioPeerEndpoint>(channel.Pipe.PeerEndpoint).InjectAsync("peer", token);
+        scenario.Primary.Outer.Receipts.Should().Equal("local|first|second");
+        scenario.Primary.Inner.Receipts.Should().Equal("peer|in");
+
         var facade = scope.Resolve<DataChannelFacade>();
-        var capture = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
-        capture.OuterEndpoint.IsTransient.Should().BeTrue();
-        capture.OuterEndpoint.TypeName.Should().Contain(nameof(TransientScenarioOuterEndpoint));
-        capture.OuterEndpoint.AssemblyQualifiedName.Should().Be(typeof(TransientScenarioOuterEndpoint).AssemblyQualifiedName);
-        capture.OuterEndpoint.Metadata.CaptureError.Should().BeNull();
-        capture.OuterEndpoint.Metadata.Json.Should().BeNull();
-        var debugger = capture.Middlewares.Single();
-        debugger.IsTransient.Should().BeTrue();
-        debugger.CanDebugMessages.Should().BeFalse();
-        debugger.Type.Should().Be(global::Monica.DataChannel.Models.PipelineComponentKind.InfoDisplayMiddleware);
-        var transientAction = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, debugger.ComponentKey);
-        transientAction.Status.Should().Be(ResultStatus.BadRequest);
-        transientAction.Message.Should().Contain("unavailable");
-        transientAction.Data.Should().BeNull();
-
-        channel.Outer.Initialization = _ => Task.CompletedTask;
-        var retry = await facade.ReInitializeChannelAsync(channel.Id, scope.CancellationToken);
-        retry.Status.Should().Be(ResultStatus.Ok);
-        retry.Message.Should().Contain("reinitialized successfully");
-        channel.Outer.InitializationCalls.Should().Be(2, "a failed transient initialization must not latch success");
-        var after = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
-        after.IsInitialized.Should().BeTrue();
-        after.IsNotAvailable.Should().BeFalse();
-        after.TotalExceptionCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Send_WhenTransformAndConfigurationStagesCoexist_ShouldKeepActualTransformOrderInBothDirections()
-    {
-        var scenario = new DataChannelScenario();
-        scenario.Primary.Middlewares.AddRange([new AppendMiddleware("|first"), new ConfigurationMiddleware(), new AppendMiddleware("|second")]);
-        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var channel = scope.Resolve<IDataChannelManager>().Fetch(scenario.Primary.Id)!;
-        await channel.SendDataFromInnerAsync("inner", TestContext.Current.CancellationToken);
-        await channel.SendDataFromOuterAsync("outer", TestContext.Current.CancellationToken);
-        scenario.Primary.Outer.Receipts.Should().Equal("inner|first|second");
-        scenario.Primary.Inner.Receipts.Should().Equal("outer|first|second");
-
-        var components = ResultAssertions.Success(await scope.Resolve<DataChannelFacade>().GetChannelsStatusAsync(scope.CancellationToken)).Single().Middlewares;
-        components.Select(component => component.Stage).Should().Equal(PipelineComponentStage.EndpointConfiguration,
-            PipelineComponentStage.Transform, PipelineComponentStage.Transform);
-        components.Select(component => component.Ordinal).Should().Equal(0, 0, 1);
-        components[0].TypeName.Should().Contain(nameof(ConfigurationMiddleware));
+        var row = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
+        row.Middlewares.Select(component => component.Direction).Should().Equal(
+            ChannelFlow.PeerToLocal, ChannelFlow.LocalToPeer, ChannelFlow.LocalToPeer);
+        row.Middlewares.Select(component => component.Ordinal).Should().Equal(0, 0, 1);
+        Assert.All(row.Middlewares, component => Assert.Null(component.RegisteredOptions));
+        var details = ResultAssertions.Success(await facade.GetChannelDetailsAsync(row.Id, row.RegistrationId, token));
+        Assert.Contains("|second", details.Middlewares[2].RegisteredOptions!.Json);
     }
 
     [Fact]
@@ -255,7 +225,7 @@ public sealed class ChannelPipelineTests
         };
         behavior.Events.Clear();
         await Assert.ThrowsAsync<AggregateException>(() => channel.ReInitialize(token));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => channel.SendDataFromInnerAsync("held", token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Assert.IsType<LifecyclePeerEndpoint>(channel.Pipe.PeerEndpoint).InjectAsync("held", token));
         Assert.Equal(["dispose-outer"], behavior.Events);
 
         behavior.DisposeOuter = _ => Task.CompletedTask;
@@ -263,74 +233,6 @@ public sealed class ChannelPipelineTests
         Assert.Equal(["dispose-outer", "dispose-outer", "opened"], behavior.Events);
         Assert.True(channel.Pipe.IsInitialized);
         Assert.Null(channel.Pipe.CaptureInitializationState().Error);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DisposeAsync_WhenTransientCleanupFails_ShouldRetainItsOwnerAndRequireConfirmedRelease(bool scopeFails)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var lifetimes = new List<TransientLifetime>();
-        await using var services = new ServiceCollection().AddScoped(_ =>
-        {
-            var lifetime = new TransientLifetime();
-            lifetimes.Add(lifetime);
-            return lifetime;
-        }).BuildServiceProvider();
-        var proxy = Assert.IsAssignableFrom<ICommunicationEndpoint>(
-            TransientProxy.CreateEndpointProxy(services, typeof(TransientLifecycleEndpoint), ChannelSide.Outer));
-        await proxy.InitAsync(token);
-        var owner = Assert.Single(lifetimes);
-        owner.FailScope = scopeFails;
-        owner.FailEndpoint = !scopeFails;
-
-        if (scopeFails)
-        {
-            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => proxy.DisposeAsync(token));
-            Assert.Contains("Restart the host", failure.Message);
-            owner.FailScope = false;
-            await Assert.ThrowsAsync<InvalidOperationException>(() => proxy.InitAsync(token));
-            Assert.Equal(1, owner.ScopeReleases);
-            Assert.Single(lifetimes);
-            return;
-        }
-
-        await Assert.ThrowsAsync<IOException>(() => proxy.DisposeAsync(token));
-        await Assert.ThrowsAsync<IOException>(() => proxy.InitAsync(token));
-        Assert.Single(lifetimes);
-        Assert.Equal(0, owner.ScopeReleases);
-        owner.FailEndpoint = false;
-        await proxy.InitAsync(token);
-        Assert.Equal(3, owner.EndpointReleases);
-        Assert.Equal(1, owner.ScopeReleases);
-        Assert.Equal(2, lifetimes.Count);
-        await proxy.DisposeAsync(token);
-        Assert.Equal(1, lifetimes[1].ScopeReleases);
-    }
-
-    private sealed class TransientLifetime : IAsyncDisposable
-    {
-        public bool FailScope { get; set; }
-        public bool FailEndpoint { get; set; }
-        public int ScopeReleases { get; private set; }
-        public int EndpointReleases { get; set; }
-        public ValueTask DisposeAsync()
-        {
-            ScopeReleases++;
-            if (FailScope) throw new IOException("Scope release failed.");
-            return default;
-        }
-    }
-
-    private sealed class TransientLifecycleEndpoint(TransientLifetime lifetime) : DefaultChannelEndpoint, ITransientChannelComponent
-    {
-        public override Task DisposeAsync(CancellationToken cancellationToken = default)
-        {
-            lifetime.EndpointReleases++;
-            if (lifetime.FailEndpoint) throw new IOException("Endpoint release failed.");
-            return Task.CompletedTask;
-        }
     }
 
     [Fact]
@@ -439,7 +341,7 @@ public sealed class ChannelPipelineTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var channel = application.Services.GetRequiredService<IDataChannelManager>().Fetch("lifecycle")!;
         var initializer = application.Services.GetServices<IHostedService>().OfType<DataChannelInitializerService>().Single();
-        var endpointFailure = new InvalidOperationException("The outer endpoint failed to stop.");
+        var endpointFailure = new InvalidOperationException("The peer endpoint failed to stop.");
         behavior.DisposeOuter = _ => throw endpointFailure;
 
         await initializer.StopAsync(TestContext.Current.CancellationToken);
@@ -473,25 +375,36 @@ public sealed class ChannelPipelineTests
         }
     }
 
-    public sealed class LifecycleInnerEndpoint(LifecycleBehavior behavior) : DefaultChannelEndpoint
+    public sealed class LifecycleOptions<T>(LifecycleBehavior behavior) : TransportOptions<T, string, string>
+        where T : CommunicationEndpointBase<string, string>
     {
-        public override Task DisposeAsync(CancellationToken cancellationToken = default) => behavior.DisposeAsync("inner", cancellationToken);
+        internal LifecycleBehavior Behavior { get; } = behavior;
     }
 
-    public sealed class LifecycleOuterEndpoint(LifecycleBehavior behavior) : DefaultChannelEndpoint
+    public sealed class LifecycleLocalEndpoint(LifecycleOptions<LifecycleLocalEndpoint> options) : CommunicationEndpointBase<string, string>
     {
-        public override Task InitAsync(CancellationToken cancellationToken = default) => behavior.InitializeOuter(cancellationToken);
-        public override Task DisposeAsync(CancellationToken cancellationToken = default) => behavior.DisposeAsync("outer", cancellationToken);
+        public override Task DisposeAsync(CancellationToken token = default) => options.Behavior.DisposeAsync("inner", token);
     }
 
-    public sealed class LifecycleSetup : IDataChannelSetup
+    public sealed class LifecyclePeerEndpoint(LifecycleOptions<LifecyclePeerEndpoint> options) : CommunicationEndpointBase<string, string>
     {
-        public void Setup(IDataChannelRegistrar registrar) => registrar.Add("lifecycle", pipeline => pipeline
-            .SetOuterEndpoint<LifecycleOuterEndpoint>().SetInnerEndpoint<LifecycleInnerEndpoint>());
+        public Task InjectAsync(string message, CancellationToken token) => DeliverMessageAsync(message, token);
+        public override Task InitAsync(CancellationToken token = default) => options.Behavior.InitializeOuter(token);
+        public override Task DisposeAsync(CancellationToken token = default) => options.Behavior.DisposeAsync("outer", token);
+    }
+
+    public sealed class LifecycleSetup(LifecycleBehavior behavior) : IDataChannelSetup
+    {
+        public void Setup(IDataChannelRegistrar registrar) => registrar.Add(new ChannelOptions
+        {
+            Id = "lifecycle", Flow = ChannelFlow.Duplex,
+            Local = new LifecycleOptions<LifecycleLocalEndpoint>(behavior),
+            Peer = new LifecycleOptions<LifecyclePeerEndpoint>(behavior)
+        });
     }
 
     private sealed class LifecycleApplicationFactory(LifecycleBehavior behavior)
-        : MonicaTestApplicationFactory<LifecycleOuterEndpoint>
+        : MonicaTestApplicationFactory<LifecyclePeerEndpoint>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");

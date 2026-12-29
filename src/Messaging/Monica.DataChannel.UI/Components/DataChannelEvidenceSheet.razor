@@ -26,9 +26,9 @@
                         <span class="dc-outline-chip mono">@DataChannelVisual.ShortOwner(owner)</span>
                     }
                     <span class="dc-sheet-summary mono">
-                        @(channel.Status.Flow is null ? DataChannelVisual.EndpointName(channel.Status.InnerEndpoint) : DataChannelVisual.LocalName(channel))
+                        @(DataChannelVisual.LocalName(channel))
                         <MoIcon Icon="@DataChannelVisual.DirectionIcon(channel.Direction)" Size="13px" />
-                        @DataChannelVisual.Transport(channel.Status.OuterEndpoint)
+                        @DataChannelVisual.Transport(channel.Status.PeerEndpoint)
                         @if (channel.Status.PeerContract?.FrameType is not null)
                         {
                             <span>· @L["Typed:Framed"]</span>
@@ -142,13 +142,13 @@
     private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Tab = Query.Tab ?? "pipeline", Debugger = true, DebuggerKey = key, Component = key });
 
     private RenderFragment Tabs(ChannelEvidence channel) => @<text>
-        <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">
+        <MoTab Label="@L["Typed:PipelineTab"]">
             <div class="dc-sheet-body">
                 <section class="dc-panel">
                     <p class="dc-sheet-frozen">@L["Retention:Since", UiTime.Format(channel.Status.RegisteredAt)]</p>
                     @foreach (var progress in new[] { channel.Status.Inbound, channel.Status.Outbound })
                     {
-                        if (channel.Status.Flow is { } flow && flow != ChannelFlow.Duplex && flow != progress.Direction) continue;
+                        if (channel.Status.Flow != ChannelFlow.Duplex && channel.Status.Flow != progress.Direction) continue;
                         <strong>@L[DataChannelVisual.TrackNameKey(progress.Direction)]</strong>
                         <p>@L["Retention:Progress", progress.Received, progress.Completed, progress.Failed, progress.Filtered, progress.Cancelled]</p>
                         <p>@(progress.LastReceivedAt is { } received ? L["Retention:LastInput", UiTime.Format(received)] : L["Retention:NoInput"])
@@ -160,8 +160,8 @@
                                           OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" />
             </div>
         </MoTab>
-        <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]">
-            <LabelContent><span>@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></LabelContent>
+        <MoTab Label="@L["Typed:EndpointsTab"]">
+            <LabelContent><span>@L["Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></LabelContent>
             <ChildContent>
                 @if (_details is not null && Selection == _requested)
                 {

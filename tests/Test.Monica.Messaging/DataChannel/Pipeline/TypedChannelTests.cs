@@ -81,7 +81,7 @@ public sealed class TypedChannelTests
         var manager = host.Services.GetRequiredService<IDataChannelManager>();
         var writer = manager.GetWriter<ReadOnlyMemory<byte>>(options.Id);
         Assert.Throws<InvalidOperationException>(() => manager.GetWriter<string>(options.Id));
-        var endpoint = Assert.IsType<UdpEndpoint>(manager.Fetch(options.Id)!.Pipe.OuterEndpoint);
+        var endpoint = Assert.IsType<UdpEndpoint>(manager.Fetch(options.Id)!.Pipe.PeerEndpoint);
         var address = endpoint.LocalEndpoint!;
         byte[] bytes = [0, 128, 255];
         await writer.WriteAsync(bytes, ct);
@@ -98,9 +98,9 @@ public sealed class TypedChannelTests
         Assert.Equal(status.RegistrationId, first.InstanceId);
         Assert.Equal(status.RegistrationId, second.InstanceId);
         Assert.Equal(1, status.Inbound.Filtered);
-        Assert.Null(status.InnerEndpoint.OutputStatus);
-        Assert.Equal(1, status.OuterEndpoint.OutputStatus!.CompletedCount);
-        Assert.Equal(ChannelWriteState.Completed, status.OuterEndpoint.OutputStatus.LastState);
+        Assert.Null(status.LocalEndpoint.OutputStatus);
+        Assert.Equal(1, status.PeerEndpoint.OutputStatus!.CompletedCount);
+        Assert.Equal(ChannelWriteState.Completed, status.PeerEndpoint.OutputStatus.LastState);
         Assert.Equal($"{nameof(TypedChannelTests)}.{nameof(Receiver)}", status.LocalContract?.ReceiverType);
         Assert.True(status.LocalContract?.IsApplication);
         Assert.False(status.PeerContract?.IsApplication);
@@ -193,7 +193,7 @@ public sealed class TypedChannelTests
         using var host = builder.Build();
         await host.StartAsync(ct);
         var channel = host.Services.GetRequiredService<IDataChannelManager>().Fetch("bridge")!;
-        var send = channel.SendDataFromOuterAsync("payload", ct);
+        var send = Assert.IsType<BridgeEndpoint>(channel.Pipe.PeerEndpoint).InjectAsync("payload", ct);
         await left.Sending.Task.WaitAsync(ct);
         var stopping = host.StopAsync(ct);
         try
@@ -373,7 +373,7 @@ public sealed class TypedChannelTests
         using var host = builder.Build();
         await host.StartAsync(ct);
         var pipe = host.Services.GetRequiredService<IDataChannelManager>().Fetch("framed")!.Pipe;
-        var address = Assert.IsType<TcpServerEndpoint>(pipe.OuterEndpoint).LocalEndpoint!;
+        var address = Assert.IsType<TcpServerEndpoint>(pipe.PeerEndpoint).LocalEndpoint!;
         using var other = new TcpClient();
         using (var peer = new TcpClient())
         {
@@ -485,7 +485,7 @@ public sealed class TypedChannelTests
         {
             await host.StartAsync(ct);
             var pipe = host.Services.GetRequiredService<IDataChannelManager>().Fetch("framed")!.Pipe;
-            var address = Assert.IsType<TcpServerEndpoint>(pipe.OuterEndpoint).LocalEndpoint!;
+            var address = Assert.IsType<TcpServerEndpoint>(pipe.PeerEndpoint).LocalEndpoint!;
             using (var peer = new TcpClient())
             {
                 await peer.ConnectAsync(address, ct);
@@ -552,9 +552,9 @@ public sealed class TypedChannelTests
         await using var facadeScope = host.Services.CreateAsyncScope();
         var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
         var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
-        var first = ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(
+        var first = ResultAssertions.Success(await facade.GetCaptureAsync(
             status.Id, status.Middlewares[0].ComponentKey))!;
-        var second = ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(
+        var second = ResultAssertions.Success(await facade.GetCaptureAsync(
             status.Id, status.Middlewares[1].ComponentKey))!;
         var writer = host.Services.GetRequiredService<IDataChannelManager>().GetWriter<IEnvelope>(status.Id);
         second.IsActive = true;
@@ -575,6 +575,66 @@ public sealed class TypedChannelTests
         await host.StopAsync(token);
     }
 
+    private sealed class ReceiptProbe
+    {
+        public Action<string> Receive { get; set; } = _ => { };
+    }
+
+    private sealed class LocalReceiver(ReceiptProbe probe) : IChannelReceiver<string>
+    {
+        public ValueTask ReceiveAsync(string message, ChannelContext context, CancellationToken token)
+        {
+            probe.Receive(message);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task LocalReceiver_ConfirmsTheWriteBeforeLateCancellationAndRejectsLateRegistration()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var probe = new ReceiptProbe();
+        var declaration = new ChannelOptions
+        {
+            Id = "local", Flow = ChannelFlow.LocalToPeer,
+            Local = new WriterEndpoint<string>(), Peer = new ApplicationEndpoint<LocalReceiver>()
+        };
+        IDataChannelRegistrar? registrar = null;
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton(probe);
+        builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels =>
+        {
+            registrar = channels;
+            channels.Add(declaration);
+        }));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(token);
+        Assert.Throws<InvalidOperationException>(() => registrar!.Add(TestChannels.Loopback("late")));
+        var manager = host.Services.GetRequiredService<IDataChannelManager>();
+        Assert.Null(manager.Fetch("late"));
+        var writer = manager.GetWriter<string>(declaration.Id);
+        var completed = await writer.WriteWithOutcomeAsync("accepted", token);
+        Assert.Equal(ChannelWriteState.Completed, completed.State);
+        Assert.Null(completed.Error);
+        probe.Receive = _ => throw new IOException("unknown outcome");
+        var failed = await writer.WriteWithOutcomeAsync("rejected", token);
+        Assert.Equal(ChannelWriteState.Indeterminate, failed.State);
+        Assert.IsType<IOException>(failed.Error);
+        probe.Receive = _ => cancel.Cancel();
+        var cancelled = await writer.WriteWithOutcomeAsync("accepted", cancel.Token);
+        Assert.Equal(ChannelWriteState.Completed, cancelled.State);
+        Assert.IsAssignableFrom<OperationCanceledException>(cancelled.Error);
+        var skipped = await writer.WriteWithOutcomeAsync("never sent", cancel.Token);
+        Assert.Equal(ChannelWriteState.NotStarted, skipped.State);
+        await host.StopAsync(token);
+    }
+
     private sealed class BridgeOptions : TransportOptions<BridgeEndpoint, string, string>
     {
         internal bool AwaitAcknowledgement { get; init; }
@@ -586,25 +646,26 @@ public sealed class TypedChannelTests
         internal TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private sealed class BridgeEndpoint(BridgeOptions options) : CommunicationEndpointBase<BridgeOptions>(options), IChannelIngress
+    private sealed class BridgeEndpoint(BridgeOptions options) : CommunicationEndpointBase<string, string>, IChannelIngress
     {
-        public override async Task ReceiveDataAsync(ChannelDataContext data)
+        public Task InjectAsync(string message, CancellationToken token) => DeliverMessageAsync(message, token);
+
+        protected override async Task WriteAsync(string message, ChannelWriteContext data)
         {
-            Metadata.Sending.TrySetResult();
-            await Metadata.Finish.Task.WaitAsync(data.CancellationToken);
+            options.Sending.TrySetResult();
+            await options.Finish.Task.WaitAsync(data.CancellationToken);
         }
         public Task DrainIngressAsync(CancellationToken deadline)
         {
-            Metadata.InputClosed.TrySetResult();
-            return Metadata.AwaitAcknowledgement ? Metadata.Acknowledged.Task.WaitAsync(deadline) : Task.CompletedTask;
+            options.InputClosed.TrySetResult();
+            return options.AwaitAcknowledgement ? options.Acknowledged.Task.WaitAsync(deadline) : Task.CompletedTask;
         }
         public override Task DisposeAsync(CancellationToken cancellationToken = default)
         {
-            Metadata.OnDispose?.Invoke();
-            Metadata.Disposed.TrySetResult();
+            options.OnDispose?.Invoke();
+            options.Disposed.TrySetResult();
             return Task.CompletedTask;
         }
-        public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;
     }
 
     [Fact]

@@ -48,4 +48,3 @@
 .dc-sheet-body .dc-mw-ident b { font-size: 12.5px; overflow-wrap: anywhere; }
 .dc-sheet-body .dc-mw-ident small { font-size: 11.5px; color: var(--mo-color-text-muted); }
 .dc-sheet-body .dc-mw-row-actions { flex: none; margin-inline-start: auto; }
-.dc-sheet-body .dc-info-error { color: var(--mo-color-warning); }

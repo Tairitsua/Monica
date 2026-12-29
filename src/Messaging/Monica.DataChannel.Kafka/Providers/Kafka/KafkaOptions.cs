@@ -35,8 +35,6 @@ public class KafkaOptions : TransportOptions<KafkaEndpoint, KafkaInboundMessage,
     public AutoOffsetReset AutoOffsetReset { get; set; } = AutoOffsetReset.Error;
     /// <summary>Must remain false. This endpoint acknowledges processing and terminal dispositions explicitly.</summary>
     public bool EnableAutoCommit { get; set; }
-    /// <summary>Gets or sets input decoding. UTF-8 text is the default; RawBytes retains tombstones and empty bytes.</summary>
-    public KafkaInputPayloadFormat InputPayloadFormat { get; set; } = KafkaInputPayloadFormat.Utf8String;
     /// <summary>Gets or sets the maximum concurrent partition operations. Defaults to four.</summary>
     public int MaxConcurrentPartitions { get; set; } = 4;
     /// <summary>Gets or sets the application-wide input buffer limit, including queued records and active/retired work. Defaults to 64.</summary>
@@ -84,19 +82,13 @@ public class KafkaOptions : TransportOptions<KafkaEndpoint, KafkaInboundMessage,
     [JsonIgnore]
     public PartitionerDelegate? Partitioner { get; set; }
 
-    /// <summary>Creates input options by default.</summary>
-    public KafkaOptions(ConnectionDirection direction = ConnectionDirection.Input)
-    {
-        Type = CommunicationType.MQ;
-        Direction = direction;
-    }
 
     /// <inheritdoc />
     public override void EnrichOrValidate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(BootstrapServers);
         if (!Enum.IsDefined(Direction) || !Enum.IsDefined(SecurityProtocol) || !Enum.IsDefined(SaslMechanism)
-            || !Enum.IsDefined(AutoOffsetReset) || !Enum.IsDefined(InputPayloadFormat))
+            || !Enum.IsDefined(AutoOffsetReset))
             throw new ArgumentException("Kafka options contain an unknown enum value.");
         if (Direction != ConnectionDirection.None) ArgumentException.ThrowIfNullOrWhiteSpace(Topic);
         if (Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
@@ -135,13 +127,4 @@ public class KafkaOptions : TransportOptions<KafkaEndpoint, KafkaInboundMessage,
         if (value.TotalMilliseconds is < 1 or > int.MaxValue)
             throw new ArgumentOutOfRangeException(name, "Kafka timeouts must be positive native integer milliseconds.");
     }
-}
-
-/// <summary>Controls only Kafka input decoding; producer payloads remain explicit strings or bytes.</summary>
-public enum KafkaInputPayloadFormat
-{
-    /// <summary>Decode non-null values as strict UTF-8, retaining empty strings and null tombstones.</summary>
-    Utf8String,
-    /// <summary>Deliver detached byte arrays, retaining null tombstones and empty arrays.</summary>
-    RawBytes
 }

@@ -1,6 +1,5 @@
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.Providers.Default;
 
 namespace Monica.DataChannel;
 
@@ -29,7 +28,7 @@ public static class DataChannelRegistrationValidator
         return issues;
     }
 
-    internal static TypedChannelPlan Require(ChannelOptions definition)
+    internal static ChannelPlan Require(ChannelOptions definition)
     {
         var issues = new List<ChannelRegistrationIssue>();
         var plan = Compile(definition, issues);
@@ -39,7 +38,7 @@ public static class DataChannelRegistrationValidator
         return plan!;
     }
 
-    private static TypedChannelPlan? Compile(ChannelOptions definition, List<ChannelRegistrationIssue> issues)
+    private static ChannelPlan? Compile(ChannelOptions definition, List<ChannelRegistrationIssue> issues)
     {
         var id = definition.Id;
         var flow = definition.Flow;
@@ -53,15 +52,20 @@ public static class DataChannelRegistrationValidator
         if (issues.Count != start) return null;
         var toLocal = Direction(ChannelFlow.PeerToLocal, definition.Peer, definition.Local, definition.ToLocalMiddleware);
         var toPeer = Direction(ChannelFlow.LocalToPeer, definition.Local, definition.Peer, definition.ToPeerMiddleware);
-        return issues.Count != start ? null : new(local!, peer!, definition.Local.GetType(), flow, toLocal, toPeer, definition.DrainTimeout,
+        return issues.Count != start ? null : new(id, definition.GroupId, local!, peer!, flow, toLocal, toPeer, definition.DrainTimeout,
             flow != ChannelFlow.PeerToLocal && definition.Local is ApplicationEndpointOptions application ? application.SourceType : null);
 
-        CommunicationOptions? Endpoint(IChannelEndpointOptions endpoint, bool localSide)
+        IChannelEndpointOptions? Endpoint(IChannelEndpointOptions endpoint, bool localSide)
         {
             try
             {
-                if (localSide && endpoint is ApplicationEndpointOptions) return new DefaultEndpointOptions();
-                if (endpoint is not CommunicationOptions transport)
+                if (endpoint is ApplicationEndpointOptions application)
+                {
+                    if (!localSide && (flow != ChannelFlow.LocalToPeer || application.SourceType is not null))
+                        throw new ArgumentException("An application peer must be a receiver on a LocalToPeer channel.");
+                    return application;
+                }
+                if (endpoint is not TransportOptions transport)
                     throw new ArgumentException("A provider transport endpoint is required.");
                 var input = localSide ? flow != ChannelFlow.PeerToLocal : flow != ChannelFlow.LocalToPeer;
                 var output = localSide ? flow != ChannelFlow.LocalToPeer : flow != ChannelFlow.PeerToLocal;
@@ -131,6 +135,3 @@ public static class DataChannelRegistrationValidator
         }
     }
 }
-
-internal sealed record TypedChannelPlan(CommunicationOptions Local, CommunicationOptions Peer, Type LocalDeclaration, ChannelFlow Flow,
-    ChannelDeliveryPlan? ToLocal, ChannelDeliveryPlan? ToPeer, TimeSpan DrainTimeout, Type? WriterType);

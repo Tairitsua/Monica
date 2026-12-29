@@ -21,14 +21,6 @@ public class UdpOptions : FramedTransportOptions<UdpEndpoint, UdpDatagram, ReadO
     /// <inheritdoc />
     protected override string FramingLifetime => ContinueFramesFromSameSender ? "ConsecutiveSender" : "Datagram";
 
-    public string? SubscriptionName { get; set; } = nameof(UdpOptions);
-
-    public UdpOptions(ConnectionDirection direction = ConnectionDirection.Input)
-    {
-        Type = CommunicationType.UDP;
-        Direction = direction;
-    }
-
     /// <inheritdoc />
     public override void EnrichOrValidate()
     {

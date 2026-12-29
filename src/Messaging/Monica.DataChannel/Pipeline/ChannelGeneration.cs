@@ -1,3 +1,5 @@
+using Monica.DataChannel.Abstractions.Communication;
+
 namespace Monica.DataChannel.Pipeline;
 
 /// <summary>Fences a typed generation until both endpoints are ready and during two-sided shutdown.</summary>
@@ -36,7 +38,7 @@ internal sealed class ChannelGeneration : IDisposable
         }
     }
 
-    internal Task Close(TimeSpan timeout)
+    internal async Task DrainAsync(IEnumerable<IChannelIngress> inputs, TimeSpan timeout)
     {
         lock (_gate)
         {
@@ -44,8 +46,28 @@ internal sealed class ChannelGeneration : IDisposable
             if (_inFlight == 0) _drained.TrySetResult();
         }
         _ready.TrySetCanceled();
-        _deadline.CancelAfter(timeout);
-        return _drained.Task;
+        var flushes = inputs.Select(async input => await input.DrainIngressAsync(Cancellation));
+        var settlement = Task.WhenAll(flushes.Append(_drained.Task));
+        try
+        {
+            await settlement.WaitAsync(timeout);
+        }
+        catch (TimeoutException)
+        {
+            // Cancellation callbacks may fail. Join every delivery before releasing either endpoint.
+            var cancellation = settlement.IsCompleted ? Task.CompletedTask : _deadline.CancelAsync();
+            await ObserveAllAsync(Task.WhenAll(settlement, cancellation));
+        }
+        catch when (settlement.Exception is not null)
+        {
+            throw settlement.Exception;
+        }
+
+        static async Task ObserveAllAsync(Task work)
+        {
+            try { await work; }
+            catch when (work.Exception is not null) { throw work.Exception; }
+        }
     }
 
     public void Dispose() => _deadline.Dispose();

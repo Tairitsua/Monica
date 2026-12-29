@@ -9,7 +9,7 @@ using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Facades;
 using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Models;
-using Monica.DataChannel.Pipeline;
+using Monica.DataChannel;
 using Test.Monica.DataChannel.Support;
 using Xunit;
 
@@ -79,7 +79,7 @@ public sealed class DataChannelFacadeTests
         var channel = snapshot.Channels.Single();
         Assert.Equal(ResultStatus.Unauthorized, (await facade.StartSetupAsync("missing", token)).Status);
         Assert.Equal(ResultStatus.Unauthorized, (await facade.ClearChannelExceptionsAsync(channel.Id, channel.RegistrationId)).Status);
-        var middleware = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, "missing");
+        var middleware = await facade.GetCaptureAsync(channel.Id, "missing");
         Assert.Equal(ResultStatus.Unauthorized, middleware.Status);
         Assert.Null(middleware.Data);
     }
@@ -96,7 +96,7 @@ public sealed class DataChannelFacadeTests
         scenario.Primary.Outer.FailReceive = true;
         for (var index = 0; index < 4; index++)
         {
-            var send = () => channel.SendDataFromInnerAsync($"failure-{index}");
+            var send = () => scope.Resolve<IDataChannelManager>().GetWriter<string>(channel.Id).WriteAsync($"failure-{index}", scope.CancellationToken).AsTask();
             await send.Should().ThrowAsync<InvalidOperationException>();
         }
 
@@ -126,7 +126,7 @@ public sealed class DataChannelFacadeTests
         last.Message.Should().Contain("failure-3");
         last.Details.Should().Contain(nameof(EndpointBehavior.ReceiveAsync));
         last.Direction.Should().Be("LocalToPeer");
-        last.ComponentType.Should().Contain(nameof(ScenarioOuterEndpoint));
+        last.ComponentType.Should().Contain(nameof(ScenarioPeerEndpoint));
         status.Exceptions!.Entries.Should().BeEmpty();
         status.Outbound.Failed.Should().Be(4);
         last.CaptureError.Should().BeNull();
@@ -159,7 +159,7 @@ public sealed class DataChannelFacadeTests
             .CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
         var channel = scope.Resolve<IDataChannelManager>().Fetch(scenario.Primary.Id)!;
-        await channel.SendDataFromOuterAsync("received", token);
+        await Assert.IsType<ScenarioPeerEndpoint>(channel.Pipe.PeerEndpoint).InjectAsync("received", token);
         var status = Assert.Single(ResultAssertions.Success(await scope.Resolve<DataChannelFacade>().GetChannelsStatusAsync(token)));
         Assert.Null(status.Exceptions);
         Assert.Equal(1, status.Inbound.Completed);
@@ -168,110 +168,32 @@ public sealed class DataChannelFacadeTests
     }
 
     [Fact]
-    public async Task Capture_WhenMetadataAndInfoValuesChange_ShouldKeepDetachedValuesAndLocalCaptureFailures()
+    public async Task Capture_UsesExactStageKeysAndRejectsRetiredGenerations()
     {
-        var metadata = new MutablePayload();
-        var infoValue = new MutablePayload();
-        var information = new MutableInfoMiddleware();
-        information.SetValue("nested", infoValue);
-        information.SetValue("unreadable", new FailingPayload());
         var scenario = new DataChannelScenario();
-        scenario.Primary.Middlewares.AddRange([new MutableMetadataMiddleware(metadata), information, new FailingMetadataMiddleware()]);
-        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var facade = scope.Resolve<DataChannelFacade>();
-        var capture = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(scope.CancellationToken));
-        var row = capture.Channels.Single();
-        Assert.Null(row.Middlewares[0].Metadata.Json);
-        Assert.Null(row.Middlewares[1].InfoDictionary);
-        var components = ResultAssertions.Success(await facade.GetChannelDetailsAsync(row.Id, row.RegistrationId, scope.CancellationToken)).Middlewares;
-        var capturedMetadata = components[0].Metadata;
-        var capturedInfo = components[1].InfoDictionary!;
-
-        metadata.Content = "Changed metadata";
-        metadata.Children.Clear();
-        infoValue.Content = "Changed information";
-        information.ClearInfo();
-        capturedMetadata.Json.Should().Contain("Original evidence 完整");
-        capturedMetadata.Json.Should().Contain("nested");
-        capturedMetadata.Json.Should().NotContain("Changed");
-        capturedInfo["nested"].Json.Should().Contain("Original evidence 完整");
-        capturedInfo["unreadable"].Json.Should().BeNull();
-        capturedInfo["unreadable"].CaptureError.Should().NotBeNullOrEmpty();
-        components[2].Metadata.Json.Should().BeNull();
-        components[2].Metadata.CaptureError.Should().Contain("Metadata getter failed");
-        var current = ResultAssertions.Success(await facade.GetChannelDetailsAsync(row.Id, row.RegistrationId, scope.CancellationToken));
-        current.Middlewares[0].Metadata.Json.Should().Contain("Changed metadata");
-        current.Middlewares[1].InfoDictionary.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ResolveMiddleware_WhenNamesRepeatAndDebuggerIsDerived_ShouldUseExactOwnerKeys()
-    {
-        var first = new FirstNamespace.SameName();
-        var second = new SecondNamespace.SameName();
-        var derived = new DerivedDebugger();
-        var scenario = new DataChannelScenario();
-        scenario.Primary.Middlewares.AddRange([first, second, derived]);
-        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var facade = scope.Resolve<DataChannelFacade>();
-        var components = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single().Middlewares;
-        components.Select(component => component.ComponentKey).Should().OnlyHaveUniqueItems();
-        components.Should().OnlyContain(component => component.CanDebugMessages);
-        components.Select(component => component.Ordinal).Should().Equal(0, 1, 2);
-        components.Should().OnlyContain(component => component.Stage == PipelineComponentStage.Transform);
-        ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(scenario.Primary.Id, components[0].ComponentKey))
-            .Should().BeSameAs(first);
-        ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(scenario.Primary.Id, components[1].ComponentKey))
-            .Should().BeSameAs(second);
-        ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(scenario.Primary.Id, components[2].ComponentKey))
-            .Should().BeSameAs(derived);
-        var ambiguous = await facade.GetMiddlewareAsync<MessageDebuggerMiddleware>(scenario.Primary.Id, nameof(FirstNamespace.SameName));
-        ambiguous.Status.Should().Be(ResultStatus.BadRequest);
-        ambiguous.Message.Should().Contain("ambiguous");
-        ambiguous.Data.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task Capture_WhenComponentsAreReplacedAppendedOrRemoved_ShouldReflectCurrentSlotsAndRejectRetiredKeys()
-    {
-        var original = new DerivedDebugger();
-        var scenario = new DataChannelScenario();
-        scenario.Primary.Middlewares.Add(original);
-        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        scenario.Primary.ToPeer.AddRange([Middleware.Use<MessageDebugger<string>>(new CaptureOptions(2)),
+            Middleware.Use<MessageDebugger<string>>(new CaptureOptions(3))]);
+        var token = TestContext.Current.CancellationToken;
+        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: token);
+        await using var scope = application.CreateScope(token);
         var facade = scope.Resolve<DataChannelFacade>();
         var channel = scope.Resolve<IDataChannelManager>().Fetch(scenario.Primary.Id)!;
-        var before = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
-        var replacement = new DerivedDebugger();
-        var appended = new DerivedDebugger();
-        channel.Pipe.TransformMiddlewares[0] = replacement;
-        channel.Pipe.TransformMiddlewares.Add(appended);
-        channel.Pipe.OuterEndpoint = new ScenarioOuterEndpoint(scenario);
-        var changed = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
-        changed.Middlewares.Should().HaveCount(2);
-        changed.Middlewares.Select(component => component.Ordinal).Should().Equal(0, 1);
-        changed.Middlewares[0].ComponentKey.Should().NotBe(before.Middlewares[0].ComponentKey);
-        changed.OuterEndpoint.ComponentKey.Should().NotBe(before.OuterEndpoint.ComponentKey);
-        changed.InnerEndpoint.ComponentKey.Should().Be(before.InnerEndpoint.ComponentKey);
-        ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, changed.Middlewares[0].ComponentKey))
-            .Should().BeSameAs(replacement);
-        ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, changed.Middlewares[1].ComponentKey))
-            .Should().BeSameAs(appended);
-        var retired = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, before.Middlewares[0].ComponentKey);
-        retired.Status.Should().Be(ResultStatus.BadRequest);
-        retired.Message.Should().Contain("unavailable");
-        retired.Data.Should().BeNull();
-
-        channel.Pipe.TransformMiddlewares.RemoveAt(1);
-        var removed = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
-        removed.Middlewares.Should().HaveCount(1);
-        removed.Middlewares[0].ComponentKey.Should().Be(changed.Middlewares[0].ComponentKey);
-        var removedResult = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, changed.Middlewares[1].ComponentKey);
-        removedResult.Status.Should().Be(ResultStatus.BadRequest);
-        removedResult.Message.Should().Contain("unavailable");
-        removedResult.Data.Should().BeNull();
+        var before = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
+        var key = before.Middlewares[0].ComponentKey;
+        var first = ResultAssertions.Success(await facade.GetCaptureAsync(channel.Id, key))!;
+        var second = ResultAssertions.Success(await facade.GetCaptureAsync(channel.Id, before.Middlewares[1].ComponentKey))!;
+        Assert.Equal(2, first.MaxQueueSize);
+        Assert.Equal(3, second.MaxQueueSize);
+        first.IsActive = true;
+        Assert.False(second.IsActive);
+        await channel.ReInitialize(token);
+        var retired = await facade.GetCaptureAsync(channel.Id, key);
+        Assert.Equal(ResultStatus.BadRequest, retired.Status);
+        Assert.Null(retired.Data);
+        var after = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
+        var current = ResultAssertions.Success(await facade.GetCaptureAsync(channel.Id, after.Middlewares[0].ComponentKey))!;
+        Assert.NotSame(first, current);
+        Assert.False(current.IsActive);
     }
 
     [Fact]

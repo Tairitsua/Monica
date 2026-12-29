@@ -1,5 +1,4 @@
 using Monica.DataChannel.Abstractions.Communication;
-using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Metrics;
 using Monica.DataChannel.Models;
 
@@ -11,15 +10,15 @@ internal sealed class ChannelOutputTracker(
 {
     private readonly Lock _gate = new();
     // The usual single send needs no collection. Only overlapping sends use the overflow table.
-    private ChannelDataContext? _single;
+    private ChannelWriteContext? _single;
     private long _admitted;
-    private Dictionary<ChannelDataContext, long>? _overlap;
+    private Dictionary<ChannelWriteContext, long>? _overlap;
     private long _completed, _failed, _indeterminate, _consecutive;
     private DateTimeOffset? _attemptAt, _completedAt, _failureAt;
     private ChannelWriteState? _lastState;
     private string? _lastError;
 
-    internal async Task DispatchAsync(IPipelineEndpoint endpoint, ChannelDataContext data)
+    internal async Task DispatchAsync(CommunicationEndpointBase endpoint, object? message, ChannelWriteContext data)
     {
         var start = clock.GetTimestamp();
         data.PrepareWrite(clock);
@@ -41,7 +40,7 @@ internal sealed class ChannelOutputTracker(
         try
         {
             if (endpoint is not IChannelOutput) data.BeginWrite();
-            await endpoint.ReceiveDataAsync(data);
+            await endpoint.DispatchAsync(message, data);
             data.CompleteWrite();
         }
         catch (Exception error)
@@ -52,11 +51,11 @@ internal sealed class ChannelOutputTracker(
         finally
         {
             Finish(data, failure);
-            metrics?.RecordWrite(data.Source, data.WriteState, clock.GetElapsedTime(start));
+            metrics?.RecordWrite(data.Direction, data.WriteState, clock.GetElapsedTime(start));
         }
     }
 
-    private void Finish(ChannelDataContext data, Exception? failure)
+    private void Finish(ChannelWriteContext data, Exception? failure)
     {
         lock (_gate)
         {
@@ -93,7 +92,7 @@ internal sealed class ChannelOutputTracker(
             if (_overlap is not null)
                 foreach (var (context, admitted) in _overlap) Count(context, admitted);
 
-            void Count(ChannelDataContext context, long admitted)
+            void Count(ChannelWriteContext context, long admitted)
             {
                 var started = context.WriteStart;
                 if (started == long.MinValue)

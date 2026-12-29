@@ -7,7 +7,7 @@ using Monica.DataChannel.Pipeline;
 namespace Monica.DataChannel.Providers.UDP;
 
 /// <summary>Owns a UDP socket and awaits each received datagram's pipeline delivery.</summary>
-public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : CommunicationEndpointBase<UdpOptions>(metadata), IChannelOutput
+public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : CommunicationEndpointBase<UdpDatagram, ReadOnlyMemory<byte>>, IChannelOutput
 {
     bool? IChannelOutput.IsOutputAvailable => _client is not null && _remoteEndpoint is not null;
 
@@ -21,15 +21,14 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
     public IPEndPoint? LocalEndpoint => _client?.Client.LocalEndPoint as IPEndPoint;
 
     /// <inheritdoc />
-    public override async Task ReceiveDataAsync(ChannelDataContext data)
+    protected override async Task WriteAsync(ReadOnlyMemory<byte> message, ChannelWriteContext data)
     {
-        if (Metadata.Direction == ConnectionDirection.Input)
+        if (metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The UDP endpoint is input-only.");
         var client = _client ?? throw new InvalidOperationException("The UDP endpoint is not initialized.");
         var remote = _remoteEndpoint ?? throw new InvalidOperationException("The UDP destination is not configured.");
-        var bytes = TransportPayload.GetBytes(data.Data);
         data.BeginWrite();
-        await client.SendAsync(bytes, remote, data.CancellationToken);
+        await client.SendAsync(message, remote, data.CancellationToken);
         data.CompleteWrite();
     }
 
@@ -37,19 +36,19 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
     public override async Task InitAsync(CancellationToken cancellationToken = default)
     {
         await DisposeAsync(cancellationToken);
-        Metadata.EnrichOrValidate();
+        metadata.EnrichOrValidate();
         cancellationToken.ThrowIfCancellationRequested();
-        var local = IPAddress.Parse(Metadata.Address);
-        if (Metadata.RemoteAddress is { } remoteAddress && Metadata.RemotePort is { } remotePort)
+        var local = IPAddress.Parse(metadata.Address);
+        if (metadata.RemoteAddress is { } remoteAddress && metadata.RemotePort is { } remotePort)
         {
             var addresses = await Dns.GetHostAddressesAsync(remoteAddress, cancellationToken);
             var address = addresses.FirstOrDefault(address => address.AddressFamily == local.AddressFamily)
                 ?? throw new InvalidOperationException("The UDP destination and bind address use different address families.");
             _remoteEndpoint = new IPEndPoint(address, remotePort);
         }
-        _client = new UdpClient(new IPEndPoint(local, Metadata.Port));
+        _client = new UdpClient(new IPEndPoint(local, metadata.Port));
         _source = new CancellationTokenSource();
-        if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
+        if (metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
             _receiveTask = ReceiveAsync(_client, _source.Token);
     }
 
@@ -65,9 +64,9 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                 try
                 {
                     var received = await client.ReceiveAsync(cancellationToken);
-                    if (Pipe.UsesTypedMessages && Metadata.Framing is { } framing)
+                    if (metadata.Framing is { } framing)
                     {
-                        if (reader is null || !Metadata.ContinueFramesFromSameSender || !received.RemoteEndPoint.Equals(sender))
+                        if (reader is null || !metadata.ContinueFramesFromSameSender || !received.RemoteEndPoint.Equals(sender))
                         {
                             var previous = reader;
                             reader = null;
@@ -76,18 +75,11 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                         }
                         sender = received.RemoteEndPoint;
                         delivering = true;
-                        await reader!.DeliverAsync(received.Buffer, DeliverMessageAsync, cancellationToken);
+                        await reader!.DeliverAsync(received.Buffer, DeliverFrameAsync, cancellationToken);
                         continue;
                     }
-                    var context = CreateData(Pipe.UsesTypedMessages ? new UdpDatagram(received.Buffer, received.RemoteEndPoint) : received.Buffer);
-                    context.CancellationToken = cancellationToken;
-                    if (!Pipe.UsesTypedMessages)
-                    {
-                        IDictionary<string, object?> metadata = context.Metadata;
-                        metadata["RemoteEndpoint"] = received.RemoteEndPoint.ToString();
-                    }
                     delivering = true;
-                    await SendDataAsync(context);
+                    await DeliverMessageAsync(new UdpDatagram(received.Buffer, received.RemoteEndPoint), cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
                 catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
@@ -132,6 +124,4 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
         if (cancellationFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(cancellationFailure);
     }
 
-    /// <inheritdoc />
-    public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;
 }

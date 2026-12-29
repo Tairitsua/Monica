@@ -1,10 +1,10 @@
+using Test.Monica.DataChannel.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.DataChannel.Abstractions;
-using Monica.DataChannel.Providers.Default;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -110,7 +110,7 @@ public sealed class DataChannelOwnershipTests
         public void Setup(IDataChannelRegistrar channels)
         {
             _probe.SetupCalls++;
-            channels.Add("shared", pipeline => pipeline.SetOuterEndpoint(new DefaultEndpointOptions()));
+            channels.Add(TestChannels.Loopback("shared"));
         }
     }
 

@@ -14,7 +14,7 @@ namespace Monica.DataChannel.Providers.TCP;
 public class TcpClientEndpoint(
     TcpClientOptions metadata,
     ILogger<TcpClientEndpoint> logger,
-    TcpConnectionRuntime runtime) : CommunicationEndpointBase<TcpClientOptions>(metadata), IChannelOutput
+    TcpConnectionRuntime runtime) : CommunicationEndpointBase<TcpChunk, TcpWrite>, IChannelOutput
 {
     bool? IChannelOutput.IsOutputAvailable => IsConnected;
 
@@ -26,11 +26,11 @@ public class TcpClientEndpoint(
     internal Guid? CurrentEpoch => _client is { Connected: true } client ? client.ConnectionEpoch : null;
 
     /// <inheritdoc />
-    public override Task ReceiveDataAsync(ChannelDataContext data)
+    protected override Task WriteAsync(TcpWrite message, ChannelWriteContext data)
     {
-        if (Metadata.Direction == ConnectionDirection.Input)
+        if (metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
-        return GetClient().SendMsg(data.Data is TcpWrite write ? write.Payload : TransportPayload.GetBytes(data.Data), logger, data.CancellationToken, data);
+        return GetClient().SendMsg(message.Payload, logger, data.CancellationToken, data);
     }
 
     /// <inheritdoc />
@@ -38,34 +38,18 @@ public class TcpClientEndpoint(
     {
         await DisposeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        _client = new TcpClientExtends(runtime) { Pipe = Pipe, WriteTimeout = Metadata.WriteTimeout };
+        _client = new TcpClientExtends(runtime) { Pipe = Pipe, WriteTimeout = metadata.WriteTimeout };
         _client.MsgReceivedEvent = async (eventArgs, token) =>
         {
-            if (Metadata.Direction == ConnectionDirection.Output) return;
-            if (Pipe.UsesTypedMessages && eventArgs.Reader is { } reader)
-            {
-                await reader.DeliverAsync(eventArgs.Data, DeliverMessageAsync, token);
-                return;
-            }
-            var data = CreateData(Pipe.UsesTypedMessages
-                ? new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch) : eventArgs.Data);
-            data.CancellationToken = token;
-            if (!Pipe.UsesTypedMessages)
-            {
-                IDictionary<string, object?> metadata = data.Metadata;
-                metadata["ConnectionName"] = eventArgs.ConnectionName;
-                metadata["ConnectionEpoch"] = eventArgs.ConnectionEpoch;
-            }
-            await SendDataAsync(data);
+            if (metadata.Direction == ConnectionDirection.Output) return;
+            if (eventArgs.Reader is { } reader)
+                await reader.DeliverAsync(eventArgs.Data, DeliverFrameAsync, token);
+            else
+                await DeliverMessageAsync(new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch), token);
         };
         _client.Init(metadata, logger);
     }
 
-    /// <inheritdoc />
-    public override ConnectionDirection SupportedConnectionDirection()
-    {
-        return ConnectionDirection.InputAndOutput;
-    }
 
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)

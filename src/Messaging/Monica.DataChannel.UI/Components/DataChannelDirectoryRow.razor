@@ -6,10 +6,9 @@
     var row = Channel;
     var id = row.Id;
     var pipeline = Query.Open(Channel).Url(false);
-    var endpoint = Channel.Status.OuterEndpoint;
-    var inner = Channel.Status.InnerEndpoint;
+    var endpoint = Channel.Status.PeerEndpoint;
+    var inner = Channel.Status.LocalEndpoint;
     var debugger = Channel.Debugger;
-    var typed = Channel.Status.Flow is not null;
     var writerOnly = Channel.Status.Flow == ChannelFlow.LocalToPeer && Channel.Status.LocalContract is { IsApplication: true, SourceType: not null };
     var activeCaptureCount = Channel.ActiveCaptureCount;
     var filteredStage = Channel.Transforms.FirstOrDefault(step => step.FilteredMessages is > 0);
@@ -35,9 +34,8 @@
         <div class="dc-conduit-cell">
             <a class="dc-conduit-btn" href="@pipeline" title="@MiddlewareHint" aria-label="@L["Design:InspectChannel", id]">
                 <span class="dc-ep-node is-inner" title="@inner.TypeName">
-                    <span class="dc-ep-tag mo-vl-role--primary">@L[writerOnly ? "Typed:WriterShort" : typed ? "Typed:LocalShort" : "Design:InnerShort"]</span>
-                    <span class="mono">@(typed ? DataChannelVisual.LocalName(Channel) : inner.Name == "DefaultChannelEndpoint"
-                        ? L["Design:DefaultEndpointShort"].Value : DataChannelVisual.EndpointName(inner))</span>
+                    <span class="dc-ep-tag mo-vl-role--primary">@L[writerOnly ? "Typed:WriterShort" : "Typed:LocalShort"]</span>
+                    <span class="mono">@DataChannelVisual.LocalName(Channel)</span>
                 </span>
                 <span class="dc-bridge">
                     <span class="dc-bridge-line" aria-hidden="true"></span>
@@ -138,11 +136,6 @@
     {
         get
         {
-            if (Channel.Status.Flow is null)
-                return Channel.Status.Middlewares.Count == 0 ? L["Design:DirectBridge"].Value :
-                    string.Join(" → ", Channel.Configuration.Select(c => $"C{c.Ordinal + 1} {c.Name}")
-                        .Concat(Channel.Transforms.Select(c => $"T{c.Ordinal + 1} {c.Name}")));
-
             var paths = new List<string>(2);
             if (Channel.HasToLocal) paths.Add(DescribeTrack(true, Channel.ToLocal));
             if (Channel.HasToPeer) paths.Add(DescribeTrack(false, Channel.ToPeer));
@@ -160,7 +153,6 @@
             ChannelFlow.Duplex => L["Typed:DuplexSteps", Channel.ToLocal.Count, Channel.ToPeer.Count],
             ChannelFlow.PeerToLocal => L[DataChannelVisual.StepCountKey(Channel.ToLocal.Count), Channel.ToLocal.Count],
             ChannelFlow.LocalToPeer => L[DataChannelVisual.StepCountKey(Channel.ToPeer.Count), Channel.ToPeer.Count],
-            _ => Channel.Configuration.Count == 0 ? L["Design:TfBadge", Channel.Transforms.Count].Value :
-                $"{L["Design:CfgBadge", Channel.Configuration.Count]} · {L["Design:TfBadge", Channel.Transforms.Count]}"
+            _ => throw new InvalidOperationException()
         };
 }

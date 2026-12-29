@@ -71,7 +71,6 @@
     "Ungrouped": "未分组",
     "OperationFailed": "操作失败。",
     "HistoryCleared": "已清除通道 {0} 的留存异常，累计计数保持不变。",
-    "DebuggerDialogTitle": "消息调试器",
     "ClearHistoryTitle": "清除留存异常？"
   },
   "Channel": {
@@ -84,9 +83,6 @@
     "Actions": {
       "Inspect": "检查"
     }
-  },
-  "PipelineInspector": {
-    "TransformChain": "消息转换序列"
   },
   "KafkaInput": {
     "FailurePolicy": "失败处理策略",
@@ -143,13 +139,7 @@
   },
   "Pipeline": {
     "ComponentKinds": {
-      "Endpoint": "端点",
-      "Transform": "转换中间件",
-      "Monitor": "监控中间件",
-      "EndpointMiddleware": "端点中间件",
-      "Information": "信息中间件",
-      "Base": "中间件",
-      "Unknown": "未知组件"
+      "Transform": "转换中间件"
     }
   },
   "Metadata": {
@@ -171,20 +161,9 @@
     }
   },
   "Debugger": {
-    "Eyebrow": "主机拥有的消息捕获",
-    "CaptureScope": "消息在发送至目标端点之前捕获。已捕获载荷不证明下游已接收。",
     "Controls": {
       "AriaLabel": "消息捕获控制"
     },
-    "Fields": {
-      "FilterKeyword": "筛选关键字",
-      "FilterPlaceholder": "匹配格式化消息内容",
-      "InvalidQueueLength": "请输入 1 至 1000 之间的整数。",
-      "QueueLength": "捕获容量（1–1000）"
-    },
-    "SettingsHelp": "关键字匹配不区分大小写。设置在开始捕获时生效；暂停捕获后可修改。",
-    "DraftHelp": "您编辑的设置将在下次开始时生效。主机当前使用关键字 {0}，捕获容量为 {1}。",
-    "NoKeyword": "（任何内容）",
     "Actions": {
       "Start": "开始捕获",
       "Stop": "停止捕获",
@@ -193,25 +172,13 @@
     "States": {
       "Listening": "正在捕获",
       "Paused": "捕获已暂停",
-      "NoMessages": "无保留的捕获消息",
-      "NoMessagesDescription": "开始捕获后，发送匹配关键字的消息或模拟样本。"
+      "NoMessages": "无保留的捕获消息"
     },
     "CapturedMessages": "已捕获消息流",
     "MessageCount": "保留 {0} 条",
     "InspectMessage": "检查捕获消息 {0}",
     "SelectedEvidence": "所选消息 · 序号 {0}",
     "DetachedSelection": "队列条目被裁剪或清除后，此所选快照仍可查看。",
-    "Tabs": {
-      "FormattedContent": "格式化载荷",
-      "PayloadSnapshot": "载荷快照",
-      "Metadata": "元数据"
-    },
-    "Sources": {
-      "Ingress": "内侧来源",
-      "Egress": "外侧来源"
-    },
-    "NoMetadata": "此消息未采集元数据。",
-    "CloseHelp": "关闭本检查器会停止其轮询。主机捕获会持续至选择停止捕获，包括其他检查器使用的捕获。",
     "Values": {
       "EmptyMessage": "（空消息）"
     },
@@ -292,7 +259,6 @@
     "BlueprintDisabledOwner": "所属角色未在本机启用，组合不参与本机运行。",
     "BlueprintNoChannels": "本组合未声明通道。",
     "BlueprintUndeclared": "宿主首次启动此组合后会显示通道标识。",
-    "CfgBadge": "{0} 配置",
     "ClearHistoryBtn": "清除留存异常",
     "ClearSearch": "清除搜索词",
     "Close": "关闭",
@@ -307,18 +273,12 @@
     "CopyChannel": "复制通道 ID",
     "CopyPipeline": "复制注册 ID",
     "Debugger": {
-      "CopyPayload": "复制格式化载荷",
-      "Sample": "模拟样本",
-      "SampleNotCaptured": "当前捕获设置未保留模拟样本。",
-      "SampleScope": "模拟样本只进入调试器的捕获队列。",
-      "Simulate": "模拟新消息"
+      "CopyPayload": "复制格式化载荷"
     },
     "DebuggerUnavailable": "未找到可用的消息调试器。",
-    "DefaultEndpointShort": "默认端点",
     "DirShown": "范围内 {0} / 已注册 {1}",
     "DirUnifiedDesc": "查看通道组合状态、双向消息流和留存异常。",
     "DirUnifiedTitle": "通道组合与已注册管道",
-    "DirectBridge": "直连分发（0 转换）",
     "DirectShort": "直连",
     "EmptyBody": "本机尚未声明通道组合或注册通道管道。注册通道管道后，可在此查看本地初始化状态与保留异常证据。",
     "EmptyTitle": "尚未注册通道",
@@ -368,7 +328,6 @@
     "GroupLabel": "分组",
     "HostChip": "宿主",
     "HostInfra": "宿主基础设施",
-    "InnerShort": "内",
     "InspectChannel": "检查通道 {0}",
     "LoadFailedBody": "暂无完整管理采集数据。请检查宿主状态并点击“刷新”重试。",
     "LoadFailedTitle": "无法取得通道管理证据",
@@ -399,13 +358,6 @@
     "SetupFilterLabel": "通道组合",
     "Sheet": {
       "DebuggerRunning": "正在捕获",
-      "DirTagBidi": "双向 · 同序转换",
-      "DirTagInput": "外侧输入 → 内侧",
-      "DirTagOutput": "内侧输出 → 外侧",
-      "DirectionUnknown": "方向未报告",
-      "DirectionUnknownHelp": "下方显示已配置的端点与转换顺序。端点未报告传输方向。",
-      "EndpointConfig": "端点配置中间件",
-      "EndpointConfigHelp": "仅在端点配置阶段生效，与逐消息转换序列相互独立。",
       "ExCaptureWarningTitle": "部分异常证据无法采集",
       "ExContext": "记录上下文",
       "ExEmptyClean": "当前过滤和留存范围内未观察到异常。",
@@ -424,43 +376,24 @@
       "ExSubsetHelp": "列表显示所请求的最近记录。累计计数包含已淘汰和已清除的异常。",
       "Eyebrow": "冻结通道证据",
       "FrozenNote": "采集于 {0} · 检查器展示打开时的独立快照",
-      "InnerLabel": "内侧端点",
       "KafkaBlockedAlert": "分区 {0} 已阻塞 · 偏移量 {1}",
       "KafkaBlockedHelp": "该分区在重试耗尽后暂停消费。修复故障后，在宿主中重新初始化通道，从已提交的偏移量恢复消费。",
       "InputTitle": "{0} 输入消费与失败策略",
       "MetadataTitle": "已采集元数据",
-      "MwEmpty": "此通道尚未注册中间件。",
-      "MwInfoTitle": "采集时的中间件统计",
-      "MwStageConfig": "配置",
-      "MwStageTransform": "转换",
-      "MwTableHelp": "端点配置条目排在前面，转换中间件按实际执行序号排列。行操作独立于冻结证据解析宿主实时组件。",
-      "NoEndpointConfig": "未注册端点配置中间件。",
-      "NoTransforms": "无转换中间件。消息直接从来源端点分发至对侧端点。",
       "OpenDebugger": "打开消息调试器",
       "OpenDebuggerShort": "消息调试器",
-      "OuterLabel": "外侧端点",
       "RecordsFailed": "无法采集保留异常详情",
       "RecordsLoading": "正在采集保留异常详情…",
       "SequenceUnavailable": "记录 #{0} 不在当前保留结果中。",
-      "SpineBidiEnd": "双向端点",
-      "SpineHelpBidi": "双向通道：无论内侧或外侧发起，均按相同的 1 → N 顺序通过下列转换中间件（外侧来源不反转），再送达对侧端点。",
-      "SpineHelpInput": "消息从外侧端点进入，自上而下依次经过下列转换中间件后送达内侧端点。点击节点可检查端点或中间件详情。",
-      "SpineHelpOutput": "消息由内侧端点发出，自上而下依次经过下列转换中间件后发往外侧端点。点击节点可检查端点或中间件详情。",
       "ToLocal": "ToLocal",
       "ToPeer": "ToPeer",
       "TypedDirectionHelp": "每个已启用的方向按下列顺序处理消息。",
-      "SpineSameOrderPill": "双向同序转换 · 均按 1 → N 执行，外侧不反转",
-      "SpineSourceInput": "输入来源",
-      "SpineSourceOutput": "输出源头",
       "SpineTarget": "送达目标",
-      "SpineTitle": "消息路径",
       "Tabs": {
-        "Endpoints": "端点证据",
         "Exceptions": "异常证据",
         "Middleware": "中间件",
         "Pipeline": "管道流向"
       },
-      "TransientTag": "瞬态：每次操作创建新实例",
       "UnavailableHelp": "本地端点当前不可用。",
       "UnknownBody": "当前快照中没有通道“{0}”或指定的注册实例。请刷新目录后查看当前实例。",
       "UnknownTitle": "未找到所选通道"
@@ -475,7 +408,6 @@
     },
     "StaleNote": "继续显示 {0} 的上一次完整采集，时间戳未更新。请检查宿主连接后点击“刷新”重试。",
     "StaleTitle": "最新采集失败",
-    "TfBadge": "{0} 转换",
     "TzChip": "时区",
     "ViewBySetup": "按组合",
     "ViewFlat": "平铺列表",

@@ -1,6 +1,6 @@
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DataChannel.Abstractions.Pipeline;
+using Monica.DataChannel.Abstractions.Communication;
 
 namespace Monica.DataChannel.Pipeline;
 
@@ -8,13 +8,13 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
 {
     internal int MiddlewareCount => Steps.Length - (HasReceiver ? 1 : 0);
 
-    internal async ValueTask DeliverAsync(IServiceProvider services, ChannelDataContext data, ChannelPipeline pipeline,
-        IPipelineEndpoint destination, CancellationToken token)
+    internal async ValueTask DeliverAsync(IServiceProvider services, object? message, ChannelWriteContext data, ChannelPipeline pipeline,
+        CommunicationEndpointBase? destination, CancellationToken token)
     {
         if (Steps.Length == 0)
         {
             data.FailureStage = 0;
-            await pipeline.DispatchAsync(destination, data);
+            await pipeline.DispatchAsync(destination!, message, data);
             token.ThrowIfCancellationRequested();
             return;
         }
@@ -26,7 +26,6 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
         try
         {
             var context = new ChannelContext(pipeline.Id, Direction, 0, pipeline.Generation);
-            object? value = data.Data;
             for (; index < Steps.Length; index++)
             {
                 token.ThrowIfCancellationRequested();
@@ -34,20 +33,22 @@ internal sealed record ChannelDeliveryPlan(ChannelFlow Direction, ChannelStep[] 
                 var instance = step.Activate(scope.ServiceProvider);
                 owned.Add(instance);
                 var stage = pipeline.CurrentGeneration!.GetStage(Direction, index, pipeline);
-                var result = await step.InvokeAsync(instance, value, context with { StageIndex = index, Stage = stage }, token);
+                var applicationWrite = HasReceiver && index == MiddlewareCount && Direction == ChannelFlow.LocalToPeer;
+                if (applicationWrite) data.BeginWrite();
+                var result = await step.InvokeAsync(instance, message, context with { StageIndex = index, Stage = stage }, token);
+                if (applicationWrite) data.CompleteWrite();
                 token.ThrowIfCancellationRequested();
-                if (result.Filter.ReasonCode is { } reason)
+                if (result.Filter.ReasonCode is not null)
                 {
                     stage.RecordFilter();
-                    data.FilterReason = reason;
+                    data.Filter = result.Filter;
                     break;
                 }
-                value = result.Message;
+                message = result.Message;
             }
-            if (!HasReceiver && data.FilterReason is null)
+            if (!HasReceiver && data.Filter.ReasonCode is null)
             {
-                data.Data = value;
-                await pipeline.DispatchAsync(destination, data);
+                await pipeline.DispatchAsync(destination!, message, data);
             }
         }
         catch (Exception error)

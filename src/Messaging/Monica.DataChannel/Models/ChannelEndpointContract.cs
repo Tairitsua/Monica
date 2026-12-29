@@ -17,13 +17,13 @@ namespace Monica.DataChannel.Models;
 public sealed record ChannelEndpointContract(string? SourceType, string? DestinationType, string? ReceiverType,
     string? FrameType, string? FramingLifetime, bool IsApplication, int? ActiveReaders, string? FramerType)
 {
-    internal static ChannelEndpointContract From(CommunicationOptions endpoint, ChannelDeliveryPlan? outgoing, ChannelDeliveryPlan? incoming, bool isApplication = false)
+    internal static ChannelEndpointContract From(IChannelEndpointOptions endpoint, ChannelDeliveryPlan? outgoing, ChannelDeliveryPlan? incoming)
     {
         var source = outgoing?.SourceType.GetCleanName();
         var declaration = outgoing is null ? null : endpoint as IFramingDeclaration;
         var framing = declaration?.Framing;
         var receiver = incoming is { HasReceiver: true } ? incoming.Steps[^1].ComponentType.GetCleanName() : null;
-        return new(source, incoming?.DestinationType.GetCleanName(), receiver, framing is null ? null : source, declaration?.Lifetime, isApplication,
+        return new(source, incoming?.DestinationType.GetCleanName(), receiver, framing is null ? null : source, declaration?.Lifetime, endpoint is ApplicationEndpointOptions,
             framing is null ? null : Volatile.Read(ref framing.ActiveReaders),
             framing is null ? null : Volatile.Read(ref framing.ObservedDecoder)?.GetCleanName());
     }

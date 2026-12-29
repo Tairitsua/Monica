@@ -71,7 +71,6 @@
     "Ungrouped": "Ungrouped",
     "OperationFailed": "The operation failed.",
     "HistoryCleared": "Cleared retained exceptions for {0}. Lifetime counts remain.",
-    "DebuggerDialogTitle": "Message debugger",
     "ClearHistoryTitle": "Clear retained exceptions?"
   },
   "Channel": {
@@ -84,9 +83,6 @@
     "Actions": {
       "Inspect": "Inspect"
     }
-  },
-  "PipelineInspector": {
-    "TransformChain": "Message transform sequence"
   },
   "KafkaInput": {
     "FailurePolicy": "Failure policy",
@@ -143,13 +139,7 @@
   },
   "Pipeline": {
     "ComponentKinds": {
-      "Endpoint": "Endpoint",
-      "Transform": "Transform middleware",
-      "Monitor": "Monitor middleware",
-      "EndpointMiddleware": "Endpoint middleware",
-      "Information": "Information middleware",
-      "Base": "Middleware",
-      "Unknown": "Unknown component"
+      "Transform": "Transform middleware"
     }
   },
   "Metadata": {
@@ -171,20 +161,9 @@
     }
   },
   "Debugger": {
-    "Eyebrow": "Host-owned message capture",
-    "CaptureScope": "Messages are captured before target endpoint dispatch. Captured payloads do not prove downstream receipt.",
     "Controls": {
       "AriaLabel": "Message capture controls"
     },
-    "Fields": {
-      "FilterKeyword": "Filter keyword",
-      "FilterPlaceholder": "Match formatted message content",
-      "InvalidQueueLength": "Enter a whole number from 1 through 1000.",
-      "QueueLength": "Capture depth (1–1000)"
-    },
-    "SettingsHelp": "Keyword matching is case-insensitive. Settings apply when capture starts; pause capture to change them.",
-    "DraftHelp": "Your edited settings apply on the next Start. The host currently uses keyword {0} and capture depth {1}.",
-    "NoKeyword": "(any content)",
     "Actions": {
       "Start": "Start capture",
       "Stop": "Stop capture",
@@ -193,25 +172,13 @@
     "States": {
       "Listening": "Capture running",
       "Paused": "Capture paused",
-      "NoMessages": "No retained captured messages",
-      "NoMessagesDescription": "Start capture, then send a matching message or simulate a sample."
+      "NoMessages": "No retained captured messages"
     },
     "CapturedMessages": "Captured message stream",
     "MessageCount": "{0} retained",
     "InspectMessage": "Inspect captured message {0}",
     "SelectedEvidence": "Selected message · sequence {0}",
     "DetachedSelection": "This selected snapshot remains available after its queue entry was trimmed or cleared.",
-    "Tabs": {
-      "FormattedContent": "Formatted payload",
-      "PayloadSnapshot": "Payload snapshot",
-      "Metadata": "Metadata"
-    },
-    "Sources": {
-      "Ingress": "Inner source",
-      "Egress": "Outer source"
-    },
-    "NoMetadata": "No metadata was captured for this message.",
-    "CloseHelp": "Closing this inspector stops its polling. Host capture continues until Stop capture is selected, including capture used by another inspector.",
     "Values": {
       "EmptyMessage": "(empty message)"
     },
@@ -292,7 +259,6 @@
     "BlueprintDisabledOwner": "Owner role is not eligible in this host.",
     "BlueprintNoChannels": "No declared channels.",
     "BlueprintUndeclared": "Channel IDs appear after the host starts this setup for the first time.",
-    "CfgBadge": "{0} cfg",
     "ClearHistoryBtn": "Clear exceptions",
     "ClearSearch": "Clear search",
     "Close": "Close",
@@ -307,18 +273,12 @@
     "CopyChannel": "Copy channel ID",
     "CopyPipeline": "Copy registration ID",
     "Debugger": {
-      "CopyPayload": "Copy formatted payload",
-      "Sample": "Simulated sample",
-      "SampleNotCaptured": "The current capture settings did not retain the simulated sample.",
-      "SampleScope": "Simulated samples go only to the debugger's capture queue.",
-      "Simulate": "Simulate message"
+      "CopyPayload": "Copy formatted payload"
     },
     "DebuggerUnavailable": "The selected message debugger is unavailable.",
-    "DefaultEndpointShort": "Default",
     "DirShown": "In scope {0} / {1} registered",
     "DirUnifiedDesc": "Inspect setup status, message flow in each direction and retained exceptions.",
     "DirUnifiedTitle": "Channel setups & registered pipelines",
-    "DirectBridge": "Direct dispatch (0 transforms)",
     "DirectShort": "Direct",
     "EmptyBody": "No channel setups or pipelines are registered in this host yet. Register a setup to inspect local initialization and exception evidence.",
     "EmptyTitle": "No channels are registered",
@@ -368,7 +328,6 @@
     "GroupLabel": "Group",
     "HostChip": "Host",
     "HostInfra": "Host infrastructure",
-    "InnerShort": "In",
     "InspectChannel": "Inspect channel {0}",
     "LoadFailedBody": "No complete management capture is available. Check host reachability and click Refresh to try again.",
     "LoadFailedTitle": "Management capture unavailable",
@@ -399,13 +358,6 @@
     "SetupFilterLabel": "Channel setup",
     "Sheet": {
       "DebuggerRunning": "Capturing",
-      "DirTagBidi": "Bidirectional · same order",
-      "DirTagInput": "Outer input → Inner",
-      "DirTagOutput": "Inner output → Outer",
-      "DirectionUnknown": "Direction not reported",
-      "DirectionUnknownHelp": "The configured endpoints and transform order are shown below. The endpoint did not report a transport direction.",
-      "EndpointConfig": "Endpoint configuration middleware",
-      "EndpointConfigHelp": "These entries configure endpoints separately from the per-message transform sequence.",
       "ExCaptureWarningTitle": "Some exception evidence could not be captured",
       "ExContext": "Recorded context",
       "ExEmptyClean": "No exceptions were observed within the current filters and retention window.",
@@ -424,43 +376,24 @@
       "ExSubsetHelp": "The list shows the requested recent records. Lifetime counts also include evicted and cleared exceptions.",
       "Eyebrow": "Frozen channel evidence",
       "FrozenNote": "Captured {0} · shows the detached evidence from when it opened",
-      "InnerLabel": "Inner endpoint",
       "KafkaBlockedAlert": "Blocked partition {0} · Offset {1}",
       "KafkaBlockedHelp": "Partition consumption paused after retries were exhausted. Fix the cause, then reinitialize the channel in the host to resume from the committed offsets.",
       "InputTitle": "{0} input failure policy & consumer counts",
       "MetadataTitle": "Captured metadata",
-      "MwEmpty": "No middleware is registered for this channel.",
-      "MwInfoTitle": "Captured middleware counters",
-      "MwStageConfig": "Config",
-      "MwStageTransform": "Transform",
-      "MwTableHelp": "Configuration entries appear first, followed by transforms in execution order. Live row actions resolve the exact registered component separately from this frozen capture.",
-      "NoEndpointConfig": "No endpoint configuration middleware is registered.",
-      "NoTransforms": "No transform middleware. Messages dispatch directly to the opposite endpoint.",
       "OpenDebugger": "Open message debugger",
       "OpenDebuggerShort": "Debugger",
-      "OuterLabel": "Outer endpoint",
       "RecordsFailed": "Retained exception details could not be captured",
       "RecordsLoading": "Capturing retained exception details…",
       "SequenceUnavailable": "Record #{0} is outside the current retained results.",
-      "SpineBidiEnd": "Bidirectional",
-      "SpineHelpBidi": "Bidirectional pipeline: both inner and outer sources execute the transform sequence below in the same 1 → N order (never reversed for outer ingress) before dispatching to the opposite endpoint.",
-      "SpineHelpInput": "Messages enter from the outer endpoint, pass top-to-bottom through each transform below, and dispatch to the inner endpoint. Select any node to inspect.",
-      "SpineHelpOutput": "Messages originate from the inner endpoint, pass top-to-bottom through each transform below, and dispatch to the outer endpoint. Select any node to inspect.",
       "ToLocal": "ToLocal",
       "ToPeer": "ToPeer",
       "TypedDirectionHelp": "Steps run in the order shown for each enabled direction.",
-      "SpineSameOrderPill": "Same order both ways · runs 1 → N, never reversed",
-      "SpineSourceInput": "Input source",
-      "SpineSourceOutput": "Output source",
       "SpineTarget": "Target",
-      "SpineTitle": "Message path",
       "Tabs": {
-        "Endpoints": "Endpoints",
         "Exceptions": "Exceptions",
         "Middleware": "Middleware",
         "Pipeline": "Pipeline"
       },
-      "TransientTag": "Transient: new instance per operation",
       "UnavailableHelp": "The local endpoints are currently unavailable.",
       "UnknownBody": "Channel “{0}” or its selected registration is no longer in this capture. Refresh the directory to inspect the current registration.",
       "UnknownTitle": "Channel not found"
@@ -475,7 +408,6 @@
     },
     "StaleNote": "The previous complete capture from {0} remains visible; its timestamp has not advanced. Refresh to retry.",
     "StaleTitle": "The latest capture failed",
-    "TfBadge": "{0} tf",
     "TzChip": "Time zone",
     "ViewBySetup": "By setup",
     "ViewFlat": "Flat list",

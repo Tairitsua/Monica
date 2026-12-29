@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Identity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.DataChannel.Abstractions;
-using Monica.DataChannel.Abstractions.Pipeline;
+using Monica.DataChannel;
+using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.Providers.Default;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 
@@ -54,9 +54,8 @@ internal sealed class ScenarioChannel
     public string? GroupId { get; init; } = "operations/東京";
     public EndpointBehavior Inner { get; } = new();
     public EndpointBehavior Outer { get; } = new();
-    public bool TransientOuter { get; init; }
-    public List<IPipelineMiddleware> Middlewares { get; } = [];
-    public bool TransientDebugger { get; init; }
+    public List<Middleware> ToLocal { get; } = [];
+    public List<Middleware> ToPeer { get; } = [];
 }
 
 internal sealed class EndpointBehavior
@@ -65,7 +64,7 @@ internal sealed class EndpointBehavior
     public int InitializationCalls => Volatile.Read(ref _initializationCalls);
     public Func<CancellationToken, Task> Initialization { get; set; } = _ => Task.CompletedTask;
     public bool FailReceive { get; set; }
-    public ConcurrentQueue<object?> Receipts { get; } = new();
+    public ConcurrentQueue<string> Receipts { get; } = new();
 
     public Task InitializeAsync(CancellationToken cancellationToken)
     {
@@ -73,10 +72,10 @@ internal sealed class EndpointBehavior
         return Initialization(cancellationToken);
     }
 
-    public Task ReceiveAsync(ChannelDataContext context)
+    public Task ReceiveAsync(string message)
     {
-        if (FailReceive) throw new InvalidOperationException($"Local receive failed for '{context.Data}'.");
-        Receipts.Enqueue(context.Data);
+        if (FailReceive) throw new InvalidOperationException($"Local receive failed for '{message}'.");
+        Receipts.Enqueue(message);
         return Task.CompletedTask;
     }
 }
@@ -86,37 +85,44 @@ internal sealed class DataChannelScenarioSetup(DataChannelScenario scenario) : I
     public void Setup(IDataChannelRegistrar registrar)
     {
         foreach (var channel in scenario.Channels)
-            registrar.Add(channel.Id, pipeline =>
+            registrar.Add(new ChannelOptions
             {
-                pipeline.SetInnerEndpoint<ScenarioInnerEndpoint>();
-                if (channel.TransientOuter) pipeline.SetOuterEndpoint<TransientScenarioOuterEndpoint>();
-                else pipeline.SetOuterEndpoint<ScenarioOuterEndpoint>();
-                pipeline.AddPipeMiddleware(channel.Middlewares.ToArray());
-                if (channel.TransientDebugger) pipeline.AddPipeMiddleware<TransientScenarioDebugger>();
-            }, channel.GroupId);
+                Id = channel.Id, GroupId = channel.GroupId, Flow = ChannelFlow.Duplex,
+                Local = new ApplicationEndpoint<ScenarioReceiver, string>(),
+                Peer = new ScenarioTransport(channel.Outer),
+                ToLocalMiddleware = channel.ToLocal, ToPeerMiddleware = channel.ToPeer
+            });
     }
 }
 
-internal sealed class ScenarioInnerEndpoint(DataChannelScenario scenario) : DefaultChannelEndpoint
+internal sealed class ScenarioReceiver(DataChannelScenario scenario) : IChannelReceiver<string>
 {
-    public override Task InitAsync(CancellationToken cancellationToken = default) =>
-        scenario.Find(Pipe.Id).Inner.InitializeAsync(cancellationToken);
-    public override Task ReceiveDataAsync(ChannelDataContext data) => scenario.Find(Pipe.Id).Inner.ReceiveAsync(data);
+    public ValueTask ReceiveAsync(string message, ChannelContext context, CancellationToken token) =>
+        new(scenario.Find(context.ChannelId).Inner.ReceiveAsync(message));
 }
 
-internal sealed class ScenarioOuterEndpoint(DataChannelScenario scenario) : DefaultChannelEndpoint
+internal sealed class ScenarioTransport(EndpointBehavior behavior) : TransportOptions<ScenarioPeerEndpoint, string, string>
 {
-    public override Task InitAsync(CancellationToken cancellationToken = default) =>
-        scenario.Find(Pipe.Id).Outer.InitializeAsync(cancellationToken);
-    public override Task ReceiveDataAsync(ChannelDataContext data) => scenario.Find(Pipe.Id).Outer.ReceiveAsync(data);
+    public EndpointBehavior Behavior { get; } = behavior;
 }
 
-internal sealed class TransientScenarioOuterEndpoint(DataChannelScenario scenario) : DefaultChannelEndpoint, ITransientChannelComponent
+internal sealed class ScenarioPeerEndpoint(ScenarioTransport options) : CommunicationEndpointBase<string, string>
 {
-    public override dynamic GetMetadata() => new { ChannelId = Pipe.Id, Source = EntranceType };
-    public override Task InitAsync(CancellationToken cancellationToken = default) =>
-        scenario.Find(Pipe.Id).Outer.InitializeAsync(cancellationToken);
-    public override Task ReceiveDataAsync(ChannelDataContext data) => scenario.Find(Pipe.Id).Outer.ReceiveAsync(data);
+    public override Task InitAsync(CancellationToken token = default) => options.Behavior.InitializeAsync(token);
+    public Task InjectAsync(string message, CancellationToken token) => DeliverMessageAsync(message, token);
+    protected override Task WriteAsync(string message, ChannelWriteContext context) => options.Behavior.ReceiveAsync(message);
 }
 
-internal sealed class TransientScenarioDebugger : global::Monica.DataChannel.Middlewares.MessageDebuggerMiddleware, ITransientChannelComponent;
+internal static class TestChannels
+{
+    public static ChannelOptions Loopback(string id) => new()
+    {
+        Id = id, Flow = ChannelFlow.LocalToPeer, Local = new WriterEndpoint<string>(),
+        Peer = new ApplicationEndpoint<Sink>()
+    };
+
+    private sealed class Sink : IChannelReceiver<string>
+    {
+        public ValueTask ReceiveAsync(string message, ChannelContext context, CancellationToken token) => default;
+    }
+}

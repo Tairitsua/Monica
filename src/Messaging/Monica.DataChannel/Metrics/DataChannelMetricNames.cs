@@ -10,11 +10,6 @@ public static class DataChannelMetricNames
     /// </summary>
     public const string MeterName = "Monica.DataChannel";
 
-    /// <summary>
-    /// Counter instrument that records messages observed by DataChannel middleware.
-    /// </summary>
-    public const string Messages = "monica.datachannel.messages";
-
     /// <summary>Accepted pipeline deliveries by direction and outcome.</summary>
     public const string Deliveries = "monica.datachannel.deliveries";
 

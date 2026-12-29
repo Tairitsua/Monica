@@ -1,10 +1,8 @@
-using System.Text;
 using System.Runtime.InteropServices;
 using Confluent.Kafka;
 using Microsoft.Extensions.Logging;
 using Monica.Kafka;
 using Monica.DataChannel.Abstractions.Communication;
-using Monica.DataChannel.Abstractions.Partitioning;
 using Monica.DataChannel.Models;
 using Monica.DataChannel.Pipeline;
 
@@ -21,13 +19,11 @@ public class KafkaEndpoint(
     KafkaOptions metadata,
     ILogger<KafkaEndpoint> logger,
     IKafkaDataChannelClientFactory? clients = null,
-    IDataChannelPartitionKeyResolver? partitionKeyResolver = null,
-    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress, IChannelOutput, IDataChannelEndpointStatusSource
+    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaInboundMessage, KafkaOutboundMessage>, IChannelIngress, IChannelOutput, IDataChannelEndpointStatusSource
 {
     bool? IChannelOutput.IsOutputAvailable { get { lock (_sendGate) return _acceptingSends && _producer is not null; } }
 
     private readonly IKafkaDataChannelClientFactory _clients = clients ?? new KafkaDataChannelClientFactory();
-    private static readonly UTF8Encoding UTF8 = new(false, true);
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly object _sendGate = new();
     private readonly HashSet<Task> _sends = [];
@@ -38,71 +34,33 @@ public class KafkaEndpoint(
     private bool _acceptingSends;
 
     /// <inheritdoc />
-    public override async Task ReceiveDataAsync(ChannelDataContext data)
+    protected override async Task WriteAsync(KafkaOutboundMessage message, ChannelWriteContext data)
     {
         Task send;
         lock (_sendGate)
         {
             if (!_acceptingSends || _producer is null)
                 throw new InvalidOperationException("The Kafka endpoint is not initialized for output.");
-            send = ProduceAsync(_producer, data);
+            send = ProduceAsync(_producer, message, data);
             _sends.Add(send);
         }
         try { await send; }
         finally { lock (_sendGate) _sends.Remove(send); }
     }
 
-    private async Task ProduceAsync(IProducer<byte[], byte[]> producer, ChannelDataContext data)
+    private async Task ProduceAsync(IProducer<byte[], byte[]> producer, KafkaOutboundMessage publication, ChannelWriteContext data)
     {
-        var token = data.CancellationToken;
-        token.ThrowIfCancellationRequested();
-        if (data.Data is KafkaOutboundMessage publication)
-        {
-            var wire = new Message<byte[], byte[]>
-            {
-                Key = GetWireBytes(publication.Key)!,
-                Value = GetWireBytes(publication.Value)!,
-                Headers = new Headers()
-            };
-            foreach (var header in publication.Headers ?? [])
-                wire.Headers.Add(header.Key, header.Value?.ToArray());
-            await PublishAsync(producer, wire, data);
-            return;
-        }
-        var entries = (IDictionary<string, object?>)data.Metadata;
-        byte[]? key;
-        if (entries.TryGetValue(KafkaMessageMetadata.OUTPUT_KEY_METADATA_KEY, out var explicitKey))
-            key = Encode(explicitKey, allowNull: true);
-        else if (partitionKeyResolver is not null)
-        {
-            // Application ordering policies inspect the original envelope before payload encoding.
-            var resolved = await partitionKeyResolver.ResolvePartitionKeyAsync(data, token);
-            key = string.IsNullOrWhiteSpace(resolved) ? null : UTF8.GetBytes(resolved);
-        }
-        else key = UTF8.GetBytes(data.DataType?.Name ?? "default");
-        token.ThrowIfCancellationRequested();
-        var headers = new Headers();
-        if (entries.TryGetValue(KafkaMessageMetadata.OUTPUT_HEADERS_METADATA_KEY, out var rawHeaders))
-        {
-            if (rawHeaders is not IEnumerable<KafkaMessageHeader> outputHeaders)
-                throw new ArgumentException("Kafka.Headers must contain KafkaMessageHeader values.");
-            foreach (var header in outputHeaders)
-                headers.Add(header.Key, header.Value?.ToArray());
-        }
-        else headers.Add("Type", UTF8.GetBytes(data.DataType?.Name ?? "unknown"));
+        data.CancellationToken.ThrowIfCancellationRequested();
         var message = new Message<byte[], byte[]>
         {
-            Key = key!,
-            Value = Encode(data.Data, allowNull: true)!,
-            Headers = headers
+            Key = GetWireBytes(publication.Key)!,
+            Value = GetWireBytes(publication.Value)!,
+            Headers = new Headers()
         };
-        await PublishAsync(producer, message, data);
-    }
-
-    private async Task PublishAsync(IProducer<byte[], byte[]> producer, Message<byte[], byte[]> message, ChannelDataContext data)
-    {
+        foreach (var header in publication.Headers ?? [])
+            message.Headers.Add(header.Key, header.Value?.ToArray());
         data.BeginWrite();
-        var delivery = await producer.ProduceAsync(Metadata.Topic!, message, data.CancellationToken);
+        var delivery = await producer.ProduceAsync(metadata.Topic!, message, data.CancellationToken);
         if (delivery.Status == PersistenceStatus.Persisted) data.CompleteWrite();
         data.CancellationToken.ThrowIfCancellationRequested();
         if (delivery.Status != PersistenceStatus.Persisted)
@@ -117,16 +75,6 @@ public class KafkaEndpoint(
         return bytes.ToArray();
     }
 
-    private static byte[]? Encode(object? value, bool allowNull) => value switch
-    {
-        null when allowNull => null,
-        string text => UTF8.GetBytes(text),
-        byte[] bytes => bytes.ToArray(),
-        ReadOnlyMemory<byte> bytes => bytes.ToArray(),
-        Memory<byte> bytes => bytes.ToArray(),
-        _ => throw new ArgumentException("Kafka payloads and keys must be explicit UTF-8 strings or bytes.")
-    };
-
     /// <inheritdoc />
     public override async Task InitAsync(CancellationToken cancellationToken = default)
     {
@@ -135,32 +83,32 @@ public class KafkaEndpoint(
         {
             await StopCoreAsync();
             cancellationToken.ThrowIfCancellationRequested();
-            Metadata.EnrichOrValidate();
+            metadata.EnrichOrValidate();
             try
             {
-                var hasOutput = Metadata.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput;
-                if (hasOutput || Metadata.Direction == ConnectionDirection.Input && Metadata.ProcessingFailureAction == KafkaFailureAction.DeadLetter)
+                var hasOutput = metadata.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput;
+                if (hasOutput || metadata.Direction == ConnectionDirection.Input && metadata.ProcessingFailureAction == KafkaFailureAction.DeadLetter)
                 {
-                    _producer = _clients.CreateProducer(KafkaClientConfiguration.Producer(Metadata), hasOutput ? Metadata.Partitioner : null);
+                    _producer = _clients.CreateProducer(KafkaClientConfiguration.Producer(metadata), hasOutput ? metadata.Partitioner : null);
                     lock (_sendGate) _acceptingSends = hasOutput;
                 }
-                if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
+                if (metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
                 {
-                    var settings = new KafkaConsumerSettings(Metadata.Topic!, Metadata.ConsumerGroupId)
+                    var settings = new KafkaConsumerSettings(metadata.Topic!, metadata.ConsumerGroupId)
                     {
-                        MaxConcurrentPartitions = Metadata.MaxConcurrentPartitions,
-                        MaxBufferedMessages = Metadata.MaxBufferedMessages,
-                        MaxBufferedBytes = Metadata.MaxBufferedBytes,
-                        CommitBatchSize = Metadata.CommitBatchSize,
-                        CommitInterval = Metadata.CommitInterval,
-                        MaxUncommittedMessages = Metadata.MaxUncommittedMessages,
-                        ProcessingMaxAttempts = Metadata.ProcessingMaxAttempts,
-                        ProcessingFailureAction = Metadata.ProcessingFailureAction,
-                        DeadLetterTopic = Metadata.DeadLetterTopic,
-                        RetryDelay = Metadata.RetryDelay,
-                        ConsumerMaxPollInterval = Metadata.ConsumerMaxPollInterval,
+                        MaxConcurrentPartitions = metadata.MaxConcurrentPartitions,
+                        MaxBufferedMessages = metadata.MaxBufferedMessages,
+                        MaxBufferedBytes = metadata.MaxBufferedBytes,
+                        CommitBatchSize = metadata.CommitBatchSize,
+                        CommitInterval = metadata.CommitInterval,
+                        MaxUncommittedMessages = metadata.MaxUncommittedMessages,
+                        ProcessingMaxAttempts = metadata.ProcessingMaxAttempts,
+                        ProcessingFailureAction = metadata.ProcessingFailureAction,
+                        DeadLetterTopic = metadata.DeadLetterTopic,
+                        RetryDelay = metadata.RetryDelay,
+                        ConsumerMaxPollInterval = metadata.ConsumerMaxPollInterval,
                     };
-                    var configuration = KafkaClientConfiguration.Consumer(Metadata);
+                    var configuration = KafkaClientConfiguration.Consumer(metadata);
                     _consumer = new KafkaConsumerEngine(settings,
                         callbacks => _clients.CreateConsumer(new ConsumerConfig(configuration), callbacks), _producer,
                         (records, token) => DeliverAsync(records[0], token),
@@ -170,9 +118,9 @@ public class KafkaEndpoint(
                     await _consumer.StartAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Metadata.Direction is not ConnectionDirection.None)
-                    _binding = runtimeBindings?.Register(new(Metadata.ClusterId, Metadata.BootstrapServers,
-                        Metadata.SecurityProtocol.ToString(), Metadata.Topic!, _consumer is null ? null : Metadata.ConsumerGroupId, Pipe.Id));
+                if (metadata.Direction is not ConnectionDirection.None)
+                    _binding = runtimeBindings?.Register(new(metadata.ClusterId, metadata.BootstrapServers,
+                        metadata.SecurityProtocol.ToString(), metadata.Topic!, _consumer is null ? null : metadata.ConsumerGroupId, Pipe.Id));
             }
             catch
             {
@@ -186,22 +134,16 @@ public class KafkaEndpoint(
 
     private async Task<KafkaDeliveryPrefix> DeliverAsync(ConsumeResult<byte[], byte[]> record, CancellationToken cancellationToken)
     {
-        ChannelDataContext context;
+        KafkaInboundMessage message;
         try
         {
             if (record.Message is null) throw new InvalidDataException("Kafka supplied a record without a message.");
             var value = record.Message.Value;
-            var metadata = new KafkaMessageMetadata(
+            var envelope = new KafkaMessageMetadata(
                 record.Topic, record.Partition.Value, record.Offset.Value, record.Message.Key?.ToArray(),
                 Array.AsReadOnly(record.Message.Headers?.Select(header => new KafkaMessageHeader(header.Key, header.GetValueBytes()?.ToArray())).ToArray() ?? []),
                 record.Message.Timestamp);
-            object? payload = Pipe.UsesTypedMessages
-                ? new KafkaInboundMessage(value is null ? (ReadOnlyMemory<byte>?)null : value.AsMemory(), metadata)
-                : value is null ? null : Metadata.InputPayloadFormat == KafkaInputPayloadFormat.RawBytes
-                    ? value.ToArray() : UTF8.GetString(value);
-            context = CreateData(payload);
-            context.CancellationToken = cancellationToken;
-            if (!Pipe.UsesTypedMessages) ((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY] = metadata;
+            message = new KafkaInboundMessage(value is null ? (ReadOnlyMemory<byte>?)null : value.AsMemory(), envelope);
         }
         catch (Exception error)
         {
@@ -209,9 +151,9 @@ public class KafkaEndpoint(
                 record.TopicPartitionOffset, Pipe.Id, Pipe.InstanceId);
             throw;
         }
-        await SendDataAsync(context);
+        var result = await DeliverMessageAsync(message, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return new(1, context.FilterReason is null ? 0 : 1);
+        return new(1, result.ReasonCode is null ? 0 : 1);
     }
 
     /// <inheritdoc />
@@ -220,7 +162,7 @@ public class KafkaEndpoint(
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)
     {
-        // Teardown must finish even if the caller stops waiting; releasing inner endpoints early abandons live work.
+        // Teardown must finish even if the caller stops waiting; releasing local endpoints early abandons live work.
         await _lifecycle.WaitAsync(CancellationToken.None);
         try { await StopCoreAsync(); }
         finally { _lifecycle.Release(); }
@@ -252,7 +194,7 @@ public class KafkaEndpoint(
         {
             try
             {
-                if (producer.Flush(Metadata.ProducerShutdownTimeout) != 0)
+                if (producer.Flush(metadata.ProducerShutdownTimeout) != 0)
                     throw new TimeoutException("Kafka producer still has outstanding deliveries after its shutdown deadline.");
             }
             catch (Exception exception) { (failures ??= []).Add(exception); }
@@ -278,14 +220,12 @@ public class KafkaEndpoint(
     private void ReportFailure(Exception exception, string message) =>
         logger.LogError(exception, "Kafka transport failure on {ChannelId} {ChannelInstanceId}. {Failure}", Pipe.Id, Pipe.InstanceId, message);
 
-    /// <summary>Returns safe configuration and detached input state, including paused and blocked counts.</summary>
-    public override dynamic GetMetadata() => GetStatus();
+    /// <summary>Latest consumer progress, or null when input is not running.</summary>
+    public KafkaConsumerSnapshot? ConsumerSnapshot => _consumer?.Snapshot;
 
     /// <inheritdoc />
-    public IDataChannelEndpointStatus GetStatus() => new KafkaEndpointMetadata(Metadata, _consumer?.Snapshot);
+    public IDataChannelEndpointStatus GetStatus() => new KafkaEndpointMetadata(metadata, ConsumerSnapshot);
 
-    /// <inheritdoc />
-    public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;
 }
 
 internal sealed record KafkaEndpointMetadata(KafkaOptions Options, KafkaConsumerSnapshot? Consumer) : IDataChannelEndpointStatus

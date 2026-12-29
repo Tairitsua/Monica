@@ -17,7 +17,7 @@ using Monica.Modules;
 namespace Monica.DataChannel.Services;
 
 /// <summary>Owns setup admission, channel identity and endpoint lifetimes for one host.</summary>
-internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelManager, IDataChannelLifecycle, IRuntimeResourceSource
+internal sealed class DataChannelRuntime : IDataChannelManager, IDataChannelLifecycle, IRuntimeResourceSource
 {
     private readonly object _syncRoot = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
@@ -51,10 +51,6 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             placement?.GetRoleId(registration.ImplementationType, registration.RegistrationOwner))).ToDictionary(entry => entry.Id, StringComparer.Ordinal);
     }
 
-    /// <inheritdoc />
-    public void Add(string id, Action<ChannelPipelineBuilder> configure, string? groupId = null) =>
-        throw new InvalidOperationException("Data-channel registration is confined to the selected setup callback.");
-
     internal async Task PrepareAutomaticAsync(IApplicationBuilder? webHost = null)
     {
         if (_configured) return;
@@ -87,7 +83,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     }
 
     private IEnumerable<IApplicationBuilderConfigurable> ApplicationComponents() =>
-        FetchAll().SelectMany(channel => channel.Pipe.GetComponents()).OfType<IApplicationBuilderConfigurable>();
+        FetchAll().SelectMany(channel => channel.Pipe.GetEndpoints()).OfType<IApplicationBuilderConfigurable>();
 
     private Action<int>? _reportAutomaticFailures;
 
@@ -129,7 +125,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                     ?? entry.Registration.RegistrationOwner?.FullName,
                 Mode = entry.Registration.Mode,
                 State = entry.State,
-                ChannelIds = entry.Definitions?.Select(builder => builder.Id).ToArray() ?? [],
+                ChannelIds = entry.Definitions?.Select(plan => plan.Id).ToArray() ?? [],
                 Error = entry.Error
             }).ToArray();
     }
@@ -196,14 +192,14 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             setup.Setup(registrar);
         }
         finally { registrar.Close(); }
-        foreach (var builder in registrar.Builders) builder.ValidateTypedServices(_services);
+        foreach (var plan in registrar.Plans) plan.ValidateServices(_services);
         lock (_syncRoot)
         {
-            foreach (var builder in registrar.Builders)
-                if (_channelOwners.ContainsKey(builder.Id))
-                    throw new ChannelIdentityConflictException(builder.Id);
-            entry.Definitions = registrar.Builders.ToArray();
-            foreach (var builder in entry.Definitions) _channelOwners.Add(builder.Id, entry);
+            foreach (var plan in registrar.Plans)
+                if (_channelOwners.ContainsKey(plan.Id))
+                    throw new ChannelIdentityConflictException(plan.Id);
+            entry.Definitions = registrar.Plans.ToArray();
+            foreach (var plan in entry.Definitions) _channelOwners.Add(plan.Id, entry);
         }
     }
 
@@ -213,12 +209,12 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         var channels = new List<DataChannel>();
         try
         {
-            foreach (var builder in entry.Definitions!)
+            foreach (var plan in entry.Definitions!)
             {
-                var pipeline = await builder.BuildAsync(_services, _shutdownToken);
+                var pipeline = await plan.BuildAsync(_services);
                 var channel = new DataChannel(pipeline) { Reinitializer = token => ReinitializeAsync(entry, pipeline, token) };
                 channels.Add(channel);
-                if (!atStartup && pipeline.GetComponents().OfType<IApplicationBuilderConfigurable>().Any())
+                if (!atStartup && pipeline.GetEndpoints().OfType<IApplicationBuilderConfigurable>().Any())
                     throw new InvalidOperationException($"Data-channel setup '{entry.Id}' requires startup-time HTTP configuration and cannot be first materialized at runtime. Use Automatic startup for this setup.");
             }
             lock (_syncRoot)
@@ -475,7 +471,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             ? DataChannelSetupState.Disabled : registration.Mode == ActivationMode.Manual ? DataChannelSetupState.Held : DataChannelSetupState.Stopped;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public string? Error { get; set; }
-        public ChannelPipelineBuilder[]? Definitions { get; set; }
+        public ChannelPlan[]? Definitions { get; set; }
         public DataChannel[] Channels { get; set; } = [];
         public bool Materialized { get; set; }
         public bool RollbackFailed { get; set; }
@@ -483,20 +479,18 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
 
     private sealed class SetupRegistrar : IDataChannelRegistrar
     {
-        private readonly Dictionary<string, ChannelPipelineBuilder> _builders = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, ChannelPlan> _plans = new(StringComparer.Ordinal);
         private bool _closed;
-        public IEnumerable<ChannelPipelineBuilder> Builders => _builders.Values;
+        public IEnumerable<ChannelPlan> Plans => _plans.Values;
         public void Close() => _closed = true;
-        public void Add(string id, Action<ChannelPipelineBuilder> configure, string? groupId = null)
+
+        public void Add(ChannelOptions options)
         {
             if (_closed) throw new InvalidOperationException("The data-channel setup callback has completed; registration is closed.");
-            ArgumentException.ThrowIfNullOrWhiteSpace(id);
-            ArgumentNullException.ThrowIfNull(configure);
-            var builder = new ChannelPipelineBuilder();
-            configure(builder);
-            builder.Prepare(id, groupId);
-            if (!_builders.TryAdd(id, builder))
-                throw new ChannelIdentityConflictException(id);
+            ArgumentNullException.ThrowIfNull(options);
+            var plan = DataChannelRegistrationValidator.Require(options);
+            if (!_plans.TryAdd(plan.Id, plan))
+                throw new ChannelIdentityConflictException(plan.Id);
         }
     }
 }

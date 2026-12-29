@@ -1,14 +1,6 @@
 @using Monica.DataChannel.Abstractions.Communication
 @inject IStringLocalizer<DataChannelResource> L
 
-@{
-    var inbound = Channel.Direction == ConnectionDirection.Input;
-    var twoWay = Channel.Direction == ConnectionDirection.InputAndOutput;
-    var hasDirection = Channel.Direction is ConnectionDirection.Input or ConnectionDirection.Output or ConnectionDirection.InputAndOutput;
-    var first = inbound ? Channel.Status.OuterEndpoint : Channel.Status.InnerEndpoint;
-    var last = inbound ? Channel.Status.InnerEndpoint : Channel.Status.OuterEndpoint;
-    var settings = Channel.Configuration;
-}
 <div class="dc-tab-stack">
     @if (Channel.Blocked.FirstOrDefault() is { } blocked)
     {
@@ -35,101 +27,30 @@
     <section class="dc-panel dc-spine-panel">
         <header class="dc-panel-head">
             <div class="dc-spine-head-row">
-                <h3>@L[Channel.Status.Flow is null ? "Design:Sheet:SpineTitle" : "Typed:PipelineTitle"]</h3>
+                <h3>@L["Typed:PipelineTitle"]</h3>
                 <div class="dc-spine-badges">
-                    <span class="dc-pill @DirectionRole.ToCssClass()">@DirectionLabel</span>
+                    <span class="dc-pill @DirectionRole.ToCssClass()">@Channel.Status.Flow</span>
                     @if (Channel.Status.Generation is { } generation)
                     {
                         <span class="dc-pill mo-vl-role--neutral mono" title="@generation">@L["Typed:Generation", generation.ToString("N")[..8]]</span>
                     }
                 </div>
             </div>
-            <p>@DirectionHelp</p>
+            <p>@L["Design:Sheet:TypedDirectionHelp"]</p>
         </header>
-        @if (Channel.Status.Flow is not null)
-        {
-            <div class="dc-tracks-stack">
-                @if (Channel.HasToLocal)
-                {
-                    <DataChannelDirectionalTrack Channel="Channel" ToLocal="true" OnOpenEndpoints="OnOpenEndpoints"
-                                                 OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
-                }
-                @if (Channel.HasToPeer)
-                {
-                    <DataChannelDirectionalTrack Channel="Channel" OnOpenEndpoints="OnOpenEndpoints"
-                                                 OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
-                }
-            </div>
-        }
-        else
-        {
-            <ol class="dc-spine @(twoWay ? "is-bidi" : null) @(!hasDirection ? "is-unknown" : null)" aria-label="@L["Design:Sheet:SpineTitle"]">
-                @Endpoint(first, inbound, twoWay || !hasDirection, twoWay, false)
-                @if (twoWay)
-                {
-                    @BidirectionalConnector
-                    @if (Channel.Transforms.Count > 0)
-                    {
-                        <li class="dc-spine-bidi-item">
-                            <div class="dc-spine-bidi-box">
-                                <div class="dc-spine-bidi-head">
-                                    <span class="dc-pill mo-vl-role--third"><MoIcon Icon="@MoIcons.ArrowLeftRight" Class="dc-icon-vert" Size="14px" />@L["Design:Sheet:SpineSameOrderPill"]</span>
-                                </div>
-                                <ol class="dc-spine dc-spine-inner" aria-label="@L["PipelineInspector:TransformChain"]">
-                                    @foreach (var transform in Channel.Transforms)
-                                    {
-                                        @Transform(transform, ReferenceEquals(transform, Channel.Transforms[^1]))
-                                    }
-                                </ol>
-                            </div>
-                        </li>
-                    }
-                    else
-                    {
-                        @Direct(twoWay)
-                    }
-                    @BidirectionalConnector
-                }
-                else if (Channel.Transforms.Count > 0)
-                {
-                    @foreach (var transform in Channel.Transforms) { @Transform(transform, false) }
-                }
-                else
-                {
-                    @Direct(false)
-                }
-                @Endpoint(last, !inbound, true, twoWay, true)
-            </ol>
-        }
+        <div class="dc-tracks-stack">
+            @if (Channel.HasToLocal)
+            {
+                <DataChannelDirectionalTrack Channel="Channel" ToLocal="true" OnOpenEndpoints="OnOpenEndpoints"
+                                             OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
+            }
+            @if (Channel.HasToPeer)
+            {
+                <DataChannelDirectionalTrack Channel="Channel" OnOpenEndpoints="OnOpenEndpoints"
+                                             OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
+            }
+        </div>
     </section>
-    @if (Channel.Status.Flow is null)
-    {
-        <section class="dc-panel">
-            <header class="dc-panel-head">
-                <h3>@L["Design:Sheet:EndpointConfig"] <span class="count mono">@settings.Count</span></h3>
-                <p>@L["Design:Sheet:EndpointConfigHelp"]</p>
-            </header>
-            @if (settings.Count == 0)
-            {
-                <p class="dc-empty-inline">@L["Design:Sheet:NoEndpointConfig"]</p>
-            }
-            else
-            {
-                <ol class="dc-chain-list">
-                    @foreach (var component in settings)
-                    {
-                        <li @key="component.ComponentKey">
-                            <span class="dc-chain-num mono">@(component.Ordinal + 1)</span>
-                            <div class="dc-chain-copy">
-                                <button type="button" class="dc-link mono" @onclick="() => OnSelectMiddleware.InvokeAsync(component.ComponentKey)">@component.TypeName</button>
-                                <span class="dc-chain-meta">@L[$"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}"]</span>
-                            </div>
-                        </li>
-                    }
-                </ol>
-            }
-        </section>
-    }
 </div>
 
 @code {
@@ -149,71 +70,4 @@
         ConnectionDirection.InputAndOutput => MoVisualRole.Third,
         _ => MoVisualRole.Neutral
     };
-    private string DirectionLabel => Channel.Status.Flow is { } flow ? flow.ToString() : L[Channel.Direction switch
-    {
-        ConnectionDirection.Input => "Design:Sheet:DirTagInput",
-        ConnectionDirection.Output => "Design:Sheet:DirTagOutput",
-        ConnectionDirection.InputAndOutput => "Design:Sheet:DirTagBidi",
-        _ => "Design:Sheet:DirectionUnknown"
-    }];
-    private string DirectionHelp => Channel.Status.Flow is not null ? L["Design:Sheet:TypedDirectionHelp"] : L[Channel.Direction switch
-    {
-        ConnectionDirection.Input => "Design:Sheet:SpineHelpInput",
-        ConnectionDirection.Output => "Design:Sheet:SpineHelpOutput",
-        ConnectionDirection.InputAndOutput => "Design:Sheet:SpineHelpBidi",
-        _ => "Design:Sheet:DirectionUnknownHelp"
-    }];
-
-    private RenderFragment Endpoint(PipelineComponentInfo endpoint, bool outer, bool endLine, bool twoWay, bool isTarget) => @<li
-        class="dc-spine-item is-endpoint @(endLine ? "is-last" : null)">
-        <button type="button" class="dc-spine-node is-ep @(outer ? "mo-vl-role--info" : "mo-vl-role--primary")" @onclick="OnOpenEndpoints">
-            <span class="dc-spine-marker" aria-hidden="true"><MoIcon Icon="@(outer ? DataChannelVisual.TransportIcon(endpoint) : MoIcons.Code)" Size="15px" /></span>
-            <span class="dc-spine-copy">
-                <span class="dc-spine-top">
-                    <span class="dc-spine-side">@L[outer ? "Design:Sheet:OuterLabel" : "Design:Sheet:InnerLabel"]</span>
-                    <b class="mono">@endpoint.Name</b>
-                </span>
-                <small class="mono dc-spine-fqn">@endpoint.TypeName</small>
-            </span>
-            @if (Channel.Direction is ConnectionDirection.Input or ConnectionDirection.Output or ConnectionDirection.InputAndOutput)
-            {
-                <span class="dc-pill">@L[twoWay ? "Design:Sheet:SpineBidiEnd" : isTarget ? "Design:Sheet:SpineTarget" :
-                    outer ? "Design:Sheet:SpineSourceInput" : "Design:Sheet:SpineSourceOutput"]</span>
-            }
-        </button>
-    </li>;
-
-    private RenderFragment Transform(PipelineComponentInfo component, bool last) => @<li class="dc-spine-item is-mw @(last ? "is-last" : null)" @key="component.ComponentKey">
-        <div class="dc-spine-mw-card">
-            <button type="button" class="dc-spine-node is-mw" @onclick="() => OnSelectMiddleware.InvokeAsync(component.ComponentKey)">
-                <span class="dc-spine-ord mono mo-vl-role--third">@(component.Ordinal + 1)</span>
-                <span class="dc-spine-copy">
-                    <b class="mono">@component.Name</b>
-                    <small>@L[$"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}"]
-                        @if (component.IsTransient) { <text> · @L["Design:Sheet:TransientTag"]</text> }
-                    </small>
-                </span>
-            </button>
-            @if (component.CanDebugMessages)
-            {
-                <button type="button" class="btn btn-sm dc-spine-dbg @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                        @onclick="() => OnOpenDebugger.InvokeAsync(component.ComponentKey)">
-                    <MoIcon Icon="@MoIcons.Bug" Size="14px" />@L[component.IsDebuggerActive ? "Design:Sheet:DebuggerRunning" : "Design:Sheet:OpenDebuggerShort"]
-                </button>
-            }
-        </div>
-    </li>;
-
-    private RenderFragment Direct(bool twoWay) => @<li class="dc-spine-item is-direct @(twoWay ? "is-last" : null)">
-        <div class="dc-spine-direct">
-            <span class="dc-spine-arrow" aria-hidden="true">
-                <MoIcon Icon="@(twoWay ? MoIcons.ArrowLeftRight : MoIcons.ArrowDown)" Class="@(twoWay ? "dc-icon-vert" : null)" Size="15px" />
-            </span>
-            <span>@L["Design:Sheet:NoTransforms"]</span>
-        </div>
-    </li>;
-
-    private RenderFragment BidirectionalConnector => @<li class="dc-spine-conn is-bidi" aria-hidden="true">
-        <span class="dc-spine-conn-mark"><MoIcon Icon="@MoIcons.ArrowLeftRight" Class="dc-icon-vert" Size="15px" /></span>
-    </li>;
 }

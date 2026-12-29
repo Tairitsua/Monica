@@ -15,8 +15,7 @@
         <div class="debugger-heading">
             <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Bug" Size="16px" /></span>
             <div>
-                <h2>@L[IsTyped ? "Typed:Debugger:Title" : "Workbench:DebuggerDialogTitle"] · @Channel.Id</h2>
-                @if (!IsTyped) { <p>@L["Debugger:Eyebrow"]</p> }
+                <h2>@L["Typed:Debugger:Title"] · @Channel.Id</h2>
             </div>
         </div>
     </TitleContent>
@@ -52,13 +51,6 @@
                     </div>
                 </section>
             }
-            @if (!IsTyped)
-            {
-                <div class="debugger-scope" role="note">
-                    <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Info" Size="15px" /></span>
-                    <span>@L["Debugger:CaptureScope"]</span>
-                </div>
-            }
             @if (_unavailable)
             {
                 <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Design:DebuggerUnavailable"]</div></div>
@@ -68,52 +60,25 @@
                 <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Debugger:Messages:ReadFailed"]</div></div>
             }
 
-            <section class="debugger-controls @(IsTyped ? "is-typed" : null)" aria-label="@L["Debugger:Controls:AriaLabel"]">
-                @if (IsTyped && _point is { } typed)
+            <section class="debugger-controls" aria-label="@L["Debugger:Controls:AriaLabel"]">
+                @if (_point is { } stage)
                 {
                     <div class="debugger-bounds">
-                        <span class="debugger-bound @(typed.Direction == ChannelFlow.PeerToLocal ? "mo-vl-role--info" : "mo-vl-role--primary")">
-                            @L[DataChannelVisual.TrackNameKey(typed.Direction)] · @typed.SlotKey
+                        <span class="debugger-bound @(stage.Direction == ChannelFlow.PeerToLocal ? "mo-vl-role--info" : "mo-vl-role--primary")">
+                            @L[DataChannelVisual.TrackNameKey(stage.Direction)] · @stage.SlotKey
                         </span>
-                        <code>@DataChannelVisual.BreakableIdentifier(typed.InputType!)</code>
-                        <span class="debugger-bound mo-vl-role--neutral">@L["Typed:CaptureBounds", typed.MaxMessages!.Value]</span>
-                    </div>
-                }
-                else
-                {
-                    <div class="debugger-field">
-                        <span id="dc-debug-keyword-label">@L["Debugger:Fields:FilterKeyword"]</span>
-                        <input class="mo-input" aria-labelledby="dc-debug-keyword-label" type="text" @bind:get="_filterKeyword" @bind:set="SetFilterKeyword" @bind:event="oninput" placeholder="@L["Debugger:Fields:FilterPlaceholder"]" disabled="@(_isListening || _isExecutingCommand)" />
-                    </div>
-                    <div class="debugger-field">
-                        <span id="dc-debug-capacity-label">@L["Debugger:Fields:QueueLength"]</span>
-                        <input class="mo-input" type="text" inputmode="numeric" aria-labelledby="dc-debug-capacity-label"
-                               aria-invalid="@(InvalidCapacity ? "true" : "false")" aria-describedby="@(InvalidCapacity ? "dc-debug-capacity-error" : null)"
-                               @bind:get="_capacityText" @bind:set="SetCapacity" @bind:event="oninput"
-                               disabled="@(_isListening || _isExecutingCommand)" />
+                        <code>@DataChannelVisual.BreakableIdentifier(stage.InputType!)</code>
+                        <span class="debugger-bound mo-vl-role--neutral">@L["Typed:CaptureBounds", stage.MaxMessages!.Value]</span>
                     </div>
                 }
                 <div class="debugger-controls__actions">
                     <button type="button" class="mo-button" data-tone="@(_isListening ? null : "primary")"
                             data-variant="@(_isListening ? "outlined" : "filled")" @onclick="() => SetListeningAsync(displayedPoint, !displayedActive)"
-                            disabled="@(_middleware is null || _isExecutingCommand || InvalidCapacity)">
+                            disabled="@(_capture is null || _isExecutingCommand)">
                         <MoIcon Icon="@(_isListening ? MoIcons.Stop : MoIcons.Play)" />
                         @L[_isListening ? "Debugger:Actions:Stop" : "Debugger:Actions:Start"]
                     </button>
-                    @if (_isListening && !IsTyped)
-                    {
-                        <button type="button" class="mo-button debugger-simulate" data-variant="text" disabled="@_isExecutingCommand" @onclick="() => SimulateMessageAsync(displayedPoint)" title="@L["Design:Debugger:SampleScope"]"><MoIcon Icon="@MoIcons.Zap" />@L["Design:Debugger:Simulate"]</button>
-                    }
                 </div>
-                @if (InvalidCapacity)
-                {
-                    <p id="dc-debug-capacity-error" role="alert">@L["Debugger:Fields:InvalidQueueLength"]</p>
-                }
-                @if (!IsTyped) { <p>@L["Debugger:SettingsHelp"]</p> }
-                @if (_settingsDirty)
-                {
-                    <p class="debugger-draft-help">@L["Debugger:DraftHelp", string.IsNullOrEmpty(_observedKeyword) ? L["Debugger:NoKeyword"].Value : _observedKeyword, _observedCapacity]</p>
-                }
             </section>
 
             <section class="debugger-stream" aria-labelledby="debugger-stream-title">
@@ -123,17 +88,17 @@
                             <span class="mo-vl-status-dot" aria-hidden="true"></span>@L[_isListening ? "Debugger:States:Listening" : "Debugger:States:Paused"]
                         </span>
                         <h3 id="debugger-stream-title">@L["Debugger:CapturedMessages"]</h3>
-                        <span class="debugger-count">@(IsTyped && _point?.MaxMessages is { } limit
+                        <span class="debugger-count">@(_point?.MaxMessages is { } limit
                             ? L["Typed:Debugger:RetainedCount", _messages.Count, limit]
                             : L["Debugger:MessageCount", _messages.Count])</span>
                     </div>
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(_middleware is null || _messages.Count == 0 || _isExecutingCommand)" @onclick="() => ClearMessagesAsync(displayedPoint)"><MoIcon Icon="@MoIcons.ClearList" />@L["Debugger:Actions:Clear"]</button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(_capture is null || _messages.Count == 0 || _isExecutingCommand)" @onclick="() => ClearMessagesAsync(displayedPoint)"><MoIcon Icon="@MoIcons.ClearList" />@L["Debugger:Actions:Clear"]</button>
                 </header>
                 @if (_messages.Count == 0)
                 {
                     <MoContentState Compact="true">
                         <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Inbox" Size="18px" /></span>
-                        <h3>@L["Debugger:States:NoMessages"]</h3><p>@L[IsTyped ? "Typed:Debugger:EmptyHelp" : "Debugger:States:NoMessagesDescription"]</p>
+                        <h3>@L["Debugger:States:NoMessages"]</h3><p>@L["Typed:Debugger:EmptyHelp"]</p>
                     </MoContentState>
                 }
                 else
@@ -142,17 +107,14 @@
                         @foreach (var message in _messages.Reverse())
                         {
                             var isSelected = _selectedMessage?.Sequence == message.Sequence;
-                            var role = IsSample(message) ? "mo-vl-role--third" : message.Source == ChannelSide.Inner ? "mo-vl-role--primary" : "mo-vl-role--info";
+                            var role = message.Direction == ChannelFlow.LocalToPeer ? "mo-vl-role--primary" : "mo-vl-role--info";
                             <button type="button" class="debugger-message" aria-pressed="@(isSelected ? "true" : "false")" @key="message.Sequence"
                                     aria-label="@L["Debugger:InspectMessage", message.Sequence]" @onclick="() => { if (_point == displayedPoint) _selectedMessage = message; }">
                                 <span class="debugger-message__summary">
                                     <span class="debugger-message__source @role">@SourceLabel(message)</span>
                                     <span class="debugger-ordinal">#@message.Sequence</span>
                                     <code>@DisplayMessageType(message)</code>
-                                    @if (IsTyped)
-                                    {
-                                        <span class="debugger-ordinal">@Bytes(message)</span>
-                                    }
+                                    <span class="debugger-ordinal">@Bytes(message)</span>
                                     <time>@UiTime.Format(message.Timestamp)</time>
                                 </span>
                                 <span class="debugger-message__preview">@Preview(message.FormattedContent)</span>
@@ -174,42 +136,13 @@
                             <MoIcon Icon="@MoIcons.History" Size="16px" />@L["Debugger:DetachedSelection"]
                         </div>
                     }
-                    @if (IsTyped)
-                    {
-                        @Payload(selected)
-                    }
-                    else
-                    {
-                        <MoTabs Class="debugger-tabs">
-                            <MoTab Label="@L["Debugger:Tabs:FormattedContent"]">
-                                @Payload(selected)
-                            </MoTab>
-                            <MoTab Label="@L["Debugger:Tabs:PayloadSnapshot"]">
-                                <MetadataDisplay Metadata="selected.Payload" />
-                            </MoTab>
-                            <MoTab Label="@L["Debugger:Tabs:Metadata"]">
-                                @if (selected.Metadata.Count == 0)
-                                {
-                                    <p class="debugger-metadata-empty">@L["Debugger:NoMetadata"]</p>
-                                }
-                                else
-                                {
-                                    <dl class="debugger-metadata">
-                                        @foreach (var entry in selected.Metadata)
-                                        {
-                                            <div><dt>@entry.Key</dt><dd><MetadataDisplay Metadata="entry.Value" /></dd></div>
-                                        }
-                                    </dl>
-                                }
-                            </MoTab>
-                        </MoTabs>
-                    }
+                    @Payload(selected)
                 </section>
             }
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="debugger-footer"><span>@L[IsTyped ? "Typed:Debugger:CloseHelp" : "Debugger:CloseHelp"]</span>
+        <div class="debugger-footer"><span>@L["Typed:Debugger:CloseHelp"]</span>
             <button type="button" class="mo-button" data-variant="outlined" @onclick="Dismiss">@L["Design:Close"]</button>
         </div>
     </FooterContent>
@@ -227,28 +160,19 @@
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly object _retirementGate = new();
-    private readonly Dictionary<string, MessageDebuggerMiddleware> _knownStores = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MessageCapture> _knownStores = new(StringComparer.Ordinal);
     private Task? _pollTask;
     private Task? _disposeTask;
     private string _route = string.Empty;
     private PipelineComponentInfo? _point;
-    private MessageDebuggerMiddleware? _middleware;
+    private MessageCapture? _capture;
     private IReadOnlyList<DebugMessageSnapshot> _messages = [];
     private DebugMessageSnapshot? _selectedMessage;
-    private string _filterKeyword = string.Empty;
-    private string _observedKeyword = string.Empty;
     private bool _readFailed;
-    private string _capacityText = "100";
-    private int? DraftCapacity => int.TryParse(_capacityText, NumberStyles.None, CultureInfo.InvariantCulture, out var count)
-        && count is >= 1 and <= 1000 ? count : null;
-    private bool InvalidCapacity => !IsTyped && !_isListening && DraftCapacity is null;
-    private int _observedCapacity = 100;
-    private bool _settingsDirty;
     private bool _isListening;
     private bool _isExecutingCommand;
     private bool _unavailable;
     private bool _retired;
-    private bool IsTyped => Channel.Status.Flow is not null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -298,10 +222,9 @@
     {
         if (_retired || (_point == point && !_unavailable)) return;
         _point = point;
-        _middleware = null;
+        _capture = null;
         _messages = [];
         _selectedMessage = null;
-        _settingsDirty = false;
         _unavailable = false;
         _isListening = false;
         _readFailed = false;
@@ -311,11 +234,11 @@
 
     private async Task ReadSelectedAsync(PipelineComponentInfo? point)
     {
-        var result = point is null ? null : await Facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(Channel.Id, point.ComponentKey);
+        var result = point is null ? null : await Facade.GetCaptureAsync(Channel.Id, point.ComponentKey);
         if (_retired || _point != point) return;
 
-        _middleware = result?.Data;
-        if (_middleware is null)
+        _capture = result?.Data;
+        if (_capture is null)
         {
             if (point is not null) _knownStores.Remove(point.ComponentKey);
             _messages = [];
@@ -324,75 +247,27 @@
             _isListening = false;
             return;
         }
-        _knownStores[point!.ComponentKey] = _middleware;
-        var active = _middleware.IsActive;
-        var keyword = _middleware.FilterKeyword;
-        var capacity = _middleware.MaxQueueSize;
-        _messages = _middleware.GetDebugMessageSnapshots();
+        _knownStores[point!.ComponentKey] = _capture;
+        var active = _capture.IsActive;
+        _messages = _capture.GetDebugMessageSnapshots();
         _isListening = active;
-        _observedKeyword = keyword;
-        _observedCapacity = capacity;
-        if (active || !_settingsDirty)
-        {
-            _filterKeyword = keyword;
-            _capacityText = capacity.ToString(CultureInfo.InvariantCulture);
-            _settingsDirty = false;
-        }
-        if (!active) ReconcileDraft();
         _readFailed = false;
     }
 
-    private void SetFilterKeyword(string? keyword)
-    {
-        if (_retired || _middleware?.IsActive != false) return;
-        _filterKeyword = keyword ?? string.Empty;
-        ReconcileDraft();
-    }
-
-    private void SetCapacity(string? text)
-    {
-        if (_retired || _middleware?.IsActive != false) return;
-        _capacityText = text ?? string.Empty;
-        ReconcileDraft();
-    }
-
-    private void ReconcileDraft() => _settingsDirty =
-        !string.Equals(_filterKeyword, _observedKeyword, StringComparison.Ordinal) ||
-        _capacityText != _observedCapacity.ToString(CultureInfo.InvariantCulture);
-
     private Task SetListeningAsync(PipelineComponentInfo? point, bool active)
-    {
-        var capacity = DraftCapacity;
-        var keyword = _filterKeyword;
-        if (active && !IsTyped && capacity is null) return Task.CompletedTask;
-        return ExecuteCommandAsync(point, store =>
-        {
-            if (store.IsActive == active) return;
-            if (active && !IsTyped && capacity is { } count)
-            {
-                store.FilterKeyword = keyword;
-                store.MaxQueueSize = count;
-            }
-            store.IsActive = active;
-        });
-    }
+        => ExecuteCommandAsync(point, store => store.IsActive = active);
 
     private Task ClearMessagesAsync(PipelineComponentInfo? point)
         => ExecuteCommandAsync(point, store => store.ClearDebugMessages());
 
-    private Task SimulateMessageAsync(PipelineComponentInfo? point) => ExecuteCommandAsync(point, store =>
+    private async Task ExecuteCommandAsync(PipelineComponentInfo? point, Action<MessageCapture> command)
     {
-        if (!store.CaptureSample()) Notifications.Publish(L["Design:Debugger:SampleNotCaptured"], MoNoticeKind.Info);
-    });
-
-    private async Task ExecuteCommandAsync(PipelineComponentInfo? point, Action<MessageDebuggerMiddleware> command)
-    {
-        if (_retired || _isExecutingCommand || point is null || _point != point || _middleware is null) return;
+        if (_retired || _isExecutingCommand || point is null || _point != point || _capture is null) return;
         _isExecutingCommand = true;
         try
         {
             await ReadSelectedAsync(point);
-            if (_retired || _point != point || _middleware is not { } store) return;
+            if (_retired || _point != point || _capture is not { } store) return;
             command(store);
             await ReadSelectedAsync(point);
         }
@@ -413,7 +288,7 @@
             {
                 await InvokeAsync(async () =>
                 {
-                    if (_retired || _middleware is null || _isExecutingCommand) return;
+                    if (_retired || _capture is null || _isExecutingCommand) return;
                     try { await ReadSelectedAsync(_point); }
                     catch (Exception exception)
                     {
@@ -429,20 +304,15 @@
 
     private RenderFragment Payload(DebugMessageSnapshot selected) => @<div class="debugger-payload">
         <div class="debugger-copy">
-            <span>@SourceLabel(selected)@if (IsTyped) { <text> · @Bytes(selected)</text> }</span>
+            <span>@SourceLabel(selected) · @Bytes(selected)</span>
             <MoCopyButton Value="@selected.FormattedContent" Label="@L["Design:Debugger:CopyPayload"]" />
         </div>
         <MoJson Value="@selected.FormattedContent" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false"
                 FormatOnDisplay="false" AllowPlainText="true" WrapLines="true" MaxHeight="300px" />
     </div>;
 
-    private static bool IsSample(DebugMessageSnapshot message) =>
-        message.Metadata.TryGetValue(MessageDebuggerMiddleware.SampleMetadataKey, out var value) && value.Json == "true";
-
-    private string SourceLabel(DebugMessageSnapshot message) => IsTyped ? L[DataChannelVisual.TrackNameKey(_point?.Direction)] :
-        L[IsSample(message) ? "Design:Debugger:Sample" : message.Source == ChannelSide.Inner ? "Debugger:Sources:Ingress" : "Debugger:Sources:Egress"];
-
-    private string DisplayMessageType(DebugMessageSnapshot message) => IsTyped && _point?.InputType is { } type
+    private string SourceLabel(DebugMessageSnapshot message) => L[DataChannelVisual.TrackNameKey(message.Direction)];
+    private string DisplayMessageType(DebugMessageSnapshot message) => _point?.InputType is { } type
         ? type : message.MessageType;
 
     private string Bytes(DebugMessageSnapshot message) =>

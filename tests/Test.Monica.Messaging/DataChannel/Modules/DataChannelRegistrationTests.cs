@@ -3,9 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Abstractions;
+using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
+using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.Providers.Default;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -40,11 +41,13 @@ public sealed class DataChannelRegistrationTests
         Assert.Equal(channel.Pipe.InstanceId, resource.RegistrationId);
         Assert.Equal(typeof(FirstSetup), resource.ResourceType);
         Assert.Equal(placed ? "selected" : null, resource.RoleId);
-        var delivery = channel.SendDataFromOuterAsync("held", token);
+        var delivery = host.Services.GetRequiredService<IDataChannelManager>().GetWriter<string>(channel.Id).WriteAsync("held", token).AsTask();
         await scenario.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-        host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+        var monitor = host.Services.GetRequiredService<IExceptionMonitor>();
+        var stopping = host.DisposeAsync().AsTask();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery.WaitAsync(TimeSpan.FromSeconds(5), token));
-        Assert.Equal(0, host.Services.GetRequiredService<IExceptionMonitor>().Read(channel.Id, channel.Pipe.InstanceId).Total);
+        await stopping.WaitAsync(TimeSpan.FromSeconds(5), token);
+        Assert.Equal(0, monitor.Read(channel.Id, channel.Pipe.InstanceId).Total);
     }
 
     private sealed class Factory(Scenario scenario) : MonicaTestApplicationFactory<DataChannelRegistrationTests>
@@ -82,7 +85,7 @@ public sealed class DataChannelRegistrationTests
     private sealed class FirstSetup : IDataChannelSetup
     {
         public void Setup(IDataChannelRegistrar channels) =>
-            channels.Add("first", pipeline => pipeline.SetInnerEndpoint<CountingEndpoint>().SetOuterEndpoint(new DefaultEndpointOptions()));
+            channels.Add(Declaration("first"));
     }
 
     private sealed class SecondSetup(Scenario scenario) : IDataChannelSetup
@@ -91,28 +94,42 @@ public sealed class DataChannelRegistrationTests
         {
             if (scenario.FailDeclaration) throw new InvalidOperationException("private-detail");
             if (!scenario.FailMaterialization) return;
-            channels.Add("partial", pipeline => pipeline.SetInnerEndpoint<CountingEndpoint>().SetOuterEndpoint(new DefaultEndpointOptions()));
-            channels.Add("broken", pipeline => pipeline.SetInnerEndpoint<CountingEndpoint>().SetOuterEndpoint<BrokenEndpoint>());
+            channels.Add(Declaration("partial"));
+            channels.Add(new ChannelOptions
+            {
+                Id = "broken", Local = new CountingOptions(), Peer = new BrokenOptions(), Flow = ChannelFlow.Duplex
+            });
         }
     }
 
-    private sealed class CountingEndpoint(Scenario scenario) : DefaultChannelEndpoint
+    private static ChannelOptions Declaration(string id) => new()
     {
+        Id = id, Flow = ChannelFlow.LocalToPeer, DrainTimeout = TimeSpan.FromMilliseconds(250), Local = new WriterEndpoint<string>(), Peer = new CountingOptions()
+    };
+
+    private sealed class CountingOptions : TransportOptions<CountingEndpoint, string, string>;
+    private sealed class BrokenOptions : TransportOptions<BrokenEndpoint, string, string>;
+
+    private sealed class CountingEndpoint : CommunicationEndpointBase<string, string>
+    {
+        private readonly Scenario scenario;
+        public CountingEndpoint(CountingOptions _, Scenario scenario) => this.scenario = scenario;
+
         public override Task DisposeAsync(CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref scenario.Disposals);
             return Task.CompletedTask;
         }
 
-        public override Task ReceiveDataAsync(ChannelDataContext data)
+        protected override Task WriteAsync(string message, ChannelWriteContext data)
         {
             scenario.Entered.TrySetResult();
             return scenario.Release.Task.WaitAsync(data.CancellationToken);
         }
     }
 
-    private sealed class BrokenEndpoint : DefaultChannelEndpoint
+    private sealed class BrokenEndpoint : CommunicationEndpointBase<string, string>
     {
-        public BrokenEndpoint() => throw new InvalidOperationException("private-detail");
+        public BrokenEndpoint(BrokenOptions _) => throw new InvalidOperationException("private-detail");
     }
 }

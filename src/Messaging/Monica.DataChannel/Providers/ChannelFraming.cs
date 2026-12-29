@@ -95,7 +95,7 @@ internal interface IFramingDeclaration
 
 /// <summary>Transport with an optional receive-side protocol decoder.</summary>
 public abstract class FramedTransportOptions<TEndpoint, TRead, TWrite> : TransportOptions<TEndpoint, TRead, TWrite>, IFramingDeclaration
-    where TEndpoint : CommunicationEndpointBase
+    where TEndpoint : CommunicationEndpointBase<TRead, TWrite>
 {
     /// <summary>Optional framing applied only to typed ingress. A null value delivers the provider's raw message.</summary>
     public ChannelFraming? Framing { get; set; }
@@ -103,7 +103,7 @@ public abstract class FramedTransportOptions<TEndpoint, TRead, TWrite> : Transpo
     protected virtual string FramingLifetime => "Connection";
     string? IFramingDeclaration.Lifetime => Framing is null ? null : FramingLifetime;
     /// <inheritdoc />
-    protected override CommunicationOptions CopyForChannel()
+    protected override TransportOptions CopyForChannel()
     {
         var copy = (FramedTransportOptions<TEndpoint, TRead, TWrite>)base.CopyForChannel();
         copy.Framing = Framing?.ForEndpoint();

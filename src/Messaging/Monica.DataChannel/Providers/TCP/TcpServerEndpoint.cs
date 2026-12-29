@@ -10,9 +10,9 @@ namespace Monica.DataChannel.Providers.TCP;
 /// <param name="logger">The host logger for connection events.</param>
 /// <param name="runtime">The current host's TCP connection runtime.</param>
 public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpoint> logger, TcpConnectionRuntime runtime)
-    : CommunicationEndpointBase<TcpServerOptions>(metadata), IChannelOutput
+    : CommunicationEndpointBase<TcpChunk, TcpWrite>, IChannelOutput
 {
-    bool? IChannelOutput.IsOutputAvailable => runtime.GetServerClients(Metadata.ServerAddress.Key).Any(client => client.Connected);
+    bool? IChannelOutput.IsOutputAvailable => runtime.GetServerClients(metadata.ServerAddress.Key).Any(client => client.Connected);
 
     internal TcpBroadcastFailure? LastBroadcastFailure => Volatile.Read(ref _lastBroadcastFailure);
     private TcpBroadcastFailure? _lastBroadcastFailure;
@@ -23,17 +23,13 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
     public System.Net.IPEndPoint? LocalEndpoint => _server?.Server?.LocalEndpoint as System.Net.IPEndPoint;
 
     /// <inheritdoc />
-    public override async Task ReceiveDataAsync(ChannelDataContext data)
+    protected override async Task WriteAsync(TcpWrite message, ChannelWriteContext data)
     {
-        if (Metadata.Direction == ConnectionDirection.Input)
+        if (metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
-        var write = data.Data as TcpWrite;
-        IDictionary<string, object?> metadata = data.Metadata;
-        var key = write is null && metadata.TryGetValue("ConnectionName", out var name)
-            ? name as string
-            : write?.ConnectionName;
-        var bytes = write?.Payload ?? TransportPayload.GetBytes(data.Data);
-        var clients = runtime.GetServerClients(Metadata.ServerAddress.Key)
+        var key = message.ConnectionName;
+        var bytes = message.Payload;
+        var clients = runtime.GetServerClients(metadata.ServerAddress.Key)
             .Where(client => client.Connected && (key is null || client.ConnectionName == key)).ToArray();
         if (clients.Length == 0)
             throw new IOException("The TCP listener has no matching connected client.");
@@ -62,28 +58,15 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
         _server = new TcpServerExtends(runtime) { Pipe = Pipe };
         _server.ReceivedMsgEvent = async (eventArgs, token) =>
         {
-            if (Metadata.Direction == ConnectionDirection.Output) return;
-            if (Pipe.UsesTypedMessages && eventArgs.Reader is { } reader)
-            {
-                await reader.DeliverAsync(eventArgs.Data, DeliverMessageAsync, token);
-                return;
-            }
-            var data = CreateData(Pipe.UsesTypedMessages
-                ? new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch) : eventArgs.Data);
-            data.CancellationToken = token;
-            if (!Pipe.UsesTypedMessages)
-            {
-                IDictionary<string, object?> metadata = data.Metadata;
-                metadata["ConnectionName"] = eventArgs.ConnectionName;
-                metadata["ConnectionEpoch"] = eventArgs.ConnectionEpoch;
-            }
-            await SendDataAsync(data);
+            if (metadata.Direction == ConnectionDirection.Output) return;
+            if (eventArgs.Reader is { } reader)
+                await reader.DeliverAsync(eventArgs.Data, DeliverFrameAsync, token);
+            else
+                await DeliverMessageAsync(new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch), token);
         };
         _server.Init(metadata, logger);
     }
 
-    /// <inheritdoc />
-    public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;
 
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)

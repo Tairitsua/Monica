@@ -113,7 +113,7 @@ public partial class DataChannelWorkbench : IAsyncDisposable
                     return;
                 }
 
-                var title = L[channel.Status.Flow is null ? "Workbench:DebuggerDialogTitle" : "Typed:Debugger:Title"];
+                var title = L["Typed:Debugger:Title"];
                 await ShowOwnedAsync<MessageDebuggerDialog>(title.Value, new Dictionary<string, object?>
                 {
                     [nameof(MessageDebuggerDialog.Channel)] = channel,

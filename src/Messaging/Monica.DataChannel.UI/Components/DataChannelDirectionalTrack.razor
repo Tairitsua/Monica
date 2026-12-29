@@ -3,8 +3,8 @@
 @inject IStringLocalizer<DataChannelResource> L
 
 @{
-    var source = ToLocal ? Channel.Status.OuterEndpoint : Channel.Status.InnerEndpoint;
-    var target = ToLocal ? Channel.Status.InnerEndpoint : Channel.Status.OuterEndpoint;
+    var source = ToLocal ? Channel.Status.PeerEndpoint : Channel.Status.LocalEndpoint;
+    var target = ToLocal ? Channel.Status.LocalEndpoint : Channel.Status.PeerEndpoint;
     var sourceContract = ToLocal ? Channel.Status.PeerContract : Channel.Status.LocalContract;
     var targetContract = ToLocal ? Channel.Status.LocalContract : Channel.Status.PeerContract;
     var steps = ToLocal ? Channel.ToLocal : Channel.ToPeer;

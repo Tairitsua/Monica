@@ -195,36 +195,12 @@ public sealed class DataChannelFacade(
         }
     }
 
-    /// <summary>Resolves an exact live host-owned middleware using an opaque channel-local registration key.</summary>
-    /// <typeparam name="T">The required middleware contract.</typeparam>
-    /// <param name="channelId">Exact channel identifier.</param>
-    /// <param name="componentKey">Owner-issued key from a component capture.</param>
-    /// <returns>The original live middleware, or failure for missing, removed, replaced or transient registrations.</returns>
-    public Task<Result<T?>> GetMiddlewareByKeyAsync<T>(string channelId, string componentKey) where T : class =>
-        CaptureAsync<T?>(DataChannelPermissions.Debug, () =>
-        {
-            var pipe = RequireChannel(channelId).Pipe;
-            var middleware = pipe.ResolveMiddleware(componentKey) as object
-                ?? pipe.ResolveTypedState(componentKey);
-            return middleware is not TransientComponentProxyBase && middleware is T value ? value :
-                throw new ChannelLookupException($"Middleware registration '{componentKey}' is unavailable in DataChannel '{channelId}'.");
-        }, $"retrieve middleware registration '{componentKey}' from DataChannel '{channelId}'");
-
-    /// <summary>Resolves a persistent middleware by declared CLR short name, rejecting ambiguous matches.</summary>
-    /// <typeparam name="T">The required middleware contract.</typeparam>
-    /// <param name="channelId">Exact channel identifier.</param>
-    /// <param name="middlewareName">Declared CLR short name; use a component key for repeated names.</param>
-    /// <returns>The unique live middleware, or a failed result when missing, ambiguous or transient.</returns>
-    public Task<Result<T?>> GetMiddlewareAsync<T>(string channelId, string middlewareName) where T : class =>
-        CaptureAsync<T?>(DataChannelPermissions.Debug, () =>
-        {
-            var matches = RequireChannel(channelId).Pipe.GetMiddlewares().Where(component =>
-                (component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType()).Name == middlewareName).ToList();
-            if (matches.Count > 1)
-                throw new ChannelLookupException($"Middleware name '{middlewareName}' is ambiguous in DataChannel '{channelId}'; use its component key.");
-            return matches.SingleOrDefault() is T value && value is not TransientComponentProxyBase ? value :
-                throw new ChannelLookupException($"Middleware '{middlewareName}' was not found in DataChannel '{channelId}'.");
-        }, $"retrieve middleware '{middlewareName}' from DataChannel '{channelId}'");
+    /// <summary>Resolves the capture store for an exact step in the current channel generation.</summary>
+    public Task<Result<Middlewares.MessageCapture?>> GetCaptureAsync(string channelId, string componentKey) =>
+        CaptureAsync<Middlewares.MessageCapture?>(DataChannelPermissions.Debug, () =>
+            RequireChannel(channelId).Pipe.ResolveCapture(componentKey)
+                ?? throw new ChannelLookupException($"Capture '{componentKey}' is unavailable in DataChannel '{channelId}'."),
+            $"retrieve capture '{componentKey}' from DataChannel '{channelId}'");
 
     private const string REGISTRATION_CHANGED = "The channel registration has changed. Refresh before continuing.";
 
@@ -238,34 +214,26 @@ public sealed class DataChannelFacade(
 
     private DataChannelStatusInfo CaptureStatus(DataChannel channel, bool includeDetails = false)
     {
-        var plan = channel.Pipe.TypedPlan;
-        var components = channel.Pipe.GetComponentRegistrations().Select(registration => new PipelineComponentInfo(registration,
-            registration.Stage == PipelineComponentStage.InnerEndpoint && plan?.Local is Providers.Default.DefaultEndpointOptions
-                ? plan.LocalDeclaration : null, includeDetails)
-        {
-            OutputStatus = channel.Pipe.CaptureOutput(registration)
-        }).ToList();
+        var plan = channel.Pipe.Plan;
         var generation = channel.Pipe.CurrentGeneration;
-        components.AddRange(channel.Pipe.TypedStages(generation, includeDetails));
         var initialization = channel.Pipe.CaptureInitializationState();
         return new DataChannelStatusInfo
         {
             Id = channel.Id,
             GroupId = channel.Pipe.GroupId,
-            Flow = plan?.Flow,
+            Flow = plan.Flow,
             Generation = generation?.Id,
-            LocalContract = plan is null ? null : ChannelEndpointContract.From(plan.Local, plan.ToPeer, plan.ToLocal,
-                typeof(ApplicationEndpointOptions).IsAssignableFrom(plan.LocalDeclaration)),
-            PeerContract = plan is null ? null : ChannelEndpointContract.From(plan.Peer, plan.ToLocal, plan.ToPeer),
+            LocalContract = ChannelEndpointContract.From(plan.Local, plan.ToPeer, plan.ToLocal),
+            PeerContract = ChannelEndpointContract.From(plan.Peer, plan.ToLocal, plan.ToPeer),
             CapturedAt = DateTime.UtcNow,
             RegistrationId = channel.Pipe.InstanceId,
             RegisteredAt = channel.Pipe.RegisteredAt,
             Inbound = channel.Pipe.Inbound.Capture(),
             Outbound = channel.Pipe.Outbound.Capture(),
             Exceptions = monitor?.Read(channel.Id, channel.Pipe.InstanceId),
-            Middlewares = components.Where(component => component.Stage is PipelineComponentStage.EndpointConfiguration or PipelineComponentStage.Transform).ToList(),
-            InnerEndpoint = components.Single(component => component.Stage == PipelineComponentStage.InnerEndpoint),
-            OuterEndpoint = components.Single(component => component.Stage == PipelineComponentStage.OuterEndpoint),
+            Middlewares = channel.Pipe.Stages(generation, includeDetails).ToList(),
+            LocalEndpoint = channel.Pipe.DescribeEndpoint(true, includeDetails),
+            PeerEndpoint = channel.Pipe.DescribeEndpoint(false, includeDetails),
             IsInitialized = initialization.IsInitialized,
             IsInitializing = initialization.IsInitializing,
             IsNotAvailable = initialization.IsNotAvailable,

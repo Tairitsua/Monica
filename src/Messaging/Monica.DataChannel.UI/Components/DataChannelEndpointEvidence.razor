@@ -3,8 +3,8 @@
 
 <div class="dc-tab-stack">
     <div class="dc-ep-grid">
-        @Endpoint(Channel.Status.InnerEndpoint, true)
-        @Endpoint(Channel.Status.OuterEndpoint, false)
+        @Endpoint(Channel.Status.LocalEndpoint, true)
+        @Endpoint(Channel.Status.PeerEndpoint, false)
     </div>
 </div>
 
@@ -15,53 +15,34 @@
     private RenderFragment Endpoint(PipelineComponentInfo endpoint, bool inner) => @<section class="dc-panel dc-ep-card">
         @{
             var contract = inner ? Channel.Status.LocalContract : Channel.Status.PeerContract;
-            var name = inner && contract?.IsApplication == true ? DataChannelVisual.LocalName(Channel) : endpoint.Name;
+            var name = inner && contract.IsApplication ? DataChannelVisual.LocalName(Channel) : endpoint.Name;
         }
         <header class="dc-ep-head">
             <div class="dc-ep-badges">
                 <span class="dc-pill @(inner ? "mo-vl-role--primary" : "mo-vl-role--info")">
-                    @L[contract is not null ? inner ? "Typed:Local" : "Typed:Peer" : inner ? "Design:Sheet:InnerLabel" : "Design:Sheet:OuterLabel"]
+                    @L[inner ? "Typed:Local" : "Typed:Peer"]
                 </span>
-                @if (contract is not null)
-                {
-                    <span class="dc-pill mo-vl-role--neutral">@L[contract.IsApplication
-                        ? contract.ReceiverType is null ? "Typed:Writer" : "Typed:Application"
-                        : "Typed:Transport"]</span>
-                }
-                @if (!inner || contract is { IsApplication: false } || endpoint.Transport is not null)
+                <span class="dc-pill mo-vl-role--neutral">@L[contract.IsApplication
+                    ? contract.ReceiverType is null ? "Typed:Writer" : "Typed:Application"
+                    : "Typed:Transport"]</span>
+                @if (!contract.IsApplication)
                 {
                     <span class="dc-transport mono mo-vl-role--info">@DataChannelVisual.Transport(endpoint)</span>
-                }
-                @if (contract is null && endpoint.EndpointDirection is { } direction && direction != ConnectionDirection.None)
-                {
-                    <span class="dc-pill mo-vl-role--neutral">@L[direction switch
-                    {
-                        ConnectionDirection.Input => "Design:Sheet:DirTagInput",
-                        ConnectionDirection.Output => "Design:Sheet:DirTagOutput",
-                        _ => "Design:Sheet:DirTagBidi"
-                    }]</span>
                 }
             </div>
             <h3 class="mono">@DataChannelVisual.BreakableIdentifier(name)</h3>
             <p class="dc-ep-fqn mono">@DataChannelVisual.BreakableIdentifier(endpoint.TypeName)</p>
-            @if (contract is not null)
-            {
-                <div class="dc-contract-strip">
-                    @if (contract.DestinationType is { } destination)
-                    {
-                        @ContractChip(inner ? "Typed:ReceivesType" : "Typed:SendsType", destination, inner ? "mo-vl-role--info" : "mo-vl-role--primary")
-                    }
-                    @if (contract.SourceType is { } source)
-                    {
-                        @ContractChip(inner && contract.IsApplication ? "Typed:WritesType" : "Typed:ProducesType",
-                            source, inner && contract.IsApplication ? "mo-vl-role--primary" : "mo-vl-role--info")
-                    }
-                </div>
-            }
-            else if (endpoint.IsTransient)
-            {
-                <p class="dc-ep-transient"><MoIcon Icon="@MoIcons.Zap" Size="14px" /><span>@L["Design:Sheet:TransientTag"]</span></p>
-            }
+            <div class="dc-contract-strip">
+                @if (contract.DestinationType is { } destination)
+                {
+                    @ContractChip(inner ? "Typed:ReceivesType" : "Typed:SendsType", destination, inner ? "mo-vl-role--info" : "mo-vl-role--primary")
+                }
+                @if (contract.SourceType is { } source)
+                {
+                    @ContractChip(inner && contract.IsApplication ? "Typed:WritesType" : "Typed:ProducesType",
+                        source, inner && contract.IsApplication ? "mo-vl-role--primary" : "mo-vl-role--info")
+                }
+            </div>
         </header>
         @if (endpoint.OutputStatus is { } output)
         {

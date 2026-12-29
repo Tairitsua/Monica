@@ -5,7 +5,7 @@ using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
-using Monica.DataChannel.Pipeline;
+using Monica.DataChannel;
 using Monica.DataChannel.Providers.Kafka;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -15,65 +15,43 @@ namespace Test.Monica.DataChannel.Providers.Kafka;
 public sealed class KafkaProducerTests
 {
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    public async Task Output_WhenPayloadIsExplicit_ShouldPublishExactBytesAndStableResolvedKey(int format)
+    [InlineData(false)]
+    [InlineData(true)]
+    [InlineData(null)]
+    public async Task Output_ShouldPreserveBinaryEmptyAndTombstoneValues(bool? empty)
     {
         using var deadline = Deadline();
         var scenario = OutputScenario();
-        scenario.OutputKey = "ordering:订单";
-        byte[] bytes = [0, 128, 255];
-        object? payload = format switch
-        {
-            0 => "订单\0é",
-            1 => bytes,
-            2 => bytes.AsMemory(),
-            3 => (ReadOnlyMemory<byte>)bytes,
-            4 => "",
-            _ => null
-        };
-        byte[]? expected = format switch
-        {
-            0 => Encoding.UTF8.GetBytes("订单\0é"),
-            4 => [],
-            5 => null,
-            _ => [0, 128, 255]
-        };
         await using var application = await StartAsync(scenario, deadline.Token);
-        await Channel(application).SendDataFromInnerAsync(payload!, deadline.Token);
-        bytes[0] = 99;
-
+        byte[] bytes = [0, 128, 255];
+        ReadOnlyMemory<byte>? payload = empty switch
+        {
+            true => ReadOnlyMemory<byte>.Empty,
+            false => bytes.AsMemory(),
+            null => (ReadOnlyMemory<byte>?)null
+        };
+        var expected = payload?.ToArray();
+        var key = Encoding.UTF8.GetBytes("ordering:订单");
+        await Writer(application).WriteAsync(new KafkaOutboundMessage(payload, key), deadline.Token);
         var record = Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
         Assert.Equal(KafkaScenario.TOPIC, record.Topic);
         Assert.Equal(expected, record.Message.Value);
-        Assert.Equal(Encoding.UTF8.GetBytes(scenario.OutputKey), record.Message.Key);
-        Assert.Equal(1, Volatile.Read(ref scenario.KeyResolutionCalls));
+        Assert.Equal(key, record.Message.Key);
         Assert.Equal(Acks.All, scenario.Clients.ProducerConfiguration!.Acks);
         Assert.True(scenario.Clients.ProducerConfiguration.EnableIdempotence);
     }
 
     [Fact]
-    public async Task Output_WhenMetadataOverridesKeyAndHeaders_ShouldRetainRawNullDuplicateAndEmptyValues()
+    public async Task Output_WhenSupplyingKeyAndHeaders_ShouldRetainRawNullDuplicateAndEmptyValues()
     {
         using var deadline = Deadline();
         var scenario = OutputScenario();
-        scenario.OutputKey = "should-not-be-used";
         await using var application = await StartAsync(scenario, deadline.Token);
         byte[] key = [0, 255];
         byte[] header = [1, 128];
-        var context = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
-        var metadata = (IDictionary<string, object?>)context.Metadata;
-        metadata[KafkaMessageMetadata.OUTPUT_KEY_METADATA_KEY] = key;
-        metadata[KafkaMessageMetadata.OUTPUT_HEADERS_METADATA_KEY] = new KafkaMessageHeader[]
-        {
-            new("same", null), new("same", []), new("same", header)
-        };
-        await Channel(application).Pipe.SendDataAsync(context);
-        key[0] = 99;
+        var publication = new KafkaOutboundMessage("payload"u8.ToArray(), key,
+            [new("same", null), new("same", []), new("same", header)]);
+        await Writer(application).WriteAsync(publication, deadline.Token);
         header[0] = 99;
 
         var message = Assert.Single(Assert.Single(scenario.Clients.Producers).Records).Message;
@@ -82,12 +60,9 @@ public sealed class KafkaProducerTests
         Assert.Null(message.Headers[0].GetValueBytes());
         Assert.Empty(message.Headers[1].GetValueBytes());
         Assert.Equal(new byte[] { 1, 128 }, message.Headers[2].GetValueBytes());
-        Assert.Equal(0, Volatile.Read(ref scenario.KeyResolutionCalls));
 
-        metadata[KafkaMessageMetadata.OUTPUT_KEY_METADATA_KEY] = null;
-        await Channel(application).Pipe.SendDataAsync(context);
+        await Writer(application).WriteAsync(publication with { Key = null }, deadline.Token);
         Assert.Null(Assert.Single(scenario.Clients.Producers).Records.Last().Message.Key);
-        Assert.Equal(0, Volatile.Read(ref scenario.KeyResolutionCalls));
     }
 
     [Fact]
@@ -97,9 +72,8 @@ public sealed class KafkaProducerTests
         var scenario = OutputScenario();
         PartitionerDelegate mapping = static (_, count, key, isNull) => new Partition(isNull ? 0 : key[0] % count);
         scenario.Options.Partitioner = mapping;
-        scenario.OutputKey = "stable";
         await using var application = await StartAsync(scenario, deadline.Token);
-        await Channel(application).SendDataFromInnerAsync("payload", deadline.Token);
+        await Writer(application).WriteAsync(new KafkaOutboundMessage("payload"u8.ToArray(), "stable"u8.ToArray()), deadline.Token);
 
         Assert.Same(mapping, scenario.Clients.Partitioner);
         var record = Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
@@ -119,9 +93,9 @@ public sealed class KafkaProducerTests
         });
         await using var application = await StartAsync(scenario, deadline.Token);
 
-        var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
-        await Assert.ThrowsAsync<IOException>(() => Channel(application).Pipe.SendDataAsync(data));
-        Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Indeterminate, data.WriteState);
+        var result = await Writer(application).WriteWithOutcomeAsync(Payload, deadline.Token);
+        Assert.IsType<IOException>(result.Error);
+        Assert.Equal(ChannelWriteState.Indeterminate, result.State);
         var pipe = Channel(application).Pipe;
         Assert.Equal(1, application.Services.GetRequiredService<IExceptionMonitor>().Read(pipe.Id, pipe.InstanceId).Total);
         Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
@@ -139,9 +113,9 @@ public sealed class KafkaProducerTests
             return Task.FromResult(new DeliveryResult<byte[], byte[]> { Message = record.Message, Status = PersistenceStatus.Persisted });
         };
         await using var application = await StartAsync(scenario, deadline.Token);
-        var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = cancel.Token };
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Channel(application).Pipe.SendDataAsync(data));
-        Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Completed, data.WriteState);
+        var result = await Writer(application).WriteWithOutcomeAsync(Payload, cancel.Token);
+        Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
+        Assert.Equal(ChannelWriteState.Completed, result.State);
         Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
     }
 
@@ -154,7 +128,7 @@ public sealed class KafkaProducerTests
         scenario.Clients.Produce = (_, _) => Task.FromException<DeliveryResult<byte[], byte[]>>(failure);
         await using var application = await StartAsync(scenario, deadline.Token);
 
-        var actual = await Assert.ThrowsAsync<IOException>(() => Channel(application).SendDataFromInnerAsync("payload", deadline.Token));
+        var actual = await Assert.ThrowsAsync<IOException>(() => Writer(application).WriteAsync(Payload, deadline.Token).AsTask());
 
         Assert.Same(failure, actual);
         Assert.Single(Assert.Single(scenario.Clients.Producers).Records);
@@ -174,7 +148,7 @@ public sealed class KafkaProducerTests
             throw new InvalidOperationException("Canceled producer work cannot complete.");
         };
         await using var application = await StartAsync(scenario, deadline.Token);
-        var send = Channel(application).SendDataFromInnerAsync("payload", canceled.Token);
+        var send = Writer(application).WriteAsync(Payload, canceled.Token).AsTask();
         await entered.Task.WaitAsync(deadline.Token);
         canceled.Cancel();
 
@@ -190,7 +164,8 @@ public sealed class KafkaProducerTests
         var scenario = OutputScenario();
         await using var application = await StartAsync(scenario, deadline.Token);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => Channel(application).SendDataFromInnerAsync(new { MessageId = "stable-id" }, deadline.Token));
+        Assert.Throws<InvalidOperationException>(() =>
+            application.Services.GetRequiredService<IDataChannelManager>().GetWriter<object>(KafkaScenario.CHANNEL_ID));
 
         Assert.Empty(Assert.Single(scenario.Clients.Producers).Records);
     }
@@ -201,7 +176,7 @@ public sealed class KafkaProducerTests
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
         var options = scenario.Options;
-        options.Direction = ConnectionDirection.InputAndOutput;
+        scenario.Flow = ChannelFlow.Duplex;
         options.SecurityProtocol = SecurityProtocol.SaslSsl;
         options.SaslMechanism = SaslMechanism.ScramSha256;
         options.Username = "exact-user";
@@ -243,7 +218,7 @@ public sealed class KafkaProducerTests
             Assert.Equal("  exact password  ", client.SaslPassword);
             Assert.Equal("test-ca.pem", client.SslCaLocation);
         }
-        var evidence = JsonSerializer.Serialize((object)Channel(application).Pipe.OuterEndpoint.GetMetadata());
+        var evidence = JsonSerializer.Serialize((object)Assert.IsType<KafkaEndpoint>(Channel(application).Pipe.PeerEndpoint).GetStatus());
         Assert.DoesNotContain("exact-user", evidence);
         Assert.DoesNotContain("exact password", evidence);
         Assert.DoesNotContain("Username", evidence);
@@ -271,16 +246,16 @@ public sealed class KafkaProducerTests
         try
         {
             var producer = Assert.Single(scenario.Clients.Producers);
-            var data = new ChannelDataContext(ChannelSide.Inner, "payload") { CancellationToken = deadline.Token };
-            var send = Channel(application).Pipe.SendDataAsync(data);
+            var send = Writer(application).WriteWithOutcomeAsync(Payload, deadline.Token).AsTask();
             await entered.Task.WaitAsync(deadline.Token);
             var stop = application.DisposeAsync().AsTask();
             await cancelled.Task.WaitAsync(deadline.Token);
             Assert.False(stop.IsCompleted);
             Assert.Equal(0, producer.DisposeCalls);
             release.TrySetResult();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.WaitAsync(deadline.Token));
-            Assert.Equal(global::Monica.DataChannel.ChannelWriteState.Completed, data.WriteState);
+            var result = await send.WaitAsync(deadline.Token);
+            Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
+            Assert.Equal(ChannelWriteState.Completed, result.State);
             await stop.WaitAsync(deadline.Token);
             Assert.Equal(1, producer.DisposeCalls);
         }
@@ -296,7 +271,7 @@ public sealed class KafkaProducerTests
         await using var application = await StartAsync(scenario, deadline.Token);
         var producer = Assert.Single(scenario.Clients.Producers);
 
-        var failure = await Assert.ThrowsAsync<AggregateException>(() => ((KafkaEndpoint)Channel(application).Pipe.OuterEndpoint).DisposeAsync(deadline.Token));
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => Assert.IsType<KafkaEndpoint>(Channel(application).Pipe.PeerEndpoint).DisposeAsync(deadline.Token));
 
         Assert.IsType<TimeoutException>(Assert.Single(failure.InnerExceptions));
         Assert.Equal(1, producer.DisposeCalls);
@@ -344,35 +319,26 @@ public sealed class KafkaProducerTests
         Assert.Equal(2, scenario.Clients.Producers.Count);
     }
 
-    [Fact]
-    public async Task Pipeline_WhenTargetCancelsBeforeReturning_ShouldRejectItsApparentSuccess()
-    {
-        using var deadline = Deadline();
-        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
-        var scenario = OutputScenario();
-        scenario.Receive = _ => { canceled.Cancel(); return Task.CompletedTask; };
-        await using var application = await StartAsync(scenario, deadline.Token);
+    private static KafkaOutboundMessage Payload => new("payload"u8.ToArray());
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Channel(application).SendDataFromOuterAsync("input", canceled.Token));
-
-        Assert.Single(scenario.Deliveries);
-    }
+    private static IChannelWriter<KafkaOutboundMessage> Writer(MonicaTestApplication application) =>
+        application.Services.GetRequiredService<IDataChannelManager>().GetWriter<KafkaOutboundMessage>(KafkaScenario.CHANNEL_ID);
 
     [Fact]
     public void Options_WhenAutoCommitOrUnknownSecurityIsSelected_ShouldRejectUnsafeConfiguration()
     {
         var scenario = OutputScenario();
         scenario.Options.EnableAutoCommit = true;
-        Assert.Throws<ArgumentException>(scenario.Options.EnrichOrValidate);
+        Assert.Throws<ArgumentException>(() => scenario.Options.ForFlow(ConnectionDirection.Input));
         scenario.Options.EnableAutoCommit = false;
         scenario.Options.SecurityProtocol = (SecurityProtocol)9876;
-        Assert.Throws<ArgumentException>(scenario.Options.EnrichOrValidate);
+        Assert.Throws<ArgumentException>(() => scenario.Options.ForFlow(ConnectionDirection.Input));
     }
 
     private static KafkaScenario OutputScenario()
     {
         var scenario = new KafkaScenario();
-        scenario.Options.Direction = ConnectionDirection.Output;
+        scenario.Flow = ChannelFlow.LocalToPeer;
         return scenario;
     }
     private static async Task<MonicaTestApplication> StartAsync(KafkaScenario scenario, CancellationToken cancellationToken)

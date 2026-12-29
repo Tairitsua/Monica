@@ -34,7 +34,7 @@ public sealed record DataChannelQuery
     public long? Sequence { get; init; }
     /// <summary>Whether the inspector should open the message debugger.</summary>
     public bool Debugger { get; init; }
-    /// <summary>The stable capture slot or legacy registration key selected in the debugger.</summary>
+    /// <summary>The stable capture slot selected in the debugger.</summary>
     public string? DebuggerKey { get; init; }
 
     internal string? CaptureKey => DebuggerKey ?? Component;

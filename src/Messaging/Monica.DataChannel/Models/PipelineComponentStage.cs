@@ -3,12 +3,10 @@ namespace Monica.DataChannel.Models;
 /// <summary>Identifies the actual registration stage of a captured pipeline component.</summary>
 public enum PipelineComponentStage
 {
-    /// <summary>The endpoint that receives messages originating from the outer side.</summary>
-    InnerEndpoint,
-    /// <summary>The endpoint that receives messages originating from the inner side.</summary>
-    OuterEndpoint,
-    /// <summary>Endpoint configuration middleware, outside the message transform chain.</summary>
-    EndpointConfiguration,
-    /// <summary>The message transform chain, processed in ascending ordinal in both directions.</summary>
+    /// <summary>The declared local endpoint.</summary>
+    LocalEndpoint,
+    /// <summary>The declared peer endpoint.</summary>
+    PeerEndpoint,
+    /// <summary>One step in a directional middleware chain.</summary>
     Transform
 }

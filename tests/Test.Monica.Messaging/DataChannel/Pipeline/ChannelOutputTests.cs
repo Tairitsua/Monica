@@ -59,12 +59,11 @@ public sealed class ChannelOutputTests
         public void Advance(int seconds) => _ticks += TimeSpan.FromSeconds(seconds).Ticks;
     }
 
-    private sealed class Target(Func<ChannelDataContext, Task> send)
-        : CommunicationEndpointBase<UdpOptions>(new() { Address = "127.0.0.1", Port = 0 }), IChannelOutput
+    private sealed class Target(Func<object?, ChannelWriteContext, Task> send)
+        : CommunicationEndpointBase<object, object?>, IChannelOutput
     {
         public bool? IsOutputAvailable => true;
-        public override Task ReceiveDataAsync(ChannelDataContext data) => send(data);
-        public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.Output;
+        protected override Task WriteAsync(object? message, ChannelWriteContext context) => send(message, context);
     }
 
     [Fact]
@@ -75,14 +74,14 @@ public sealed class ChannelOutputTests
         var token = TestContext.Current.CancellationToken;
         var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var target = new Target(data =>
+        var target = new Target((message, data) =>
         {
             data.BeginWrite();
-            return ((TaskCompletionSource)data.Data!).Task.WaitAsync(token);
+            return ((TaskCompletionSource)message!).Task.WaitAsync(token);
         });
-        var one = tracker.DispatchAsync(target, new(ChannelSide.Inner, first));
+        var one = tracker.DispatchAsync(target, first, new(ChannelFlow.LocalToPeer, default));
         clock.Advance(6);
-        var two = tracker.DispatchAsync(target, new(ChannelSide.Inner, second));
+        var two = tracker.DispatchAsync(target, second, new(ChannelFlow.LocalToPeer, default));
         clock.Advance(5);
         var stuck = tracker.Capture(true);
         Assert.Equal(2, stuck.ActiveWrites);
@@ -96,17 +95,17 @@ public sealed class ChannelOutputTests
         clock.Advance(600);
         Assert.Equal(2, stuck.ActiveWrites);
 
-        var failure = new Target(data =>
+        var failure = new Target((message, data) =>
         {
             data.BeginWrite();
             throw new IOException("private text");
         });
         for (var expected = 1; expected <= 2; expected++)
         {
-            await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(failure, new(ChannelSide.Inner, null)));
+            await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(failure, null, new(ChannelFlow.LocalToPeer, default)));
             Assert.Equal(expected, tracker.Capture(true).ConsecutiveFailures);
         }
-        await tracker.DispatchAsync(target, new(ChannelSide.Inner, first));
+        await tracker.DispatchAsync(target, first, new(ChannelFlow.LocalToPeer, default));
         var recovered = tracker.Capture(true);
         Assert.Equal(0, recovered.ConsecutiveFailures);
         Assert.Equal(2, recovered.FailedCount);
@@ -121,8 +120,8 @@ public sealed class ChannelOutputTests
         var clock = new Clock();
         var tracker = new ChannelOutputTracker(null, clock);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var target = new Target(data => Task.Delay(Timeout.Infinite, data.CancellationToken));
-        var attempt = tracker.DispatchAsync(target, new(ChannelSide.Inner, null) { CancellationToken = waiting.Token });
+        var target = new Target((message, data) => Task.Delay(Timeout.Infinite, data.CancellationToken));
+        var attempt = tracker.DispatchAsync(target, null, new(ChannelFlow.LocalToPeer, waiting.Token));
         clock.Advance(10);
         var stalled = tracker.Capture(true);
         Assert.Equal(TimeSpan.FromSeconds(10), stalled.OldestPendingDuration);
@@ -250,7 +249,7 @@ public sealed class ChannelOutputTests
         using var replacement = await listener.AcceptTcpClientAsync(token);
         var current = await ConnectedAsync();
         Assert.NotEqual(epoch, current.ConnectionEpoch);
-        Assert.Equal(current.ConnectionEpoch, new PipelineComponentInfo(manager.Fetch("output")!.Pipe.OuterEndpoint).ConnectionEpoch);
+        Assert.Equal(current.ConnectionEpoch, Assert.IsType<TcpClientEndpoint>(manager.Fetch("output")!.Pipe.PeerEndpoint).CurrentEpoch);
         await current.SendMsg("hb"u8.ToArray(), NullLogger.Instance, token);
         Assert.Equal(buffered, (await CaptureAsync(host, token)).CompletedCount);
         foreach (var frame in new[] { "one", "two" })
@@ -295,8 +294,8 @@ public sealed class ChannelOutputTests
             IsServer = true, ServerAddress = new("fan", new ConnectedExtend { Address = Tuple.Create("127.0.0.1", 0) })
         }, NullLogger<TcpServerEndpoint>.Instance, runtime);
         var tracker = new ChannelOutputTracker(null, TimeProvider.System);
-        var data = new ChannelDataContext(ChannelSide.Inner, new TcpWrite("x"u8.ToArray())) { CancellationToken = token };
-        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(server, data));
+        var data = new ChannelWriteContext(ChannelFlow.LocalToPeer, token);
+        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(server, new TcpWrite("x"u8.ToArray()), data));
         Assert.Equal(ChannelWriteState.Indeterminate, data.WriteState);
         var evidence = Assert.IsType<TcpBroadcastFailure>(server.LastBroadcastFailure);
         Assert.Equal(connections[0].ConnectionEpoch, Assert.Single(evidence.Completed));
@@ -306,8 +305,8 @@ public sealed class ChannelOutputTests
         await peer.GetStream().ReadExactlyAsync(read, token);
         Assert.Equal("x"u8.ToArray(), read);
 
-        var missing = new ChannelDataContext(ChannelSide.Inner, new TcpWrite("y"u8.ToArray(), "missing")) { CancellationToken = token };
-        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(server, missing));
+        var missing = new ChannelWriteContext(ChannelFlow.LocalToPeer, token);
+        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(server, new TcpWrite("y"u8.ToArray(), "missing"), missing));
         Assert.Equal(ChannelWriteState.NotStarted, missing.WriteState);
         Assert.Equal(1, tracker.Capture(true).IndeterminateCount);
     }
@@ -356,16 +355,16 @@ public sealed class ChannelOutputTests
         });
         listener.Start();
         var tracker = new ChannelOutputTracker(metrics, TimeProvider.System);
-        var target = new Target(data =>
+        var target = new Target((message, data) =>
         {
-            if (data.Data is null) throw new IOException("missing");
+            if (message is null) throw new IOException("missing");
             data.BeginWrite();
-            if (data.Data is false) throw new IOException("interrupted");
+            if (message is false) throw new IOException("interrupted");
             return Task.CompletedTask;
         });
-        await tracker.DispatchAsync(target, new(ChannelSide.Inner, true));
-        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(target, new(ChannelSide.Inner, false)));
-        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(target, new(ChannelSide.Inner, null)));
+        await tracker.DispatchAsync(target, true, new(ChannelFlow.LocalToPeer, default));
+        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(target, false, new(ChannelFlow.LocalToPeer, default)));
+        await Assert.ThrowsAsync<IOException>(() => tracker.DispatchAsync(target, null, new(ChannelFlow.LocalToPeer, default)));
         Assert.Equal(["completed", "indeterminate", "not_started"], states);
         Assert.Equal(3, durations.Count);
         Assert.All(durations, duration => Assert.True(duration >= 0));
@@ -382,7 +381,7 @@ public sealed class ChannelOutputTests
     {
         await using var scope = host.Services.CreateAsyncScope();
         var facade = scope.ServiceProvider.GetRequiredService<DataChannelFacade>();
-        return Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token))).OuterEndpoint.OutputStatus!;
+        return Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token))).PeerEndpoint.OutputStatus!;
     }
 
     private static async Task<IHost> StartAsync(ChannelOptions options, CancellationToken token)

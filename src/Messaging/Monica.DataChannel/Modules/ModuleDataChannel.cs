@@ -57,7 +57,6 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IManagem
         services.TryAddSingleton<DataChannelInitializationContext>();
         services.TryAddSingleton<DataChannelRuntime>();
         services.AddSingleton<IRuntimeResourceSource>(provider => provider.GetRequiredService<DataChannelRuntime>());
-        services.TryAddSingleton<IDataChannelRegistrar>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelManager>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelLifecycle>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<MessageMetrics>();

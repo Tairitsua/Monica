@@ -7,10 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.DataChannel.Abstractions;
-using Monica.DataChannel.Abstractions.Communication;
-using Monica.DataChannel.Abstractions.Partitioning;
-using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.Providers.Default;
+using Monica.DataChannel;
 using Monica.DataChannel.Providers.Kafka;
 using Monica.Modules;
 using Monica.Testing.Hosting;
@@ -37,7 +34,6 @@ internal sealed class KafkaTestApplicationFactory(KafkaScenario scenario)
         services.AddSingleton<KafkaRuntimeBindings>();
         services.RemoveAll<IKafkaDataChannelClientFactory>();
         services.AddSingleton<IKafkaDataChannelClientFactory>(scenario.Clients);
-        services.AddSingleton<IDataChannelPartitionKeyResolver>(new KafkaScenarioPartitionKeyResolver(scenario));
     }
 }
 
@@ -46,24 +42,22 @@ internal sealed class KafkaScenario
     internal const string CHANNEL_ID = "kafka-contract";
     internal const string TOPIC = "scenario-topic";
     internal Action<IDataChannelRegistrar>? RegisterTyped { get; set; }
-    internal KafkaOptions Options { get; } = new(ConnectionDirection.Input)
+    internal KafkaOptions Options { get; } = new()
     {
         BootstrapServers = "scripted.invalid:9092", Topic = TOPIC, ConsumerGroupId = "scenario-owner",
         SecurityProtocol = SecurityProtocol.Plaintext, RetryDelay = TimeSpan.FromMilliseconds(1)
     };
     internal KafkaStateSignal Signal { get; } = new();
     internal ScriptedKafkaClientFactory Clients { get; }
-    internal ConcurrentQueue<ChannelDataContext> Deliveries { get; } = new();
-    internal Func<ChannelDataContext, Task> Receive { get; set; } = _ => Task.CompletedTask;
-    internal string? OutputKey { get; set; }
-    internal int KeyResolutionCalls;
+    internal ConcurrentQueue<KafkaReceipt> Deliveries { get; } = new();
+    internal Func<KafkaReceipt, Task> Receive { get; set; } = _ => Task.CompletedTask;
+    internal ChannelFlow Flow { get; set; } = ChannelFlow.PeerToLocal;
 
     internal KafkaScenario() => Clients = new ScriptedKafkaClientFactory(Signal);
 
     internal static KafkaConsumerSnapshot Snapshot(global::Monica.DataChannel.DataChannel channel)
     {
-        var metadata = (object)channel.Pipe.OuterEndpoint.GetMetadata();
-        return (KafkaConsumerSnapshot)metadata.GetType().GetProperty("Consumer")!.GetValue(metadata)!;
+        return ((KafkaEndpoint)channel.Pipe.PeerEndpoint!).ConsumerSnapshot!;
     }
 
     internal static ConsumeResult<byte[], byte[]> Record(int partition, long offset, string? value = "value") =>
@@ -84,28 +78,31 @@ internal sealed class KafkaScenarioSetup(KafkaScenario scenario) : IDataChannelS
     public void Setup(IDataChannelRegistrar registrar)
     {
         if (scenario.RegisterTyped is { } register) register(registrar);
-        else registrar.Add(KafkaScenario.CHANNEL_ID, pipe => pipe.SetOuterEndpoint(scenario.Options).SetInnerEndpoint<KafkaScenarioReceiver>());
+        else registrar.Add(new ChannelOptions
+        {
+            Id = KafkaScenario.CHANNEL_ID, Peer = scenario.Options, Flow = scenario.Flow,
+            DrainTimeout = TimeSpan.FromMilliseconds(250),
+            Local = scenario.Flow switch
+            {
+                ChannelFlow.LocalToPeer => new WriterEndpoint<KafkaOutboundMessage>(),
+                ChannelFlow.Duplex => new ApplicationEndpoint<KafkaScenarioReceiver, KafkaOutboundMessage>(),
+                _ => new ApplicationEndpoint<KafkaScenarioReceiver>()
+            }
+        });
     }
 }
 
-internal sealed class KafkaScenarioReceiver(KafkaScenario scenario) : DefaultChannelEndpoint
-{
-    public override async Task ReceiveDataAsync(ChannelDataContext data)
-    {
-        scenario.Deliveries.Enqueue(data);
-        scenario.Signal.Pulse();
-        await scenario.Receive(data);
-        scenario.Signal.Pulse();
-    }
-}
+internal sealed record KafkaReceipt(KafkaInboundMessage Message, CancellationToken CancellationToken);
 
-internal sealed class KafkaScenarioPartitionKeyResolver(KafkaScenario scenario) : IDataChannelPartitionKeyResolver
+internal sealed class KafkaScenarioReceiver(KafkaScenario scenario) : IChannelReceiver<KafkaInboundMessage>
 {
-    public ValueTask<string?> ResolvePartitionKeyAsync(ChannelDataContext context, CancellationToken cancellationToken = default)
+    public async ValueTask ReceiveAsync(KafkaInboundMessage message, ChannelContext context, CancellationToken token)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        Interlocked.Increment(ref scenario.KeyResolutionCalls);
-        return ValueTask.FromResult(scenario.OutputKey);
+        var receipt = new KafkaReceipt(message, token);
+        scenario.Deliveries.Enqueue(receipt);
+        scenario.Signal.Pulse();
+        await scenario.Receive(receipt);
+        scenario.Signal.Pulse();
     }
 }
 

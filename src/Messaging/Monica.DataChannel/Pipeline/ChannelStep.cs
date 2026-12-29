@@ -7,6 +7,7 @@ internal abstract class ChannelStep
 {
     private ObjectFactory _factory = null!;
     private object?[]? _arguments;
+    internal int? CaptureCapacity { get; private set; }
     internal bool IsFilter { get; private set; }
     internal abstract Type Input { get; }
     internal abstract Type Output { get; }
@@ -55,6 +56,9 @@ internal abstract class ChannelStep
         var step = (ChannelStep)Activator.CreateInstance(implementation.MakeGenericType(contract.GenericTypeArguments))!;
         step.ComponentType = type;
         step.Options = options;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Middlewares.MessageDebugger<>)
+            && options is Middlewares.CaptureOptions capture)
+            step.CaptureCapacity = capture.MaxMessages;
         step.IsFilter = filter;
         if (matching.Length == 1)
             step._dependencies = matching[0].GetParameters().Where(p => !typeof(IChannelMiddlewareOptions).IsAssignableFrom(p.ParameterType)).ToArray();

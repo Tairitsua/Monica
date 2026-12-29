@@ -25,7 +25,7 @@ internal sealed partial class TcpClientExtends : IAsyncDisposable
     internal Guid ConnectionEpoch { get; set; } = Guid.NewGuid();
 
     internal async Task SendMsg(ReadOnlyMemory<byte> bytes, ILogger logger, CancellationToken cancellationToken,
-        ChannelDataContext? delivery = null, bool lastTarget = true)
+        ChannelWriteContext? delivery = null, bool lastTarget = true)
     {
         var client = Client;
         var start = Stopwatch.GetTimestamp();

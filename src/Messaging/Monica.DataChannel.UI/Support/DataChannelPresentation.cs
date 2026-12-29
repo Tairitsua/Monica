@@ -29,15 +29,6 @@ internal static class DataChannelPresentation
         "Initialized" => MoIcons.Success,
         _ => MoIcons.Circle
     };
-    public static string KindKey(PipelineComponentKind kind) => kind switch
-    {
-        PipelineComponentKind.Endpoint => "Endpoint",
-        PipelineComponentKind.TransformMiddleware => "Transform",
-        PipelineComponentKind.MonitorMiddleware => "Monitor",
-        PipelineComponentKind.EndpointMiddleware => "EndpointMiddleware",
-        PipelineComponentKind.InfoDisplayMiddleware => "Information",
-        PipelineComponentKind.BaseMiddleware => "Base", _ => "Unknown"
-    };
     public static string Group(string? groupId, IStringLocalizer<DataChannelResource> localizer) =>
         string.IsNullOrEmpty(groupId) ? localizer["Workbench:Ungrouped"].Value : groupId;
 

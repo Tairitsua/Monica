@@ -9,7 +9,7 @@ public interface IDataChannelManager
     IChannelWriter<T> GetWriter<T>(string id)
     {
         var channel = Fetch(id) ?? throw new KeyNotFoundException($"Unknown data channel '{id}'.");
-        if (channel.Pipe.TypedPlan?.WriterType != typeof(T))
+        if (channel.Pipe.Plan.WriterType != typeof(T))
             throw new InvalidOperationException($"Channel '{id}' does not accept local writes of {typeof(T)}.");
         return new ChannelWriter<T>(channel.Pipe);
     }

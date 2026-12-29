@@ -38,46 +38,24 @@ public class DataChannel(ChannelPipeline pipeline)
         if (Reinitializer is { } reinitialize) await reinitialize(cancellationToken);
         else await Pipe.InitAsync(cancellationToken);
     }
-
-    /// <summary>
-    /// Sends data from the inner endpoint.
-    /// The payload passes through transform middleware, if any, and is then received by the outer endpoint.
-    /// </summary>
-    /// <param name="data">The data to send.</param>
-    /// <param name="cancellationToken">Cancels the delivery; cancellation does not prove that no bytes were written.</param>
-    public async Task SendDataFromInnerAsync(object data, CancellationToken cancellationToken = default)
-    {
-        await Pipe.SendDataAsync(new ChannelDataContext(ChannelSide.Inner, data) { CancellationToken = cancellationToken });
-    }
-
-    /// <summary>
-    /// Sends data from the outer endpoint.
-    /// The payload passes through transform middleware, if any, and is then received by the inner endpoint.
-    /// </summary>
-    /// <param name="data">The data to send.</param>
-    /// <param name="cancellationToken">Cancels the delivery.</param>
-    public async Task SendDataFromOuterAsync(object data, CancellationToken cancellationToken = default)
-    {
-        await Pipe.SendDataAsync(new ChannelDataContext(ChannelSide.Outer, data) { CancellationToken = cancellationToken });
-    }
 }
 
 internal sealed class ChannelWriter<T>(ChannelPipeline pipeline) : IChannelWriterWithOutcome<T>
 {
     public ValueTask WriteAsync(T message, CancellationToken cancellationToken = default) =>
-        new(pipeline.SendDataAsync(new ChannelDataContext(ChannelSide.Inner, message) { CancellationToken = cancellationToken }));
+        new(pipeline.DeliverAsync(ChannelFlow.LocalToPeer, message, cancellationToken));
 
     public async ValueTask<ChannelWriteOutcome> WriteWithOutcomeAsync(T message, CancellationToken cancellationToken = default)
     {
-        var data = new ChannelDataContext(ChannelSide.Inner, message) { CancellationToken = cancellationToken };
+        var context = new ChannelWriteContext(ChannelFlow.LocalToPeer, cancellationToken);
         try
         {
-            await pipeline.SendDataAsync(data);
-            return new(data.WriteState, null);
+            await pipeline.DeliverAsync(message, context);
+            return new(context.WriteState, null);
         }
         catch (Exception error)
         {
-            return new(data.WriteState, error);
+            return new(context.WriteState, error);
         }
     }
 }

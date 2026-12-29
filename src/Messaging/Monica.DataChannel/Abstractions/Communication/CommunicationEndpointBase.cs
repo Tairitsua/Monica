@@ -2,125 +2,36 @@ using Monica.DataChannel.Pipeline;
 
 namespace Monica.DataChannel.Abstractions.Communication;
 
-
-/// <summary>
-/// Base class for communication cores.
-/// </summary>
-public abstract class CommunicationEndpointBase : ICommunicationEndpoint
+/// <summary>Host-owned transport. Each successful initialization is paired with release before the next attempt.</summary>
+public abstract class CommunicationEndpointBase
 {
-    public abstract Task InitAsync(CancellationToken cancellationToken = default);
-    public abstract Task DisposeAsync(CancellationToken cancellationToken = default);
+    private protected CommunicationEndpointBase() { }
 
-    public abstract ConnectionDirection SupportedConnectionDirection();
+    /// <summary>The owning channel, attached before initialization.</summary>
+    public ChannelPipeline Pipe { get; internal set; } = null!;
+    internal ChannelFlow Ingress { get; set; }
 
-    /// <summary>
-    /// Creates a data context originating from this endpoint.
-    /// </summary>
-    /// <param name="data">The payload.</param>
-    /// <returns>The created data context.</returns>
-    public virtual ChannelDataContext CreateData(object? data)
-    {
-        return new ChannelDataContext(EntranceType, data);
-    }
-    
-    /// <summary>
-    /// Sends the specified data context asynchronously.
-    /// </summary>
-    /// <param name="data">The data context to send.</param>
-    /// <returns>A task that represents the asynchronous send operation.</returns>
-    public async Task SendDataAsync(ChannelDataContext data)
-    {
-        DecorateDataContextBeforeSend(data);
-        await Pipe.SendDataAsync(data);
-    }
+    /// <summary>Opens the resources selected by the channel flow. Ingress waits for both endpoints to finish startup.</summary>
+    public virtual Task InitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    /// <summary>Delivers a protocol message with the read loop's cancellation token.</summary>
-    protected Task DeliverMessageAsync(object? value, CancellationToken token)
-    {
-        var context = CreateData(value);
-        context.CancellationToken = token;
-        return SendDataAsync(context);
-    }
+    /// <summary>Releases resources after drain or failed initialization. A failed release is retried on the same instance.</summary>
+    public virtual Task DisposeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    /// <summary>
-    /// Sends a raw payload asynchronously.
-    /// </summary>
-    /// <param name="data">The payload to send.</param>
-    /// <returns>A task that represents the asynchronous send operation.</returns>
-    public async Task SendDataAsync(object data)
-    {
-        var dataContext = CreateData(data);
-        await SendDataAsync(dataContext);
-    }
-
-    /// <summary>
-    /// Decorates the data context before it is sent.
-    /// </summary>
-    /// <param name="dataContext">The data context being sent.</param>
-    protected virtual void DecorateDataContextBeforeSend(ChannelDataContext dataContext)
-    {
-
-    }
-    public void SendData(ChannelDataContext data)
-    {
-        SendDataAsync(data).Wait();
-    }
-    public void SendData(object data)
-    {
-        SendDataAsync(data).Wait();
-    }
-
-    /// <summary>
-    /// Gets or sets the owning pipeline instance.
-    /// This property is guaranteed to be non-null after initialization.
-    /// </summary>
-    public ChannelPipeline Pipe { get; set; } = null!;
-
-    /// <summary>
-    /// Receives data asynchronously.
-    /// </summary>
-    /// <param name="data">The incoming data context.</param>
-    /// <returns>A task that represents the asynchronous receive operation.</returns>
-    public virtual async Task ReceiveDataAsync(ChannelDataContext data)
-    {
-        ReceiveData(data);
-        await Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Receives data synchronously.
-    /// </summary>
-    /// <param name="data">The incoming data context.</param>
-    public virtual void ReceiveData(ChannelDataContext data)
-    {
-    }
-
-    public ChannelSide EntranceType { get; set; }
-    internal virtual ConnectionDirection? ConfiguredDirection => null;
-
-    public abstract dynamic GetMetadata();
+    internal abstract Task DispatchAsync(object? message, ChannelWriteContext context);
+    internal Task DeliverFrameAsync(object? frame, CancellationToken token) => Pipe.DeliverAsync(Ingress, frame, token);
 }
 
-/// <summary>
-/// <inheritdoc cref="CommunicationEndpointBase"/>
-/// </summary>
-/// <typeparam name="TMetadata">The metadata type used by the communication core.</typeparam>
-/// <param name="metadata">The metadata instance.</param>
-public abstract class CommunicationEndpointBase<TMetadata>(TMetadata metadata) : CommunicationEndpointBase where TMetadata : CommunicationOptions
+/// <summary>Transport boundary for one declared source and destination type.</summary>
+public abstract class CommunicationEndpointBase<TRead, TWrite> : CommunicationEndpointBase
 {
-    public TMetadata Metadata { get; private set; } = metadata;
+    /// <summary>Delivers a received message and returns its filter result after all delivery resources have been released.</summary>
+    protected Task<FilterResult> DeliverMessageAsync(TRead message, CancellationToken token) =>
+        Pipe.DeliverAsync(Ingress, message, token);
 
-    public override Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
+    /// <summary>Writes one message. Return only after transport completion. Input-only providers need no implementation.</summary>
+    protected virtual Task WriteAsync(TWrite message, ChannelWriteContext context) =>
+        throw new NotSupportedException($"{GetType().Name} does not support output.");
 
-    public override Task DisposeAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    internal override ConnectionDirection? ConfiguredDirection => Metadata.Direction;
-
-    public override dynamic GetMetadata() => Metadata;
+    internal sealed override Task DispatchAsync(object? message, ChannelWriteContext context) =>
+        WriteAsync((TWrite)message!, context);
 }

@@ -15,12 +15,12 @@ public class DataChannelStatusInfo
     /// <summary>Identity of the materialized typed channel generation, when present.</summary>
     public Guid? Generation { get; init; }
     /// <summary>Effective source and destination on the local side.</summary>
-    public ChannelEndpointContract? LocalContract { get; init; }
+    public required ChannelEndpointContract LocalContract { get; init; }
     /// <summary>Effective source and destination on the peer side.</summary>
-    public ChannelEndpointContract? PeerContract { get; init; }
+    public required ChannelEndpointContract PeerContract { get; init; }
 
-    /// <summary>Enabled directions of a typed declaration. Legacy pipelines derive direction from provider configuration.</summary>
-    public ChannelFlow? Flow { get; init; }
+    /// <summary>Enabled delivery directions.</summary>
+    public required ChannelFlow Flow { get; init; }
     /// <summary>Gets or sets the exact pipeline group ID; null or empty indicates ungrouped.</summary>
     public string? GroupId { get; set; }
 
@@ -46,14 +46,14 @@ public class DataChannelStatusInfo
     public List<PipelineComponentInfo> Middlewares { get; set; } = new();
     
     /// <summary>
-    /// Representation of the pipeline's inner endpoint.
+    /// Representation of the pipeline's local endpoint.
     /// </summary>
-    public PipelineComponentInfo InnerEndpoint { get; set; } = null!;
+    public PipelineComponentInfo LocalEndpoint { get; set; } = null!;
     
     /// <summary>
-    /// Representation of the pipeline's outer endpoint.
+    /// Representation of the pipeline's peer endpoint.
     /// </summary>
-    public PipelineComponentInfo OuterEndpoint { get; set; } = null!;
+    public PipelineComponentInfo PeerEndpoint { get; set; } = null!;
     
     /// <summary>
     /// Flag indicating whether the channel is currently unavailable.

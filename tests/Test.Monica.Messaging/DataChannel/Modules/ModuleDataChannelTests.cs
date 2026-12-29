@@ -12,7 +12,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.DataChannel.Abstractions;
-using Monica.DataChannel.Providers.Default;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Test.Monica.DataChannel.Support;
@@ -68,7 +67,7 @@ public sealed class ModuleDataChannelTests
             module => module.ModuleType.Assembly.GetName().Name is "Monica.Dapr" or "Monica.DataChannel.Dapr"
                 or "Tairitsua.Monica.Dapr" or "Tairitsua.Monica.Dapr.DataChannel");
         var channel = application.Services.GetRequiredService<IDataChannelManager>().FetchAll().Single();
-        await channel.SendDataFromInnerAsync("native", TestContext.Current.CancellationToken);
+        await application.Services.GetRequiredService<IDataChannelManager>().GetWriter<string>(channel.Id).WriteAsync("native", TestContext.Current.CancellationToken);
         Assert.True(channel.Pipe.IsInitialized);
         using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
         using var response = await client.GetAsync("/channels", TestContext.Current.CancellationToken);
@@ -147,7 +146,12 @@ public sealed class ModuleDataChannelTests
         channel.GetProperty("groupId").GetString().Should().Be(scenario.Primary.GroupId);
         channel.GetProperty("isInitialized").GetBoolean().Should().BeTrue();
         channel.GetProperty("registrationId").GetString().Should().NotBeNullOrEmpty();
-        var metadata = channel.GetProperty("outerEndpoint").GetProperty("metadata");
+        Assert.True(channel.TryGetProperty("localEndpoint", out _));
+        Assert.True(channel.GetProperty("localContract").GetProperty("isApplication").GetBoolean());
+        Assert.False(channel.GetProperty("peerContract").GetProperty("isApplication").GetBoolean());
+        Assert.Equal(channel.GetProperty("localContract").GetProperty("sourceType").GetString(),
+            channel.GetProperty("peerContract").GetProperty("destinationType").GetString());
+        var metadata = channel.GetProperty("peerEndpoint").GetProperty("metadata");
         Assert.True(!metadata.TryGetProperty("json", out var json) || json.ValueKind == JsonValueKind.Null);
     }
 
@@ -165,7 +169,7 @@ public sealed class ModuleDataChannelTests
         {
             scenario.SetupCalls.Add("first");
             scenario.MaterializedChannelCountsAtSetup.Add(manager.FetchAll().Count);
-            channels.Add("first", pipeline => pipeline.SetOuterEndpoint(new DefaultEndpointOptions()));
+            channels.Add(TestChannels.Loopback("first"));
         }
     }
 
@@ -176,8 +180,7 @@ public sealed class ModuleDataChannelTests
         {
             scenario.SetupCalls.Add("second");
             scenario.MaterializedChannelCountsAtSetup.Add(manager.FetchAll().Count);
-            channels.Add(scenario.DuplicateChannelId ? "first" : "second",
-                pipeline => pipeline.SetOuterEndpoint(new DefaultEndpointOptions()));
+            channels.Add(TestChannels.Loopback(scenario.DuplicateChannelId ? "first" : "second"));
         }
     }
 

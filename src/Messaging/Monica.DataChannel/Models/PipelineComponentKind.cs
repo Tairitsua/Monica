@@ -13,25 +13,5 @@ public enum PipelineComponentKind
     /// <summary>
     /// Represents a transformation middleware.
     /// </summary>
-    TransformMiddleware,
-    
-    /// <summary>
-    /// Represents middleware that wraps an endpoint.
-    /// </summary>
-    EndpointMiddleware,
-    
-    /// <summary>
-    /// Represents monitoring middleware.
-    /// </summary>
-    MonitorMiddleware,
-    
-    /// <summary>
-    /// Represents the base middleware implementation.
-    /// </summary>
-    BaseMiddleware,
-    
-    /// <summary>
-    /// Represents middleware that provides info dashboards.
-    /// </summary>
-    InfoDisplayMiddleware
+    TransformMiddleware
 }

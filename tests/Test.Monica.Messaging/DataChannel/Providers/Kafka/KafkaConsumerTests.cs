@@ -297,7 +297,7 @@ public sealed class KafkaConsumerTests
         Assert.Equal([18L], Positions(consumer, 1));
         var channel = Channel(application);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).BackpressurePausedPartitions == 1, deadline.Token);
-        var status = (global::Monica.DataChannel.Abstractions.Communication.IDataChannelEndpointStatus)(object)channel.Pipe.OuterEndpoint.GetMetadata();
+        var status = Assert.IsType<KafkaEndpoint>(channel.Pipe.PeerEndpoint).GetStatus();
         Assert.Equal("Kafka", status.Transport!.Name);
         Assert.Equal(KafkaScenario.TOPIC, status.Transport.Topic);
         Assert.True(status.InputStatus!.Progress!.BufferedBytes > 0);
@@ -974,7 +974,6 @@ public sealed class KafkaConsumerTests
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
-        scenario.Options.InputPayloadFormat = KafkaInputPayloadFormat.RawBytes;
         await using var application = await StartAsync(scenario, deadline.Token);
         var consumer = Assert.Single(scenario.Clients.Consumers);
         var source = KafkaScenario.Record(0, 0);
@@ -985,14 +984,13 @@ public sealed class KafkaConsumerTests
         consumer.Assign(0);
         consumer.Enqueue(source, KafkaScenario.Record(0, 1, null), KafkaScenario.Record(0, 2, ""));
         await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 3, deadline.Token);
-        source.Message.Value[0] = 99;
         source.Message.Key[0] = 99;
         headerValue[0] = 99;
 
         var deliveries = scenario.Deliveries.ToArray();
-        Assert.Equal([0, 255], Assert.IsType<byte[]>(deliveries[0].Data));
-        Assert.Null(deliveries[1].Data);
-        Assert.Empty(Assert.IsType<byte[]>(deliveries[2].Data));
+        Assert.Equal([0, 255], deliveries[0].Message.Value!.Value.ToArray());
+        Assert.Null(deliveries[1].Message.Value);
+        Assert.Empty(deliveries[2].Message.Value!.Value.ToArray());
         var metadata = Metadata(deliveries[0]);
         Assert.Equal((KafkaScenario.TOPIC, 0, 0L), (metadata.Topic, metadata.Partition, metadata.Offset));
         Assert.Equal(new byte[] { 3, 128 }, metadata.Key);
@@ -1006,29 +1004,22 @@ public sealed class KafkaConsumerTests
     }
 
     [Fact]
-    public async Task Input_WhenUtf8ContainsInvalidBytes_ShouldBlockWithoutDispatchingOrAcknowledging()
+    public async Task Input_WhenPayloadIsNotUtf8_ShouldDeliverWithoutImplicitDecoding()
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
-        scenario.Options.ProcessingMaxAttempts = 1;
         await using var application = await StartAsync(scenario, deadline.Token);
-        var channel = Channel(application);
         var consumer = Assert.Single(scenario.Clients.Consumers);
-        var invalid = KafkaScenario.Record(0, 0);
-        invalid.Message.Value = [255];
-        consumer.Assign(0, 1);
-        consumer.Enqueue(invalid, KafkaScenario.Record(0, 1), KafkaScenario.Record(1, 0, "healthy"));
-        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).BlockedPartitions.Count == 1
-            && consumer.Commits.Count == 1, deadline.Token);
-
-        var delivered = Assert.Single(scenario.Deliveries);
-        Assert.Equal("healthy", delivered.Data);
-        Assert.Empty(Positions(consumer, 0));
-        Assert.Equal("DecoderFallbackException", Assert.Single(KafkaScenario.Snapshot(channel).BlockedPartitions).Reason);
+        var binary = KafkaScenario.Record(0, 0);
+        binary.Message.Value = [255];
+        consumer.Assign(0);
+        consumer.Enqueue(binary);
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 1, deadline.Token);
+        Assert.Equal([255], Assert.Single(scenario.Deliveries).Message.Value!.Value.ToArray());
     }
 
     [Fact]
-    public async Task Input_WhenUtf8IsEmptyOrNull_ShouldDeliverBothWithoutFilteringRecords()
+    public async Task Input_WhenValueIsEmptyOrNull_ShouldDeliverBothWithoutFilteringRecords()
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
@@ -1038,8 +1029,8 @@ public sealed class KafkaConsumerTests
         consumer.Enqueue(KafkaScenario.Record(0, 0, ""), KafkaScenario.Record(0, 1, null));
         await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 2, deadline.Token);
         var deliveries = scenario.Deliveries.ToArray();
-        Assert.Equal("", Assert.IsType<string>(deliveries[0].Data));
-        Assert.Null(deliveries[1].Data);
+        Assert.True(deliveries[0].Message.Value!.Value.IsEmpty);
+        Assert.Null(deliveries[1].Message.Value);
         Assert.Equal(2L, Positions(consumer, 0)[^1]);
     }
 
@@ -1082,7 +1073,6 @@ public sealed class KafkaConsumerTests
         scenario.Options.ProcessingFailureAction = KafkaFailureAction.DeadLetter;
         scenario.Options.DeadLetterTopic = "failed-sync";
         scenario.Options.ProcessingMaxAttempts = 1;
-        scenario.Options.InputPayloadFormat = KafkaInputPayloadFormat.RawBytes;
         scenario.Receive = context => Metadata(context).Offset == 7
             ? Task.FromException(new InvalidDataException("Journal mismatch.")) : Task.CompletedTask;
         var confirmed = new TaskCompletionSource<DeliveryResult<byte[], byte[]>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1154,8 +1144,7 @@ public sealed class KafkaConsumerTests
 
     private static global::Monica.DataChannel.DataChannel Channel(MonicaTestApplication application) =>
         application.Services.GetRequiredService<IDataChannelManager>().Fetch(KafkaScenario.CHANNEL_ID)!;
-    private static KafkaMessageMetadata Metadata(ChannelDataContext context) =>
-        Assert.IsType<KafkaMessageMetadata>(((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY]);
+    private static KafkaMessageMetadata Metadata(KafkaReceipt receipt) => receipt.Message.Metadata;
     private static long[] Positions(ScriptedKafkaConsumer consumer, int partition) => consumer.Commits
         .Where(position => position.Partition.Value == partition).Select(position => position.Offset.Value).ToArray();
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

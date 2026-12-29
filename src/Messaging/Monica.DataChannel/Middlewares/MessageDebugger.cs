@@ -19,7 +19,7 @@ public sealed class MessageDebugger<T>(CaptureOptions options) : IChannelMiddlew
     public ValueTask<T> InvokeAsync(T message, ChannelContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var store = context.GetOrCreateState(() => new MessageDebuggerMiddleware(options.MaxMessages));
+        var store = context.GetOrCreateState(() => new MessageCapture(options.MaxMessages));
         if (store.IsActive) store.Capture(message, context.Direction);
         return ValueTask.FromResult(message);
     }

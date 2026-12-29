@@ -1,60 +1,14 @@
-using Monica.DataChannel.Abstractions.Pipeline;
-using Monica.DataChannel.Middlewares;
-using Monica.DataChannel.Pipeline;
+using Monica.DataChannel;
 
 namespace Test.Monica.DataChannel.Support;
 
-internal sealed class AppendMiddleware(string suffix) : PipelineTransformMiddlewareBase
+internal sealed record AppendOptions(string Suffix) : IChannelMiddlewareOptions
 {
-    public override ChannelDataContext Pass(ChannelDataContext context)
-    {
-        context.Data = $"{context.Data}{suffix}";
-        return context;
-    }
+    public object GetDiagnostics() => new { Suffix };
 }
 
-internal sealed class ConfigurationMiddleware : IPipelineEndpointMiddleware
+internal sealed class AppendMiddleware(AppendOptions options) : IChannelMiddleware<string, string>
 {
-    public ChannelPipeline Pipe { get; set; } = null!;
-    public dynamic GetMetadata() => new { Description = "Local endpoint configuration" };
-}
-
-internal sealed class MutableInfoMiddleware : PipelineInfoDisplayMiddlewareBase
-{
-    public void SetValue(string key, object value) => SetInfo(key, value);
-}
-
-internal sealed class MutablePayload
-{
-    public string Content { get; set; } = "Original evidence 完整";
-    public List<string?> Children { get; set; } = ["nested", null];
-}
-
-internal sealed class FailingPayload
-{
-    public string Value => throw new InvalidOperationException("Unreadable scenario property.");
-}
-
-internal sealed class FailingMetadataMiddleware : IPipelineTransformMiddleware
-{
-    public dynamic GetMetadata() => throw new InvalidOperationException("Metadata getter failed.");
-    public Task<ChannelDataContext> PassAsync(ChannelDataContext context) => Task.FromResult(context);
-}
-
-internal sealed class MutableMetadataMiddleware(MutablePayload metadata) : IPipelineTransformMiddleware
-{
-    public dynamic GetMetadata() => metadata;
-    public Task<ChannelDataContext> PassAsync(ChannelDataContext context) => Task.FromResult(context);
-}
-
-internal sealed class DerivedDebugger : MessageDebuggerMiddleware;
-
-internal static class FirstNamespace
-{
-    internal sealed class SameName : MessageDebuggerMiddleware;
-}
-
-internal static class SecondNamespace
-{
-    internal sealed class SameName : MessageDebuggerMiddleware;
+    public ValueTask<string> InvokeAsync(string message, ChannelContext context, CancellationToken token) =>
+        new(message + options.Suffix);
 }

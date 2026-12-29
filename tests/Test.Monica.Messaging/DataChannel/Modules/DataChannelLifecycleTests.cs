@@ -12,10 +12,11 @@ using Monica.Core.Results;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
+using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
+using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Facades;
 using Monica.DataChannel.Models;
-using Monica.DataChannel.Providers.Default;
 using Monica.DataChannel.Providers.TCP;
 using Monica.DataChannel.Providers.TCP.Utils;
 using Monica.DataChannel.Services;
@@ -55,7 +56,7 @@ public sealed class DataChannelLifecycleTests
         await lifecycle.StopSetupAsync(first.Id, TestContext.Current.CancellationToken);
         Assert.Empty(probe.Open);
         Assert.Equal(DataChannelSetupState.Stopped, Setup<FirstSetup>(lifecycle).State);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.Fetch("first")!.SendDataFromInnerAsync("held", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.GetWriter<string>("first").WriteAsync("held", TestContext.Current.CancellationToken).AsTask());
         await Assert.ThrowsAsync<InvalidOperationException>(() => manager.Fetch("first")!.ReInitialize(TestContext.Current.CancellationToken));
         await lifecycle.RestartSetupAsync(first.Id, TestContext.Current.CancellationToken);
         Assert.Equal(1, probe.SetupCalls);
@@ -242,7 +243,7 @@ public sealed class DataChannelLifecycleTests
         var manager = app.Services.GetRequiredService<IDataChannelManager>();
         var id = Setup<FirstSetup>(lifecycle).Id;
         await lifecycle.StartSetupAsync(id, deadline.Token);
-        var endpoint = Assert.IsType<TcpServerEndpoint>(manager.Fetch("first")!.Pipe.OuterEndpoint);
+        var endpoint = Assert.IsType<TcpServerEndpoint>(manager.Fetch("first")!.Pipe.PeerEndpoint);
         var address = Assert.IsType<IPEndPoint>(endpoint.LocalEndpoint);
         using (var peer = new TcpClient()) await peer.ConnectAsync(address.Address, address.Port, deadline.Token);
         await lifecycle.StopSetupAsync(id, deadline.Token);
@@ -285,18 +286,20 @@ public sealed class DataChannelLifecycleTests
         public void Setup(IDataChannelRegistrar channels)
         {
             _probe.SetupCalls++;
-            channels.Add("first", pipeline =>
-            {
-                if (_probe.TcpEndpoint) pipeline.SetOuterEndpoint(new TcpServerOptions
+            if (_probe.TcpEndpoint)
+                channels.Add(new ChannelOptions
                 {
-                    IsServer = true,
-                    ServerAddress = new("first", new ConnectedExtend { Address = Tuple.Create("127.0.0.1", 0) })
+                    Id = "first", Flow = ChannelFlow.LocalToPeer,
+                    Local = new WriterEndpoint<TcpWrite>(),
+                    Peer = new TcpServerOptions
+                    {
+                        IsServer = true,
+                        ServerAddress = new("first", new ConnectedExtend { Address = Tuple.Create("127.0.0.1", 0) })
+                    }
                 });
-                else if (_probe.HttpEndpoint) pipeline.SetOuterEndpoint<HttpEndpoint>();
-                else pipeline.SetOuterEndpoint<ProbeEndpoint>();
-            });
-            if (_probe.AddFailingChannel) channels.Add("failure", pipeline => pipeline.SetOuterEndpoint<ProbeEndpoint>());
-            if (_probe.AddTail) channels.Add("tail", pipeline => pipeline.SetOuterEndpoint<ProbeEndpoint>());
+            else channels.Add(Declaration("first", _probe.HttpEndpoint));
+            if (_probe.AddFailingChannel) channels.Add(Declaration("failure"));
+            if (_probe.AddTail) channels.Add(Declaration("tail"));
         }
     }
 
@@ -305,11 +308,23 @@ public sealed class DataChannelLifecycleTests
         private readonly Probe _probe;
         public SecondSetup(Probe probe) { _probe = probe; probe.Constructed.Enqueue(nameof(SecondSetup)); }
         public void Setup(IDataChannelRegistrar channels) =>
-            channels.Add(_probe.DuplicateSecond ? "first" : "second", pipeline => pipeline.SetOuterEndpoint<ProbeEndpoint>());
+            channels.Add(Declaration(_probe.DuplicateSecond ? "first" : "second"));
     }
 
-    public class ProbeEndpoint(Probe probe) : DefaultChannelEndpoint
+    private static ChannelOptions Declaration(string id, bool http = false) => new()
     {
+        Id = id, Flow = ChannelFlow.LocalToPeer, Local = new WriterEndpoint<string>(),
+        Peer = http ? new ProbeOptions<HttpEndpoint>() : new ProbeOptions<ProbeEndpoint>()
+    };
+
+    public sealed class ProbeOptions<T> : TransportOptions<T, string, string> where T : ProbeEndpoint;
+
+    public class ProbeEndpoint : CommunicationEndpointBase<string, string>
+    {
+        private readonly Probe probe;
+        public ProbeEndpoint(ProbeOptions<ProbeEndpoint> _, Probe probe) => this.probe = probe;
+        protected ProbeEndpoint(Probe probe) => this.probe = probe;
+
         public override async Task InitAsync(CancellationToken cancellationToken = default)
         {
             probe.Starts.AddOrUpdate(Pipe.Id, 1, (_, count) => count + 1);
@@ -333,8 +348,9 @@ public sealed class DataChannelLifecycleTests
         }
     }
 
-    public sealed class HttpEndpoint(Probe probe) : ProbeEndpoint(probe), IApplicationBuilderConfigurable
+    public sealed class HttpEndpoint : ProbeEndpoint, IApplicationBuilderConfigurable
     {
+        public HttpEndpoint(ProbeOptions<HttpEndpoint> _, Probe probe) : base(probe) { }
         public void ConfigApplicationBuilder(IApplicationBuilder app) => throw new InvalidOperationException("HTTP mapping must not execute.");
         public void ConfigEndpoints(IApplicationBuilder app) => throw new InvalidOperationException("HTTP mapping must not execute.");
     }

@@ -23,18 +23,9 @@ namespace Monica.DataChannel.Providers.TCP
         /// retires the socket only if transport I/O started. No automatic replay occurs.</summary>
         public TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
-        /// <summary>
-        /// Initializes TCP client options with the supported data direction.
-        /// </summary>
-        /// <param name="direction">The data direction exposed by the endpoint.</param>
-        public TcpClientOptions(ConnectionDirection direction = ConnectionDirection.InputAndOutput)
-        {
-            Type = CommunicationType.TCP;
-            Direction = direction;
-        }
 
         /// <inheritdoc />
-        protected override CommunicationOptions CopyForChannel()
+        protected override TransportOptions CopyForChannel()
         {
             var copy = (TcpClientOptions)base.CopyForChannel();
             if (ClientAddress.Value is { } address)
