@@ -1,165 +1,223 @@
-@inject MoTimeFormatter UiTime
 @inject NavigationManager Navigation
 
-@{
-    var model = new MemoryAnalysisAssessment(Snapshot);
+@if (_assessment.Collection is not { } gc || _heap is null)
+{
     var (value, unit) = ByteParts(Snapshot.WorkingSetBytes);
+    <section class="mo-vl-surface mx-idle">
+        <div>
+            <h2>@L["Lens:Working"]</h2>
+            <div class="mx-display">@value<small>@unit</small></div>
+            <p>@L["Lens:Managed"] @Bytes(Snapshot.TotalManagedMemory)</p>
+        </div>
+        <div>
+            <MoIcon Icon="@MoIcons.Layers" Size="1.6rem" />
+            <p>@L["Lens:NoGc"]</p>
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick='() => Inspect("process")'>@L["Lens:Inspect"]</button>
+        </div>
+    </section>
 }
-<section class="mo-vl-surface ma-signature" aria-labelledby="ma-working-set">
-    <div class="ma-decision">
-        <div class="ma-display">
-            <p id="ma-working-set" class="ma-display-label">@L["Signature:WorkingSet"]</p>
-            <MoDisplayValue Value="@value" Unit="@unit" Compact AccessibleLabel="@Bytes(Snapshot.WorkingSetBytes)" />
-            <p class="ma-population">@L["Signature:Population", Bytes(Snapshot.TotalManagedMemory), UiTime.FormatTime(Snapshot.CapturedAt)]</p>
-            <div class="ma-signals">
-                @if (model.Collection is { } gc)
+else
+{
+    var phase = _heap.Before is null ? "after" : Phase is "before" or "compare" ? Phase : "after";
+    var current = phase == "before" ? _heap.Before! : _heap.After;
+    var legend = current.Legend().ToArray();
+    var active = _hover ?? (legend.Any(item => item.Group == Isolate) ? Isolate : null);
+    <CascadingValue Value="_heap">
+        <section class="mo-vl-surface mx-hero" aria-labelledby="ma-heap" @onkeydown="ClearOnEscape">
+            <div class="mx-top">
+                <h2 id="ma-heap"><MoIcon Icon="@MoIcons.Layers" Size="1.125rem" />@L["Lens:Field"]</h2>
+                <span class="mx-id">@L["Lens:Index", Count(gc.GCIndex)]</span>
+                <span class="mx-kind">@Name(gc.Generation)<i></i>@(gc.WasCompacting ? L["Gc:Types:Compacting"] : L["Gc:Types:NonCompacting"])</span>
+                @if (_heap.Before is not null)
                 {
-                    @Signal(L["Signature:GcIndex", Count(gc.GCIndex), Generation(gc.Generation)], MoIcons.Layers, MoVisualRole.Third, "raw")
-                    @if (model.HostStanding == HostMemoryStanding.Breached)
-                    {
-                        @Signal(L["Signature:LoadHigh", RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)], MoIcons.Warning, MoVisualRole.Error, "host-load")
-                    }
-                    @if (model.HostStanding == HostMemoryStanding.Approaching)
-                    {
-                        @Signal(L["Signature:LoadNear", RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)], MoIcons.Warning, MoVisualRole.Warning, "host-load")
-                    }
-                    @if (model.ElevatedFragmentation)
-                    {
-                        var target = model.MostFragmented is { } row ? MemoryAnalysisAssessment.GenerationTarget(row.Generation) : "raw";
-                        @Signal(L["Signature:Fragmentation", Percent(gc.FragmentationPercent)], MoIcons.Split, MoVisualRole.Warning, target)
-                    }
-                    @if (model.ElevatedPause)
-                    {
-                        @Signal(L["Signature:Pause", Milliseconds(gc.PauseDuration)], MoIcons.Timer, MoVisualRole.Warning, "raw")
-                    }
-                    @if (model.ElevatedFinalizers)
-                    {
-                        @Signal(L["Signature:Finalizers", Count(gc.FinalizationPendingCount)], MoIcons.Hourglass, MoVisualRole.Warning, "raw")
-                    }
-                    @if (!model.NeedsAttention && model.HostStanding == HostMemoryStanding.Headroom)
-                    {
-                        <span class="mo-vl-capsule mo-vl-role--success"><MoIcon Icon="@MoIcons.Check" Size=".8rem" />@L["Page:Status:Calm"]</span>
-                    }
-                }
-                else
-                {
-                    <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Layers" Size=".8rem" />@L["Signature:NoGc"]</span>
+                    <div class="mx-switch" role="group" aria-label="@L["Lens:Switch"]">
+                        @PhaseButton("before", L["Lens:Before"], phase)
+                        @PhaseButton("after", L["Lens:After"], phase)
+                        @PhaseButton("compare", L["Lens:Compare"], phase)
+                    </div>
                 }
             </div>
-        </div>
-        <p class="ma-finding">@Finding(model)</p>
-    </div>
-
-    <MemoryStrataPanel Snapshot="Snapshot" />
-
-    <MoFactGrid Class="mo-vl-facts--strip" Facts="@Facts(model)" />
-</section>
+            @if (phase == "compare")
+            {
+                <MemoryHeapComparison Measure="@(Measure is "heap" or "occupied" ? Measure : "gaps")"
+                                      Active="@(_hover ?? Selected)" Hover="Hover" Choose='value => Select("compare", value)' />
+            }
+            else
+            {
+                <div class="mx-composition">
+                    <div class="mx-reading">
+                        <div class="mx-summary" aria-live="polite">
+                            <span class="mx-label">@(phase == "before" ? L["Lens:Before"] : L["Lens:After"]) · @L["Lens:Frag"]</span>
+                            <div class="mx-display">
+                                @(current.Total.Rate?.ToString("0.0") ?? "—")
+                                @if (current.Total.Size > 0)
+                                {
+                                    <small>%</small>
+                                }
+                            </div>
+                            <div class="mx-breakdown">@L["Lens:Proportion", CompactBytes(current.Total.Gaps), CompactBytes(current.Total.Size)]</div>
+                            <p>@Finding(current, gc, phase == "before")</p>
+                        </div>
+                        <div class="mx-key" role="group" aria-label="@L["Lens:Isolate"]" @onpointerleave="() => Hover(null)">
+                            @foreach (var (group, size) in legend)
+                            {
+                                var pinned = Isolate == group;
+                                <button type="button" class="@GroupRole(group).ToCssClass() @(active == group ? "is-hot" : null)"
+                                        aria-pressed="@Pressed(pinned)" title="@(pinned ? L["Lens:Reset"] : L["Lens:Isolate"])"
+                                        @onpointerenter="() => Hover(group)" @onfocus="() => Hover(group)" @onblur="() => Hover(null)"
+                                        @onclick="() => Select(phase, isolate: pinned ? null : group)">
+                                    @if (pinned)
+                                    {
+                                        <MoIcon Icon="@MoIcons.Check" Size=".8rem" />
+                                    }
+                                    else
+                                    {
+                                        <i class="mo-vl-swatch mo-vl-swatch--instrument @GroupRole(group).ToCssClass()"></i>
+                                    }
+                                    <span>@GroupName(group)</span><b>@CompactBytes(size)</b>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    <div class="mx-stage">
+                        <MemoryStrataPanel Before='@(phase == "before")' Active="@active" Hover="Hover" />
+                        <div class="mx-caption" aria-live="polite">
+                            <span>@Caption(current, active)</span>
+                            <span>@L["Lens:Unit", CellSize(current.Scale)]</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            <div class="mx-signals">
+                <div class="mx-pair">
+                    <span class="mx-pair-label"><MoIcon Icon="@MoIcons.Cpu" Size=".95rem" />@L["Lens:Current"]</span>
+                    @Metric(L["Lens:Working"], Bytes(Snapshot.WorkingSetBytes), "process")
+                    @Metric(L["Lens:Managed"], CompactBytes(Snapshot.TotalManagedMemory), "process")
+                </div>
+                <div class="mx-pair">
+                    <span class="mx-pair-label"><MoIcon Icon="@MoIcons.History" Size=".95rem" />@L["Lens:Index", Count(gc.GCIndex)]</span>
+                    @Metric(L["Lens:Pause"], Milliseconds(gc.PauseDuration), "raw", _assessment.ElevatedPause)
+                    @Metric(L["Lens:Final"], Count(gc.FinalizationPendingCount), "raw", _assessment.ElevatedFinalizers)
+                </div>
+                <button type="button" class="mx-load @_assessment.HostRole.ToCssClass()" @onclick='() => Inspect(gc.TotalAvailableMemoryBytes > 0 ? "host-load" : "raw")'>
+                    <span>
+                        <span>@L["Lens:HostSnap"]<MoIcon Icon="@MoIcons.ChevronRight" Size=".875rem" /></span>
+                        <strong>@RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)</strong>
+                    </span>
+                    <span class="mx-rail">
+                        <i style="width:@TrackWidth(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)"></i>
+                        @if (_assessment.HostStanding != HostMemoryStanding.Unreported)
+                        {
+                            <span style="left:@TrackWidth(gc.HighMemoryLoadThresholdBytes, gc.TotalAvailableMemoryBytes)"></span>
+                        }
+                    </span>
+                    <small>
+                        <span>@Bytes(gc.MemoryLoadBytes) / @(gc.TotalAvailableMemoryBytes > 0 ? Bytes(gc.TotalAvailableMemoryBytes) : "—")</span>
+                        <span>@L["Lens:Threshold"] @(gc.HighMemoryLoadThresholdBytes > 0 ? Bytes(gc.HighMemoryLoadThresholdBytes) : "—")</span>
+                    </small>
+                </button>
+            </div>
+        </section>
+    </CascadingValue>
+    @if (_assessment.Generations.Count > 0)
+    {
+        <MemoryGenerationLanes Snapshot="Snapshot" Before="@(phase == "before")" Active="@(_hover ?? Selected)" Hover="Hover" OnKeyDown="ClearOnEscape" />
+    }
+}
 
 @code {
     [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+    [Parameter] public string? Selected { get; set; }
+    [SupplyParameterFromQuery(Name = "phase")] private string? Phase { get; set; }
+    [SupplyParameterFromQuery(Name = "isolate")] private string? Isolate { get; set; }
+    [SupplyParameterFromQuery(Name = "measure")] private string? Measure { get; set; }
 
-    private string Generation(int value) => MemoryAnalysisEvidence.Generation(L, value);
+    private MemorySnapshot? _previous;
+    private MemoryAnalysisAssessment _assessment = null!;
+    private HeapComposition? _heap;
+    private string? _hover;
 
-    private RenderFragment Signal(string label, string icon, MoVisualRole role, string target) =>
-        @<button type="button" class="mo-vl-capsule @role.ToCssClass()"
-                 @onclick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target)))">
-            <MoIcon Icon="@icon" Size=".8rem" />@label
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_previous, Snapshot)) return;
+        _previous = Snapshot;
+        _assessment = new(Snapshot);
+        _heap = Snapshot.LastCollection is { } gc ? new(gc) : null;
+        _hover = null;
+    }
+
+    private static string Pressed(bool value) => value ? "true" : "false";
+    private void Hover(string? value) => _hover = value;
+    private string Name(int id) => MemoryAnalysisEvidence.Generation(L, id);
+    private void Inspect(string target) => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target));
+
+    private void Select(string? phase, string? measure = null, string? isolate = null)
+    {
+        Hover(null);
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["phase"] = phase is "compare" or "before" ? phase : null,
+            ["measure"] = phase == "compare" && measure is "heap" or "occupied" ? measure : null,
+            ["isolate"] = isolate
+        }), replace: true);
+    }
+
+    private void ClearOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key != "Escape") return;
+        Hover(null);
+        if (Isolate is not null) Select(Phase, Measure);
+    }
+
+    private RenderFragment PhaseButton(string id, string label, string phase) =>
+        @<button type="button" aria-pressed="@Pressed(phase == id)" @onclick="() => Select(id)">@label</button>;
+
+    private RenderFragment Metric(string label, string value, string target, bool alert = false) =>
+        @<button type="button" class="mx-metric @(alert ? "mo-vl-role--warning mx-alert" : null)" @onclick="() => Inspect(target)">
+            <span>@label<MoIcon Icon="@MoIcons.ChevronRight" Size=".875rem" /></span><b>@value</b>
         </button>;
 
-    private MoFact[] Facts(MemoryAnalysisAssessment model)
+    private RenderFragment Finding(HeapPhase layout, GcDetails gc, bool before)
     {
-        var gc = model.Collection;
-        var (pause, frag) = gc is null
-            ? ("—", "—")
-            : (gc.PauseDuration.TotalMilliseconds.ToString("0.00"), gc.HeapSizeBytes > 0 ? gc.FragmentationPercent.ToString("0.0") : "—");
-
-        return
-        [
-            new(L["Gc:Labels:PauseDuration"], pause, gc is null ? null : "ms")
-            {
-                Role = gc is null ? MoVisualRole.Neutral : model.ElevatedPause ? MoVisualRole.Warning : MoVisualRole.Info,
-                Detail = gc is null ? L["Signature:Waiting"] : L["Signature:PauseSub", Percent(gc.PauseTimePercentage)]
-            },
-            new(L["Signature:PostGcFragmentation"], frag, gc is { HeapSizeBytes: > 0 } ? "%" : null)
-            {
-                Role = gc is null ? MoVisualRole.Neutral : model.ElevatedFragmentation ? MoVisualRole.Warning : MoVisualRole.Primary,
-                Detail = gc is null ? L["Signature:Waiting"] : L["Signature:FragmentationSub", Bytes(gc.FragmentedBytes), Bytes(gc.HeapSizeBytes)]
-            },
-            new(L["Signature:Collections"], $"{Count(Snapshot.Gen0Collections)} / {Count(Snapshot.Gen1Collections)} / {Count(Snapshot.Gen2Collections)}")
-            {
-                Role = MoVisualRole.Neutral,
-                Detail = L["Signature:CollectionsSub"]
-            },
-            new(L["Signature:Policy"], MemoryAnalysisEvidence.Policy(L, Snapshot.IsServerGC))
-            {
-                Role = MoVisualRole.Info,
-                Detail = L["Signature:PolicySub", MemoryAnalysisEvidence.Latency(L, Snapshot.LatencyMode)]
-            }
-        ];
+        if (_assessment.HostStanding == HostMemoryStanding.Breached)
+            return MoRichFinding.Compose(L["Lens:Load"],
+                @<button type="button" class="mx-link mo-vl-role--error" @onclick='() => Inspect("host-load")'>@L["Lens:Host"]</button>,
+                @<strong>@Bytes(gc.MemoryLoadBytes - gc.HighMemoryLoadThresholdBytes)</strong>);
+        if (layout.Peak is not { } peak) return @<span>@L["Lens:NoDetail"]</span>;
+        if (!before && !_assessment.NeedsAttention && _assessment.HostStanding == HostMemoryStanding.Headroom)
+            return @<span>@L["Lens:Safe"]</span>;
+        if (layout.Total.Gaps == 0) return @<span>@L["Lens:NoGaps"]</span>;
+        return MoRichFinding.Compose(L["Lens:Peak"],
+            @<button type="button" class="mx-link mo-vl-role--primary" @onclick="() => Inspect(peak.Target)"
+                     @onpointerenter="() => Hover(peak.Target)" @onpointerleave="() => Hover(null)">
+                @Name(peak.Generation)<MoIcon Icon="@MoIcons.ArrowUpRight" Size=".8rem" />
+            </button>,
+            @<strong>@RatioPercent(peak.Reading.Gaps, layout.Total.Gaps)</strong>,
+            @<span>@CompactBytes(peak.Reading.Gaps)</span>);
     }
 
-    private RenderFragment Finding(MemoryAnalysisAssessment model)
+    private string GroupName(string group) => group switch
     {
-        var working = Mark(Bytes(Snapshot.WorkingSetBytes), MoVisualRole.Info);
-        var managed = Mark(Bytes(Snapshot.TotalManagedMemory), MoVisualRole.Primary);
-        if (model.Collection is not { } gc)
-            return MoRichFinding.Compose(L["Finding:NoGc"], working, managed);
+        "used" => L["Lens:Used"],
+        "large" => L["Lens:Large"],
+        "live" => L["Lens:Live"],
+        "spare" => L["Lens:Spare"],
+        "available" => L["Lens:Available"],
+        _ => L["Lens:Gaps"]
+    };
 
-        if (!model.NeedsAttention && model.HostStanding == HostMemoryStanding.Headroom)
-            return MoRichFinding.Compose(L["Finding:Calm"], working, managed, Text(Generation(gc.Generation)),
-                Text(Count(gc.GCIndex)), Mark(Milliseconds(gc.PauseDuration), MoVisualRole.Info),
-                Mark(RatioPercent(gc.FragmentedBytes, gc.HeapSizeBytes), MoVisualRole.Success),
-                Mark(Bytes(gc.HighMemoryLoadThresholdBytes), MoVisualRole.Neutral));
-
-        var findings = new List<RenderFragment>();
-        if (model.HostStanding == HostMemoryStanding.Breached)
-            findings.Add(MoRichFinding.Compose(L["Finding:Pressure"],
-                Mark(Bytes(gc.MemoryLoadBytes), MoVisualRole.Error),
-                Mark(RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes), MoVisualRole.Error),
-                Text(Bytes(gc.TotalAvailableMemoryBytes)), Mark(Bytes(gc.HighMemoryLoadThresholdBytes), MoVisualRole.Neutral)));
-
-        if (model.ElevatedFragmentation)
+    private string Caption(HeapPhase layout, string? active)
+    {
+        if (active?.Contains('/') == true)
         {
-            var mode = gc.WasCompacting ? L["Gc:Types:Compacting"] : L["Gc:Types:NonCompacting"];
-            RenderFragment[] evidence =
-            [
-                Text(Generation(gc.Generation)), Text(mode), Text(Count(gc.GCIndex)),
-                Mark(Percent(gc.FragmentationPercent), MoVisualRole.Warning), Text(Bytes(gc.FragmentedBytes))
-            ];
-            findings.Add(model.MostFragmented is { } row
-                ? MoRichFinding.Compose(L["Finding:FragmentationWithGeneration"], [.. evidence,
-                    Mark(Generation(row.Generation), MoVisualRole.Primary,
-                         MemoryAnalysisEvidence.Route(Navigation, MemoryAnalysisAssessment.GenerationTarget(row.Generation)))])
-                : MoRichFinding.Compose(L["Finding:Fragmentation"], evidence));
+            var segment = layout.Projection.Segments.FirstOrDefault(s => s.Group + "/" + s.Row?.Target == active);
+            if (segment is not null)
+            {
+                var prefix = segment.Row is { } row ? Name(row.Generation) + " · " : "";
+                return $"{prefix}{GroupName(segment.Group)} {CompactBytes(segment.Bytes)}";
+            }
         }
-
-        if (model.ElevatedPause)
-            findings.Add(MoRichFinding.Compose(L["Finding:Pause"], Mark(Milliseconds(gc.PauseDuration), MoVisualRole.Warning),
-                Mark(Percent(gc.PauseTimePercentage), MoVisualRole.Warning)));
-
-        if (model.HostStanding == HostMemoryStanding.Approaching)
-            findings.Add(MoRichFinding.Compose(L["Finding:Near"],
-                Mark(Bytes(gc.MemoryLoadBytes), MoVisualRole.Warning), Text(RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)),
-                Text(Bytes(gc.TotalAvailableMemoryBytes)), Text(Bytes(gc.HighMemoryLoadThresholdBytes)),
-                Mark(Bytes(gc.HighMemoryLoadThresholdBytes - gc.MemoryLoadBytes), MoVisualRole.Warning)));
-        else if (model.HostStanding == HostMemoryStanding.Unreported)
-            findings.Add(Text(L["Finding:HostUnreported"]));
-
-        if (model.ElevatedFinalizers && model.NoteworthyPinned)
-            findings.Add(MoRichFinding.Compose(L["Finding:Drag"], Mark(Count(gc.PinnedObjectsCount), MoVisualRole.Third),
-                Mark(Count(gc.FinalizationPendingCount), MoVisualRole.Warning)));
-        else if (model.ElevatedFinalizers)
-            findings.Add(MoRichFinding.Compose(L["Finding:Finalizers"],
-                Mark(Count(gc.FinalizationPendingCount), MoVisualRole.Warning)));
-
-        var finding = findings[0];
-        foreach (var clause in findings.Skip(1))
-            finding = MoRichFinding.Compose(L["Finding:Join"], finding, clause);
-        return MoRichFinding.Compose(L["Finding:End"], finding);
+        var focus = layout.Rows.FirstOrDefault(row => row.Target == active);
+        return focus is null ? L["Lens:Map"] : L["Lens:Read", Name(focus.Generation), CompactBytes(focus.Reading.Gaps)];
     }
-
-    private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
-
-    private static RenderFragment Mark(string value, MoVisualRole role, string? href = null) =>
-        @<MoValueMark Role="role" Href="@href">@value</MoValueMark>;
 }

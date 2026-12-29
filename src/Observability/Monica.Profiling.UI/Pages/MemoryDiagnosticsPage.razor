@@ -87,8 +87,7 @@
                 {
                     <MemorySessionComparison Baseline="baseline" Snapshot="snapshot" OnPin="PinBaseline" OnClear="_state.ClearBaseline" />
                 }
-                <MemoryAnalysisSignature Snapshot="snapshot" />
-                <MemoryGenerationLanes Snapshot="snapshot" Selected="@Inspect" />
+                <MemoryAnalysisSignature Snapshot="snapshot" Selected="@Inspect" />
                 <MemoryAnalysisDossier Snapshot="snapshot" />
                 @if (!string.IsNullOrEmpty(Inspect))
                 {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Profiling.UI.MemoryDiagnostics.Support;
 
@@ -16,10 +17,29 @@ internal static class MemoryAnalysisDisplayFormatter
     public static string Bytes(long value) => FormatBytes(value, signed: false);
 
     /// <summary>
-    /// Formats signed before-minus-after byte movement. Positive values are net decreases; zero has no sign.
+    /// Formats signed byte movement. The caller supplies the sign according to the displayed subtraction order.
     /// This value is not an exact count of freed objects, and negative movement is not a failure.
     /// </summary>
     public static string SignedBytes(long value) => FormatBytes(value, signed: true);
+
+    public static string CompactBytes(long value) => Compact(value);
+
+    public static string CellSize(long scale) => Compact(scale / (decimal)HeapProjection.CELL_COUNT);
+
+    private static string Compact(decimal value)
+    {
+        var (number, unit) = ByteParts(value, signed: false, compact: true);
+        return $"{number} {unit}";
+    }
+
+    public static MoVisualRole GroupRole(string group) => group switch
+    {
+        "used" or "live" or "heap" => MoVisualRole.Primary,
+        "large" or "occupied" => MoVisualRole.Info,
+        "spare" => MoVisualRole.Third,
+        "gaps" => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
 
     /// <summary>Formats a recorded integer count.</summary>
     public static string Count(long value) => value.ToString("N0", CultureInfo.CurrentCulture);
@@ -56,7 +76,7 @@ internal static class MemoryAnalysisDisplayFormatter
         return $"{number} {unit}";
     }
 
-    private static (string Value, string Unit) ByteParts(decimal value, bool signed)
+    private static (string Value, string Unit) ByteParts(decimal value, bool signed, bool compact = false)
     {
         var unit = 0;
         while (Math.Abs(value) >= 1024m && unit < BYTE_UNITS.Length - 1)
@@ -65,7 +85,7 @@ internal static class MemoryAnalysisDisplayFormatter
             unit++;
         }
 
-        var format = signed ? "+0.##;-0.##;0" : "0.##";
+        var format = signed ? "+0.##;-0.##;0" : compact ? "0.#" : "0.##";
         return (value.ToString(format, CultureInfo.CurrentCulture), BYTE_UNITS[unit]);
     }
 

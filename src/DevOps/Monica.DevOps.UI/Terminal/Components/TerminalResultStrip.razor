@@ -4,47 +4,26 @@
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<TerminalUIResource> L
 
-<div class="tm-result-strip">
-    <div class="tm-result-id">
-        @{
-            var label = IsPrevious && Result is not null ? L["Labels:PreviousResult"] : L["Labels:LatestResult"];
-        }
-        <span class="tm-result-label" title="@label">@label</span>
-        @if (Result is { } result)
-        {
-            <code class="mo-vl-mono" title="@result.Command">@result.Command</code>
-        }
-        else
-        {
-            <span class="tm-result-empty">@L["Facts:LatestNone"]</span>
-        }
+@if (Result is { } completed)
+{
+    var status = TerminalPresentation.Status(completed, L);
+    var label = IsPrevious ? L["Labels:PreviousResult"] : L["Labels:LatestResult"];
+    <div class="tm-result-strip @status.Role.ToCssClass()">
+        <button type="button" class="tx-outcome" title="@L["Trail:Inspect"]" @onclick="Details">
+            <MoIcon Icon="@(status.Role == MoVisualRole.Success ? MoIcons.Check : MoIcons.Error)" Size="15px" />
+            @(completed.TimedOut || completed.Canceled ? status.Label : L["Labels:ExitValue", completed.ExitCode].Value)
+        </button>
+        <span class="tx-duration mo-vl-mono">@L["Labels:DurationValue", completed.Duration.TotalSeconds.ToString("F2")]</span>
+        <code class="tx-last mo-vl-mono" title="@completed.Command">@label · @completed.Command</code>
+        <button type="button" class="tx-text" disabled="@ReuseDisabled" @onclick="@(() => Reuse.InvokeAsync(completed.Command))">
+            <MoIcon Icon="@MoIcons.ArrowUpLeft" Size="15px" />@L["Trail:Reuse"]
+        </button>
+        <button type="button" class="tx-text" @onclick="Details">@L["Actions:Details"]<MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></button>
     </div>
-    @if (Result is { } completed)
-    {
-        var status = TerminalPresentation.Status(completed, L);
-        <div class="tm-result-meta">
-            <span class="mo-vl-status mo-vl-status--pill @status.Role.ToCssClass()">
-                <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Label
-            </span>
-            <span class="tm-result-kv">@L["Labels:ExitCode"] <code class="mo-vl-mono">@completed.ExitCode</code></span>
-            <span class="tm-result-kv">@L["Labels:Duration"] <code class="mo-vl-mono">@L["Labels:DurationValue", completed.Duration.TotalSeconds.ToString("F2")]</code></span>
-            @if (completed.WorkingDirectory != SessionDirectory)
-            {
-                <span class="tm-result-directory mo-vl-mono" title="@completed.WorkingDirectory">@@ @TerminalPresentation.Leaf(completed.WorkingDirectory)</span>
-            }
-        </div>
-        <div class="tm-result-actions">
-            <button type="button" class="mo-button" data-variant="text" data-size="small"
-                    disabled="@ReuseDisabled" @onclick="@(() => Reuse.InvokeAsync(completed.Command))"><MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Actions:Reuse"]</button>
-            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                    @onclick="Details">@L["Actions:Details"]</button>
-        </div>
-    }
-</div>
+}
 
 @code {
     [Parameter] public TerminalCommandResultSnapshot? Result { get; set; }
-    [Parameter, EditorRequired] public string SessionDirectory { get; set; } = string.Empty;
     [Parameter] public bool IsPrevious { get; set; }
     [Parameter] public bool ReuseDisabled { get; set; }
     [Parameter] public EventCallback<string> Reuse { get; set; }

@@ -1,43 +1,10 @@
-.tm-composer {
-    padding: 14px 16px 15px;
-    border-top: 1px solid var(--mo-color-divider);
-    background: color-mix(in srgb, var(--mo-color-surface-muted) 45%, var(--mo-color-surface));
-}
-.tm-composer-row {
+.tm-composer-row, .tm-prompt-tag, .tm-composer-field, .tm-timeout-pick, .tm-composer-help {
     display: flex;
     align-items: center;
-    gap: 10px;
-}
-.tm-composer-field {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
     min-width: 0;
-    height: 38px;
-    padding: 0 10px 0 6px;
-    border-radius: var(--mo-input-border-radius, 6px);
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent);
 }
-.tm-composer-field:focus-within {
-    box-shadow: inset 0 0 0 1.5px var(--mo-color-accent), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent);
-}
-.tm-prompt-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex: none;
-    height: 26px;
-    padding: 0 8px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
-    color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text));
-    font-size: 12px;
-    font-weight: 600;
-    max-width: 150px;
-}
-.tm-prompt-tag span {
+.tm-prompt-tag span, .tm-composer-help .mo-vl-mono {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -45,81 +12,80 @@
 .tm-composer-input {
     flex: 1;
     min-width: 0;
-    height: 100%;
-    border: 0;
-    outline: 0;
     background: transparent;
-    color: var(--mo-color-text);
-    font-size: 13px;
+    color: var(--tx-text);
+    border: none;
+    outline: none;
+    padding: 0;
 }
-.tm-composer-input::placeholder {
-    color: var(--mo-color-text-muted);
-    font-family: var(--mo-font-family-body);
-}
-.tm-composer-input:disabled {
-    color: var(--mo-color-text-disabled);
-}
-.tm-timeout-pick {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+.tm-composer-input:focus-visible { outline: none; }
+.tm-composer-input::placeholder { color: var(--tx-soft); }
+.tm-composer { flex: none; padding: 12px 16px 11px; }
+.tm-composer-row {
     gap: 7px;
-    height: 38px;
-    flex: 0 0 168px;
-    min-width: 0;
-    border-radius: var(--mo-input-border-radius, 6px);
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-    color: var(--mo-color-text-muted);
+    padding: 6px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx-lilac) 38%, var(--tx-base));
+    border-radius: 9px;
+    background: var(--tx-up);
 }
-.tm-timeout-pick ::deep .tm-timeout-icon {
-    position: absolute;
-    z-index: 1;
-    inset-inline-start: 9px;
-    pointer-events: none;
+.tm-composer-row:focus-within { box-shadow: inset 0 0 0 1.5px var(--tx-lilac); }
+.tm-composer-field { flex: 1; gap: 9px; min-height: 34px; }
+.tm-prompt-tag {
+    flex: none;
+    max-width: min(36%, 230px);
+    padding-left: 7px;
+    color: var(--tx-aqua);
+    font-size: 13.5px;
+    gap: 7px;
+    font-weight: 550;
 }
-.tm-timeout-pick .tm-timeout {
-    min-width: 0;
-    width: 100%;
-    margin: 0;
-    padding-inline-start: 29px;
-    font-size: 12px;
-    border: 0;
+.tm-prompt-tag b { color: var(--tx-green); }
+.tm-composer-input { font-size: 14px; }
+.tm-composer-input::placeholder { font-family: var(--mo-font-family-body); font-size: 13px; }
+.tm-timeout-pick { color: var(--tx-soft); gap: 4px; border-left: 1px solid var(--tx-rule); padding: 0 4px 0 10px; }
+.tm-timeout-pick select {
+    color: var(--tx-text);
     background: transparent;
-    box-shadow: none;
+    border: none;
+    font-size: 12.5px;
+    cursor: pointer;
 }
-.tm-timeout-pick:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
+.tm-timeout-pick option { background: var(--tx-base); }
+.tm-composer-help { margin-top: 8px; font-size: 12px; gap: 9px; color: var(--tx-soft); flex-wrap: wrap; }
+.tx-help-history { margin-left: auto; }
+.tx-help-history kbd {
+    font-size: 12px;
+    background: var(--tx-up);
+    border: 1px solid var(--tx-rule);
+    padding: 1px 3px;
+    color: var(--tx-text);
+    border-radius: 3px;
+}
+.tx-retention { margin-left: auto; font-size: 12px; }
+
+.tm-composer-help > .tx-text { max-width: 100%; }
+.tm-timeout-pick select { min-width: 0; }
 .tm-composer-row .tm-submit {
     --mo-icon-size: 15px;
-    min-height: 38px;
-    gap: 7px;
+    min-height: 34px;
     padding: 0 16px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--mo-color-surface) 18%, transparent),
-        0 1px 2px color-mix(in srgb, var(--mo-color-text) 16%, transparent);
+    gap: 7px;
     font-size: 13px;
-    font-weight: 600;
-    line-height: 1.5;
-}
-[data-theme$="-dark"] .tm-composer-row .tm-submit {
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--mo-color-text) 16%, transparent),
-        0 1px 2px color-mix(in srgb, var(--mo-color-shadow) 30%, transparent);
 }
 .tm-composer-row .tm-submit:disabled {
-    background-color: var(--mo-color-accent) !important;
-    color: var(--mo-color-on-accent) !important;
-    opacity: .5;
+    background-color: var(--mo-color-accent);
+    color: var(--mo-color-on-accent);
+    opacity: .52;
 }
-.tm-composer-help {
-    margin-top: 8px;
-    max-width: 72ch;
-    color: var(--mo-color-text-muted);
-    font-size: 12px;
+@container terminal-stage (max-width: 670px) {
+    .tm-composer-help > span:not(.tx-retention) { display: none; }
 }
-@container terminal (max-width: 680px) {
-    .tm-composer { padding: 12px; }
+@container terminal-stage (max-width: 525px) {
+    .tm-composer { padding: 10px; }
     .tm-composer-row { flex-wrap: wrap; }
     .tm-composer-field { flex: 1 1 100%; }
-    .tm-timeout-pick { flex: 1 1 140px; }
-    .tm-composer-row .tm-submit { flex: 1 1 auto; }
+    .tm-composer-input { min-height: 36px; }
+    .tm-timeout-pick { border-left: none; margin-right: auto; }
+    .tm-composer-row .tm-submit { min-height: 30px; }
+    .tx-retention { display: none; }
 }

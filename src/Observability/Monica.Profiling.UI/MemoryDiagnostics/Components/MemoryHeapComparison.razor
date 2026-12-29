@@ -1,0 +1,115 @@
+@inject NavigationManager Navigation
+
+@{
+    var before = Heap.Before!;
+    var after = Heap.After;
+    var points = Heap.PercentagePoints;
+    var steps = HeapChange.Steps(before, after, Measure);
+    var min = Math.Min(0, steps.Min(step => step.End));
+    var max = Math.Max(0, steps.Max(step => step.End));
+    var label = Measure switch { "heap" => L["Lens:Change:Heap"], "occupied" => L["Lens:Change:Occupied"], _ => L["Lens:Change:Gaps"] };
+    var title = L["Lens:Change:Combined"].Value;
+    var equation = Change(Measure);
+    string Top(long amount) => min == max ? "50%" : TrackWidth(max - amount, max - min);
+}
+
+<div class="mx-change">
+    <div class="mx-balance">
+        <div class="mx-shift" aria-live="polite">
+            <span class="mx-label">@L["Lens:Change:Change"]</span>
+            <div class="mx-display">
+                @(points?.ToString("+0.00;-0.00;0.00") ?? "—")
+                @if (points.HasValue)
+                {
+                    <small>@L["Lens:Change:Points"]</small>
+                }
+            </div>
+            <p>@Explanation(points, after.Total.Gaps - before.Total.Gaps)</p>
+        </div>
+        <div class="mx-amounts" role="group" aria-label="@L["Lens:Change:Values"]">
+            @Choice("heap", L["Lens:Change:Heap"])
+            @Choice("occupied", L["Lens:Change:Occupied"])
+            @Choice("gaps", L["Lens:Change:Gaps"])
+        </div>
+    </div>
+    <div class="mx-layers">
+        <div class="mx-mirrors">
+            @Twin(true, L["Lens:Before"], before.Total.Rate)
+            @Twin(false, L["Lens:After"], after.Total.Rate)
+        </div>
+        <div class="mx-measure-note">
+            <span>@L["Lens:Change:Scale"]</span><span>@L["Lens:Unit", CellSize(Heap.Scale)]</span>
+        </div>
+    </div>
+    <div class="mx-cascade">
+        <div class="mx-water-title">
+            <h3>@L["Lens:Change:Waterfall", label]</h3><span>@L["Lens:Change:Basis"]</span>
+        </div>
+        <div class="mx-steps" data-lanes="wrap" data-axis="horizontal" @onpointerleave="Clear"
+             style="--mx-origin:@Top(0);--mx-count:@steps.Length" role="group" aria-label="@L["Lens:Change:Pin"]">
+            @for (var index = 0; index < steps.Length; index++)
+            {
+                var step = steps[index];
+                var row = after.Rows[index];
+                var target = row.Target;
+                var name = MemoryAnalysisEvidence.Generation(L, row.Generation);
+                var role = step.Delta switch { < 0 => MoVisualRole.Success, > 0 => MoVisualRole.Primary, _ => MoVisualRole.Neutral };
+                var height = max == min ? "0%" : TrackWidth(Math.Abs(step.Delta), max - min);
+                if (target == Active)
+                {
+                    title = name;
+                    equation = step;
+                }
+                <button type="button" class="mx-step @role.ToCssClass() @(target == Active ? "active" : null) @(step.Delta == 0 ? "flat" : null)"
+                        data-lane="@target" style="--mx-from:@Top(step.Start);--mx-start:@Top(Math.Max(step.Start, step.End));--mx-end:@Top(step.End);--mx-height:@height"
+                        aria-label="@L["Lens:Change:Step", name, SignedBytes(step.Delta), Bytes(step.Before), Bytes(step.After)]"
+                        @onpointerenter="() => Hover.InvokeAsync(target)" @onfocus="() => Hover.InvokeAsync(target)" @onblur="Clear"
+                        @onclick="() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target))">
+                    <span class="mx-step-rail" aria-hidden="true"><i></i></span>
+                    <span class="mx-step-label">@name</span><b>@SignedBytes(step.Delta)</b>
+                </button>
+            }
+        </div>
+        <div class="mx-equation" aria-live="polite" aria-atomic="true">
+            <strong>@title</strong><span>@Bytes(equation.Before)<MoIcon Icon="@MoIcons.ArrowRight" Size=".875rem" />@Bytes(equation.After)</span>
+            <b>@(equation.Delta == 0 ? L["Lens:Change:Unchanged"] : SignedBytes(equation.Delta))</b>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HeapComposition Heap { get; set; } = null!;
+    [Parameter, EditorRequired] public required string Measure { get; set; }
+    [Parameter] public string? Active { get; set; }
+    [Parameter] public EventCallback<string?> Hover { get; set; }
+    [Parameter] public EventCallback<string> Choose { get; set; }
+
+    private Task Clear() => Hover.InvokeAsync(null);
+
+    private HeapChange Change(string measure) => new(Heap.Before!.Total.Amount(measure), Heap.After.Total.Amount(measure));
+
+    private RenderFragment Choice(string id, string name)
+    {
+        var change = Change(id);
+        return @<button type="button" class="mx-amount @GroupRole(id).ToCssClass()" aria-pressed="@(id == Measure ? "true" : "false")"
+                        @onclick="() => Choose.InvokeAsync(id)">
+            <i></i><span>@name</span><b>@SignedBytes(change.Delta)</b>
+            <span class="mx-amount-pair">@CompactBytes(change.Before)<MoIcon Icon="@MoIcons.ArrowRight" Size=".8rem" />@CompactBytes(change.After)</span>
+        </button>;
+    }
+
+    private RenderFragment Twin(bool before, string name, double? rate) =>
+        @<div class="mx-twin">
+            <div class="mx-ratio"><span>@name</span><strong>@(rate is null ? "—" : $"{rate:0.00}%")</strong></div>
+            <MemoryStrataPanel Before="before" Active="@Active" Measure="@Measure" Hover="Hover" />
+        </div>;
+
+    private string Explanation(double? points, long delta) => points switch
+    {
+        null => L["Lens:Change:NoRate"],
+        > 0 when delta < 0 => L["Lens:Change:Shrank"],
+        < 0 when delta > 0 => L["Lens:Change:Grew"],
+        0 => L["Lens:Change:Equal"],
+        _ => L["Lens:Change:Fraction"]
+    };
+}

@@ -11,7 +11,8 @@
 @inject IJSRuntime JSRuntime
 
 <div class="tm-transcript @(WrapLines ? null : "is-nowrap") @(ShowTimestamps ? null : "no-time")"
-     @ref="_output" tabindex="0" role="region" aria-label="@L["Labels:Transcript"]">
+     @ref="_output" tabindex="0" role="region" aria-label="@L["Labels:Transcript"]" @onkeydown="OnKeyDownAsync"
+     data-scoped="@(View.IsScoped ? "true" : "false")">
     @if (Session.RemovedOutputLines > 0)
     {
         <div class="tm-trunc-bar">
@@ -59,23 +60,31 @@
     }
     else
     {
-        var needle = View.Search.Trim();
         <div class="tm-lines mo-vl-mono">
             @foreach (var line in View.Lines)
             {
                 var input = line.Frame.Stream == TerminalOutputStreams.Input;
-                var selected = SelectedTurn is not null && ReferenceEquals(line.Turn?.FirstFrame, SelectedTurn);
-                <div @key="line.Number" data-line="@line.Number"
+                var selected = input && line.Turn == View.Selected;
+                <div @key="line.Number" data-line="@line.Number" data-turn-id="@(input ? line.Turn?.Key : null)"
                      class="tm-line is-@line.Frame.Stream @(input ? "is-turn-start" : null) @(selected ? "is-turn-highlight" : null)">
-                    <span class="tm-line-no" aria-hidden="true">@line.Number</span>
+                    @if (!input && line.Turn is { } turn)
+                    {
+                        <button type="button" class="tm-line-no tx-jump" aria-label="@L["Trail:Context", line.Number]"
+                                title="@L["Trail:Context", line.Number]" @onclick="@(() => Pick.InvokeAsync(turn.Key))">@line.Number</button>
+                    }
+                    else
+                    {
+                        <span class="tm-line-no" aria-hidden="true">@(input ? "❯" : line.Number.ToString())</span>
+                    }
                     @if (ShowTimestamps) { <span class="tm-line-time">@UiTime.FormatTime(line.Frame.Timestamp)</span> }
                     <span class="tm-line-cue" title="@TerminalTranscriptView.StreamLabel(line.Frame.Stream, L)">
                         <span class="tm-visually-hidden">@TerminalTranscriptView.StreamLabel(line.Frame.Stream, L)</span>
-                        <span aria-hidden="true">@TerminalTranscriptView.Cue(line.Frame.Stream)</span>
+                        <span aria-hidden="true">@(input && !Windows ? "$" : TerminalTranscriptView.Cue(line.Frame.Stream))</span>
                     </span>
-                    <span class="tm-line-text">@foreach (var part in TerminalTranscriptView.Highlight(line.Text, needle))
+                    <span class="tm-line-text">@foreach (var part in line.Parts)
                         {
-                            if (part.Match) { <mark class="tm-mark">@part.Text</mark> }
+                            if (part.Class == "tm-mark") { <mark class="tm-mark">@part.Text</mark> }
+                            else if (part.Class is not null) { <span class="@part.Class">@part.Text</span> }
                             else { @part.Text }
                         }</span>
                     @if (input)
@@ -99,7 +108,9 @@
     [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
     [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
     [Parameter] public IReadOnlyList<string> Examples { get; set; } = [];
-    [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
+    [Parameter] public EventCallback<string?> Pick { get; set; }
+    [Parameter] public bool Windows { get; set; }
+    [Parameter] public bool TrailOpen { get; set; }
     [Parameter] public bool ReuseDisabled { get; set; }
     [Parameter] public bool ShowTimestamps { get; set; }
     [Parameter] public bool WrapLines { get; set; }
@@ -110,16 +121,19 @@
     private ElementReference _output;
     private TerminalScrollInteropSession? _interop;
     private TerminalTranscriptView? _rendered;
-    private bool _renderedTime, _renderedWrap, _retired;
+    private bool _renderedTime, _renderedWrap, _renderedTrail, _retired;
     private string? _failure;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_retired) return;
         _interop ??= new(JSRuntime, StateChangedAsync);
-        if (ReferenceEquals(_rendered, View) && _renderedTime == ShowTimestamps && _renderedWrap == WrapLines) return;
-        (_rendered, _renderedTime, _renderedWrap) = (View, ShowTimestamps, WrapLines);
-        await UpdateAsync();
+        if (ReferenceEquals(_rendered, View) && _renderedTime == ShowTimestamps &&
+            _renderedWrap == WrapLines && _renderedTrail == TrailOpen) return;
+        var scopeChanged = _rendered is null || _rendered.TurnKey != View.TurnKey ||
+            _rendered.Stream != View.Stream || _rendered.Search != View.Search;
+        (_rendered, _renderedTime, _renderedWrap, _renderedTrail) = (View, ShowTimestamps, WrapLines, TrailOpen);
+        await UpdateAsync(scopeChanged: scopeChanged);
     }
 
     private Task StateChangedAsync(bool compact, bool paused) => InvokeAsync(async () =>
@@ -128,14 +142,15 @@
     });
 
     internal Task RevealLatestAsync() => UpdateAsync(reveal: true);
-    internal Task JumpToLineAsync(int line) => UpdateAsync(line: line);
+    private Task OnKeyDownAsync(KeyboardEventArgs args) =>
+        args.Key == "Escape" && View.IsScoped ? Pick.InvokeAsync(null) : Task.CompletedTask;
 
-    private async Task UpdateAsync(bool reveal = false, int? line = null)
+    private async Task UpdateAsync(bool reveal = false, bool scopeChanged = false)
     {
         if (_retired || _interop is null) return;
         try
         {
-            await _interop.UpdateAsync(_output, reveal, line);
+            await _interop.UpdateAsync(_output, reveal, scopeChanged);
             if (!_retired && _failure is not null)
             {
                 _failure = null;

@@ -22,6 +22,7 @@ public partial class TerminalPage
     private static readonly MoDialogOptions SessionDialogOptions = new() { Width = "37.5rem" };
 
     [SupplyParameterFromQuery(Name = "session")] private string? SessionQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "turn")] private string? TurnQuery { get; set; }
     [SupplyParameterFromQuery(Name = "stream")] private string? StreamQuery { get; set; }
     [SupplyParameterFromQuery(Name = "q")] private string? SearchQuery { get; set; }
     [SupplyParameterFromQuery(Name = "sheet")] private string? SheetQuery { get; set; }
@@ -38,9 +39,13 @@ public partial class TerminalPage
     private Task? _retirement;
     private string? _locationSession, _renderedSession, _sheet;
     private string _stream = TerminalTranscriptView.ALL, _search = string.Empty, _historySearch = string.Empty;
-    private TerminalOutputLine? _selectedTurn, _jumpRequested, _followAnchor;
+    private TerminalOutputLine? _followAnchor;
+    private string? _turnKey;
+    private bool? _trailOverride;
+    private bool TrailOpen => _trailOverride ?? !_compact;
+    private bool MissingSession => !string.IsNullOrEmpty(SessionQuery) && _visit.Sessions.All(session => session.Id != SessionQuery);
     private Exception? _loggedNotification;
-    private bool _compact = true, _inlineHistory, _timestamps = true, _wrapLines = true;
+    private bool _compact = true, _timestamps = true, _wrapLines = true;
     private bool _followPaused, _presentingDialog, _disposed;
 
     /// <inheritdoc />
@@ -59,6 +64,7 @@ public partial class TerminalPage
             _visit.SetRouteSelection(SessionQuery);
         }
 
+        _turnKey = string.IsNullOrEmpty(TurnQuery) ? null : TurnQuery;
         _stream = FilterStreams.Contains(StreamQuery, StringComparer.Ordinal) ? StreamQuery! : TerminalTranscriptView.ALL;
         _search = SearchQuery ?? string.Empty;
         _sheet = SheetQuery is "host" or "history" or "result" or "current" or "failure" ? SheetQuery : null;
@@ -80,13 +86,6 @@ public partial class TerminalPage
         {
             _loggedNotification = error;
             Logger.LogError(error, "Terminal visit publication failed");
-        }
-
-        if (_jumpRequested is { } frame && _transcript is { } transcript &&
-            _view?.Lines.FirstOrDefault(line => ReferenceEquals(line.Turn?.FirstFrame, frame)) is { } target)
-        {
-            _jumpRequested = null;
-            await transcript.JumpToLineAsync(target.Number);
         }
 
         if (_sheet is not null || _presentingDialog || _visit.TakeFocusIntent() is not { } intent) return;
@@ -113,7 +112,7 @@ public partial class TerminalPage
         if (_renderedSession == _visit.SelectedSessionId) return;
         _renderedSession = _visit.SelectedSessionId;
         _followPaused = false;
-        _selectedTurn = _jumpRequested = _followAnchor = null;
+        _followAnchor = null;
     }
 
     private static IReadOnlyList<string> ExamplesFor(TerminalEnvironmentSnapshot environment)
@@ -125,12 +124,11 @@ public partial class TerminalPage
 
     private TerminalTranscriptView ReadTranscript(TerminalSessionSnapshot session)
     {
+        if (MissingSession) _turnKey = null;
         if (_view is null || _view.SessionId != session.Id || _view.Revision != session.Revision ||
-            _view.Stream != _stream || _view.Search != _search)
+            _view.Stream != _stream || _view.Search != _search || _view.TurnKey != _turnKey)
         {
-            _view = new(session, _stream, _search, L);
-            if (_selectedTurn is not null && !_view.Turns.Any(turn => ReferenceEquals(turn.FirstFrame, _selectedTurn)))
-                _selectedTurn = _jumpRequested = null;
+            _view = new(session, _stream, _search, _turnKey, L);
         }
         return _view;
     }
@@ -141,6 +139,7 @@ public partial class TerminalPage
         var uri = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["session"] = session,
+            ["turn"] = _turnKey,
             ["stream"] = _stream == TerminalTranscriptView.ALL ? null : _stream,
             ["q"] = _search.Length == 0 ? null : _search,
             ["sheet"] = sheet,
@@ -153,6 +152,7 @@ public partial class TerminalPage
     private void ResetViewForSession(string? id)
     {
         _stream = TerminalTranscriptView.ALL;
+        _turnKey = null;
         _search = _historySearch = string.Empty;
         Navigate(id, null, replace: false);
     }
@@ -181,11 +181,13 @@ public partial class TerminalPage
     private void OpenSheet(string sheet) => Navigate(_visit.SelectedSessionId, sheet, replace: false);
     private void CloseSheet() => Navigate(_visit.SelectedSessionId, null, replace: false);
 
-    private void ToggleHistory()
+    private void PickTurn(string? key)
     {
-        if (!_compact) _inlineHistory = !_inlineHistory;
-        else if (_sheet == "history") CloseSheet();
-        else OpenSheet("history");
+        _turnKey = key;
+        _stream = TerminalTranscriptView.ALL;
+        _search = string.Empty;
+        if (_compact) _trailOverride = false;
+        Navigate(_visit.SelectedSessionId, _sheet, replace: key is null);
     }
 
     private async Task ReuseAsync(string command)
@@ -210,11 +212,23 @@ public partial class TerminalPage
 
     private async Task ClearAsync()
     {
+        if (!_visit.CanEditDraft) return;
+        var id = _visit.SelectedSessionId;
         await _visit.ClearOutputAsync();
-        if (!_disposed && _visit.OperationFailure is null) Notifications.Publish(RuntimeLocalizer["Messages:OutputCleared"], MoNoticeKind.Success);
+        if (_disposed || _visit.OperationFailure is not null || _visit.SelectedSessionId != id) return;
+        PickTurn(null);
+        Notifications.Publish(RuntimeLocalizer["Messages:OutputCleared"], MoNoticeKind.Success);
     }
 
-    private Task RunAsync(int seconds) => _visit.StartCommandAsync(seconds);
+    private async Task RunAsync(int seconds)
+    {
+        if (!_visit.CanRun) return;
+        var id = _visit.SelectedSessionId;
+        await _visit.StartCommandAsync(seconds);
+        if (_disposed || _visit.OperationFailure is not null || _visit.SelectedSessionId != id) return;
+        if (_view?.IsScoped == true) PickTurn(null);
+        else if (_followPaused) await RevealLatestAsync();
+    }
 
     private async Task CancelAsync(string sessionId, string commandId)
     {
@@ -223,16 +237,10 @@ public partial class TerminalPage
             Notifications.Publish(L["Messages:CancelRequested"], MoNoticeKind.Info);
     }
 
-    private void JumpTurn(TerminalOutputLine? turn)
-    {
-        _selectedTurn = _jumpRequested = turn;
-        if (turn is not null && _view?.Lines.Any(line => ReferenceEquals(line.Turn?.FirstFrame, turn)) != true)
-            ResetFilter();
-    }
-
     private void FollowChanged((string SessionId, bool Compact, bool Paused) state)
     {
         if (_disposed || _visit.ActiveSession is not { } session || state.SessionId != session.Id) return;
+        if (_compact != state.Compact) _trailOverride = null;
         _compact = state.Compact;
         if (_followPaused != state.Paused)
             _followAnchor = state.Paused ? session.Output.LastOrDefault() : null;

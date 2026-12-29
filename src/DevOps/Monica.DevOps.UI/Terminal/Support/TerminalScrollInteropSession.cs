@@ -17,8 +17,8 @@ internal sealed class TerminalScrollInteropSession(
     private Task? _retirement;
     private bool _retired;
 
-    /// <summary>Updates the rendered output and its nearest workspace; only an explicit reveal resets a paused reader to the end.</summary>
-    internal Task<bool> UpdateAsync(ElementReference outputRoot, bool revealLatest = false, int? line = null) =>
+    /// <summary>Updates the transcript and command trail. Scope changes restart reading at the first match or the unfiltered end.</summary>
+    internal Task<bool> UpdateAsync(ElementReference outputRoot, bool revealLatest = false, bool scopeChanged = false) =>
         AdmitAsync(async () =>
         {
             await _gate.WaitAsync();
@@ -34,7 +34,7 @@ internal sealed class TerminalScrollInteropSession(
                         "createTerminalScroller", outputRoot, _receiver);
                 }
                 if (IsRetired()) return false;
-                return await _controller.InvokeAsync<bool>("update", revealLatest, line);
+                return await _controller.InvokeAsync<bool>("update", revealLatest, scopeChanged);
             }
             finally { _gate.Release(); }
         });

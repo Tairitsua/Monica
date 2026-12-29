@@ -9,7 +9,7 @@
     <div class="tm-composer-row">
         <div class="tm-composer-field">
             <span class="tm-prompt-tag mo-vl-mono" title="@Session.WorkingDirectory">
-                <span>@TerminalPresentation.Leaf(Session.WorkingDirectory)</span>
+                <span>@Session.WorkingDirectory</span>
                 <b>@(Environment.OperatingSystemFamily == "Windows" ? ">" : "$")</b>
             </span>
             <input @ref="_input" type="text" class="tm-composer-input mo-vl-mono" value="@_initialDraft"
@@ -19,7 +19,7 @@
         </div>
         <div class="tm-timeout-pick">
             <MoIcon Class="tm-timeout-icon" Icon="@MoIcons.Timer" Size="14px" />
-            <select class="mo-input tm-timeout" @bind="_timeoutSeconds" disabled="@Disabled" aria-label="@L["Labels:Timeout"]">
+            <select class="tm-timeout" @bind="_timeoutSeconds" disabled="@Disabled" aria-label="@L["Labels:Timeout"]">
                 @foreach (var timeout in _presets)
                 {
                     <option value="@timeout">@TimeoutLabel(timeout)</option>
@@ -29,7 +29,17 @@
         <button type="submit" class="mo-button tm-submit" data-tone="primary" data-variant="filled" data-size="small"
                 disabled="@(!CanRun)"><MoIcon Icon="@MoIcons.Play" />@L["Actions:Run"]</button>
     </div>
-    <p class="tm-composer-help">@L["Input:Helper"]</p>
+    <div class="tm-composer-help">
+        <button type="button" class="tx-text" title="@Environment.ShellPath" @onclick="@(() => OpenSheet.InvokeAsync("host"))">
+            <MoIcon Icon="@MoIcons.Terminal" Size="14px" />
+            <span class="mo-vl-mono">@TerminalPresentation.Leaf(Environment.ShellPath) @string.Join(" ", Environment.ShellArguments)</span>
+        </button>
+        <span>@L["Input:Helper"]</span>
+        <button type="button" class="tx-text tx-help-history" @onclick="@(() => OpenSheet.InvokeAsync("history"))">
+            <kbd>↑</kbd><kbd>↓</kbd>@L["Labels:History"]
+        </button>
+        <span class="tx-retention mo-vl-mono" title="@L["Trail:Retained"]">@Session.Output.Length.ToString("N0") / @Environment.MaxOutputLines.ToString("N0")</span>
+    </div>
 </form>
 
 @code {
@@ -45,6 +55,7 @@
     [Parameter] public EventCallback<string> DraftChanged { get; set; }
     [Parameter] public EventCallback<string> Recall { get; set; }
     [Parameter] public EventCallback<int> Run { get; set; }
+    [Parameter] public EventCallback<string> OpenSheet { get; set; }
 
     private int[] _presets = [];
     private TerminalEnvironmentSnapshot? _lastEnvironment;

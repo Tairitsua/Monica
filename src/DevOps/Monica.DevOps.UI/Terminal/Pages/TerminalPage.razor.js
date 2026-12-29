@@ -10,11 +10,17 @@ export function createTerminalScroller(element, receiver) {
     let scrollbarPointer = null;
     let touch = null;
     let lastScrollTop = element.scrollTop;
+    let lines = null;
+    let trail = null;
+    let selectedTurn = null;
+    let latestTurn = null;
+    let focusOnReveal = false;
     let document = element.ownerDocument;
     let workspace = element.closest(".tm-stage");
     let page = workspace.closest(".tm-page");
     const wide = matchMedia("(min-width: 1160px)");
 
+    const scoped = () => element.dataset.scoped === "true";
     const atEnd = () => element.scrollHeight - element.scrollTop - element.clientHeight <= 24;
     const publish = () => {
         if (disposed) return;
@@ -39,32 +45,52 @@ export function createTerminalScroller(element, receiver) {
             pump();
         });
     };
-    const update = (revealLatest = false, line = null) => {
+    const syncTrail = () => {
+        const list = workspace.querySelector(".tx-scroll");
+        const selected = list?.querySelector('[aria-pressed="true"]');
+        const latest = list?.lastElementChild;
+        if (trail === list && selectedTurn === selected && latestTurn === latest) return;
+        trail = list;
+        selectedTurn = selected;
+        latestTurn = latest;
+        if (!list) return;
+        if (!selected) list.scrollTop = list.scrollHeight;
+        else if (selected.offsetTop < list.scrollTop) list.scrollTop = selected.offsetTop;
+        else if (selected.offsetTop + selected.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = selected.offsetTop + selected.offsetHeight - list.clientHeight;
+    };
+    const update = (revealLatest = false, scopeChanged = false) => {
         if (disposed) return false;
-        if (revealLatest) {
+        const content = element.querySelector(".tm-lines");
+        if (content !== lines) {
+            if (lines) resize.unobserve(lines);
+            lines = content;
+            if (lines) resize.observe(lines);
+        }
+        if (revealLatest || scopeChanged) {
             following = true;
             scrollIntent = null;
             scrollbarPointer = null;
+            focusOnReveal = revealLatest;
+            if (scopeChanged) {
+                element.scrollLeft = 0;
+                if (scoped()) element.scrollTop = 0;
+            }
         }
         if (frame !== null) cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
             frame = null;
             if (disposed || !element?.isConnected) return;
-            const row = line === null ? null : element.querySelector('[data-line="' + line + '"]');
-            if (row) {
-                following = false;
-                scrollIntent = null;
-                row.scrollIntoView({ block: "nearest", inline: "nearest" });
-            } else if (following) {
-                element.scrollTop = element.scrollHeight;
-            }
-            if (revealLatest) element.focus({ preventScroll: true });
+            if (following && !scoped()) element.scrollTop = element.scrollHeight;
+            syncTrail();
+            if (focusOnReveal) element.focus({ preventScroll: true });
+            focusOnReveal = false;
             publish();
         });
         return !following;
     };
     const onScroll = () => {
-        if (disposed) return;
+        if (disposed || scoped()) return;
         // Layout, anchoring, and our own writes do not change the user's follow choice.
         if (scrollbarPointer === null && scrollIntent === "toward-latest" &&
             element.scrollTop > lastScrollTop && atEnd()) {
@@ -76,7 +102,7 @@ export function createTerminalScroller(element, receiver) {
         publish();
     };
     const beginScroll = direction => {
-        if (disposed || scrollbarPointer !== null) return;
+        if (disposed || scoped() || scrollbarPointer !== null) return;
         lastScrollTop = element.scrollTop;
         if (direction < 0) {
             scrollIntent = null;
@@ -96,7 +122,7 @@ export function createTerminalScroller(element, receiver) {
         if (!event.defaultPrevented && !event.ctrlKey) beginScroll(event.deltaY);
     };
     const onKeyDown = event => {
-        if (event.defaultPrevented || event.altKey || event.metaKey) return;
+        if (event.target !== element || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
         if (["ArrowUp", "PageUp", "Home"].includes(event.key) || event.key === " " && event.shiftKey) {
             beginScroll(-1);
         } else if (["ArrowDown", "PageDown", "End"].includes(event.key) || event.key === " ") {
@@ -117,7 +143,7 @@ export function createTerminalScroller(element, receiver) {
         if (touch && [...event.changedTouches].some(point => point.identifier === touch.id)) touch = null;
     };
     const onPointerDown = event => {
-        if (disposed || event.button !== 0 || event.pointerType !== "mouse" ||
+        if (disposed || scoped() || event.button !== 0 || event.pointerType !== "mouse" ||
             element.scrollHeight <= element.clientHeight) return;
         const bounds = element.getBoundingClientRect();
         const style = getComputedStyle(element);
@@ -151,8 +177,17 @@ export function createTerminalScroller(element, receiver) {
         }
         const keys = target.dataset.terminalKeys === "draft"
             ? ["Enter", "ArrowUp", "ArrowDown"]
-            : ["ArrowLeft", "ArrowRight", "Home", "End"];
-        if (keys.includes(event.key)) event.preventDefault();
+            : ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        if (target.dataset.terminalKeys !== "trail") return;
+        const buttons = [...target.querySelectorAll("button:not(:disabled)")];
+        const at = buttons.indexOf(event.target);
+        if (at < 0) return;
+        const delta = ["ArrowUp", "ArrowLeft"].includes(event.key) ? -1 : 1;
+        const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+            (at + delta + buttons.length) % buttons.length;
+        buttons[next].focus();
     };
     const stopWatchingDraft = watchTerminalDraft(page);
     page.addEventListener("keydown", onWorkbenchKeyDown);
@@ -198,6 +233,7 @@ export function createTerminalScroller(element, receiver) {
         touch = null;
         shutdownPromise = (async () => {
             if (callback) await callback.catch(() => {});
+            lines = trail = selectedTurn = latestTurn = null;
             element = null;
             workspace = null;
             receiver = null;

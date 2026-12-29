@@ -1,0 +1,69 @@
+@using Monica.DevOps.UI.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.UI.Terminal.State
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<TerminalUIResource> L
+@inject MoTimeFormatter UiTime
+
+<aside class="tx-index" id="tm-command-trail" aria-label="@L["Trail:Title"]">
+    <header>
+        <div>
+            <MoIcon Icon="@MoIcons.ListTree" Size="17px" />
+            <h2>@L["Trail:Title"]</h2>
+            <span class="tm-count mo-vl-mono">@View.CommandTurnCount.ToString("N0")</span>
+        </div>
+        <button type="button" class="mo-button" data-variant="text" data-size="small"
+                aria-pressed="@(View.Selected is null ? "true" : "false")" @onclick="@(() => Pick.InvokeAsync(null))">
+            @L["Streams:All"]
+        </button>
+    </header>
+    <div class="tx-scroll" data-terminal-keys="trail">
+        @if (View.Turns.Count == 0)
+        {
+            <div class="tx-nothing"><MoIcon Icon="@MoIcons.Terminal" Size="22px" /><span>@L["Trail:Empty"]</span></div>
+        }
+        @foreach (var turn in View.Turns)
+        {
+            var name = turn.HasInput ? turn.FirstFrame.Text : L["Trail:Earlier"].Value;
+            var selected = turn == View.Selected;
+            <button @key="turn.Key" type="button" class="tx-command @turn.Role.ToCssClass()" title="@name"
+                    data-turn-id="@turn.Key" aria-pressed="@(selected ? "true" : "false")"
+                    aria-label="@L["Trail:Turn", name, turn.LineCount, turn.ErrorCount]"
+                    @onclick="@(() => Pick.InvokeAsync(selected ? null : turn.Key))">
+                <span class="tx-when">
+                    <span class="tx-dot" aria-hidden="true"></span>
+                    <time class="mo-vl-mono">@UiTime.FormatTime(turn.FirstFrame.Timestamp)</time>
+                    <span class="tx-n">@L["Trail:Lines", turn.LineCount]</span>
+                    @if (turn.ErrorCount > 0)
+                    {
+                        <span class="tx-err" title="@L["Streams:Error"]"><MoIcon Icon="@MoIcons.Error" Size="13px" />@turn.ErrorCount.ToString("N0")</span>
+                    }
+                </span>
+                <code class="mo-vl-mono">@name</code>
+                <span class="tx-marks" aria-hidden="true">
+                    @foreach (var role in turn.Marks)
+                    {
+                        <i class="@role.ToCssClass()"></i>
+                    }
+                </span>
+            </button>
+        }
+    </div>
+    <footer>
+        <span>@L["Trail:Retained"]<b class="mo-vl-mono">@Session.Output.Length.ToString("N0") / @MaxOutputLines.ToString("N0")</b></span>
+        <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="History">
+            <MoIcon Icon="@MoIcons.History" />@L["Labels:History"]
+            <span class="tm-count mo-vl-mono">@Session.History.Length.ToString("N0")</span>
+            <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+        </button>
+    </footer>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public int MaxOutputLines { get; set; }
+    [Parameter] public EventCallback<string?> Pick { get; set; }
+    [Parameter] public EventCallback History { get; set; }
+}

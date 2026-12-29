@@ -70,8 +70,10 @@ internal sealed class MemoryAnalysisAssessment(MemorySnapshot snapshot)
         generation.Generation <= collection.Generation || collection.Generation == 2 && generation.Generation is 3 or 4;
 
     public static bool IsFragmented(GcGenerationDetails generation) =>
-        generation.SizeAfterBytes > 0 && generation.FragmentationAfterBytes >= GENERATION_FRAGMENTATION_FLOOR
-        && generation.FragmentationAfterBytes / (double)generation.SizeAfterBytes * 100d >= FRAGMENTATION_PERCENT;
+        IsFragmented(generation.FragmentationAfterBytes, generation.SizeAfterBytes);
+
+    public static bool IsFragmented(long gaps, long size) =>
+        size > 0 && gaps >= GENERATION_FRAGMENTATION_FLOOR && gaps / (double)size * 100d >= FRAGMENTATION_PERCENT;
 
     public static string GenerationTarget(int generation) => generation switch
     {

@@ -28,6 +28,8 @@ Each command runs in a fresh local shell without interactive stdin. Shell variab
 
 `CreateSessionAsync` accepts a name and starting directory. A blank or unavailable directory selects the host default. Only one command runs per session. Use `GetSessionsAsync(ownerKey)` to read detached snapshots. Loading history fills a draft and requires explicit submission. Commands trim surrounding whitespace.
 
+To investigate an error, open its line number to show the retained command and surrounding output. This clears the stream and text filters. Apply filters again to narrow that command, or return to all output. The URL stores the session, a retained command reference (`turn`), stream and search text. Avoid sensitive values in URL searches. A command reference expires when its input is pruned or the output is cleared. Earlier output without a retained input cannot identify its command. Use the latest result or failure to verify execution status.
+
 ## Admission, cancellation and lifetime
 
 1. `StartCommandAsync(ownerKey, sessionId, request)` returns a `TerminalCommandAcceptance` on success. Keep its `CommandId`. A fast command may already have finished. Process start can also fail after acceptance.

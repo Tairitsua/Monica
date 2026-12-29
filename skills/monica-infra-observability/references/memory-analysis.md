@@ -26,6 +26,10 @@ For backend use, register `monica.AddMemoryDiagnostics()` and resolve the scoped
 - `PauseDuration` is the longest pause reported for that collection. `PauseTimePercentage` is the runtime-reported pause share. Per-generation `CollectedBytes` is the signed difference between before and after sizes. It is not an exact reclaimed-object measurement.
 ## Compare and inspect readings
 
+Use `/memory?phase=before` or `/memory?phase=compare` to inspect the same collection. The default shows the post-GC heap. A comparison requires a complete generation report consistent with the post-GC totals. The fragmentation rate uses each phase's heap size. An empty heap has no rate. The two views share a capacity scale. Only the post-GC report includes committed reserve.
+
+Select fragmented bytes (default), heap size (`measure=heap`) or occupied bytes (`measure=occupied`). The cumulative breakdown and generation rows show after minus before. Raw `CollectedBytes` uses the opposite sign. Neither value measures exact allocations or promotions. Open a generation for exact bytes, including amounts too small to occupy a cell.
+
 Refresh on demand to compare working set, estimated managed memory, and GC index with the page session baseline. Pin the current reading as a new baseline or clear the comparison. A failed refresh keeps the last successful snapshot and read time. Reloading the page starts a new comparison session.
 
 The workbench flags load at 85% of the runtime's high-memory threshold and flags a breach at the threshold itself. A fragmentation signal requires both 20% post-GC fragmentation and 16 MiB of fragmented heap (8 MiB for one generation). A longest pause of at least 100 ms or a running pause share of at least 5% triggers the pause signal. The object counts highlight at 100 pending finalizers or 50 pinned objects.
