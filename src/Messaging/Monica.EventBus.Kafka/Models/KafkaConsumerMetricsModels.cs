@@ -104,7 +104,7 @@ public sealed class KafkaConsumerGroupTopicMetrics
     public long? TotalLogEndOffset { get; set; }
 
     /// <summary>
-    /// Total messages currently retained by the topic's partition offset ranges.
+    /// Total retained offset span, or null when any partition range is incomplete.
     /// </summary>
     public long? TotalRetainedMessageCount { get; set; }
 
@@ -175,8 +175,22 @@ public sealed class KafkaConsumerPartitionMetrics
     /// </summary>
     public int Partition { get; set; }
 
+    /// <summary>First retained offset at sampling time, if known.</summary>
+    public long? EarliestOffset { get; set; }
+
+    /// <summary>Broker error or sampling issue. An uninitialized group alone is not an error.</summary>
+    public string? ErrorCode { get; set; }
+
+    /// <summary>Offset span below the first retained offset. Gaps are not counts of lost records.</summary>
+    public long? OffsetGap => EarliestOffset is { } start && CurrentOffset is { } current
+        && (LogEndOffset is null || start <= LogEndOffset)
+        ? Math.Max(0, start - current) : null;
+
+    /// <summary>Part of the lag inside the sampled log range. Null for missing or incoherent offsets.</summary>
+    public long? ReadableLag => Lag >= OffsetGap ? Lag - OffsetGap : null;
+
     /// <summary>
-    /// Current committed offset, or <see langword="null"/> when the group has no committed offset.
+    /// Committed offset, or null when unset or unavailable.
     /// </summary>
     public long? CurrentOffset { get; set; }
 
@@ -186,7 +200,7 @@ public sealed class KafkaConsumerPartitionMetrics
     public long? LogEndOffset { get; set; }
 
     /// <summary>
-    /// Lag calculated as log-end offset minus current offset.
+    /// Full log-end minus committed offset span, including any gap. Null when unknown or ahead of the sampled end.
     /// </summary>
     public long? Lag { get; set; }
 

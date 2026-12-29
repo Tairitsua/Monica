@@ -88,6 +88,15 @@ public sealed record TopicSubscriptionStatus
     /// </summary>
     public required long ProcessedMessages { get; init; }
 
+    /// <summary>Failures skipped with a confirmed checkpoint across this host's topic consumers.</summary>
+    public long SkippedMessages { get; init; }
+
+    /// <summary>Confirmed dead-letter handoffs whose source checkpoint also succeeded.</summary>
+    public long DeadLetteredMessages { get; init; }
+
+    /// <summary>Completed deliveries still awaiting checkpoint confirmation across current consumers.</summary>
+    public long UncommittedMessages { get; init; }
+
     /// <summary>
     /// Gets the UTC time of the most recently handled message, if any. Useful to distinguish a
     /// healthy-but-idle topic from one that stopped receiving.

@@ -71,6 +71,13 @@ public interface ITopicSubscriptionStatusStore
     void ReportMessageProcessed(string? serviceKey, string topicName);
 
     /// <summary>
+    /// Adds confirmed skip and dead-letter counts and the signed change in work awaiting confirmation.
+    /// Each reporting consumer must withdraw its outstanding contribution on shutdown. Updates are
+    /// visible on the next read without raising <see cref="StatusChanged"/>.
+    /// </summary>
+    void ReportCheckpointChanges(string? serviceKey, string topicName, long skipped, long deadLettered, int uncommittedDelta);
+
+    /// <summary>
     /// Gets immutable snapshots of all known topic subscriptions. Returns an empty list when no
     /// distributed provider has reported yet.
     /// </summary>

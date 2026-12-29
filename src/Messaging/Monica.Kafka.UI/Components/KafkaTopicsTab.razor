@@ -10,7 +10,7 @@
     var ret = Q("ret");
     var sort = Q("sort");
     var application = topics.Count(t => !t.IsInternal);
-    var faults = topics.Where(t => !t.IsMetadataAvailable).ToArray();
+    var faults = topics.Where(t => t.HasMetadataIssues).ToArray();
     var risky = topics.Where(IsSingleReplica).ToArray();
     var skewed = topics.Where(topic => !topic.IsInternal && IsSkewed(topic)).ToArray();
     var scale = topics.Select(t => t.RetainedMessageCount.GetValueOrDefault()).DefaultIfEmpty().Max();
@@ -21,7 +21,7 @@
     {
         "name" => selected.OrderBy(t => t.TopicName, StringComparer.Ordinal),
         "partitions" => selected.OrderByDescending(t => t.IsMetadataAvailable ? t.Partitions : -1).ThenBy(t => t.TopicName, StringComparer.Ordinal),
-        "attention" => selected.OrderByDescending(t => (!t.IsMetadataAvailable ? 4 : 0) + (IsSingleReplica(t) ? 2 : 0) + (IsSkewed(t) ? 1 : 0))
+        "attention" => selected.OrderByDescending(t => (t.HasMetadataIssues ? 4 : 0) + (IsSingleReplica(t) ? 2 : 0) + (IsSkewed(t) ? 1 : 0))
             .ThenByDescending(t => t.RetainedMessageCount),
         _ => selected.OrderByDescending(t => t.RetainedMessageCount).ThenBy(t => t.TopicName, StringComparer.Ordinal)
     };
@@ -121,6 +121,7 @@ else
                         var canMutate = canInspect && !row.IsInternal;
                         var attached = groupCounts[row.TopicName].Count();
                         var groupCount = metrics?.TotalLag.HasValue == true ? Number(attached) : attached > 0 ? $"{Number(attached)}+" : Number(null);
+                        var issues = row.PartitionMetadata.Count(p => p.HasIssue);
                         var hot = IsSkewed(row) ? row.LargestRetainedPartition : null;
                         var detailsUrl = Inspect("topic", row.TopicName);
                         <tr @key="row.TopicName" class="kf-data-row">
@@ -129,6 +130,7 @@ else
                                     <a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@detailsUrl">@row.TopicName</a>
                                     <div class="kf-record-meta">
                                         @if (row.IsInternal) { <span class="mo-vl-capsule mo-vl-role--neutral">@L["Replica:TopicScope:internal"]</span> }
+                                        @if (issues > 0) { <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:PartitionIssues", issues]</span> }
                                         @if (IsSingleReplica(row)) { <span class="mo-vl-capsule mo-vl-role--warning">RF=1</span> }
                                         @if (hot is not null && row.RetainedMessageCount is { } retained)
                                         {
@@ -195,8 +197,8 @@ else
         "application" => !t.IsInternal,
         "internal" => t.IsInternal,
         "rf1" => IsSingleReplica(t),
-        "unavailable" => !t.IsMetadataAvailable,
-        "healthy" => t.IsMetadataAvailable && !t.IsInternal && !IsSingleReplica(t),
+        "unavailable" => t.HasMetadataIssues,
+        "healthy" => !t.HasMetadataIssues && !t.IsInternal && !IsSingleReplica(t),
         "skewed" => !t.IsInternal && IsSkewed(t),
         _ => true
     };

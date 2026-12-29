@@ -29,7 +29,7 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider(IOptions<Modul
         var partitions = ResolvePartitions(admin, normalizedTopicName);
         var snapshots = await CaptureTopicBacklogsAsync(admin, cluster.ClusterId, partitions, cancellationToken);
         return snapshots.FirstOrDefault(snapshot => string.Equals(snapshot.TopicName, normalizedTopicName, StringComparison.Ordinal))
-               ?? CreateEmptyBacklog(cluster.ClusterId, normalizedTopicName);
+               ?? throw new InvalidOperationException($"Kafka returned no partitions for topic {normalizedTopicName}.");
     }
 
     public async Task<IReadOnlyList<KafkaTopicBacklogSnapshot>> CaptureTopicBacklogsAsync(
@@ -64,72 +64,52 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider(IOptions<Modul
         IReadOnlyList<KafkaConsumerGroupSummary> consumerGroups,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentNullException.ThrowIfNull(consumerGroups);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Kafka's internal topics (especially __consumer_offsets) are implementation details, not
-        // application traffic. Excluding them before any watermark request keeps dashboard totals
-        // and per-topic rates aligned with the topics users can actually operate.
-        var applicationTopics = topics
-            .Where(topic => !topic.IsInternal)
-            .ToList();
-        var applicationPartitions = BuildTopicPartitions(applicationTopics);
-        Dictionary<TopicPartition, PartitionWatermark> watermarks;
-        if (applicationPartitions.Count == 0)
-        {
-            watermarks = [];
-        }
-        else
-        {
-            using var admin = CreateAdminClient(cluster);
-            watermarks = await ReadWatermarksAsync(admin, applicationPartitions, cancellationToken);
-        }
-
-        var latestOffsets = watermarks.ToDictionary(
-            item => item.Key,
-            item => item.Value.LatestOffset);
-        var consumerOffsets = latestOffsets.Count == 0
-            ? ConsumerOffsetTotals.Empty
-            : await ReadConsumerOffsetsAsync(
-                cluster,
-                applicationPartitions,
-                latestOffsets,
-                consumerGroups,
-                cancellationToken);
-        return CreatePerformanceOffsetTotals(
-            applicationTopics,
-            applicationPartitions,
-            watermarks,
-            consumerOffsets,
-            areConsumerOffsetsComplete: true);
+        // Keep the fast dashboard and detailed consumer sampling on one set of offset semantics.
+        var groups = consumerGroups.Where(group => !string.IsNullOrWhiteSpace(group.GroupId))
+            .DistinctBy(group => group.GroupId.Trim(), StringComparer.Ordinal)
+            .Select(group => new KafkaConsumerGroupDescription { GroupId = group.GroupId, State = group.State })
+            .ToArray();
+        var snapshot = await CaptureConsumerMetricsAsync(cluster, topics, groups, cancellationToken);
+        return snapshot.PerformanceOffsetTotals!;
     }
 
-    private static KafkaPerformanceOffsetTotals CreatePerformanceOffsetTotals(
-        IReadOnlyList<KafkaTopicSummary> applicationTopics,
-        IReadOnlyList<TopicPartition> applicationPartitions,
-        IReadOnlyDictionary<TopicPartition, PartitionWatermark> watermarks,
-        ConsumerOffsetTotals consumerOffsets,
-        bool areConsumerOffsetsComplete)
+    internal static KafkaPerformanceOffsetTotals CreatePerformanceOffsetTotals(
+        IReadOnlyList<KafkaTopicSummary> topics,
+        IReadOnlyDictionary<TopicPartition, KafkaTopicPartitionBacklog> watermarks,
+        IReadOnlyList<KafkaConsumerGroupTopicMetrics> metrics,
+        bool groupsComplete,
+        IReadOnlySet<string> failedTopics)
     {
-        var hasCompleteOffsets = applicationTopics.All(topic => topic.IsMetadataAvailable) &&
-                                 watermarks.Count == applicationPartitions.Count;
-        var topicTotals = BuildTopicTotals(applicationTopics, watermarks);
-        ApplyConsumerOffsets(topicTotals, consumerOffsets);
-
+        var byTopic = metrics.ToLookup(metric => metric.TopicName, StringComparer.Ordinal);
+        var totals = topics.Select(topic =>
+        {
+            var samples = Enumerable.Range(0, topic.Partitions)
+                .Select(id => watermarks.GetValueOrDefault(new TopicPartition(topic.TopicName, id))).ToArray();
+            var complete = topic.IsMetadataAvailable && samples.Length > 0 &&
+                           samples.All(sample => sample?.RetainedMessageCount.HasValue == true);
+            var commitsKnown = groupsComplete && !failedTopics.Contains(topic.TopicName);
+            var groups = byTopic[topic.TopicName];
+            return new KafkaTopicPerformanceOffsetTotals
+            {
+                TopicName = topic.TopicName,
+                IsComplete = complete,
+                TotalLogEndOffset = complete ? samples.Sum(sample => sample!.LatestOffset) : null,
+                TotalRetainedMessageCount = complete ? samples.Sum(sample => sample!.RetainedMessageCount) : null,
+                TotalConsumerCommittedOffset = commitsKnown ? SumOffsets(groups.Select(g => g.TotalCurrentOffset)) : null,
+                TotalLag = complete && commitsKnown ? SumOffsets(groups.Select(g => g.TotalLag)) : null
+            };
+        }).ToArray();
+        var topicsComplete = totals.All(topic => topic.IsComplete);
+        var consumersComplete = groupsComplete && failedTopics.Count == 0 && topics.All(topic => topic.IsMetadataAvailable);
         return new KafkaPerformanceOffsetTotals
         {
-            AreTopicOffsetsComplete = hasCompleteOffsets,
-            AreConsumerOffsetsComplete = areConsumerOffsetsComplete,
-            TotalLogEndOffset = hasCompleteOffsets
-                ? watermarks.Values.Sum(watermark => watermark.LatestOffset)
-                : 0,
-            TotalRetainedMessageCount = hasCompleteOffsets
-                ? watermarks.Values.Sum(watermark => watermark.RetainedMessageCount)
-                : null,
-            TotalConsumerCommittedOffset = consumerOffsets.TotalCommittedOffset,
-            TotalLag = consumerOffsets.TotalLag,
-            TopicTotals = topicTotals
+            AreTopicOffsetsComplete = topicsComplete,
+            AreConsumerOffsetsComplete = consumersComplete,
+            TotalLogEndOffset = topicsComplete ? totals.Sum(topic => topic.TotalLogEndOffset!.Value) : 0,
+            TotalRetainedMessageCount = topicsComplete ? totals.Sum(topic => topic.TotalRetainedMessageCount) : null,
+            TotalConsumerCommittedOffset = consumersComplete ? SumOffsets(metrics.Select(metric => metric.TotalCurrentOffset)) : null,
+            TotalLag = topicsComplete && consumersComplete ? SumOffsets(metrics.Select(metric => metric.TotalLag)) : null,
+            TopicTotals = totals
         };
     }
 
@@ -168,7 +148,6 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider(IOptions<Modul
         }
 
         return topic.Partitions
-            .Where(partition => partition.Error.Code == ErrorCode.NoError)
             .Select(partition => new TopicPartition(topicName, new Partition(partition.PartitionId)))
             .OrderBy(partition => partition.Partition.Value)
             .ToList();
@@ -181,56 +160,6 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider(IOptions<Modul
             .SelectMany(topic => Enumerable.Range(0, topic.Partitions)
                 .Select(partition => new TopicPartition(topic.TopicName, new Partition(partition))))
             .ToList();
-    }
-
-    private static List<KafkaTopicPerformanceOffsetTotals> BuildTopicTotals(
-        IEnumerable<KafkaTopicSummary> topics,
-        IReadOnlyDictionary<TopicPartition, PartitionWatermark> watermarks)
-    {
-        return topics
-            .OrderBy(topic => topic.TopicName, StringComparer.OrdinalIgnoreCase)
-            .Select(topic =>
-            {
-                var expectedPartitions = topic.Partitions > 0
-                    ? Enumerable.Range(0, topic.Partitions)
-                        .Select(partition => new TopicPartition(topic.TopicName, new Partition(partition)))
-                        .ToList()
-                    : [];
-                var capturedPartitions = expectedPartitions
-                    .Where(watermarks.ContainsKey)
-                    .ToList();
-                var isComplete = topic.IsMetadataAvailable &&
-                                  capturedPartitions.Count == expectedPartitions.Count;
-
-                return new KafkaTopicPerformanceOffsetTotals
-                {
-                    TopicName = topic.TopicName,
-                    TotalLogEndOffset = isComplete
-                        ? capturedPartitions.Sum(partition => watermarks[partition].LatestOffset)
-                        : null,
-                    TotalRetainedMessageCount = isComplete
-                        ? capturedPartitions.Sum(partition => watermarks[partition].RetainedMessageCount)
-                        : null,
-                    IsComplete = isComplete
-                };
-            })
-            .ToList();
-    }
-
-    private static void ApplyConsumerOffsets(
-        IReadOnlyList<KafkaTopicPerformanceOffsetTotals> topicTotals,
-        ConsumerOffsetTotals consumerOffsets)
-    {
-        foreach (var topic in topicTotals)
-        {
-            if (!consumerOffsets.ByTopic.TryGetValue(topic.TopicName, out var offsets))
-            {
-                continue;
-            }
-
-            topic.TotalConsumerCommittedOffset = offsets.TotalCommittedOffset;
-            topic.TotalLag = offsets.TotalLag;
-        }
     }
 
     private async Task<IReadOnlyList<KafkaTopicBacklogSnapshot>> CaptureTopicBacklogsAsync(
@@ -246,308 +175,90 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider(IOptions<Modul
 
         var capturedAt = DateTimeOffset.UtcNow;
         var watermarks = await ReadWatermarksAsync(admin, partitions, cancellationToken);
-        return watermarks
-            .Select(item => MapPartitionBacklog(item.Key, item.Value))
-            .GroupBy(partition => partition.TopicName, StringComparer.Ordinal)
-            .Select(group =>
+        return watermarks.GroupBy(pair => pair.Key.Topic, StringComparer.Ordinal)
+            .Select(group => new KafkaTopicBacklogSnapshot
             {
-                var partitionBacklogs = group
-                    .Select(partition => partition.Backlog)
-                    .OrderBy(partition => partition.Partition)
-                    .ToList();
-
-                return new KafkaTopicBacklogSnapshot
-                {
-                    ClusterId = clusterId,
-                    TopicName = group.Key,
-                    CapturedAt = capturedAt,
-                    TotalRetainedMessageCount = partitionBacklogs.Sum(partition => partition.RetainedMessageCount),
-                    Partitions = partitionBacklogs
-                };
+                ClusterId = clusterId,
+                TopicName = group.Key,
+                CapturedAt = capturedAt,
+                TotalRetainedMessageCount = SumOffsets(group.Select(pair => pair.Value.RetainedMessageCount)),
+                Partitions = group.Select(pair => pair.Value).OrderBy(partition => partition.Partition).ToArray()
             })
             .OrderBy(snapshot => snapshot.TopicName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
-    private async Task<Dictionary<TopicPartition, PartitionWatermark>> ReadWatermarksAsync(
-        IAdminClient admin,
-        IReadOnlyList<TopicPartition> partitions,
-        CancellationToken cancellationToken)
+    private async Task<Dictionary<TopicPartition, KafkaTopicPartitionBacklog>> ReadWatermarksAsync(
+        IAdminClient admin, IReadOnlyList<TopicPartition> partitions, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var earliestOffsets = await ReadOffsetsInBatchesAsync(admin, partitions, OffsetSpec.Earliest(), cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var latestOffsets = await ReadOffsetsInBatchesAsync(admin, partitions, OffsetSpec.Latest(), cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return partitions
-            .Where(partition => earliestOffsets.ContainsKey(partition) && latestOffsets.ContainsKey(partition))
-            .ToDictionary(
-                partition => partition,
-                partition => new PartitionWatermark(earliestOffsets[partition], latestOffsets[partition]));
+        var earliest = await ReadOffsetsInBatchesAsync(admin, partitions, OffsetSpec.Earliest(), cancellationToken);
+        var latest = await ReadOffsetsInBatchesAsync(admin, partitions, OffsetSpec.Latest(), cancellationToken);
+        return partitions.ToDictionary(partition => partition, partition =>
+        {
+            var low = earliest.GetValueOrDefault(partition);
+            var high = latest.GetValueOrDefault(partition);
+            return new KafkaTopicPartitionBacklog
+            {
+                Partition = partition.Partition.Value,
+                EarliestOffset = low.Value,
+                LatestOffset = high.Value,
+                ErrorCode = low.Error ?? high.Error ?? (low.Value is null || high.Value is null
+                    ? "OffsetUnavailable" : low.Value > high.Value ? "InconsistentWatermarks" : null)
+            };
+        });
     }
 
-    private async Task<Dictionary<TopicPartition, long>> ReadOffsetsInBatchesAsync(
-        IAdminClient admin,
-        IReadOnlyList<TopicPartition> partitions,
-        OffsetSpec offsetSpec,
+    internal readonly record struct SampledOffset(long? Value, string? Error = null)
+    {
+        internal static SampledOffset From(TopicPartitionOffsetError item) => item.Error.IsError
+            ? new(null, item.Error.Code.ToString()) : new(item.Offset.Value >= 0 ? item.Offset.Value : null);
+    }
+
+    private async Task<Dictionary<TopicPartition, SampledOffset>> ReadOffsetsInBatchesAsync(
+        IAdminClient admin, IReadOnlyList<TopicPartition> partitions, OffsetSpec offsetSpec,
         CancellationToken cancellationToken)
     {
-        var offsets = new Dictionary<TopicPartition, long>();
-        var batchSize = Math.Max(1, Option.OffsetQueryBatchSize);
-        foreach (var batch in partitions.Chunk(batchSize))
+        var offsets = new Dictionary<TopicPartition, SampledOffset>(partitions.Count);
+        foreach (var batch in partitions.Chunk(Math.Max(1, Option.OffsetQueryBatchSize)))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var batchOffsets = await ReadOffsetsAsync(admin, batch, offsetSpec, cancellationToken);
-            foreach (var (partition, offset) in batchOffsets)
+            var specs = batch.Select(partition => new TopicPartitionOffsetSpec
             {
-                offsets[partition] = offset;
-            }
+                TopicPartition = partition,
+                OffsetSpec = offsetSpec
+            });
+            await ReadOffsetBatchAsync(
+                admin.ListOffsetsAsync(specs, new ListOffsetsOptions { RequestTimeout = Option.AdminRequestTimeout }),
+                batch, offsets, cancellationToken);
         }
-
         return offsets;
     }
 
-    private async Task<Dictionary<TopicPartition, long>> ReadOffsetsAsync(
-        IAdminClient admin,
-        IReadOnlyList<TopicPartition> partitions,
-        OffsetSpec offsetSpec,
-        CancellationToken cancellationToken)
+    internal static async Task ReadOffsetBatchAsync(Task<ListOffsetsResult> request, IReadOnlyList<TopicPartition> batch,
+        Dictionary<TopicPartition, SampledOffset> offsets, CancellationToken cancellationToken)
     {
-        var specs = partitions.Select(partition => new TopicPartitionOffsetSpec
+        IReadOnlyList<ListOffsetsResultInfo> results;
+        try
         {
-            TopicPartition = partition,
-            OffsetSpec = offsetSpec
-        });
-
-        var result = await KafkaNativeRequestAwaiter.AwaitAsync(
-            admin.ListOffsetsAsync(specs, new ListOffsetsOptions
-            {
-                RequestTimeout = Option.AdminRequestTimeout
-            }),
-            cancellationToken);
-
-        return result.ResultInfos
-            .Where(info => info.TopicPartitionOffsetError.Error.Code == ErrorCode.NoError &&
-                           info.TopicPartitionOffsetError.Offset.Value >= 0)
-            .ToDictionary(
-                info => info.TopicPartitionOffsetError.TopicPartition,
-                info => info.TopicPartitionOffsetError.Offset.Value);
-    }
-
-    private static (string TopicName, KafkaTopicPartitionBacklog Backlog) MapPartitionBacklog(
-        TopicPartition topicPartition,
-        PartitionWatermark watermark)
-    {
-        return (
-            topicPartition.Topic,
-            new KafkaTopicPartitionBacklog
-            {
-                Partition = topicPartition.Partition.Value,
-                EarliestOffset = watermark.EarliestOffset,
-                LatestOffset = watermark.LatestOffset,
-                RetainedMessageCount = watermark.RetainedMessageCount
-            });
-    }
-
-    private static KafkaTopicBacklogSnapshot CreateEmptyBacklog(string clusterId, string topicName)
-    {
-        return new KafkaTopicBacklogSnapshot
-        {
-            ClusterId = clusterId,
-            TopicName = topicName,
-            TotalRetainedMessageCount = 0,
-            CapturedAt = DateTimeOffset.UtcNow,
-            Partitions = []
-        };
-    }
-
-    private async Task<ConsumerOffsetTotals> ReadConsumerOffsetsAsync(
-        KafkaClusterConfig cluster,
-        IReadOnlyList<TopicPartition> partitions,
-        IReadOnlyDictionary<TopicPartition, long> latestOffsets,
-        IReadOnlyList<KafkaConsumerGroupSummary> consumerGroups,
-        CancellationToken cancellationToken)
-    {
-        var partitionList = partitions.ToList();
-        var groups = consumerGroups
-            .Select(group => group.GroupId?.Trim())
-            .Where(groupId => !string.IsNullOrWhiteSpace(groupId))
-            .Select(groupId => groupId!)
-            .Distinct(StringComparer.Ordinal)
-            .Take(Math.Max(0, Option.MaxConsumerGroupsToInspect))
-            .ToList();
-        if (groups.Count == 0)
-        {
-            return ConsumerOffsetTotals.Empty;
+            results = (await KafkaNativeRequestAwaiter.AwaitAsync(request, cancellationToken)).ResultInfos;
         }
-
-        // A coordinator-targeted Admin request can terminate the process when it fails during
-        // connection setup. Query committed offsets through isolated, short-lived read-only
-        // consumers instead, and bound their native handles and worker threads.
-        var parallelism = Math.Clamp(Option.ConsumerOffsetQueryParallelism, 1, groups.Count);
-        using var gate = new SemaphoreSlim(parallelism, parallelism);
-        var groupTasks = groups.Select(async groupId =>
+        catch (ListOffsetsException error)
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                return await KafkaNativeRequestAwaiter.RunBlockingAsync(
-                    () => ReadConsumerGroupOffsets(
-                        cluster,
-                        groupId,
-                        partitionList,
-                        latestOffsets,
-                        cancellationToken),
-                    cancellationToken);
-            }
-            finally
-            {
-                gate.Release();
-            }
-        });
-
-        var groupTotals = await Task.WhenAll(groupTasks);
-        var accumulator = new ConsumerOffsetAccumulator();
-        foreach (var total in groupTotals)
-        {
-            accumulator.Add(total);
+            // The native client includes the successful partitions in a partial failure.
+            cancellationToken.ThrowIfCancellationRequested();
+            results = error.Result.ResultInfos;
         }
-
-        return accumulator.Build();
-    }
-
-    private ConsumerOffsetTotals ReadConsumerGroupOffsets(
-        KafkaClusterConfig cluster,
-        string groupId,
-        IReadOnlyList<TopicPartition> partitions,
-        IReadOnlyDictionary<TopicPartition, long> latestOffsets,
-        CancellationToken cancellationToken)
-    {
-        using var consumer = CreateOffsetQueryConsumer(cluster, groupId);
-        var accumulator = new ConsumerOffsetAccumulator();
-        var batchSize = Math.Max(1, Option.OffsetQueryBatchSize);
-
-        foreach (var batch in partitions.Chunk(batchSize))
+        catch (KafkaException error) when (!error.Error.IsFatal)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ConsumerOffsetTotals total;
-            try
-            {
-                var offsets = consumer.Committed(batch, Option.AdminRequestTimeout);
-                total = CalculateConsumerOffsetTotals(offsets, latestOffsets);
-            }
-            catch (TopicPartitionOffsetException ex)
-            {
-                var validOffsets = ex.Results
-                    .Where(result => result.Error.Code == ErrorCode.NoError)
-                    .Select(result => result.TopicPartitionOffset);
-                total = CalculateConsumerOffsetTotals(validOffsets, latestOffsets);
-            }
-
-            accumulator.Add(total);
-
-            // A blocking native query cannot be abandoned safely. Observe cancellation only after
-            // it has returned so the consumer is disposed after all native work has completed.
-            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var partition in batch) offsets[partition] = new(null, error.Error.Code.ToString());
+            return;
         }
 
-        return accumulator.Build();
-    }
-
-    private static ConsumerOffsetTotals CalculateConsumerOffsetTotals(
-        IEnumerable<TopicPartitionOffset> partitions,
-        IReadOnlyDictionary<TopicPartition, long> latestOffsets)
-    {
-        var byTopic = new Dictionary<string, TopicConsumerOffsetTotals>(StringComparer.Ordinal);
-
-        foreach (var partition in partitions)
+        foreach (var info in results)
         {
-            if (partition.Offset.Value < 0 ||
-                !latestOffsets.ContainsKey(partition.TopicPartition))
-            {
-                continue;
-            }
-
-            var topicName = partition.TopicPartition.Topic;
-            var current = byTopic.GetValueOrDefault(topicName);
-            byTopic[topicName] = new TopicConsumerOffsetTotals(
-                current.TotalCommittedOffset + partition.Offset.Value,
-                current.TotalLag + CalculateLag(partition, latestOffsets));
+            var item = info.TopicPartitionOffsetError;
+            offsets[item.TopicPartition] = SampledOffset.From(item);
         }
-
-        if (byTopic.Count == 0)
-        {
-            return ConsumerOffsetTotals.Empty;
-        }
-
-        return new ConsumerOffsetTotals(
-            byTopic.Values.Sum(offsets => offsets.TotalCommittedOffset),
-            byTopic.Values.Sum(offsets => offsets.TotalLag),
-            byTopic);
-    }
-
-    private static long CalculateLag(
-        TopicPartitionOffset partition,
-        IReadOnlyDictionary<TopicPartition, long> latestOffsets)
-    {
-        return latestOffsets.TryGetValue(partition.TopicPartition, out var latestOffset)
-            ? Math.Max(0, latestOffset - partition.Offset.Value)
-            : 0;
-    }
-
-    private readonly record struct TopicConsumerOffsetTotals(long TotalCommittedOffset, long TotalLag);
-
-    private sealed class ConsumerOffsetAccumulator
-    {
-        private readonly Dictionary<string, TopicConsumerOffsetTotals> _byTopic = new(StringComparer.Ordinal);
-        private long _committedOffset;
-        private long _lag;
-        private bool _hasOffsets;
-
-        public void Add(ConsumerOffsetTotals offsets)
-        {
-            if (!offsets.TotalCommittedOffset.HasValue)
-            {
-                return;
-            }
-
-            _hasOffsets = true;
-            _committedOffset += offsets.TotalCommittedOffset.Value;
-            _lag += offsets.TotalLag.GetValueOrDefault();
-
-            foreach (var (topicName, topicOffsets) in offsets.ByTopic)
-            {
-                var current = _byTopic.GetValueOrDefault(topicName);
-                _byTopic[topicName] = new TopicConsumerOffsetTotals(
-                    current.TotalCommittedOffset + topicOffsets.TotalCommittedOffset,
-                    current.TotalLag + topicOffsets.TotalLag);
-            }
-        }
-
-        public ConsumerOffsetTotals Build()
-        {
-            return _hasOffsets
-                ? new ConsumerOffsetTotals(_committedOffset, _lag, _byTopic)
-                : ConsumerOffsetTotals.Empty;
-        }
-    }
-
-    private sealed record ConsumerOffsetTotals(
-        long? TotalCommittedOffset,
-        long? TotalLag,
-        IReadOnlyDictionary<string, TopicConsumerOffsetTotals> ByTopic)
-    {
-        public static ConsumerOffsetTotals Empty { get; } = new(
-            null,
-            null,
-            new Dictionary<string, TopicConsumerOffsetTotals>(StringComparer.Ordinal));
-    }
-
-    private sealed record PartitionWatermark(long EarliestOffset, long LatestOffset)
-    {
-        public long RetainedMessageCount => Math.Max(0, LatestOffset - EarliestOffset);
     }
 }

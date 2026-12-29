@@ -118,6 +118,8 @@ public sealed class KafkaPerformanceCache
                         .Select(partition => new KafkaConsumerPartitionMetrics
                         {
                             Partition = partition.Partition,
+                            EarliestOffset = partition.EarliestOffset,
+                            ErrorCode = partition.ErrorCode,
                             CurrentOffset = partition.CurrentOffset,
                             LogEndOffset = partition.LogEndOffset,
                             Lag = partition.Lag,

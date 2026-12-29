@@ -47,6 +47,8 @@ Cluster configuration opens without broker reads. Other workspaces load their ow
 
 Key evidence rules:
 - **Validity flags:** check `KafkaClusterSummary.HasTopicInventory` / `HasConsumerGroupInventory` and `KafkaPerformanceSnapshot.HasMetadataSnapshot` before treating zero counts as verified empties. Untested is distinct from connection failure.
-- **Offset vs application semantics:** retained-message estimates use broker watermarks (latest minus earliest offset), not application acknowledgments; rates require at least two comparable offset samples.
+- In **Topics**, inspect partition leaders, in-sync vs assigned replica counts and broker errors. Under-replication warrants investigation even when a leader exists. Partial offset replies keep the successful partitions. An incomplete sample leaves affected totals unavailable. Rates need two comparable samples.
+- In **Consumer groups**, compare committed offset C with the first retained offset L and log end H. For C = 70, L = 95 and H = 200, full lag is 130, the gap below retention is 25 and retained lag is 105. These are offset spans. Compaction and other holes prevent inferring a count of lost records. An unset commit, missing range or commit ahead of the sampled end gives unknown lag. Refresh before diagnosing a reset.
+- A caught-up group can still have skipped or dead-lettered work. Check [EventBus diagnostics](event-bus-diagnostics.md#separate-registration-state-from-transport-health) on the consuming host.
 - **JMX caveat:** `JmxEndpoint` is configuration metadata only (`IncludesJmxMetrics` is always `false`; no JMX collector is active).
 - The console calls the scoped facade in process. See $monica-infra-ui (`references/shell-and-access.md`).

@@ -40,6 +40,8 @@ Groups gate readiness independently. Each distributed subscription contributes i
 
 Kafka awaits assignment. One connection warning need not invalidate membership. After total disconnection, reassignment, owned records, confirmed commits or bounded idle reads of committed offsets can restore readiness. Empty polls cannot. Blocked partitions and unconfirmed commit failures prevent readiness.
 
+For Kafka, inspect topic runtime counters on each consuming host. Skipped and dead-lettered counts accumulate only after the source checkpoint is confirmed. The latter also requires the dead-letter handoff to succeed. Pending commits show the current outstanding work across active consumers. A departing consumer removes its pending contribution, so a decrease alone cannot prove a commit. Check the current state message for commit retries and the handler or Inbox for business completion.
+
 Provider `ServiceKey` comparisons are ordinal and case-sensitive (`null` default key differs from a literal `"default"` key).
 
 ## Route publication vs local test delivery

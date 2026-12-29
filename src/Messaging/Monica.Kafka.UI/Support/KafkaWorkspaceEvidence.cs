@@ -139,7 +139,9 @@ internal sealed record KafkaHostSources(bool HasEventBus, IReadOnlyList<string> 
 internal sealed record KafkaGroupEvidence(KafkaConsumerGroupSummary Record, string State, long? Lag, int Unassigned, int? Partitions,
     IReadOnlyList<KafkaConsumerGroupTopicMetrics> Metrics, bool HasError, KafkaHostSources Sources)
 {
-    public bool Attention => HasError || State is "dead" or "preparing" or "completing" || (State == "empty" && Lag > 0);
+    public bool HasOffsetGap { get; } = Metrics.Any(metric =>
+        metric.Members.Any(member => member.Partitions.Any(partition => partition.OffsetGap > 0)));
+    public bool Attention => HasError || HasOffsetGap || State is "dead" or "preparing" or "completing" || (State == "empty" && Lag > 0);
     public string LagTier => Lag switch { null => "error", >= 1000 => "high", > 0 => "low", _ => "zero" };
 }
 

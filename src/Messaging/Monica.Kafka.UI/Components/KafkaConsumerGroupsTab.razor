@@ -155,6 +155,7 @@ else
                                     {
                                         <small class="kf-group-topics mo-vl-mono" title="@topics">@topics</small>
                                     }
+                                    @if (row.HasOffsetGap) { <span class="kf-row-diagnostic">@L["Replica:BeforeLogStart"]</span> }
                                     @if (row.HasError) { <span class="kf-row-diagnostic">@row.Record.ErrorMessage</span> }
                                 </div>
                             </td>

@@ -7,7 +7,7 @@
     var sources = cluster is null ? null : ClusterSources(State, cluster);
     var status = State.IsSelectedClusterUnavailable ? "missing" : ClusterStatus(cluster);
     var groups = Groups(State);
-    var faulted = State.Topics.Where(topic => !topic.IsMetadataAvailable).ToArray();
+    var faulted = State.Topics.Where(topic => topic.HasMetadataIssues).ToArray();
     var single = State.Topics.Where(topic => topic.IsMetadataAvailable && !topic.IsInternal && topic.ReplicationFactor == 1 && cluster?.BrokerCount > 1).ToArray();
     var attention = groups.Where(group => group.Attention).ToArray();
     var rebalancing = attention.Count(group => group.State is "preparing" or "completing");
@@ -189,7 +189,7 @@
         <ul class="kf-record-list">
             @foreach (var topic in faulted)
             {
-                @Triage("topic", topic.TopicName, topic.MetadataError!, L["Replica:TopicFaultBody"], MoVisualRole.Error)
+                @Triage("topic", topic.TopicName, topic.MetadataError ?? L["Replica:PartitionIssues", topic.PartitionMetadata.Count(p => p.HasIssue)].Value, L["Replica:TopicFaultBody"], MoVisualRole.Error)
             }
             @foreach (var group in groups.Where(g => g.Attention || g.Lag > 0).OrderByDescending(g => g.HasError || g.State == "dead").ThenByDescending(g => g.Attention).ThenByDescending(g => g.Lag))
             {

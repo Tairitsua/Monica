@@ -83,6 +83,9 @@
       "RecoveryCount": "Total recoveries",
       "MessageErrorCount": "Message errors",
       "ProcessedMessages": "Processed messages",
+      "SkippedMessages": "Skipped (committed)",
+      "DeadLetteredMessages": "Dead-lettered (committed)",
+      "UncommittedMessages": "Awaiting commit",
       "LastMessageAt": "Last message received",
       "LastError": "Last error",
       "LastErrorAt": "Last error at",
@@ -328,7 +331,7 @@
   },
   "Inspector": {
     "FrozenCapture": "Frozen evidence · captured",
-    "CounterScope": "Cumulative counts reported by this provider for this topic; they do not measure end-to-end business success or a rate.",
+    "CounterScope": "Counts reflect this host and topic. Pending commits and consecutive failures show current values. Processing alone does not confirm business success.",
     "NoTimestamp": "Not recorded",
     "CurrentIssue": "Current delivery problem",
     "FailedHelp": "The consumer has stopped and is no longer retrying.",

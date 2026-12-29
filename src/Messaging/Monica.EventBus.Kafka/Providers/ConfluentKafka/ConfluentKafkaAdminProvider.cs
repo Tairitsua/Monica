@@ -89,6 +89,10 @@ internal sealed class ConfluentKafkaAdminProvider(IOptions<ModuleKafkaManagement
             {
                 TopicName = topic.Topic,
                 Partitions = topic.Partitions.Count,
+                PartitionMetadata = topic.Partitions.Select(partition => new KafkaPartitionMetadata(
+                    partition.PartitionId, partition.Leader < 0 ? null : partition.Leader,
+                    partition.Replicas.Length, partition.InSyncReplicas.Length,
+                    partition.Error.IsError ? partition.Error.Code.ToString() : null)).ToArray(),
                 ReplicationFactor = topic.Partitions.Count == 0 ? 0 : topic.Partitions.Max(partition => partition.Replicas.Length),
                 IsInternal = topic.Topic.StartsWith("__", StringComparison.Ordinal),
                 MetadataError = topic.Error.Code == ErrorCode.NoError ? null : topic.Error.Code.ToString(),

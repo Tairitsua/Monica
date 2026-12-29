@@ -1,3 +1,4 @@
+@using Monica.EventBus.Abstractions
 @using Monica.EventBus.Models
 @using Monica.EventBus.UI.Models
 @using Monica.EventBus.UI.Support
@@ -18,6 +19,12 @@
             <div><dt>@L["SubscriptionDetail:Runtime:MessageErrorCount"]</dt><dd class="mono @(status.MessageErrorCount > 0 ? "eb-ink-warn" : null)">@status.MessageErrorCount</dd></div>
             <div><dt>@L["SubscriptionDetail:Runtime:ConsecutiveFailures"]</dt><dd class="mono @(status.ConsecutiveFailures > 0 ? "eb-ink-err" : null)">@status.ConsecutiveFailures</dd></div>
             <div><dt>@L["SubscriptionDetail:Runtime:RecoveryCount"]</dt><dd class="mono">@status.RecoveryCount</dd></div>
+            @if (status.Provider == EventBusProviderKind.Kafka)
+            {
+                <div><dt>@L["SubscriptionDetail:Runtime:SkippedMessages"]</dt><dd class="mono @(status.SkippedMessages > 0 ? "eb-ink-warn" : null)">@status.SkippedMessages.ToString("N0")</dd></div>
+                <div><dt>@L["SubscriptionDetail:Runtime:DeadLetteredMessages"]</dt><dd class="mono @(status.DeadLetteredMessages > 0 ? "eb-ink-warn" : null)">@status.DeadLetteredMessages.ToString("N0")</dd></div>
+                <div><dt>@L["SubscriptionDetail:Runtime:UncommittedMessages"]</dt><dd class="mono @(status.UncommittedMessages > 0 ? "eb-ink-warn" : null)">@status.UncommittedMessages.ToString("N0")</dd></div>
+            }
         </dl>
         <p class="eb-note">@L["Inspector:CounterScope"]</p>
         <dl class="mo-vl-facts--sheet eb-kv">

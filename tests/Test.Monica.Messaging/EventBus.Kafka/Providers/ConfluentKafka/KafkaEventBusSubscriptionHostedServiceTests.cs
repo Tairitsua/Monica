@@ -6,6 +6,7 @@ using Monica.Modules;
 using Monica.Kafka;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.EventBus.Models;
+using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
 using Test.Monica.DataChannel.Providers.Kafka;
 using Xunit;
@@ -14,6 +15,30 @@ namespace Test.Monica.EventBus.Kafka.Providers.ConfluentKafka;
 
 public class KafkaEventBusSubscriptionHostedServiceTests
 {
+    [Fact]
+    public void CheckpointProgress_WhenOwnersOverlap_ShouldCountEachOutcomeOnceAndWithdrawPendingOnStop()
+    {
+        var store = new TopicSubscriptionStatusStore();
+        var sample = new KafkaConsumerSnapshot(KafkaConsumerState.Polling, 1, 0, 0, 0, 5, 0, 3, [])
+            { SkippedMessages = 2, DeadLetteredMessages = 1, UncommittedMessages = 2 };
+        using var first = new KafkaEventBusSubscriptionHostedService.CheckpointProgress(store, "bus", "orders");
+        first.Update(sample);
+        first.Update(sample);
+        using (var second = new KafkaEventBusSubscriptionHostedService.CheckpointProgress(store, "bus", "orders"))
+        {
+            second.Update(sample with { UncommittedMessages = 3 });
+            Assert.Equal(5, store.Get("bus", "orders")!.UncommittedMessages);
+        }
+        var status = store.Get("bus", "orders")!;
+        Assert.Equal(2, status.UncommittedMessages);
+        Assert.Equal(4, status.SkippedMessages);
+        Assert.Equal(2, status.DeadLetteredMessages);
+        Assert.Equal(0, status.ProcessedMessages);
+        Assert.Null(status.LastMessageReceivedAt);
+        first.Update(sample with { UncommittedMessages = 0 });
+        Assert.Equal(0, store.Get("bus", "orders")!.UncommittedMessages);
+    }
+
     [Theory]
     [InlineData(KafkaConsumerState.Starting, false, 0, TopicSubscriptionRuntimeState.Subscribing)]
     [InlineData(KafkaConsumerState.Polling, false, 0, TopicSubscriptionRuntimeState.Healthy)]

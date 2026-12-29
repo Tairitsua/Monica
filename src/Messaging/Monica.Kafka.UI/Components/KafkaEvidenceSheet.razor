@@ -167,7 +167,7 @@
             else if (Topic is { } topic)
             {
                 <KafkaStatus Text="@(topic.IsMetadataAvailable ? $"{topic.Partitions}P · RF {topic.ReplicationFactor}" : topic.MetadataError!)"
-                             Role="@(topic.IsMetadataAvailable ? MoVisualRole.Success : MoVisualRole.Warning)" />
+                             Role="@(topic.HasMetadataIssues ? MoVisualRole.Warning : MoVisualRole.Success)" />
             }
         </div>
     </KafkaEvidenceHeading></div>;
@@ -190,7 +190,7 @@
             </div>
             <div class="kf-evidence-fact-grid"><MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
                 new(L["Replica:TopologyLabel"], topic.IsMetadataAvailable ? $"{topic.Partitions}P / RF {topic.ReplicationFactor}" : Number(null)) { Role = MoVisualRole.Third },
-                new(L["Replica:Retained"], Number(_backlog?.TotalRetainedMessageCount ?? topic.RetainedMessageCount)) { Role = MoVisualRole.Info },
+                new(L["Replica:Retained"], Number(_backlog is null ? topic.RetainedMessageCount : _backlog.TotalRetainedMessageCount)) { Role = MoVisualRole.Info },
                 new(L["Replica:Retention"], Retention(topic.RetentionMs, L)) { Role = MoVisualRole.Neutral, Detail = topic.RetentionMs is { } ms ? L["Replica:Milliseconds", Number(ms)].Value : null },
                 new(L["Workbench:Titles:ConsumerGroups"], Number(TopicGroupCount)) { Role = MoVisualRole.Warning }
             ])" /></div>
@@ -200,6 +200,22 @@
     private RenderFragment TabsBlock => @<text>
         <MoTab Label="@L["Replica:PartitionBacklog"]" Count="@(_backlog?.Partitions.Count ?? (Topic is { IsMetadataAvailable: true } topic ? topic.Partitions : (int?)null))">
             <div class="kf-evidence-body">@ReadState(_backlog is not null)
+                @if (Topic is { PartitionMetadata.Count: > 0 } summary)
+                {
+                    <details open="@summary.HasMetadataIssues">
+                        <summary>@L["Replica:PartitionTopology"]</summary>
+                        <ul class="kf-evidence-list">
+                            @foreach (var part in summary.PartitionMetadata.OrderByDescending(p => p.HasIssue).ThenBy(p => p.Partition))
+                            {
+                                <li>
+                                    <span class="mo-vl-badge @(part.HasIssue ? "mo-vl-role--warning" : "mo-vl-role--neutral")">P@(part.Partition)</span>
+                                    @L["Replica:PartitionReplicas", part.Leader?.ToString() ?? L["Replica:NoLeader"].Value, part.InSyncReplicas, part.Replicas]
+                                    @if (part.ErrorCode is { } error) { <code>@error</code> }
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
                 @if (_backlog is { } backlog) { @BacklogBlock(backlog) }
             </div>
         </MoTab>
@@ -317,12 +333,12 @@
     private RenderFragment BacklogBlock(KafkaTopicBacklogSnapshot snapshot) => @<text>
         <p>@L["Replica:BacklogScope", Number(snapshot.TotalRetainedMessageCount), UiTime.Format(snapshot.CapturedAt)]</p>
         @{
-            var maximum = snapshot.Partitions.Select(partition => partition.RetainedMessageCount).DefaultIfEmpty().Max();
+            var maximum = snapshot.Partitions.Select(partition => partition.RetainedMessageCount.GetValueOrDefault()).DefaultIfEmpty().Max();
             var hottest = snapshot.Partitions.OrderByDescending(partition => partition.RetainedMessageCount).FirstOrDefault();
         }
-        @if (hottest is not null && snapshot.Partitions.Count > 1 && hottest.RetainedMessageCount > 1.25 * snapshot.TotalRetainedMessageCount / snapshot.Partitions.Count)
+        @if (hottest is not null && snapshot.TotalRetainedMessageCount is { } total && snapshot.Partitions.Count > 1 && hottest.RetainedMessageCount > 1.25 * total / snapshot.Partitions.Count)
         {
-            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Replica:HotPartition", hottest.Partition, Proportion(hottest.RetainedMessageCount, snapshot.TotalRetainedMessageCount)]</MoSemanticCallout>
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Replica:HotPartition", hottest.Partition, Proportion(hottest.RetainedMessageCount, total)]</MoSemanticCallout>
         }
         @if (snapshot.Partitions.Count == 0)
         {
@@ -335,7 +351,14 @@
                 <div class="kf-watermark @((hot ? MoVisualRole.Warning : MoVisualRole.Third).ToCssClass())">
                     <strong class="mo-vl-mono">P@(p.Partition)</strong>
                     <div><div class="kf-watermark-ends mo-vl-mono"><span>@Number(p.EarliestOffset)</span><span>@Number(p.LatestOffset)</span></div>
-                        <div class="kf-mini-track"><span class="kf-mini-fill" style="@($"width:{Proportion(p.RetainedMessageCount, maximum)}")"></span></div>
+                        @if (p.ErrorCode is { } error)
+                        {
+                            <code class="kf-row-diagnostic">@error</code>
+                        }
+                        else if (p.RetainedMessageCount.HasValue)
+                        {
+                            <div class="kf-mini-track"><span class="kf-mini-fill" style="@($"width:{Proportion(p.RetainedMessageCount, maximum)}")"></span></div>
+                        }
                     </div><strong class="mo-vl-mono">@Number(p.RetainedMessageCount)</strong>
                 </div>
             }

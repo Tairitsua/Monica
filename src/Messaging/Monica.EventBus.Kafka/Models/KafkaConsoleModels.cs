@@ -137,6 +137,18 @@ public sealed class KafkaConnectionTestResult
     public IReadOnlyList<KafkaBrokerInfo> Brokers { get; set; } = [];
 }
 
+/// <summary>Broker metadata for a single partition at inspection time. A missing leader prevents writes.</summary>
+/// <param name="Partition">Partition id.</param>
+/// <param name="Leader">Leader broker id, or null when no leader was reported.</param>
+/// <param name="Replicas">Number of assigned replicas.</param>
+/// <param name="InSyncReplicas">Number of replicas reported in sync.</param>
+/// <param name="ErrorCode">Partition metadata error, if any.</param>
+public sealed record KafkaPartitionMetadata(int Partition, int? Leader, int Replicas, int InSyncReplicas, string? ErrorCode)
+{
+    /// <summary>Missing leader, metadata failure or fewer synchronized replicas than assigned.</summary>
+    public bool HasIssue => Leader is null || ErrorCode is not null || InSyncReplicas < Replicas;
+}
+
 /// <summary>
 /// Kafka topic summary displayed in topic management.
 /// </summary>
@@ -156,6 +168,12 @@ public sealed class KafkaTopicSummary
     /// Best-effort replication factor calculated from partition metadata.
     /// </summary>
     public int ReplicationFactor { get; set; }
+
+    /// <summary>Partition topology returned by the metadata request, when available.</summary>
+    public IReadOnlyList<KafkaPartitionMetadata> PartitionMetadata { get; set; } = [];
+
+    /// <summary>Whether the topic or any partition reported an availability or replication problem.</summary>
+    public bool HasMetadataIssues => !IsMetadataAvailable || PartitionMetadata.Any(partition => partition.HasIssue);
 
     /// <summary>
     /// Whether the topic is an internal Kafka topic.
@@ -178,9 +196,9 @@ public sealed class KafkaTopicSummary
         if (backlog is null) return this;
         var copy = (KafkaTopicSummary)MemberwiseClone();
         copy.RetainedMessageCount = backlog.TotalRetainedMessageCount;
-        if (backlog.Partitions.Count != 0 && backlog.Partitions.Count == Partitions)
-            copy.LargestRetainedPartition = backlog.Partitions.OrderByDescending(item => item.RetainedMessageCount)
-                .ThenBy(item => item.Partition).First();
+        copy.LargestRetainedPartition = backlog.TotalRetainedMessageCount.HasValue && backlog.Partitions.Count == Partitions
+            ? backlog.Partitions.OrderByDescending(item => item.RetainedMessageCount).ThenBy(item => item.Partition).FirstOrDefault()
+            : null;
         return copy;
     }
 
@@ -206,7 +224,7 @@ public sealed class KafkaTopicSummary
     public long? RetentionMs { get; set; }
 
     /// <summary>
-    /// Current number of retained messages that a new consumer can read from this topic.
+    /// Retained offset span across all partitions, or null when the sample is incomplete.
     /// </summary>
     /// <remarks>
     /// This value is calculated from each partition's latest offset minus earliest offset. It is
@@ -235,13 +253,13 @@ public sealed class KafkaTopicBacklogSnapshot
     public string TopicName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Total retained messages across all readable partitions.
+    /// Retained offset span, or null when any partition could not be sampled.
     /// </summary>
     /// <remarks>
     /// Kafka offset ranges can contain holes on compacted topics, so this is a lightweight
     /// offset-range inventory rather than a full message scan.
     /// </remarks>
-    public long TotalRetainedMessageCount { get; set; }
+    public long? TotalRetainedMessageCount { get; set; }
 
     /// <summary>
     /// Time when the snapshot was captured.
@@ -267,17 +285,20 @@ public sealed class KafkaTopicPartitionBacklog
     /// <summary>
     /// Earliest retained offset currently readable from this partition.
     /// </summary>
-    public long EarliestOffset { get; set; }
+    public long? EarliestOffset { get; set; }
 
     /// <summary>
     /// Latest offset, represented as the next offset Kafka will assign in this partition.
     /// </summary>
-    public long LatestOffset { get; set; }
+    public long? LatestOffset { get; set; }
 
     /// <summary>
     /// Number of retained messages estimated from <see cref="LatestOffset"/> minus <see cref="EarliestOffset"/>.
     /// </summary>
-    public long RetainedMessageCount { get; set; }
+    public long? RetainedMessageCount => LatestOffset >= EarliestOffset ? LatestOffset - EarliestOffset : null;
+
+    /// <summary>Broker error code or sampling issue when the range is incomplete.</summary>
+    public string? ErrorCode { get; set; }
 }
 
 /// <summary>

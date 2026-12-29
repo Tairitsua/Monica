@@ -115,8 +115,10 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 DeadLetterTopic = policy.DeadLetterTopic
             };
             (KafkaConsumerState Engine, TopicSubscriptionRuntimeState Runtime, KafkaBlockedPartition? Block, string? CommitError)? previous = null;
+            using var progress = new CheckpointProgress(TopicStatusStore, ServiceKey, group.TopicName);
             void ReportSnapshot(KafkaConsumerSnapshot snapshot)
             {
+                progress.Update(snapshot);
                 var state = GetRuntimeState(snapshot, group.ReceiverInstanceId.HasValue);
                 var blocked = snapshot.BlockedPartitions.Count > 0 ? snapshot.BlockedPartitions[0] : null;
                 var current = (snapshot.State, state, blocked, snapshot.LastCommitError);
@@ -202,6 +204,32 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 ? TopicConsumerRegistry.CLEANUP_FAILURE : $"Kafka subscription failed for '{group.TopicName}'.";
             ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Failed, reason, error);
             RecordState(reason, HostedServiceState.Degraded, error);
+        }
+    }
+
+    // Engines report cumulative totals independently, even for concurrent owners of the same topic.
+    internal sealed class CheckpointProgress(ITopicSubscriptionStatusStore store, string? key, string topic) : IDisposable
+    {
+        private long _skipped;
+        private long _deadLettered;
+        private int _pending;
+
+        internal void Update(KafkaConsumerSnapshot snapshot)
+        {
+            var skipped = snapshot.SkippedMessages - _skipped;
+            var deadLettered = snapshot.DeadLetteredMessages - _deadLettered;
+            var pending = snapshot.UncommittedMessages - _pending;
+            if (skipped == 0 && deadLettered == 0 && pending == 0) return;
+            store.ReportCheckpointChanges(key, topic, skipped, deadLettered, pending);
+            _skipped = snapshot.SkippedMessages;
+            _deadLettered = snapshot.DeadLetteredMessages;
+            _pending = snapshot.UncommittedMessages;
+        }
+
+        public void Dispose()
+        {
+            if (_pending != 0) store.ReportCheckpointChanges(key, topic, 0, 0, -_pending);
+            _pending = 0;
         }
     }
 

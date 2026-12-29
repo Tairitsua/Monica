@@ -116,7 +116,9 @@
                             @foreach (var row in view.PartitionRows)
                             {
                                 <tr class="kf-partition">
-                                    <td class="mo-vl-mono">@row.TopicName<small>P@(row.Partition.Partition)</small></td>
+                                    <td class="mo-vl-mono">@row.TopicName<small>P@(row.Partition.Partition)</small>
+                                        @if (row.Partition.ErrorCode is { } partitionError) { <small>@partitionError</small> }
+                                    </td>
                                     <td>
                                         @if (string.IsNullOrWhiteSpace(row.Member.ConsumerId))
                                         {
@@ -129,9 +131,16 @@
                                     </td>
                                     <td class="mo-vl-mono">
                                         <span class="kf-offset-label">@L["Replica:CommittedOffset"]</span>@Number(row.Partition.CurrentOffset)
-                                        <small><span class="kf-offset-label">@L["Replica:EndOffset"]</span>@Number(row.Partition.LogEndOffset)</small>
+                                        <small><span class="kf-offset-label">@L["Replica:OffsetRange"]</span>@Number(row.Partition.EarliestOffset) – @Number(row.Partition.LogEndOffset)</small>
                                     </td>
-                                    <td class="mo-vl-mono kf-partition-lag @LagRole(row.Partition.Lag).ToCssClass()">@Number(row.Partition.Lag)</td>
+                                    <td class="mo-vl-mono kf-partition-lag @LagRole(row.Partition.Lag).ToCssClass()">
+                                        @Number(row.Partition.Lag)
+                                        @if (row.Partition.OffsetGap is > 0)
+                                        {
+                                            <small>@L["Replica:ReadableLag", Number(row.Partition.ReadableLag)]</small>
+                                            <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:OffsetGap", Number(row.Partition.OffsetGap)]</span>
+                                        }
+                                    </td>
                                     <td class="mo-vl-mono">@Rate(row.Partition.ConsumeRatePerSecond) / @Rate(row.Partition.WriteRatePerSecond)</td>
                                 </tr>
                             }

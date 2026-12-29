@@ -22,6 +22,9 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
         // Hot-path message counters live outside the entry lock: updated with Interlocked on
         // every handled message, read only when a snapshot is produced.
         public long ProcessedMessages;
+        public long SkippedMessages;
+        public long DeadLetteredMessages;
+        public long UncommittedMessages;
         public long LastMessageTicks;
     }
 
@@ -92,6 +95,15 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
         var entry = GetOrCreateEntry(serviceKey, topicName);
         Interlocked.Increment(ref entry.ProcessedMessages);
         Volatile.Write(ref entry.LastMessageTicks, DateTime.UtcNow.Ticks);
+    }
+
+    /// <inheritdoc />
+    public void ReportCheckpointChanges(string? serviceKey, string topicName, long skipped, long deadLettered, int uncommittedDelta)
+    {
+        var entry = GetOrCreateEntry(serviceKey, topicName);
+        if (skipped != 0) Interlocked.Add(ref entry.SkippedMessages, skipped);
+        if (deadLettered != 0) Interlocked.Add(ref entry.DeadLetteredMessages, deadLettered);
+        if (uncommittedDelta != 0) Interlocked.Add(ref entry.UncommittedMessages, uncommittedDelta);
     }
 
     public IReadOnlyList<TopicSubscriptionStatus> GetAll()
@@ -190,6 +202,9 @@ public class TopicSubscriptionStatusStore : ITopicSubscriptionStatusStore
             RecoveryCount = status.RecoveryCount,
             MessageErrorCount = status.MessageErrorCount,
             ProcessedMessages = Interlocked.Read(ref entry.ProcessedMessages),
+            SkippedMessages = Interlocked.Read(ref entry.SkippedMessages),
+            DeadLetteredMessages = Interlocked.Read(ref entry.DeadLetteredMessages),
+            UncommittedMessages = Interlocked.Read(ref entry.UncommittedMessages),
             LastMessageReceivedAt = lastMessageTicks == 0
                 ? null
                 : new DateTime(lastMessageTicks, DateTimeKind.Utc),

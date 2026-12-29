@@ -23,12 +23,10 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
             .Where(topic => !topic.IsInternal)
             .OrderBy(topic => topic.TopicName, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var sampleableTopics = applicationTopics
-            .Where(topic => topic.IsMetadataAvailable && topic.Partitions > 0)
-            .ToList();
         var allPartitions = BuildTopicPartitions(applicationTopics);
+        var partitionsByTopic = allPartitions.ToLookup(partition => partition.Topic, StringComparer.Ordinal);
         var capturedAt = DateTimeOffset.UtcNow;
-        Dictionary<TopicPartition, PartitionWatermark> watermarks;
+        Dictionary<TopicPartition, KafkaTopicPartitionBacklog> watermarks;
         if (allPartitions.Count == 0)
         {
             watermarks = [];
@@ -51,6 +49,7 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
         }
         else
         {
+            // Use isolated read-only consumers and bound the number of native handles.
             var parallelism = Math.Clamp(Option.ConsumerOffsetQueryParallelism, 1, groups.Count);
             using var gate = new SemaphoreSlim(parallelism, parallelism);
             var groupTasks = groups.Select(async group =>
@@ -77,7 +76,7 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
                         ? ex.Message
                         : $"{group.ErrorMessage}; {ex.Message}";
                     return new GroupOffsetCapture(
-                        new Dictionary<TopicPartition, long?>(),
+                        new Dictionary<TopicPartition, SampledOffset>(),
                         ex.Message);
                 }
                 finally
@@ -88,46 +87,41 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
             groupOffsetCaptures = await Task.WhenAll(groupTasks);
         }
 
-        var offsetsByGroup = groupOffsetCaptures
-            .Select(capture => capture.Offsets)
-            .ToList();
+        var failedTopics = groupOffsetCaptures.SelectMany(capture => capture.Offsets)
+            .Where(pair => pair.Value.Error is not null).Select(pair => pair.Key.Topic)
+            .ToHashSet(StringComparer.Ordinal);
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var group = groups[groupIndex];
-            var offsets = offsetsByGroup.Count > groupIndex
-                ? offsetsByGroup[groupIndex]
-                : new Dictionary<TopicPartition, long?>();
-            foreach (var topic in sampleableTopics)
+            var offsets = groupOffsetCaptures.Count > groupIndex
+                ? groupOffsetCaptures[groupIndex].Offsets
+                : new Dictionary<TopicPartition, SampledOffset>();
+            foreach (var topicPartitions in partitionsByTopic)
             {
-                var topicPartitions = Enumerable.Range(0, topic.Partitions)
-                    .Select(partition => new TopicPartition(topic.TopicName, new Partition(partition)))
-                    .ToList();
+                var topicName = topicPartitions.Key;
                 var hasAssignment = group.Members.Any(member => member.Partitions.Any(assignment =>
-                    string.Equals(assignment.TopicName, topic.TopicName, StringComparison.Ordinal)));
-                var hasCommittedOffset = topicPartitions.Any(partition => offsets.GetValueOrDefault(partition).HasValue);
+                    string.Equals(assignment.TopicName, topicName, StringComparison.Ordinal)));
+                var hasCommittedOffset = topicPartitions.Any(partition => offsets.GetValueOrDefault(partition).Value.HasValue);
                 if (!hasAssignment && !hasCommittedOffset)
                 {
                     continue;
                 }
 
                 var partitionMetrics = topicPartitions
-                    .Select(partition => CreatePartitionMetrics(partition, offsets, watermarks))
+                    .Select(partition => CreatePartitionMetrics(watermarks[partition], offsets.GetValueOrDefault(partition)))
                     .ToList();
-                var members = BuildMemberMetrics(group, topic.TopicName, partitionMetrics);
+                var members = BuildMemberMetrics(group, topicName, partitionMetrics);
 
                 metrics.Add(new KafkaConsumerGroupTopicMetrics
                 {
-                    TopicName = topic.TopicName,
+                    TopicName = topicName,
                     GroupId = group.GroupId,
                     State = group.State,
                     CapturedAt = capturedAt,
                     TotalCurrentOffset = SumOffsets(partitionMetrics.Select(partition => partition.CurrentOffset)),
                     TotalLogEndOffset = SumOffsets(partitionMetrics.Select(partition => partition.LogEndOffset)),
-                    TotalRetainedMessageCount = SumOffsets(topicPartitions.Select(partition =>
-                        watermarks.TryGetValue(partition, out var watermark)
-                            ? watermark.RetainedMessageCount
-                            : (long?)null)),
+                    TotalRetainedMessageCount = SumOffsets(topicPartitions.Select(partition => watermarks[partition].RetainedMessageCount)),
                     TotalLag = SumOffsets(partitionMetrics.Select(partition => partition.Lag)),
                     Members = members
                 });
@@ -151,45 +145,21 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
                 .ToList(),
             PerformanceOffsetTotals = CreatePerformanceOffsetTotals(
                 applicationTopics,
-                allPartitions,
                 watermarks,
-                AggregateConsumerOffsets(offsetsByGroup, watermarks),
-                groupOffsetCaptures.All(capture => string.IsNullOrWhiteSpace(capture.ErrorMessage)))
+                metrics,
+                groupOffsetCaptures.All(capture => string.IsNullOrWhiteSpace(capture.ErrorMessage)),
+                failedTopics)
         };
     }
 
-    private static ConsumerOffsetTotals AggregateConsumerOffsets(
-        IReadOnlyList<Dictionary<TopicPartition, long?>> offsetsByGroup,
-        IReadOnlyDictionary<TopicPartition, PartitionWatermark> watermarks)
-    {
-        if (offsetsByGroup.Count == 0 || watermarks.Count == 0)
-        {
-            return ConsumerOffsetTotals.Empty;
-        }
-
-        var latestOffsets = watermarks.ToDictionary(
-            item => item.Key,
-            item => item.Value.LatestOffset);
-        var accumulator = new ConsumerOffsetAccumulator();
-        foreach (var groupOffsets in offsetsByGroup)
-        {
-            var committedOffsets = groupOffsets
-                .Where(item => item.Value.HasValue)
-                .Select(item => new TopicPartitionOffset(item.Key, new Offset(item.Value!.Value)));
-            accumulator.Add(CalculateConsumerOffsetTotals(committedOffsets, latestOffsets));
-        }
-
-        return accumulator.Build();
-    }
-
-    private Dictionary<TopicPartition, long?> ReadConsumerGroupPartitionOffsets(
+    private Dictionary<TopicPartition, SampledOffset> ReadConsumerGroupPartitionOffsets(
         KafkaClusterConfig cluster,
         string groupId,
         IReadOnlyList<TopicPartition> partitions,
         CancellationToken cancellationToken)
     {
         using var consumer = CreateOffsetQueryConsumer(cluster, groupId);
-        var offsets = partitions.ToDictionary(partition => partition, _ => (long?)null);
+        var offsets = new Dictionary<TopicPartition, SampledOffset>(partitions.Count);
         var batchSize = Math.Max(1, Option.OffsetQueryBatchSize);
         foreach (var batch in partitions.Chunk(batchSize))
         {
@@ -198,16 +168,13 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
             {
                 foreach (var item in consumer.Committed(batch, Option.AdminRequestTimeout))
                 {
-                    offsets[item.TopicPartition] = item.Offset.Value >= 0 ? item.Offset.Value : null;
+                    offsets[item.TopicPartition] = new SampledOffset(item.Offset.Value >= 0 ? item.Offset.Value : null);
                 }
             }
             catch (TopicPartitionOffsetException ex)
             {
-                foreach (var item in ex.Results.Where(result => result.Error.Code == ErrorCode.NoError))
-                {
-                    offsets[item.TopicPartitionOffset.TopicPartition] =
-                        item.TopicPartitionOffset.Offset.Value >= 0 ? item.TopicPartitionOffset.Offset.Value : null;
-                }
+                foreach (var item in ex.Results)
+                    offsets[item.TopicPartition] = SampledOffset.From(item);
             }
 
             // Do not dispose a native consumer while a blocking query is still running.
@@ -217,23 +184,19 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
         return offsets;
     }
 
-    private static KafkaConsumerPartitionMetrics CreatePartitionMetrics(
-        TopicPartition partition,
-        IReadOnlyDictionary<TopicPartition, long?> offsets,
-        IReadOnlyDictionary<TopicPartition, PartitionWatermark> watermarks)
+    internal static KafkaConsumerPartitionMetrics CreatePartitionMetrics(
+        KafkaTopicPartitionBacklog watermark, SampledOffset committed)
     {
-        var currentOffset = offsets.GetValueOrDefault(partition);
-        var logEndOffset = watermarks.TryGetValue(partition, out var watermark)
-            ? watermark.LatestOffset
-            : (long?)null;
+        var current = committed.Value;
+        var end = watermark.LatestOffset;
         return new KafkaConsumerPartitionMetrics
         {
-            Partition = partition.Partition.Value,
-            CurrentOffset = currentOffset,
-            LogEndOffset = logEndOffset,
-            Lag = currentOffset.HasValue && logEndOffset.HasValue
-                ? Math.Max(0, logEndOffset.Value - currentOffset.Value)
-                : null
+            Partition = watermark.Partition,
+            CurrentOffset = current,
+            EarliestOffset = watermark.EarliestOffset,
+            LogEndOffset = end,
+            ErrorCode = committed.Error ?? watermark.ErrorCode ?? (current > end ? "CommitAheadOfSample" : null),
+            Lag = current <= end && watermark.EarliestOffset <= end ? end - current : null
         };
     }
 
@@ -285,14 +248,17 @@ internal sealed partial class ConfluentKafkaOffsetMetricsProvider
 
     private static long? SumOffsets(IEnumerable<long?> values)
     {
-        var materialized = values.ToList();
-        return materialized.Count == 0 || materialized.Any(value => !value.HasValue)
-            ? null
-            : materialized.Sum(value => value!.Value);
+        long? total = null;
+        foreach (var value in values)
+        {
+            if (!value.HasValue) return null;
+            total = checked(total.GetValueOrDefault() + value.Value);
+        }
+        return total;
     }
 
     private sealed record GroupOffsetCapture(
-        Dictionary<TopicPartition, long?> Offsets,
+        Dictionary<TopicPartition, SampledOffset> Offsets,
         string? ErrorMessage);
 }
 
