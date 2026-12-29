@@ -63,12 +63,8 @@ internal sealed class OutboxWorker(
             await Task.Delay(options.CleanupInterval * (0.9 + Random.Shared.NextDouble() * 0.2), time, stoppingToken);
             try
             {
-                if (await store.Storage.GetPendingHeadAsync(stoppingToken) is { } head)
-                {
-                    var age = time.GetUtcNow().UtcDateTime - head;
-                    if (age > options.CleanupInterval)
-                        RecordState($"{store.StoreName}: first pending outbox message is {age:g} old", logLevel: LogLevel.Warning);
-                }
+                if (await store.Storage.SamplePendingAgeAsync(stoppingToken) is { } age && age > options.CleanupInterval)
+                    RecordState($"{store.StoreName}: first pending outbox message is {age:g} old", logLevel: LogLevel.Warning);
                 await store.Storage.CleanupAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }

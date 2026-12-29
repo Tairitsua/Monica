@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.EventBus.Abstractions;
@@ -10,6 +11,10 @@ namespace Monica.Repository.Outbox.Services;
 internal sealed partial class OutboxStorage<TDbContext>
 {
     private readonly SemaphoreSlim _deliverySlots = new(options.DeliveryConcurrency, options.DeliveryConcurrency);
+
+    // A scheduling hint shared by passes on this store. Leases and ordering remain database-owned.
+    private sealed record Sweep(long After, long End);
+    private Sweep? _sweep;
 
     public async Task<OutboxPass> DrainAsync(int maximumMessages, CancellationToken cancellationToken)
     {
@@ -24,7 +29,9 @@ internal sealed partial class OutboxStorage<TDbContext>
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var active = new List<Task<int>>();
         var remaining = maximumMessages;
-        var cursor = long.MinValue;
+        var sweep = Volatile.Read(ref _sweep);
+        var cursor = sweep?.After ?? long.MinValue;
+        var wrapped = false;
         var sawOrdered = false;
         var delivered = 0;
         var attempts = 0;
@@ -42,14 +49,21 @@ internal sealed partial class OutboxStorage<TDbContext>
                         // Include the claim round trip in the send budget. Reserve capacity before touching the rows.
                         var started = time.GetTimestamp();
                         var claimed = await ClaimAsync(db, cursor, available, eligibleKeys, stopping.Token);
+                        // A completed predecessor can unlock a lower storage key. Revisit it at the tail,
+                        // without restarting at the same failed heads after every ordered claim.
+                        if (claimed.Count == 0 && cursor != long.MinValue && (sawOrdered || sweep is not null && !wrapped))
+                        {
+                            wrapped = true;
+                            cursor = long.MinValue;
+                            claimed = await ClaimAsync(db, cursor, available, eligibleKeys, stopping.Token);
+                        }
                         if (claimed.Count != 0)
                         {
                             attempts += claimed.Count;
-                            _claimed?.Add(claimed.Count);
+                            progress.Claimed(claimed.Count);
                             remaining -= claimed.Count;
-                            // Settling a head may unlock an earlier storage row, including one passed by another batch.
-                            if (claimed.Any(row => row.OutboxPosition.HasValue)) sawOrdered = true;
-                            cursor = sawOrdered ? long.MinValue : claimed[^1].Sequence;
+                            sawOrdered |= claimed.Any(row => row.OutboxPosition.HasValue);
+                            cursor = claimed[^1].Sequence;
                             foreach (var batch in CreateDeliveryBatches(claimed, scope.ServiceProvider))
                             {
                                 reserved -= batch.Rows.Count;
@@ -69,11 +83,25 @@ internal sealed partial class OutboxStorage<TDbContext>
                     active.Remove(completed);
                 }
             }
-            _delivered?.Add(delivered);
+            if (attempts == maximumMessages && !wrapped && (sweep is not null || delivered < attempts))
+            {
+                // Freeze the tail once, only after a saturated pass with unconfirmed rows. Even if
+                // writers never stop, crossing this sequence returns the next pass to earlier retries.
+                var end = sweep?.End ?? await db.Set<OutboxMessage>().Where(row => row.DeliveredAtUtc == null)
+                    .OrderByDescending(row => row.Sequence).Select(row => row.Sequence).FirstOrDefaultAsync(stopping.Token);
+                Interlocked.CompareExchange(ref _sweep, cursor < end ? new Sweep(cursor, end) : null, sweep);
+            }
+            else if (sweep is not null && (attempts > 0 || wrapped))
+            {
+                Interlocked.CompareExchange(ref _sweep, null, sweep);
+            }
+            progress.PassCompleted(attempts, delivered);
             return new(attempts, delivered);
         }
         catch
         {
+            if (!cancellationToken.IsCancellationRequested)
+                progress.PassCompleted(attempts, delivered, scanFailed: true);
             // A failed scan or caller cancellation must not leave other delivery scopes running unobserved.
             await stopping.CancelAsync();
             try { await Task.WhenAll(active); }
@@ -124,6 +152,7 @@ internal sealed partial class OutboxStorage<TDbContext>
 
     private async Task<int> DeliverAsync(DeliveryBatch batch, long claimStarted, CancellationToken cancellationToken)
     {
+        progress.Active(batch.Rows.Count);
         CancellationTokenSource? timeout = null;
         CancellationTokenSource? deadline = null;
         Task<int>? delivery = null;
@@ -132,7 +161,11 @@ internal sealed partial class OutboxStorage<TDbContext>
             var duration = Options.DeliveryLease;
             var margin = TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerSecond, duration.Ticks / 10));
             var remaining = duration - margin - time.GetElapsedTime(claimStarted);
-            if (remaining <= TimeSpan.Zero) return 0;
+            if (remaining <= TimeSpan.Zero)
+            {
+                progress.Unconfirmed(batch.Rows.Count, "deadline");
+                return 0;
+            }
             cancellationToken.ThrowIfCancellationRequested();
             timeout = new CancellationTokenSource(remaining, time);
             deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
@@ -163,6 +196,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         {
             deadline?.Dispose();
             timeout?.Dispose();
+            progress.Active(-candidates.Count);
             _deliverySlots.Release(candidates.Count);
         }
     }

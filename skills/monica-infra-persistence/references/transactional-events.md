@@ -66,8 +66,20 @@ monica.AddRepository()
 Each active replica claims eligible rows and commits before sending. Run manual `DrainAsync` outside an ambient transaction. A claim token guards every settlement. Ordered streams wait for their pending predecessor, including delayed or leased rows.
 
 - `IEventBatchTransport` groups by key and topic within count and byte limits. Oversized records take the single-message path. Only accepted messages are acknowledged. Known failures back off. Uncertain sends keep their claims until expiry. A timed-out operation retains its scope and capacity until the transport finishes.
-- A full pass with at least one acknowledgment continues immediately. An idle, failed or incomplete pass waits for the poll interval. Public `DrainAsync` returns the acknowledgment count. The `Monica.Outbox` meter reports `monica.outbox.claimed` and `monica.outbox.delivered`.
+- A full pass with at least one acknowledgment continues immediately. An idle, failed or incomplete pass waits for the poll interval. Public `DrainAsync` returns the acknowledgment count.
+- After a full pass leaves unconfirmed rows, the local store can resume after its last claimed sequence. A fixed pending tail brings the scan back to earlier retries even under continuous writes. This hint is local to the process and gives no per-topic latency guarantee. The database still enforces leases, retry times and ordered predecessors.
 - PostgreSQL and GaussDB use `FOR UPDATE SKIP LOCKED` for claims and bounded cleanup. Other providers use conditional EF updates and bounded deletes. Maintenance samples the first pending row by sequence, including unsupported keys. It warns about an old row even if no replica can claim it. Cleanup runs with up to ten percent jitter and needs no coordinator.
+
+Inspect the host-local `Outbox` runtime resource per physical store. `Completed` and `LastProgressAt` advance only on confirmed database acknowledgments. A scan failure, incomplete pass or old sampled head can degrade the resource. An idle store with no confirmed progress starts at `Unknown`. Use [single-message diagnostics](troubleshooting.md#trace-one-outbox-message) to check a specific row.
+
+With a host `IMeterFactory`, `Monica.Outbox` emits the following instruments tagged by `store` (physical context type). Shared writers use the same store.
+
+| Instrument | Reading |
+| --- | --- |
+| `monica.outbox.claimed` / `monica.outbox.delivered` | Cumulative claims / confirmed database acknowledgments, including retries in claims |
+| `monica.outbox.active` | Messages occupying delivery slots, including transports still running after a timeout |
+| `monica.outbox.unconfirmed` | Unconfirmed attempts by `result` of `failed`, `unknown`, `deadline` or `ack`. A slow transport reports its result when it finishes. |
+| `monica.outbox.pending_head.age` | Seconds at the last maintenance sample, zero for an empty store. No sample before maintenance runs. Collection performs no database reads. |
 
 | Option | Default | Behavior |
 | --- | --- | --- |

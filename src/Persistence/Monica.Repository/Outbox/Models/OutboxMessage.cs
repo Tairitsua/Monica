@@ -35,7 +35,7 @@ public sealed class OutboxMessage
     public Guid? LeaseId { get; set; }
     /// <summary>UTC expiration of the current claim.</summary>
     public DateTime? LeaseUntilUtc { get; set; }
-    /// <summary>Number of delivery attempts, including interrupted sends.</summary>
+    /// <summary>Number of claims, including attempts interrupted before the transport started.</summary>
     public int Attempts { get; set; }
     /// <summary>Earliest UTC retry time after a failed attempt.</summary>
     public DateTime? NextAttemptAtUtc { get; set; }

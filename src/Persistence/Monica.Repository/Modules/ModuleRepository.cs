@@ -1,5 +1,5 @@
 using System.Data.Common;
-using System.Diagnostics.Metrics;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Authorization.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus;
@@ -8,6 +8,7 @@ using Monica.Repository.Inbox.Annotations;
 using Monica.Repository.Inbox.Models;
 using Monica.Repository.Inbox.Services;
 using Monica.Core.Execution;
+using Monica.Repository.Outbox.Metrics;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Outbox.Services;
 using Microsoft.EntityFrameworkCore;
@@ -319,12 +320,16 @@ public static class ModuleRepositoryRegistrationExtensions
                     throw new InvalidOperationException($"InboxRetention requires AddInbox on the Outbox store '{typeof(TDbContext).Name}'.");
             }));
         }
-        module.ConfigureServices(context => context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
-            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
-            sp.GetRequiredService<OutboxRegistration<TDbContext>>().Signal,
-            sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
-            sp.GetService<IMeterFactory>())));
-
+        module.ConfigureServices(context =>
+        {
+            context.Services.AddSingleton<OutboxProgress<TDbContext>>();
+            context.Services.AddSingleton<IRuntimeResourceSource>(sp => sp.GetRequiredService<OutboxProgress<TDbContext>>());
+            context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
+                sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
+                sp.GetRequiredService<OutboxRegistration<TDbContext>>().Signal,
+                sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
+                sp.GetRequiredService<OutboxProgress<TDbContext>>()));
+        });
         return RegisterOutboxContext<TDbContext>(module, options.EnableWorker,
             _ => new OutboxRegistration<TDbContext>(options),
             sp => sp.GetRequiredService<OutboxStorage<TDbContext>>());

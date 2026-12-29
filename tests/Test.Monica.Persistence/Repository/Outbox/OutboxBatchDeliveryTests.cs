@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics.Metrics;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -19,6 +20,59 @@ namespace Test.Monica.Repository.Outbox;
 public sealed class OutboxBatchDeliveryTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DrainAsync_WhenHeadIsDueAgain_ShouldReachIndependentRowsAndReturnToRetries(bool ordered)
+    {
+        var time = new OutboxTestTimeProvider();
+        var probe = new Probe
+        {
+            Send = (messages, _) => Task.FromResult<IReadOnlyList<EventSendResult>>(messages.Select(message =>
+                message.Metadata.TopicName == "offline" ? EventSendResult.Failed(new IOException("offline"))
+                    : EventSendResult.Accepted).ToArray())
+        };
+        await using var app = await CreateAsync(time, probe, 32);
+        await SeedAsync(app, time, 101, (row, i) =>
+        {
+            if (i < 100) row.TopicName = "offline";
+            if (ordered) row.OutboxPosition = 1;
+        });
+        var dispatcher = app.Services.GetRequiredService<OutboxDispatcher<TestRepositoryDbContext>>();
+        Assert.Equal(0, await dispatcher.DrainAsync(100, Token));
+        time.Advance(TimeSpan.FromMinutes(8));
+
+        // Continuous appends cannot move the end of an already started sweep.
+        await SeedAsync(app, time, 1, (row, _) => row.MessageId = "newer");
+        Assert.Equal(1, await dispatcher.DrainAsync(1, Token));
+        Assert.Equal("message-100", probe.Attempts.Last().Messages.Single().Metadata.MessageId);
+        Assert.Equal(0, await dispatcher.DrainAsync(1, Token));
+        Assert.Equal("message-0", probe.Attempts.Last().Messages.Single().Metadata.MessageId);
+    }
+
+    [Fact]
+    public async Task DrainAsync_WhenResumingAfterFailure_ShouldKeepBackedOffStreamHeadAheadOfItsSuccessor()
+    {
+        var time = new OutboxTestTimeProvider();
+        var probe = new Probe { Send = (_, _) => Task.FromResult<IReadOnlyList<EventSendResult>>(
+            [EventSendResult.Failed(new IOException("offline"))]) };
+        await using var app = await CreateAsync(time, probe, 1);
+        await SeedAsync(app, time, 3, (row, index) =>
+        {
+            if (index == 2) return;
+            row.TransportKey = "shared";
+            row.OutboxPosition = index + 1;
+        });
+        var dispatcher = app.Services.GetRequiredService<OutboxDispatcher<TestRepositoryDbContext>>();
+        Assert.Equal(0, await dispatcher.DrainAsync(1, Token));
+        probe.Send = (_, _) => Task.FromResult<IReadOnlyList<EventSendResult>>([EventSendResult.Accepted]);
+        Assert.Equal(1, await dispatcher.DrainAsync(1, Token));
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(2, await dispatcher.DrainAsync(2, Token));
+        Assert.Equal(["message-0", "message-2", "message-0", "message-1"],
+            probe.Attempts.Select(attempt => attempt.Messages.Single().Metadata.MessageId));
+    }
 
     [Theory]
     [InlineData(1, 1)]
@@ -331,6 +385,20 @@ public sealed class OutboxBatchDeliveryTests
         var probe = new Probe { Send = (messages, _) => messages.Count == 2 ? completion.Task
             : Task.FromResult<IReadOnlyList<EventSendResult>>([EventSendResult.Accepted]) };
         await using var app = await CreateAsync(time, probe, 2);
+        var meter = app.Services.GetRequiredService<IMeterFactory>().Create("Monica.Outbox");
+        using var listener = new MeterListener();
+        long active = 0, expired = 0;
+        listener.InstrumentPublished = (instrument, owner) =>
+        {
+            if (instrument.Meter == meter) owner.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, delta, tags, _) =>
+        {
+            if (instrument.Name == "monica.outbox.active") Interlocked.Add(ref active, delta);
+            if (instrument.Name == "monica.outbox.unconfirmed" && tags[1].Value is "deadline")
+                Interlocked.Add(ref expired, delta);
+        });
+        listener.Start();
         await SeedAsync(app, time, 3);
         var dispatcher = app.Services.GetRequiredService<OutboxDispatcher<TestRepositoryDbContext>>();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -356,11 +424,14 @@ public sealed class OutboxBatchDeliveryTests
             Assert.False(attempt.Disposed.Task.IsCompleted);
             Assert.Equal(0, await dispatcher.DrainAsync(3, Token));
             Assert.Single(probe.Attempts);
+            Assert.Equal(2, Interlocked.Read(ref active));
             completion.SetResult([EventSendResult.Accepted, EventSendResult.Accepted]);
             await attempt.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
             using var bound = CancellationTokenSource.CreateLinkedTokenSource(Token);
             bound.CancelAfter(TimeSpan.FromSeconds(10));
             while (await dispatcher.DrainAsync(1, bound.Token) == 0) await Task.Yield();
+            Assert.Equal(0, Interlocked.Read(ref active));
+            Assert.Equal(cancelCaller ? 0 : 2, Interlocked.Read(ref expired));
             await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
             {
                 var rows = await db.Set<OutboxMessage>().OrderBy(row => row.Sequence).ToListAsync(ct);
@@ -399,6 +470,7 @@ public sealed class OutboxBatchDeliveryTests
         EventBatchLimits? limits = null, IInterceptor? interceptor = null) => new RepositoryScenarioFactory(interceptor: interceptor, configure: services =>
         {
             services.AddSingleton<TimeProvider>(time);
+            services.AddMetrics();
             services.RemoveAll<IEventTransport>();
             services.AddScoped<IEventTransport>(_ => new Transport(probe, limits ?? new()));
             services.AddKeyedScoped<IEventTransport>("secondary", (_, _) => new Transport(probe, limits ?? new()));

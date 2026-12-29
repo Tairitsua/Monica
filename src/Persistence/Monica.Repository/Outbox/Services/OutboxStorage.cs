@@ -1,8 +1,8 @@
-using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Repository.Inbox.Models;
+using Monica.Repository.Outbox.Metrics;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Persistence.Services;
 
@@ -19,20 +19,18 @@ internal interface IOutboxStorage
     OutboxDeliverySignal Signal { get; }
     Task<OutboxPass> DrainAsync(int maximumMessages, CancellationToken cancellationToken);
     Task<int> CleanupAsync(CancellationToken cancellationToken);
-    Task<DateTime?> GetPendingHeadAsync(CancellationToken cancellationToken);
+    Task<TimeSpan?> SamplePendingAgeAsync(CancellationToken cancellationToken);
 }
 
 internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory scopes, TimeProvider time,
     RepositoryOutboxOptions options, OutboxDeliverySignal signal, ILogger<OutboxDispatcher<TDbContext>> logger,
     IDbContextFactory<TDbContext> contextFactory,
-    IMeterFactory? meterFactory) : IOutboxStorage
+    OutboxProgress<TDbContext> progress) : IOutboxStorage
     where TDbContext : RepositoryDbContext<TDbContext>
 {
     public RepositoryOutboxOptions Options { get; } = options;
     public OutboxDeliverySignal Signal { get; } = signal;
     private bool _cleanInboxNext;
-    private readonly Counter<long>? _claimed = meterFactory?.Create("Monica.Outbox").CreateCounter<long>("monica.outbox.claimed");
-    private readonly Counter<long>? _delivered = meterFactory?.Create("Monica.Outbox").CreateCounter<long>("monica.outbox.delivered");
 
     public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
@@ -95,10 +93,13 @@ internal sealed partial class OutboxStorage<TDbContext>(IServiceScopeFactory sco
             """;
     }
 
-    public async Task<DateTime?> GetPendingHeadAsync(CancellationToken cancellationToken)
+    public async Task<TimeSpan?> SamplePendingAgeAsync(CancellationToken cancellationToken)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Set<OutboxMessage>().Where(x => x.DeliveredAtUtc == null)
+        var head = await db.Set<OutboxMessage>().Where(x => x.DeliveredAtUtc == null)
             .OrderBy(x => x.Sequence).Select(x => (DateTime?)x.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken);
+        var age = time.GetUtcNow().UtcDateTime - head;
+        progress.Sample(age, Options.CleanupInterval);
+        return age;
     }
 }

@@ -26,6 +26,8 @@ public sealed class OutboxDispatcher<TDbContext> : IOutboxStore where TDbContext
     /// The result counts successful acknowledgments. Messages on the same route within a claim
     /// can share a bounded batch. Providers without batch support keep independent scopes.
     /// Delivery remains at least once.
+    /// A full pass with unconfirmed rows resumes beyond its last claim across calls on this store.
+    /// A fixed tail bounds the sweep so new arrivals cannot indefinitely postpone earlier retries.
     /// </summary>
     /// <remarks>
     /// Must run outside an ambient transaction: claims must commit before any external delivery starts.

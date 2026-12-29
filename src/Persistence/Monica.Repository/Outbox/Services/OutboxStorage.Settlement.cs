@@ -23,6 +23,14 @@ internal sealed partial class OutboxStorage<TDbContext>
         foreach (var batch in failures.Chunk(MAX_ACKNOWLEDGMENT_BATCH_SIZE))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (deadline.IsCancellationRequested)
+                progress.Unconfirmed(batch.Length, "deadline");
+            else
+            {
+                var failed = batch.Count(item => item.Result.Status == EventSendStatus.Failed);
+                if (failed > 0) progress.Unconfirmed(failed, "failed");
+                if (failed < batch.Length) progress.Unconfirmed(batch.Length - failed, "unknown");
+            }
             if (UsesNativeClaims(db))
                 await SettleNativeFailuresAsync(db, batch, deadline, cancellationToken);
             else
@@ -44,10 +52,13 @@ internal sealed partial class OutboxStorage<TDbContext>
             cancellationToken.ThrowIfCancellationRequested();
             deadline.ThrowIfCancellationRequested();
             var acknowledgedAt = time.GetUtcNow().UtcDateTime;
-            return await owned.ExecuteUpdateAsync(update => update.SetProperty(row => row.DeliveredAtUtc, acknowledgedAt)
+            var count = await owned.ExecuteUpdateAsync(update => update.SetProperty(row => row.DeliveredAtUtc, acknowledgedAt)
                 .SetProperty(row => row.LeaseId, (Guid?)null)
                 .SetProperty(row => row.LeaseUntilUtc, (DateTime?)null)
                 .SetProperty(row => row.LastError, (string?)null), deadline);
+            progress.Acknowledged(count);
+            if (count < candidates.Length) progress.Unconfirmed(candidates.Length - count, "ack");
+            return count;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -57,6 +68,7 @@ internal sealed partial class OutboxStorage<TDbContext>
         {
             // The broker accepted these messages; a failed/ambiguous database acknowledgment is not a send failure.
             // Do not release claims or retry individual updates: the statement may already have committed.
+            progress.Unconfirmed(candidates.Length, deadline.IsCancellationRequested ? "deadline" : "ack");
             await RecordUnconfirmedAsync(owned, candidates[0].MessageId, exception);
             return 0;
         }

@@ -1,9 +1,11 @@
 using Monica.EventBus.Models;
 using System.Data.Common;
+using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.EventBus.Abstractions;
+using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Execution;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
@@ -19,6 +21,65 @@ public sealed class OutboxWorkerTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
+
+    [Fact]
+    public async Task Worker_WhenDeliveryRecovers_ShouldReportConfirmedProgressIndependentlyOfPolling()
+    {
+        var time = new OutboxTestTimeProvider();
+        await using var app = await CreateAsync(time, new WorkerCommands(), new RejectFirst(1));
+        RuntimeResource Store() => app.Services.GetServices<IRuntimeResourceSource>()
+            .SelectMany(source => source.GetResources()).Single(resource => resource.Kind == "Outbox");
+        var poll = await time.TakeDelayAsync(PollInterval, Token);
+        await PublishAsync(app, 1);
+        poll.Fire();
+        poll = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(RuntimeResourceHealth.Degraded, Store().Health);
+        Assert.Null(Store().LastProgressAt);
+        time.Advance(PollInterval);
+        poll.Fire();
+        poll = await time.TakeDelayAsync(PollInterval, Token);
+        var recovered = Store();
+        Assert.Equal(RuntimeResourceHealth.Healthy, recovered.Health);
+        Assert.Equal(1, recovered.Completed);
+        Assert.Equal(time.GetUtcNow().UtcDateTime, recovered.LastProgressAt);
+        time.Advance(PollInterval);
+        poll.Fire();
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        Assert.Equal(recovered.LastProgressAt, Store().LastProgressAt);
+    }
+
+    [Fact]
+    public async Task Worker_WhenReadingHeadAge_ShouldUseOnlyTheLastMaintenanceSample()
+    {
+        var time = new OutboxTestTimeProvider();
+        var commands = new WorkerCommands();
+        await using var app = await CreateAsync(time, commands, new RejectFirst(1));
+        var meter = app.Services.GetRequiredService<IMeterFactory>().Create("Monica.Outbox");
+        using var listener = new MeterListener();
+        var ages = new List<double>();
+        listener.InstrumentPublished = (instrument, owner) =>
+        {
+            if (instrument.Meter == meter && instrument.Name == "monica.outbox.pending_head.age")
+                owner.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<double>((_, age, _, _) => ages.Add(age));
+        listener.Start();
+        listener.RecordObservableInstruments();
+        Assert.Empty(ages);
+
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        var maintenance = await time.TakeDelayAsync(CleanupInterval, Token);
+        await PublishAsync(app, 1);
+        _ = await time.TakeDelayAsync(PollInterval, Token);
+        time.Advance(CleanupInterval * 2);
+        maintenance.Fire();
+        _ = await time.TakeDelayAsync(CleanupInterval, Token);
+        listener.RecordObservableInstruments();
+        time.Advance(PollInterval);
+        listener.RecordObservableInstruments();
+        Assert.Equal([120d, 120d], ages);
+        Assert.Equal(1, commands.StatusCount);
+    }
 
     [Fact]
     public async Task Worker_WhenIdle_ShouldPollDeliveryWithoutRunningMaintenanceEachTime()
@@ -174,6 +235,7 @@ public sealed class OutboxWorkerTests
         => new RepositoryScenarioFactory(interceptor: commands,
             configure: services =>
             {
+                services.AddMetrics();
                 services.AddSingleton<TimeProvider>(time);
                 if (transport is not null) services.AddSingleton(transport);
             },
