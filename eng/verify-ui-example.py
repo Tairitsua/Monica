@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import base64
 import hashlib
 import json
@@ -12,6 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
+
+from stable_api import snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "examples/Monica.ReferenceApplication/src"
@@ -223,12 +226,17 @@ def publish_application(work: Path, feed: Path) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--api-snapshot", type=Path, help="Archive Stable library assets from the same packages")
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="ordering-") as directory:
         work = Path(directory).resolve()
         if work.is_relative_to(ROOT):
             raise RuntimeError("Use an external temporary directory to avoid importing repository build settings.")
         feed = work / "feed"
         pack_framework(work, feed)
+        if args.api_snapshot:
+            snapshot(feed, args.api_snapshot)
         publish_application(work, feed)
         run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", work / "mixed",
             work / "self-contained", cwd=work)

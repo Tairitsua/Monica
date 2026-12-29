@@ -339,6 +339,10 @@ jobs:
               < /dev/null
           done <<< "${PACKAGE_PROJECTS}"
 
+      - name: Archive the Stable API baseline
+        if: steps.version.outputs.prerelease == 'false'
+        run: python3 eng/stable_api.py --packages artifacts/packages artifacts/framework-release/monica-stable-api.zip
+
       - name: Build immutable Agent Skill release artifacts
         shell: bash
         run: |
@@ -438,7 +442,7 @@ jobs:
             artifacts/agent-skills/agent-skill-manifest.json
             artifacts/agent-skills/monica-knowledge.json
             artifacts/agent-skills/monica-agent-skills-${{ steps.version.outputs.tag_name }}.zip
-            artifacts/framework-release/monica-framework-${{ steps.version.outputs.tag_name }}-*.zip
+            artifacts/framework-release/monica-*.zip
             artifacts/framework-release/SHA256SUMS
 
       - name: Record source-index roll-forward gate

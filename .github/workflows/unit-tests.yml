@@ -133,7 +133,32 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium firefox
-          python3 ../verify-ui-example.py
+          python3 ../verify-ui-example.py --api-snapshot ../../artifacts/current-api.zip
+
+      - name: Review Stable API changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          BASELINE="$(gh release list --repo Tairitsua/Monica --exclude-drafts --exclude-pre-releases \
+            --limit 1 --json tagName --jq '.[0].tagName // empty')"
+          if [[ -z "$BASELINE" ]]; then
+            echo "The first stable release will establish the API baseline." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release download "$BASELINE" --repo Tairitsua/Monica --pattern monica-stable-api.zip \
+            --output "artifacts/${BASELINE}-api.zip"
+          dotnet tool install Microsoft.DotNet.ApiCompat.Tool --version 10.0.401 --tool-path .tmp/api-tools
+          PATH="$PWD/.tmp/api-tools:$PATH" python3 eng/stable_api.py \
+            --baseline "artifacts/${BASELINE}-api.zip" artifacts/current-api.zip > artifacts/stable-api.md
+          head -c 900000 artifacts/stable-api.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the Stable API review
+        if: hashFiles('artifacts/stable-api.md') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: stable-api-review
+          path: artifacts/stable-api.md
 
       - name: Upload test results
         if: always()

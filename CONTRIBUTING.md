@@ -126,6 +126,20 @@ BREAKING CHANGE: replace ambient Mo registration with builder.AddMonica(monica =
 - Facades may return `Result` or `Result<T>`; internal services should use standard .NET return types and exceptions.
 - Use Monica theme tokens for Console colors. Product components own their colors and styles.
 
+## Stable API review
+
+The first stable release publishes `monica-stable-api.zip` alongside the packages. It contains the actual `lib` and `ref` DLLs of the [Stable packages](eng/package-tiers.json). Templates and the generator have no application library assets. Release candidates do not replace the baseline.
+
+Unit Tests compares the package smoke test's assemblies with the latest stable release. Review the job summary and the full `stable-api-review` artifact. ApiCompat checks the released contract against the candidate, including parameter names. The reverse comparison surfaces additions and the other side of signature changes. Review new public implementations, constructors and runtime state. Mark intended breaks in the changelog and commit. The report informs review and has no type-count limit. Missing or unreadable inputs fail the check.
+
+To reproduce with a local feed containing one version per package, put ApiCompat on your PATH and use the release archive as the baseline.
+
+```bash
+dotnet tool install Microsoft.DotNet.ApiCompat.Tool --version 10.0.401 --tool-path .tmp/api-tools
+python3 eng/stable_api.py --packages artifacts/packages .tmp/current-api.zip
+PATH="$PWD/.tmp/api-tools:$PATH" python3 eng/stable_api.py --baseline monica-stable-api.zip .tmp/current-api.zip
+```
+
 ## Release Process
 
 Release tags use the `v` prefix:
